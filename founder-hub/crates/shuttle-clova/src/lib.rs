@@ -1,18 +1,50 @@
-pub use clova;
+use async_trait::async_trait;
+use serde::{Deserialize, Serialize};
+use shuttle_service::{CustomError, Error, IntoResource, ResourceFactory, ResourceInputBuilder};
 
-// #[async_trait]
-// impl IntoResource<Client<OpenAIConfig>> for Config {
-//     async fn into_resource(self) -> Result<Client<OpenAIConfig>, Error> {
-//         let mut openai_config = OpenAIConfig::new().with_api_key(self.api_key);
-//         if let Some(api_base) = self.api_base {
-//             openai_config = openai_config.with_api_base(api_base)
-//         }
-//         if let Some(org_id) = self.org_id {
-//             openai_config = openai_config.with_org_id(org_id)
-//         }
-//         if let Some(project_id) = self.project_id {
-//             openai_config = openai_config.with_project_id(project_id)
-//         }
-//         Ok(Client::with_config(openai_config))
-//     }
-// }
+pub use clova;
+use clova::{Client, Config as ClovaConfig};
+
+#[derive(Default, Serialize)]
+pub struct Clova {
+    api_key: Option<String>,
+}
+
+impl Clova {
+    pub fn api_key(mut self, api_key: &str) -> Self {
+        self.api_key = Some(api_key.to_string());
+        self
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+pub struct Config {
+    api_key: String,
+}
+
+#[async_trait]
+impl ResourceInputBuilder for Clova {
+    type Input = Config;
+    type Output = Config;
+
+    async fn build(self, _factory: &ResourceFactory) -> Result<Self::Input, Error> {
+        let api_key = self
+            .api_key
+            .ok_or(Error::Custom(CustomError::msg("Clova API key required")))?;
+
+        Ok(Config { api_key })
+    }
+}
+
+#[async_trait]
+impl IntoResource<clova::Client> for Config {
+    async fn into_resource(self) -> Result<clova::Client, Error> {
+        let config =
+            ClovaConfig::from_key_and_language(&self.api_key, clova::interface::Language::Korean);
+        let client = Client::new(config)
+            .await
+            .map_err(|e| Error::Custom(CustomError::msg(e.to_string())))?;
+
+        Ok(client)
+    }
+}
