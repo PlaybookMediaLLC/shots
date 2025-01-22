@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from "react";
+import React, { useEffect } from "react";
 
 import {
   EditorContent,
@@ -6,19 +6,13 @@ import {
   type HTMLContent,
   type Editor as TiptapEditor,
 } from "@tiptap/react";
-import StarterKit from "@tiptap/starter-kit";
-import Highlight from "@tiptap/extension-highlight";
-import Typography from "@tiptap/extension-typography";
 import Placeholder from "@tiptap/extension-placeholder";
 import clsx from "clsx";
 
-import { HTML_ID } from "./extensions";
-import { HyprchargeNode } from "./nodes";
-
-
+import * as shared from "../shared";
 
 export const extensions = [
-  StarterKit,
+  ...shared.extensions,
   Placeholder.configure({
     placeholder: "Jot down what's important. Hyprnote will handle the rest.",
     emptyEditorClass: clsx([
@@ -26,10 +20,6 @@ export const extensions = [
       "tiptap-no-animate",
     ]),
   }),
-  Highlight,
-  Typography,
-  HTML_ID,
-  HyprchargeNode,
 ];
 
 interface EditorProps {
@@ -63,21 +53,15 @@ export default function Editor({ handleChange, content }: EditorProps) {
     },
   });
 
-
   useEffect(() => {
     if (editor && editor.isEmpty) {
       editor.commands.setContent(content);
     }
-  }, [content]);
+  }, [editor, content]);
 
   return (
-    <div
-      className="h-[calc(100vh-240px)]"
-    >
-      <div
-        role="textbox"
-        className={clsx(["relative h-full w-full"])}
-      >
+    <div className="h-[calc(100vh-240px)]">
+      <div role="textbox" className={clsx(["relative h-full w-full"])}>
         <EditorContent className="h-full w-full" editor={editor} />
       </div>
     </div>
