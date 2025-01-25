@@ -1,3 +1,5 @@
+use super::{RequestParams, Resonse};
+
 impl super::ClovaClient {
     // https://api.ncloud-docs.com/docs/en/ai-application-service-clovaspeech-longsentence-local
     pub async fn transcribe_local_file(
@@ -33,15 +35,4 @@ impl super::ClovaClient {
 
         Ok(res)
     }
-}
-
-#[derive(Debug, serde::Serialize, serde::Deserialize)]
-pub struct RequestParams {
-    pub language: super::Language,
-    pub completion: super::Completion,
-}
-
-#[derive(Debug, serde::Serialize, serde::Deserialize)]
-pub struct Resonse {
-    pub segment: Vec<super::Segment>,
 }
