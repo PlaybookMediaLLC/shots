@@ -18,13 +18,13 @@ pub async fn handler(
         })
         .await
         .map_err(|e| {
-            tracing::error!("Error creating title: {}", e);
+            tracing::error!("create_title: {}", e);
             StatusCode::INTERNAL_SERVER_ERROR
         })?
-        .json::<hypr_bridge::CreateTitleResponse>()
+        .json()
         .await
         .map_err(|e| {
-            tracing::error!("Error creating title: {}", e);
+            tracing::error!("create_title: {}", e);
             StatusCode::INTERNAL_SERVER_ERROR
         })?;
 
