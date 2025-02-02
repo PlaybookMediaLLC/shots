@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2021"
 
 [build-dependencies]
-tonic-build = "0.12.3"
+tonic-build = { workspace = true }
 
 [dependencies]
 anyhow = { workspace = true }
@@ -18,8 +18,8 @@ futures-core = { workspace = true }
 futures-util = { workspace = true }
 tokio = { workspace = true }
 
-prost = "0.13.4"
-tonic = { version = "0.12.3", features = ["channel", "tls-native-roots"] }
+prost = { workspace = true }
+tonic = { workspace = true, features = ["channel", "tls-native-roots"] }
 
 reqwest = { workspace = true, features = ["multipart", "stream", "json"] }
 url = { workspace = true }
