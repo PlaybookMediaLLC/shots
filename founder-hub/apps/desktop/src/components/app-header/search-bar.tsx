@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import clsx from "clsx";
-import { Search } from "lucide-react";
+import { SearchIcon } from "lucide-react";
 import {
   CommandDialog,
   CommandEmpty,
@@ -11,6 +11,7 @@ import {
   CommandSeparator,
   CommandShortcut,
 } from "@hypr/ui/components/ui/command";
+
 export default function SearchBar() {
   const [open, setOpen] = useState(false);
 
@@ -30,14 +31,14 @@ export default function SearchBar() {
       <button
         className={clsx([
           "w-72",
-          "flex flex-row items-center gap-2",
+          "hidden flex-row items-center gap-2 sm:flex",
           "rounded-md border border-border px-2 py-2",
           "bg-transparent transition-colors duration-200 hover:bg-white",
           "text-neutral-500 hover:text-neutral-600",
         ])}
         onClick={() => setOpen(true)}
       >
-        <Search className="mr-2 h-4 w-4" />
+        <SearchIcon className="mr-2 h-4 w-4" />
         <span className="text-xs">Search</span>
         <Shortcut />
       </button>
