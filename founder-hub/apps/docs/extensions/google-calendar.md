@@ -1,6 +1,6 @@
 ---
 title: Google Calendar
-description: Create a google calendar event from the meeting
+description: Google Calendar integration
 source: https://github.com/fastrepl/hypr/tree/main/extensions/google-calendar
 type: [widget]
 implemented: false
@@ -15,6 +15,10 @@ tags: [calendar]
 **{{ $frontmatter.description }}**
 
 <ExtensionTags :frontmatter="$frontmatter" />
+
+## Notes
+
+- It might be enough to just include `Google Calendar` to `Apple Calendar`.
 
 ## Resources
 
