@@ -13,12 +13,8 @@ macro_rules! common_derives {
 pub enum Error {
     #[error("unknown error")]
     Unknown,
-    #[error("connection error")]
-    Connection(#[from] tokio_tungstenite::tungstenite::Error),
     #[error("reqwest error")]
     Reqwest(#[from] reqwest::Error),
-    #[error("timeout error")]
-    Timeout(#[from] tokio::time::error::Elapsed),
 }
 
 common_derives! {
