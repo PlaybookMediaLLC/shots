@@ -1,14 +1,13 @@
 ---
 title: Live Summary
-description: Show a live summary during the meeting
+description: Summarizes the recent meeting content in just three lines.
 source: https://github.com/fastrepl/hypr/tree/main/extensions/live-summary
 implemented: true
 default: true
 cloudOnly: false
 plugins: [listener, db]
-tags: [live]
+tags: [local, realtime, STT, speech-to-text, LLM, AI]
 ---
-
 <TitleWithContributors :title="$frontmatter.title" />
 
 **{{ $frontmatter.description }}**
