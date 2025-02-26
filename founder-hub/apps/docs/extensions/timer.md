@@ -2,9 +2,9 @@
 title: Timer
 description: Displays the remaining time for meetings with time constraints
 source: https://github.com/fastrepl/hypr/tree/main/extensions/timer
-implemented: false
+implemented: true
 default: false
-cloudOnly: false
+cloud_only: false
 plugins: []
 tags: [utility]
 ---
