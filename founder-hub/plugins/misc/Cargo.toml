@@ -14,8 +14,8 @@ tauri-plugin = { workspace = true, features = ["build"] }
 specta-typescript = { workspace = true }
 
 [dependencies]
-hypr-buffer = { path = "../../crates/buffer", package = "buffer" }
-hypr-host = { path = "../../crates/host", package = "host" }
+hypr-buffer = { workspace = true }
+hypr-host = { workspace = true }
 
 tracing = { workspace = true }
 
