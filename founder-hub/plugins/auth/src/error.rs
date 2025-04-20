@@ -5,9 +5,15 @@ pub type Result<T> = std::result::Result<T, Error>;
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     #[error(transparent)]
+    IO(#[from] std::io::Error),
+    #[error(transparent)]
     Serde(#[from] serde_json::Error),
     #[error(transparent)]
     Keyring(#[from] keyring::Error),
+    #[error(transparent)]
+    Minijinja(#[from] minijinja::Error),
+    #[error(transparent)]
+    Store(#[from] tauri_plugin_store::Error),
     #[error("Vault not initialized")]
     VaultNotInitialized,
 }
