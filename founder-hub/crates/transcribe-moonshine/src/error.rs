@@ -4,10 +4,7 @@ pub enum Error {
     Io(#[from] std::io::Error),
 
     #[error(transparent)]
-    HyprOnnx(#[from] hypr_onnx::Error),
-
-    #[error(transparent)]
-    Ort(#[from] hypr_onnx::ort::Error),
+    Moonshine(#[from] hypr_moonshine::Error),
 
     #[error("invalid model name: {0}")]
     InvalidModelName(String),
