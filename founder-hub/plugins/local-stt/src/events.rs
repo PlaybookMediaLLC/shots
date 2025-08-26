@@ -1,54 +1,35 @@
-use tauri::Manager;
-
-use crate::{LocalSttPluginExt, SharedState};
+use crate::LocalSttPluginExt;
 use tauri_plugin_windows::HyprWindow;
 
 pub fn on_event<R: tauri::Runtime>(app: &tauri::AppHandle<R>, event: &tauri::RunEvent) {
-    let state = app.state::<SharedState>();
-
     match event {
-        tauri::RunEvent::WindowEvent { label, event, .. } => match event {
-            tauri::WindowEvent::CloseRequested { .. } | tauri::WindowEvent::Destroyed => {
-                let hypr_window = match label.parse::<HyprWindow>() {
-                    Ok(window) => window,
-                    Err(e) => {
-                        tracing::warn!("window_parse_error: {:?}", e);
-                        return;
-                    }
-                };
-
-                if hypr_window != HyprWindow::Main {
+        tauri::RunEvent::WindowEvent { label, event, .. } => {
+            let hypr_window = match label.parse::<HyprWindow>() {
+                Ok(window) => window,
+                Err(e) => {
+                    tracing::warn!("parse_error: {:?}", e);
                     return;
                 }
+            };
 
-                tracing::info!("events: stopping servers");
-
-                tokio::task::block_in_place(|| {
-                    tokio::runtime::Handle::current().block_on(async {
-                        let mut guard = state.lock().await;
-
-                        if let Some(_) = guard.internal_server.take() {
-                            guard.internal_server = None;
-                        }
-                        if let Some(_) = guard.external_server.take() {
-                            guard.external_server = None;
-                        }
-                        for (_, (task, token)) in guard.download_task.drain() {
-                            token.cancel();
-                            task.abort();
-                        }
-                    });
-                });
+            if hypr_window != HyprWindow::Main {
+                return;
             }
-            tauri::WindowEvent::Focused(true) => {
-                tokio::task::block_in_place(|| {
-                    tokio::runtime::Handle::current().block_on(async {
-                        let _ = app.start_server(None).await;
+
+            match event {
+                tauri::WindowEvent::Focused(true) => {
+                    tokio::task::block_in_place(|| {
+                        tokio::runtime::Handle::current().block_on(async {
+                            match app.start_server(None).await {
+                                Ok(_) => tracing::info!("server_started"),
+                                Err(e) => tracing::error!("server_start_failed: {:?}", e),
+                            }
+                        });
                     });
-                });
+                }
+                _ => {}
             }
-            _ => {}
-        },
+        }
         _ => {}
     }
 }
