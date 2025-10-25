@@ -5,5 +5,5 @@ export const Route = createFileRoute("/_view/app/")({
 });
 
 function Component() {
-  return <div>Hello "/app/"!</div>;
+  return <div>Hello "/_view/app/"!</div>;
 }
