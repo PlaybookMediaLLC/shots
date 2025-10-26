@@ -1,7 +1,4 @@
-import { createFileRoute, Link, Outlet, useNavigate } from "@tanstack/react-router";
-
-import { signOutFn } from "@/functions/auth";
-import { useMutation } from "@tanstack/react-query";
+import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/_view")({
   component: Component,
@@ -25,12 +22,32 @@ function Header() {
     <header className="sticky top-0 bg-white/80 backdrop-blur-sm border-b border-neutral-100 z-50">
       <div className="max-w-6xl mx-auto px-4 sm:px-0 py-3 border-x border-neutral-100">
         <div className="flex items-center justify-between">
-          <Link
-            to="/"
-            className="font-semibold text-2xl font-serif hover:scale-105 transition-transform"
-          >
-            Hyprnote
-          </Link>
+          <div className="flex items-center gap-4">
+            <Link
+              to="/"
+              className="font-semibold text-2xl font-serif hover:scale-105 transition-transform"
+            >
+              Hyprnote
+            </Link>
+            <a
+              href="https://docs.hyprnote.com"
+              className="text-sm text-neutral-600 hover:text-neutral-800 transition-colors"
+            >
+              Docs
+            </a>
+            <a
+              href="https://hyprnote.com/blog"
+              className="text-sm text-neutral-600 hover:text-neutral-800 transition-colors"
+            >
+              Blog
+            </a>
+            <Link
+              to="/pricing"
+              className="text-sm text-neutral-600 hover:text-neutral-800 transition-colors"
+            >
+              Pricing
+            </Link>
+          </div>
           <nav className="flex items-center gap-6">
             <div className="flex gap-3">
               <HeaderUser />
@@ -50,42 +67,15 @@ function Header() {
 
 function HeaderUser() {
   const { user } = Route.useLoaderData();
-  const navigate = useNavigate();
-
-  const signOut = useMutation({
-    mutationFn: async () => {
-      const res = await signOutFn();
-      if (res.success) {
-        return true;
-      }
-
-      throw new Error(res.message);
-    },
-    onSuccess: () => {
-      navigate({ to: "/" });
-    },
-    onError: (error) => {
-      console.error(error);
-      navigate({ to: "/" });
-    },
-  });
 
   if (user) {
     return (
-      <div className="flex flex-row gap-2">
-        <Link
-          to="/app/account"
-          className="px-3 h-8 flex items-center text-sm text-neutral-500 hover:text-neutral-800 transition-colors"
-        >
-          Account
-        </Link>
-        <button
-          onClick={() => signOut.mutate()}
-          className="px-3 h-8 flex items-center text-sm text-neutral-500 hover:text-neutral-800 transition-colors"
-        >
-          Sign Out
-        </button>
-      </div>
+      <Link
+        to="/app/account"
+        className="px-3 h-8 flex items-center text-sm text-neutral-500 hover:text-neutral-800 transition-colors"
+      >
+        Account
+      </Link>
     );
   }
 
