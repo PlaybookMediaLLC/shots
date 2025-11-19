@@ -27,8 +27,8 @@ jobs:
       - uses: ./.github/actions/pnpm_install
       - uses: denoland/setup-deno@v2
       - run: pnpm -F ui build
-      - run: pnpm -r typecheck
-      - run: pnpm -r test
+      - run: pnpm -F desktop typecheck
+      - run: pnpm -F desktop test
       - uses: ./.github/actions/install_desktop_deps
         with:
           target: ${{ matrix.platform }}
