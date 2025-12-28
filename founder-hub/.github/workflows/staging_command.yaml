@@ -18,12 +18,12 @@ jobs:
     outputs:
       allowed: ${{ steps.check.outputs.allowed }}
     steps:
+      - uses: actions/checkout@v4
       - id: check
-        run: |
-          case "${{ github.event.comment.user.login }}" in
-            yujonglee|ComputelessComputer) echo "allowed=true" >> $GITHUB_OUTPUT ;;
-            *) echo "allowed=false" >> $GITHUB_OUTPUT ;;
-          esac
+        uses: ./.github/actions/check-permission
+        with:
+          user: ${{ github.event.comment.user.login }}
+          allowed-users: yujonglee|ComputelessComputer
 
   parse_command:
     needs: permission
@@ -90,20 +90,18 @@ jobs:
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       REPO: ${{ github.repository }}
-      SHA: ${{ needs.parse_command.outputs.sha }}
-      BRANCH: ${{ needs.parse_command.outputs.branch }}
     steps:
       - uses: actions/checkout@v4
       - run: gh api repos/$REPO/issues/comments/${{ github.event.comment.id }}/reactions -f content='eyes' --silent
       - id: trigger
-        run: |
-          gh workflow run desktop_cd.yaml --repo $REPO --ref "$BRANCH" -f channel=staging
-          for i in {1..6}; do
-            sleep 5
-            RUN_ID=$(gh run list --workflow=desktop_cd.yaml --branch="$BRANCH" --json databaseId,createdAt --jq 'sort_by(.createdAt) | reverse | .[0].databaseId // empty')
-            [ -n "$RUN_ID" ] && break
-          done
-          echo "run_id=$RUN_ID" >> $GITHUB_OUTPUT
+        uses: ./.github/actions/trigger-workflow
+        with:
+          workflow: desktop_cd.yaml
+          ref: ${{ needs.parse_command.outputs.branch }}
+          channel: staging
+          token: ${{ secrets.GITHUB_TOKEN }}
+          repo: ${{ github.repository }}
+          max_attempts: "6"
 
   comment_result:
     needs: [permission, parse_command, trigger_build]
@@ -112,29 +110,40 @@ jobs:
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
-      - run: |
+      - uses: actions/checkout@v4
+      - id: build_data
+        run: |
           BRANCH="${{ needs.parse_command.outputs.branch }}"
           SHA="${{ needs.parse_command.outputs.sha }}"
           RUN_ID="${{ needs.trigger_build.outputs.run_id }}"
 
           if [ -n "$RUN_ID" ]; then
-            BODY="🚀 Staging build triggered
-          - Branch: \`$BRANCH\`
-          - SHA: \`${SHA:0:8}\`
-          - [View run](https://github.com/${{ github.repository }}/actions/runs/$RUN_ID)"
+            echo "success=true" >> $GITHUB_OUTPUT
+            echo "title=Staging build triggered" >> $GITHUB_OUTPUT
+            DATA=$(jq -n \
+              --arg branch "\`$BRANCH\`" \
+              --arg sha "\`${SHA:0:8}\`" \
+              --arg run "[View run](https://github.com/${{ github.repository }}/actions/runs/$RUN_ID)" \
+              '{Branch: $branch, SHA: $sha, Run: $run}')
+            echo "data=$DATA" >> $GITHUB_OUTPUT
           else
-            BODY="❌ Failed to trigger staging build
-          - Branch: \`$BRANCH\`
-          - SHA: \`${SHA:0:8}\`
-          - [View logs](https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }})"
+            echo "success=false" >> $GITHUB_OUTPUT
+            echo "title=Failed to trigger staging build" >> $GITHUB_OUTPUT
+            DATA=$(jq -n \
+              --arg branch "\`$BRANCH\`" \
+              --arg sha "\`${SHA:0:8}\`" \
+              --arg logs "[View logs](https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }})" \
+              '{Branch: $branch, SHA: $sha, Logs: $logs}')
+            echo "data=$DATA" >> $GITHUB_OUTPUT
           fi
-          BODY=$(echo "$BODY" | sed 's/^[[:space:]]*//')
-
-          if [ -n "${{ github.event.issue.pull_request }}" ]; then
-            gh pr comment ${{ github.event.issue.number }} --repo ${{ github.repository }} --body "$BODY"
-          else
-            gh issue comment ${{ github.event.issue.number }} --repo ${{ github.repository }} --body "$BODY"
-          fi
+      - uses: ./.github/actions/comment-result
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          repo: ${{ github.repository }}
+          issue_number: ${{ github.event.issue.number }}
+          success: ${{ steps.build_data.outputs.success }}
+          title: ${{ steps.build_data.outputs.title }}
+          data: ${{ steps.build_data.outputs.data }}
       - if: needs.parse_command.outputs.needs_cleanup == 'true'
         env:
           GH_TOKEN: ${{ secrets.PAT_TOKEN }}
