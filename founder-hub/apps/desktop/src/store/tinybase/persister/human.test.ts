@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 
 import { SCHEMA, type Schemas } from "@hypr/store";
 
-import { createHumanPersister, jsonToContent, storeToJson } from "./human";
+import { createHumanPersister } from "./human";
 
 vi.mock("@hypr/plugin-path2", () => ({
   commands: {
@@ -12,6 +12,7 @@ vi.mock("@hypr/plugin-path2", () => ({
 }));
 
 vi.mock("@tauri-apps/plugin-fs", () => ({
+  mkdir: vi.fn().mockResolvedValue(undefined),
   readTextFile: vi.fn(),
   writeTextFile: vi.fn().mockResolvedValue(undefined),
 }));
@@ -21,84 +22,6 @@ function createTestStore() {
     .setTablesSchema(SCHEMA.table)
     .setValuesSchema(SCHEMA.value);
 }
-
-describe("humanPersister roundtrip", () => {
-  test("json -> store -> json preserves all data", () => {
-    const original = {
-      "human-1": {
-        user_id: "user-1",
-        created_at: "2024-01-01T00:00:00Z",
-        name: "John Doe",
-        email: "john@example.com",
-        org_id: "org-1",
-        job_title: "Engineer",
-        linkedin_username: "johndoe",
-        memo: "Some notes",
-      },
-      "human-2": {
-        user_id: "user-1",
-        created_at: "2024-01-02T00:00:00Z",
-        name: "Jane Smith",
-        email: "jane@example.com",
-        org_id: "org-2",
-        job_title: "Manager",
-        linkedin_username: "janesmith",
-        memo: "",
-      },
-    };
-
-    const [tables] = jsonToContent(original);
-    const store = createMergeableStore();
-    store.setTables(tables);
-    const result = storeToJson(store);
-
-    expect(result).toEqual(original);
-  });
-
-  test("store -> json -> store preserves all data", () => {
-    const store = createMergeableStore();
-
-    const originalHumans = {
-      "human-1": {
-        user_id: "user-1",
-        created_at: "2024-01-01T00:00:00Z",
-        name: "John Doe",
-        email: "john@example.com",
-        org_id: "org-1",
-        job_title: "Engineer",
-        linkedin_username: "johndoe",
-        memo: "Some notes",
-      },
-      "human-2": {
-        user_id: "user-1",
-        created_at: "2024-01-02T00:00:00Z",
-        name: "Jane Smith",
-        email: "jane@example.com",
-        org_id: "org-2",
-        job_title: "Manager",
-        linkedin_username: "janesmith",
-        memo: "",
-      },
-    };
-
-    store.setTable("humans", originalHumans);
-    const json = storeToJson(store);
-    const [tables] = jsonToContent(json);
-
-    expect(tables).toEqual({ humans: originalHumans });
-  });
-
-  test("handles empty data", () => {
-    const original = {};
-
-    const [tables] = jsonToContent(original);
-    const store = createMergeableStore();
-    store.setTables(tables);
-    const result = storeToJson(store);
-
-    expect(result).toEqual({});
-  });
-});
 
 describe("createHumanPersister", () => {
   let store: ReturnType<typeof createTestStore>;
