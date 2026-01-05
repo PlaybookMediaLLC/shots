@@ -1,46 +1,17 @@
-import { createMergeableStore } from "tinybase/with-schemas";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
-import { SCHEMA, type Schemas } from "@hypr/store";
+import type { Schemas } from "@hypr/store";
 
+import {
+  createTestStore,
+  MOCK_DATA_DIR,
+  setupEntityPersisterMocks,
+  TEST_UUID_1,
+  TEST_UUID_2,
+} from "../testing/mocks";
 import { createOrganizationPersister } from "./persister";
-import { parseMarkdownWithFrontmatter } from "./utils";
 
-vi.mock("@hypr/plugin-path2", () => ({
-  commands: {
-    base: vi.fn().mockResolvedValue("/mock/data/dir/hyprnote"),
-  },
-}));
-
-vi.mock("@hypr/plugin-fs-sync", () => ({
-  commands: {
-    deserialize: vi.fn(),
-    serialize: vi.fn().mockResolvedValue({ status: "ok", data: "" }),
-    writeFrontmatterBatch: vi
-      .fn()
-      .mockResolvedValue({ status: "ok", data: null }),
-    readFrontmatterBatch: vi.fn(),
-    cleanupOrphanFiles: vi.fn().mockResolvedValue({ status: "ok", data: 0 }),
-  },
-}));
-
-vi.mock("@tauri-apps/plugin-fs", () => ({
-  mkdir: vi.fn().mockResolvedValue(undefined),
-  readDir: vi.fn(),
-  readTextFile: vi.fn(),
-  writeTextFile: vi.fn().mockResolvedValue(undefined),
-  exists: vi.fn(),
-  remove: vi.fn().mockResolvedValue(undefined),
-}));
-
-function createTestStore() {
-  return createMergeableStore()
-    .setTablesSchema(SCHEMA.table)
-    .setValuesSchema(SCHEMA.value);
-}
-
-const ORG_UUID_1 = "550e8400-e29b-41d4-a716-446655440000";
-const ORG_UUID_2 = "550e8400-e29b-41d4-a716-446655440001";
+setupEntityPersisterMocks();
 
 describe("createOrganizationPersister", () => {
   let store: ReturnType<typeof createTestStore>;
@@ -66,7 +37,7 @@ describe("createOrganizationPersister", () => {
       vi.mocked(fsSyncCommands.readFrontmatterBatch).mockResolvedValue({
         status: "ok",
         data: {
-          [ORG_UUID_1]: {
+          [TEST_UUID_1]: {
             frontmatter: {
               created_at: "2024-01-01T00:00:00Z",
               name: "Acme Corp",
@@ -81,11 +52,11 @@ describe("createOrganizationPersister", () => {
       await persister.load();
 
       expect(fsSyncCommands.readFrontmatterBatch).toHaveBeenCalledWith(
-        "/mock/data/dir/hyprnote/organizations",
+        `${MOCK_DATA_DIR}/organizations`,
       );
 
       const organizations = store.getTable("organizations");
-      expect(organizations[ORG_UUID_1]).toEqual({
+      expect(organizations[TEST_UUID_1]).toEqual({
         user_id: "user-1",
         created_at: "2024-01-01T00:00:00Z",
         name: "Acme Corp",
@@ -112,7 +83,7 @@ describe("createOrganizationPersister", () => {
       vi.mocked(fsSyncCommands.readFrontmatterBatch).mockResolvedValue({
         status: "ok",
         data: {
-          [ORG_UUID_1]: {
+          [TEST_UUID_1]: {
             frontmatter: {
               created_at: "2024-01-01T00:00:00Z",
               name: "Acme Corp",
@@ -128,7 +99,7 @@ describe("createOrganizationPersister", () => {
 
       const organizations = store.getTable("organizations");
       expect(Object.keys(organizations)).toHaveLength(1);
-      expect(organizations[ORG_UUID_1]).toBeDefined();
+      expect(organizations[TEST_UUID_1]).toBeDefined();
     });
   });
 
@@ -137,7 +108,7 @@ describe("createOrganizationPersister", () => {
       const { mkdir } = await import("@tauri-apps/plugin-fs");
       const { commands: fsSyncCommands } = await import("@hypr/plugin-fs-sync");
 
-      store.setRow("organizations", ORG_UUID_1, {
+      store.setRow("organizations", TEST_UUID_1, {
         user_id: "user-1",
         created_at: "2024-01-01T00:00:00Z",
         name: "Acme Corp",
@@ -146,12 +117,9 @@ describe("createOrganizationPersister", () => {
       const persister = createOrganizationPersister<Schemas>(store);
       await persister.save();
 
-      expect(mkdir).toHaveBeenCalledWith(
-        "/mock/data/dir/hyprnote/organizations",
-        {
-          recursive: true,
-        },
-      );
+      expect(mkdir).toHaveBeenCalledWith(`${MOCK_DATA_DIR}/organizations`, {
+        recursive: true,
+      });
 
       expect(fsSyncCommands.writeFrontmatterBatch).toHaveBeenCalledWith([
         [
@@ -163,7 +131,7 @@ describe("createOrganizationPersister", () => {
             },
             content: "",
           },
-          `/mock/data/dir/hyprnote/organizations/${ORG_UUID_1}.md`,
+          `${MOCK_DATA_DIR}/organizations/${TEST_UUID_1}.md`,
         ],
       ]);
     });
@@ -180,13 +148,13 @@ describe("createOrganizationPersister", () => {
     test("saves multiple organizations in single batch call", async () => {
       const { commands: fsSyncCommands } = await import("@hypr/plugin-fs-sync");
 
-      store.setRow("organizations", ORG_UUID_1, {
+      store.setRow("organizations", TEST_UUID_1, {
         user_id: "user-1",
         created_at: "2024-01-01T00:00:00Z",
         name: "Acme Corp",
       });
 
-      store.setRow("organizations", ORG_UUID_2, {
+      store.setRow("organizations", TEST_UUID_2, {
         user_id: "user-1",
         created_at: "2024-01-02T00:00:00Z",
         name: "Beta Inc",
@@ -203,10 +171,10 @@ describe("createOrganizationPersister", () => {
 
       const paths = batchItems.map((item: [unknown, string]) => item[1]);
       expect(paths).toContain(
-        `/mock/data/dir/hyprnote/organizations/${ORG_UUID_1}.md`,
+        `${MOCK_DATA_DIR}/organizations/${TEST_UUID_1}.md`,
       );
       expect(paths).toContain(
-        `/mock/data/dir/hyprnote/organizations/${ORG_UUID_2}.md`,
+        `${MOCK_DATA_DIR}/organizations/${TEST_UUID_2}.md`,
       );
     });
   });
@@ -225,7 +193,7 @@ describe("createOrganizationPersister", () => {
       });
 
       const mockJsonData = {
-        [ORG_UUID_1]: {
+        [TEST_UUID_1]: {
           user_id: "user-1",
           created_at: "2024-01-01T00:00:00Z",
           name: "Acme Corp",
@@ -236,12 +204,9 @@ describe("createOrganizationPersister", () => {
       const persister = createOrganizationPersister<Schemas>(store);
       await persister.load();
 
-      expect(mkdir).toHaveBeenCalledWith(
-        "/mock/data/dir/hyprnote/organizations",
-        {
-          recursive: true,
-        },
-      );
+      expect(mkdir).toHaveBeenCalledWith(`${MOCK_DATA_DIR}/organizations`, {
+        recursive: true,
+      });
       expect(fsSyncCommands.writeFrontmatterBatch).toHaveBeenCalledWith([
         [
           {
@@ -252,62 +217,12 @@ describe("createOrganizationPersister", () => {
             },
             content: "",
           },
-          `/mock/data/dir/hyprnote/organizations/${ORG_UUID_1}.md`,
+          `${MOCK_DATA_DIR}/organizations/${TEST_UUID_1}.md`,
         ],
       ]);
       expect(remove).toHaveBeenCalledWith(
-        "/mock/data/dir/hyprnote/organizations.json",
+        `${MOCK_DATA_DIR}/organizations.json`,
       );
-    });
-  });
-});
-
-describe("utils", () => {
-  describe("parseMarkdownWithFrontmatter", () => {
-    test("parses markdown with frontmatter via plugin", async () => {
-      const { commands: fsSyncCommands } = await import("@hypr/plugin-fs-sync");
-
-      vi.mocked(fsSyncCommands.deserialize).mockResolvedValue({
-        status: "ok",
-        data: {
-          frontmatter: {
-            name: "Acme Corp",
-            user_id: "user-1",
-          },
-          content: "",
-        },
-      });
-
-      const content = `---
-name: Acme Corp
-user_id: user-1
----
-
-`;
-
-      const { frontmatter, body } = await parseMarkdownWithFrontmatter(content);
-
-      expect(frontmatter).toEqual({
-        name: "Acme Corp",
-        user_id: "user-1",
-      });
-      expect(body).toBe("");
-    });
-
-    test("returns empty frontmatter when plugin returns error", async () => {
-      const { commands: fsSyncCommands } = await import("@hypr/plugin-fs-sync");
-
-      vi.mocked(fsSyncCommands.deserialize).mockResolvedValue({
-        status: "error",
-        error: "Parse error",
-      });
-
-      const content = "Just some text without frontmatter";
-
-      const { frontmatter, body } = await parseMarkdownWithFrontmatter(content);
-
-      expect(frontmatter).toEqual({});
-      expect(body).toBe("Just some text without frontmatter");
     });
   });
 });
