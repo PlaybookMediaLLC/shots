@@ -1,10 +1,11 @@
 import { createEnv } from "@t3-oss/env-core";
 import { z } from "zod";
 
+import { slackEnvSchema } from "@hypr/slack-utils";
+
 export const env = createEnv({
   server: {
-    SLACK_BOT_TOKEN: z.string().startsWith("xoxb-"),
-    SLACK_APP_TOKEN: z.string().startsWith("xapp-"),
+    ...slackEnvSchema,
     MODAL_TOKEN_ID: z.string().startsWith("ak-"),
     MODAL_TOKEN_SECRET: z.string().startsWith("as-"),
   },
