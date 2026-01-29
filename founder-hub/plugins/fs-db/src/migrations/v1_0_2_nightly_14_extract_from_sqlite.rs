@@ -77,7 +77,7 @@ fn resolve_session_tags<'a>(
 pub struct Migrate;
 
 impl super::Migration for Migrate {
-    fn version(&self) -> &'static Version {
+    fn introduced_in(&self) -> &'static Version {
         version_from_name!()
     }
 
@@ -89,6 +89,10 @@ impl super::Migration for Migrate {
 async fn run_inner(base_dir: &Path) -> Result<()> {
     let sqlite_path = base_dir.join("db.sqlite");
     if !sqlite_path.exists() {
+        return Ok(());
+    }
+
+    if hypr_db_parser::v1::validate(&sqlite_path).await.is_err() {
         return Ok(());
     }
 
