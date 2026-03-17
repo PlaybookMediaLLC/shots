@@ -8,4 +8,3 @@ crossterm = { workspace = true }
 ratatui = { workspace = true }
 tokio = { workspace = true, features = ["sync", "rt", "time"] }
 tokio-stream = { workspace = true }
-tui-textarea = { workspace = true }

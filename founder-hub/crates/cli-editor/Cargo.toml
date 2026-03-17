@@ -1,0 +1,9 @@
+[package]
+name = "cli-editor"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+crossterm = { workspace = true }
+ratatui = { workspace = true }
+regex = { workspace = true }
