@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 use futures_util::StreamExt;
 use owhisper_interface::ListenParams;
 use owhisper_interface::batch_sse::{BatchSseMessage, EVENT_NAME as BATCH_EVENT};
+use owhisper_interface::batch_stream::BatchStreamEvent;
 use owhisper_interface::progress::InferenceProgress;
 use owhisper_interface::stream::StreamResponse;
 
@@ -264,28 +265,9 @@ impl<S> SseParserState<S> {
     ) -> Option<Result<StreamingBatchEvent, Error>> {
         self.last_percentage = self.last_percentage.max(progress.percentage);
 
-        let response = StreamResponse::TranscriptResponse {
-            start: 0.0,
-            duration: self.audio_duration_secs * progress.percentage,
-            is_final: false,
-            speech_final: false,
-            from_finalize: false,
-            channel: owhisper_interface::stream::Channel {
-                alternatives: vec![owhisper_interface::stream::Alternatives {
-                    transcript: progress.partial_text.clone().unwrap_or_default(),
-                    languages: vec![],
-                    words: vec![],
-                    confidence: 0.0,
-                }],
-            },
-            metadata: owhisper_interface::stream::Metadata::default(),
-            channel_index: vec![0, 1],
-        };
-
-        Some(Ok(StreamingBatchEvent {
-            response,
+        Some(Ok(BatchStreamEvent::Progress {
             percentage: progress.percentage,
-            final_batch_response: None,
+            partial_text: progress.partial_text,
         }))
     }
 
@@ -307,53 +289,46 @@ impl<S> SseParserState<S> {
         };
         self.last_percentage = self.last_percentage.max(percentage);
 
-        Some(Ok(StreamingBatchEvent {
-            response,
-            percentage: self.last_percentage,
-            final_batch_response: None,
-        }))
+        let event = match response {
+            StreamResponse::TranscriptResponse { .. } => BatchStreamEvent::Segment {
+                response,
+                percentage: self.last_percentage,
+            },
+            StreamResponse::TerminalResponse {
+                request_id,
+                created,
+                duration,
+                channels,
+            } => BatchStreamEvent::Terminal {
+                request_id,
+                created,
+                duration,
+                channels,
+            },
+            StreamResponse::ErrorResponse {
+                error_code,
+                error_message,
+                provider,
+            } => BatchStreamEvent::Error {
+                error_code,
+                error_message,
+                provider,
+            },
+            other => BatchStreamEvent::Segment {
+                response: other,
+                percentage: self.last_percentage,
+            },
+        };
+
+        Some(Ok(event))
     }
 
     fn handle_result(
         &mut self,
         batch_response: owhisper_interface::batch::Response,
     ) -> Option<Result<StreamingBatchEvent, Error>> {
-        let transcript = batch_response
-            .results
-            .channels
-            .first()
-            .and_then(|c| c.alternatives.first())
-            .map(|a| a.transcript.clone())
-            .unwrap_or_default();
-
-        let duration = batch_response
-            .metadata
-            .get("duration")
-            .and_then(|v| v.as_f64())
-            .unwrap_or(self.audio_duration_secs);
-
-        let response = StreamResponse::TranscriptResponse {
-            start: 0.0,
-            duration,
-            is_final: true,
-            speech_final: true,
-            from_finalize: true,
-            channel: owhisper_interface::stream::Channel {
-                alternatives: vec![owhisper_interface::stream::Alternatives {
-                    transcript,
-                    languages: vec![],
-                    words: vec![],
-                    confidence: 0.0,
-                }],
-            },
-            metadata: owhisper_interface::stream::Metadata::default(),
-            channel_index: vec![0, 1],
-        };
-
-        Some(Ok(StreamingBatchEvent {
-            response,
-            percentage: 1.0,
-            final_batch_response: Some(batch_response),
+        Some(Ok(BatchStreamEvent::Result {
+            response: batch_response,
         }))
     }
 }
