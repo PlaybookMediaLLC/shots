@@ -29,3 +29,20 @@ pub enum Error {
     #[error("mutex poisoned")]
     Poisoned,
 }
+
+impl From<hypr_cli_process::ProcessError> for Error {
+    fn from(value: hypr_cli_process::ProcessError) -> Self {
+        match value {
+            hypr_cli_process::ProcessError::MissingStdin => Self::MissingStdin,
+            hypr_cli_process::ProcessError::MissingStdout => Self::MissingStdout,
+            hypr_cli_process::ProcessError::StdinWrite(error) => Self::StdinWrite(error),
+            hypr_cli_process::ProcessError::StdoutRead(error) => Self::StdoutRead(error),
+            hypr_cli_process::ProcessError::Wait(error) => Self::Wait(error),
+            hypr_cli_process::ProcessError::Kill(error) => Self::Kill(error),
+            hypr_cli_process::ProcessError::ProcessFailed { detail } => {
+                Self::ProcessFailed { detail }
+            }
+            hypr_cli_process::ProcessError::Cancelled => Self::Cancelled,
+        }
+    }
+}
