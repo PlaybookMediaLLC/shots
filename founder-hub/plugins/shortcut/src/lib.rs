@@ -19,8 +19,6 @@ fn make_specta_builder<R: tauri::Runtime>() -> tauri_specta::Builder<R> {
         .commands(tauri_specta::collect_commands![
             commands::register_hotkey::<tauri::Wry>,
             commands::unregister_hotkey::<tauri::Wry>,
-            commands::check_permissions::<tauri::Wry>,
-            commands::request_accessibility_permission::<tauri::Wry>,
         ])
         .events(tauri_specta::collect_events![ShortcutEvent])
         .error_handling(tauri_specta::ErrorHandlingMode::Result)
@@ -33,7 +31,7 @@ pub fn init() -> tauri::plugin::TauriPlugin<tauri::Wry> {
         .invoke_handler(specta_builder.invoke_handler())
         .setup(move |app, _api| {
             specta_builder.mount_events(app);
-            let handler = Handler::new(app.clone());
+            let handler = Handler::new();
             app.manage(handler);
             Ok(())
         })

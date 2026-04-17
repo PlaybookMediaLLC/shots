@@ -21,22 +21,6 @@ async unregisterHotkey() : Promise<Result<null, string>> {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
 }
-},
-async checkPermissions() : Promise<Result<Permissions, string>> {
-    try {
-    return { status: "ok", data: await TAURI_INVOKE("plugin:shortcut|check_permissions") };
-} catch (e) {
-    if(e instanceof Error) throw e;
-    else return { status: "error", error: e  as any };
-}
-},
-async requestAccessibilityPermission() : Promise<Result<boolean, string>> {
-    try {
-    return { status: "ok", data: await TAURI_INVOKE("plugin:shortcut|request_accessibility_permission") };
-} catch (e) {
-    if(e instanceof Error) throw e;
-    else return { status: "error", error: e  as any };
-}
 }
 }
 
@@ -58,8 +42,7 @@ shortcutEvent: "plugin:shortcut:shortcut-event"
 export type HotKey = { key: number | null; modifiers: Modifier[] }
 export type Modifier = "command" | "option" | "shift" | "control" | "fn"
 export type Options = { useDoubleTapOnly?: boolean; doubleTapLockEnabled?: boolean; minimumKeyTimeMs?: number }
-export type Permissions = { accessibility: boolean; inputMonitoring: boolean }
-export type ShortcutEvent = { type: "start" } | { type: "stop" } | { type: "cancel" } | { type: "discard" } | { type: "permission"; accessibility: boolean; input_monitoring: boolean }
+export type ShortcutEvent = { type: "pressed" } | { type: "released" } | { type: "cancelled" } | { type: "discarded" }
 
 /** tauri-specta globals **/
 

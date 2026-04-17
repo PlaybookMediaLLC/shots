@@ -295,18 +295,6 @@
       "type": "string",
       "oneOf": [
         {
-          "description": "Enables the check_permissions command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-check-permissions",
-          "markdownDescription": "Enables the check_permissions command without any pre-configured scope."
-        },
-        {
-          "description": "Denies the check_permissions command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-check-permissions",
-          "markdownDescription": "Denies the check_permissions command without any pre-configured scope."
-        },
-        {
           "description": "Enables the register_hotkey command without any pre-configured scope.",
           "type": "string",
           "const": "allow-register-hotkey",
@@ -317,18 +305,6 @@
           "type": "string",
           "const": "deny-register-hotkey",
           "markdownDescription": "Denies the register_hotkey command without any pre-configured scope."
-        },
-        {
-          "description": "Enables the request_accessibility_permission command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-request-accessibility-permission",
-          "markdownDescription": "Enables the request_accessibility_permission command without any pre-configured scope."
-        },
-        {
-          "description": "Denies the request_accessibility_permission command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-request-accessibility-permission",
-          "markdownDescription": "Denies the request_accessibility_permission command without any pre-configured scope."
         },
         {
           "description": "Enables the unregister_hotkey command without any pre-configured scope.",
@@ -343,10 +319,10 @@
           "markdownDescription": "Denies the unregister_hotkey command without any pre-configured scope."
         },
         {
-          "description": "Default permissions for the plugin\n#### This default permission set includes:\n\n- `allow-register-hotkey`\n- `allow-unregister-hotkey`\n- `allow-check-permissions`\n- `allow-request-accessibility-permission`",
+          "description": "Default permissions for the plugin\n#### This default permission set includes:\n\n- `allow-register-hotkey`\n- `allow-unregister-hotkey`",
           "type": "string",
           "const": "default",
-          "markdownDescription": "Default permissions for the plugin\n#### This default permission set includes:\n\n- `allow-register-hotkey`\n- `allow-unregister-hotkey`\n- `allow-check-permissions`\n- `allow-request-accessibility-permission`"
+          "markdownDescription": "Default permissions for the plugin\n#### This default permission set includes:\n\n- `allow-register-hotkey`\n- `allow-unregister-hotkey`"
         }
       ]
     }
