@@ -1,11 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { fetchPublicSharedNoteResult } from "@/lib/shared-note-api";
+import { fetchPublicSharedNotePreviewResult } from "@/lib/shared-note-api";
 import { renderSharedNoteOgImage } from "@/lib/og-image";
-import {
-  getSharedNoteDescription,
-  publicShareSlugSchema,
-} from "@/lib/shared-notes";
+import { publicShareSlugSchema } from "@/lib/shared-notes";
 
 export const Route = createFileRoute("/api/og/share/public/$publicSlug")({
   server: {
@@ -14,15 +11,17 @@ export const Route = createFileRoute("/api/og/share/public/$publicSlug")({
         const publicSlug = publicShareSlugSchema.safeParse(params.publicSlug);
         if (!publicSlug.success) return notFound();
 
-        const result = await fetchPublicSharedNoteResult(publicSlug.data);
+        const result = await fetchPublicSharedNotePreviewResult(
+          publicSlug.data,
+        );
         if (result.status === "unavailable") return notFound();
         if (result.status === "error") return serviceUnavailable();
 
         return renderSharedNoteOgImage({
-          title: result.snapshot.title || "Shared note",
-          description:
-            getSharedNoteDescription(result.snapshot.body) || undefined,
-          publishedAt: result.snapshot.publishedAt,
+          title: result.preview.title || "Shared note",
+          summary: result.preview.summary,
+          participants: result.preview.participants,
+          meetingAt: result.preview.meetingAt,
         });
       },
     },
