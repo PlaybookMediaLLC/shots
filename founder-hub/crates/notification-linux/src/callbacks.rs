@@ -10,35 +10,6 @@ static TIMEOUT_CB: NotificationCallback = Mutex::new(None);
 static OPTION_SELECTED_CB: NotificationOptionCallback = Mutex::new(None);
 static FOOTER_ACTION_CB: NotificationCallback = Mutex::new(None);
 
-#[derive(Debug, PartialEq, Eq)]
-pub(crate) enum PrimaryAction<'a> {
-    Accept { label: &'a str, destructive: bool },
-    Options(&'a [String]),
-}
-
-pub(crate) fn primary_action(
-    notification: &anlg_notification_interface::Notification,
-) -> PrimaryAction<'_> {
-    if let Some(options) = notification
-        .options
-        .as_deref()
-        .filter(|options| !options.is_empty())
-    {
-        return PrimaryAction::Options(options);
-    }
-
-    PrimaryAction::Accept {
-        label: notification
-            .action_label
-            .as_deref()
-            .unwrap_or("Open Anarlog"),
-        destructive: matches!(
-            notification.action_variant,
-            Some(anlg_notification_interface::NotificationActionVariant::Destructive)
-        ),
-    }
-}
-
 pub fn setup_notification_confirm_handler<F>(f: F)
 where
     F: Fn(String) + Send + Sync + 'static,
@@ -122,46 +93,6 @@ mod tests {
     use std::sync::{Arc, Mutex};
 
     use super::*;
-
-    #[test]
-    fn resolves_linux_primary_actions_from_the_shared_notification_contract() {
-        let default_action = anlg_notification_interface::Notification::builder()
-            .title("Upcoming event")
-            .message("Starting soon")
-            .build();
-        assert_eq!(
-            primary_action(&default_action),
-            PrimaryAction::Accept {
-                label: "Open Anarlog",
-                destructive: false,
-            }
-        );
-
-        let destructive_action = anlg_notification_interface::Notification::builder()
-            .title("Did your meeting end?")
-            .message("Anarlog will stop listening soon.")
-            .action_label("Stop")
-            .action_variant(anlg_notification_interface::NotificationActionVariant::Destructive)
-            .build();
-        assert_eq!(
-            primary_action(&destructive_action),
-            PrimaryAction::Accept {
-                label: "Stop",
-                destructive: true,
-            }
-        );
-
-        let options_action = anlg_notification_interface::Notification::builder()
-            .title("Choose a meeting")
-            .message("")
-            .action_label("Ignored when options are present")
-            .options(vec!["Design sync".to_string(), "Planning".to_string()])
-            .build();
-        assert_eq!(
-            primary_action(&options_action),
-            PrimaryAction::Options(&["Design sync".to_string(), "Planning".to_string()])
-        );
-    }
 
     #[test]
     fn routes_each_linux_notification_action_to_its_registered_handler() {

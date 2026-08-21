@@ -4,6 +4,9 @@ pub use anlg_notification_interface::*;
 mod callbacks;
 
 #[cfg(target_os = "linux")]
+mod icon;
+
+#[cfg(target_os = "linux")]
 mod r#impl;
 
 #[cfg(target_os = "linux")]
