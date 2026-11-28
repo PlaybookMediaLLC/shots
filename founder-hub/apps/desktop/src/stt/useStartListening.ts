@@ -156,6 +156,7 @@ export function useStartListeningState(
         lifecycle.ready,
       ]);
     if (!canStartLiveSession(sessionId)) {
+      lifecycle.dispose();
       await releaseCloudsyncDeferral();
       return;
     }

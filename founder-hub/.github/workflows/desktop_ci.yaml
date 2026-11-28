@@ -18,7 +18,7 @@ on:
       - scripts/repack-linux-appimage.test.mjs
       - apps/cli/**
       - apps/desktop/**
-      - packages/utils/**
+      - packages/**
       - plugins/**
       - crates/**
       - Cargo.toml
@@ -31,11 +31,14 @@ on:
       - scripts/repack-linux-appimage.test.mjs
       - apps/cli/**
       - apps/desktop/**
-      - packages/utils/**
+      - packages/**
       - plugins/**
       - crates/**
       - Cargo.toml
       - Cargo.lock
+
+permissions:
+  contents: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
@@ -63,7 +66,7 @@ jobs:
         run: pnpm -F desktop test --shard="$SHARD/$SHARD_TOTAL"
 
   macos_ci:
-    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call' }}
     defaults:
       run:
         shell: bash
@@ -198,7 +201,7 @@ jobs:
             plugins/db/permissions/schemas/schema.json
 
   windows_ci:
-    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call' }}
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -252,7 +255,7 @@ jobs:
           VITE_SHOTS_URL: ${{ secrets.VITE_SHOTS_URL }}
           VITE_R2_DOWNLOAD_BASE_URL: ${{ secrets.VITE_R2_DOWNLOAD_BASE_URL }}
           VITE_APP_URL: https://shots.playbookmedia.io
-          VITE_API_URL: https://api.shots.playbookmedia.io
+          VITE_API_URL: https://founder-hub-api.shots.playbookmedia.io
           VITE_PRO_PRODUCT_ID: ${{ secrets.VITE_PRO_PRODUCT_ID }}
       - if: github.event_name == 'workflow_dispatch' || inputs.rebuild_cloudsync
         shell: pwsh
@@ -416,7 +419,7 @@ jobs:
           retention-days: 7
 
   linux_ci:
-    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call' }}
     strategy:
       fail-fast: false
       matrix:
@@ -484,7 +487,7 @@ jobs:
           VITE_SHOTS_URL: ${{ secrets.VITE_SHOTS_URL }}
           VITE_R2_DOWNLOAD_BASE_URL: ${{ secrets.VITE_R2_DOWNLOAD_BASE_URL }}
           VITE_APP_URL: https://shots.playbookmedia.io
-          VITE_API_URL: https://api.shots.playbookmedia.io
+          VITE_API_URL: https://founder-hub-api.shots.playbookmedia.io
           VITE_PRO_PRODUCT_ID: ${{ secrets.VITE_PRO_PRODUCT_ID }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
@@ -646,7 +649,7 @@ jobs:
       - run: pnpm -F desktop i18n:check
 
   desktop_swift:
-    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call' }}
     runs-on: macos-15
     defaults:
       run:

@@ -235,7 +235,16 @@ impl ChannelSplitProxy {
                         SplitEvent::Text { channel, raw } => {
                             let raw_log = proxy_debug_enabled().then(|| raw.clone());
                             let upstream_error = Provider::detect_any_error(raw.as_bytes())
-                                .map(|error| (error.to_ws_close_code(), error.message));
+                                .map(|error| {
+                                    tracing::warn!(
+                                        anarlog.stream.channel = channel,
+                                        http.response.status_code = error.http_code,
+                                        anarlog.stt.provider.error_code = ?error.provider_code,
+                                        error.type = "provider_rejected_stream",
+                                        "split_upstream_error_detected"
+                                    );
+                                    (error.to_ws_close_code(), "provider error".to_string())
+                                });
                             let transformed = match &response_transformers[channel as usize] {
                                 Some(transformer) => transformer(&raw),
                                 None => Some(raw),

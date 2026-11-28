@@ -9,9 +9,52 @@ struct AccountIdentity: Codable, Equatable {
 
 private struct PendingRecording: Codable, Equatable {
   let id: String
-  let url: URL
+  let filename: String
   let recordedAt: Date
   let accountUserId: String
+
+  enum CodingKeys: String, CodingKey {
+    case id
+    case filename
+    case url
+    case recordedAt
+    case accountUserId
+  }
+
+  init(id: String, filename: String, recordedAt: Date, accountUserId: String) {
+    self.id = id
+    self.filename = filename
+    self.recordedAt = recordedAt
+    self.accountUserId = accountUserId
+  }
+
+  init(from decoder: Decoder) throws {
+    let container = try decoder.container(keyedBy: CodingKeys.self)
+    id = try container.decode(String.self, forKey: .id)
+    if let storedFilename = try container.decodeIfPresent(String.self, forKey: .filename) {
+      filename = (storedFilename as NSString).lastPathComponent
+    } else {
+      let legacyURL = try container.decode(URL.self, forKey: .url)
+      filename = legacyURL.lastPathComponent
+    }
+    recordedAt = try container.decode(Date.self, forKey: .recordedAt)
+    accountUserId = try container.decode(String.self, forKey: .accountUserId)
+  }
+
+  func encode(to encoder: Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(id, forKey: .id)
+    try container.encode(filename, forKey: .filename)
+    try container.encode(recordedAt, forKey: .recordedAt)
+    try container.encode(accountUserId, forKey: .accountUserId)
+  }
+
+  var url: URL {
+    FileManager.default
+      .urls(for: .documentDirectory, in: .userDomainMask)[0]
+      .appendingPathComponent("Recordings", isDirectory: true)
+      .appendingPathComponent(filename)
+  }
 }
 
 final class WatchSyncController: NSObject, ObservableObject {
@@ -109,7 +152,7 @@ final class WatchSyncController: NSObject, ObservableObject {
   ) {
     let recording = PendingRecording(
       id: url.deletingPathExtension().lastPathComponent,
-      url: url,
+      filename: url.lastPathComponent,
       recordedAt: recordedAt,
       accountUserId: accountUserId
     )

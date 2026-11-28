@@ -2,6 +2,7 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 import { z } from "zod";
 
 import { signOutFn } from "@/functions/auth";
+import { sanitizeInternalReturnPath } from "@/lib/auth-redirect";
 import { resetPrivateRouteAnalyticsIdentity } from "@/lib/private-route-analytics";
 
 const validateSearch = z.object({
@@ -16,6 +17,9 @@ export const Route = createFileRoute("/_view/callback/signout")({
   beforeLoad: async ({ search }) => {
     await signOutFn();
     resetPrivateRouteAnalyticsIdentity();
-    throw redirect({ to: search.redirect || "/" });
+    const safeRedirect = search.redirect
+      ? sanitizeInternalReturnPath(search.redirect)
+      : "/";
+    throw redirect({ to: safeRedirect });
   },
 });

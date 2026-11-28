@@ -803,6 +803,20 @@ impl MobileDbBridge {
         drop(state.executor);
         drop(state.db);
         block_on(&state.runtime, pool.close());
+        drop(state.listener_delivery);
+        let runtime = state.runtime;
+        match Arc::try_unwrap(runtime) {
+            Ok(rt) => rt.shutdown_background(),
+            Err(shared_runtime) => {
+                if tokio::runtime::Handle::try_current().is_ok() {
+                    let _ = std::thread::Builder::new()
+                        .name("mobile-bridge-rt-drop".to_string())
+                        .spawn(move || drop(shared_runtime));
+                } else {
+                    drop(shared_runtime);
+                }
+            }
+        }
 
         Ok(())
     }

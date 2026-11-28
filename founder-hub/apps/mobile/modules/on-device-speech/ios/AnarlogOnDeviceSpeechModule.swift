@@ -354,30 +354,91 @@ private enum OnDeviceSpeech {
     return segments
   }
 
+  private final class RecognitionGate: @unchecked Sendable {
+    private let lock = NSLock()
+    private var resumed = false
+    private var task: SFSpeechRecognitionTask?
+    private var continuation: CheckedContinuation<SFTranscription?, Error>?
+
+    func bind(continuation: CheckedContinuation<SFTranscription?, Error>) {
+      lock.lock()
+      self.continuation = continuation
+      lock.unlock()
+    }
+
+    func setTask(_ task: SFSpeechRecognitionTask?) {
+      lock.lock()
+      let alreadyResumed = resumed
+      self.task = task
+      lock.unlock()
+      if alreadyResumed {
+        task?.cancel()
+      }
+    }
+
+    func resume(returning value: SFTranscription?) {
+      lock.lock()
+      guard !resumed, let cont = continuation else {
+        lock.unlock()
+        return
+      }
+      resumed = true
+      continuation = nil
+      lock.unlock()
+      cont.resume(returning: value)
+    }
+
+    func resume(throwing error: Error) {
+      lock.lock()
+      guard !resumed, let cont = continuation else {
+        lock.unlock()
+        return
+      }
+      resumed = true
+      continuation = nil
+      lock.unlock()
+      cont.resume(throwing: error)
+    }
+
+    func cancel() {
+      lock.lock()
+      let activeTask = task
+      let cont = resumed ? nil : continuation
+      resumed = true
+      continuation = nil
+      lock.unlock()
+      activeTask?.cancel()
+      cont?.resume(throwing: CancellationError())
+    }
+  }
+
   // Resolves nil for a chunk with no speech, so the next chunk still runs.
   static func recognize(_ request: SFSpeechRecognitionRequest, with recognizer: SFSpeechRecognizer)
     async throws -> SFTranscription?
   {
-    var task: SFSpeechRecognitionTask?
-    let transcription: SFTranscription? = try await withCheckedThrowingContinuation {
-      continuation in
-      var resumed = false
-      task = recognizer.recognitionTask(with: request) { result, error in
-        guard !resumed else { return }
-        if let result, result.isFinal {
-          resumed = true
-          continuation.resume(returning: result.bestTranscription)
-        } else if let error {
-          resumed = true
-          if isNoSpeech(error) {
-            continuation.resume(returning: nil)
-          } else {
-            continuation.resume(throwing: error)
+    let gate = RecognitionGate()
+    return try await withTaskCancellationHandler {
+      try await withCheckedThrowingContinuation { continuation in
+        gate.bind(continuation: continuation)
+        if Task.isCancelled {
+          gate.cancel()
+          return
+        }
+        let task = recognizer.recognitionTask(with: request) { result, error in
+          if let result, result.isFinal {
+            gate.resume(returning: result.bestTranscription)
+          } else if let error {
+            if isNoSpeech(error) {
+              gate.resume(returning: nil)
+            } else {
+              gate.resume(throwing: error)
+            }
           }
         }
+        gate.setTask(task)
       }
+    } onCancel: {
+      gate.cancel()
     }
-    withExtendedLifetime(task) {}
-    return transcription
   }
 }

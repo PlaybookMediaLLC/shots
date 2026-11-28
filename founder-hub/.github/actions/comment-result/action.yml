@@ -23,9 +23,12 @@ runs:
       env:
         GH_TOKEN: ${{ inputs.token }}
         DATA: ${{ inputs.data }}
+        ISSUE_NUMBER: ${{ inputs.issue_number }}
+        REPO: ${{ inputs.repo }}
       run: |
+        set -euo pipefail
         json_to_md_table() {
-          echo "$1" | jq -r '
+          printf '%s' "$1" | jq -r '
             ([.[] | .header] | "| " + join(" | ") + " |"),
             ([.[] | "---"] | "| " + join(" | ") + " |"),
             ([.[] | .value] | "| " + join(" | ") + " |")
@@ -35,5 +38,5 @@ runs:
         TABLE=$(json_to_md_table "$DATA")
         BODY="$TABLE"
 
-        gh pr comment ${{ inputs.issue_number }} --repo ${{ inputs.repo }} --body "$BODY" 2>/dev/null || \
-        gh issue comment ${{ inputs.issue_number }} --repo ${{ inputs.repo }} --body "$BODY"
+        gh pr comment "$ISSUE_NUMBER" --repo "$REPO" --body "$BODY" 2>/dev/null || \
+        gh issue comment "$ISSUE_NUMBER" --repo "$REPO" --body "$BODY"

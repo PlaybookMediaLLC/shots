@@ -58,8 +58,11 @@ export function useSharedAttachmentResolver(
         cacheGeneration: row.cache_generation,
       })),
   });
-  const present = data.filter((row) => row.availability === "present");
-  const pathQueries = useQueries({
+  const present = useMemo(
+    () => data.filter((row) => row.availability === "present"),
+    [data],
+  );
+  const paths = useQueries({
     queries: present.map((row) => ({
       queryKey: [
         "shared-attachment-path",
@@ -89,17 +92,14 @@ export function useSharedAttachmentResolver(
       retry: false,
       staleTime: Infinity,
     })),
-  });
-  const paths = useMemo(
-    () =>
+    combine: (results) =>
       new Map(
         present.flatMap((row, index) => {
-          const resolution = pathQueries[index]?.data;
+          const resolution = results[index]?.data;
           return resolution ? ([[row.attachmentId, resolution]] as const) : [];
         }),
       ),
-    [pathQueries, present],
-  );
+  });
   return useCallback(
     (attachmentId: string) => paths.get(attachmentId) ?? null,
     [paths],

@@ -34,7 +34,13 @@ runs:
       env:
         VARS_JSON: ${{ inputs.vars }}
         PROMPT_TEMPLATE: ${{ inputs.prompt }}
+        DEVIN_UNLISTED: ${{ inputs.unlisted }}
+        DEVIN_IDEMPOTENT: ${{ inputs.idempotent }}
+        DEVIN_TITLE: ${{ inputs.title }}
+        DEVIN_TAGS: ${{ inputs.tags }}
+        DEVIN_API_KEY: ${{ inputs.api_key }}
       run: |
+        set -euo pipefail
         pip install -q jinja2
 
         PROMPT=$(python3 -c "
@@ -48,20 +54,20 @@ runs:
 
         DATA=$(jq -n \
           --arg prompt "$PROMPT" \
-          --argjson unlisted ${{ inputs.unlisted }} \
-          --argjson idempotent ${{ inputs.idempotent }} \
+          --argjson unlisted "$DEVIN_UNLISTED" \
+          --argjson idempotent "$DEVIN_IDEMPOTENT" \
           '{prompt: $prompt, unlisted: $unlisted, idempotent: $idempotent}')
 
-        if [ -n "${{ inputs.title }}" ]; then
-          DATA=$(echo "$DATA" | jq --arg title "${{ inputs.title }}" '. + {title: $title}')
+        if [ -n "$DEVIN_TITLE" ]; then
+          DATA=$(printf '%s' "$DATA" | jq --arg title "$DEVIN_TITLE" '. + {title: $title}')
         fi
 
-        if [ -n "${{ inputs.tags }}" ]; then
-          DATA=$(echo "$DATA" | jq --argjson tags '${{ inputs.tags }}' '. + {tags: $tags}')
+        if [ -n "$DEVIN_TAGS" ]; then
+          DATA=$(printf '%s' "$DATA" | jq --argjson tags "$DEVIN_TAGS" '. + {tags: $tags}')
         fi
 
-        curl --request POST \
+        curl --fail --silent --show-error --request POST \
           --url https://api.devin.ai/v1/sessions \
-          --header "Authorization: Bearer ${{ inputs.api_key }}" \
+          --header "Authorization: Bearer $DEVIN_API_KEY" \
           --header "Content-Type: application/json" \
           --data "$DATA"

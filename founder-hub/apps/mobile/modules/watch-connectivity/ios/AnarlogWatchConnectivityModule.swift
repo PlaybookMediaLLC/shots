@@ -37,8 +37,8 @@ public class AnarlogWatchConnectivityModule: Module {
     }
   }
 
-  fileprivate func emitRecording(_ recording: PendingWatchRecording) {
-    sendEvent("onRecordingReceived", recording.payload)
+  fileprivate func emitRecording(_ recording: PendingWatchRecording, in directory: URL) {
+    sendEvent("onRecordingReceived", recording.payload(in: directory))
   }
 
   fileprivate func emitState(_ state: [String: Any]) {
@@ -65,10 +65,15 @@ private struct PendingWatchRecording: Codable {
   let recordedAt: String
   let accountUserId: String
 
-  var payload: [String: Any] {
-    [
+  func resolvedURL(in directory: URL) -> URL {
+    directory.appendingPathComponent((filename as NSString).lastPathComponent)
+  }
+
+  func payload(in directory: URL?) -> [String: Any] {
+    let resolvedUri = directory.map { resolvedURL(in: $0).absoluteString } ?? uri
+    return [
       "id": id,
-      "uri": uri,
+      "uri": resolvedUri,
       "filename": filename,
       "recordedAt": recordedAt,
       "accountUserId": accountUserId,
@@ -156,9 +161,10 @@ private final class WatchConnectivityService: NSObject, WCSessionDelegate {
       return []
     }
     return recordingsQueue.sync {
-      pendingRecordings()
+      let directory = try? watchInboxDirectory()
+      return pendingRecordings()
         .filter { $0.accountUserId == userId }
-        .map(\.payload)
+        .map { $0.payload(in: directory) }
     }
   }
 
@@ -173,7 +179,9 @@ private final class WatchConnectivityService: NSObject, WCSessionDelegate {
       var acknowledgements = pendingAcknowledgements()
       acknowledgements[id] = "recording_imported"
       persistAcknowledgements(acknowledgements)
-      if let url = URL(string: recording.uri) {
+      if let directory = try? watchInboxDirectory() {
+        try? FileManager.default.removeItem(at: recording.resolvedURL(in: directory))
+      } else if let url = URL(string: recording.uri) {
         try? FileManager.default.removeItem(at: url)
       }
       persist(recordings)
@@ -233,19 +241,31 @@ private final class WatchConnectivityService: NSObject, WCSessionDelegate {
     guard let accountUserId = metadata["account_user_id"] as? String else {
       return
     }
-    let id = metadata["id"] as? String ?? UUID().uuidString
+    let rawId = metadata["id"] as? String ?? ""
+    let isSafeId =
+      !rawId.isEmpty
+      && rawId.count <= 128
+      && rawId.unicodeScalars.allSatisfy {
+        CharacterSet.alphanumerics.contains($0) || $0 == "-" || $0 == "_"
+      }
+    let id = isSafeId ? rawId : UUID().uuidString
     let recordedAt =
       metadata["recorded_at"] as? String
       ?? ISO8601DateFormatter().string(from: Date())
-    let fileExtension =
-      file.fileURL.pathExtension.isEmpty
-      ? "m4a"
-      : file.fileURL.pathExtension
+    let rawExtension = file.fileURL.pathExtension
+    let isSafeExtension =
+      !rawExtension.isEmpty
+      && rawExtension.count <= 16
+      && rawExtension.unicodeScalars.allSatisfy {
+        CharacterSet.alphanumerics.contains($0)
+      }
+    let fileExtension = isSafeExtension ? rawExtension : "m4a"
     let filename = "\(id).\(fileExtension)"
 
     let recording: PendingWatchRecording
+    let inboxDirectory: URL
     do {
-      recording = try recordingsQueue.sync {
+      (recording, inboxDirectory) = try recordingsQueue.sync {
         let directory = try watchInboxDirectory()
         let destination = directory.appendingPathComponent(filename)
         if !FileManager.default.fileExists(atPath: destination.path) {
@@ -263,7 +283,7 @@ private final class WatchConnectivityService: NSObject, WCSessionDelegate {
         recordings.removeAll(where: { $0.id == id })
         recordings.append(recording)
         persist(recordings)
-        return recording
+        return (recording, directory)
       }
     } catch {
       queueAcknowledgement(kind: "recording_receive_failed", id: id)
@@ -280,7 +300,7 @@ private final class WatchConnectivityService: NSObject, WCSessionDelegate {
       else {
         return
       }
-      self.module?.emitRecording(recording)
+      self.module?.emitRecording(recording, in: inboxDirectory)
     }
   }
 

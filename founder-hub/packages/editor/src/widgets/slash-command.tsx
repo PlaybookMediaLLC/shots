@@ -348,6 +348,11 @@ export function SlashCommandMenu() {
     cleanupRef.current?.();
     cleanupRef.current = autoUpdate(referenceEl, popup, update);
     update();
+
+    return () => {
+      cleanupRef.current?.();
+      cleanupRef.current = null;
+    };
   });
 
   if (!active || items.length === 0) return null;

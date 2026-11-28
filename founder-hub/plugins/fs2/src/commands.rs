@@ -24,9 +24,12 @@ pub(crate) async fn remove<R: tauri::Runtime>(
 
 #[tauri::command]
 #[specta::specta]
-pub(crate) async fn write_text_file(path: PathBuf, content: String) -> Result<(), String> {
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
-    }
-    std::fs::write(&path, content).map_err(|e| e.to_string())
+pub(crate) async fn write_text_file<R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
+    path: PathBuf,
+    content: String,
+) -> Result<(), String> {
+    app.fs2()
+        .write_text_file(&path, &content)
+        .map_err(|e| e.to_string())
 }

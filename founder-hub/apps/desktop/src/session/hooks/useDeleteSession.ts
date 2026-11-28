@@ -273,6 +273,7 @@ export function useRemoteSessionDeletionUndoListener(active: boolean) {
       return;
     }
 
+    let cancelled = false;
     let unlisten: (() => void) | undefined;
 
     void listen(SESSION_DELETED_FOR_UNDO_EVENT, (event) => {
@@ -289,10 +290,15 @@ export function useRemoteSessionDeletionUndoListener(active: boolean) {
       });
       void closeSessionNoteWindows(payload.sessionId);
     }).then((fn) => {
-      unlisten = fn;
+      if (cancelled) {
+        fn();
+      } else {
+        unlisten = fn;
+      }
     });
 
     return () => {
+      cancelled = true;
       unlisten?.();
     };
   }, [active, invalidateResource, addDeletion]);

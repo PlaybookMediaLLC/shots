@@ -70,7 +70,8 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: PlaybookMediaLLC/shots
-          ref: ${{ inputs.counterpart_ref || 'fix/founder-hub-auth' }}
+          ref: ${{ inputs.counterpart_ref || 'develop' }}
+          token: ${{ secrets.SHOTS_REPO_TOKEN || github.token }}
           path: shots-founder-hub-backend
           persist-credentials: false
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff

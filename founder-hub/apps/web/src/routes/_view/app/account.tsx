@@ -298,26 +298,35 @@ function AccountSectionBody({
         <div className="flex flex-col gap-4">
           <p>Your account, teams, and plan are managed by Shots.</p>
           <div className="flex flex-wrap gap-3">
-            {(["account", "members", "billing", "security"] as const).map(
-              (section) => (
-                <a
-                  key={section}
-                  className={accountPillSecondaryClassName}
-                  href={getShotsSettingsUrl(
-                    env.VITE_SHOTS_URL,
-                    shotsUserId ?? "",
-                    section,
-                  )}
-                >
-                  {section === "members"
-                    ? "Teams"
-                    : section === "account"
-                      ? "Account"
-                      : section === "billing"
-                        ? "Billing"
-                        : "Security"}
-                </a>
-              ),
+            {shotsUserId ? (
+              (["account", "members", "billing", "security"] as const).map(
+                (section) => (
+                  <a
+                    key={section}
+                    className={accountPillSecondaryClassName}
+                    href={getShotsSettingsUrl(
+                      env.VITE_SHOTS_URL,
+                      shotsUserId,
+                      section,
+                    )}
+                  >
+                    {section === "members"
+                      ? "Teams"
+                      : section === "account"
+                        ? "Account"
+                        : section === "billing"
+                          ? "Billing"
+                          : "Security"}
+                  </a>
+                ),
+              )
+            ) : (
+              <a
+                className={accountPillSecondaryClassName}
+                href={env.VITE_SHOTS_URL}
+              >
+                Open Shots
+              </a>
             )}
           </div>
         </div>

@@ -6,8 +6,13 @@ inputs:
     description: GitHub username to check
     required: true
   allowed-users:
-    description: Pipe-separated list of allowed usernames (e.g. "user1|user2")
-    required: true
+    description: Optional pipe-separated list of allowed usernames (e.g. "user1|user2"). If empty, verifies repo write/maintain/admin permission.
+    required: false
+    default: ""
+  github-token:
+    description: Token used to check repository collaborator permissions when allowed-users is omitted
+    required: false
+    default: ""
 
 outputs:
   allowed:
@@ -19,8 +24,26 @@ runs:
   steps:
     - id: check
       shell: bash
+      env:
+        TARGET_USER: ${{ inputs.user }}
+        ALLOWED_USERS: ${{ inputs.allowed-users }}
+        GH_TOKEN: ${{ inputs.github-token }}
+        REPO: ${{ github.repository }}
       run: |
-        case "${{ inputs.user }}" in
-          ${{ inputs.allowed-users }}) echo "allowed=true" >> $GITHUB_OUTPUT ;;
-          *) echo "allowed=false" >> $GITHUB_OUTPUT ;;
-        esac
+        set -euo pipefail
+        allowed="false"
+        if [ -n "$ALLOWED_USERS" ]; then
+          IFS='|' read -r -a users <<< "$ALLOWED_USERS"
+          for u in "${users[@]}"; do
+            if [ -n "$u" ] && [ "$TARGET_USER" = "$u" ]; then
+              allowed="true"
+              break
+            fi
+          done
+        elif [ -n "$GH_TOKEN" ] && [ -n "$TARGET_USER" ]; then
+          perm="$(gh api "repos/${REPO}/collaborators/${TARGET_USER}/permission" --jq '.permission // ""' 2>/dev/null || true)"
+          case "$perm" in
+            admin|maintain|write) allowed="true" ;;
+          esac
+        fi
+        echo "allowed=${allowed}" >> "$GITHUB_OUTPUT"

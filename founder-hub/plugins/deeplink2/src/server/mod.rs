@@ -203,6 +203,22 @@ fn emit_deeplink<R: tauri::Runtime, E: std::fmt::Debug>(
     }
 }
 
+fn is_allowed_deeplink_scheme(scheme: &str) -> bool {
+    !scheme.is_empty()
+        && scheme.len() <= 64
+        && !matches!(
+            scheme.to_ascii_lowercase().as_str(),
+            "http" | "https" | "javascript" | "data" | "vbscript" | "file" | "blob"
+        )
+        && scheme
+            .as_bytes()
+            .first()
+            .is_some_and(u8::is_ascii_alphabetic)
+        && scheme
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'+' | b'-' | b'.'))
+}
+
 async fn handle_request<R: tauri::Runtime>(
     uri: axum::extract::OriginalUri,
     app: tauri::AppHandle<R>,
@@ -215,10 +231,13 @@ async fn handle_request<R: tauri::Runtime>(
     tracing::info!(path = %path, "callback_received");
 
     let parse_result = parse_callback(path, query);
+    let is_valid = parse_result.is_ok();
     let html = render_html_from_parse_result(parse_result.as_ref(), &scheme);
 
     emit_deeplink(&app, parse_result, path);
-    shutdown.notify_one();
+    if is_valid {
+        shutdown.notify_one();
+    }
 
     // Subscription codes bounce through `{scheme}://auth/callback?code=…` so
     // the OS opens the app. Token logins stay focus-only to avoid a second
@@ -260,12 +279,16 @@ async fn serve<R: tauri::Runtime>(
         .ok();
 
     let state = app.state::<CallbackServerState>();
-    if let Ok(mut servers) = state.servers.lock() {
-        servers.remove(&port);
-    }
-    if let Ok(mut active) = state.active_port.lock()
-        && *active == Some(port)
-    {
+    state
+        .servers
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .remove(&port);
+    let mut active = state
+        .active_port
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    if *active == Some(port) {
         *active = None;
     }
 }
@@ -275,6 +298,10 @@ pub async fn start<R: tauri::Runtime>(
     scheme: String,
     port: Option<u16>,
 ) -> Result<u16, String> {
+    if !is_allowed_deeplink_scheme(&scheme) {
+        return Err(format!("invalid deeplink scheme: {scheme}"));
+    }
+
     stop(app.clone()).await?;
 
     let shutdown = Arc::new(Notify::new());
@@ -298,14 +325,21 @@ pub async fn start<R: tauri::Runtime>(
     tracing::info!(port, "callback_server_started");
 
     let state = app.state::<CallbackServerState>();
-    state.servers.lock().unwrap().insert(
-        port,
-        ServerHandle {
-            shutdown,
-            join_handle,
-        },
-    );
-    *state.active_port.lock().unwrap() = Some(port);
+    state
+        .servers
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .insert(
+            port,
+            ServerHandle {
+                shutdown,
+                join_handle,
+            },
+        );
+    *state
+        .active_port
+        .lock()
+        .unwrap_or_else(|e| e.into_inner()) = Some(port);
 
     Ok(port)
 }
@@ -313,13 +347,21 @@ pub async fn start<R: tauri::Runtime>(
 pub async fn stop<R: tauri::Runtime>(app: tauri::AppHandle<R>) -> Result<(), String> {
     let port = {
         let state = app.state::<CallbackServerState>();
-        state.active_port.lock().unwrap().take()
+        state
+            .active_port
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .take()
     };
 
     if let Some(port) = port {
         let handle = {
             let state = app.state::<CallbackServerState>();
-            state.servers.lock().unwrap().remove(&port)
+            state
+                .servers
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .remove(&port)
         };
 
         if let Some(handle) = handle {

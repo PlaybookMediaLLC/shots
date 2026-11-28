@@ -64,7 +64,7 @@ setup_toolchains() {
   rustup toolchain install "$RUST_VERSION" --profile minimal
 
   export PNPM_HOME="${PNPM_HOME:-$HOME/.local/share/pnpm}"
-  export PATH="$PNPM_HOME/bin:$PATH"
+  export PATH="$PNPM_HOME:$PNPM_HOME/bin:$PATH"
   if ! command -v pnpm &> /dev/null || [[ "$(pnpm --version)" != "$PNPM_VERSION" ]]; then
     curl -fsSL https://get.pnpm.io/install.sh \
       | env PNPM_VERSION="$PNPM_VERSION" SHELL="${SHELL:-/bin/bash}" sh -

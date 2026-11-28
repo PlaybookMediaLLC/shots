@@ -90,6 +90,7 @@ pub struct MeetingSdkBridgeWorker {
     child: Child,
     stdin: BufWriter<ChildStdin>,
     stdout: BufReader<ChildStdout>,
+    line_buf: Vec<u8>,
     normalizer: MeetingSdkBridgeNormalizer,
     job_id: String,
     shutdown_timeout: Duration,
@@ -126,6 +127,7 @@ impl MeetingSdkBridgeWorker {
             child,
             stdin: BufWriter::new(stdin),
             stdout: BufReader::new(stdout),
+            line_buf: Vec::new(),
             normalizer,
             job_id,
             shutdown_timeout: config.shutdown_timeout,
@@ -229,7 +231,8 @@ impl MeetingSdkBridgeWorker {
     }
 
     async fn read_event(&mut self) -> Result<MeetingSdkBridgeEvent, MeetingSdkBridgeWorkerError> {
-        let line = read_line_bounded(&mut self.stdout, self.max_line_bytes).await?;
+        let line =
+            read_line_bounded(&mut self.stdout, &mut self.line_buf, self.max_line_bytes).await?;
         serde_json::from_slice(&line).map_err(Into::into)
     }
 
@@ -261,9 +264,9 @@ fn event_is_terminal(event: &CaptureEvent) -> bool {
 
 async fn read_line_bounded<R: tokio::io::AsyncRead + Unpin>(
     reader: &mut BufReader<R>,
+    line: &mut Vec<u8>,
     max_line_bytes: usize,
 ) -> Result<Vec<u8>, MeetingSdkBridgeWorkerError> {
-    let mut line = Vec::new();
     loop {
         let available = reader.fill_buf().await?;
         if available.is_empty() {
@@ -274,6 +277,7 @@ async fn read_line_bounded<R: tokio::io::AsyncRead + Unpin>(
             .position(|byte| *byte == b'\n')
             .map_or(available.len(), |index| index + 1);
         if line.len().saturating_add(take) > max_line_bytes.saturating_add(1) {
+            line.clear();
             return Err(MeetingSdkBridgeWorkerError::LineTooLarge);
         }
         line.extend_from_slice(&available[..take]);
@@ -283,10 +287,11 @@ async fn read_line_bounded<R: tokio::io::AsyncRead + Unpin>(
             if line.last() == Some(&b'\r') {
                 line.pop();
             }
-            if line.is_empty() {
+            let completed = std::mem::take(line);
+            if completed.is_empty() {
                 return Err(MeetingSdkBridgeWorkerError::EmptyLine);
             }
-            return Ok(line);
+            return Ok(completed);
         }
     }
 }
@@ -364,16 +369,37 @@ mod tests {
         let (mut writer, reader) = tokio::io::duplex(64);
         writer.write_all(b"{\"ok\":true}\n").await.unwrap();
         let mut reader = BufReader::new(reader);
+        let mut buf = Vec::new();
         assert_eq!(
-            read_line_bounded(&mut reader, 32).await.unwrap(),
+            read_line_bounded(&mut reader, &mut buf, 32).await.unwrap(),
             br#"{"ok":true}"#
+        );
+
+        // Partial line read cancelled mid-stream must resume without losing prefix bytes
+        let (mut writer, reader) = tokio::io::duplex(64);
+        writer.write_all(b"{\"part\":").await.unwrap();
+        let mut reader = BufReader::new(reader);
+        let mut buf = Vec::new();
+        assert!(
+            tokio::time::timeout(
+                Duration::from_millis(20),
+                read_line_bounded(&mut reader, &mut buf, 64),
+            )
+            .await
+            .is_err()
+        );
+        writer.write_all(b"1}\n").await.unwrap();
+        assert_eq!(
+            read_line_bounded(&mut reader, &mut buf, 64).await.unwrap(),
+            br#"{"part":1}"#
         );
 
         let (mut writer, reader) = tokio::io::duplex(64);
         writer.write_all(b"0123456789\n").await.unwrap();
         let mut reader = BufReader::new(reader);
+        let mut buf = Vec::new();
         assert!(matches!(
-            read_line_bounded(&mut reader, 4).await,
+            read_line_bounded(&mut reader, &mut buf, 4).await,
             Err(MeetingSdkBridgeWorkerError::LineTooLarge)
         ));
     }

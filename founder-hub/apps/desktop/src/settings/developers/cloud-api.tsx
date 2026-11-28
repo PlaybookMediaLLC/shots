@@ -9,9 +9,12 @@ import { Input } from "@anlg/ui/components/ui/input";
 import { Switch } from "@anlg/ui/components/ui/switch";
 import { toast } from "@anlg/ui/components/ui/toast";
 
+import { useContext } from "react";
+
 import { ApiKeyRow } from "./api-key-row";
 import { copyText } from "./clipboard";
 
+import { AuthContext } from "~/auth/auth-context";
 import { useBillingAccess } from "~/auth/billing-context";
 import {
   backfillCloudApiSnapshots,
@@ -28,14 +31,20 @@ import { PlanGate } from "~/settings/plan-gate";
 
 const CLOUD_API_BASE_URL = new URL("/v1", env.VITE_API_URL).toString();
 const CLOUD_MCP_URL = new URL("/mcp", env.VITE_API_URL).toString();
-const CLOUD_API_SETTINGS_QUERY_KEY = ["cloud-api", "settings"] as const;
-const CLOUD_API_KEYS_QUERY_KEY = ["cloud-api", "keys"] as const;
+const cloudApiSettingsQueryKey = (userId: string | null) =>
+  ["cloud-api", "settings", userId] as const;
+const cloudApiKeysQueryKey = (userId: string | null) =>
+  ["cloud-api", "keys", userId] as const;
 
 export function CloudApiSection() {
+  const auth = useContext(AuthContext);
+  const userId = auth?.session?.user.id ?? null;
   const billing = useBillingAccess();
   const queryClient = useQueryClient();
+  const settingsQueryKey = cloudApiSettingsQueryKey(userId);
+  const keysQueryKey = cloudApiKeysQueryKey(userId);
   const settingsQuery = useQuery({
-    queryKey: CLOUD_API_SETTINGS_QUERY_KEY,
+    queryKey: settingsQueryKey,
     queryFn: getCloudApiSettings,
     enabled: billing.isReady && billing.isPro,
     retry: false,
@@ -52,9 +61,9 @@ export function CloudApiSection() {
       }
     },
     onSuccess: ({ settings, uploaded, backfillFailed }) => {
-      queryClient.setQueryData(CLOUD_API_SETTINGS_QUERY_KEY, settings);
+      queryClient.setQueryData(settingsQueryKey, settings);
       void queryClient.invalidateQueries({
-        queryKey: CLOUD_API_KEYS_QUERY_KEY,
+        queryKey: keysQueryKey,
       });
       if (backfillFailed) {
         toast.error(
@@ -201,21 +210,24 @@ function CloudEndpoint({
 }
 
 function CloudApiKeys() {
+  const auth = useContext(AuthContext);
+  const userId = auth?.session?.user.id ?? null;
+  const keysQueryKey = cloudApiKeysQueryKey(userId);
   const queryClient = useQueryClient();
   const keysQuery = useQuery({
-    queryKey: CLOUD_API_KEYS_QUERY_KEY,
+    queryKey: keysQueryKey,
     queryFn: listCloudApiKeys,
   });
   const createMutation = useMutation({
     mutationFn: createCloudApiKey,
     onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: CLOUD_API_KEYS_QUERY_KEY }),
+      queryClient.invalidateQueries({ queryKey: keysQueryKey }),
     onError: (error) => toast.error(error.message),
   });
   const revokeMutation = useMutation({
     mutationFn: revokeCloudApiKey,
     onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: CLOUD_API_KEYS_QUERY_KEY }),
+      queryClient.invalidateQueries({ queryKey: keysQueryKey }),
     onError: (error) => toast.error(error.message),
   });
   const form = useForm({

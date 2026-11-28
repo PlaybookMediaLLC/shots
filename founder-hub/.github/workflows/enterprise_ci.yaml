@@ -7,15 +7,28 @@ on:
       - main
     paths:
       - .github/workflows/enterprise_ci.yaml
+      - Cargo.toml
+      - crates/agent-access/**
+      - crates/db-app/**
+      - crates/db-core/**
       - crates/meeting-capture/**
+      - crates/session-ingest/**
       - enterprise/**
       - rust-toolchain.toml
   pull_request:
     paths:
       - .github/workflows/enterprise_ci.yaml
+      - Cargo.toml
+      - crates/agent-access/**
+      - crates/db-app/**
+      - crates/db-core/**
       - crates/meeting-capture/**
+      - crates/session-ingest/**
       - enterprise/**
       - rust-toolchain.toml
+
+permissions:
+  contents: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}

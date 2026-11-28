@@ -81,8 +81,9 @@ impl ChromiumProcess {
             .stdout(Stdio::null())
             .stderr(Stdio::inherit())
             .kill_on_drop(true);
-        let child = command.spawn().map_err(ChromiumLaunchError::Spawn)?;
         let active_port = config.user_data_dir.join(DEVTOOLS_ACTIVE_PORT);
+        let _ = tokio::fs::remove_file(&active_port).await;
+        let child = command.spawn().map_err(ChromiumLaunchError::Spawn)?;
         let mut process = Self {
             child,
             devtools_websocket_url: String::new(),
@@ -111,6 +112,7 @@ impl ChromiumProcess {
         timeout: Duration,
     ) -> Result<String, ChromiumLaunchError> {
         let deadline = Instant::now() + timeout;
+        let mut last_invalid: Option<ChromiumLaunchError> = None;
         loop {
             if let Some(status) = self
                 .child
@@ -120,10 +122,13 @@ impl ChromiumProcess {
                 return Err(ChromiumLaunchError::ExitedBeforeReady(status.code()));
             }
             if let Ok(contents) = tokio::fs::read_to_string(path).await {
-                return parse_devtools_active_port(&contents);
+                match parse_devtools_active_port(&contents) {
+                    Ok(url) => return Ok(url),
+                    Err(error) => last_invalid = Some(error),
+                }
             }
             if Instant::now() >= deadline {
-                return Err(ChromiumLaunchError::StartupTimeout(timeout));
+                return Err(last_invalid.unwrap_or(ChromiumLaunchError::StartupTimeout(timeout)));
             }
             tokio::time::sleep(Duration::from_millis(50)).await;
         }

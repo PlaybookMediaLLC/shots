@@ -264,22 +264,53 @@ fn apply_proxy_headers(
     builder
 }
 
+fn is_unsafe_proxy_segment(segment: &str) -> bool {
+    if segment == "." || segment == ".." || segment.contains('\\') || segment.contains('#') {
+        return true;
+    }
+    let decoded = urlencoding::decode(segment).ok();
+    match decoded.as_deref() {
+        Some(".") | Some("..") => true,
+        Some(value) => {
+            value.contains('/') || value.contains('\\') || value.contains('\0')
+        }
+        None => true,
+    }
+}
+
 fn make_proxy_url(base: &url::Url, path: impl std::fmt::Display) -> Result<url::Url, crate::Error> {
     let mut url = base.clone();
     let path_str = path.to_string();
+
+    if path_str.contains('\r') || path_str.contains('\n') || path_str.contains('\0') {
+        return Err(crate::Error::InvalidUrl);
+    }
 
     let (path_part, query_part) = match path_str.split_once('?') {
         Some((p, q)) => (p, Some(q)),
         None => (path_str.as_str(), None),
     };
 
+    if path_part.contains('#') || query_part.is_some_and(|q| q.contains('#')) {
+        return Err(crate::Error::InvalidUrl);
+    }
+
+    let segments: Vec<&str> = path_part.split('/').filter(|s| !s.is_empty()).collect();
+    if segments.iter().any(|s| is_unsafe_proxy_segment(s)) {
+        return Err(crate::Error::InvalidUrl);
+    }
+
     url.path_segments_mut()
         .map_err(|_| crate::Error::InvalidUrl)?
         .push("proxy")
-        .extend(path_part.split('/').filter(|s| !s.is_empty()));
+        .extend(segments);
 
     if let Some(query) = query_part {
         url.set_query(Some(query));
+    }
+
+    if url.path() != "/proxy" && !url.path().starts_with("/proxy/") {
+        return Err(crate::Error::InvalidUrl);
     }
 
     Ok(url)
@@ -313,5 +344,24 @@ mod tests {
                 .to_string(),
             "https://api.nango.dev/proxy/users?page=1&limit=10"
         );
+    }
+
+    #[test]
+    fn test_make_proxy_url_rejects_traversal_escaping_proxy_prefix() {
+        let base = "https://api.nango.dev".parse().unwrap();
+
+        for bad in [
+            "/calendar/v3/calendars/../../../../connections?limit=100",
+            "../connections",
+            "users/%2e%2e/connections",
+            "users/a%2fb",
+            "users/..\\connections",
+            "users/foo#bar",
+        ] {
+            assert!(
+                make_proxy_url(&base, bad).is_err(),
+                "expected make_proxy_url to reject {bad}"
+            );
+        }
     }
 }

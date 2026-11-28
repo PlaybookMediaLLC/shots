@@ -87,15 +87,12 @@ impl<C: HttpClient> GitHubIssuesClient<C> {
             query_parts.push(format!("page={page}"));
         }
 
+        let owner = urlencoding::encode(&req.owner);
+        let repo = urlencoding::encode(&req.repo);
         let path = if query_parts.is_empty() {
-            format!("/repos/{}/{}/issues", req.owner, req.repo)
+            format!("/repos/{owner}/{repo}/issues")
         } else {
-            format!(
-                "/repos/{}/{}/issues?{}",
-                req.owner,
-                req.repo,
-                query_parts.join("&")
-            )
+            format!("/repos/{owner}/{repo}/issues?{}", query_parts.join("&"))
         };
 
         let bytes = self.http.get(&path).await.map_err(Error::Http)?;

@@ -25,6 +25,8 @@ use super::types::{
 };
 
 pub(crate) const UPSTREAM_READY_TIMEOUT: Duration = Duration::from_secs(10);
+const WS_SEND_TIMEOUT: Duration = Duration::from_secs(15);
+const WS_CLOSE_TIMEOUT: Duration = Duration::from_secs(2);
 
 #[derive(Clone)]
 pub struct WebSocketProxy {
@@ -312,10 +314,14 @@ impl WebSocketProxy {
         tokio::pin!(ready_deadline);
 
         if let Some(msg) = initial_message {
-            if let Err(_e) = upstream_sender
-                .send(TungsteniteMessage::Text(msg.as_str().into()))
-                .await
-            {
+            if !matches!(
+                tokio::time::timeout(
+                    WS_SEND_TIMEOUT,
+                    upstream_sender.send(TungsteniteMessage::Text(msg.as_str().into())),
+                )
+                .await,
+                Ok(Ok(()))
+            ) {
                 tracing::error!(error.type = "upstream_send_failed", "initial_message_send_failed");
                 let _ = shutdown_tx.send(ShutdownSignal::Abort);
                 return;
@@ -330,12 +336,19 @@ impl WebSocketProxy {
                 result = shutdown_rx.recv() => {
                     if let Ok(signal) = result
                         && let ShutdownSignal::Close { code, reason } = signal {
-                            let _ = upstream_sender.send(convert::to_tungstenite_close(code, reason)).await;
+                            let _ = tokio::time::timeout(
+                                WS_CLOSE_TIMEOUT,
+                                upstream_sender.send(convert::to_tungstenite_close(code, reason)),
+                            )
+                            .await;
                         }
                     break;
                 }
 
-                _ = wait_until_ready(&mut ready_rx), if !upstream_ready => {
+                ready = wait_until_ready(&mut ready_rx), if !upstream_ready => {
+                    if !ready {
+                        break;
+                    }
                     upstream_ready = true;
                     tracing::debug!("upstream_ready");
                     if Self::flush_pending(&mut pending, &shutdown_tx, &mut upstream_sender).await {
@@ -427,19 +440,31 @@ impl WebSocketProxy {
                             }
                         }
                         Message::Ping(data) => {
-                            if let Err(e) = upstream_sender.send(TungsteniteMessage::Ping(data.to_vec().into())).await {
-                                tracing::error!(
-                                    error = ?e,
-                                    "upstream_ping_failed"
-                                );
+                            if !matches!(
+                                tokio::time::timeout(
+                                    WS_SEND_TIMEOUT,
+                                    upstream_sender.send(TungsteniteMessage::Ping(data.to_vec().into())),
+                                )
+                                .await,
+                                Ok(Ok(()))
+                            ) {
+                                tracing::error!("upstream_ping_failed");
+                                let _ = shutdown_tx.send(ShutdownSignal::Abort);
+                                break;
                             }
                         }
                         Message::Pong(data) => {
-                            if let Err(e) = upstream_sender.send(TungsteniteMessage::Pong(data.to_vec().into())).await {
-                                tracing::error!(
-                                    error = ?e,
-                                    "upstream_pong_failed"
-                                );
+                            if !matches!(
+                                tokio::time::timeout(
+                                    WS_SEND_TIMEOUT,
+                                    upstream_sender.send(TungsteniteMessage::Pong(data.to_vec().into())),
+                                )
+                                .await,
+                                Ok(Ok(()))
+                            ) {
+                                tracing::error!("upstream_pong_failed");
+                                let _ = shutdown_tx.send(ShutdownSignal::Abort);
+                                break;
                             }
                         }
                         Message::Close(frame) => {
@@ -475,7 +500,11 @@ impl WebSocketProxy {
                 result = shutdown_rx.recv() => {
                     if let Ok(signal) = result
                         && let ShutdownSignal::Close { code, reason } = signal {
-                            let _ = client_sender.send(convert::to_axum_close(code, reason)).await;
+                            let _ = tokio::time::timeout(
+                                WS_CLOSE_TIMEOUT,
+                                client_sender.send(convert::to_axum_close(code, reason)),
+                            )
+                            .await;
                         }
                     break;
                 }
@@ -539,7 +568,14 @@ impl WebSocketProxy {
                                 None => text_str.to_string(),
                             };
 
-                            if client_sender.send(Message::Text(output_text.into())).await.is_err() {
+                            if !matches!(
+                                tokio::time::timeout(
+                                    WS_SEND_TIMEOUT,
+                                    client_sender.send(Message::Text(output_text.into())),
+                                )
+                                .await,
+                                Ok(Ok(()))
+                            ) {
                                 let _ = shutdown_tx.send(ShutdownSignal::Close {
                                     code: DEFAULT_CLOSE_CODE,
                                     reason: "client_send_failed".to_string(),
@@ -548,7 +584,14 @@ impl WebSocketProxy {
                             }
                         }
                         TungsteniteMessage::Binary(data) => {
-                            if client_sender.send(Message::Binary(data.to_vec().into())).await.is_err() {
+                            if !matches!(
+                                tokio::time::timeout(
+                                    WS_SEND_TIMEOUT,
+                                    client_sender.send(Message::Binary(data.to_vec().into())),
+                                )
+                                .await,
+                                Ok(Ok(()))
+                            ) {
                                 let _ = shutdown_tx.send(ShutdownSignal::Close {
                                     code: DEFAULT_CLOSE_CODE,
                                     reason: "client_send_failed".to_string(),
@@ -557,19 +600,31 @@ impl WebSocketProxy {
                             }
                         }
                         TungsteniteMessage::Ping(data) => {
-                            if let Err(e) = client_sender.send(Message::Ping(data.to_vec().into())).await {
-                                tracing::error!(
-                                    error = ?e,
-                                    "client_ping_failed"
-                                );
+                            if !matches!(
+                                tokio::time::timeout(
+                                    WS_SEND_TIMEOUT,
+                                    client_sender.send(Message::Ping(data.to_vec().into())),
+                                )
+                                .await,
+                                Ok(Ok(()))
+                            ) {
+                                tracing::error!("client_ping_failed");
+                                let _ = shutdown_tx.send(ShutdownSignal::Abort);
+                                break;
                             }
                         }
                         TungsteniteMessage::Pong(data) => {
-                            if let Err(e) = client_sender.send(Message::Pong(data.to_vec().into())).await {
-                                tracing::error!(
-                                    error = ?e,
-                                    "client_pong_failed"
-                                );
+                            if !matches!(
+                                tokio::time::timeout(
+                                    WS_SEND_TIMEOUT,
+                                    client_sender.send(Message::Pong(data.to_vec().into())),
+                                )
+                                .await,
+                                Ok(Ok(()))
+                            ) {
+                                tracing::error!("client_pong_failed");
+                                let _ = shutdown_tx.send(ShutdownSignal::Abort);
+                                break;
                             }
                         }
                         TungsteniteMessage::Close(frame) => {

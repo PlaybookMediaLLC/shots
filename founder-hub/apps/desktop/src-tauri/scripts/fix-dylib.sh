@@ -32,8 +32,11 @@ case "$OS" in
       exit 0
     fi
 
-    DYLIBS=$(find "$FRAMEWORKS" -name "*.dylib" 2>/dev/null)
-    if [ -z "$DYLIBS" ]; then
+    DYLIBS=()
+    while IFS= read -r -d '' dylib_path; do
+      DYLIBS+=("$dylib_path")
+    done < <(find "$FRAMEWORKS" -name "*.dylib" -print0 2>/dev/null)
+    if [ "${#DYLIBS[@]}" -eq 0 ]; then
       echo "[fix-dylib] No dylibs found, skipping."
       exit 0
     fi
@@ -53,7 +56,7 @@ case "$OS" in
       install_name_tool -add_rpath "@executable_path/../Frameworks" "$BINARY"
     fi
 
-    for dylib_path in $DYLIBS; do
+    for dylib_path in "${DYLIBS[@]}"; do
       dylib=$(basename "$dylib_path")
 
       # Fix the dylib's own install name
@@ -65,7 +68,7 @@ case "$OS" in
       done
 
       # Also fix inter-dylib references
-      for other_path in $DYLIBS; do
+      for other_path in "${DYLIBS[@]}"; do
         other=$(basename "$other_path")
         if [ "$dylib" != "$other" ]; then
           for prefix in /usr/local/lib /opt/homebrew/lib /opt/homebrew/opt/*/lib; do

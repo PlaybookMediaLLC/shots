@@ -226,7 +226,7 @@ fn sanitize_identify_request(
     mut body: IdentifyRequest,
 ) -> Result<anlg_pyannote_cloud::types::IdentifyRequest> {
     body.url = normalize_media_url(user_id, &body.url)?;
-    Ok(body.into())
+    body.try_into().map_err(PyannoteError::bad_request)
 }
 
 fn sanitize_voiceprint_request(
@@ -788,5 +788,17 @@ mod tests {
             assert_eq!(response.status(), expected_status);
             assert_eq!(response_json(response).await, expected_body);
         }
+    }
+
+    #[tokio::test]
+    async fn identify_rejects_invalid_voiceprints_with_bad_request_instead_of_panicking() {
+        let server = MockServer::start().await;
+        let long_label = "a".repeat(101);
+        let payload = serde_json::json!({
+            "url": "media://users/user-123/audio.wav",
+            "voiceprints": [{"label": long_label, "voiceprint": "vp-1"}],
+        });
+        let response = post_json(router(&server), "/v1/identify", &payload.to_string()).await;
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
     }
 }

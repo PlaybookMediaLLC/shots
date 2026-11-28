@@ -40,9 +40,14 @@ pub async fn set_dismissed_toasts<R: tauri::Runtime>(
     app.set_dismissed_toasts(v)
 }
 
+const ALLOWED_ENV_KEYS: &[&str] = &["ANARLOG_ENV", "APP_ENV", "NODE_ENV", "RUST_LOG"];
+
 #[tauri::command]
 #[specta::specta]
 pub async fn get_env<R: tauri::Runtime>(_app: tauri::AppHandle<R>, key: String) -> String {
+    if !ALLOWED_ENV_KEYS.contains(&key.as_str()) {
+        return String::new();
+    }
     std::env::var(&key).unwrap_or_default()
 }
 

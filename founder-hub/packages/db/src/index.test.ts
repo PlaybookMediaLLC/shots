@@ -160,4 +160,17 @@ describe("@anlg/db createDb", () => {
     await expect(db.select().from(templates)).rejects.toThrow(/Failed query:/);
     errorSpy.mockRestore();
   });
+
+  it("returns undefined instead of throwing JSON parse error when get/findFirst matches zero rows", async () => {
+    executeProxy.mockResolvedValue({ rows: [] });
+
+    await expect(db.query.templates.findFirst()).resolves.toBeUndefined();
+    await expect(db.select().from(templates).get()).resolves.toBeUndefined();
+  });
+
+  it("rejects pooled db.transaction() in favor of executeTransaction()", () => {
+    expect(() =>
+      db.transaction(async () => {}),
+    ).toThrow(/executeTransaction/);
+  });
 });

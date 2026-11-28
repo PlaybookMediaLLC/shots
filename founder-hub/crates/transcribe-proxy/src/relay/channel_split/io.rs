@@ -34,7 +34,7 @@ impl GatedUpstream {
         *self.ready.borrow()
     }
 
-    pub(super) async fn wait_ready(&mut self) {
+    pub(super) async fn wait_ready(&mut self) -> bool {
         wait_until_ready(&mut self.ready).await
     }
 
@@ -52,14 +52,20 @@ impl GatedUpstream {
     }
 
     pub(super) async fn send_now(&mut self, message: TungsteniteMessage) -> Result<(), ()> {
-        self.inner.send(message).await.map_err(|_| ())
+        tokio::time::timeout(std::time::Duration::from_secs(15), self.inner.send(message))
+            .await
+            .map_err(|_| ())?
+            .map_err(|_| ())
     }
 
     pub(super) async fn flush(&mut self, tail: Option<TungsteniteMessage>) -> Result<(), ()> {
         let queued = std::mem::take(&mut self.queued);
         self.queued_bytes = 0;
         for message in queued.into_iter().chain(tail) {
-            self.inner.send(message).await.map_err(|_| ())?;
+            tokio::time::timeout(std::time::Duration::from_secs(15), self.inner.send(message))
+                .await
+                .map_err(|_| ())?
+                .map_err(|_| ())?;
         }
         Ok(())
     }
@@ -103,15 +109,22 @@ fn upstream_send_failed_signal() -> ShutdownSignal {
     }
 }
 
-fn upstream_receive_error_signal(error: &impl std::fmt::Display) -> ShutdownSignal {
+fn upstream_receive_error_signal(_error: &impl std::fmt::Display) -> ShutdownSignal {
     ShutdownSignal::Close {
         code: DEFAULT_CLOSE_CODE,
-        reason: format!("upstream_error: {error}"),
+        reason: "provider error".to_string(),
     }
 }
 
 pub(super) async fn send_text(client_tx: &mut ClientSender, text: String) -> bool {
-    client_tx.send(Message::Text(text.into())).await.is_ok()
+    matches!(
+        tokio::time::timeout(
+            std::time::Duration::from_secs(15),
+            client_tx.send(Message::Text(text.into())),
+        )
+        .await,
+        Ok(Ok(()))
+    )
 }
 
 pub(super) async fn send_rewritten(
@@ -150,14 +163,14 @@ pub(super) async fn relay_client_to_upstreams(
                     }
                 break;
             },
-            _ = mic_tx.wait_ready(), if !mic_tx.is_ready() => {
-                if mic_tx.flush(None).await.is_err() {
+            ready = mic_tx.wait_ready(), if !mic_tx.is_ready() => {
+                if !ready || mic_tx.flush(None).await.is_err() {
                     let _ = event_tx.send(SplitEvent::Fatal(upstream_send_failed_signal())).await;
                     break;
                 }
             },
-            _ = spk_tx.wait_ready(), if !spk_tx.is_ready() => {
-                if spk_tx.flush(None).await.is_err() {
+            ready = spk_tx.wait_ready(), if !spk_tx.is_ready() => {
+                if !ready || spk_tx.flush(None).await.is_err() {
                     let _ = event_tx.send(SplitEvent::Fatal(upstream_send_failed_signal())).await;
                     break;
                 }
@@ -425,6 +438,6 @@ mod tests {
         };
 
         assert_eq!(code, DEFAULT_CLOSE_CODE);
-        assert_eq!(reason, format!("upstream_error: {error}"));
+        assert_eq!(reason, "provider error");
     }
 }

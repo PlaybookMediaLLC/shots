@@ -890,3 +890,32 @@ it("shows a link when reopening an existing YouTube clip", async () => {
   const link = await screen.findByRole("link", { name: src });
   expect(link.getAttribute("href")).toBe(src);
 });
+
+it("flushes pending local edits instead of discarding them when external initialContent arrives", () => {
+  vi.useFakeTimers();
+  const ref = createRef<NoteEditorRef>();
+  const handleChange = vi.fn();
+  const props = {
+    ref,
+    handleChange,
+    enforceTitleHeading: false,
+  };
+  const rendered = render(
+    createElement(NoteEditor, { ...props, initialContent: baseDoc }),
+  );
+  const view = ref.current!.view!;
+
+  // User types a local edit within the 500ms debounce window (not flushed yet)
+  act(() => view.dispatch(view.state.tr.insertText(" local", 4)));
+  expect(handleChange).not.toHaveBeenCalled();
+
+  // External content update arrives before debounce expires
+  rendered.rerender(
+    createElement(NoteEditor, { ...props, initialContent: nextDoc }),
+  );
+
+  // Local edit must be flushed and preserved, not cancelled and overwritten
+  expect(view.state.doc.textContent).toBe("old local");
+  expect(handleChange).toHaveBeenCalledOnce();
+  expect(handleChange).toHaveBeenCalledWith(view.state.doc.toJSON());
+});

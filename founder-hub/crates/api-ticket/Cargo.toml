@@ -12,6 +12,7 @@ anlg-linear = { workspace = true }
 anlg-ticket-interface = { workspace = true, features = ["utoipa"] }
 
 axum = { workspace = true }
+tracing = { workspace = true }
 utoipa = { workspace = true }
 
 serde = { workspace = true, features = ["derive"] }

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 
 import {
+  cancelCloudApiBackfillRetry,
   deleteCloudApiSnapshotBestEffort,
   initializeCloudApiBackfill,
   scheduleCloudApiBackfillRetry,
@@ -111,15 +112,24 @@ export function CloudApiBackfillLifecycle() {
 
   useEffect(() => {
     if (!userId || session?.user.is_anonymous === true) {
+      cancelCloudApiBackfillRetry();
       return;
     }
+    let cancelled = false;
     void initializeCloudApiBackfill().catch((error: unknown) => {
-      scheduleCloudApiBackfillRetry();
+      if (cancelled) {
+        return;
+      }
+      scheduleCloudApiBackfillRetry(error);
       console.error(
         "[cloud-api] backfill failed",
         error instanceof Error ? error.name : typeof error,
       );
     });
+    return () => {
+      cancelled = true;
+      cancelCloudApiBackfillRetry();
+    };
   }, [userId, session?.user.is_anonymous]);
 
   useEffect(() => {

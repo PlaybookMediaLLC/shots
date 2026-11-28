@@ -42,9 +42,17 @@ export function SharedNoteAudioPlayer({
     () => createSharedNoteWaveform(attachment.sha256),
     [attachment.sha256],
   );
+  const resolveRef = useRef(resolve);
+  resolveRef.current = resolve;
+  const attachmentRef = useRef(attachment);
+  attachmentRef.current = attachment;
   const downloadQuery = useQuery({
-    queryKey: ["shared-note-featured-audio", attachment.id],
-    queryFn: ({ signal }) => resolve!(attachment, signal),
+    queryKey: [
+      "shared-note-featured-audio",
+      attachment.id,
+      attachment.sha256,
+    ],
+    queryFn: ({ signal }) => resolveRef.current!(attachmentRef.current, signal),
     enabled: Boolean(resolve),
     retry: false,
     staleTime: 45_000,

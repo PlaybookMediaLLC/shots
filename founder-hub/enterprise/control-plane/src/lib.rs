@@ -76,7 +76,7 @@ fn spawn_schedule_dispatcher(store: Arc<dyn crate::store::ControlPlaneStore>) {
         loop {
             interval.tick().await;
             match store
-                .dispatch_due_scheduled_captures(chrono::Utc::now())
+                .dispatch_due_scheduled_captures(None, chrono::Utc::now())
                 .await
             {
                 Ok(jobs) if !jobs.is_empty() => {

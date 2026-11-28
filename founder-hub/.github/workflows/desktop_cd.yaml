@@ -241,7 +241,7 @@ jobs:
           VITE_SHOTS_URL: ${{ secrets.VITE_SHOTS_URL }}
           VITE_R2_DOWNLOAD_BASE_URL: ${{ secrets.VITE_R2_DOWNLOAD_BASE_URL }}
           VITE_APP_URL: "https://shots.playbookmedia.io"
-          VITE_API_URL: "https://api.shots.playbookmedia.io"
+          VITE_API_URL: "https://founder-hub-api.shots.playbookmedia.io"
           VITE_PRO_PRODUCT_ID: ${{ secrets.VITE_PRO_PRODUCT_ID }}
           VITE_APP_VERSION: ${{ needs.compute-version.outputs.version }}
       - if: ${{ inputs.channel != 'staging' }}
@@ -441,7 +441,7 @@ jobs:
           VITE_SHOTS_URL: ${{ secrets.VITE_SHOTS_URL }}
           VITE_R2_DOWNLOAD_BASE_URL: ${{ secrets.VITE_R2_DOWNLOAD_BASE_URL }}
           VITE_APP_URL: https://shots.playbookmedia.io
-          VITE_API_URL: https://api.shots.playbookmedia.io
+          VITE_API_URL: https://founder-hub-api.shots.playbookmedia.io
           VITE_PRO_PRODUCT_ID: ${{ secrets.VITE_PRO_PRODUCT_ID }}
           VITE_APP_VERSION: ${{ needs.compute-version.outputs.version }}
       - run: node scripts/repack-linux-appimage.mjs "apps/desktop/src-tauri/target/${{ matrix.target }}/release/bundle/appimage"
@@ -654,7 +654,7 @@ jobs:
           VITE_SHOTS_URL: ${{ secrets.VITE_SHOTS_URL }}
           VITE_R2_DOWNLOAD_BASE_URL: ${{ secrets.VITE_R2_DOWNLOAD_BASE_URL }}
           VITE_APP_URL: https://shots.playbookmedia.io
-          VITE_API_URL: https://api.shots.playbookmedia.io
+          VITE_API_URL: https://founder-hub-api.shots.playbookmedia.io
           VITE_PRO_PRODUCT_ID: ${{ secrets.VITE_PRO_PRODUCT_ID }}
           VITE_APP_VERSION: ${{ needs.compute-version.outputs.version }}
       - if: ${{ inputs.channel != 'staging' }}

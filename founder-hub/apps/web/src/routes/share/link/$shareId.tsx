@@ -115,18 +115,15 @@ export function LinkSharedNoteClient({
   const continuation = useShareRouteContinuation(pathname);
   const hasToken = continuation.token !== null;
   const validShareId = shareIdSchema.safeParse(shareId);
+  const parsedShareId = validShareId.success ? validShareId.data : null;
   const snapshotQuery = useQuery({
-    queryKey: ["shared-note-link", shareId],
+    queryKey: ["shared-note-link", parsedShareId, continuation.token],
     queryFn: ({ signal }) => {
-      return continuation.token && validShareId.success
-        ? fetchLinkSharedNoteResult(
-            validShareId.data,
-            continuation.token,
-            signal,
-          )
+      return continuation.token && parsedShareId
+        ? fetchLinkSharedNoteResult(parsedShareId, continuation.token, signal)
         : Promise.resolve({ status: "unavailable" } as const);
     },
-    enabled: hasToken && validShareId.success,
+    enabled: hasToken && parsedShareId !== null,
     gcTime: 0,
     retry: false,
     staleTime: 0,

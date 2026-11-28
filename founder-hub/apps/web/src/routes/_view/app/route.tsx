@@ -48,12 +48,15 @@ export const Route = createFileRoute("/_view/app")({
         "/app/portal",
       ].includes(location.pathname.replace(/\/$/, ""))
     ) {
+      if (!user.shotsUserId) {
+        throw redirect({ to: "/auth/", search: { flow: "web" } });
+      }
       throw redirect({
         to: "/",
         reloadDocument: true,
         href: getShotsSettingsUrl(
           env.VITE_SHOTS_URL,
-          user.shotsUserId ?? "",
+          user.shotsUserId,
           "billing",
         ),
       });

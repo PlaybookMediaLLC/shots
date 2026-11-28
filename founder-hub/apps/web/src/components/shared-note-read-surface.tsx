@@ -637,9 +637,18 @@ function SharedReadAttachment({
   isImage: boolean;
   resolve: SharedAttachmentResolver | null;
 }) {
+  const resolveRef = useRef(resolve);
+  resolveRef.current = resolve;
+  const attachmentRef = useRef(attachment);
+  attachmentRef.current = attachment;
   const downloadQuery = useQuery({
-    queryKey: ["shared-note-attachment-download", attachment?.id ?? ""],
-    queryFn: ({ signal }) => resolve!(attachment!, signal),
+    queryKey: [
+      "shared-note-attachment-download",
+      attachment?.id ?? "",
+      attachment?.sha256 ?? "",
+    ],
+    queryFn: ({ signal }) =>
+      resolveRef.current!(attachmentRef.current!, signal),
     enabled: Boolean(attachment && resolve),
     retry: false,
     staleTime: 45_000,

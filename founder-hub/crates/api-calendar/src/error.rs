@@ -67,11 +67,14 @@ impl IntoResponse for CalendarError {
                 "outlook_mailbox_unavailable",
                 "This Microsoft account does not have an active cloud mailbox. Ask your Microsoft 365 administrator to enable Exchange Online, or connect a different Outlook account.".to_string(),
             ),
-            Self::Internal(message) => (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "internal_server_error",
-                message,
-            ),
+            Self::Internal(message) => {
+                tracing::error!(error = %message, "calendar_internal_error");
+                (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    "internal_server_error",
+                    "Internal server error".to_string(),
+                )
+            }
             Self::NangoConnection(err) => return err.into_response(),
         };
 
