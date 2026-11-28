@@ -94,29 +94,49 @@ impl<'a, R: tauri::Runtime, M: tauri::Manager<R>> Updater2<'a, R, M> {
         }
     }
 
-    fn cache_update_bytes(&self, version: &str, bytes: &[u8]) -> Result<(), crate::Error> {
+    fn cache_update_bytes(
+        &self,
+        version: &str,
+        bytes: &[u8],
+        signature: &str,
+    ) -> Result<(), crate::Error> {
         let cache_path =
             get_cache_path(self.manager, version).ok_or(crate::Error::CachePathUnavailable)?;
+        let sig_path =
+            get_sig_path(self.manager, version).ok_or(crate::Error::CachePathUnavailable)?;
 
         if let Some(parent) = cache_path.parent() {
             std::fs::create_dir_all(parent)?;
         }
 
-        std::fs::write(&cache_path, bytes)?;
+        atomic_write(&cache_path, bytes)?;
+        atomic_write(&sig_path, signature.as_bytes())?;
         tracing::debug!("cached_update_bytes: {:?}", cache_path);
         Ok(())
     }
 
-    fn get_cached_update_bytes(&self, version: &str) -> Result<Vec<u8>, crate::Error> {
+    fn get_cached_update_bytes(&self, version: &str) -> Result<(Vec<u8>, String), crate::Error> {
         let cache_path =
             get_cache_path(self.manager, version).ok_or(crate::Error::CachePathUnavailable)?;
+        let sig_path =
+            get_sig_path(self.manager, version).ok_or(crate::Error::CachePathUnavailable)?;
 
-        if !cache_path.exists() {
+        if !cache_path.exists() || !sig_path.exists() {
             return Err(crate::Error::CachedUpdateNotFound);
         }
 
         let bytes = std::fs::read(&cache_path)?;
-        Ok(bytes)
+        let signature = std::fs::read_to_string(&sig_path)?;
+        Ok((bytes, signature))
+    }
+
+    fn remove_cached_update(&self, version: &str) {
+        if let Some(path) = get_cache_path(self.manager, version) {
+            let _ = std::fs::remove_file(path);
+        }
+        if let Some(path) = get_sig_path(self.manager, version) {
+            let _ = std::fs::remove_file(path);
+        }
     }
 
     pub async fn check(&self) -> Result<Option<String>, crate::Error> {
@@ -146,12 +166,19 @@ impl<'a, R: tauri::Runtime, M: tauri::Manager<R>> Updater2<'a, R, M> {
     }
 
     pub fn has_cached_update(&self, version: &str) -> bool {
-        get_cache_path(self.manager, version)
+        let bin_exists = get_cache_path(self.manager, version)
             .map(|p| p.exists())
-            .unwrap_or(false)
+            .unwrap_or(false);
+        let sig_exists = get_sig_path(self.manager, version)
+            .map(|p| p.exists())
+            .unwrap_or(false);
+        bin_exists && sig_exists
     }
 
     pub async fn download(&self, version: &str) -> Result<(), crate::Error> {
+        if !is_valid_cache_version(version) {
+            return Err(crate::Error::InvalidVersion(version.to_string()));
+        }
         let _download_guard = DOWNLOAD_MUTEX.lock().await;
 
         if self.has_cached_update(version) {
@@ -182,6 +209,7 @@ impl<'a, R: tauri::Runtime, M: tauri::Manager<R>> Updater2<'a, R, M> {
 
         let app_handle = self.manager.app_handle().clone();
         let version_string = version.to_string();
+        let signature = update.signature.clone();
         let result: Result<(), crate::Error> = async {
             let bytes = update
                 .download(
@@ -196,7 +224,7 @@ impl<'a, R: tauri::Runtime, M: tauri::Manager<R>> Updater2<'a, R, M> {
                     || {},
                 )
                 .await?;
-            self.cache_update_bytes(version, &bytes)?;
+            self.cache_update_bytes(version, &bytes, &signature)?;
             Ok(())
         }
         .await;
@@ -228,6 +256,11 @@ impl<'a, R: tauri::Runtime, M: tauri::Manager<R>> Updater2<'a, R, M> {
     // is what prevents an install/relaunch loop, since the installed artifact
     // stays cached until check() prunes it.
     pub async fn install_and_relaunch(&self, version: &str) -> Result<(), crate::Error> {
+        if !is_valid_cache_version(version) {
+            return Err(crate::Error::InvalidVersion(version.to_string()));
+        }
+        let _download_guard = DOWNLOAD_MUTEX.lock().await;
+
         let current = self.manager.config().version.clone().unwrap_or_default();
         let is_newer = match (
             semver::Version::parse(version),
@@ -243,10 +276,21 @@ impl<'a, R: tauri::Runtime, M: tauri::Manager<R>> Updater2<'a, R, M> {
             });
         }
 
-        let bytes = self.get_cached_update_bytes(version)?;
+        let (bytes, signature) = self.get_cached_update_bytes(version)?;
+        let pubkey = self
+            .manager
+            .config()
+            .plugins
+            .0
+            .get("updater")
+            .and_then(|value| value.get("pubkey"))
+            .and_then(|value| value.as_str())
+            .ok_or(crate::Error::InvalidCachedSignature)?;
+        if updater_core::verify_signature(&bytes, signature.trim(), pubkey).is_err() {
+            self.remove_cached_update(version);
+            return Err(crate::Error::InvalidCachedSignature);
+        }
 
-        // The check only supplies the platform install plumbing; signature
-        // verification already happened when the cached bytes were downloaded.
         let updater = self.manager.updater()?;
         let mut update = updater
             .check()
@@ -279,6 +323,31 @@ impl<R: tauri::Runtime, T: tauri::Manager<R>> Updater2PluginExt<R> for T {
     }
 }
 
+fn is_valid_cache_version(version: &str) -> bool {
+    !version.is_empty()
+        && !version.contains('/')
+        && !version.contains('\\')
+        && !version.contains("..")
+        && semver::Version::parse(version).is_ok()
+}
+
+fn atomic_write(path: &Path, bytes: &[u8]) -> Result<(), std::io::Error> {
+    let parent = path.parent().ok_or_else(|| {
+        std::io::Error::new(std::io::ErrorKind::InvalidInput, "missing parent directory")
+    })?;
+    let file_name = path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::InvalidInput, "invalid file name"))?;
+    let tmp_path = parent.join(format!(".{file_name}.{}.tmp", std::process::id()));
+    std::fs::write(&tmp_path, bytes)?;
+    if let Err(err) = std::fs::rename(&tmp_path, path) {
+        let _ = std::fs::remove_file(&tmp_path);
+        return Err(err);
+    }
+    Ok(())
+}
+
 fn get_updates_dir<R: tauri::Runtime, M: tauri::Manager<R>>(manager: &M) -> Option<PathBuf> {
     manager
         .app_handle()
@@ -292,7 +361,20 @@ fn get_cache_path<R: tauri::Runtime, M: tauri::Manager<R>>(
     manager: &M,
     version: &str,
 ) -> Option<PathBuf> {
+    if !is_valid_cache_version(version) {
+        return None;
+    }
     Some(get_updates_dir(manager)?.join(format!("{}.bin", version)))
+}
+
+fn get_sig_path<R: tauri::Runtime, M: tauri::Manager<R>>(
+    manager: &M,
+    version: &str,
+) -> Option<PathBuf> {
+    if !is_valid_cache_version(version) {
+        return None;
+    }
+    Some(get_updates_dir(manager)?.join(format!("{}.sig", version)))
 }
 
 fn prune_cached_updates<R: tauri::Runtime, M: tauri::Manager<R>>(manager: &M, keep: Option<&str>) {
@@ -308,10 +390,14 @@ fn prune_updates_dir(dir: &Path, keep: Option<&str>) {
 
     for entry in entries.flatten() {
         let path = entry.path();
-        if path.extension().and_then(|e| e.to_str()) != Some("bin") {
+        let ext = path.extension().and_then(|e| e.to_str());
+        if !matches!(ext, Some("bin") | Some("sig") | Some("tmp")) {
             continue;
         }
-        if keep.is_some() && path.file_stem().and_then(|s| s.to_str()) == keep {
+        if ext != Some("tmp")
+            && keep.is_some()
+            && path.file_stem().and_then(|s| s.to_str()) == keep
+        {
             continue;
         }
         match std::fs::remove_file(&path) {
@@ -323,12 +409,23 @@ fn prune_updates_dir(dir: &Path, keep: Option<&str>) {
 
 #[cfg(test)]
 mod tests {
-    use super::prune_updates_dir;
+    use super::{is_valid_cache_version, prune_updates_dir};
 
     fn write_bins(dir: &std::path::Path, versions: &[&str]) {
         for v in versions {
             std::fs::write(dir.join(format!("{v}.bin")), b"update").unwrap();
+            std::fs::write(dir.join(format!("{v}.sig")), b"sig").unwrap();
         }
+    }
+
+    #[test]
+    fn valid_cache_version_rejects_traversal_and_non_semver() {
+        assert!(is_valid_cache_version("1.4.34"));
+        assert!(is_valid_cache_version("1.4.34-nightly.1"));
+        assert!(!is_valid_cache_version("../evil"));
+        assert!(!is_valid_cache_version("1.4.34/../../evil"));
+        assert!(!is_valid_cache_version("not-a-version"));
+        assert!(!is_valid_cache_version(""));
     }
 
     #[test]
@@ -336,13 +433,18 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         write_bins(dir.path(), &["1.4.1", "1.4.2", "1.4.8"]);
         std::fs::write(dir.path().join("notes.txt"), b"keep").unwrap();
+        std::fs::write(dir.path().join(".1.4.8.bin.123.tmp"), b"partial").unwrap();
 
         prune_updates_dir(dir.path(), Some("1.4.8"));
 
         assert!(dir.path().join("1.4.8.bin").exists());
+        assert!(dir.path().join("1.4.8.sig").exists());
         assert!(dir.path().join("notes.txt").exists());
+        assert!(!dir.path().join(".1.4.8.bin.123.tmp").exists());
         assert!(!dir.path().join("1.4.1.bin").exists());
+        assert!(!dir.path().join("1.4.1.sig").exists());
         assert!(!dir.path().join("1.4.2.bin").exists());
+        assert!(!dir.path().join("1.4.2.sig").exists());
     }
 
     #[test]
@@ -353,6 +455,8 @@ mod tests {
         prune_updates_dir(dir.path(), None);
 
         assert!(!dir.path().join("1.4.1.bin").exists());
+        assert!(!dir.path().join("1.4.1.sig").exists());
         assert!(!dir.path().join("1.4.2.bin").exists());
+        assert!(!dir.path().join("1.4.2.sig").exists());
     }
 }

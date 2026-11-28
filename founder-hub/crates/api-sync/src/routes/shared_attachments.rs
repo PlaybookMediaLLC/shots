@@ -349,9 +349,10 @@ async fn grant_shared_attachment_upload(
     )
     .await?;
     validate_marked(&marked, &object, &request.sha256, &upload_expires_at)?;
+    let object_owner_id = object_key.split('/').next().ok_or_else(invalid_request)?;
     let upload_token = crate::uploads::grant(
         &state,
-        &actor_user_id,
+        object_owner_id,
         BUCKET,
         &object_key,
         &marked.content_type,

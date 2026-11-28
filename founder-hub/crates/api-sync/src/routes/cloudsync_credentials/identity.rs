@@ -200,8 +200,9 @@ pub(super) async fn claim_sync_device(
         return Ok(());
     };
     if !is_valid_device_fingerprint(fingerprint) {
-        tracing::warn!("sync device fingerprint failed validation; skipping device claim");
-        return Ok(());
+        return Err(SyncError::BadRequest(
+            "Invalid sync device fingerprint".to_string(),
+        ));
     }
 
     let device_name = headers

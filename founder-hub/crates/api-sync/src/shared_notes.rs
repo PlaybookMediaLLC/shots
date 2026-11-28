@@ -57,11 +57,57 @@ pub fn recap_openapi() -> utoipa::openapi::OpenApi {
     invitation::recap_openapi()
 }
 
+const RECAP_EMAIL_WINDOW: Duration = Duration::from_secs(3600);
+const RECAP_EMAIL_MAX_RECIPIENTS_PER_WINDOW: usize = 50;
+const RECAP_EMAIL_MAX_TRACKED_USERS: usize = 4096;
+
+#[derive(Default)]
+struct RecapEmailQuota {
+    buckets: std::sync::Mutex<std::collections::HashMap<String, std::collections::VecDeque<std::time::Instant>>>,
+}
+
+impl RecapEmailQuota {
+    fn try_consume(&self, user_id: &str, count: usize, now: std::time::Instant) -> bool {
+        if count == 0 || count > RECAP_EMAIL_MAX_RECIPIENTS_PER_WINDOW {
+            return false;
+        }
+        let mut buckets = self.buckets.lock().unwrap_or_else(|e| e.into_inner());
+        let cutoff = now.checked_sub(RECAP_EMAIL_WINDOW);
+        if buckets.len() >= RECAP_EMAIL_MAX_TRACKED_USERS && !buckets.contains_key(user_id) {
+            buckets.retain(|_, entries| {
+                if let Some(cutoff) = cutoff {
+                    while entries.front().is_some_and(|ts| *ts < cutoff) {
+                        entries.pop_front();
+                    }
+                }
+                !entries.is_empty()
+            });
+            if buckets.len() >= RECAP_EMAIL_MAX_TRACKED_USERS {
+                return false;
+            }
+        }
+        let entries = buckets.entry(user_id.to_string()).or_default();
+        if let Some(cutoff) = cutoff {
+            while entries.front().is_some_and(|ts| *ts < cutoff) {
+                entries.pop_front();
+            }
+        }
+        if entries.len().saturating_add(count) > RECAP_EMAIL_MAX_RECIPIENTS_PER_WINDOW {
+            return false;
+        }
+        for _ in 0..count {
+            entries.push_back(now);
+        }
+        true
+    }
+}
+
 #[derive(Clone)]
 pub struct SharedNotesState {
     config: SharedNotesConfig,
     storage: anlg_r2_storage::Storage,
     email_delivery: Option<email_delivery::EmailDelivery>,
+    recap_quota: std::sync::Arc<RecapEmailQuota>,
 }
 
 impl SharedNotesState {
@@ -97,7 +143,13 @@ impl SharedNotesState {
             config,
             storage,
             email_delivery,
+            recap_quota: std::sync::Arc::new(RecapEmailQuota::default()),
         }
+    }
+
+    pub(super) fn try_consume_recap_quota(&self, user_id: &str, recipients: usize) -> bool {
+        self.recap_quota
+            .try_consume(user_id, recipients, std::time::Instant::now())
     }
 
     fn handoff_source_hash(&self, headers: &HeaderMap) -> String {
@@ -162,6 +214,7 @@ pub struct SharedNoteInvitationEmailRequest {
     invite_token: String,
     note_title: String,
     #[serde(default)]
+    #[allow(dead_code)]
     from_name: String,
 }
 
@@ -169,6 +222,7 @@ pub struct SharedNoteInvitationEmailRequest {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct MeetingRecapEmailRequest {
     recipients: Vec<String>,
+    #[allow(dead_code)]
     sender_name: String,
     note_title: String,
     note_body: String,

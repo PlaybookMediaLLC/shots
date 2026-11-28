@@ -65,17 +65,13 @@ pub(super) async fn send_shared_note_invitation_email(
         .as_deref()
         .filter(|email| is_valid_invitation_email(email))
         .ok_or(SyncError::InvitationEmailUnavailable)?;
-    let sender_name = if input.from_name.trim().is_empty() {
-        owner_email
-    } else {
-        &input.from_name
-    };
+    let sender_name = verified_sender_name(&auth, owner_email);
     // The lookup confirms that the caller can see the share. Invitation links
     // always open on Shots; there are no per-workspace share hosts.
     get_session_share_workspace_slug_as_user(&state, &auth, &share_id).await?;
     let invitation_url = format!(
-        "{SHARE_ORIGIN}/share/invite/{invitation_id}/#token={}",
-        input.invite_token
+        "{}/share/invite/{invitation_id}/#token={}",
+        state.config.share_origin, input.invite_token
     );
     let email_delivery = state
         .email_delivery
@@ -108,7 +104,9 @@ pub(super) async fn send_shared_note_invitation_email(
         (status = 204, description = "Meeting recap email sent"),
         (status = 400, description = "Invalid recap email request"),
         (status = 401, description = "Authentication required"),
+        (status = 403, description = "Pro plan required"),
         (status = 404, description = "Shared note unavailable"),
+        (status = 429, description = "Recap email limit reached"),
         (status = 502, description = "Recap email service unavailable")
     )
 )]
@@ -118,6 +116,9 @@ pub(super) async fn send_shared_note_recap_email(
     Path(share_id): Path<String>,
     Json(input): Json<MeetingRecapEmailRequest>,
 ) -> Result<StatusCode> {
+    if !auth.claims.is_pro() {
+        return Err(SyncError::ProPlanRequired);
+    }
     let share_id = canonical_uuid_v4(&share_id)
         .ok_or_else(|| SyncError::BadRequest("invalid share".to_string()))?;
     let delivery_id = canonical_uuid_v4(&input.delivery_id)
@@ -131,11 +132,7 @@ pub(super) async fn send_shared_note_recap_email(
         .as_deref()
         .filter(|email| is_valid_invitation_email(email))
         .ok_or(SyncError::RecapEmailUnavailable)?;
-    let sender_name = if input.sender_name.trim().is_empty() {
-        owner_email
-    } else {
-        &input.sender_name
-    };
+    let sender_name = verified_sender_name(&auth, owner_email);
 
     list_session_share_access_as_user(&state, &auth, &share_id)
         .await
@@ -143,6 +140,9 @@ pub(super) async fn send_shared_note_recap_email(
             SyncError::SharedNoteNotFound => error,
             _ => SyncError::RecapEmailUnavailable,
         })?;
+    if !state.try_consume_recap_quota(&auth.claims.sub, recipients.len()) {
+        return Err(SyncError::RecapEmailRateLimited);
+    }
     let email_delivery = state
         .email_delivery
         .as_ref()
@@ -162,6 +162,15 @@ pub(super) async fn send_shared_note_recap_email(
             SyncError::RecapEmailUnavailable
         })?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+fn verified_sender_name<'a>(auth: &'a AuthContext, fallback_email: &'a str) -> &'a str {
+    auth.shots
+        .as_ref()
+        .map(|session| session.user.name.as_str())
+        .map(str::trim)
+        .filter(|name| !name.is_empty() && !name.chars().any(char::is_control))
+        .unwrap_or(fallback_email)
 }
 
 #[derive(OpenApi)]
@@ -285,8 +294,6 @@ struct GetSessionShareWorkspaceSlugRequest<'a> {
 struct SessionShareWorkspaceSlugRow {
     workspace_share_slug: Option<String>,
 }
-
-const SHARE_ORIGIN: &str = "https://shots.playbookmedia.io";
 
 async fn user_rpc<T: serde::de::DeserializeOwned>(
     state: &SharedNotesState,

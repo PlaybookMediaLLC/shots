@@ -182,11 +182,19 @@ fn write_file_with_context(path: &Path, content: String) -> Result<(), String> {
 
 #[tauri::command]
 #[specta::specta]
-pub(crate) async fn read_document_batch(
+pub(crate) async fn read_document_batch<R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
     dir_path: String,
 ) -> Result<HashMap<String, ParsedDocument>, String> {
+    let base = app
+        .settings()
+        .vault_base()
+        .map_err(|e| e.to_string())?
+        .into_std_path_buf();
+    let safe_dir = anlg_fs_sync_core::resolve_path_inside_base(&base, Path::new(&dir_path))
+        .map_err(|e| e.to_string())?;
     spawn_blocking!({
-        let files = crate::session::list_uuid_files(&PathBuf::from(&dir_path), "md");
+        let files = crate::session::list_uuid_files(&safe_dir, "md");
         let results: HashMap<_, _> = files
             .into_par_iter()
             .filter_map(|(id, path)| {
@@ -572,12 +580,26 @@ pub(crate) async fn scan_and_read<R: tauri::Runtime>(
     })
 }
 
+fn validate_single_segment(value: &str, field: &str) -> Result<(), String> {
+    if value.is_empty()
+        || value == "."
+        || value == ".."
+        || value.contains('/')
+        || value.contains('\\')
+        || value.chars().any(char::is_control)
+    {
+        return Err(format!("invalid {field}"));
+    }
+    Ok(())
+}
+
 #[tauri::command]
 #[specta::specta]
 pub(crate) async fn chat_dir<R: tauri::Runtime>(
     app: tauri::AppHandle<R>,
     chat_group_id: String,
 ) -> Result<String, String> {
+    validate_single_segment(&chat_group_id, "chat_group_id")?;
     let base = app.settings().vault_base().map_err(|e| e.to_string())?;
     Ok(base.join("chats").join(&chat_group_id).to_string())
 }
@@ -588,6 +610,7 @@ pub(crate) async fn entity_dir<R: tauri::Runtime>(
     app: tauri::AppHandle<R>,
     dir_name: String,
 ) -> Result<String, String> {
+    validate_single_segment(&dir_name, "dir_name")?;
     let base = app.settings().vault_base().map_err(|e| e.to_string())?;
     Ok(base.join(&dir_name).to_string())
 }
