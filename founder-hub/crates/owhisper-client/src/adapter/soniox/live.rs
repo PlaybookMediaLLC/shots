@@ -659,7 +659,7 @@ mod tests {
 
     #[test]
     fn initial_message_disables_endpoint_detection() {
-        let adapter = SonioxAdapter::default();
+        let adapter = SonioxAdapter;
         let params = owhisper_interface::ListenParams::default();
         let json = extract_initial_message_json(&adapter, &params);
         assert_eq!(json["enable_endpoint_detection"].as_bool(), Some(false));
