@@ -1,4 +1,7 @@
 use super::*;
+use crate::e2ee::replica_storage::{
+    normalize_replica_payload_hashes, requeue_incomplete_snapshot_records,
+};
 
 #[tokio::test]
 async fn empty_replica_placeholders_wait_for_ciphertext() {
@@ -1016,4 +1019,30 @@ async fn oversized_rows_are_parked_instead_of_failing_the_round() {
             .await
             .unwrap();
     assert_eq!(big_length, 60_000);
+}
+
+#[tokio::test]
+async fn idle_replica_maintenance_does_not_wait_for_a_writer() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = anlg_db_core::Db::connect_local_plain(dir.path().join("idle.db"))
+        .await
+        .unwrap();
+    crate::prepare_schema(&db).await.unwrap();
+    let workspace_keys = keys("workspace-a");
+    let writer = db.pool().begin_with("BEGIN IMMEDIATE").await.unwrap();
+
+    tokio::time::timeout(std::time::Duration::from_secs(2), async {
+        normalize_replica_payload_hashes(db.pool(), &workspace_keys, &|| false)
+            .await
+            .unwrap();
+        assert_eq!(
+            requeue_incomplete_snapshot_records(db.pool())
+                .await
+                .unwrap(),
+            0,
+        );
+    })
+    .await
+    .expect("idle maintenance must not acquire the SQLite write lock");
+    writer.rollback().await.unwrap();
 }
