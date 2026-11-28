@@ -94,27 +94,6 @@ impl<'a, R: tauri::Runtime, M: tauri::Manager<R>> Updater2<'a, R, M> {
         }
     }
 
-    fn cache_update_bytes(
-        &self,
-        version: &str,
-        bytes: &[u8],
-        signature: &str,
-    ) -> Result<(), crate::Error> {
-        let cache_path =
-            get_cache_path(self.manager, version).ok_or(crate::Error::CachePathUnavailable)?;
-        let sig_path =
-            get_sig_path(self.manager, version).ok_or(crate::Error::CachePathUnavailable)?;
-
-        if let Some(parent) = cache_path.parent() {
-            std::fs::create_dir_all(parent)?;
-        }
-
-        atomic_write(&cache_path, bytes)?;
-        atomic_write(&sig_path, signature.as_bytes())?;
-        tracing::debug!("cached_update_bytes: {:?}", cache_path);
-        Ok(())
-    }
-
     fn get_cached_update_bytes(&self, version: &str) -> Result<(Vec<u8>, String), crate::Error> {
         let cache_path =
             get_cache_path(self.manager, version).ok_or(crate::Error::CachePathUnavailable)?;
@@ -146,7 +125,9 @@ impl<'a, R: tauri::Runtime, M: tauri::Manager<R>> Updater2<'a, R, M> {
 
         // install_and_relaunch never returns, so this periodic check is the
         // only place stale cached bins can be cleaned up.
-        prune_cached_updates(self.manager, version.as_deref());
+        if let Ok(_download_guard) = DOWNLOAD_MUTEX.try_lock() {
+            prune_cached_updates(self.manager, version.as_deref());
+        }
 
         if let Some(version) = &version {
             if self.has_cached_update(version) {
@@ -211,20 +192,50 @@ impl<'a, R: tauri::Runtime, M: tauri::Manager<R>> Updater2<'a, R, M> {
         let version_string = version.to_string();
         let signature = update.signature.clone();
         let result: Result<(), crate::Error> = async {
-            let bytes = update
-                .download(
-                    |chunk_length, content_length| {
-                        let _ = UpdateDownloadProgressEvent {
-                            version: version_string.clone(),
-                            chunk_length: chunk_length as u64,
-                            content_length,
-                        }
-                        .emit(&app_handle);
-                    },
-                    || {},
-                )
+            let config: tauri_plugin_updater::Config = serde_json::from_value(
+                self.manager
+                    .config()
+                    .plugins
+                    .0
+                    .get("updater")
+                    .cloned()
+                    .unwrap_or_default(),
+            )?;
+            let mut download_config = updater_core::UpdateConfig::new(
+                config.endpoints,
+                update.current_version.parse()?,
+                update.target.clone(),
+                config.pubkey,
+            );
+            download_config.headers = update.headers.clone();
+            download_config.timeout = update.timeout;
+            download_config.proxy = update.proxy.clone();
+            download_config.no_proxy = update.no_proxy;
+            let checker = updater_core::UpdateChecker::new(download_config)?;
+            let release = updater_core::ResolvedRelease {
+                version: update.version.parse()?,
+                notes: update.body.clone(),
+                pub_date: update.date,
+                target: update.target.clone(),
+                download_url: update.download_url.clone(),
+                signature: update.signature.clone(),
+                raw_json: update.raw_json.clone(),
+            };
+            let cache_path =
+                get_cache_path(self.manager, version).ok_or(crate::Error::CachePathUnavailable)?;
+            checker
+                .download_to_path(&release, &cache_path, |chunk_length, content_length| {
+                    let _ = UpdateDownloadProgressEvent {
+                        version: version_string.clone(),
+                        chunk_length,
+                        content_length,
+                    }
+                    .emit(&app_handle);
+                })
                 .await?;
-            self.cache_update_bytes(version, &bytes, &signature)?;
+            let sig_path =
+                get_sig_path(self.manager, version).ok_or(crate::Error::CachePathUnavailable)?;
+            atomic_write(&sig_path, signature.as_bytes())?;
             Ok(())
         }
         .await;
@@ -300,9 +311,18 @@ impl<'a, R: tauri::Runtime, M: tauri::Manager<R>> Updater2<'a, R, M> {
 
         let _ = self.manager.store2().save();
 
-        update.install(&bytes)?;
+        install_update(&update, &bytes)?;
         self.manager.app_handle().restart();
     }
+}
+
+fn install_update(update: &tauri_plugin_updater::Update, bytes: &[u8]) -> crate::Result<()> {
+    #[cfg(target_os = "linux")]
+    if tauri::utils::platform::bundle_type() == Some(tauri::utils::config::BundleType::Deb) {
+        return crate::deb::install(bytes);
+    }
+    update.install(bytes)?;
+    Ok(())
 }
 
 pub trait Updater2PluginExt<R: tauri::Runtime> {
@@ -338,7 +358,9 @@ fn atomic_write(path: &Path, bytes: &[u8]) -> Result<(), std::io::Error> {
     let file_name = path
         .file_name()
         .and_then(|name| name.to_str())
-        .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::InvalidInput, "invalid file name"))?;
+        .ok_or_else(|| {
+            std::io::Error::new(std::io::ErrorKind::InvalidInput, "invalid file name")
+        })?;
     let tmp_path = parent.join(format!(".{file_name}.{}.tmp", std::process::id()));
     std::fs::write(&tmp_path, bytes)?;
     if let Err(err) = std::fs::rename(&tmp_path, path) {
@@ -391,12 +413,10 @@ fn prune_updates_dir(dir: &Path, keep: Option<&str>) {
     for entry in entries.flatten() {
         let path = entry.path();
         let ext = path.extension().and_then(|e| e.to_str());
-        if !matches!(ext, Some("bin") | Some("sig") | Some("tmp")) {
+        if !matches!(ext, Some("bin" | "sig" | "tmp" | "part" | "signature")) {
             continue;
         }
-        if ext != Some("tmp")
-            && keep.is_some()
-            && path.file_stem().and_then(|s| s.to_str()) == keep
+        if ext != Some("tmp") && keep.is_some() && path.file_stem().and_then(|s| s.to_str()) == keep
         {
             continue;
         }
@@ -434,6 +454,9 @@ mod tests {
         write_bins(dir.path(), &["1.4.1", "1.4.2", "1.4.8"]);
         std::fs::write(dir.path().join("notes.txt"), b"keep").unwrap();
         std::fs::write(dir.path().join(".1.4.8.bin.123.tmp"), b"partial").unwrap();
+        std::fs::write(dir.path().join("1.4.8.part"), b"partial").unwrap();
+        std::fs::write(dir.path().join("1.4.1.part"), b"partial").unwrap();
+        std::fs::write(dir.path().join("1.4.1.signature"), b"signature").unwrap();
 
         prune_updates_dir(dir.path(), Some("1.4.8"));
 
@@ -441,6 +464,9 @@ mod tests {
         assert!(dir.path().join("1.4.8.sig").exists());
         assert!(dir.path().join("notes.txt").exists());
         assert!(!dir.path().join(".1.4.8.bin.123.tmp").exists());
+        assert!(dir.path().join("1.4.8.part").exists());
+        assert!(!dir.path().join("1.4.1.part").exists());
+        assert!(!dir.path().join("1.4.1.signature").exists());
         assert!(!dir.path().join("1.4.1.bin").exists());
         assert!(!dir.path().join("1.4.1.sig").exists());
         assert!(!dir.path().join("1.4.2.bin").exists());

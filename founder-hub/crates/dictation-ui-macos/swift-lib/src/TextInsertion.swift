@@ -22,7 +22,7 @@ private final class DictationTarget {
   static let shared = DictationTarget()
   var element: AXUIElement?
   var token = ""
-  var clipboardSnapshot: [NSPasteboardItem]?
+  var clipboardSnapshot: ClipboardSnapshot?
   var clipboardChangeCount: Int?
   var clipboardProvider: DictationPasteProvider?
 
@@ -89,18 +89,9 @@ private final class DictationTarget {
     if clipboardChangeCount != pasteboard.changeCount {
       clipboardSnapshot = nil
     }
-    var saved = clipboardSnapshot ?? []
-    if clipboardSnapshot == nil {
-      for original in pasteboard.pasteboardItems ?? [] {
-        let copy = NSPasteboardItem()
-        for type in original.types {
-          guard let data = original.data(forType: type), copy.setData(data, forType: type) else {
-            return
-              "Could not preserve the clipboard. Copy your last dictation from Settings > Dictation."
-          }
-        }
-        saved.append(copy)
-      }
+    guard let saved = clipboardSnapshot ?? ClipboardSnapshot(pasteboard) else {
+      return
+        "Could not preserve the clipboard. Copy your last dictation from Settings > Dictation."
     }
     let item = NSPasteboardItem()
     let provider = DictationPasteProvider(text: text)
@@ -132,13 +123,13 @@ private final class DictationTarget {
     return ""
   }
 
-  private func restoreClipboard(_ saved: [NSPasteboardItem], expectedChangeCount: Int, retries: Int)
+  private func restoreClipboard(_ saved: ClipboardSnapshot, expectedChangeCount: Int, retries: Int)
   {
     guard clipboardChangeCount == expectedChangeCount else { return }
     let pasteboard = NSPasteboard.general
     if pasteboard.changeCount == expectedChangeCount {
       let count = pasteboard.clearContents()
-      if !saved.isEmpty && !pasteboard.writeObjects(saved) {
+      if !saved.write(to: pasteboard) {
         guard pasteboard.changeCount == count else {
           clipboardSnapshot = nil
           clipboardChangeCount = nil
