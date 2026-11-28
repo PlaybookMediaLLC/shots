@@ -611,10 +611,10 @@ impl LiveDocs {
             )
             .await?;
             let count = rows.len() as i64;
-            if rows.first().is_some_and(|row| row.seq > after_seq + 1) {
-                // Another instance compacted past our cursor; the missing rows
-                // now live only in the compacted state.
-                self.merge_compacted_state(state, live).await?;
+            if rows.is_empty() || rows.first().is_some_and(|row| row.seq > after_seq + 1) {
+                // Another instance may have compacted past our cursor and deleted
+                // rows <= compacted_through_seq; check compacted state even when empty.
+                self.merge_compacted_state(state, live, after_seq).await?;
             }
             let mut inner = live.inner.lock().await;
             for row in rows {
@@ -633,7 +633,12 @@ impl LiveDocs {
         }
     }
 
-    async fn merge_compacted_state(&self, state: &AppState, live: &LiveDoc) -> Result<()> {
+    async fn merge_compacted_state(
+        &self,
+        state: &AppState,
+        live: &LiveDoc,
+        after_seq: i64,
+    ) -> Result<()> {
         let mut rows: Vec<ReadDocumentRow> = rpc(
             state,
             "read_session_share_live_document",
@@ -645,6 +650,9 @@ impl LiveDocs {
         let Some(row) = rows.pop() else {
             return Err(SyncError::SnapshotServiceUnavailable);
         };
+        if row.compacted_through_seq <= after_seq {
+            return Ok(());
+        }
         let Some(state_hex) = row.state_hex.as_deref() else {
             return Ok(());
         };

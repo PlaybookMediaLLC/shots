@@ -116,4 +116,11 @@ impl ChangeNotifier {
     pub fn latest_table_seq(&self, table: &str) -> Option<u64> {
         self.change_tracker.latest_table_seq(table)
     }
+
+    pub fn snapshot_latest_seq<'a>(
+        &self,
+        tables: impl IntoIterator<Item = &'a str>,
+    ) -> (u64, Option<u64>) {
+        self.change_tracker.snapshot_latest_seq(tables)
+    }
 }

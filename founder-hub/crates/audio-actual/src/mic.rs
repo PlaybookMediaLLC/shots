@@ -434,9 +434,15 @@ impl MicInput {
                     continue;
                 };
 
+                let resolved_name = get_device_name(&device);
+                if excluded.contains(&resolved_name) {
+                    drop_quietly(device);
+                    continue;
+                }
+
                 if is_unusable_input_device_with_id(
                     get_device_id(&device).as_deref(),
-                    &get_device_name(&device),
+                    &resolved_name,
                 ) {
                     drop_quietly(device);
                     continue;

@@ -1,6 +1,5 @@
 use std::collections::HashMap;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
 
 use tokio::sync::broadcast;
 
@@ -35,8 +34,7 @@ impl HookState {
             return;
         }
 
-        let seq = self.change_tracker.next_seq();
-        self.change_tracker.record_committed(&pending, seq);
+        let seq = self.change_tracker.record_committed(&pending);
         for (table, kind) in pending {
             let _ = self.tx.send(TableChange { table, kind, seq });
         }
@@ -48,28 +46,51 @@ impl HookState {
 }
 
 #[derive(Debug, Default)]
+struct TrackerState {
+    current_seq: u64,
+    latest_by_table: HashMap<String, u64>,
+}
+
+#[derive(Debug, Default)]
 pub(crate) struct ChangeTracker {
-    current_seq: AtomicU64,
-    latest_by_table: std::sync::Mutex<HashMap<String, u64>>,
+    state: std::sync::Mutex<TrackerState>,
 }
 
 impl ChangeTracker {
-    fn next_seq(&self) -> u64 {
-        self.current_seq.fetch_add(1, Ordering::SeqCst) + 1
-    }
-
     pub(crate) fn current_seq(&self) -> u64 {
-        self.current_seq.load(Ordering::SeqCst)
+        self.state.lock().unwrap().current_seq
     }
 
     pub(crate) fn latest_table_seq(&self, table: &str) -> Option<u64> {
-        self.latest_by_table.lock().unwrap().get(table).copied()
+        self.state
+            .lock()
+            .unwrap()
+            .latest_by_table
+            .get(table)
+            .copied()
     }
 
-    fn record_committed(&self, pending: &HashMap<String, TableChangeKind>, seq: u64) {
-        let mut latest = self.latest_by_table.lock().unwrap();
-        for table in pending.keys() {
-            latest.insert(table.clone(), seq);
+    pub(crate) fn snapshot_latest_seq<'a>(
+        &self,
+        tables: impl IntoIterator<Item = &'a str>,
+    ) -> (u64, Option<u64>) {
+        let state = self.state.lock().unwrap();
+        let mut latest = None;
+        for table in tables {
+            if let Some(&seq) = state.latest_by_table.get(table) {
+                latest = Some(latest.unwrap_or(seq).max(seq));
+            }
         }
+        (state.current_seq, latest)
+    }
+
+    fn record_committed(&self, pending: &HashMap<String, TableChangeKind>) -> u64 {
+        let mut state = self.state.lock().unwrap();
+        state.current_seq += 1;
+        let seq = state.current_seq;
+        for table in pending.keys() {
+            state.latest_by_table.insert(table.clone(), seq);
+        }
+        seq
     }
 }

@@ -116,6 +116,8 @@ pub(crate) fn open_recovering(config: CaptureConfig) -> CaptureStream {
                     }
                 });
                 let mut input = Some(first?);
+                const MAX_MIC_FALLBACK_ATTEMPTS: usize = 8;
+                let mut attempts = 0usize;
                 loop {
                     let input = match input.take() {
                         Some(input) => input,
@@ -135,7 +137,8 @@ pub(crate) fn open_recovering(config: CaptureConfig) -> CaptureStream {
                         }
                         Err(error) => {
                             excluded.push(name);
-                            if crate::mic::startup_pending() {
+                            attempts += 1;
+                            if crate::mic::startup_pending() || attempts >= MAX_MIC_FALLBACK_ATTEMPTS {
                                 return Err(error);
                             }
                         }

@@ -154,16 +154,18 @@ impl<S> Registry<S> {
 
     pub(crate) async fn unregister(&self, subscription_id: &str) -> bool {
         loop {
-            let wait_for_idle = {
-                let mut inner = self.inner.lock().await;
-                match begin_unsubscribe(&mut inner, subscription_id) {
-                    Some(UnregisterState::Done) => return true,
-                    Some(UnregisterState::Wait(wait_for_idle)) => wait_for_idle,
-                    None => return false,
-                }
+            let mut inner = self.inner.lock().await;
+            let wait_for_idle = match begin_unsubscribe(&mut inner, subscription_id) {
+                Some(UnregisterState::Done) => return true,
+                Some(UnregisterState::Wait(wait_for_idle)) => wait_for_idle,
+                None => return false,
             };
+            let notified = wait_for_idle.notified();
+            tokio::pin!(notified);
+            notified.as_mut().enable();
+            drop(inner);
 
-            wait_for_idle.notified().await;
+            notified.await;
         }
     }
 

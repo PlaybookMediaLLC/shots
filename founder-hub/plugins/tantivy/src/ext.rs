@@ -37,30 +37,26 @@ fn parse_query_parts(query: &str) -> (Vec<&str>, Vec<&str>) {
     let mut quote_start = 0;
     let mut current_start = 0;
 
-    let chars: Vec<char> = query.chars().collect();
-    let mut i = 0;
-
-    while i < chars.len() {
-        if chars[i] == '"' {
+    for (byte_idx, ch) in query.char_indices() {
+        if ch == '"' {
             if in_quote {
-                let phrase = &query[quote_start..i];
+                let phrase = &query[quote_start..byte_idx];
                 if !phrase.trim().is_empty() {
                     phrases.push(phrase.trim());
                 }
                 in_quote = false;
-                current_start = i + 1;
+                current_start = byte_idx + ch.len_utf8();
             } else {
-                let before = &query[current_start..i];
+                let before = &query[current_start..byte_idx];
                 for term in before.split_whitespace() {
                     if !term.is_empty() {
                         regular_terms.push(term);
                     }
                 }
                 in_quote = true;
-                quote_start = i + 1;
+                quote_start = byte_idx + ch.len_utf8();
             }
         }
-        i += 1;
     }
 
     if in_quote {
@@ -189,7 +185,7 @@ impl<'a, R: tauri::Runtime, M: tauri::Manager<R>> Tantivy<'a, R, M> {
         let mut combined_query: Box<dyn Query> = if !has_query {
             Box::new(AllQuery)
         } else if use_fuzzy {
-            let distance = request.options.distance.unwrap_or(1);
+            let distance = request.options.distance.unwrap_or(1).min(2);
 
             // Parse query to extract phrases (quoted) and regular terms
             let (phrases, regular_terms) = parse_query_parts(&request.query);
@@ -700,5 +696,12 @@ mod tests {
         let index = Index::create_in_ram(schema.build());
 
         create_index_writer(&index).unwrap();
+    }
+
+    #[test]
+    fn test_parse_query_parts_handles_multibyte_utf8_quotes() {
+        let (phrases, terms) = parse_query_parts("日本語 \"exact phrase\" café 😀 \"another\"");
+        assert_eq!(phrases, vec!["exact phrase", "another"]);
+        assert_eq!(terms, vec!["日本語", "café", "😀"]);
     }
 }

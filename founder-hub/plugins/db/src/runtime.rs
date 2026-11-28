@@ -1587,12 +1587,11 @@ impl PluginDbRuntime {
     }
 
     pub async fn stop_cloudsync(&self) -> Result<()> {
-        let replica_transport = self.e2ee_sync_hook.replica_transport_configured();
         self.invalidate_cloudsync_auth_generation();
         self.cancel_cloudsync_full_resync().await;
         let _control_operation = self.cloudsync_control_operation.lock().await;
         self.cancel_cloudsync_full_resync().await;
-        if !replica_transport {
+        if !self.e2ee_sync_hook.replica_transport_configured() {
             self.db.cloudsync_stop().await?;
         }
         self.e2ee_sync_hook.clear();
@@ -1600,12 +1599,11 @@ impl PluginDbRuntime {
     }
 
     pub async fn suspend_cloudsync(&self) -> Result<()> {
-        let replica_transport = self.e2ee_sync_hook.replica_transport_configured();
         self.invalidate_cloudsync_auth_generation();
         self.cancel_cloudsync_full_resync().await;
         let _control_operation = self.cloudsync_control_operation.lock().await;
         self.cancel_cloudsync_full_resync().await;
-        if !replica_transport {
+        if !self.e2ee_sync_hook.replica_transport_configured() {
             self.db.cloudsync_suspend().await?;
         }
         self.e2ee_sync_hook.clear();
@@ -1783,13 +1781,12 @@ impl PluginDbRuntime {
     }
 
     pub async fn logout_cloudsync(&self, discard_unsent_changes: bool) -> Result<()> {
-        let replica_transport = self.e2ee_sync_hook.replica_transport_configured();
         self.invalidate_cloudsync_auth_generation();
         self.cancel_cloudsync_full_resync().await;
         let _control_operation = self.cloudsync_control_operation.lock().await;
         self.cancel_cloudsync_full_resync().await;
         let _write_guard = self.synced_write_barrier.write().await;
-        if !replica_transport {
+        if !self.e2ee_sync_hook.replica_transport_configured() {
             self.db.cloudsync_logout(discard_unsent_changes).await?;
         }
         self.e2ee_sync_hook.clear();

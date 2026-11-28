@@ -179,16 +179,16 @@ impl<S: QueryEventSink> LiveQueryRuntime<S> {
             return;
         };
 
-        let activation_seq = self.change_notifier.current_seq();
-        let latest_dependency_seq = match analysis {
+        let (activation_seq, latest_dependency_seq) = match analysis {
             DependencyAnalysis::Reactive { targets } => self
                 .catalog
-                .latest_dependency_seq(&self.change_notifier, targets, self.db.pool())
+                .latest_dependency_seq_snapshot(&self.change_notifier, targets, self.db.pool())
                 .await
-                .ok()
-                .flatten()
-                .unwrap_or(baseline_seq),
-            DependencyAnalysis::NonReactive { .. } => baseline_seq,
+                .map(|(seq, dep)| (seq, dep.unwrap_or(baseline_seq)))
+                .unwrap_or_else(|_| (self.change_notifier.current_seq(), baseline_seq)),
+            DependencyAnalysis::NonReactive { .. } => {
+                (self.change_notifier.current_seq(), baseline_seq)
+            }
         };
         let ignore_through_seq = latest_dependency_seq.max(activation_seq);
 
