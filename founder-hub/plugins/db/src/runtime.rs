@@ -579,13 +579,22 @@ impl PluginDbRuntime {
         let mut rows_affected = Vec::with_capacity(statements.len());
 
         for (statement_index, statement) in statements.into_iter().enumerate() {
-            let result = match bind_params(
+            let bound = match bind_params(
                 sqlx::query(sqlx::AssertSqlSafe(statement.sql.as_str())),
                 &statement.params,
-            )
-            .execute(transaction.connection())
-            .await
-            {
+            ) {
+                Ok(query) => query,
+                Err(error) => {
+                    if let Err(rollback_error) = transaction.rollback().await {
+                        tracing::error!(
+                            %rollback_error,
+                            "sqlite_failed_transaction_rollback_failed"
+                        );
+                    }
+                    return Err(error.into());
+                }
+            };
+            let result = match bound.execute(transaction.connection()).await {
                 Ok(result) => result,
                 Err(error) => {
                     if let Err(rollback_error) = transaction.rollback().await {
@@ -1808,6 +1817,17 @@ impl PluginDbRuntime {
                     "failed to inspect pending E2EE replica changes: {error}"
                 ))
             })?;
+        let outbox_or_witness_pending: bool = sqlx::query_scalar(
+            "SELECT EXISTS(SELECT 1 FROM e2ee_cloud_outbox LIMIT 1) \
+             OR EXISTS(SELECT 1 FROM e2ee_witness_pending LIMIT 1)",
+        )
+        .fetch_one(self.db.pool())
+        .await
+        .map_err(|error| {
+            std::io::Error::other(format!(
+                "failed to inspect pending E2EE outbox/witness rows: {error}"
+            ))
+        })?;
         let replica = self.e2ee_sync_hook.replica_status();
         let activity_paused = self.e2ee_sync_hook.activity_paused();
         Ok(serde_json::json!({
@@ -1821,7 +1841,7 @@ impl PluginDbRuntime {
             "deferred_for_capture": self.e2ee_sync_hook.has_activity(CLOUDSYNC_CAPTURE_ACTIVITY),
             "last_sync": null,
             "last_sync_at_ms": replica.last_sync_at_ms,
-            "has_unsent_changes": local_work_pending || replica.syncing || replica.pending_changes,
+            "has_unsent_changes": local_work_pending || outbox_or_witness_pending || replica.syncing || replica.pending_changes,
             "last_error": replica.last_error,
             "last_error_kind": (replica.consecutive_failures > 0).then_some("transient"),
             "consecutive_failures": replica.consecutive_failures,
@@ -1955,7 +1975,10 @@ fn normalized_cloudsync_activity_part(value: String, label: &str) -> Result<Stri
 fn bind_params<'q>(
     mut query: sqlx::query::Query<'q, sqlx::Sqlite, sqlx::sqlite::SqliteArguments>,
     params: &[serde_json::Value],
-) -> sqlx::query::Query<'q, sqlx::Sqlite, sqlx::sqlite::SqliteArguments> {
+) -> std::result::Result<
+    sqlx::query::Query<'q, sqlx::Sqlite, sqlx::sqlite::SqliteArguments>,
+    sqlx::Error,
+> {
     for param in params {
         query = match param {
             serde_json::Value::Null => query.bind(None::<String>),
@@ -1963,6 +1986,10 @@ fn bind_params<'q>(
             serde_json::Value::Number(value) => {
                 if let Some(integer) = value.as_i64() {
                     query.bind(integer)
+                } else if value.is_u64() {
+                    return Err(sqlx::Error::Protocol(format!(
+                        "unsigned integer parameter {value} exceeds SQLite i64 range"
+                    )));
                 } else {
                     query.bind(value.as_f64().unwrap_or_default())
                 }
@@ -1972,7 +1999,7 @@ fn bind_params<'q>(
         };
     }
 
-    query
+    Ok(query)
 }
 
 #[cfg(test)]

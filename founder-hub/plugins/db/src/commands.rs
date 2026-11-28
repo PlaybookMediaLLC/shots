@@ -58,6 +58,11 @@ pub(crate) async fn cleanup_recording_imports(
     state: tauri::State<'_, ManagedState>,
     vault_path: String,
 ) -> Result<(), String> {
+    state
+        .ensure_app_schema()
+        .await
+        .map_err(|error| error.to_string())?;
+    let _write_guard = state.synced_write_guard().await;
     anlg_agent_access::cleanup_recording_imports(state.pool(), &vault_path)
         .await
         .map_err(|error| error.to_string())
@@ -69,6 +74,10 @@ pub(crate) async fn list_meetings(
     state: tauri::State<'_, ManagedState>,
     input: anlg_agent_access::ListMeetingsInput,
 ) -> Result<anlg_agent_access::MeetingPage, String> {
+    state
+        .ensure_app_schema()
+        .await
+        .map_err(|error| error.to_string())?;
     anlg_agent_access::list_meetings(state.pool(), input)
         .await
         .map_err(|error| error.to_string())
@@ -80,6 +89,10 @@ pub(crate) async fn get_meeting(
     state: tauri::State<'_, ManagedState>,
     input: anlg_agent_access::GetMeetingInput,
 ) -> Result<anlg_agent_access::Meeting, String> {
+    state
+        .ensure_app_schema()
+        .await
+        .map_err(|error| error.to_string())?;
     anlg_agent_access::get_meeting(state.pool(), input)
         .await
         .map_err(|error| error.to_string())
@@ -91,6 +104,10 @@ pub(crate) async fn get_meeting_transcript(
     state: tauri::State<'_, ManagedState>,
     input: anlg_agent_access::GetMeetingTranscriptInput,
 ) -> Result<anlg_agent_access::TranscriptPage, String> {
+    state
+        .ensure_app_schema()
+        .await
+        .map_err(|error| error.to_string())?;
     anlg_agent_access::get_meeting_transcript(state.pool(), input)
         .await
         .map_err(|error| error.to_string())
@@ -102,6 +119,10 @@ pub(crate) async fn get_recurring_meeting_history(
     state: tauri::State<'_, ManagedState>,
     input: anlg_agent_access::GetRecurringMeetingHistoryInput,
 ) -> Result<anlg_agent_access::MeetingPage, String> {
+    state
+        .ensure_app_schema()
+        .await
+        .map_err(|error| error.to_string())?;
     anlg_agent_access::get_recurring_meeting_history(state.pool(), input)
         .await
         .map_err(|error| error.to_string())
@@ -155,6 +176,10 @@ pub(crate) async fn execute_proxy(
 pub(crate) async fn get_legacy_import_report(
     state: tauri::State<'_, ManagedState>,
 ) -> Result<crate::LegacyImportReport, String> {
+    state
+        .ensure_app_schema()
+        .await
+        .map_err(|error| error.to_string())?;
     crate::import::get_legacy_import_report(state.pool())
         .await
         .map_err(|error| error.to_string())
@@ -165,6 +190,10 @@ pub(crate) async fn get_legacy_import_report(
 pub(crate) async fn get_legacy_cleanup_status(
     state: tauri::State<'_, ManagedState>,
 ) -> Result<crate::LegacyCleanupStatus, String> {
+    state
+        .ensure_app_schema()
+        .await
+        .map_err(|error| error.to_string())?;
     crate::import::get_legacy_cleanup_status(state.pool())
         .await
         .map_err(|error| error.to_string())
@@ -200,6 +229,10 @@ pub(crate) async fn apply_session_ingest(
     workspace_id: String,
     envelope: serde_json::Value,
 ) -> Result<crate::SessionIngestApplyResult, String> {
+    state
+        .ensure_app_schema()
+        .await
+        .map_err(|error| error.to_string())?;
     let envelope = match serde_json::from_value(envelope) {
         Ok(envelope) => envelope,
         Err(error) => {
@@ -207,6 +240,7 @@ pub(crate) async fn apply_session_ingest(
             return Ok(crate::SessionIngestApplyResult::Rejected);
         }
     };
+    let _write_guard = state.synced_write_guard().await;
     match anlg_session_ingest::apply_session_envelope(state.pool(), &workspace_id, &envelope).await
     {
         Ok(outcome) => Ok(match outcome {
@@ -717,19 +751,24 @@ pub(crate) async fn configure_e2ee_replica<R: tauri::Runtime>(
                 "end-to-end encryption recovery key setup is required before sync can start"
                     .to_string()
             })?;
+        let personal_workspace_id = workspace_projection
+            .as_ref()
+            .map(|projection| projection.personal_workspace_id.clone())
+            .filter(|id| !id.trim().is_empty())
+            .unwrap_or_else(|| workspace_id.clone());
         let shared_workspace_ids = shared_workspace_ids(workspace_projection.as_ref());
         let shared_keyrings = open_shared_workspace_keyrings(
             &recovery_key,
-            &workspace_id,
+            &personal_workspace_id,
             shared_workspace_ids,
             workspace_key_grants.unwrap_or_default(),
         )?;
         state
             .configure_replica_transport_at_generation(
-                workspace_id.clone(),
+                workspace_id,
                 e2ee_witness,
                 crate::runtime::E2eeWorkspaceKeyConfiguration::new(
-                    workspace_id,
+                    personal_workspace_id,
                     recovery_key,
                     shared_keyrings,
                 ),

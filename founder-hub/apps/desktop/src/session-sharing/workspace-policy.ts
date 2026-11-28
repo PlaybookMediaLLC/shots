@@ -23,6 +23,7 @@ export function useWorkspaceShareScopes(
   const auth = useAuth();
   const userId = auth.session?.user.id ?? null;
   const workspaceIds = workspaces.map((workspace) => workspace.id).join(",");
+  // eslint-disable-next-line @tanstack/query/exhaustive-deps -- userId and workspaceIds identify the policy scope; auth supplies credentials.
   const { data = DEFAULT_SCOPES } = useQuery({
     queryKey: ["workspace-share-scopes", userId, workspaceIds],
     enabled: Boolean(userId && auth.cloudClient && workspaces.length > 0),

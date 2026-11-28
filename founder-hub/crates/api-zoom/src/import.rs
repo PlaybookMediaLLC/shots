@@ -27,7 +27,7 @@ pub async fn import_meetings(
     proxy: &OwnedNangoProxy,
     known_meeting_ids: &[String],
 ) -> Result<ZoomImportResult, String> {
-    let known = known_meeting_ids.iter().cloned().collect::<HashSet<_>>();
+    let mut known = known_meeting_ids.iter().cloned().collect::<HashSet<_>>();
     let mut recordings = Vec::new();
     let mut warnings = Vec::new();
 
@@ -56,7 +56,7 @@ pub async fn import_meetings(
         let Some(external_id) = recording.external_id() else {
             continue;
         };
-        if known.contains(&external_id) {
+        if !known.insert(external_id) {
             continue;
         }
 

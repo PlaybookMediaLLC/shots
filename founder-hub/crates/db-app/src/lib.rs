@@ -618,6 +618,11 @@ pub const APP_MIGRATION_STEPS: &[anlg_db_migrate::MigrationStep] = &[
         scope: anlg_db_migrate::MigrationScope::Plain,
         sql: include_str!("../migrations/20261013090000_recording_import_jobs.sql"),
     },
+    anlg_db_migrate::MigrationStep {
+        id: "20261128030000_fix_local_library_dirty_insert",
+        scope: anlg_db_migrate::MigrationScope::Plain,
+        sql: include_str!("../migrations/20261128030000_fix_local_library_dirty_insert.sql"),
+    },
 ];
 
 pub fn schema() -> anlg_db_migrate::DbSchema {

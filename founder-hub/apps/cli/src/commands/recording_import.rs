@@ -62,7 +62,7 @@ pub async fn run(args: &Args, command: MeetingCommand, json: bool) -> Result<u8>
     Ok(if job.processing_status == "failed" {
         1
     } else if wait && job.processing_status != "done" {
-        2
+        124
     } else {
         0
     })

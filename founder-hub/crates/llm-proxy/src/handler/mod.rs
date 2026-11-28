@@ -350,7 +350,14 @@ async fn completions_handler(
                 req_builder = req_builder.header(key, value);
             }
 
+            let attempt_timeout = state
+                .config
+                .timeout
+                .checked_div((retry_config.num_retries as u32).saturating_add(1))
+                .unwrap_or(state.config.timeout)
+                .max(Duration::from_secs(10));
             anlg_observability::with_current_trace_context(req_builder)
+                .timeout(attempt_timeout)
                 .json(&provider_request)
                 .send()
                 .await

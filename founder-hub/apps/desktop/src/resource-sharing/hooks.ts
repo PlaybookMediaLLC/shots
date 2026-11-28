@@ -21,6 +21,7 @@ export function useSharedResources(resourceType: SharedResourceType) {
   const enabled = Boolean(
     auth?.cloudClient && auth.session && !auth.session.user.is_anonymous,
   );
+  // eslint-disable-next-line @tanstack/query/exhaustive-deps -- Auth supplies request credentials; userId and resourceType are the cache identity.
   return useQuery({
     queryKey: sharedResourcesQueryKey(userId, resourceType),
     enabled,

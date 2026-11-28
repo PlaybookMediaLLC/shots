@@ -181,26 +181,6 @@ impl ConnectionStore {
         tx.commit().await.map_err(database_error)
     }
 
-    pub(crate) async fn delete_connection(
-        &self,
-        user_id: &str,
-        integration_id: &str,
-    ) -> Result<()> {
-        let user_id: uuid::Uuid = user_id.parse().map_err(database_error)?;
-        let tx = self
-            .0
-            .transaction(&Principal::Service)
-            .await
-            .map_err(database_error)?;
-        connection::Entity::delete_many()
-            .filter(connection::Column::UserId.eq(user_id))
-            .filter(connection::Column::IntegrationId.eq(integration_id))
-            .exec(&tx)
-            .await
-            .map_err(database_error)?;
-        tx.commit().await.map_err(database_error)
-    }
-
     pub(crate) async fn delete_connection_by_connection(
         &self,
         integration_id: &str,

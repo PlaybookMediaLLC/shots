@@ -544,7 +544,7 @@ impl AppWindow {
         path: impl AsRef<str>,
     ) -> Result<(), crate::Error> {
         if let Some(window) = self.get(app) {
-            let mut url = window.url().unwrap();
+            let mut url = window.url()?;
 
             let path_str = path.as_ref();
             if let Some(query_index) = path_str.find('?') {

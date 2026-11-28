@@ -241,21 +241,42 @@ pub async fn import_recording(
             "Recording must be a nonempty regular file".into(),
         ));
     }
-    let folder = input.folder_path.unwrap_or_default();
-    if !folder.is_empty() {
-        let exists: bool = sqlx::query_scalar(
-            "SELECT EXISTS(SELECT 1 FROM folders WHERE path = ? AND deleted_at IS NULL)",
-        )
-        .bind(&folder)
-        .fetch_one(pool)
-        .await
-        .map_err(database)?;
-        if !exists {
+    let raw_folder = input.folder_path.as_deref().unwrap_or_default().trim();
+    let folder = if raw_folder.is_empty() {
+        String::new()
+    } else {
+        let Some(normalized) = crate::normalize_folder_path(raw_folder) else {
+            return Err(Error::Invalid(
+                "Folder does not exist; use meetings folders to choose an existing folder".into(),
+            ));
+        };
+        let stored = anlg_db_app::list_folder_paths(pool)
+            .await
+            .map_err(database)?;
+        let mut valid_folders = std::collections::BTreeSet::new();
+        for path in stored
+            .iter()
+            .filter_map(|path| crate::normalize_folder_path(path))
+        {
+            if path.is_empty() {
+                continue;
+            }
+            let mut end = 0;
+            for segment in path.split('/') {
+                end += segment.len();
+                if end > 0 {
+                    valid_folders.insert(path[..end].to_string());
+                }
+                end += 1;
+            }
+        }
+        if !valid_folders.contains(&normalized) {
             return Err(Error::Invalid(
                 "Folder does not exist; use meetings folders to choose an existing folder".into(),
             ));
         }
-    }
+        normalized
+    };
     let database_path = database_file(pool).await?;
     let (dir, _staging_lock) = tokio::task::spawn_blocking(move || {
         let directory = staging_directory(Path::new(&vault), &database_path)?;

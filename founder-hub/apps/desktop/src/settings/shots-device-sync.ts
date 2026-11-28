@@ -179,8 +179,15 @@ export function useShotsDeviceSync(auth: ReturnType<typeof useAuth>) {
       };
     },
   });
+  // eslint-disable-next-line @tanstack/query/exhaustive-deps -- Cache by account, plan flags, and public key; auth, client, and private key must not enter cache keys.
   const sync = useQuery({
-    queryKey: ["shots-device-sync", accountId],
+    queryKey: [
+      "shots-device-sync",
+      accountId,
+      billing.isPaid,
+      billing.isPro,
+      privateIdentity.data?.publicKey ?? "",
+    ],
     enabled:
       enabled && Boolean(inventory.data) && Boolean(privateIdentity.data),
     refetchInterval: 15_000,

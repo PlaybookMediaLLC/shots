@@ -281,7 +281,8 @@ final class WatchSyncController: NSObject, ObservableObject {
 
   private func retryRecording(id: String) {
     acknowledgementWorkItems.removeValue(forKey: id)?.cancel()
-    guard queuedRecordingIds.remove(id) != nil else {
+    queuedRecordingIds.remove(id)
+    guard pendingRecordings.contains(where: { $0.id == id }) else {
       return
     }
     scheduleRetry()

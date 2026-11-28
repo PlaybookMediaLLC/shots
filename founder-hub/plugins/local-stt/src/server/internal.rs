@@ -6,7 +6,6 @@ use std::{
 use axum::{Router, error_handling::HandleError};
 use ractor::{Actor, ActorName, ActorProcessingErr, ActorRef, RpcReplyPort};
 use reqwest::StatusCode;
-use tower_http::cors::{self, CorsLayer};
 
 use super::{ServerInfo, ServerStatus};
 pub enum InternalSTTMessage {
@@ -59,14 +58,7 @@ impl Actor for InternalSTTActor {
             },
         );
 
-        let router = Router::new()
-            .route_service("/v1/listen", whisper_service)
-            .layer(
-                CorsLayer::new()
-                    .allow_origin(cors::Any)
-                    .allow_methods(cors::Any)
-                    .allow_headers(cors::Any),
-            );
+        let router = Router::new().route_service("/v1/listen", whisper_service);
 
         let listener =
             tokio::net::TcpListener::bind(SocketAddr::from((Ipv4Addr::LOCALHOST, 0))).await?;

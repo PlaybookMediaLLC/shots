@@ -26,30 +26,45 @@ pub async fn import_meetings(
     proxy: &OwnedNangoProxy,
     known_meeting_ids: &[String],
 ) -> Result<ImportResult> {
-    let known = known_meeting_ids.iter().cloned().collect::<HashSet<_>>();
-    let payload = notion_post(
-        proxy,
-        "/v1/blocks/meeting_notes/query",
-        json!({
+    const MAX_PAGES: usize = 20;
+    let mut known = known_meeting_ids.iter().cloned().collect::<HashSet<_>>();
+    let mut results = Vec::new();
+    let mut query_warning = None;
+    let mut next_cursor: Option<String> = None;
+
+    for _ in 0..MAX_PAGES {
+        let mut body = json!({
             "sort": [{ "property": "last_edited_time", "direction": "descending" }],
             "limit": 50
-        }),
-    )
-    .await?;
+        });
+        if let Some(cursor) = next_cursor.as_deref() {
+            body["start_cursor"] = Value::String(cursor.to_string());
+        }
+        let payload = notion_post(proxy, "/v1/blocks/meeting_notes/query", body).await?;
+        let page_results = payload["results"].as_array().cloned().unwrap_or_default();
+        if results.is_empty() && page_results.is_empty() && query_warning.is_none() {
+            query_warning = payload["message"].as_str().map(str::to_string);
+        }
+        results.extend(page_results);
+        let has_more = payload["has_more"].as_bool().unwrap_or(false);
+        let next = payload["next_cursor"]
+            .as_str()
+            .filter(|cursor| !cursor.is_empty())
+            .map(str::to_string);
+        if !has_more || next.is_none() || next == next_cursor {
+            break;
+        }
+        next_cursor = next;
+    }
 
-    let results = payload["results"].as_array().cloned().unwrap_or_default();
     let mut files = Vec::new();
     let mut without_content = 0;
-    let query_warning = results
-        .is_empty()
-        .then(|| payload["message"].as_str().map(str::to_string))
-        .flatten();
 
     for result in results {
         let Some(id) = result["id"].as_str().map(str::to_string) else {
             continue;
         };
-        if known.contains(&id) {
+        if !known.insert(id) {
             continue;
         }
         let imported = meeting_from_block(proxy, &result).await?;

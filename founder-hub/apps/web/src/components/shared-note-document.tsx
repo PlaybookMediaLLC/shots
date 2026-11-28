@@ -236,6 +236,7 @@ function SharedAttachmentNode({ node }: { node: SharedNoteNode }) {
   resolveRef.current = resolve;
   const attachmentRef = useRef(attachment);
   attachmentRef.current = attachment;
+  // eslint-disable-next-line @tanstack/query/exhaustive-deps -- attachment.id and attachment.sha256 identify the download; refs avoid churning the query key on callback/object identity.
   const downloadQuery = useQuery({
     queryKey: [
       "shared-note-attachment-download",

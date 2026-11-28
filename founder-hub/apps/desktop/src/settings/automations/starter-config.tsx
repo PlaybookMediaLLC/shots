@@ -277,6 +277,7 @@ function SlackChannelSelect({
     }
     saveTarget.mutate(target);
   };
+  // eslint-disable-next-line @tanstack/query/exhaustive-deps -- Cache by account; rotating access tokens must not become cache keys.
   const channels = useQuery({
     queryKey: ["automation-slack-channels", auth.session?.user.id],
     enabled: Boolean(auth.session?.access_token),
@@ -379,6 +380,7 @@ function LinearTeamSelect({
     }
     saveTarget.mutate(target);
   };
+  // eslint-disable-next-line @tanstack/query/exhaustive-deps -- client supplies transport credentials; connection_id is the cache identity.
   const teams = useQuery({
     queryKey: ["automation-linear-teams", connection.connection_id],
     enabled: client !== null,
@@ -482,6 +484,7 @@ function NotionPageSearch({
   };
   const [query, setQuery] = useState("");
   const [submittedQuery, setSubmittedQuery] = useState<string | null>(null);
+  // eslint-disable-next-line @tanstack/query/exhaustive-deps -- client supplies transport credentials; connection_id and submittedQuery are the cache identity.
   const pages = useQuery({
     queryKey: [
       "automation-notion-pages",

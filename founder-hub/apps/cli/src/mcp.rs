@@ -393,7 +393,10 @@ impl ServerHandler for AnarlogMcpServer {
                 } else {
                     meeting.title
                 };
-                Resource::new(format!("anarlog://meetings/{}", meeting.id), name)
+                Resource::new(
+                    format!("anarlog://meetings/{}", encode_uri_segment(&meeting.id)),
+                    name,
+                )
                     .with_description("Shots Founder Hub meeting context")
                     .with_mime_type("text/markdown")
             })
@@ -490,7 +493,10 @@ impl ServerHandler for AnarlogMcpServer {
                         } else {
                             &meeting.started_at
                         };
-                        format!("- {date} — [{title}](anarlog://meetings/{})", meeting.id)
+                        format!(
+                            "- {date} — [{title}](anarlog://meetings/{})",
+                            encode_uri_segment(&meeting.id)
+                        )
                     })
                     .collect::<Vec<_>>()
                     .join("\n");
@@ -512,6 +518,58 @@ pub async fn serve(db: Arc<anlg_db_core::Db>) -> crate::Result<()> {
         .await
         .map_err(|error| Error::operation("run MCP server", error.to_string()))?;
     Ok(())
+}
+
+fn encode_uri_segment(segment: &str) -> String {
+    let mut encoded = String::with_capacity(segment.len());
+    for byte in segment.bytes() {
+        if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b'~') {
+            encoded.push(byte as char);
+        } else {
+            use std::fmt::Write;
+            let _ = write!(encoded, "%{byte:02X}");
+        }
+    }
+    encoded
+}
+
+fn decode_uri_segment(segment: &str) -> std::result::Result<String, McpError> {
+    let mut out = Vec::with_capacity(segment.len());
+    let bytes = segment.as_bytes();
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' {
+            if i + 2 >= bytes.len() {
+                return Err(McpError::invalid_params(
+                    "invalid percent-encoding in Shots Founder Hub resource URI",
+                    None,
+                ));
+            }
+            let hex = std::str::from_utf8(&bytes[i + 1..i + 3]).map_err(|_| {
+                McpError::invalid_params(
+                    "invalid percent-encoding in Shots Founder Hub resource URI",
+                    None,
+                )
+            })?;
+            let decoded = u8::from_str_radix(hex, 16).map_err(|_| {
+                McpError::invalid_params(
+                    "invalid percent-encoding in Shots Founder Hub resource URI",
+                    None,
+                )
+            })?;
+            out.push(decoded);
+            i += 3;
+        } else {
+            out.push(bytes[i]);
+            i += 1;
+        }
+    }
+    String::from_utf8(out).map_err(|_| {
+        McpError::invalid_params(
+            "resource URI segment is not valid UTF-8",
+            None,
+        )
+    })
 }
 
 fn parse_resource_uri(uri: &str) -> std::result::Result<ResourceRequest, McpError> {
@@ -537,7 +595,7 @@ fn parse_resource_uri(uri: &str) -> std::result::Result<ResourceRequest, McpErro
 
     match (host, segments.as_slice()) {
         ("meetings", [meeting_id]) => Ok(ResourceRequest::Meeting {
-            meeting_id: (*meeting_id).to_string(),
+            meeting_id: decode_uri_segment(meeting_id)?,
         }),
         ("meetings", [meeting_id, "transcript"]) => {
             let mut offset = 0;
@@ -558,13 +616,13 @@ fn parse_resource_uri(uri: &str) -> std::result::Result<ResourceRequest, McpErro
                 }
             }
             Ok(ResourceRequest::Transcript {
-                meeting_id: (*meeting_id).to_string(),
+                meeting_id: decode_uri_segment(meeting_id)?,
                 offset,
                 limit: limit.clamp(1, access::MAX_TRANSCRIPT_LIMIT),
             })
         }
         ("series", [series_id]) => Ok(ResourceRequest::Series {
-            series_id: (*series_id).to_string(),
+            series_id: decode_uri_segment(series_id)?,
         }),
         _ => Err(McpError::invalid_params(
             "unsupported Shots Founder Hub resource URI",

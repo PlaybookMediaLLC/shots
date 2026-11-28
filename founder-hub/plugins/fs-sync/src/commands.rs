@@ -177,7 +177,23 @@ fn create_parent_dir_for_write(path: &Path) -> Result<(), String> {
 }
 
 fn write_file_with_context(path: &Path, content: String) -> Result<(), String> {
-    std::fs::write(path, content).map_err(|e| format!("failed to write {}: {e}", path.display()))
+    let parent = path.parent().unwrap_or_else(|| Path::new("."));
+    let filename = path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or("file");
+    let nonce = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let tmp_path = parent.join(format!(".tmp.{filename}.{}.{nonce}", std::process::id()));
+    std::fs::write(&tmp_path, content)
+        .map_err(|e| format!("failed to write temp file for {}: {e}", path.display()))?;
+    if let Err(e) = std::fs::rename(&tmp_path, path) {
+        let _ = std::fs::remove_file(&tmp_path);
+        return Err(format!("failed to replace {}: {e}", path.display()));
+    }
+    Ok(())
 }
 
 #[tauri::command]

@@ -18,8 +18,14 @@ pub async fn run_query_proxy(
     params: &[serde_json::Value],
     method: ProxyQueryMethod,
 ) -> std::result::Result<ProxyQueryResult, sqlx::Error> {
+    if is_transaction_control_sql(sql) {
+        return Err(sqlx::Error::Protocol(
+            "Manual transaction control (BEGIN/COMMIT/ROLLBACK) is not supported over executeProxy; use executeTransaction instead.".into(),
+        ));
+    }
+
     if method == ProxyQueryMethod::Run {
-        bind_params(sqlx::query(sqlx::AssertSqlSafe(sql)), params)
+        bind_params(sqlx::query(sqlx::AssertSqlSafe(sql)), params)?
             .execute(db.pool())
             .await?;
         return Ok(ProxyQueryResult { rows: Vec::new() });
@@ -41,6 +47,20 @@ pub async fn run_query_proxy(
     Ok(ProxyQueryResult { rows })
 }
 
+fn is_transaction_control_sql(sql: &str) -> bool {
+    let first_word = sql
+        .trim_start()
+        .split(|ch: char| ch.is_whitespace() || ch == ';')
+        .next()
+        .unwrap_or_default();
+    first_word.eq_ignore_ascii_case("BEGIN")
+        || first_word.eq_ignore_ascii_case("COMMIT")
+        || first_word.eq_ignore_ascii_case("END")
+        || first_word.eq_ignore_ascii_case("ROLLBACK")
+        || first_word.eq_ignore_ascii_case("SAVEPOINT")
+        || first_word.eq_ignore_ascii_case("RELEASE")
+}
+
 pub async fn run_transaction(
     db: &Db,
     statements: Vec<TransactionStatement>,
@@ -52,7 +72,7 @@ pub async fn run_transaction(
         let result = bind_params(
             sqlx::query(sqlx::AssertSqlSafe(statement.sql.as_str())),
             &statement.params,
-        )
+        )?
         .execute(&mut *transaction)
         .await?;
         let actual = result.rows_affected();
@@ -78,7 +98,7 @@ async fn fetch_rows(
     sql: &str,
     params: &[serde_json::Value],
 ) -> std::result::Result<Vec<sqlx::sqlite::SqliteRow>, sqlx::Error> {
-    bind_params(sqlx::query(sqlx::AssertSqlSafe(sql)), params)
+    bind_params(sqlx::query(sqlx::AssertSqlSafe(sql)), params)?
         .fetch_all(db.pool())
         .await
 }
@@ -134,7 +154,10 @@ fn json_value_at(row: &sqlx::sqlite::SqliteRow, index: usize) -> serde_json::Val
 fn bind_params<'q>(
     mut query: sqlx::query::Query<'q, sqlx::Sqlite, sqlx::sqlite::SqliteArguments>,
     params: &[serde_json::Value],
-) -> sqlx::query::Query<'q, sqlx::Sqlite, sqlx::sqlite::SqliteArguments> {
+) -> std::result::Result<
+    sqlx::query::Query<'q, sqlx::Sqlite, sqlx::sqlite::SqliteArguments>,
+    sqlx::Error,
+> {
     for param in params {
         query = match param {
             serde_json::Value::Null => query.bind(None::<String>),
@@ -142,6 +165,10 @@ fn bind_params<'q>(
             serde_json::Value::Number(value) => {
                 if let Some(integer) = value.as_i64() {
                     query.bind(integer)
+                } else if value.is_u64() {
+                    return Err(sqlx::Error::Protocol(format!(
+                        "unsigned integer parameter {value} exceeds SQLite i64 range"
+                    )));
                 } else {
                     query.bind(value.as_f64().unwrap_or_default())
                 }
@@ -151,7 +178,7 @@ fn bind_params<'q>(
         };
     }
 
-    query
+    Ok(query)
 }
 
 #[cfg(test)]

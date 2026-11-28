@@ -75,6 +75,7 @@ export function useSessionCommentAnchors(sessionId: string) {
   });
   const shareId = shareQuery.data?.shareId ?? null;
 
+  // eslint-disable-next-line @tanstack/query/exhaustive-deps -- cloudClient and session supply transport credentials; shareId is the cache identity.
   const commentsQuery = useQuery({
     queryKey: sessionShareCommentsQueryKey(shareId ?? ""),
     queryFn: ({ signal }) => {

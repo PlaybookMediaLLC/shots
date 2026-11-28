@@ -45,14 +45,71 @@ pub async fn run_hooks_for_event(config: &HooksConfig, event: HookEvent) -> Vec<
     .await
 }
 
+fn split_hook_command(command: &str) -> Result<Vec<String>, &'static str> {
+    let mut tokens = Vec::new();
+    let mut current = String::new();
+    let mut in_single = false;
+    let mut in_double = false;
+    let mut escaped = false;
+    let mut has_token = false;
+
+    for ch in command.chars() {
+        if escaped {
+            current.push(ch);
+            escaped = false;
+            has_token = true;
+            continue;
+        }
+        match ch {
+            '\\' if !in_single => {
+                escaped = true;
+                has_token = true;
+            }
+            '\'' if !in_double => {
+                in_single = !in_single;
+                has_token = true;
+            }
+            '"' if !in_single => {
+                in_double = !in_double;
+                has_token = true;
+            }
+            c if c.is_whitespace() && !in_single && !in_double => {
+                if has_token {
+                    tokens.push(std::mem::take(&mut current));
+                    has_token = false;
+                }
+            }
+            other => {
+                current.push(other);
+                has_token = true;
+            }
+        }
+    }
+
+    if in_single || in_double || escaped {
+        return Err("unterminated quote or escape in hook command");
+    }
+    if has_token {
+        tokens.push(current);
+    }
+    Ok(tokens)
+}
+
 async fn execute_hook(command: &str, args: &[OsString]) -> HookResult {
-    let expanded = shellexpand::full(command)
-        .map(|s| s.into_owned())
-        .unwrap_or_else(|_| command.to_string());
+    let raw_parts = match split_hook_command(command) {
+        Ok(parts) => parts,
+        Err(reason) => {
+            return HookResult {
+                command: command.to_string(),
+                success: false,
+                exit_code: None,
+                stdout: String::new(),
+                stderr: reason.to_string(),
+            };
+        }
+    };
 
-    let parts: Vec<&str> = expanded.split_whitespace().collect();
-
-    if parts.is_empty() {
+    if raw_parts.is_empty() {
         return HookResult {
             command: command.to_string(),
             success: false,
@@ -62,7 +119,16 @@ async fn execute_hook(command: &str, args: &[OsString]) -> HookResult {
         };
     }
 
-    let mut cmd = tokio::process::Command::new(parts[0]);
+    let parts: Vec<String> = raw_parts
+        .into_iter()
+        .map(|part| {
+            shellexpand::full(&part)
+                .map(|s| s.into_owned())
+                .unwrap_or(part)
+        })
+        .collect();
+
+    let mut cmd = tokio::process::Command::new(&parts[0]);
 
     if parts.len() > 1 {
         cmd.args(&parts[1..]);

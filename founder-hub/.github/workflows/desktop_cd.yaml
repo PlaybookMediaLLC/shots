@@ -71,9 +71,7 @@ jobs:
           lfs: true
           fetch-depth: 0
           fetch-tags: true
-      - run: |
-          git remote set-url origin "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git"
-          git fetch --tags --force
+      - run: git fetch --tags --force
       - env:
           CHANNEL: ${{ inputs.channel }}
           CANDIDATE_SHA: ${{ inputs.candidate_sha || github.sha }}
@@ -178,9 +176,7 @@ jobs:
           fetch-depth: 0
           fetch-tags: true
           submodules: recursive
-      - run: |
-          git remote set-url origin "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git"
-          git fetch --tags --force
+      - run: git fetch --tags --force
       - uses: ./.github/actions/macos_tcc
       - run: ./scripts/version.sh "./apps/desktop/src-tauri/tauri.conf.json" "$APP_VERSION"
         env:
@@ -291,6 +287,7 @@ jobs:
             echo "::error::Missing SENTRY_AUTH_TOKEN in Infisical prod:/anarlog/github"
             exit 1
           fi
+          echo "::add-mask::$SENTRY_AUTH_TOKEN"
           export SENTRY_AUTH_TOKEN
 
           sentry-cli debug-files upload \
@@ -982,6 +979,7 @@ jobs:
       - name: Record release provenance
         if: inputs.channel == 'stable'
         env:
+          CANDIDATE_SHA: ${{ inputs.candidate_sha || github.sha }}
           CN_ASSET_ID: ${{ steps.release.outputs.cli-asset-id }}
           CN_SHA256: ${{ steps.release.outputs.cli-sha256 }}
           CN_VERSION: ${{ steps.release.outputs.cli-version }}
@@ -994,7 +992,7 @@ jobs:
             --release "$RUNNER_TEMP/crabnebula-release.json" \
             --output release-provenance/manifest.json \
             --version "$VERSION" \
-            --candidate-sha "$GITHUB_SHA" \
+            --candidate-sha "$CANDIDATE_SHA" \
             --run-id "$GITHUB_RUN_ID" \
             --cn-version "$CN_VERSION" \
             --cn-asset-id "$CN_ASSET_ID" \
@@ -1002,7 +1000,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: inputs.channel == 'stable'
         with:
-          name: desktop-release-provenance-${{ needs.compute-version.outputs.version }}-${{ github.sha }}
+          name: desktop-release-provenance-${{ needs.compute-version.outputs.version }}-${{ inputs.candidate_sha || github.sha }}
           path: release-provenance/manifest.json
           if-no-files-found: error
           retention-days: 30

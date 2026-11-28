@@ -45,6 +45,11 @@ pub(super) async fn handle_stream_response(
         scope.set_context("gen_ai.response", sentry::protocol::Context::Other(ctx));
     });
 
+    let upstream_content_type = response
+        .headers()
+        .get(reqwest::header::CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok())
+        .map(ToOwned::to_owned);
     let upstream = response.bytes_stream();
     let stream_span = span.clone();
 
@@ -106,10 +111,15 @@ pub(super) async fn handle_stream_response(
         }
     };
 
+    let response_content_type = if status.is_success() {
+        "text/event-stream".to_string()
+    } else {
+        upstream_content_type.unwrap_or_else(|| "application/json".to_string())
+    };
     let body = Body::from_stream(output_stream);
     Response::builder()
         .status(status)
-        .header("Content-Type", "text/event-stream")
+        .header("Content-Type", response_content_type)
         .header("Cache-Control", "no-cache")
         .body(body)
         .unwrap()
