@@ -94,8 +94,8 @@ impl<C: OwnedSqliteConnection> ReservedConnection<C> {
             unreachable!()
         };
         assert!(!owner.transaction_open, "reserved transaction already open");
-        owner.transaction_open = true;
         SqliteTransactions::begin(owner.sqlite_connection(), None).await?;
+        owner.transaction_open = true;
         Ok(())
     }
 

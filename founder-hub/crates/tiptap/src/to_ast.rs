@@ -221,6 +221,20 @@ fn convert_image(node: &serde_json::Value) -> mdast::Node {
     })
 }
 
+fn escape_html_attr(value: &str) -> String {
+    let mut out = String::with_capacity(value.len());
+    for ch in value.chars() {
+        match ch {
+            '&' => out.push_str("&amp;"),
+            '"' => out.push_str("&quot;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            _ => out.push(ch),
+        }
+    }
+    out
+}
+
 fn convert_mention(node: &serde_json::Value) -> mdast::Node {
     let attrs = node.get("attrs");
     let id = attrs
@@ -239,7 +253,9 @@ fn convert_mention(node: &serde_json::Value) -> mdast::Node {
     mdast::Node::Html(mdast::Html {
         value: format!(
             r#"<mention data-id="{}" data-type="{}" data-label="{}"></mention>"#,
-            id, typ, label
+            escape_html_attr(id),
+            escape_html_attr(typ),
+            escape_html_attr(label)
         ),
         position: None,
     })

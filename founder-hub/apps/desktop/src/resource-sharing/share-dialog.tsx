@@ -94,8 +94,13 @@ function AuthenticatedResourceShareButton({
   const workspaces = useAvailableShareWorkspaces(accountUserId);
   const selectedWorkspaceId =
     workspaceDraft ?? owned?.generalWorkspaceId ?? "personal";
+  // eslint-disable-next-line @tanstack/query/exhaustive-deps -- Auth supplies request credentials; accountUserId and shareId are the cache identity.
   const guests = useQuery({
-    queryKey: ["shared-resource-guests", owned?.shareId ?? ""],
+    queryKey: [
+      "shared-resource-guests",
+      accountUserId ?? "",
+      owned?.shareId ?? "",
+    ],
     enabled: Boolean(
       open && owned?.shareId && auth.session && auth.cloudClient,
     ),

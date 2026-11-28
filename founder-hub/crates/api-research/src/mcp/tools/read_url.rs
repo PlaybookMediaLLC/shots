@@ -4,8 +4,14 @@ use crate::state::AppState;
 
 pub(crate) async fn read_url(
     state: &AppState,
-    params: anlg_jina::ReadUrlRequest,
+    mut params: anlg_jina::ReadUrlRequest,
 ) -> Result<CallToolResult, McpError> {
+    if let Some(budget) = params.token_budget.as_mut() {
+        *budget = (*budget).clamp(256, 50_000);
+    }
+    if let Some(timeout) = params.timeout.as_mut() {
+        *timeout = (*timeout).clamp(1_000, 30_000);
+    }
     let text = state
         .jina
         .read_url(params)

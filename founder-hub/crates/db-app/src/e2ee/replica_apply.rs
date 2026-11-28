@@ -270,36 +270,46 @@ pub(super) async fn load_changed_e2ee_record_metadata(
     Ok(query.build_query_as().fetch_all(pool).await?)
 }
 
+const MAX_ENCRYPTED_RECORD_LOOKUP_BATCH: usize = 500;
+
 async fn load_encrypted_records_by_id(
     pool: &SqlitePool,
     record_ids: &[String],
 ) -> E2eeReplicaResult<Vec<EncryptedRecord>> {
-    let mut query = QueryBuilder::<Sqlite>::new(
-        "SELECT
-           replica.id,
-           replica.workspace_id,
-           replica.payload,
-           EXISTS(
-             SELECT 1
-             FROM e2ee_witness_records AS witness
-             WHERE witness.workspace_id = replica.workspace_id
-               AND witness.record_id = replica.id
-               AND witness.payload_hash = replica_hash.payload_hash
-           ) AS witnessed
-         FROM e2ee_records AS replica
-         LEFT JOIN e2ee_replica_payload_hashes AS replica_hash
-           ON replica_hash.record_id = replica.id
-          AND replica_hash.workspace_id = replica.workspace_id
-         WHERE replica.id IN (",
-    );
-    {
-        let mut separated = query.separated(", ");
-        for record_id in record_ids {
-            separated.push_bind(record_id);
-        }
+    if record_ids.is_empty() {
+        return Ok(Vec::new());
     }
-    query.push(") ORDER BY replica.workspace_id, replica.id");
-    Ok(query.build_query_as().fetch_all(pool).await?)
+    let mut records = Vec::with_capacity(record_ids.len());
+    for batch in record_ids.chunks(MAX_ENCRYPTED_RECORD_LOOKUP_BATCH) {
+        let mut query = QueryBuilder::<Sqlite>::new(
+            "SELECT
+               replica.id,
+               replica.workspace_id,
+               replica.payload,
+               EXISTS(
+                 SELECT 1
+                 FROM e2ee_witness_records AS witness
+                 WHERE witness.workspace_id = replica.workspace_id
+                   AND witness.record_id = replica.id
+                   AND witness.payload_hash = replica_hash.payload_hash
+               ) AS witnessed
+             FROM e2ee_records AS replica
+             LEFT JOIN e2ee_replica_payload_hashes AS replica_hash
+               ON replica_hash.record_id = replica.id
+              AND replica_hash.workspace_id = replica.workspace_id
+             WHERE replica.id IN (",
+        );
+        {
+            let mut separated = query.separated(", ");
+            for record_id in batch {
+                separated.push_bind(record_id);
+            }
+        }
+        query.push(") ORDER BY replica.workspace_id, replica.id");
+        records.extend(query.build_query_as::<EncryptedRecord>().fetch_all(pool).await?);
+    }
+    records.sort_by(|a, b| a.workspace_id.cmp(&b.workspace_id).then_with(|| a.id.cmp(&b.id)));
+    Ok(records)
 }
 
 pub(super) async fn apply_e2ee_replica_changes_inner(
@@ -1291,15 +1301,25 @@ async fn load_remaining_chunk_records(
             continue;
         }
         let payload_hash = anlg_e2ee::payload_hash(&record.payload);
-        records_by_field
-            .entry(field.field.clone())
-            .or_insert(DecryptedRecord {
-                record_id: record.id,
-                workspace_id: record.workspace_id,
-                payload_hash,
-                payload: record.payload,
-                field,
-            });
+        let field_name = field.field.clone();
+        let candidate = DecryptedRecord {
+            record_id: record.id,
+            workspace_id: record.workspace_id,
+            payload_hash,
+            payload: record.payload,
+            field,
+        };
+        let candidate_is_newer = records_by_field.get(&field_name).is_none_or(|current| {
+            (candidate.field.key_id == keyring.active().key_id())
+                .cmp(&(current.field.key_id == keyring.active().key_id()))
+                .then_with(|| candidate.field.revision.cmp(&current.field.revision))
+                .then_with(|| candidate.field.writer_id.cmp(&current.field.writer_id))
+                .then_with(|| candidate.payload_hash.cmp(&current.payload_hash))
+                == Ordering::Greater
+        });
+        if candidate_is_newer {
+            records_by_field.insert(field_name, candidate);
+        }
     }
     unwitnessed_fields.retain(|field| !records_by_field.contains_key(field));
     Ok(unwitnessed_fields.len() as u64)

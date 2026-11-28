@@ -4,7 +4,7 @@ use std::time::Duration;
 use owhisper_client::StreamingBatchStream;
 use owhisper_interface::batch_stream::BatchStreamEvent;
 use ractor::{
-    Actor, ActorName, ActorProcessingErr, ActorRef, RpcReplyPort, SpawnErr, rpc::CallResult,
+    Actor, ActorProcessingErr, ActorRef, RpcReplyPort, SpawnErr, rpc::CallResult,
 };
 use tracing::Instrument;
 
@@ -174,14 +174,8 @@ impl BatchState {
 
 struct BatchActor;
 
-impl BatchActor {
-    fn name() -> ActorName {
-        "batch_actor".into()
-    }
-}
-
 async fn spawn_batch_actor(args: BatchArgs) -> Result<ActorRef<BatchMsg>, SpawnErr> {
-    let (batch_ref, _) = Actor::spawn(Some(BatchActor::name()), BatchActor, args).await?;
+    let (batch_ref, _) = Actor::spawn(None, BatchActor, args).await?;
     Ok(batch_ref)
 }
 

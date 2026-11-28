@@ -1,5 +1,41 @@
+import { exchangeShotsCallback } from "@anlg/cloud-client/shots";
+
 export const pendingAuthStorageKey = "anarlog:auth:pending-handoff";
 let callbackQueue: Promise<unknown> = Promise.resolve();
+const consumedStates = new Map<string, number>();
+const CONSUMED_STATE_TTL_MS = 5 * 60 * 1_000;
+
+function pruneConsumedStates(now: number) {
+  for (const [state, expiresAt] of consumedStates) {
+    if (expiresAt <= now) {
+      consumedStates.delete(state);
+    }
+  }
+}
+
+export function wasAuthCallbackConsumed(
+  url: string,
+  scheme: string,
+  now = Date.now(),
+): boolean {
+  try {
+    const parsed = new URL(url);
+    if (
+      parsed.protocol !== `${scheme}:` ||
+      parsed.hostname !== "auth" ||
+      parsed.pathname !== "/callback"
+    ) {
+      return false;
+    }
+    const state = parsed.searchParams.get("state");
+    if (!state) return false;
+    pruneConsumedStates(now);
+    const expiresAt = consumedStates.get(state);
+    return typeof expiresAt === "number" && expiresAt > now;
+  } catch {
+    return false;
+  }
+}
 
 async function checkAuthCallback({
   url,
@@ -68,6 +104,8 @@ async function checkAuthCallback({
     if (installSession && !(await installSession(tokens))) return null;
     if ((await storage.getItem(pendingAuthStorageKey)) === raw)
       await storage.removeItem(pendingAuthStorageKey);
+    pruneConsumedStates(now);
+    consumedStates.set(state, now + CONSUMED_STATE_TTL_MS);
     return tokens;
   } catch {
     return null;
@@ -83,4 +121,3 @@ export function consumeAuthCallback(
   callbackQueue = next;
   return next;
 }
-import { exchangeShotsCallback } from "@anlg/cloud-client/shots";

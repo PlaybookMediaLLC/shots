@@ -8,6 +8,9 @@ on:
       - openstatus.yaml
       - .github/workflows/openstatus.yaml
 
+permissions:
+  contents: read
+
 jobs:
   sync:
     runs-on: macos-latest

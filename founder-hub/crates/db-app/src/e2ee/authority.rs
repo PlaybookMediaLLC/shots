@@ -385,9 +385,7 @@ pub async fn rebase_e2ee_cloud_documents(
             .max(remote.revision)
             .checked_add(1)
             .ok_or(E2eeReplicaError::InvalidRow)?;
-        let key = keyring
-            .get(&local.key_id)
-            .ok_or(E2eeReplicaError::InvalidRow)?;
+        let key = keyring.active();
         let sealed = key.seal_field_at(
             workspace_id,
             &local.table,
@@ -434,8 +432,8 @@ pub async fn rebase_e2ee_cloud_documents(
             upsert_local_state(&mut tx, &state).await?;
             remove_apply_guard(&mut tx, workspace_id, &state.table_name, &state.row_id).await?;
         }
-        sqlx::query("UPDATE e2ee_cloud_outbox SET payload_hash = ?, payload = ?, base_payload_hash = ?, base_payload = ? WHERE workspace_id = ? AND record_id = ?")
-            .bind(&state.payload_hash).bind(&state.payload).bind(&remote_hash).bind(&remote_payload)
+        sqlx::query("UPDATE e2ee_cloud_outbox SET record_id = ?, payload_hash = ?, payload = ?, base_payload_hash = ?, base_payload = ? WHERE workspace_id = ? AND record_id = ?")
+            .bind(&state.record_id).bind(&state.payload_hash).bind(&state.payload).bind(&remote_hash).bind(&remote_payload)
             .bind(workspace_id).bind(&record_id).execute(&mut *tx).await?;
     }
     tx.commit().await?;

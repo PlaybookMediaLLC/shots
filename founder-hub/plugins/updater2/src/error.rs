@@ -14,6 +14,10 @@ pub enum Error {
     CachePathUnavailable,
     #[error("cached update not found")]
     CachedUpdateNotFound,
+    #[error("invalid update version: {0}")]
+    InvalidVersion(String),
+    #[error("cached update signature verification failed")]
+    InvalidCachedSignature,
     #[error("update not available")]
     UpdateNotAvailable,
     #[error("version mismatch: expected {expected}, got {actual}")]

@@ -655,27 +655,35 @@ function mergeBatchPreview(
   const firstStartMs = incomingWords[0]?.start_ms ?? 0;
   const lastEndMs = incomingWords[incomingWords.length - 1]?.end_ms ?? 0;
 
-  const beforeWords = existingWords.filter(
-    (word) => word.end_ms <= firstStartMs,
-  );
-  const afterWords = existingWords.filter((word) => word.start_ms >= lastEndMs);
-  const mergedWords = [...beforeWords, ...incomingWords, ...afterWords];
-
-  const hintsBefore = existingHints.filter((hint) => {
-    const word = existingWords[hint.wordIndex];
-    return word && word.end_ms <= firstStartMs;
-  });
-  const afterIndexMap = new Map<number, number>();
-  let afterIndex = 0;
+  const beforeWords: typeof existingWords = [];
+  const beforeIndexMap = new Map<number, number>();
   for (let index = 0; index < existingWords.length; index += 1) {
-    if (existingWords[index].start_ms >= lastEndMs) {
-      afterIndexMap.set(
-        index,
-        beforeWords.length + incomingWords.length + afterIndex,
-      );
-      afterIndex += 1;
+    const word = existingWords[index];
+    if (word.end_ms <= firstStartMs) {
+      beforeIndexMap.set(index, beforeWords.length);
+      beforeWords.push(word);
     }
   }
+  const afterWords: typeof existingWords = [];
+  const afterIndexMap = new Map<number, number>();
+  for (let index = 0; index < existingWords.length; index += 1) {
+    const word = existingWords[index];
+    if (word.start_ms >= lastEndMs) {
+      afterIndexMap.set(
+        index,
+        beforeWords.length + incomingWords.length + afterWords.length,
+      );
+      afterWords.push(word);
+    }
+  }
+  const mergedWords = [...beforeWords, ...incomingWords, ...afterWords];
+
+  const hintsBefore = existingHints
+    .filter((hint) => beforeIndexMap.has(hint.wordIndex))
+    .map((hint) => ({
+      ...hint,
+      wordIndex: beforeIndexMap.get(hint.wordIndex)!,
+    }));
   const hintsAfter = existingHints
     .filter((hint) => afterIndexMap.has(hint.wordIndex))
     .map((hint) => ({

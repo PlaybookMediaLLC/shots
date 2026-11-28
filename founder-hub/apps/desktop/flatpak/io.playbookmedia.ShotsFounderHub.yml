@@ -39,8 +39,9 @@ build-options:
     npm_config_nodedir: /usr/lib/sdk/node24
     npm_config_offline: "true"
     XDG_CACHE_HOME: /run/build/anarlog/cache
-    VITE_API_URL: https://api.shots.playbookmedia.io
+    VITE_API_URL: https://founder-hub-api.shots.playbookmedia.io
     VITE_APP_URL: https://shots.playbookmedia.io
+    VITE_SHOTS_URL: https://shots.playbookmedia.io
 
 modules:
   - name: anarlog
@@ -90,6 +91,7 @@ modules:
     build-commands:
       - npm install --offline --global --prefix=/run/build/anarlog/pnpm-cli ./pnpm-11.1.1.tgz
       - pnpm install --offline --frozen-lockfile
+      - pnpm -F @anlg/ui build
       - cargo build --locked --offline --release -p anarlog-cli
       - pnpm -F desktop tauri build --no-bundle --config src-tauri/tauri.conf.flatpak.json
       - install -Dm755 apps/desktop/src-tauri/target/release/shots-founder-hub /app/bin/shots-founder-hub

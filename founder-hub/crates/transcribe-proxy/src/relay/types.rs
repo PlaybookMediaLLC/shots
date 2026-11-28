@@ -63,8 +63,8 @@ pub fn ready_channel(readiness: Option<&UpstreamEvent>) -> (ReadyNotifier, Ready
     tokio::sync::watch::channel(readiness.is_none())
 }
 
-pub async fn wait_until_ready(waiter: &mut ReadyWaiter) {
-    let _ = waiter.wait_for(|ready| *ready).await;
+pub async fn wait_until_ready(waiter: &mut ReadyWaiter) -> bool {
+    waiter.wait_for(|ready| *ready).await.is_ok()
 }
 
 #[derive(Clone, Debug)]
@@ -100,16 +100,28 @@ pub fn is_control_message(data: &[u8], types: &HashSet<&str>) -> bool {
     parsed.msg_type.is_some_and(|t| types.contains(t))
 }
 
+pub const MAX_CLOSE_REASON_BYTES: usize = 123;
+
 pub fn normalize_close_code(code: u16) -> u16 {
-    if code == 1005 || code == 1006 || code == 1015 || code >= 5000 {
-        DEFAULT_CLOSE_CODE
-    } else {
-        code
+    match code {
+        1000..=1003 | 1007..=1014 | 3000..=4999 => code,
+        _ => DEFAULT_CLOSE_CODE,
     }
 }
 
+pub fn truncate_close_reason(reason: String) -> String {
+    if reason.len() <= MAX_CLOSE_REASON_BYTES {
+        return reason;
+    }
+    let mut end = MAX_CLOSE_REASON_BYTES;
+    while end > 0 && !reason.is_char_boundary(end) {
+        end -= 1;
+    }
+    reason[..end].to_string()
+}
+
 pub mod convert {
-    use super::{DEFAULT_CLOSE_CODE, normalize_close_code};
+    use super::{DEFAULT_CLOSE_CODE, normalize_close_code, truncate_close_reason};
     use axum::extract::ws::{CloseFrame as AxumCloseFrame, Message as AxumMessage};
     use tokio_tungstenite::tungstenite::{
         Message as TungsteniteMessage,
@@ -138,15 +150,15 @@ pub mod convert {
 
     pub fn to_axum_close(code: u16, reason: String) -> AxumMessage {
         AxumMessage::Close(Some(AxumCloseFrame {
-            code,
-            reason: reason.into(),
+            code: normalize_close_code(code),
+            reason: truncate_close_reason(reason).into(),
         }))
     }
 
     pub fn to_tungstenite_close(code: u16, reason: String) -> TungsteniteMessage {
         TungsteniteMessage::Close(Some(TungsteniteCloseFrame {
-            code: CloseCode::from(code),
-            reason: reason.into(),
+            code: CloseCode::from(normalize_close_code(code)),
+            reason: truncate_close_reason(reason).into(),
         }))
     }
 }
@@ -216,18 +228,44 @@ mod tests {
             (1001, 1001),
             (1002, 1002),
             (1003, 1003),
-            (4999, 4999),
+            (1004, DEFAULT_CLOSE_CODE),
             (1005, DEFAULT_CLOSE_CODE),
             (1006, DEFAULT_CLOSE_CODE),
+            (1007, 1007),
+            (1014, 1014),
             (1015, DEFAULT_CLOSE_CODE),
+            (2999, DEFAULT_CLOSE_CODE),
+            (3000, 3000),
+            (4999, 4999),
             (5000, DEFAULT_CLOSE_CODE),
             (5001, DEFAULT_CLOSE_CODE),
             (9999, DEFAULT_CLOSE_CODE),
-            (0, 0),
+            (0, DEFAULT_CLOSE_CODE),
+            (999, DEFAULT_CLOSE_CODE),
             (u16::MAX, DEFAULT_CLOSE_CODE),
         ] {
             assert_eq!(normalize_close_code(input), expected, "close code {input}");
         }
+    }
+
+    #[test]
+    fn truncate_close_reason_caps_at_123_bytes_on_utf8_boundary() {
+        let long_ascii = "a".repeat(200);
+        assert_eq!(truncate_close_reason(long_ascii).len(), 123);
+
+        // 4-byte emoji repeated 40 times = 160 bytes; max <= 123 bytes is 30 emojis (120 bytes)
+        let long_emoji = "😀".repeat(40);
+        let truncated = truncate_close_reason(long_emoji);
+        assert!(truncated.len() <= MAX_CLOSE_REASON_BYTES);
+        assert_eq!(truncated.len(), 120);
+    }
+
+    #[tokio::test]
+    async fn wait_until_ready_returns_false_when_notifier_drops_before_ready() {
+        let event = UpstreamEvent::new("type", "ready");
+        let (tx, mut rx) = ready_channel(Some(&event));
+        drop(tx);
+        assert!(!wait_until_ready(&mut rx).await);
     }
 
     mod convert_tests {
@@ -355,11 +393,19 @@ mod tests {
             }
 
             let long_reason = "a".repeat(1000);
-            let msg = to_tungstenite_close(1000, long_reason.clone());
+            let msg = to_tungstenite_close(1000, long_reason);
             match msg {
                 TungsteniteMessage::Close(Some(frame)) => {
                     assert_eq!(u16::from(frame.code), 1000);
-                    assert_eq!(&*frame.reason, long_reason.as_str());
+                    assert_eq!(
+                        frame.reason.len(),
+                        crate::relay::types::MAX_CLOSE_REASON_BYTES
+                    );
+                    assert_eq!(
+                        &*frame.reason,
+                        "a".repeat(crate::relay::types::MAX_CLOSE_REASON_BYTES)
+                            .as_str()
+                    );
                 }
                 _ => panic!("expected Close message"),
             }

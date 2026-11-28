@@ -84,7 +84,13 @@ export const finishShotsWebAuth = createServerOnlyFn(
       ) {
         throw new Error("Invalid sign-in callback");
       }
-      deleteCookie(pendingCookie(), { path: "/" });
+      const cookieName = pendingCookie();
+      deleteCookie(cookieName, {
+        path: "/",
+        httpOnly: true,
+        sameSite: "lax",
+        secure: cookieName.startsWith("__Host-"),
+      });
       const tokens = await exchangeShotsCallback({
         callback: request.url,
         pending,

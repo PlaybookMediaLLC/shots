@@ -165,6 +165,12 @@ async fn app_with_session_gate(
         .route("/drain", axum::routing::get(drain_status))
         .with_state(session_gate);
 
+    let configured_shots_origin = env
+        .shots_auth_url
+        .as_deref()
+        .and_then(|raw| url::Url::parse(raw).ok())
+        .map(|url| url.origin().ascii_serialization());
+
     Router::new()
         .route("/health", axum::routing::get(version))
         .route("/openapi.json", axum::routing::get(openapi_json))
@@ -177,8 +183,47 @@ async fn app_with_session_gate(
         ))
         .layer(
             CorsLayer::new()
-                .allow_origin(cors::Any)
-                .allow_methods(cors::Any)
+                .allow_origin(cors::AllowOrigin::predicate(move |origin, _| {
+                    let Ok(value) = origin.to_str() else {
+                        return false;
+                    };
+                    if configured_shots_origin
+                        .as_deref()
+                        .is_some_and(|allowed| value.eq_ignore_ascii_case(allowed))
+                    {
+                        return true;
+                    }
+                    if matches!(
+                        value,
+                        "https://shots.playbookmedia.io"
+                            | "tauri://localhost"
+                            | "http://tauri.localhost"
+                            | "https://tauri.localhost"
+                    ) {
+                        return true;
+                    }
+                    if let Ok(parsed) = url::Url::parse(value) {
+                        let host = parsed.host_str().unwrap_or_default();
+                        if parsed.scheme() == "https" && host.ends_with(".shots.playbookmedia.io") {
+                            return true;
+                        }
+                        if matches!(parsed.scheme(), "http" | "https")
+                            && matches!(host, "localhost" | "127.0.0.1")
+                        {
+                            return true;
+                        }
+                    }
+                    false
+                }))
+                .allow_methods([
+                    axum::http::Method::GET,
+                    axum::http::Method::POST,
+                    axum::http::Method::PUT,
+                    axum::http::Method::PATCH,
+                    axum::http::Method::DELETE,
+                    axum::http::Method::OPTIONS,
+                    axum::http::Method::HEAD,
+                ])
                 .allow_headers(cors::Any)
                 .expose_headers([axum::http::header::HeaderName::from_static(
                     REQUEST_ID_HEADER,

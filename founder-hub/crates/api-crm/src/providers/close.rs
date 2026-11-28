@@ -48,7 +48,7 @@ fn search(
             .as_array()
             .into_iter()
             .flatten()
-            .map(contact_from_record)
+            .map(|record| contact_from_record(record, query.email.as_deref()))
             .collect();
         Ok(contacts)
     })
@@ -63,7 +63,7 @@ fn text(record: &Value, key: &str) -> Option<String> {
         .map(str::to_string)
 }
 
-fn first_entry(record: &Value, list: &str, field: &str) -> Option<String> {
+fn entry_values(record: &Value, list: &str, field: &str) -> Vec<String> {
     record
         .get(list)
         .and_then(Value::as_array)
@@ -71,15 +71,32 @@ fn first_entry(record: &Value, list: &str, field: &str) -> Option<String> {
         .flatten()
         .filter_map(|entry| entry.get(field).and_then(Value::as_str))
         .map(str::trim)
-        .find(|value| !value.is_empty())
+        .filter(|value| !value.is_empty())
         .map(str::to_string)
+        .collect()
 }
 
-fn contact_from_record(record: &Value) -> CrmContact {
+fn first_entry(record: &Value, list: &str, field: &str) -> Option<String> {
+    entry_values(record, list, field).into_iter().next()
+}
+
+fn select_email(record: &Value, requested_email: Option<&str>) -> Option<String> {
+    let candidates = entry_values(record, "emails", "email");
+    if let Some(target) = requested_email.map(str::trim).filter(|s| !s.is_empty())
+        && let Some(matched) = candidates
+            .iter()
+            .find(|candidate| candidate.eq_ignore_ascii_case(target))
+    {
+        return Some(matched.clone());
+    }
+    candidates.into_iter().next()
+}
+
+fn contact_from_record(record: &Value, requested_email: Option<&str>) -> CrmContact {
     CrmContact {
         id: text(record, "id"),
         name: text(record, "name"),
-        email: first_entry(record, "emails", "email"),
+        email: select_email(record, requested_email),
         company_name: record
             .get("organizations")
             .and_then(Value::as_array)
@@ -107,7 +124,7 @@ mod tests {
             "phones": [{"type": "office", "phone": "+1 555 0100"}],
             "organizations": [{"id": "orga_x", "name": "Acme"}],
         });
-        let contact = contact_from_record(&record);
+        let contact = contact_from_record(&record, None);
         assert_eq!(contact.id.as_deref(), Some("cont_abc"));
         assert_eq!(contact.name.as_deref(), Some("Jane Doe"));
         assert_eq!(contact.email.as_deref(), Some("jane@acme.com"));
@@ -122,8 +139,21 @@ mod tests {
             "id": "cont_def",
             "emails": [{"email": ""}, {"email": "bob@corp.io"}],
         });
-        let contact = contact_from_record(&record);
+        let contact = contact_from_record(&record, None);
         assert_eq!(contact.email.as_deref(), Some("bob@corp.io"));
         assert_eq!(contact.company_name, None);
+    }
+
+    #[test]
+    fn selects_matching_secondary_email() {
+        let record = json!({
+            "id": "cont_sec",
+            "emails": [
+                {"email": "primary@corp.io"},
+                {"email": "secondary@corp.io"}
+            ],
+        });
+        let contact = contact_from_record(&record, Some("SECONDARY@CORP.IO"));
+        assert_eq!(contact.email.as_deref(), Some("secondary@corp.io"));
     }
 }

@@ -16,20 +16,64 @@ pub fn mdast_to_markdown(node: &mdast::Node) -> Result<String, String> {
     Ok(unescape_markdown(&md))
 }
 
+fn is_fence_delimiter(trimmed: &str) -> Option<(char, usize)> {
+    let first = trimmed.chars().next()?;
+    if first != '`' && first != '~' {
+        return None;
+    }
+    let count = trimmed.chars().take_while(|&c| c == first).count();
+    if count >= 3 {
+        Some((first, count))
+    } else {
+        None
+    }
+}
+
 fn unescape_markdown(md: &str) -> String {
     let mut result = String::with_capacity(md.len());
-    let mut chars = md.chars().peekable();
+    let mut open_fence: Option<(char, usize)> = None;
 
-    while let Some(c) = chars.next() {
-        if c == '\\'
-            && let Some(&next) = chars.peek()
-            && is_markdown_escapable(next)
-        {
-            result.push(next);
-            chars.next();
+    for (line_idx, line) in md.split('\n').enumerate() {
+        if line_idx > 0 {
+            result.push('\n');
+        }
+        let trimmed = line.trim_start();
+        if let Some((fence_char, fence_len)) = open_fence {
+            result.push_str(line);
+            if let Some((c, n)) = is_fence_delimiter(trimmed)
+                && c == fence_char
+                && n >= fence_len
+                && trimmed[n..].trim().is_empty()
+            {
+                open_fence = None;
+            }
             continue;
         }
-        result.push(c);
+        if let Some(fence) = is_fence_delimiter(trimmed) {
+            open_fence = Some(fence);
+            result.push_str(line);
+            continue;
+        }
+
+        let mut chars = line.chars().peekable();
+        let mut in_inline_code = false;
+        while let Some(c) = chars.next() {
+            if c == '`' {
+                in_inline_code = !in_inline_code;
+                result.push(c);
+                continue;
+            }
+            if !in_inline_code
+                && c == '\\'
+                && let Some(&next) = chars.peek()
+                && is_markdown_escapable(next)
+            {
+                result.push(next);
+                chars.next();
+                continue;
+            }
+            result.push(c);
+        }
     }
 
     result
@@ -96,9 +140,28 @@ fn collect_task_items_recursive(node: &mdast::Node, items: &mut Vec<Option<bool>
 fn inject_task_checkboxes(md: &str, task_items: &[Option<bool>]) -> String {
     let mut result = String::with_capacity(md.len() + task_items.len() * 6);
     let mut task_index = 0;
+    let mut open_fence: Option<(char, usize)> = None;
 
     for line in md.lines() {
         let trimmed = line.trim_start();
+        if let Some((fence_char, fence_len)) = open_fence {
+            result.push_str(line);
+            result.push('\n');
+            if let Some((c, n)) = is_fence_delimiter(trimmed)
+                && c == fence_char
+                && n >= fence_len
+                && trimmed[n..].trim().is_empty()
+            {
+                open_fence = None;
+            }
+            continue;
+        }
+        if let Some(fence) = is_fence_delimiter(trimmed) {
+            open_fence = Some(fence);
+            result.push_str(line);
+            result.push('\n');
+            continue;
+        }
         if trimmed.starts_with("- ") || trimmed.starts_with("* ") {
             if task_index < task_items.len() {
                 if let Some(checked) = task_items[task_index] {

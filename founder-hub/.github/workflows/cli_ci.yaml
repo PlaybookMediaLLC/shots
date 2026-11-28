@@ -150,7 +150,7 @@ jobs:
           headless_auth_root="$RUNNER_TEMP/anarlog-auth-headless"
           headless_logout="$(env -u DBUS_SESSION_BUS_ADDRESS XDG_DATA_HOME="$headless_auth_root" target/release/sfh --json auth logout)"
           grep -q '"command": "auth.logout"' <<<"$headless_logout"
-          headless_fallback="$headless_auth_root/com.hyprnote.stable/auth.cli.json"
+          headless_fallback="$headless_auth_root/com.playbookinteractivemediallc.app/auth.cli.json"
           test ! -e "$headless_fallback"
       - run: |
           test -s skills/sfh/SKILL.md

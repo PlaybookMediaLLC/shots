@@ -10,12 +10,17 @@ pub struct TrayVersion;
 impl TrayVersion {
     fn get_channel(identifier: &str, app_name: &str) -> &'static str {
         match identifier {
-            "com.hyprnote.stable" | "com.hyprnote.Hyprnote" => "stable",
-            "com.hyprnote.staging" => "staging",
-            "com.hyprnote.dev" => "dev",
+            "com.playbookinteractivemediallc.app"
+            | "io.playbookmedia.ShotsFounderHub"
+            | "com.hyprnote.stable"
+            | "com.hyprnote.Hyprnote" => "stable",
+            "com.playbookinteractivemediallc.app.staging" | "com.hyprnote.staging" => "staging",
+            "com.playbookinteractivemediallc.app.nightly" | "com.hyprnote.nightly" => "nightly",
+            "com.playbookinteractivemediallc.app.dev" | "com.hyprnote.dev" => "dev",
             _ => match app_name {
                 "Shots Founder Hub" | "Char" | "Hyprnote" => "stable",
                 "Shots Founder Hub Staging" | "Char Staging" | "Hyprnote Staging" => "staging",
+                "Shots Founder Hub Nightly" | "Char Nightly" | "Hyprnote Nightly" => "nightly",
                 _ => "dev",
             },
         }

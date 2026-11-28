@@ -70,7 +70,12 @@ impl ZoomRtmsSession {
         config: ZoomRtmsSessionConfig,
     ) -> Result<Self, ZoomRtmsSessionError> {
         let config = config.validate()?;
-        let (mut signaling, _) = connect_async(started.signaling_url.as_str()).await?;
+        let (mut signaling, _) = tokio::time::timeout(
+            config.handshake_timeout,
+            connect_async(started.signaling_url.as_str()),
+        )
+        .await
+        .map_err(|_| ZoomRtmsSessionError::HandshakeTimeout("signaling"))??;
         send_json(
             &mut signaling,
             &SignalingHandshake::new(&started, credentials),
@@ -93,7 +98,12 @@ impl ZoomRtmsSession {
         .await
         .map_err(|_| ZoomRtmsSessionError::HandshakeTimeout("signaling"))??;
 
-        let (mut media, _) = connect_async(transcript_url.as_str()).await?;
+        let (mut media, _) = tokio::time::timeout(
+            config.handshake_timeout,
+            connect_async(transcript_url.as_str()),
+        )
+        .await
+        .map_err(|_| ZoomRtmsSessionError::HandshakeTimeout("media"))??;
         send_json(
             &mut media,
             &MediaHandshake::transcripts(&started, credentials),
@@ -169,8 +179,8 @@ impl ZoomRtmsSession {
     }
 
     pub async fn shutdown(&mut self) {
-        let _ = self.media.close(None).await;
-        let _ = self.signaling.close(None).await;
+        let _ = tokio::time::timeout(Duration::from_secs(2), self.media.close(None)).await;
+        let _ = tokio::time::timeout(Duration::from_secs(2), self.signaling.close(None)).await;
     }
 }
 
@@ -191,12 +201,19 @@ pub enum ZoomRtmsSessionOutcome {
     StoppedByRequest,
 }
 
+const DEFAULT_SEND_TIMEOUT: Duration = Duration::from_secs(15);
+
 async fn send_json<T: serde::Serialize>(
     socket: &mut ZoomWebSocket,
     value: &T,
 ) -> Result<(), ZoomRtmsSessionError> {
     let text = serde_json::to_string(value)?;
-    socket.send(Message::Text(Utf8Bytes::from(text))).await?;
+    tokio::time::timeout(
+        DEFAULT_SEND_TIMEOUT,
+        socket.send(Message::Text(Utf8Bytes::from(text))),
+    )
+    .await
+    .map_err(|_| ZoomRtmsSessionError::HandshakeTimeout("send"))??;
     Ok(())
 }
 
@@ -213,7 +230,11 @@ async fn next_text(
                 }
                 return Ok(text.to_string());
             }
-            Some(Ok(Message::Ping(payload))) => socket.send(Message::Pong(payload)).await?,
+            Some(Ok(Message::Ping(payload))) => {
+                tokio::time::timeout(DEFAULT_SEND_TIMEOUT, socket.send(Message::Pong(payload)))
+                    .await
+                    .map_err(|_| ZoomRtmsSessionError::HandshakeTimeout(scope))??;
+            }
             Some(Ok(Message::Pong(_))) => {}
             Some(Ok(Message::Close(_))) | None => {
                 return Err(ZoomRtmsSessionError::ConnectionClosed(scope));

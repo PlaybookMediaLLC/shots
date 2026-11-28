@@ -132,6 +132,7 @@ pub trait ControlPlaneStore: Send + Sync {
 
     async fn dispatch_due_scheduled_captures(
         &self,
+        workspace_id: Option<&str>,
         now: DateTime<Utc>,
     ) -> Result<Vec<CaptureJobStatus>, StoreError>;
 }
@@ -1146,8 +1147,11 @@ impl ControlPlaneStore for PostgresStore {
 
     async fn dispatch_due_scheduled_captures(
         &self,
+        workspace_id: Option<&str>,
         now: DateTime<Utc>,
     ) -> Result<Vec<CaptureJobStatus>, StoreError> {
+        use sqlx::Acquire;
+
         let mut transaction = self.pool.begin().await?;
         let rows = sqlx::query(
             r#"
@@ -1155,12 +1159,15 @@ impl ControlPlaneStore for PostgresStore {
                    meeting, provider, owner_user_id, status, skip_reason, bot_name,
                    disclosure_text
             FROM scheduled_captures
-            WHERE status = 'pending' AND starts_at <= $1
+            WHERE status = 'pending'
+              AND starts_at <= $1
+              AND ($2::text IS NULL OR workspace_id = $2)
             ORDER BY starts_at ASC, workspace_id ASC, calendar_event_id ASC
             FOR UPDATE SKIP LOCKED
             "#,
         )
         .bind(now)
+        .bind(workspace_id)
         .fetch_all(&mut *transaction)
         .await?;
         let mut dispatched = Vec::new();
@@ -1171,7 +1178,8 @@ impl ControlPlaneStore for PostgresStore {
                 .clone()
                 .unwrap_or_else(|| scheduled_job_id(&scheduled.calendar_event_id));
             let bot_id = format!("bot-{job_id}");
-            let created = sqlx::query(
+            let mut savepoint = transaction.begin().await?;
+            let insert_result = sqlx::query(
                 r#"
                 INSERT INTO capture_jobs (
                     workspace_id,
@@ -1197,11 +1205,25 @@ impl ControlPlaneStore for PostgresStore {
             .bind(enum_name(scheduled.provider)?)
             .bind(serde_json::to_value(&scheduled.meeting)?)
             .bind(now)
-            .execute(&mut *transaction)
-            .await?
-            .rows_affected()
-                == 1;
-            sqlx::query(
+            .execute(&mut *savepoint)
+            .await;
+
+            let created = match insert_result {
+                Ok(done) => done.rows_affected() == 1,
+                Err(error) => {
+                    tracing::warn!(
+                        workspace_id = %scheduled.workspace_id,
+                        calendar_event_id = %scheduled.calendar_event_id,
+                        job_id = %job_id,
+                        error = %error,
+                        "skipping scheduled capture that failed job insertion"
+                    );
+                    savepoint.rollback().await?;
+                    continue;
+                }
+            };
+
+            let update_result = sqlx::query(
                 r#"
                 UPDATE scheduled_captures
                 SET
@@ -1215,8 +1237,22 @@ impl ControlPlaneStore for PostgresStore {
             .bind(&scheduled.workspace_id)
             .bind(&scheduled.calendar_event_id)
             .bind(&job_id)
-            .execute(&mut *transaction)
-            .await?;
+            .execute(&mut *savepoint)
+            .await;
+
+            if let Err(error) = update_result {
+                tracing::warn!(
+                    workspace_id = %scheduled.workspace_id,
+                    calendar_event_id = %scheduled.calendar_event_id,
+                    job_id = %job_id,
+                    error = %error,
+                    "skipping scheduled capture that failed status update"
+                );
+                savepoint.rollback().await?;
+                continue;
+            }
+
+            savepoint.commit().await?;
             dispatched.push(CaptureJobStatus {
                 job_id,
                 created,

@@ -54,13 +54,36 @@ describe("linkOpenPlugin", () => {
   });
 
   it("blocks unsafe link schemes", () => {
-    const { anchor, onOpen } = createLinkedEditor("javascript:alert(1)");
+    const onOpen = vi.fn();
+    const mark = schema.marks.link.create({
+      href: "javascript:alert(1)",
+      target: null,
+    });
+    const doc = schema.node("doc", null, [
+      schema.node("paragraph", null, [schema.text("Open link", [mark])]),
+    ]);
+    const state = EditorState.create({
+      doc,
+      plugins: [linkOpenPlugin(onOpen)],
+    });
+    const host = document.createElement("div");
+    document.body.append(host);
+    const view = new EditorView(host, { state });
+    views.push(view);
+
+    expect(view.dom.querySelector("a[href]")).toBeNull();
+
+    const rawUnsafeAnchor = document.createElement("a");
+    rawUnsafeAnchor.setAttribute("href", "javascript:alert(1)");
+    rawUnsafeAnchor.textContent = "Unsafe";
+    view.dom.append(rawUnsafeAnchor);
+
     const event = new MouseEvent("click", {
       bubbles: true,
       cancelable: true,
     });
 
-    const defaultAllowed = anchor.dispatchEvent(event);
+    const defaultAllowed = rawUnsafeAnchor.dispatchEvent(event);
 
     expect(defaultAllowed).toBe(false);
     expect(onOpen).not.toHaveBeenCalled();

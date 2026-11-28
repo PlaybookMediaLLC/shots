@@ -173,6 +173,7 @@ function insertFiles(
       reader.readAsDataURL(file);
       reader.onload = () => {
         pendingImages.bytes -= reservedBytes;
+        if (view.isDestroyed) return;
         const url = reader.result as string;
         const nextDraftBytes =
           utf8Length(JSON.stringify(view.state.doc.toJSON())) +

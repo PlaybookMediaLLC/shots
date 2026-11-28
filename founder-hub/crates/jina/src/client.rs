@@ -41,6 +41,8 @@ impl JinaClientBuilder {
         );
 
         let client = reqwest::Client::builder()
+            .connect_timeout(std::time::Duration::from_secs(10))
+            .timeout(std::time::Duration::from_secs(30))
             .default_headers(headers)
             .build()?;
 

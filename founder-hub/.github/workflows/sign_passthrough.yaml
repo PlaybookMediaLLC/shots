@@ -1,9 +1,12 @@
 on:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   sign-passthrough:
-    runs-on: macos-14
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
@@ -27,8 +30,8 @@ jobs:
           codesign -dv build/anarlog-passthrough
 
           # Verify team identifier is correct
-          if ! codesign -dv build/anarlog-passthrough 2>&1 | grep -q "TeamIdentifier=6SLY7V277V"; then
-            echo "Error: Binary not signed with correct team identifier (6SLY7V277V)"
+          if ! codesign -dv build/anarlog-passthrough 2>&1 | grep -q "TeamIdentifier=T44K9669GA"; then
+            echo "Error: Binary not signed with correct team identifier (T44K9669GA)"
             exit 1
           fi
           echo "✓ Binary signed with correct team identifier"

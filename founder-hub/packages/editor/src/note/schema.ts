@@ -298,7 +298,7 @@ const marks: Record<string, MarkSpec> = {
         tag: "a[href]",
         getAttrs(dom) {
           const href = (dom as HTMLElement).getAttribute("href");
-          if (href && href.startsWith("asset://")) {
+          if (!isSafeLinkHref(href)) {
             return false;
           }
           return {
@@ -309,10 +309,14 @@ const marks: Record<string, MarkSpec> = {
       },
     ],
     toDOM(node) {
+      const href =
+        typeof node.attrs.href === "string" && isSafeLinkHref(node.attrs.href)
+          ? node.attrs.href
+          : undefined;
       return [
         "a",
         {
-          href: node.attrs.href,
+          ...(href ? { href } : {}),
           target: node.attrs.target,
           rel: "noopener noreferrer nofollow",
         },
@@ -328,5 +332,24 @@ const marks: Record<string, MarkSpec> = {
     },
   },
 };
+
+export function isSafeLinkHref(href: string | null | undefined): href is string {
+  if (!href) return false;
+  const trimmed = href.trim();
+  if (!trimmed) return false;
+  if (trimmed.startsWith("#") || (trimmed.startsWith("/") && !trimmed.startsWith("//"))) {
+    return true;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    return (
+      parsed.protocol === "https:" ||
+      parsed.protocol === "http:" ||
+      parsed.protocol === "mailto:"
+    );
+  } catch {
+    return false;
+  }
+}
 
 export const schema = new Schema({ nodes, marks });

@@ -194,9 +194,14 @@ pub(crate) fn router(env: &RuntimeConfig) -> Router {
             "Failed to load environment: RESEND_API_KEY and RESEND_FROM_EMAIL are required for shared note email"
         );
     };
-    let shared_notes_config = shared_notes_config
+    let mut shared_notes_config = shared_notes_config
         .with_resend_email(resend_api_key, resend_from_email)
         .unwrap_or_else(|error| panic!("Failed to load environment: {error}"));
+    if let Some(shots) = env.shots.as_ref() {
+        shared_notes_config = shared_notes_config
+            .with_share_origin(shots.origin().as_str())
+            .unwrap_or_else(|error| panic!("Failed to load environment: {error}"));
+    }
     let cloud_api_config = anlg_api_cloud::CloudApiConfig::new(
         env.database.clone(),
         env.founder_hub_mcp_url

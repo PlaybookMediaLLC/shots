@@ -36,9 +36,13 @@ fn validate_secret_coordinate(caller: SecretCaller, scope: &str, key: &str) -> R
 
 fn secure_store_service(identifier: &str) -> String {
     let identifier = match identifier {
-        "com.hyprnote.dev" => "com.anarlog.dev",
-        "com.hyprnote.staging" => "com.anarlog.staging",
-        "com.hyprnote.stable" | "com.hyprnote.Hyprnote" => "com.anarlog.stable",
+        "com.playbookinteractivemediallc.app.dev" | "com.hyprnote.dev" => "com.anarlog.dev",
+        "com.playbookinteractivemediallc.app.staging" | "com.hyprnote.staging" => {
+            "com.anarlog.staging"
+        }
+        "com.playbookinteractivemediallc.app" | "com.hyprnote.stable" | "com.hyprnote.Hyprnote" => {
+            "com.anarlog.stable"
+        }
         identifier => identifier,
     };
 
@@ -47,7 +51,10 @@ fn secure_store_service(identifier: &str) -> String {
 
 fn secure_store_account(identifier: &str, scope: &str, key: &str) -> String {
     let account = format!("{scope}:{key}");
-    if identifier == "com.hyprnote.dev" {
+    if matches!(
+        identifier,
+        "com.playbookinteractivemediallc.app.dev" | "com.hyprnote.dev"
+    ) {
         // Rotate away from dev items whose ACLs captured unstable ad-hoc signatures.
         format!("v2:{account}")
     } else {
@@ -496,6 +503,18 @@ mod tests {
     #[test]
     fn maps_bundle_identifiers_to_secure_store_services() {
         for (identifier, expected) in [
+            (
+                "com.playbookinteractivemediallc.app.dev",
+                "com.anarlog.dev.secure-store",
+            ),
+            (
+                "com.playbookinteractivemediallc.app.staging",
+                "com.anarlog.staging.secure-store",
+            ),
+            (
+                "com.playbookinteractivemediallc.app",
+                "com.anarlog.stable.secure-store",
+            ),
             ("com.hyprnote.dev", "com.anarlog.dev.secure-store"),
             ("com.hyprnote.staging", "com.anarlog.staging.secure-store"),
             ("com.hyprnote.stable", "com.anarlog.stable.secure-store"),
@@ -513,8 +532,24 @@ mod tests {
     #[test]
     fn versions_dev_accounts_across_signing_changes() {
         assert_eq!(
+            secure_store_account(
+                "com.playbookinteractivemediallc.app.dev",
+                "provider",
+                "deepgram"
+            ),
+            "v2:provider:deepgram"
+        );
+        assert_eq!(
             secure_store_account("com.hyprnote.dev", "provider", "deepgram"),
             "v2:provider:deepgram"
+        );
+        assert_eq!(
+            secure_store_account(
+                "com.playbookinteractivemediallc.app",
+                "provider",
+                "deepgram"
+            ),
+            "provider:deepgram"
         );
         assert_eq!(
             secure_store_account("com.hyprnote.stable", "provider", "deepgram"),

@@ -4,27 +4,29 @@ import releaseVersion from "./release-version.json" with { type: "json" };
 
 type AppVariant = "dev" | "staging" | "stable";
 
+const APPLE_DEVELOPMENT_TEAM = "T44K9669GA";
+
 const variants = {
   dev: {
     name: "Shots Founder Hub Dev",
     icon: "./assets/images/icon-dev.png",
     iconBackgroundColor: "#0A0A0A",
     scheme: "anarlog-dev",
-    bundleIdentifier: "io.playbookmedia.shotsfounderhub.dev",
+    bundleIdentifier: "com.playbookinteractivemediallc.app.dev",
   },
   staging: {
     name: "Shots Founder Hub Staging",
     icon: "./assets/images/icon-staging.png",
     iconBackgroundColor: "#0A0A0A",
     scheme: "anarlog-staging",
-    bundleIdentifier: "io.playbookmedia.shotsfounderhub.staging",
+    bundleIdentifier: "com.playbookinteractivemediallc.app.staging",
   },
   stable: {
     name: "Shots Founder Hub",
     icon: "./assets/images/icon.png",
     iconBackgroundColor: "#0A0A0A",
     scheme: "anarlog",
-    bundleIdentifier: "io.playbookmedia.shotsfounderhub",
+    bundleIdentifier: "com.playbookinteractivemediallc.app",
   },
 } as const satisfies Record<
   AppVariant,
@@ -49,16 +51,21 @@ export default ({ config }: ConfigContext): ExpoConfig => {
   const appVariant = resolveAppVariant();
   const variant = variants[appVariant];
   const isDev = appVariant === "dev";
+  const expoOwner = process.env.EXPO_OWNER?.trim() || config.owner;
+  const easProjectId =
+    process.env.EXPO_EAS_PROJECT_ID?.trim() || config.extra?.eas?.projectId;
 
   return {
     ...config,
+    ...(expoOwner ? { owner: expoOwner } : {}),
     version: releaseVersion.version,
     name: variant.name,
-    slug: config.slug ?? "anarlog-mobile",
+    slug: config.slug ?? "shots-founder-hub",
     icon: variant.icon,
     scheme: variant.scheme,
     ios: {
       ...config.ios,
+      appleTeamId: APPLE_DEVELOPMENT_TEAM,
       version: releaseVersion.version,
       icon: variant.icon,
       bundleIdentifier: variant.bundleIdentifier,
@@ -66,7 +73,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         ...config.ios?.infoPlist,
         ITSAppUsesNonExemptEncryption: false,
         NSSpeechRecognitionUsageDescription:
-          "Anarlog uses speech recognition on this device to transcribe your recordings. Audio is not sent to Apple.",
+          "Shots Founder Hub uses speech recognition on this device to transcribe your recordings. Audio is not sent to Apple.",
       },
     },
     android: {
@@ -102,6 +109,9 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     }),
     extra: {
       ...config.extra,
+      ...(easProjectId
+        ? { eas: { ...config.extra?.eas, projectId: easProjectId } }
+        : {}),
       appVariant,
       appScheme: variant.scheme,
       shotsUrl: process.env.EXPO_PUBLIC_SHOTS_URL ?? "",

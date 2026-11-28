@@ -120,6 +120,7 @@ export function OwnedSharedNotePublisher() {
         return [];
       }
       return [
+        // eslint-disable-next-line @tanstack/query/exhaustive-deps -- session supplies transport credentials; owner, share, revision, and source hash identify the publish.
         {
           queryKey: [
             "owned-shared-note-publish",

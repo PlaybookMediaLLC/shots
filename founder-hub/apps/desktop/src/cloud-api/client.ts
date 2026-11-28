@@ -507,16 +507,49 @@ async function syncLiveCloudApiSnapshot(
   }
 }
 
-export function scheduleCloudApiBackfillRetry(): void {
+let backfillRetryAttempts = 0;
+
+export function isRetryableCloudApiBackfillError(error: unknown): boolean {
+  if (error instanceof CloudApiClientError) {
+    return !new Set([
+      "unauthorized",
+      "subscription_required",
+      "not_configured",
+      "forbidden",
+      "invalid_request",
+    ]).has(error.code);
+  }
+  return true;
+}
+
+export function cancelCloudApiBackfillRetry(): void {
+  if (backfillRetryTimer !== null) {
+    clearTimeout(backfillRetryTimer);
+    backfillRetryTimer = null;
+  }
+  backfillRetryAttempts = 0;
+}
+
+export function scheduleCloudApiBackfillRetry(error?: unknown): void {
+  if (error !== undefined && !isRetryableCloudApiBackfillError(error)) {
+    cancelCloudApiBackfillRetry();
+    return;
+  }
   if (backfillRetryTimer !== null) {
     return;
   }
+  const delayMs = 30_000 * 2 ** Math.min(backfillRetryAttempts, 5);
+  backfillRetryAttempts += 1;
   backfillRetryTimer = setTimeout(() => {
     backfillRetryTimer = null;
-    void initializeCloudApiBackfill().catch(() => {
-      scheduleCloudApiBackfillRetry();
-    });
-  }, 30_000);
+    void initializeCloudApiBackfill()
+      .then(() => {
+        backfillRetryAttempts = 0;
+      })
+      .catch((retryError: unknown) => {
+        scheduleCloudApiBackfillRetry(retryError);
+      });
+  }, delayMs);
 }
 
 function backfillKey(userId: string) {

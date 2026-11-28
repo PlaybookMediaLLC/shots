@@ -123,7 +123,10 @@ pub async fn create_session(
                         );
                         state
                             .store
-                            .delete_connection(&user_id, &body.integration_id)
+                            .delete_connection_by_connection(
+                                &body.integration_id,
+                                &existing.connection_id,
+                            )
                             .await?;
                     }
                     Err(err) => {

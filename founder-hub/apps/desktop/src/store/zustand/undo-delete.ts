@@ -46,7 +46,11 @@ export const useUndoDelete = create<UndoDeleteState>((set, get) => ({
     }
 
     const timeoutId = setTimeout(() => {
-      get().confirmDeletion(sessionId);
+      void Promise.resolve()
+        .then(() => get().confirmDeletion(sessionId))
+        .catch((error) => {
+          console.error("[undo-delete] finalize deletion failed", error);
+        });
     }, UNDO_TIMEOUT_MS);
 
     set((state) => ({
@@ -81,9 +85,8 @@ export const useUndoDelete = create<UndoDeleteState>((set, get) => ({
     const pending = get().pendingDeletions[sessionId];
     if (!pending) return;
 
-    const result = pending.onDeleteConfirm?.();
     get().clearDeletion(sessionId);
-    return result;
+    return pending.onDeleteConfirm?.();
   },
 
   clearBatch: (batchId) => {
@@ -100,7 +103,11 @@ export const useUndoDelete = create<UndoDeleteState>((set, get) => ({
       ([_, p]) => p.batchId === batchId,
     );
     for (const [sessionId] of entries) {
-      get().confirmDeletion(sessionId);
+      void Promise.resolve()
+        .then(() => get().confirmDeletion(sessionId))
+        .catch((error) => {
+          console.error("[undo-delete] batch finalize deletion failed", error);
+        });
     }
   },
 }));

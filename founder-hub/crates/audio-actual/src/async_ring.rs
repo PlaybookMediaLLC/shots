@@ -144,7 +144,7 @@ where
             return Some(false);
         }
 
-        self.wake_pending.store(true, Ordering::Release);
+        self.wake_pending.store(true, Ordering::SeqCst);
         self.waker.register(cx.waker());
 
         if self.try_pop_chunk().is_some() {
@@ -155,7 +155,7 @@ where
             return Some(false);
         }
 
-        self.wake_pending.store(true, Ordering::Release);
+        self.wake_pending.store(true, Ordering::SeqCst);
         None
     }
 

@@ -17,6 +17,7 @@ tempfile = { workspace = true }
 [dependencies]
 tauri-plugin-store2 = { workspace = true }
 tauri-plugin-updater = { workspace = true }
+updater-core = { path = "../../crates/updater-core" }
 tokio = { workspace = true, features = ["macros", "time", "sync"] }
 
 tauri = { workspace = true, features = ["test"] }

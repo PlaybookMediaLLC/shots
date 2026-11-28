@@ -14,7 +14,7 @@ import {
 export function useShareRouteContinuation(pathname: string) {
   const localToken = getShareRouteToken(pathname);
   const continuationQuery = useQuery({
-    queryKey: ["share-route-continuation", pathname],
+    queryKey: ["share-route-continuation", pathname, localToken],
     queryFn: ({ signal }) =>
       loadShareRouteContinuation({
         clearPersisted: () => clearPersistedShareRouteToken(pathname),

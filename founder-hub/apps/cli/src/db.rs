@@ -53,13 +53,27 @@ fn resolve_default_path_for_command(data_dir: &Path, command_name: Option<&OsStr
         .and_then(OsStr::to_str);
     // `sfh-nightly` falls through: the Nightly desktop app opens the same
     // database as stable.
-    let channel_identifier = match command_name {
-        Some("sfh-dev") => Some("com.hyprnote.dev"),
-        Some("sfh-staging") => Some("com.hyprnote.staging"),
+    let channel_identifiers: Option<(&str, &str)> = match command_name {
+        Some("sfh-dev") => Some((
+            "com.playbookinteractivemediallc.app.dev",
+            "com.hyprnote.dev",
+        )),
+        Some("sfh-staging") => Some((
+            "com.playbookinteractivemediallc.app.staging",
+            "com.hyprnote.staging",
+        )),
         _ => None,
     };
-    if let Some(identifier) = channel_identifier {
-        return data_dir.join(identifier).join("app.db");
+    if let Some((identifier, legacy_identifier)) = channel_identifiers {
+        let primary = data_dir.join(identifier).join("app.db");
+        if primary.is_file() {
+            return primary;
+        }
+        let legacy = data_dir.join(legacy_identifier).join("app.db");
+        if legacy.is_file() {
+            return legacy;
+        }
+        return primary;
     }
 
     let current = data_dir.join("anarlog").join("app.db");
@@ -72,9 +86,16 @@ fn resolve_default_path_for_command(data_dir: &Path, command_name: Option<&OsStr
         return legacy;
     }
 
-    let identifier = data_dir.join("com.hyprnote.stable").join("app.db");
+    let identifier = data_dir
+        .join("com.playbookinteractivemediallc.app")
+        .join("app.db");
     if identifier.is_file() {
         return identifier;
+    }
+
+    let legacy_identifier = data_dir.join("com.hyprnote.stable").join("app.db");
+    if legacy_identifier.is_file() {
+        return legacy_identifier;
     }
 
     current
@@ -89,11 +110,21 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let current = dir.path().join("anarlog/app.db");
         let legacy = dir.path().join("hyprnote/app.db");
-        let identifier = dir.path().join("com.hyprnote.stable/app.db");
+        let identifier = dir
+            .path()
+            .join("com.playbookinteractivemediallc.app/app.db");
+        let legacy_identifier = dir.path().join("com.hyprnote.stable/app.db");
 
         assert_eq!(
             resolve_default_path_for_command(dir.path(), Some(OsStr::new("sfh"))),
             dir.path().join("anarlog/app.db")
+        );
+
+        std::fs::create_dir_all(legacy_identifier.parent().unwrap()).unwrap();
+        std::fs::write(&legacy_identifier, "").unwrap();
+        assert_eq!(
+            resolve_default_path_for_command(dir.path(), Some(OsStr::new("sfh"))),
+            legacy_identifier
         );
 
         std::fs::create_dir_all(identifier.parent().unwrap()).unwrap();
@@ -127,19 +158,23 @@ mod tests {
 
         assert_eq!(
             resolve_default_path_for_command(dir.path(), Some(OsStr::new("sfh-dev"))),
-            dir.path().join("com.hyprnote.dev/app.db")
+            dir.path()
+                .join("com.playbookinteractivemediallc.app.dev/app.db")
         );
         assert_eq!(
             resolve_default_path_for_command(dir.path(), Some(OsStr::new("sfh-staging"))),
-            dir.path().join("com.hyprnote.staging/app.db")
+            dir.path()
+                .join("com.playbookinteractivemediallc.app.staging/app.db")
         );
         assert_eq!(
             resolve_default_path_for_command(dir.path(), Some(OsStr::new("sfh-dev.exe"))),
-            dir.path().join("com.hyprnote.dev/app.db")
+            dir.path()
+                .join("com.playbookinteractivemediallc.app.dev/app.db")
         );
         assert_eq!(
             resolve_default_path_for_command(dir.path(), Some(OsStr::new("sfh-staging.exe"))),
-            dir.path().join("com.hyprnote.staging/app.db")
+            dir.path()
+                .join("com.playbookinteractivemediallc.app.staging/app.db")
         );
         for command in ["sfh-nightly", "sfh-nightly.exe"] {
             assert_eq!(

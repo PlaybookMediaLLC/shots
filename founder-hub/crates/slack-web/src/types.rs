@@ -77,9 +77,17 @@ pub struct Message {
     pub ts: Option<String>,
 }
 
+#[derive(Debug, Default, Deserialize)]
+pub struct ResponseMetadata {
+    #[serde(default)]
+    pub next_cursor: Option<String>,
+}
+
 #[derive(Debug, Deserialize)]
 pub struct ListConversationsResponse {
     pub channels: Vec<Conversation>,
+    #[serde(default)]
+    pub response_metadata: Option<ResponseMetadata>,
 }
 
 #[derive(Debug, Deserialize)]

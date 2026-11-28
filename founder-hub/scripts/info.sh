@@ -18,7 +18,9 @@ if [ -f "$stable_app_folder/store.json" ]; then
     stable_user_id=$(jq -r '."auth-user-id" // empty' "$stable_app_folder/store.json")
 fi
 
-if [ -d "/Applications/Anarlog.app" ]; then
+if [ -d "/Applications/Shots Founder Hub.app" ]; then
+    stable_version=$(defaults read "/Applications/Shots Founder Hub.app/Contents/Info.plist" CFBundleShortVersionString 2>/dev/null || echo "")
+elif [ -d "/Applications/Anarlog.app" ]; then
     stable_version=$(defaults read /Applications/Anarlog.app/Contents/Info.plist CFBundleShortVersionString 2>/dev/null || echo "")
 elif [ -d "/Applications/Char.app" ]; then
     stable_version=$(defaults read /Applications/Char.app/Contents/Info.plist CFBundleShortVersionString 2>/dev/null || echo "")

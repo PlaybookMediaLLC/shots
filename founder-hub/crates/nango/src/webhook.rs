@@ -47,12 +47,14 @@ pub enum AuthOperation {
 }
 
 pub fn verify_webhook_signature(secret_key: &str, body: &[u8], signature: &str) -> bool {
+    let Ok(sig_bytes) = hex::decode(signature) else {
+        return false;
+    };
     let Ok(mut mac) = HmacSha256::new_from_slice(secret_key.as_bytes()) else {
         return false;
     };
     mac.update(body);
-    let expected = hex::encode(mac.finalize().into_bytes());
-    expected == signature
+    mac.verify_slice(&sig_bytes).is_ok()
 }
 
 common_derives! {

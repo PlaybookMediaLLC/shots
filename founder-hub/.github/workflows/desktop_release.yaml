@@ -473,6 +473,9 @@ jobs:
             > latest.json
           jq -r '.platforms | keys | join(", ")' latest.json
           sha256sum shots-founder-hub-* > SHA256SUMS
+          for asset in shots-founder-hub-*; do
+            sha256sum "$asset" > "${asset}.sha256"
+          done
           notes="Shots Founder Hub $VERSION.
           - Linux: install with APT from https://shots.playbookmedia.io/apt, or download the .deb or AppImage.
           - Windows: the installer has no Authenticode signature yet, so SmartScreen asks you to confirm (More info > Run anyway)."
@@ -493,12 +496,13 @@ jobs:
     environment: desktop-release
     permissions:
       contents: write
+      pull-requests: write
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: main
           persist-credentials: false
-      - name: Sign the APT metadata and push it to main
+      - name: Sign the APT metadata and open a PR to main
         env:
           GH_TOKEN: ${{ github.token }}
           APT_REPOSITORY_GPG_FINGERPRINT: ${{ vars.APT_REPOSITORY_GPG_FINGERPRINT }}
@@ -532,14 +536,15 @@ jobs:
           gpg --batch --verify "$dist/InRelease"
           gpg --batch --verify "$dist/Release.gpg" "$dist/Release"
 
+          branch="chore/apt-metadata-$VERSION"
+          git checkout -b "$branch"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add apps/web/public/apt
           git commit -m "chore(packaging): publish APT metadata for $VERSION"
-          remote="https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git"
-          for _ in 1 2 3; do
-            git pull --rebase "$remote" main && git push "$remote" HEAD:main && exit 0
-            sleep 5
-          done
-          echo "::error::Could not push the APT metadata to main"
-          exit 1
+          git -c http.https://github.com/.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')" \
+            push --force-with-lease origin "HEAD:refs/heads/$branch"
+          gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$branch" \
+            --title "chore(packaging): publish APT metadata for $VERSION" \
+            --body "Publishes signed APT repository metadata for desktop release \`$VERSION\`." || \
+            gh pr edit "$branch" --repo "$GITHUB_REPOSITORY" --title "chore(packaging): publish APT metadata for $VERSION"

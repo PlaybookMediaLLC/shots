@@ -493,7 +493,7 @@ async fn dispatch_scheduled_captures(
     validate_identifier(&workspace_id, "workspace_id")?;
     let dispatched = state
         .store
-        .dispatch_due_scheduled_captures(chrono::Utc::now())
+        .dispatch_due_scheduled_captures(Some(&workspace_id), chrono::Utc::now())
         .await
         .map_err(ApiError::from_store)?;
     Ok(Json(

@@ -90,7 +90,7 @@ impl SpeakerInput {
             }
             Err(_) => {
                 running.store(false, Ordering::Release);
-                let _ = capture_thread.join();
+                drop(capture_thread);
                 anyhow::bail!("Timed out initializing WASAPI loopback stream");
             }
         }

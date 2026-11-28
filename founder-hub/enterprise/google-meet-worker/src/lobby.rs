@@ -128,6 +128,14 @@ impl<'a> LobbyController<'a> {
             if snapshot.device_error_dismissal.is_some() {
                 self.click_if_present(LobbyTargetKind::DeviceErrorDismissal)
                     .await?;
+                let now = tokio::time::Instant::now();
+                if now >= deadline {
+                    return Err(LobbyError::LobbyNotReady {
+                        timeout: LOBBY_READY_TIMEOUT,
+                        cta_candidates: snapshot.cta_candidates,
+                    });
+                }
+                tokio::time::sleep(LOBBY_READY_POLL_INTERVAL.min(deadline - now)).await;
                 continue;
             }
             if authenticated && snapshot.signed_out_lobby && snapshot.name_input.is_some() {
@@ -159,6 +167,14 @@ impl<'a> LobbyController<'a> {
             if snapshot.device_error_dismissal.is_some() {
                 self.click_if_present(LobbyTargetKind::DeviceErrorDismissal)
                     .await?;
+                let now = tokio::time::Instant::now();
+                if now >= deadline {
+                    return Err(LobbyError::LobbyNotReady {
+                        timeout: LOBBY_READY_TIMEOUT,
+                        cta_candidates: snapshot.cta_candidates,
+                    });
+                }
+                tokio::time::sleep(LOBBY_READY_POLL_INTERVAL.min(deadline - now)).await;
                 continue;
             }
             if snapshot.join_cta.is_some() {

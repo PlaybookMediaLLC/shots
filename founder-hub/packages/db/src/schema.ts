@@ -207,6 +207,7 @@ export const sessions = sqliteTable(
     metadataJson: text("metadata_json").notNull().default("{}"),
     shareActivationJson: text("share_activation_json").notNull().default("{}"),
     deletionContext: text("deletion_context").notNull().default(""),
+    locked: integer("locked", { mode: "boolean" }).notNull().default(false),
     deletedAt: text("deleted_at"),
   },
   (table) => [
@@ -255,7 +256,7 @@ export const sharedSessionCache = sqliteTable(
     schemaVersion: integer("schema_version").notNull().default(1),
     contentRevision: integer("content_revision").notNull(),
     title: text("title").notNull().default(""),
-    bodyJson: text("body_json", { mode: "json" }).notNull(),
+    bodyJson: text("body_json", { mode: "json" }).notNull().default("{}"),
     attachmentsJson: text("attachments_json", { mode: "json" })
       .notNull()
       .default("[]"),
@@ -347,6 +348,7 @@ export const transcripts = sqliteTable(
     metadataJson: text("metadata_json").notNull().default("{}"),
     createdAt: text("created_at").notNull().default(currentTimestamp),
     updatedAt: text("updated_at").notNull().default(currentTimestamp),
+    contentRevision: integer("content_revision").notNull().default(0),
     contentVersion: text("content_version").notNull().default(""),
     deletedAt: text("deleted_at"),
   },
@@ -514,16 +516,16 @@ export const attachmentTransferJobs = sqliteTable(
       ),
     uniqueIndex("idx_attachment_transfer_jobs_delete_object")
       .on(table.objectKey)
-      .where(sql`${table.direction} = 'delete'`),
+      .where(sql`${table.direction} = 'delete' AND ${table.phase} <> 'completed'`),
     uniqueIndex("idx_attachment_transfer_jobs_upload_object_id")
       .on(table.remoteObjectId)
       .where(
-        sql`${table.direction} = 'upload' AND ${table.remoteObjectId} <> ''`,
+        sql`${table.direction} = 'upload' AND ${table.remoteObjectId} <> '' AND ${table.phase} <> 'completed'`,
       ),
     uniqueIndex("idx_attachment_transfer_jobs_delete_object_id")
       .on(table.remoteObjectId)
       .where(
-        sql`${table.direction} = 'delete' AND ${table.remoteObjectId} <> ''`,
+        sql`${table.direction} = 'delete' AND ${table.remoteObjectId} <> '' AND ${table.phase} <> 'completed'`,
       ),
     uniqueIndex("idx_attachment_transfer_jobs_cache_id")
       .on(table.cacheId)

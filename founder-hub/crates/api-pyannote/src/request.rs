@@ -121,9 +121,16 @@ pub struct IdentifyRequest {
     pub voiceprints: Vec<Voiceprint>,
 }
 
-impl From<IdentifyRequest> for types::IdentifyRequest {
-    fn from(value: IdentifyRequest) -> Self {
-        Self {
+impl TryFrom<IdentifyRequest> for types::IdentifyRequest {
+    type Error = String;
+
+    fn try_from(value: IdentifyRequest) -> Result<Self, Self::Error> {
+        let voiceprints = value
+            .voiceprints
+            .into_iter()
+            .map(TryInto::try_into)
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(Self {
             confidence: value.confidence,
             exclusive: value.exclusive,
             matching: value.matching.map(Into::into),
@@ -133,10 +140,10 @@ impl From<IdentifyRequest> for types::IdentifyRequest {
             num_speakers: value.num_speakers,
             turn_level_confidence: value.turn_level_confidence,
             url: Some(value.url),
-            voiceprints: value.voiceprints.into_iter().map(Into::into).collect(),
+            voiceprints,
             webhook: None,
             webhook_status_only: false,
-        }
+        })
     }
 }
 
@@ -209,12 +216,18 @@ pub struct Voiceprint {
     pub voiceprint: String,
 }
 
-impl From<Voiceprint> for types::Voiceprint {
-    fn from(value: Voiceprint) -> Self {
-        Self {
-            label: value.label.try_into().expect("validated voiceprint label"),
+impl TryFrom<Voiceprint> for types::Voiceprint {
+    type Error = String;
+
+    fn try_from(value: Voiceprint) -> Result<Self, Self::Error> {
+        let label = value
+            .label
+            .try_into()
+            .map_err(|_| "voiceprint label is invalid or exceeds maximum length".to_string())?;
+        Ok(Self {
+            label,
             voiceprint: value.voiceprint,
-        }
+        })
     }
 }
 

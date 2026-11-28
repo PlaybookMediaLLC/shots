@@ -80,10 +80,14 @@ impl<C: HttpClient> GoogleMailClient<C> {
             }
         }
 
+        let encoded_id = urlencoding::encode(id);
         let path = if query_parts.is_empty() {
-            format!("/gmail/v1/users/me/messages/{id}")
+            format!("/gmail/v1/users/me/messages/{encoded_id}")
         } else {
-            format!("/gmail/v1/users/me/messages/{id}?{}", query_parts.join("&"))
+            format!(
+                "/gmail/v1/users/me/messages/{encoded_id}?{}",
+                query_parts.join("&")
+            )
         };
 
         let bytes = self.http.get(&path).await.map_err(Error::Http)?;
@@ -96,6 +100,8 @@ impl<C: HttpClient> GoogleMailClient<C> {
         message_id: &str,
         attachment_id: &str,
     ) -> Result<Attachment, Error> {
+        let message_id = urlencoding::encode(message_id);
+        let attachment_id = urlencoding::encode(attachment_id);
         let path = format!("/gmail/v1/users/me/messages/{message_id}/attachments/{attachment_id}");
         let bytes = self.http.get(&path).await.map_err(Error::Http)?;
         let attachment: Attachment = serde_json::from_slice(&bytes)?;
@@ -148,7 +154,7 @@ impl<C: HttpClient> GoogleMailClient<C> {
     }
 
     pub async fn get_thread(&self, req: GetThreadRequest) -> Result<Thread, Error> {
-        let id = &req.id;
+        let id = urlencoding::encode(&req.id);
         let mut query_parts: Vec<String> = Vec::new();
 
         if let Some(ref format) = req.format {

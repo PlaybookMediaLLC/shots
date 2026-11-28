@@ -456,10 +456,15 @@ impl<'a, R: tauri::Runtime, M: tauri::Manager<R>> Permissions<'a, R, M> {
             use objc2_foundation::NSError;
 
             let event_store = unsafe { EKEventStore::new() };
-            let (tx, rx) = std::sync::mpsc::channel::<bool>();
+            let (tx, rx) = tokio::sync::oneshot::channel::<bool>();
+            let tx = std::sync::Mutex::new(Some(tx));
             let completion =
                 block2::RcBlock::new(move |granted: objc2::runtime::Bool, _error: *mut NSError| {
-                    let _ = tx.send(granted.as_bool());
+                    if let Ok(mut guard) = tx.lock()
+                        && let Some(sender) = guard.take()
+                    {
+                        let _ = sender.send(granted.as_bool());
+                    }
                 });
 
             unsafe {
@@ -467,7 +472,7 @@ impl<'a, R: tauri::Runtime, M: tauri::Manager<R>> Permissions<'a, R, M> {
                     .requestFullAccessToEventsWithCompletion(&*completion as *const _ as *mut _)
             };
 
-            let _ = rx.recv_timeout(std::time::Duration::from_secs(60));
+            let _ = tokio::time::timeout(std::time::Duration::from_secs(60), rx).await;
         }
 
         Ok(())
@@ -479,10 +484,15 @@ impl<'a, R: tauri::Runtime, M: tauri::Manager<R>> Permissions<'a, R, M> {
             use objc2_foundation::NSError;
 
             let event_store = unsafe { EKEventStore::new() };
-            let (tx, rx) = std::sync::mpsc::channel::<bool>();
+            let (tx, rx) = tokio::sync::oneshot::channel::<bool>();
+            let tx = std::sync::Mutex::new(Some(tx));
             let completion =
                 block2::RcBlock::new(move |granted: objc2::runtime::Bool, _error: *mut NSError| {
-                    let _ = tx.send(granted.as_bool());
+                    if let Ok(mut guard) = tx.lock()
+                        && let Some(sender) = guard.take()
+                    {
+                        let _ = sender.send(granted.as_bool());
+                    }
                 });
 
             unsafe {
@@ -490,7 +500,7 @@ impl<'a, R: tauri::Runtime, M: tauri::Manager<R>> Permissions<'a, R, M> {
                     .requestFullAccessToRemindersWithCompletion(&*completion as *const _ as *mut _)
             };
 
-            let _ = rx.recv_timeout(std::time::Duration::from_secs(60));
+            let _ = tokio::time::timeout(std::time::Duration::from_secs(60), rx).await;
         }
 
         Ok(())
@@ -502,10 +512,15 @@ impl<'a, R: tauri::Runtime, M: tauri::Manager<R>> Permissions<'a, R, M> {
             use objc2_foundation::NSError;
 
             let contacts_store = unsafe { CNContactStore::new() };
-            let (tx, rx) = std::sync::mpsc::channel::<bool>();
+            let (tx, rx) = tokio::sync::oneshot::channel::<bool>();
+            let tx = std::sync::Mutex::new(Some(tx));
             let completion =
                 block2::RcBlock::new(move |granted: objc2::runtime::Bool, _error: *mut NSError| {
-                    let _ = tx.send(granted.as_bool());
+                    if let Ok(mut guard) = tx.lock()
+                        && let Some(sender) = guard.take()
+                    {
+                        let _ = sender.send(granted.as_bool());
+                    }
                 });
 
             unsafe {
@@ -515,7 +530,7 @@ impl<'a, R: tauri::Runtime, M: tauri::Manager<R>> Permissions<'a, R, M> {
                 );
             };
 
-            let _ = rx.recv_timeout(std::time::Duration::from_secs(60));
+            let _ = tokio::time::timeout(std::time::Duration::from_secs(60), rx).await;
         }
 
         Ok(())
@@ -524,9 +539,14 @@ impl<'a, R: tauri::Runtime, M: tauri::Manager<R>> Permissions<'a, R, M> {
     async fn request_microphone(&self) -> Result<(), crate::Error> {
         #[cfg(target_os = "macos")]
         {
-            let (tx, rx) = std::sync::mpsc::channel::<bool>();
+            let (tx, rx) = tokio::sync::oneshot::channel::<bool>();
+            let tx = std::sync::Mutex::new(Some(tx));
             let completion = block2::RcBlock::new(move |granted: objc2::runtime::Bool| {
-                let _ = tx.send(granted.as_bool());
+                if let Ok(mut guard) = tx.lock()
+                    && let Some(sender) = guard.take()
+                {
+                    let _ = sender.send(granted.as_bool());
+                }
             });
 
             unsafe {
@@ -537,7 +557,7 @@ impl<'a, R: tauri::Runtime, M: tauri::Manager<R>> Permissions<'a, R, M> {
                 );
             }
 
-            let _ = rx.recv_timeout(std::time::Duration::from_secs(60));
+            let _ = tokio::time::timeout(std::time::Duration::from_secs(60), rx).await;
         }
 
         #[cfg(not(target_os = "macos"))]

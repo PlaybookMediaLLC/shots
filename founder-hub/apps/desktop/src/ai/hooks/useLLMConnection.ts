@@ -270,7 +270,7 @@ const resolveLLMConnection = (params: {
         providerId,
         modelId,
         baseUrl:
-          baseUrl ??
+          baseUrl ||
           new URL("/llm", env.VITE_AI_API_URL ?? env.VITE_API_URL).toString(),
         apiKey: session.access_token,
         reasoningEffort,
@@ -336,6 +336,7 @@ const createProviderModel = (
     case "anthropic": {
       const provider = createAnthropic({
         fetch: providerFetch,
+        baseURL: conn.baseUrl || undefined,
         apiKey: conn.apiKey,
         headers: {
           "anthropic-version": "2023-06-01",
@@ -410,6 +411,7 @@ const createProviderModel = (
     case "openrouter": {
       const provider = createOpenRouter({
         fetch: providerFetch,
+        baseURL: conn.baseUrl || undefined,
         apiKey: conn.apiKey,
         appName: OPENROUTER_APP_NAME,
         appUrl: OPENROUTER_APP_URL,
@@ -448,10 +450,17 @@ const createProviderModel = (
     }
 
     case "ollama": {
-      const ollamaOrigin = new URL(conn.baseUrl.replace(/\/v1\/?$/, "")).origin;
+      let ollamaOrigin: string | null = null;
+      try {
+        ollamaOrigin = new URL(conn.baseUrl.replace(/\/v1\/?$/, "")).origin;
+      } catch {
+        ollamaOrigin = null;
+      }
       const ollamaFetch: typeof fetch = async (input, init) => {
         const headers = new Headers(init?.headers);
-        headers.set("Origin", ollamaOrigin);
+        if (ollamaOrigin) {
+          headers.set("Origin", ollamaOrigin);
+        }
         return providerFetch(input as RequestInfo | URL, {
           ...init,
           headers,

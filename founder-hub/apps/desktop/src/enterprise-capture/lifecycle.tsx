@@ -22,6 +22,7 @@ export function EnterpriseCaptureSync() {
   const session = auth.session;
   const deviceFingerprint = useRef<Promise<string> | null>(null);
 
+  // eslint-disable-next-line @tanstack/query/exhaustive-deps -- Cache by server URL, account ID, and sorted workspace IDs; auth, token, and fingerprint ref are runtime helpers.
   useQuery({
     queryKey: [
       "enterprise-capture-delivery",

@@ -51,6 +51,7 @@ export const runBatchSession = async <T extends BatchStore>(
   get().handleBatchStarted(sessionId);
 
   let unlisten: (() => void) | undefined;
+  let abortCleanup: (() => void) | undefined;
   let syntheticProgressTimer: ReturnType<typeof setInterval> | undefined;
   let settled = false;
 
@@ -63,6 +64,11 @@ export const runBatchSession = async <T extends BatchStore>(
 
   const cleanup = (clearSession = true) => {
     stopSyntheticProgress();
+
+    if (abortCleanup) {
+      abortCleanup();
+      abortCleanup = undefined;
+    }
 
     if (unlisten) {
       unlisten();
@@ -179,6 +185,22 @@ export const runBatchSession = async <T extends BatchStore>(
   };
 
   await new Promise<void>((resolve, reject) => {
+    if (options?.signal) {
+      const onAbort = () => {
+        if (settled) return;
+        void transcriptionCommands.stopTranscription(sessionId).catch(() => {});
+        rejectStopped(reject);
+      };
+      if (options.signal.aborted) {
+        onAbort();
+        return;
+      }
+      options.signal.addEventListener("abort", onAbort, { once: true });
+      abortCleanup = () => {
+        options.signal?.removeEventListener("abort", onAbort);
+      };
+    }
+
     transcriptionEvents.transcriptionEvent
       .listen(({ payload }) => {
         if (settled || payload.session_id !== sessionId) {

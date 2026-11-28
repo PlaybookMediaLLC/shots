@@ -17,10 +17,17 @@ pub fn capture_command_completed(command: &str, outcome: &str, duration: Duratio
         return;
     };
 
-    let host = std::env::var("POSTHOG_HOST")
-        .unwrap_or_else(|_| "https://us.i.posthog.com".to_string())
-        .trim_end_matches('/')
-        .to_string();
+    let raw_host =
+        std::env::var("POSTHOG_HOST").unwrap_or_else(|_| "https://us.i.posthog.com".to_string());
+    let Ok(mut capture_url) = url::Url::parse(raw_host.trim()) else {
+        return;
+    };
+    if !matches!(capture_url.scheme(), "http" | "https") || capture_url.host_str().is_none() {
+        return;
+    }
+    let normalized_path = capture_url.path().trim_end_matches('/');
+    capture_url.set_path(&format!("{normalized_path}/capture/"));
+
     let payload = serde_json::json!({
         "api_key": posthog_key,
         "event": "cli_command_completed",
@@ -48,7 +55,8 @@ pub fn capture_command_completed(command: &str, outcome: &str, duration: Duratio
             "Content-Type: application/json",
             "--data-binary",
             "@-",
-            &format!("{host}/capture/"),
+            "--",
+            capture_url.as_str(),
         ])
         .stdin(Stdio::piped())
         .stdout(Stdio::null())

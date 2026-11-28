@@ -1013,8 +1013,8 @@ async function desktop(config) {
     );
   const identifier =
     profileName === "default"
-      ? "com.hyprnote.dev"
-      : `com.hyprnote.dev.${profileName}`;
+      ? "com.playbookinteractivemediallc.app.dev"
+      : `com.playbookinteractivemediallc.app.dev.${profileName}`;
   await run("pnpm", ["-F", "@anlg/desktop", "build"], { env });
   await run(
     "pnpm",
@@ -1084,8 +1084,8 @@ async function desktopDev(config) {
       JSON.stringify({
         identifier:
           profileName === "default"
-            ? "com.hyprnote.dev"
-            : `com.hyprnote.dev.${profileName}`,
+            ? "com.playbookinteractivemediallc.app.dev"
+            : `com.playbookinteractivemediallc.app.dev.${profileName}`,
       }),
     ],
     { cwd: root, env: serviceEnv(config) },

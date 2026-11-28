@@ -45,45 +45,69 @@ pub(crate) fn strip_identifier_quotes(token: &str) -> &str {
 
 pub(crate) fn build_alias_map(
     sql: &str,
-    known_objects: &HashSet<String>,
+    lower_to_canonical: &HashMap<String, String>,
 ) -> HashMap<String, String> {
     let mut map = HashMap::new();
-    let upper = sql.to_uppercase();
-    let tokens: Vec<&str> = sql.split_whitespace().collect();
+    let padded = sql.replace(',', " , ");
+    let upper = padded.to_uppercase();
+    let tokens: Vec<&str> = padded.split_whitespace().collect();
     let upper_tokens: Vec<&str> = upper.split_whitespace().collect();
 
-    for i in 0..tokens.len() {
-        let Some(table_idx) = table_reference_index(&upper_tokens, i) else {
-            continue;
-        };
-
-        if table_idx >= tokens.len() {
-            continue;
+    let mut in_from_list = false;
+    let mut i = 0;
+    while i < tokens.len() {
+        let upper_tok = upper_tokens[i];
+        if upper_tok == "FROM" {
+            in_from_list = true;
+            record_table_alias(&tokens, &upper_tokens, i + 1, lower_to_canonical, &mut map);
+        } else if upper_tok == "," && in_from_list {
+            record_table_alias(&tokens, &upper_tokens, i + 1, lower_to_canonical, &mut map);
+        } else if matches!(
+            upper_tok,
+            "WHERE" | "GROUP" | "ORDER" | "HAVING" | "LIMIT" | "UNION" | "EXCEPT" | "INTERSECT"
+        ) {
+            in_from_list = false;
+        } else if let Some(table_idx) = join_table_reference_index(&upper_tokens, i) {
+            in_from_list = false;
+            record_table_alias(&tokens, &upper_tokens, table_idx, lower_to_canonical, &mut map);
         }
-
-        let raw_object = normalize_identifier(tokens[table_idx]);
-        if !known_objects.contains(&raw_object) {
-            continue;
-        }
-
-        let alias_idx = alias_token_index(&upper_tokens, table_idx);
-
-        if alias_idx < tokens.len() {
-            let alias = normalize_identifier(tokens[alias_idx]);
-            if !alias.is_empty() && !is_alias_stop_word(&alias) && !known_objects.contains(&alias) {
-                map.insert(alias, raw_object.clone());
-            }
-        }
+        i += 1;
     }
     map
 }
 
-fn table_reference_index(upper_tokens: &[&str], index: usize) -> Option<usize> {
+fn record_table_alias(
+    tokens: &[&str],
+    upper_tokens: &[&str],
+    table_idx: usize,
+    lower_to_canonical: &HashMap<String, String>,
+    map: &mut HashMap<String, String>,
+) {
+    if table_idx >= tokens.len() {
+        return;
+    }
+    let raw_object = normalize_identifier(tokens[table_idx]).to_ascii_lowercase();
+    let Some(canonical) = lower_to_canonical.get(&raw_object) else {
+        return;
+    };
+    let alias_idx = alias_token_index(upper_tokens, table_idx);
+    if alias_idx < tokens.len() && tokens[alias_idx] != "," {
+        let alias = normalize_identifier(tokens[alias_idx]).to_ascii_lowercase();
+        if !alias.is_empty()
+            && !is_alias_stop_word(&alias)
+            && !lower_to_canonical.contains_key(&alias)
+        {
+            map.insert(alias, canonical.clone());
+        }
+    }
+}
+
+fn join_table_reference_index(upper_tokens: &[&str], index: usize) -> Option<usize> {
     if index >= upper_tokens.len() {
         return None;
     }
 
-    if matches!(upper_tokens[index], "FROM" | "JOIN") {
+    if upper_tokens[index] == "JOIN" {
         return Some(index + 1);
     }
 
@@ -91,6 +115,13 @@ fn table_reference_index(upper_tokens: &[&str], index: usize) -> Option<usize> {
         && upper_tokens.get(index + 1) == Some(&"JOIN")
     {
         return Some(index + 2);
+    }
+
+    if matches!(upper_tokens[index], "LEFT" | "RIGHT")
+        && upper_tokens.get(index + 1) == Some(&"OUTER")
+        && upper_tokens.get(index + 2) == Some(&"JOIN")
+    {
+        return Some(index + 3);
     }
 
     None

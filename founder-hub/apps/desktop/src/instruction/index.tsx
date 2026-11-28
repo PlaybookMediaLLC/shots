@@ -1,5 +1,6 @@
 import { Icon } from "@iconify-icon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
+import { useMutation } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 
@@ -261,6 +262,10 @@ function SignInInstruction({
     onBack();
   }, [auth?.session, onBack]);
 
+  const callbackMutation = useMutation({
+    mutationFn: (url: string) => auth.handleAuthCallback(url),
+  });
+
   return (
     <InstructionShell
       title={t`Sign in to your account`}
@@ -276,15 +281,25 @@ function SignInInstruction({
               className="h-10 font-mono text-xs"
               placeholder="anarlog://auth/callback?access_token=..."
               value={callbackUrl}
-              onChange={(e) => setCallbackUrl(e.target.value)}
+              onChange={(e) => {
+                setCallbackUrl(e.target.value);
+                if (callbackMutation.isError) callbackMutation.reset();
+              }}
             />
             <Button
               className="h-10"
-              onClick={() => void auth.handleAuthCallback(callbackUrl)}
-              disabled={!callbackUrl}
+              onClick={() => callbackMutation.mutate(callbackUrl)}
+              disabled={!callbackUrl || callbackMutation.isPending}
             >
               <Trans>Submit callback URL</Trans>
             </Button>
+            {callbackMutation.error ? (
+              <p className="text-destructive text-xs leading-5">
+                {callbackMutation.error instanceof Error
+                  ? callbackMutation.error.message
+                  : String(callbackMutation.error)}
+              </p>
+            ) : null}
           </div>
           <p className="text-muted-foreground text-xs leading-5">
             <Trans>

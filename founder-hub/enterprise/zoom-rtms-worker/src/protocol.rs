@@ -506,10 +506,24 @@ impl<'a> ClientReady<'a> {
     }
 }
 
+pub(crate) fn is_allowed_zoom_host(host: &str) -> bool {
+    let host = host.trim_end_matches('.').to_ascii_lowercase();
+    if host.parse::<std::net::IpAddr>().is_ok() {
+        return false;
+    }
+    matches!(host.as_str(), "zoom.us" | "zoomgov.com" | "zoom.com")
+        || host.ends_with(".zoom.us")
+        || host.ends_with(".zoomgov.com")
+        || host.ends_with(".zoom.com")
+}
+
 fn validate_websocket_url(value: &str) -> Result<Url, ZoomRtmsProtocolError> {
     let url = Url::parse(value).map_err(ZoomRtmsProtocolError::InvalidWebsocketUrl)?;
+    let Some(host) = url.host_str() else {
+        return Err(ZoomRtmsProtocolError::UnsafeWebsocketUrl);
+    };
     if url.scheme() != "wss"
-        || url.host_str().is_none()
+        || !is_allowed_zoom_host(host)
         || !url.username().is_empty()
         || url.password().is_some()
         || url.fragment().is_some()

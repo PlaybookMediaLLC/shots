@@ -64,6 +64,30 @@ pub async fn sync_connected_import(
     }
 }
 
+fn validate_import_file_path(path: &std::path::Path) -> Result<std::path::PathBuf, String> {
+    let canonical = std::fs::canonicalize(path)
+        .map_err(|error| format!("could not resolve import file: {error}"))?;
+    let lowered = canonical.to_string_lossy().to_ascii_lowercase();
+    let blocked_prefixes = ["/etc/", "/proc/", "/sys/", "/dev/", "/private/etc/"];
+    if blocked_prefixes
+        .iter()
+        .any(|prefix| lowered.starts_with(prefix))
+    {
+        return Err("reading system directories is not permitted".to_string());
+    }
+    let blocked_components = [".ssh", ".aws", ".gnupg", ".kube", ".docker", ".config"];
+    for component in canonical.components() {
+        if let std::path::Component::Normal(segment) = component {
+            let seg = segment.to_string_lossy().to_ascii_lowercase();
+            if blocked_components.contains(&seg.as_str()) || seg == ".env" || seg.starts_with(".env.")
+            {
+                return Err("reading sensitive credential directories is not permitted".to_string());
+            }
+        }
+    }
+    Ok(canonical)
+}
+
 #[tauri::command]
 #[specta::specta]
 pub async fn read_text_files(paths: Vec<String>) -> Result<Vec<ImportTextFile>, String> {
@@ -91,7 +115,8 @@ pub async fn read_text_files(paths: Vec<String>) -> Result<Vec<ImportTextFile>, 
             return Err(format!("{name} is not a supported meeting export"));
         }
 
-        let metadata = std::fs::metadata(&path_buf)
+        let canonical_path = validate_import_file_path(&path_buf)?;
+        let metadata = std::fs::metadata(&canonical_path)
             .map_err(|error| format!("could not inspect {name}: {error}"))?;
         if !metadata.is_file() {
             return Err(format!("{name} is not a file"));
@@ -104,7 +129,7 @@ pub async fn read_text_files(paths: Vec<String>) -> Result<Vec<ImportTextFile>, 
             return Err("selected import files are larger than 100 MB total".to_string());
         }
 
-        let content = std::fs::read_to_string(&path_buf)
+        let content = std::fs::read_to_string(&canonical_path)
             .map_err(|error| format!("could not read {name}: {error}"))?;
         files.push(ImportTextFile {
             path,
@@ -114,4 +139,25 @@ pub async fn read_text_files(paths: Vec<String>) -> Result<Vec<ImportTextFile>, 
     }
 
     Ok(files)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::validate_import_file_path;
+
+    #[test]
+    fn validate_import_file_path_blocks_sensitive_directories() {
+        let dir = std::env::temp_dir().join(format!("importer-path-test-{}", std::process::id()));
+        let ssh_dir = dir.join(".ssh");
+        std::fs::create_dir_all(&ssh_dir).unwrap();
+        let key_file = ssh_dir.join("notes.txt");
+        std::fs::write(&key_file, "secret").unwrap();
+        assert!(validate_import_file_path(&key_file).is_err());
+
+        let normal_file = dir.join("meeting.vtt");
+        std::fs::write(&normal_file, "WEBVTT").unwrap();
+        assert!(validate_import_file_path(&normal_file).is_ok());
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

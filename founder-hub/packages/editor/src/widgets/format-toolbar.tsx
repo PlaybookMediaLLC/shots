@@ -214,6 +214,11 @@ export function FormatToolbar({
     cleanupRef.current?.();
     cleanupRef.current = autoUpdate(referenceEl, toolbar, update);
     update();
+
+    return () => {
+      cleanupRef.current?.();
+      cleanupRef.current = null;
+    };
   });
 
   if (!shouldShowToolbar || !editorState) return null;

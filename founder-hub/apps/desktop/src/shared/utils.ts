@@ -20,6 +20,10 @@ export type DesktopScheme =
 export const getScheme = async (): Promise<DesktopScheme> => {
   const id = await getIdentifier();
   const schemes: Record<string, DesktopScheme> = {
+    "com.playbookinteractivemediallc.app": "anarlog",
+    "com.playbookinteractivemediallc.app.staging": "anarlog-staging",
+    "com.playbookinteractivemediallc.app.nightly": "anarlog-nightly",
+    "com.playbookinteractivemediallc.app.dev": "anarlog-dev",
     "com.hyprnote.stable": "anarlog",
     "com.hyprnote.Hyprnote": "anarlog",
     "com.hyprnote.staging": "anarlog-staging",
@@ -30,7 +34,11 @@ export const getScheme = async (): Promise<DesktopScheme> => {
     "com.anarlog.staging": "anarlog-staging",
     "com.anarlog.dev": "anarlog-dev",
   };
-  if (typeof id === "string" && id.startsWith("com.hyprnote.dev."))
+  if (
+    typeof id === "string" &&
+    (id.startsWith("com.playbookinteractivemediallc.app.dev.") ||
+      id.startsWith("com.hyprnote.dev."))
+  )
     return "anarlog-dev";
   return schemes[id] ?? "anarlog";
 };

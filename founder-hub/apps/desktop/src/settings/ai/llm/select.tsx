@@ -219,6 +219,7 @@ export function SelectProviderAndModel() {
   const needsDefaultSelection = !(
     visibleSelection.provider && visibleSelection.model
   );
+  // eslint-disable-next-line @tanstack/query/exhaustive-deps -- current provider/model and configuredProviderIds identify the default selection; fetchModels is an execution helper.
   const defaultSelectionQuery = useQuery({
     queryKey: [
       "default-ai-selection",

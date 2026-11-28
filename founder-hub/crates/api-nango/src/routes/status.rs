@@ -115,17 +115,17 @@ pub async fn list_connections(
                     .await
                     .ok()
                     .flatten();
-                    (connection_id, identity)
+                    (integration_id, connection_id, identity)
                 }
             },
         ))
         .await;
 
-        for (connection_id, identity) in resolved {
+        for (integration_id, connection_id, identity) in resolved {
             if let Some(identity) = identity
-                && let Some(item) = connections
-                    .iter_mut()
-                    .find(|item| item.connection_id == connection_id)
+                && let Some(item) = connections.iter_mut().find(|item| {
+                    item.integration_id == integration_id && item.connection_id == connection_id
+                })
             {
                 item.account_identity = Some(identity);
             }

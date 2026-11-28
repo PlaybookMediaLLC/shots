@@ -123,10 +123,10 @@ fn teams_reliability_matrix_covers_lobby_policy_and_meeting_end() {
             let accepted = normalizer
                 .accept(event(sequence as u64, payload), now())
                 .unwrap_or_else(|error| panic!("{name}: {error}"));
-            if let CaptureEventPayload::Lifecycle(transition) = &accepted.payload {
-                if let Some(reason) = &transition.reason {
-                    last_kind = Some(reason.kind);
-                }
+            if let CaptureEventPayload::Lifecycle(transition) = &accepted.payload
+                && let Some(reason) = &transition.reason
+            {
+                last_kind = Some(reason.kind);
             }
         }
         assert_eq!(last_kind, Some(expected), "{name}");

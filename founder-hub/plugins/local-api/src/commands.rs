@@ -213,11 +213,31 @@ pub(crate) fn remove_replaced_export(previous: &MarkdownExportFile, current: &Ma
     if same_file::is_same_file(&previous.path, &current.path).unwrap_or(true) {
         return;
     }
-    let Ok(content) = std::fs::read(&previous.path) else {
+    let prev_path = std::path::Path::new(&previous.path);
+    let curr_path = std::path::Path::new(&current.path);
+    if !prev_path
+        .extension()
+        .and_then(|ext| ext.to_str())
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("md"))
+    {
+        return;
+    }
+    let (Some(prev_parent), Some(curr_parent)) = (prev_path.parent(), curr_path.parent()) else {
+        return;
+    };
+    let (Ok(canon_prev_parent), Ok(canon_curr_parent)) =
+        (prev_parent.canonicalize(), curr_parent.canonicalize())
+    else {
+        return;
+    };
+    if canon_prev_parent != canon_curr_parent {
+        return;
+    }
+    let Ok(content) = std::fs::read(prev_path) else {
         return;
     };
     if sha256_hex(&content) == previous.sha256
-        && let Err(error) = std::fs::remove_file(&previous.path)
+        && let Err(error) = std::fs::remove_file(prev_path)
     {
         tracing::warn!(%error, "could not remove replaced markdown export");
     }

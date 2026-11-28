@@ -197,13 +197,17 @@ fn validate_applied_migrations(
 // columns); applying it raises the compat floor so older builds refuse to
 // open the database with a clear "update Shots Founder Hub" message instead of
 // misbehaving on a schema they don't understand.
-fn is_breaking_step(sql: &str) -> bool {
+fn has_leading_directive(sql: &str, directive: &str) -> bool {
     sql.lines()
         .take_while(|line| {
             let line = line.trim();
             line.is_empty() || line.starts_with("--")
         })
-        .any(|line| line.trim() == "-- breaking")
+        .any(|line| line.trim() == directive)
+}
+
+fn is_breaking_step(sql: &str) -> bool {
+    has_leading_directive(sql, "-- breaking")
 }
 
 async fn ensure_schema_compat_table(conn: &mut SqliteConnection) -> Result<(), sqlx::Error> {
@@ -273,7 +277,7 @@ fn resolve_migrations(
                 Cow::Borrowed(description),
                 MigrationType::Simple,
                 step.sql.into_sql_str(),
-                step.sql.starts_with("-- no-transaction"),
+                has_leading_directive(step.sql, "-- no-transaction"),
             ),
         ));
     }

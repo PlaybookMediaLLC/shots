@@ -13,6 +13,14 @@ pub(crate) struct CallbackQuery {
     secret: Option<String>,
 }
 
+fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
+    let mut diff = a.len() ^ b.len();
+    for (&x, &y) in a.iter().zip(b.iter()) {
+        diff |= usize::from(x ^ y);
+    }
+    std::hint::black_box(diff) == 0
+}
+
 pub async fn handler(
     State(state): State<AppState>,
     jobs: JobStore,
@@ -28,7 +36,7 @@ pub async fn handler(
         .ok_or(RouteError::MissingConfig("callback_secret not configured"))?;
 
     match query.secret.as_deref() {
-        Some(s) if s == expected_secret => {}
+        Some(s) if constant_time_eq(s.as_bytes(), expected_secret.as_bytes()) => {}
         _ => return Err(RouteError::Unauthorized("invalid callback secret")),
     }
 

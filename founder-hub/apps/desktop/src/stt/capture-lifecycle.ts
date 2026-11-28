@@ -645,6 +645,7 @@ export function useCaptureLifecycle(sessionId: string) {
       };
       let recoveryUnlisten: (() => void)[] = [];
       let recoveryListening: Promise<void> | undefined;
+      let recoveryDisposed = false;
       let credentialTimer: ReturnType<typeof setTimeout> | undefined;
       let refreshCredentialsActive = false;
       const refreshCredentials = async () => {
@@ -692,10 +693,19 @@ export function useCaptureLifecycle(sessionId: string) {
               audioRecovery.storageFailed();
           }),
         ]).then(async (unlisten) => {
+          if (recoveryDisposed) {
+            unlisten.forEach((fn) => fn());
+            return;
+          }
           recoveryUnlisten = unlisten;
           audioRecovery.start();
           if (recoveredMarker && !batchFromRetainedAudio && !inheritedOnly)
             await restoreAudioRecovery();
+          if (recoveryDisposed) {
+            recoveryUnlisten.forEach((fn) => fn());
+            recoveryUnlisten = [];
+            return;
+          }
           if (batchFromRetainedAudio || inheritedOnly)
             audioRecovery.batchOnly(true);
           if (provider === "anarlog" && model === "cloud") {
@@ -707,9 +717,10 @@ export function useCaptureLifecycle(sessionId: string) {
           }
         }));
       const stopAudioRecovery = async () => {
-        await recoveryListening;
+        recoveryDisposed = true;
         refreshCredentialsActive = false;
         clearTimeout(credentialTimer);
+        await recoveryListening;
         recoveryUnlisten.forEach((unlisten) => unlisten());
         recoveryUnlisten = [];
         const recovery = await audioRecovery.stop().catch((error) => {
@@ -1491,10 +1502,13 @@ export function useCaptureLifecycle(sessionId: string) {
           });
         },
         cleanupFailedStart: async () => {
+          recoveryDisposed = true;
           refreshCredentialsActive = false;
           clearTimeout(credentialTimer);
+          await recoveryListening;
           audioRecovery.cancel();
           recoveryUnlisten.forEach((unlisten) => unlisten());
+          recoveryUnlisten = [];
           await transcriptPersistence.flush();
           transcriptPersistence.dispose();
           if (pendingMarker)
@@ -1503,6 +1517,14 @@ export function useCaptureLifecycle(sessionId: string) {
           if (transcriptCreated) {
             await softDeleteTranscript(transcriptId);
           }
+        },
+        dispose: () => {
+          recoveryDisposed = true;
+          refreshCredentialsActive = false;
+          clearTimeout(credentialTimer);
+          recoveryUnlisten.forEach((unlisten) => unlisten());
+          recoveryUnlisten = [];
+          transcriptPersistence.dispose();
         },
         releaseCloudsyncLease,
       };

@@ -1,10 +1,17 @@
 import { t } from "@lingui/core/macro";
-import { useMutation } from "@tanstack/react-query";
+import { QueryClientContext, useMutation } from "@tanstack/react-query";
 import { emit, emitTo, listen } from "@tauri-apps/api/event";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import {
   type AuthChangeEvent,
@@ -118,14 +125,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const sessionRef = useRef<Session | null>(null);
   const admittedUserIdRef = useRef<string | null>(null);
 
+  const queryClient = useContext(QueryClientContext);
+
   const commitSession = useCallback(
     (nextSession: Session | null, admitted = false) => {
+      const previousUserId = sessionRef.current?.user.id ?? null;
+      const nextUserId = nextSession?.user.id ?? null;
       if (
         !nextSession ||
         (sessionRef.current &&
           nextSession.refresh_token !== sessionRef.current.refresh_token)
       ) {
         toast.dismiss(SESSION_EXPIRED_TOAST_ID);
+      }
+      if (previousUserId && previousUserId !== nextUserId) {
+        queryClient?.clear();
       }
       sessionRef.current = nextSession;
       admittedUserIdRef.current =
@@ -135,7 +149,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           : null;
       setSession(nextSession);
     },
-    [],
+    [queryClient],
   );
 
   const enqueueAuthAnalytics = useCallback((task: () => Promise<void>) => {

@@ -39,11 +39,15 @@ pub fn should_skip_path(relative_path: &str, path: &Path) -> bool {
 }
 
 pub fn to_relative_path(path: &Path, base: &Path) -> String {
-    path.strip_prefix(base)
-        .unwrap_or(path)
-        .to_str()
-        .unwrap_or_default()
-        .to_string()
+    if let Ok(rel) = path.strip_prefix(base) {
+        return rel.to_str().unwrap_or_default().replace('\\', "/");
+    }
+    if let (Ok(canon_path), Ok(canon_base)) = (path.canonicalize(), base.canonicalize())
+        && let Ok(rel) = canon_path.strip_prefix(&canon_base)
+    {
+        return rel.to_str().unwrap_or_default().replace('\\', "/");
+    }
+    path.to_str().unwrap_or_default().replace('\\', "/")
 }
 
 #[cfg(test)]

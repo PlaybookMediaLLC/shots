@@ -155,6 +155,7 @@ export function FolderDefaultAccessRunner() {
         return [];
       }
       return [
+        // eslint-disable-next-line @tanstack/query/exhaustive-deps -- cloudClient and session supply transport credentials; owner, session, rule, and update timestamp identify the work.
         {
           queryKey: [
             "folder-default-access-share",

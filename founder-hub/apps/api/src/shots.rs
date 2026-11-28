@@ -28,7 +28,14 @@ struct Gateway {
 // limit would put every visitor in one bucket. A caller waits briefly for a
 // slot, so short bursts do not fail. Give the web server its own credential
 // when one public client must not be able to fill these slots.
-const ANONYMOUS_RPC_CONCURRENCY: usize = 8;
+fn anonymous_rpc_concurrency() -> usize {
+    let max_connections = std::env::var("DATABASE_MAX_CONNECTIONS")
+        .ok()
+        .and_then(|v| v.parse::<usize>().ok())
+        .filter(|&n| n > 0)
+        .unwrap_or(8);
+    (max_connections / 4).max(1)
+}
 const ANONYMOUS_RPC_WAIT: Duration = Duration::from_secs(1);
 
 async fn anonymous_permit(
@@ -98,7 +105,9 @@ pub fn router(shots: ShotsAuth, database: anlg_cloud_db::Database) -> Router {
         .with_state(Gateway {
             shots,
             database,
-            anonymous: std::sync::Arc::new(tokio::sync::Semaphore::new(ANONYMOUS_RPC_CONCURRENCY)),
+            anonymous: std::sync::Arc::new(tokio::sync::Semaphore::new(
+                anonymous_rpc_concurrency(),
+            )),
             client: reqwest::Client::builder()
                 .redirect(reqwest::redirect::Policy::none())
                 .retry(reqwest::retry::never())

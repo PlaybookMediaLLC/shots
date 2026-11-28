@@ -12,7 +12,8 @@ pub struct Sidecar2<'a, R: tauri::Runtime, M: Manager<R>> {
 impl<'a, R: tauri::Runtime, M: Manager<R>> Sidecar2<'a, R, M> {
     pub fn sidecar(&self, name: impl AsRef<str>) -> Result<Command, Error> {
         let name = name.as_ref();
-        let home_dir = dirs::home_dir().unwrap();
+        let home_dir = dirs::home_dir()
+            .ok_or_else(|| Error::SidecarCreationFailed("home directory is unavailable".into()))?;
 
         #[cfg(debug_assertions)]
         {

@@ -30,10 +30,19 @@ import { createShotsAuthorization } from "@anlg/cloud-client/shots";
 import {
   consumeAuthCallback,
   pendingAuthStorageKey,
+  wasAuthCallbackConsumed,
 } from "@/auth/auth-callback";
-import { deriveBillingInfo, type BillingInfo } from "@/auth/billing";
+import {
+  decodeJwtPayload,
+  deriveBillingInfo,
+  type BillingInfo,
+} from "@/auth/billing";
 import { refreshBillingEntitlement as retryBillingEntitlement } from "@/auth/billing-handoff";
-import { authStorageKey, cloudClient } from "@/auth/client";
+import {
+  authStorageKey,
+  cloudClient,
+  secureAuthStorage,
+} from "@/auth/client";
 import {
   buildSignInUrl,
   lastSignInMethodStorageKey,
@@ -128,13 +137,13 @@ async function handleAuthCallbackUrl(url: string): Promise<boolean> {
   const tokens = await consumeAuthCallback({
     url,
     scheme: env.appScheme,
-    storage: AsyncStorage,
+    storage: secureAuthStorage,
     shots: env.shotsUrl ? { gatewayUrl: env.cloudUrl } : undefined,
     installSession: ({ accessToken, refreshToken }) =>
       acceptAuthTokens(accessToken, refreshToken),
   });
   if (!tokens) {
-    return Promise.resolve(false);
+    return wasAuthCallbackConsumed(url, env.appScheme);
   }
   return true;
 }
@@ -143,7 +152,7 @@ async function handleAuthCallbackUrl(url: string): Promise<boolean> {
 // of their local data — fall back to the persisted session.
 async function readPersistedSession(): Promise<Session | null> {
   try {
-    const raw = await AsyncStorage.getItem(authStorageKey);
+    const raw = await secureAuthStorage.getItem(authStorageKey);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Session;
     return parsed?.access_token && parsed?.refresh_token ? parsed : null;
@@ -365,7 +374,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               },
             })
           : { state: randomUUID() };
-        await AsyncStorage.setItem(
+        await secureAuthStorage.setItem(
           pendingAuthStorageKey,
           JSON.stringify({ ...pending, createdAt: Date.now() }),
         );
@@ -473,7 +482,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // auth-js can early-return without clearing storage; force local cleanup
       // so the session cannot silently resurrect on next launch.
       cloudClient.auth.stopAutoRefresh();
-      await AsyncStorage.removeItem(authStorageKey).catch((storageError) => {
+      await secureAuthStorage.removeItem(authStorageKey).catch((storageError) => {
         captureOperationalError(storageError, {
           operation: "auth_storage_clear",
           level: "warning",
@@ -495,8 +504,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return result.data;
     },
     retry: false,
+    refetchOnReconnect: true,
   });
-  const billing = useBillingInfo(claims.data ?? null);
+  const fallbackClaims = useMemo(
+    () => (accessToken ? decodeJwtPayload(accessToken) : null),
+    [accessToken],
+  );
+  const billing = useBillingInfo(claims.data ?? fallbackClaims);
 
   const status: AuthState["status"] = bypass
     ? "signed_in"
@@ -506,7 +520,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         ? "signed_in"
         : "signed_out";
   const billingReady =
-    bypass || (!session && status !== "loading") || claims.isSuccess;
+    bypass ||
+    (!session && status !== "loading") ||
+    claims.isSuccess ||
+    claims.isError ||
+    !cloudClient;
 
   const value = useMemo<AuthState>(
     () => ({

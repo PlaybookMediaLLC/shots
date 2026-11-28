@@ -105,7 +105,7 @@ select results_eq(
     ) -> 'claims' -> 'aud'
   )::jsonb
   $$,
-  array['["https://api.anarlog.so/mcp"]'::jsonb],
+  array['["https://founder-hub-api.shots.playbookmedia.io/mcp"]'::jsonb],
   'custom_access_token_hook binds OAuth access tokens only to the hosted MCP resource'
 );
 

@@ -13,6 +13,9 @@ on:
       - crates/owhisper-client/**
       - crates/soniox/**
       - crates/transcribe-proxy/**
+
+permissions:
+  contents: read
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true

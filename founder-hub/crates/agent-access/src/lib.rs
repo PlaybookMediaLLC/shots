@@ -377,10 +377,15 @@ pub async fn list_folders(pool: &SqlitePool, input: ListFoldersInput) -> Result<
         })?;
     let mut paths = std::collections::BTreeSet::new();
     for path in stored.iter().filter_map(|path| normalize_folder_path(path)) {
+        if path.is_empty() {
+            continue;
+        }
         let mut end = 0;
         for segment in path.split('/') {
             end += segment.len();
-            paths.insert(path[..end].to_string());
+            if end > 0 {
+                paths.insert(path[..end].to_string());
+            }
             end += 1;
         }
     }

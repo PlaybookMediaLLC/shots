@@ -44,11 +44,12 @@ export function AppIconSelector() {
   const theme: ThemePreference =
     storedTheme === "light" || storedTheme === "dark" ? storedTheme : "system";
   const setAppIcon = useSetSettingValue("app_icon");
-  const { data: appIdentifier = "com.hyprnote.stable" } = useQuery({
-    queryKey: ["tauri", "app-identifier"],
-    queryFn: getIdentifier,
-    staleTime: Infinity,
-  });
+  const { data: appIdentifier = "com.playbookinteractivemediallc.app" } =
+    useQuery({
+      queryKey: ["tauri", "app-identifier"],
+      queryFn: getIdentifier,
+      staleTime: Infinity,
+    });
   const labels = {
     default: t`Default`,
     stable: t`Production`,
