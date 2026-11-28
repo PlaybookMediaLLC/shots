@@ -1643,9 +1643,21 @@ msgstr ""
 msgid "Could not load sync logs."
 msgstr ""
 
+#: src/settings/general/storage/data-location.tsx
+msgid "Could not load the data folder"
+msgstr ""
+
+#: src/settings/general/storage/data-location.tsx
+msgid "Could not load the notes database folder"
+msgstr ""
+
 #: src/settings/general/primary-recording-device.tsx
 #: src/settings/sync/index.tsx
 msgid "Could not load your devices."
+msgstr ""
+
+#: src/settings/general/storage/data-location.tsx
+msgid "Could not open the folder"
 msgstr ""
 
 #: src/session-sharing/management-panel.tsx
@@ -1885,6 +1897,10 @@ msgstr ""
 
 #: src/sidebar/settings-nav-groups.ts
 msgid "Data"
+msgstr ""
+
+#: src/settings/general/storage/data-location.tsx
+msgid "Data location"
 msgstr ""
 
 #: src/settings/automations/markdown-export-options.tsx
@@ -3843,6 +3859,10 @@ msgstr ""
 msgid "Notes"
 msgstr ""
 
+#: src/settings/general/storage/data-location.tsx
+msgid "Notes database"
+msgstr ""
+
 #: src/settings/appearance/sidebar-item-fields.tsx
 #: src/sidebar/settings-nav-groups.ts
 msgid "Notes list"
@@ -3948,6 +3968,10 @@ msgstr ""
 
 #: src/session/components/outer-header/overflow/index.tsx
 msgid "Open floating panel"
+msgstr ""
+
+#: src/settings/general/storage/data-location.tsx
+msgid "Open folder"
 msgstr ""
 
 #: src/session/components/outer-header/overflow/index.tsx

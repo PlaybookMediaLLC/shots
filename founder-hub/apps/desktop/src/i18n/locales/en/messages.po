@@ -1643,10 +1643,22 @@ msgstr "Could not load Slack channels. Reconnect Slack and try again."
 msgid "Could not load sync logs."
 msgstr "Could not load sync logs."
 
+#: src/settings/general/storage/data-location.tsx
+msgid "Could not load the data folder"
+msgstr "Could not load the data folder"
+
+#: src/settings/general/storage/data-location.tsx
+msgid "Could not load the notes database folder"
+msgstr "Could not load the notes database folder"
+
 #: src/settings/general/primary-recording-device.tsx
 #: src/settings/sync/index.tsx
 msgid "Could not load your devices."
 msgstr "Could not load your devices."
+
+#: src/settings/general/storage/data-location.tsx
+msgid "Could not open the folder"
+msgstr "Could not open the folder"
 
 #: src/session-sharing/management-panel.tsx
 msgid "Could not open the web copy."
@@ -1886,6 +1898,10 @@ msgstr "Dark"
 #: src/sidebar/settings-nav-groups.ts
 msgid "Data"
 msgstr "Data"
+
+#: src/settings/general/storage/data-location.tsx
+msgid "Data location"
+msgstr "Data location"
 
 #: src/settings/automations/markdown-export-options.tsx
 #: src/sidebar/note-filter-menu.tsx
@@ -3843,6 +3859,10 @@ msgstr "notes"
 msgid "Notes"
 msgstr "Notes"
 
+#: src/settings/general/storage/data-location.tsx
+msgid "Notes database"
+msgstr "Notes database"
+
 #: src/settings/appearance/sidebar-item-fields.tsx
 #: src/sidebar/settings-nav-groups.ts
 msgid "Notes list"
@@ -3949,6 +3969,10 @@ msgstr "Open exported file in Google Drive"
 #: src/session/components/outer-header/overflow/index.tsx
 msgid "Open floating panel"
 msgstr "Open floating panel"
+
+#: src/settings/general/storage/data-location.tsx
+msgid "Open folder"
+msgstr "Open folder"
 
 #: src/session/components/outer-header/overflow/index.tsx
 #: src/sidebar/timeline/item.tsx
