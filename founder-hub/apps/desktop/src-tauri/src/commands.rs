@@ -4,7 +4,8 @@ use crate::{
     embedded_cli::EmbeddedCliStatus,
 };
 
-const STAGING_BUNDLE_ID: &str = "com.hyprnote.staging";
+const STAGING_BUNDLE_ID: &str = "com.playbookinteractivemediallc.app.staging";
+const LEGACY_STAGING_BUNDLE_ID: &str = "com.hyprnote.staging";
 
 #[tauri::command]
 #[specta::specta]
@@ -53,7 +54,7 @@ pub async fn get_env<R: tauri::Runtime>(_app: tauri::AppHandle<R>, key: String) 
 
 fn should_show_devtool(identifier: &str) -> bool {
     cfg!(any(debug_assertions, feature = "dev", feature = "devtools"))
-        || identifier == STAGING_BUNDLE_ID
+        || matches!(identifier, STAGING_BUNDLE_ID | LEGACY_STAGING_BUNDLE_ID)
 }
 
 #[tauri::command]

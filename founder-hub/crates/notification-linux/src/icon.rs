@@ -56,8 +56,10 @@ fn expand_home(path: &str) -> String {
 }
 
 fn default_app_icon() -> Option<Pixbuf> {
-    icon_theme_pixbuf("com.hyprnote.dev")
+    icon_theme_pixbuf("com.playbookinteractivemediallc.app")
+        .or_else(|| icon_theme_pixbuf("com.playbookinteractivemediallc.app.dev"))
         .or_else(|| icon_theme_pixbuf("shots-founder-hub"))
+        .or_else(|| icon_theme_pixbuf("com.hyprnote.dev"))
         .or_else(|| icon_theme_pixbuf("hyprnote"))
         .or_else(|| icon_theme_pixbuf("application-x-executable"))
 }

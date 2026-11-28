@@ -75,6 +75,11 @@ describe("getScheme", () => {
   });
 
   it.each([
+    ["com.playbookinteractivemediallc.app", "anarlog"],
+    ["com.playbookinteractivemediallc.app.staging", "anarlog-staging"],
+    ["com.playbookinteractivemediallc.app.nightly", "anarlog-nightly"],
+    ["com.playbookinteractivemediallc.app.dev", "anarlog-dev"],
+    ["com.playbookinteractivemediallc.app.dev.test", "anarlog-dev"],
     ["com.hyprnote.stable", "anarlog"],
     ["com.hyprnote.Hyprnote", "anarlog"],
     ["com.hyprnote.staging", "anarlog-staging"],
@@ -104,7 +109,9 @@ describe("development integration return", () => {
   it.each(["/app/integration", "/app/google-drive-picker"] as const)(
     "starts a callback listener for %s",
     async (path) => {
-      mocks.getIdentifier.mockResolvedValue("com.hyprnote.dev");
+      mocks.getIdentifier.mockResolvedValue(
+        "com.playbookinteractivemediallc.app.dev",
+      );
       const url = new URL(await buildWebAppUrl(path));
       expect(url.searchParams.get("callback_port")).toBe("14888");
       expect(mocks.startCallbackServer).toHaveBeenCalledWith(
@@ -114,18 +121,24 @@ describe("development integration return", () => {
     },
   );
   it("keeps installed app and auth flows unchanged", async () => {
-    mocks.getIdentifier.mockResolvedValue("com.hyprnote.stable");
+    mocks.getIdentifier.mockResolvedValue(
+      "com.playbookinteractivemediallc.app",
+    );
     expect(
       new URL(await buildWebAppUrl("/app/integration")).searchParams.has(
         "callback_port",
       ),
     ).toBe(false);
-    mocks.getIdentifier.mockResolvedValue("com.hyprnote.dev");
+    mocks.getIdentifier.mockResolvedValue(
+      "com.playbookinteractivemediallc.app.dev",
+    );
     await buildWebAppUrl("/auth");
     expect(mocks.startCallbackServer).not.toHaveBeenCalled();
   });
   it("reports a listener failure before opening a broken browser flow", async () => {
-    mocks.getIdentifier.mockResolvedValue("com.hyprnote.dev");
+    mocks.getIdentifier.mockResolvedValue(
+      "com.playbookinteractivemediallc.app.dev",
+    );
     mocks.startCallbackServer.mockResolvedValue({
       status: "error",
       error: "bind failed",

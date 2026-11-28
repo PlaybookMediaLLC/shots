@@ -4,8 +4,10 @@ use anlg_db_core::Db;
 
 const DB_FILENAME: &str = "app.db";
 const DB_RESET_MARKER: &str = "app.db.reset-requested";
-pub(crate) const STABLE_BUNDLE_ID: &str = "com.hyprnote.stable";
-pub(crate) const NIGHTLY_BUNDLE_ID: &str = "com.hyprnote.nightly";
+pub(crate) const STABLE_BUNDLE_ID: &str = "com.playbookinteractivemediallc.app";
+pub(crate) const NIGHTLY_BUNDLE_ID: &str = "com.playbookinteractivemediallc.app.nightly";
+const LEGACY_STABLE_BUNDLE_ID: &str = "com.hyprnote.stable";
+const LEGACY_NIGHTLY_BUNDLE_ID: &str = "com.hyprnote.nightly";
 const DEFAULT_CLOUDSYNC_INTERVAL_MS: u64 = 30_000;
 const DB_OPEN_LOCK_RETRIES: u32 = 12;
 const DB_OPEN_LOCK_RETRY_DELAY: std::time::Duration = std::time::Duration::from_secs(5);
@@ -178,12 +180,14 @@ pub(crate) fn shared_database_peer(identifier: &str) -> Option<&'static str> {
     match identifier {
         NIGHTLY_BUNDLE_ID => Some(STABLE_BUNDLE_ID),
         STABLE_BUNDLE_ID => Some(NIGHTLY_BUNDLE_ID),
+        LEGACY_NIGHTLY_BUNDLE_ID => Some(LEGACY_STABLE_BUNDLE_ID),
+        LEGACY_STABLE_BUNDLE_ID => Some(LEGACY_NIGHTLY_BUNDLE_ID),
         _ => None,
     }
 }
 
 fn database_identifier(identifier: &str) -> &str {
-    if identifier == NIGHTLY_BUNDLE_ID {
+    if matches!(identifier, NIGHTLY_BUNDLE_ID | LEGACY_NIGHTLY_BUNDLE_ID) {
         STABLE_BUNDLE_ID
     } else {
         identifier
@@ -197,10 +201,17 @@ pub(crate) fn desktop_db_dir(identifier: &str) -> Option<std::path::PathBuf> {
     let identifier_dir = data_dir.join(identifier);
 
     if identifier_dir.join(DB_FILENAME).is_file() && !default_dir.join(DB_FILENAME).is_file() {
-        Some(identifier_dir)
-    } else {
-        Some(default_dir)
+        return Some(identifier_dir);
     }
+
+    if identifier == STABLE_BUNDLE_ID && !default_dir.join(DB_FILENAME).is_file() {
+        let legacy_identifier_dir = data_dir.join(LEGACY_STABLE_BUNDLE_ID);
+        if legacy_identifier_dir.join(DB_FILENAME).is_file() {
+            return Some(legacy_identifier_dir);
+        }
+    }
+
+    Some(default_dir)
 }
 
 #[cfg(test)]
@@ -260,9 +271,9 @@ mod tests {
 
     #[test]
     fn only_nightly_and_stable_share_a_database_directory() {
-        let db_dir = desktop_db_dir("com.hyprnote.dev").unwrap();
+        let db_dir = desktop_db_dir("com.playbookinteractivemediallc.app.dev").unwrap();
 
-        assert!(db_dir.ends_with("com.hyprnote.dev"));
+        assert!(db_dir.ends_with("com.playbookinteractivemediallc.app.dev"));
 
         assert_eq!(
             desktop_db_dir(NIGHTLY_BUNDLE_ID),
@@ -282,8 +293,14 @@ mod tests {
             shared_database_peer(STABLE_BUNDLE_ID),
             Some(NIGHTLY_BUNDLE_ID)
         );
-        assert_eq!(shared_database_peer("com.hyprnote.staging"), None);
-        assert_eq!(shared_database_peer("com.hyprnote.dev"), None);
+        assert_eq!(
+            shared_database_peer("com.playbookinteractivemediallc.app.staging"),
+            None
+        );
+        assert_eq!(
+            shared_database_peer("com.playbookinteractivemediallc.app.dev"),
+            None
+        );
     }
 
     #[test]

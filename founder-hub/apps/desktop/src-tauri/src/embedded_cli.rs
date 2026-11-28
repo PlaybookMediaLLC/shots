@@ -6,14 +6,18 @@ use std::path::PathBuf;
 
 use serde::Serialize;
 
-const DEV_BUNDLE_ID: &str = "com.hyprnote.dev";
+const DEV_BUNDLE_ID: &str = "com.playbookinteractivemediallc.app.dev";
 const FLATPAK_BUNDLE_ID: &str = "io.playbookmedia.ShotsFounderHub";
 const LEGACY_STABLE_BUNDLE_ID: &str = "com.hyprnote.Hyprnote";
+const LEGACY_HYPRNOTE_STABLE_BUNDLE_ID: &str = "com.hyprnote.stable";
+const LEGACY_HYPRNOTE_STAGING_BUNDLE_ID: &str = "com.hyprnote.staging";
+const LEGACY_HYPRNOTE_NIGHTLY_BUNDLE_ID: &str = "com.hyprnote.nightly";
+const LEGACY_HYPRNOTE_DEV_BUNDLE_ID: &str = "com.hyprnote.dev";
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 const MANAGED_CLI_DIR: &str = ".sfh-cli";
-const STABLE_BUNDLE_ID: &str = "com.hyprnote.stable";
-const STAGING_BUNDLE_ID: &str = "com.hyprnote.staging";
-const NIGHTLY_BUNDLE_ID: &str = "com.hyprnote.nightly";
+const STABLE_BUNDLE_ID: &str = "com.playbookinteractivemediallc.app";
+const STAGING_BUNDLE_ID: &str = "com.playbookinteractivemediallc.app.staging";
+const NIGHTLY_BUNDLE_ID: &str = "com.playbookinteractivemediallc.app.nightly";
 
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, specta::Type)]
@@ -227,14 +231,19 @@ fn unavailable_status(command_name: &str, details: &str) -> EmbeddedCliStatus {
 }
 
 fn command_name_from_identifier(identifier: &str) -> &'static str {
-    if identifier.starts_with("com.hyprnote.dev.") {
+    if identifier.starts_with("com.playbookinteractivemediallc.app.dev.")
+        || identifier.starts_with("com.hyprnote.dev.")
+    {
         return "sfh-dev";
     }
     match identifier {
-        STABLE_BUNDLE_ID | LEGACY_STABLE_BUNDLE_ID | FLATPAK_BUNDLE_ID => "sfh",
-        STAGING_BUNDLE_ID => "sfh-staging",
-        NIGHTLY_BUNDLE_ID => "sfh-nightly",
-        DEV_BUNDLE_ID => "sfh-dev",
+        STABLE_BUNDLE_ID
+        | LEGACY_STABLE_BUNDLE_ID
+        | LEGACY_HYPRNOTE_STABLE_BUNDLE_ID
+        | FLATPAK_BUNDLE_ID => "sfh",
+        STAGING_BUNDLE_ID | LEGACY_HYPRNOTE_STAGING_BUNDLE_ID => "sfh-staging",
+        NIGHTLY_BUNDLE_ID | LEGACY_HYPRNOTE_NIGHTLY_BUNDLE_ID => "sfh-nightly",
+        DEV_BUNDLE_ID | LEGACY_HYPRNOTE_DEV_BUNDLE_ID => "sfh-dev",
         _ => "sfh",
     }
 }

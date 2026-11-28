@@ -12,6 +12,8 @@ fn closed(base: &Path) -> Result<Vec<std::fs::File>> {
     let mut locks = Vec::new();
     for name in [
         "launch.lock",
+        "com.playbookinteractivemediallc.app.running.lock",
+        "com.playbookinteractivemediallc.app.nightly.running.lock",
         "com.anarlog.stable.running.lock",
         "com.anarlog.nightly.running.lock",
         "com.hyprnote.stable.running.lock",

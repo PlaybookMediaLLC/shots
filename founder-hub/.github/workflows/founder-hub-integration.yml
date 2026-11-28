@@ -162,7 +162,7 @@ jobs:
         run: pnpm -F @anlg/ui build
       - name: Build the paired desktop automation binary
         if: steps.webdriver.outputs.available == 'true'
-        run: pnpm -F @anlg/desktop tauri build --debug --no-bundle --target aarch64-apple-darwin --config '{"identifier":"com.hyprnote.dev.ci"}' --features dev,devtools,automation
+        run: pnpm -F @anlg/desktop tauri build --debug --no-bundle --target aarch64-apple-darwin --config '{"identifier":"com.playbookinteractivemediallc.app.dev.ci"}' --features dev,devtools,automation
         env:
           CI: "false"
           POSTHOG_API_KEY: phc_e2e

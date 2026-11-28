@@ -1,8 +1,10 @@
 use std::path::{Path, PathBuf};
 
 pub const VAULT_CONFIG_FILENAME: &str = "global.json";
-const STAGING_BUNDLE_ID: &str = "com.hyprnote.staging";
-const NIGHTLY_BUNDLE_ID: &str = "com.hyprnote.nightly";
+const STAGING_BUNDLE_ID: &str = "com.playbookinteractivemediallc.app.staging";
+const NIGHTLY_BUNDLE_ID: &str = "com.playbookinteractivemediallc.app.nightly";
+const LEGACY_STAGING_BUNDLE_ID: &str = "com.hyprnote.staging";
+const LEGACY_NIGHTLY_BUNDLE_ID: &str = "com.hyprnote.nightly";
 const RELEASE_APP_FOLDER: &str = "anarlog";
 const LEGACY_RELEASE_APP_FOLDER: &str = "hyprnote";
 
@@ -19,7 +21,15 @@ pub fn compute_default_base(bundle_id: &str) -> Option<PathBuf> {
 // This base holds settings, the store, and the vault config. Nightly keeps its
 // own; the desktop app maps only the database itself onto stable's folder.
 fn resolve_app_folder<'a>(data_dir: &Path, bundle_id: &'a str, is_debug: bool) -> &'a str {
-    if is_debug || matches!(bundle_id, STAGING_BUNDLE_ID | NIGHTLY_BUNDLE_ID) {
+    if is_debug
+        || matches!(
+            bundle_id,
+            STAGING_BUNDLE_ID
+                | NIGHTLY_BUNDLE_ID
+                | LEGACY_STAGING_BUNDLE_ID
+                | LEGACY_NIGHTLY_BUNDLE_ID
+        )
+    {
         bundle_id
     } else if has_app_data(&data_dir.join(LEGACY_RELEASE_APP_FOLDER))
         && !has_app_data(&data_dir.join(RELEASE_APP_FOLDER))
@@ -46,7 +56,7 @@ mod tests {
         let temp = tempdir().unwrap();
 
         assert_eq!(
-            resolve_app_folder(temp.path(), "com.hyprnote.stable", false),
+            resolve_app_folder(temp.path(), "com.playbookinteractivemediallc.app", false),
             RELEASE_APP_FOLDER
         );
     }
@@ -59,7 +69,7 @@ mod tests {
         std::fs::write(legacy_base.join("store.json"), "{}").unwrap();
 
         assert_eq!(
-            resolve_app_folder(temp.path(), "com.hyprnote.stable", false),
+            resolve_app_folder(temp.path(), "com.playbookinteractivemediallc.app", false),
             LEGACY_RELEASE_APP_FOLDER
         );
     }
@@ -75,7 +85,7 @@ mod tests {
         std::fs::write(new_base.join("app.db"), "").unwrap();
 
         assert_eq!(
-            resolve_app_folder(temp.path(), "com.hyprnote.stable", false),
+            resolve_app_folder(temp.path(), "com.playbookinteractivemediallc.app", false),
             RELEASE_APP_FOLDER
         );
     }
@@ -86,7 +96,7 @@ mod tests {
         std::fs::create_dir_all(temp.path().join(LEGACY_RELEASE_APP_FOLDER)).unwrap();
 
         assert_eq!(
-            resolve_app_folder(temp.path(), "com.hyprnote.stable", false),
+            resolve_app_folder(temp.path(), "com.playbookinteractivemediallc.app", false),
             RELEASE_APP_FOLDER
         );
     }
@@ -102,13 +112,21 @@ mod tests {
             resolve_app_folder(temp.path(), NIGHTLY_BUNDLE_ID, false),
             NIGHTLY_BUNDLE_ID
         );
+        assert_eq!(
+            resolve_app_folder(temp.path(), LEGACY_NIGHTLY_BUNDLE_ID, false),
+            LEGACY_NIGHTLY_BUNDLE_ID
+        );
     }
 
     #[test]
     fn resolve_app_folder_returns_bundle_id_in_debug_builds() {
         assert_eq!(
-            resolve_app_folder(Path::new("/tmp"), "com.hyprnote.stable", true),
-            "com.hyprnote.stable"
+            resolve_app_folder(
+                Path::new("/tmp"),
+                "com.playbookinteractivemediallc.app",
+                true
+            ),
+            "com.playbookinteractivemediallc.app"
         );
     }
 }

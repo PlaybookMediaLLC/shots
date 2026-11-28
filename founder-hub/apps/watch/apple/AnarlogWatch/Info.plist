@@ -34,7 +34,7 @@
 	<key>WKApplication</key>
 	<true/>
 	<key>WKCompanionAppBundleIdentifier</key>
-	<string>io.playbookmedia.shotsfounderhub</string>
+	<string>com.playbookinteractivemediallc.app</string>
 	<key>WKRunsIndependentlyOfCompanionApp</key>
 	<true/>
 </dict>

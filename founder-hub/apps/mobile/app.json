@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "Shots Founder Hub",
-    "slug": "anarlog-mobile",
+    "slug": "shots-founder-hub",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "ios": {
@@ -48,12 +48,6 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    },
-    "extra": {
-      "eas": {
-        "projectId": "fcaa4e46-0da5-4dfc-a9e2-6447de0030d2"
-      }
-    },
-    "owner": "john_fastrepl"
+    }
   }
 }

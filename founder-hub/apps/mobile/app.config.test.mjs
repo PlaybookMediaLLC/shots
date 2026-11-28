@@ -16,19 +16,19 @@ const expectedVariants = {
     name: "Shots Founder Hub Dev",
     icon: "./assets/images/icon-dev.png",
     scheme: "anarlog-dev",
-    bundleIdentifier: "io.playbookmedia.shotsfounderhub.dev",
+    bundleIdentifier: "com.playbookinteractivemediallc.app.dev",
   },
   staging: {
     name: "Shots Founder Hub Staging",
     icon: "./assets/images/icon-staging.png",
     scheme: "anarlog-staging",
-    bundleIdentifier: "io.playbookmedia.shotsfounderhub.staging",
+    bundleIdentifier: "com.playbookinteractivemediallc.app.staging",
   },
   stable: {
     name: "Shots Founder Hub",
     icon: "./assets/images/icon.png",
     scheme: "anarlog",
-    bundleIdentifier: "io.playbookmedia.shotsfounderhub",
+    bundleIdentifier: "com.playbookinteractivemediallc.app",
   },
 };
 
@@ -49,6 +49,9 @@ test("configures distinct app identities for every build profile", () => {
       assert.equal(config.version, releaseVersion);
       assert.equal(config.icon, expected.icon);
       assert.equal(config.scheme, expected.scheme);
+      assert.equal(config.owner, undefined);
+      assert.equal(config.extra.eas, undefined);
+      assert.equal(config.ios.appleTeamId, "T44K9669GA");
       assert.equal(config.ios.bundleIdentifier, expected.bundleIdentifier);
       assert.equal(config.ios.icon, expected.icon);
       assert.equal(
@@ -118,6 +121,9 @@ test("defines dev, staging, and stable EAS build profiles", () => {
     assert.equal(easConfig.build[appVariant].env.APP_VARIANT, appVariant);
   }
   assert.deepEqual(Object.keys(easConfig.submit), ["stable"]);
+  assert.equal(easConfig.submit.stable.ios.appleTeamId, "T44K9669GA");
+  assert.equal(easConfig.submit.stable.ios.appleId, undefined);
+  assert.equal(easConfig.submit.stable.ios.ascAppId, undefined);
   assert.equal(easConfig.cli.appVersionSource, "remote");
   assert.equal(easConfig.build.stable.autoIncrement, true);
   assert.equal(easConfig.build.staging.autoIncrement, true);
