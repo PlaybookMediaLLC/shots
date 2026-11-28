@@ -306,6 +306,7 @@ impl<'a> State<'a> {
             Node::Blockquote(block_quote) => block_quote.handle(self, info, parent, node),
             Node::Code(code) => code.handle(self, info, parent, node),
             Node::Definition(definition) => definition.handle(self, info, parent, node),
+            Node::Delete(delete) => delete.handle(self, info, parent, node),
             Node::Emphasis(emphasis) => emphasis.handle(self, info, parent, node),
             Node::Heading(heading) => heading.handle(self, info, parent, node),
             Node::Html(html) => html.handle(self, info, parent, node),

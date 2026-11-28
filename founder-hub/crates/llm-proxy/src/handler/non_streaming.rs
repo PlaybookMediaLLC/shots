@@ -33,9 +33,40 @@ pub(super) async fn handle_non_stream_response(
         scope.set_tag("http.response.status_code", http_status.to_string());
     });
 
-    let body_bytes = match response.bytes().await {
-        Ok(b) => b,
-        Err(e) => return ProxyError::BodyRead(e).into_response(),
+    const MAX_NON_STREAM_RESPONSE_BYTES: usize = 32 * 1024 * 1024;
+    if response
+        .content_length()
+        .is_some_and(|len| len as usize > MAX_NON_STREAM_RESPONSE_BYTES)
+    {
+        return (
+            axum::http::StatusCode::BAD_GATEWAY,
+            "Upstream response too large",
+        )
+            .into_response();
+    }
+    let body_bytes = match tokio::time::timeout(state.config.timeout, async {
+        let mut response = response;
+        let mut buf = Vec::new();
+        while let Some(chunk) = response.chunk().await? {
+            if buf.len().saturating_add(chunk.len()) > MAX_NON_STREAM_RESPONSE_BYTES {
+                return Ok::<_, reqwest::Error>(None);
+            }
+            buf.extend_from_slice(&chunk);
+        }
+        Ok(Some(axum::body::Bytes::from(buf)))
+    })
+    .await
+    {
+        Ok(Ok(Some(b))) => b,
+        Ok(Ok(None)) => {
+            return (
+                axum::http::StatusCode::BAD_GATEWAY,
+                "Upstream response too large",
+            )
+                .into_response();
+        }
+        Ok(Err(e)) => return ProxyError::BodyRead(e).into_response(),
+        Err(_) => return ProxyError::Timeout.into_response(),
     };
 
     let user_error = status.is_client_error()

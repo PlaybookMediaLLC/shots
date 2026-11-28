@@ -27,6 +27,7 @@ import { getStoredSettingValues, setSettingValue } from "~/settings/queries";
 export function useShotsTemplatesSync(auth: ReturnType<typeof useAuth>) {
   const accountId = auth.session?.user.id;
   const resolution = useRef<TemplateResolution | undefined>(undefined);
+  // eslint-disable-next-line @tanstack/query/exhaustive-deps -- accountId identifies the sync; auth supplies credentials and resolution is a one-shot ref.
   const query = useQuery({
     queryKey: ["shots-templates-sync", accountId],
     enabled: Boolean(env.VITE_SHOTS_URL && accountId),

@@ -320,24 +320,28 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let stable = dir
             .path()
-            .join(channel_lock_filename("com.hyprnote.stable"));
-        let nightly = dir
-            .path()
-            .join(channel_lock_filename("com.hyprnote.nightly"));
+            .join(channel_lock_filename("com.playbookinteractivemediallc.app"));
+        let nightly = dir.path().join(channel_lock_filename(
+            "com.playbookinteractivemediallc.app.nightly",
+        ));
 
-        let stable_lock = lock_channel_files(&stable, &nightly, "com.hyprnote.nightly");
+        let stable_lock = lock_channel_files(
+            &stable,
+            &nightly,
+            "com.playbookinteractivemediallc.app.nightly",
+        );
         assert!(matches!(stable_lock, ChannelLockState::Acquired(Some(_))));
 
         assert!(matches!(
-            lock_channel_files(&nightly, &stable, "com.hyprnote.stable"),
+            lock_channel_files(&nightly, &stable, "com.playbookinteractivemediallc.app"),
             ChannelLockState::PeerRunning {
-                peer: "com.hyprnote.stable"
+                peer: "com.playbookinteractivemediallc.app"
             }
         ));
 
         drop(stable_lock);
         assert!(matches!(
-            lock_channel_files(&nightly, &stable, "com.hyprnote.stable"),
+            lock_channel_files(&nightly, &stable, "com.playbookinteractivemediallc.app"),
             ChannelLockState::Acquired(Some(_))
         ));
     }
@@ -347,15 +351,23 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let stable = dir
             .path()
-            .join(channel_lock_filename("com.hyprnote.stable"));
-        let nightly = dir
-            .path()
-            .join(channel_lock_filename("com.hyprnote.nightly"));
+            .join(channel_lock_filename("com.playbookinteractivemediallc.app"));
+        let nightly = dir.path().join(channel_lock_filename(
+            "com.playbookinteractivemediallc.app.nightly",
+        ));
 
-        let _running = lock_channel_files(&stable, &nightly, "com.hyprnote.nightly");
+        let _running = lock_channel_files(
+            &stable,
+            &nightly,
+            "com.playbookinteractivemediallc.app.nightly",
+        );
 
         assert!(matches!(
-            lock_channel_files(&stable, &nightly, "com.hyprnote.nightly"),
+            lock_channel_files(
+                &stable,
+                &nightly,
+                "com.playbookinteractivemediallc.app.nightly"
+            ),
             ChannelLockState::Acquired(None)
         ));
     }

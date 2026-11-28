@@ -248,10 +248,24 @@ export function useSessionRecorder(
       if (!isCurrent()) return;
       writerRef.current = new SessionWavWriter(sessionId);
       await recordSessionCaptureStart(sessionId);
-      if (!isCurrent()) return;
+      if (!isCurrent()) {
+        try {
+          writerRef.current?.closeAndDiscardEmpty();
+        } catch {}
+        writerRef.current = null;
+        unregisterCapture();
+        return;
+      }
       await stream.start();
       if (!isCurrent()) {
-        phaseRef.current = "recording";
+        try {
+          stream.stop();
+        } catch {}
+        try {
+          writerRef.current?.closeAndDiscardEmpty();
+        } catch {}
+        writerRef.current = null;
+        unregisterCapture();
         return;
       }
       await startMeetingRecordingActivity(sessionId).catch((activityError) => {

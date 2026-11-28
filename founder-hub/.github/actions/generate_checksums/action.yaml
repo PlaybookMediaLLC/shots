@@ -16,6 +16,8 @@ runs:
   steps:
     - id: generate
       shell: bash
+      env:
+        CHECKSUM_INPUT_FILES: ${{ inputs.files }}
       run: |
         set -euo pipefail
 
@@ -38,6 +40,6 @@ runs:
           else
             CHECKSUM_FILES="${file}.sha256"
           fi
-        done <<< "${{ inputs.files }}"
+        done <<< "$CHECKSUM_INPUT_FILES"
 
         echo "checksum_files=$CHECKSUM_FILES" >> "$GITHUB_OUTPUT"

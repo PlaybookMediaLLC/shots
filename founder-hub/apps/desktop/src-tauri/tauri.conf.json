@@ -2,7 +2,7 @@
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Shots Founder Hub Dev",
   "mainBinaryName": "shots-founder-hub-dev",
-  "identifier": "com.hyprnote.dev",
+  "identifier": "com.playbookinteractivemediallc.app.dev",
   "build": {
     "features": ["direct-distribution"],
     "beforeDevCommand": "pnpm -F desktop dev",
@@ -12,14 +12,15 @@
     "frontendDist": "../dist"
   },
   "app": {
-    "withGlobalTauri": true,
+    "withGlobalTauri": false,
     "macOSPrivateApi": false,
     "security": {
+      "csp": "default-src 'self' ipc: http://ipc.localhost https://ipc.localhost; img-src 'self' asset: http://asset.localhost https://asset.localhost data: blob: https:; media-src 'self' asset: http://asset.localhost https://asset.localhost blob: https:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; worker-src 'self' blob:; frame-src 'self' https:; connect-src 'self' ipc: http://ipc.localhost https://ipc.localhost http://127.0.0.1:* http://localhost:* ws://127.0.0.1:* ws://localhost:* https: wss:; script-src 'self'",
       "assetProtocol": {
         "enable": true,
         "scope": [
-          "**/*",
-          "$APPDATA/**"
+          "$APPDATA/**",
+          "$APPCACHE/**"
         ]
       }
     }

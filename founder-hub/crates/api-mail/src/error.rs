@@ -28,11 +28,14 @@ impl IntoResponse for MailError {
         let (status, code, message) = match self {
             Self::Auth(message) => (StatusCode::UNAUTHORIZED, "unauthorized", message),
             Self::BadRequest(message) => (StatusCode::BAD_REQUEST, "bad_request", message),
-            Self::Internal(message) => (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "internal_server_error",
-                message,
-            ),
+            Self::Internal(message) => {
+                tracing::error!(error = %message, "mail_internal_error");
+                (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    "internal_server_error",
+                    "Internal server error".to_string(),
+                )
+            }
             Self::NangoConnection(err) => return err.into_response(),
         };
 

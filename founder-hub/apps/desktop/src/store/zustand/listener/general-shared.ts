@@ -281,13 +281,16 @@ export const markLiveStartFailed = (
   sessionId: string,
   error: string,
 ) => {
+  releaseLiveCaptureGeneration(live, sessionId);
+  if (live.sessionId !== null && live.sessionId !== sessionId) {
+    return;
+  }
   const audioError =
     live.sessionId === sessionId &&
     live.lastErrorSessionId === sessionId &&
     live.lastErrorIsAudioRelated
       ? live.lastError
       : null;
-  releaseLiveCaptureGeneration(live, sessionId);
   live.intervalId = undefined;
   live.loading = false;
   live.loadingPhase = "idle";

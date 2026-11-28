@@ -83,7 +83,11 @@ function InvitationClient({
     ? validInvitationId.data
     : null;
   const invitationQuery = useQuery({
-    queryKey: ["shared-note-invitation", parsedInvitationId],
+    queryKey: [
+      "shared-note-invitation",
+      parsedInvitationId,
+      continuation.token,
+    ],
     queryFn: async () => {
       if (!parsedInvitationId || !continuation.token) {
         throw new Error("shared note unavailable");

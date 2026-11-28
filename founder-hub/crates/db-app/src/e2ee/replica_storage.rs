@@ -661,13 +661,16 @@ pub(super) async fn restore_local_payload(
         return Err(E2eeReplicaError::RollbackDetected);
     }
     sqlx::query(
-        "UPDATE e2ee_records
-         SET payload = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-         WHERE id = ? AND workspace_id = ?",
+        "INSERT INTO e2ee_records (id, workspace_id, payload, updated_at)
+         VALUES (?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+         ON CONFLICT(id) DO UPDATE SET
+           payload = excluded.payload,
+           updated_at = excluded.updated_at
+         WHERE e2ee_records.workspace_id = excluded.workspace_id",
     )
-    .bind(&state.payload)
     .bind(&state.record_id)
     .bind(&state.workspace_id)
+    .bind(&state.payload)
     .execute(&mut **transaction)
     .await?;
     upsert_replica_payload_hash(

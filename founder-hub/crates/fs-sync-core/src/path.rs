@@ -111,6 +111,9 @@ pub fn build_session_dir(
     folder_path: &str,
     session_id: &str,
 ) -> Result<PathBuf> {
+    if !is_uuid(session_id) {
+        return Err(crate::Error::Path("invalid_session_id".into()));
+    }
     let folder_path = normalize_folder_path(folder_path)?;
 
     if folder_path.is_empty() {

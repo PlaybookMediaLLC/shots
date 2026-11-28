@@ -4,8 +4,12 @@ use crate::state::AppState;
 
 pub(crate) async fn search(
     state: &AppState,
-    params: anlg_exa::SearchRequest,
+    mut params: anlg_exa::SearchRequest,
 ) -> Result<CallToolResult, McpError> {
+    params.num_results = Some(params.num_results.unwrap_or(10).clamp(1, 20));
+    if let Some(additional) = params.additional_queries.as_mut() {
+        additional.truncate(5);
+    }
     let response = state
         .exa
         .search(params)

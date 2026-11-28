@@ -114,11 +114,11 @@ pub async fn list_sessions(
 
 pub async fn list_folder_paths(pool: &SqlitePool) -> Result<Vec<String>, sqlx::Error> {
     sqlx::query_scalar(
-        "SELECT folder_path FROM sessions WHERE deleted_at IS NULL AND folder_path != ''
+        "SELECT folder_path FROM sessions WHERE deleted_at IS NULL AND trim(folder_path) != ''
          UNION
-         SELECT folder_path FROM folder_attachments WHERE deleted_at IS NULL AND folder_path != ''
+         SELECT folder_path FROM folder_attachments WHERE deleted_at IS NULL AND trim(folder_path) != ''
          UNION
-         SELECT path FROM folders WHERE deleted_at IS NULL AND path != ''
+         SELECT path FROM folders WHERE deleted_at IS NULL AND trim(path) != ''
          ORDER BY 1",
     )
     .fetch_all(pool)

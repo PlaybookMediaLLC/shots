@@ -22,6 +22,11 @@ pub fn list_installed_apps() -> Vec<InstalledApp> {
 }
 
 const SELF_BUNDLE_IDS: &[&str] = &[
+    "com.playbookinteractivemediallc.app",
+    "com.playbookinteractivemediallc.app.dev",
+    "com.playbookinteractivemediallc.app.staging",
+    "com.playbookinteractivemediallc.app.nightly",
+    "io.playbookmedia.shotsfounderhub",
     "com.anarlog.dev",
     "com.anarlog.stable",
     "com.anarlog.staging",

@@ -70,7 +70,8 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: PlaybookMediaLLC/shots
-          ref: ${{ inputs.counterpart_ref || 'fix/founder-hub-auth' }}
+          ref: ${{ inputs.counterpart_ref || 'develop' }}
+          token: ${{ secrets.SHOTS_REPO_TOKEN || github.token }}
           path: shots-founder-hub-backend
           persist-credentials: false
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
@@ -161,7 +162,7 @@ jobs:
         run: pnpm -F @anlg/ui build
       - name: Build the paired desktop automation binary
         if: steps.webdriver.outputs.available == 'true'
-        run: pnpm -F @anlg/desktop tauri build --debug --no-bundle --target aarch64-apple-darwin --config '{"identifier":"com.hyprnote.dev.ci"}' --features dev,devtools,automation
+        run: pnpm -F @anlg/desktop tauri build --debug --no-bundle --target aarch64-apple-darwin --config '{"identifier":"com.playbookinteractivemediallc.app.dev.ci"}' --features dev,devtools,automation
         env:
           CI: "false"
           POSTHOG_API_KEY: phc_e2e

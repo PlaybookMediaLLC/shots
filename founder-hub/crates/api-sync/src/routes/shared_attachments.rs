@@ -349,9 +349,10 @@ async fn grant_shared_attachment_upload(
     )
     .await?;
     validate_marked(&marked, &object, &request.sha256, &upload_expires_at)?;
+    let object_owner_id = object_key.split('/').next().ok_or_else(invalid_request)?;
     let upload_token = crate::uploads::grant(
         &state,
-        &actor_user_id,
+        object_owner_id,
         BUCKET,
         &object_key,
         &marked.content_type,
@@ -617,6 +618,8 @@ fn validate_marked(
     sha256: &str,
     expires_at: &str,
 ) -> Result<()> {
+    let parsed_row_expires = parse_timestamp(&row.upload_expires_at);
+    let parsed_expected_expires = parse_timestamp(expires_at);
     if row.attachment_id != object.attachment_id
         || row.object_key != object.object_key
         || row.object_state != "reserved"
@@ -624,7 +627,8 @@ fn validate_marked(
         || row.content_type != object.content_type
         || row.size_bytes != object.size_bytes
         || row.sha256 != sha256
-        || row.upload_expires_at != expires_at
+        || parsed_row_expires.is_none()
+        || parsed_row_expires != parsed_expected_expires
         || parse_timestamp(&row.cleanup_not_before).is_none()
     {
         return Err(SyncError::SharedAttachmentServiceUnavailable);
@@ -777,5 +781,40 @@ mod tests {
         assert!(validate_content_type("text/html").is_err());
         assert!(validate_content_type("image/svg+xml").is_err());
         assert!(validate_content_type("image/png").is_ok());
+    }
+
+    #[test]
+    fn validate_marked_accepts_equivalent_rfc3339_utc_offsets() {
+        let share_id = "11111111-1111-4111-8111-111111111111";
+        let owner_id = "22222222-2222-4222-8222-222222222222";
+        let attachment_id = "33333333-3333-4333-8333-333333333333";
+        let object_key = format!("{owner_id}/{share_id}/{attachment_id}.sna1");
+        let sha256 = "a".repeat(64);
+        let object = SharedAttachmentRow {
+            attachment_id: attachment_id.to_string(),
+            object_key: object_key.clone(),
+            object_state: "reserved".to_string(),
+            filename: "notes.pdf".to_string(),
+            content_type: "application/pdf".to_string(),
+            size_bytes: 1024,
+            sha256: None,
+            reservation_expires_at: "2026-11-28T13:00:00+00:00".to_string(),
+            upload_expires_at: None,
+            cleanup_not_before: "2026-11-28T13:15:00+00:00".to_string(),
+        };
+        let row = MarkedSignedRow {
+            attachment_id: attachment_id.to_string(),
+            object_key,
+            object_state: "reserved".to_string(),
+            filename: "notes.pdf".to_string(),
+            content_type: "application/pdf".to_string(),
+            size_bytes: 1024,
+            sha256: sha256.clone(),
+            upload_expires_at: "2026-11-28T12:15:00.123+00:00".to_string(),
+            cleanup_not_before: "2026-11-28T13:15:00.123+00:00".to_string(),
+        };
+
+        assert!(validate_marked(&row, &object, &sha256, "2026-11-28T12:15:00.123Z").is_ok());
+        assert!(validate_marked(&row, &object, &sha256, "2026-11-28T12:16:00.123Z").is_err());
     }
 }

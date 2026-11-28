@@ -32,8 +32,7 @@
   "submit": {
     "stable": {
       "ios": {
-        "appleId": "john@fastrepl.com",
-        "ascAppId": "6807350358"
+        "appleTeamId": "T44K9669GA"
       },
       "android": {
         "track": "internal",

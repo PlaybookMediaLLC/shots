@@ -286,8 +286,9 @@ async fn handle_remote_callback(
         .as_deref()
         .ok_or(RouteError::MissingConfig("callback_secret not configured"))?;
 
+    let encoded_secret = urlencoding::encode(callback_secret);
     let callback_url =
-        format!("{api_base_url}/stt/callback/{provider_str}/{id}?secret={callback_secret}");
+        format!("{api_base_url}/stt/callback/{provider_str}/{id}?secret={encoded_secret}");
 
     let api_key = state
         .config

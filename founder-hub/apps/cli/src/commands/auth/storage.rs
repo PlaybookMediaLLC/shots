@@ -77,8 +77,12 @@ impl AuthStore {
                 }),
         };
         #[cfg(target_os = "linux")]
-        let use_secret_service =
-            !shots && override_path.is_none() && bundle_id == "com.hyprnote.stable";
+        let use_secret_service = !shots
+            && override_path.is_none()
+            && matches!(
+                bundle_id,
+                "com.playbookinteractivemediallc.app" | "com.hyprnote.stable"
+            );
         #[cfg(target_os = "linux")]
         let path = if use_secret_service {
             path.with_file_name(CLI_FALLBACK_FILENAME)

@@ -13,7 +13,7 @@ pub async fn import_meetings(
     proxy: &OwnedNangoProxy,
     known_meeting_ids: &[String],
 ) -> Result<ImportResult, String> {
-    let known = known_meeting_ids.iter().cloned().collect::<HashSet<_>>();
+    let mut known = known_meeting_ids.iter().cloned().collect::<HashSet<_>>();
     let mut events = Vec::new();
     let mut calendar_error = None;
     for (start, end) in recording_windows() {
@@ -54,7 +54,7 @@ pub async fn import_meetings(
         if event.join_url().is_none() {
             continue;
         }
-        match import_one(client, proxy, &event, &known).await {
+        match import_one(client, proxy, &event, &mut known).await {
             Ok(Some(imported)) => {
                 if !meeting_has_content(&imported) {
                     without_content += 1;
@@ -97,7 +97,7 @@ async fn import_one(
     client: &TeamsClient<anlg_nango::OwnedNangoHttpClient>,
     proxy: &OwnedNangoProxy,
     event: &CalendarEvent,
-    known: &HashSet<String>,
+    known: &mut HashSet<String>,
 ) -> Result<Option<anlg_meeting_import::ImportedMeeting>, String> {
     let Some(join_url) = event.join_url() else {
         return Ok(None);
@@ -112,7 +112,7 @@ async fn import_one(
     let Some(meeting_id) = meeting.id.clone().filter(|value| !value.trim().is_empty()) else {
         return Ok(None);
     };
-    if known.contains(&meeting_id) {
+    if !known.insert(meeting_id.clone()) {
         return Ok(None);
     }
     let transcripts = client

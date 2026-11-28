@@ -176,6 +176,7 @@ export function DurableSharedNoteCacheSync() {
   const viewerUserId = session?.user.id ?? null;
   const isPermanentUser = session?.user.is_anonymous !== true;
 
+  // eslint-disable-next-line @tanstack/query/exhaustive-deps -- viewerUserId and session expiry identify the sync; cloudClient and session supply transport credentials.
   useQuery({
     queryKey: ["durable-shared-note-cache", viewerUserId, session?.expires_at],
     enabled: Boolean(cloudClient && session && viewerUserId && isPermanentUser),

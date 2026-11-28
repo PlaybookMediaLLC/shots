@@ -49,11 +49,19 @@ pub fn binary_from_token_json(token_json: &str) -> Result<PathBuf, String> {
         return Err("Reconnect Plaud to keep importing".to_string());
     };
     let path = PathBuf::from(binary);
-    if path.is_file() && is_allowed_binary(&path) {
-        Ok(path)
-    } else {
-        resolve_binary()
+    if let Ok(canonical) = std::fs::canonicalize(&path)
+        && canonical.is_file()
+        && is_allowed_binary(&canonical)
+        && let Some(parent) = canonical.parent()
+    {
+        let allowed = search_dirs().into_iter().any(|dir| {
+            std::fs::canonicalize(dir).is_ok_and(|canonical_dir| canonical_dir == parent)
+        });
+        if allowed {
+            return Ok(canonical);
+        }
     }
+    resolve_binary()
 }
 
 pub fn command(binary: &Path, args: &[&str]) -> Command {

@@ -59,9 +59,10 @@ pub async fn list_repos(
     let page: u32 = req
         .cursor
         .as_deref()
-        .and_then(|c| c.parse().ok())
-        .unwrap_or(1);
-    let per_page = req.limit.unwrap_or(30);
+        .and_then(|c| c.parse::<u32>().ok())
+        .unwrap_or(1)
+        .max(1);
+    let per_page = req.limit.unwrap_or(30).clamp(1, 100);
 
     let repos = client
         .list_repos(anlg_github_issues::ListReposRequest {
@@ -73,7 +74,7 @@ pub async fn list_repos(
         .map_err(|e| TicketError::Internal(e.to_string()))?;
 
     let next_cursor = if repos.len() as u32 >= per_page {
-        Some((page + 1).to_string())
+        page.checked_add(1).map(|next| next.to_string())
     } else {
         None
     };
@@ -117,9 +118,10 @@ pub async fn list_tickets(
     let page: u32 = req
         .cursor
         .as_deref()
-        .and_then(|c| c.parse().ok())
-        .unwrap_or(1);
-    let per_page = req.limit.unwrap_or(30);
+        .and_then(|c| c.parse::<u32>().ok())
+        .unwrap_or(1)
+        .max(1);
+    let per_page = req.limit.unwrap_or(30).clamp(1, 100);
 
     let state_filter = match req.state.as_deref() {
         Some("open") => Some(IssueStateFilter::Open),
@@ -142,7 +144,7 @@ pub async fn list_tickets(
         .map_err(|e| TicketError::Internal(e.to_string()))?;
 
     let next_cursor = if issues.len() as u32 >= per_page {
-        Some((page + 1).to_string())
+        page.checked_add(1).map(|next| next.to_string())
     } else {
         None
     };

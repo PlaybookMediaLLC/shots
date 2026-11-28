@@ -341,11 +341,17 @@ impl ControlPlaneStore for MemoryStore {
 
     async fn dispatch_due_scheduled_captures(
         &self,
+        workspace_id: Option<&str>,
         now: chrono::DateTime<chrono::Utc>,
     ) -> Result<Vec<CaptureJobStatus>, StoreError> {
         let mut scheduled = self.scheduled.lock().unwrap();
         let mut dispatched = Vec::new();
         for row in scheduled.values_mut() {
+            if let Some(target_workspace) = workspace_id
+                && row.workspace_id != target_workspace
+            {
+                continue;
+            }
             if row.status != ScheduledCaptureStatus::Pending || row.starts_at > now {
                 continue;
             }
@@ -860,4 +866,87 @@ async fn offline_license_forbids_unlicensed_workspaces() {
         .await
         .unwrap();
     assert_eq!(denied.status(), StatusCode::FORBIDDEN);
+}
+
+#[tokio::test]
+async fn dispatching_scheduled_captures_is_isolated_to_requested_workspace() {
+    let app = router(state(true));
+    for (workspace, token, event_id) in [
+        ("workspace-a", TOKEN_A, "evt-a"),
+        ("workspace-b", TOKEN_B, "evt-b"),
+    ] {
+        let policy = serde_json::json!({
+            "workspaceId": workspace,
+            "captureEnabled": true,
+            "allowedProviders": ["anarlog"],
+            "botName": "Anarlog Notetaker",
+            "skipIfDesktopCapture": false
+        });
+        let put_policy = app
+            .clone()
+            .oneshot(json_request(
+                Method::PUT,
+                &format!("/v1/workspaces/{workspace}/capture-policy"),
+                Some(token),
+                &policy,
+            ))
+            .await
+            .unwrap();
+        assert_eq!(put_policy.status(), StatusCode::OK);
+
+        let events = serde_json::json!([{
+            "calendarEventId": event_id,
+            "title": "Due meeting",
+            "startsAt": "2020-01-01T00:00:00Z",
+            "meeting": {
+                "platform": "google_meet",
+                "url": "https://meet.google.com/abc-defg-hij"
+            },
+            "provider": "anarlog",
+            "ownerUserId": "user-1"
+        }]);
+        let put_events = app
+            .clone()
+            .oneshot(json_request(
+                Method::PUT,
+                &format!("/v1/workspaces/{workspace}/calendar-events"),
+                Some(token),
+                &events,
+            ))
+            .await
+            .unwrap();
+        assert_eq!(put_events.status(), StatusCode::OK);
+    }
+
+    let dispatched = app
+        .clone()
+        .oneshot(
+            Request::post("/v1/workspaces/workspace-a/scheduled-captures")
+                .header(header::AUTHORIZATION, format!("Bearer {TOKEN_A}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(dispatched.status(), StatusCode::OK);
+    let jobs = response_json(dispatched).await;
+    let job_ids: Vec<&str> = jobs
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|job| job["jobId"].as_str())
+        .collect();
+    assert_eq!(job_ids, vec!["cal-evt-a"]);
+
+    let listed_b = app
+        .oneshot(
+            Request::get("/v1/workspaces/workspace-b/scheduled-captures")
+                .header(header::AUTHORIZATION, format!("Bearer {TOKEN_B}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(listed_b.status(), StatusCode::OK);
+    assert_eq!(response_json(listed_b).await[0]["status"], "pending");
 }

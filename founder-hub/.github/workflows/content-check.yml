@@ -8,6 +8,8 @@ on:
       - "apps/web/content/docs/**"
       - "apps/web/content/handbook/**"
 
+permissions: {}
+
 jobs:
   content-check:
     if: startsWith(github.head_ref, 'content/docs/') || startsWith(github.head_ref, 'content/handbook/')
@@ -29,13 +31,16 @@ jobs:
 
       - name: Get changed files
         id: changed-files
+        env:
+          BASE_REF: ${{ github.base_ref }}
         run: |
-          FILES=$(git diff --name-only origin/${{ github.base_ref }}...HEAD -- 'apps/web/content/docs/**/*.mdx' 'apps/web/content/handbook/**/*.mdx' | tr '\n' ' ')
-          echo "files=$FILES" >> $GITHUB_OUTPUT
+          set -euo pipefail
+          FILES=$(git diff --name-only "origin/$BASE_REF...HEAD" -- 'apps/web/content/docs/**/*.mdx' 'apps/web/content/handbook/**/*.mdx' | tr '\n' ' ')
+          echo "files=$FILES" >> "$GITHUB_OUTPUT"
           if [ -z "$FILES" ]; then
-            echo "has_files=false" >> $GITHUB_OUTPUT
+            echo "has_files=false" >> "$GITHUB_OUTPUT"
           else
-            echo "has_files=true" >> $GITHUB_OUTPUT
+            echo "has_files=true" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Install dependencies

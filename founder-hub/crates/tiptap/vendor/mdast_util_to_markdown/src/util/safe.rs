@@ -34,6 +34,9 @@ pub fn escape_backslashes(value: &str, after: &str) -> String {
     let mut start = 0;
 
     for position in &positions {
+        if *position >= value.len() {
+            break;
+        }
         if start != *position {
             results.push_str(&value[start..*position]);
         }

@@ -18,30 +18,40 @@ OP="$1" INTEGRATION="$2" CONNECTION="$3"
 case "$OP" in
   create)
     USER_ID="${4:?Usage: $0 create INTEGRATION_ID CONNECTION_ID USER_ID}"
-    psql "$DATABASE_URL" -c "
+    psql "$DATABASE_URL" -v ON_ERROR_STOP=1 \
+      -v user_id="$USER_ID" \
+      -v integration="$INTEGRATION" \
+      -v connection="$CONNECTION" <<'SQL'
       INSERT INTO founder_hub.nango_connections (user_id, integration_id, connection_id, provider, status, updated_at)
-      VALUES ('$USER_ID', '$INTEGRATION', '$CONNECTION', '$INTEGRATION', 'connected', now())
+      VALUES (:'user_id', :'integration', :'connection', :'integration', 'connected', now())
       ON CONFLICT (integration_id, connection_id) DO UPDATE SET
         status = 'connected',
         last_error_type = NULL,
         last_error_description = NULL,
         last_error_at = NULL,
-        updated_at = now();"
+        updated_at = now();
+SQL
     ;;
   refresh)
-    psql "$DATABASE_URL" -c "
+    psql "$DATABASE_URL" -v ON_ERROR_STOP=1 \
+      -v integration="$INTEGRATION" \
+      -v connection="$CONNECTION" <<'SQL'
       UPDATE founder_hub.nango_connections SET
         status = 'reconnect_required',
         last_error_type = 'refresh_token_error',
         last_error_description = 'Token expired',
         last_error_at = now(),
         updated_at = now()
-      WHERE integration_id = '$INTEGRATION' AND connection_id = '$CONNECTION';"
+      WHERE integration_id = :'integration' AND connection_id = :'connection';
+SQL
     ;;
   delete)
-    psql "$DATABASE_URL" -c "
+    psql "$DATABASE_URL" -v ON_ERROR_STOP=1 \
+      -v integration="$INTEGRATION" \
+      -v connection="$CONNECTION" <<'SQL'
       DELETE FROM founder_hub.nango_connections
-      WHERE integration_id = '$INTEGRATION' AND connection_id = '$CONNECTION';"
+      WHERE integration_id = :'integration' AND connection_id = :'connection';
+SQL
     ;;
   *)
     echo "Unknown operation: $OP"

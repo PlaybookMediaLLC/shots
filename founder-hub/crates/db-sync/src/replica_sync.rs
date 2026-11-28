@@ -68,6 +68,10 @@ pub fn spawn_replica_sync(db: Arc<Db>, hook: Arc<E2eeSyncHook>) -> ReplicaSyncTa
                     hook.replica_sync_pending();
                 }
                 Ok(ReplicaSyncOutcome::Paused) => hook.replica_sync_paused(),
+                Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {
+                    hook.replica_sync_paused();
+                    tracing::debug!(%error, "encrypted replica sync interrupted by reconfiguration");
+                }
                 Err(error) => {
                     hook.replica_sync_failed(&error);
                     tracing::warn!(%error, "encrypted replica sync failed");

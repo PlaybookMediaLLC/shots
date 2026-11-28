@@ -228,12 +228,7 @@ pub async fn rate_limit_by_ip(
 }
 
 fn trusted_client_ip(headers: &HeaderMap) -> Option<IpAddr> {
-    // The App Platform edge sets the address it observed. Falling back to forwarded headers
-    // would let clients manufacture unbounded limiter keys.
-    headers
-        .get("do-connecting-ip")
-        .and_then(|value| value.to_str().ok())
-        .and_then(|value| value.parse().ok())
+    crate::proxy::client_ip::resolve_client_ip(headers)
 }
 
 #[cfg(test)]
@@ -288,7 +283,7 @@ mod tests {
             .allow_burst(std::num::NonZeroU32::new(1).unwrap());
         let state = IpRateLimitState::new(quota);
         let headers = HeaderMap::from_iter([(
-            "do-connecting-ip".parse().unwrap(),
+            "x-forwarded-for".parse().unwrap(),
             "2001:0db8::1".parse().unwrap(),
         )]);
         let client_ip = trusted_client_ip(&headers);
@@ -299,11 +294,11 @@ mod tests {
     }
 
     #[test]
-    fn trusted_client_ip_ignores_forwarded_headers_and_prefers_client_ip_header() {
+    fn trusted_client_ip_ignores_spoofable_do_header_and_uses_rightmost_forwarded_hop() {
         let headers = HeaderMap::from_iter([
             (
-                "x-forwarded-for".parse().unwrap(),
-                "203.0.113.1".parse().unwrap(),
+                "do-connecting-ip".parse().unwrap(),
+                "198.51.100.10".parse().unwrap(),
             ),
             ("x-real-ip".parse().unwrap(), "203.0.113.2".parse().unwrap()),
         ]);
@@ -318,13 +313,13 @@ mod tests {
             ),
             (
                 "x-forwarded-for".parse().unwrap(),
-                "203.0.113.1".parse().unwrap(),
+                "192.0.2.55, 203.0.113.1".parse().unwrap(),
             ),
         ]);
 
         assert_eq!(
             trusted_client_ip(&headers),
-            Some("198.51.100.10".parse().unwrap())
+            Some("203.0.113.1".parse().unwrap())
         );
     }
 

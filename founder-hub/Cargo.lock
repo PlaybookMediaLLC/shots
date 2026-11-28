@@ -693,6 +693,7 @@ dependencies = [
  "google-mail",
  "serde",
  "thiserror 2.0.18",
+ "tracing",
  "utoipa",
 ]
 
@@ -875,6 +876,7 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.18",
  "ticket-interface",
+ "tracing",
  "utoipa",
 ]
 
@@ -10496,6 +10498,7 @@ dependencies = [
  "thiserror 2.0.18",
  "tokio",
  "url",
+ "urlencoding",
 ]
 
 [[package]]
@@ -18378,6 +18381,7 @@ dependencies = [
  "thiserror 2.0.18",
  "tokio",
  "tracing",
+ "updater-core",
 ]
 
 [[package]]

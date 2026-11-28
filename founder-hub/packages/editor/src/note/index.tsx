@@ -693,8 +693,11 @@ export const NoteEditor = forwardRef<NoteEditorRef, NoteEditorProps>(
       [readOnly, taskSource, taskStorage],
     );
 
+    const hasPendingLocalChangeRef = useRef(false);
+
     const flushChange = useCallback(
       ({ doc, content: serializedContent }: PendingDocumentChange) => {
+        hasPendingLocalChangeRef.current = false;
         const content = serializedContent ?? (doc.toJSON() as JSONContent);
         syncTasks(content);
         if (!handleChange) {
@@ -741,6 +744,7 @@ export const NoteEditor = forwardRef<NoteEditorRef, NoteEditorProps>(
         },
         flushPendingChanges: () => {
           const view = viewRef.current;
+          hasPendingLocalChangeRef.current = false;
           onUpdate.cancel();
           if (view) flushChangeRef.current({ doc: view.state.doc });
         },
@@ -762,6 +766,7 @@ export const NoteEditor = forwardRef<NoteEditorRef, NoteEditorProps>(
         ...(readOnly ? [createReadOnlyPlugin()] : []),
         docChangeListenerPlugin((doc) => {
           const content = notifyDocumentChange(doc);
+          hasPendingLocalChangeRef.current = true;
           onUpdateRef.current({
             doc,
             ...(content ? { content } : {}),
@@ -880,6 +885,11 @@ export const NoteEditor = forwardRef<NoteEditorRef, NoteEditorProps>(
         if (view.hasFocus() && !syncContentWhenFocused) {
           deferredView = view;
           view.dom.addEventListener("blur", syncContent, { once: true });
+          return;
+        }
+
+        if (hasPendingLocalChangeRef.current) {
+          onUpdate.flush();
           return;
         }
 

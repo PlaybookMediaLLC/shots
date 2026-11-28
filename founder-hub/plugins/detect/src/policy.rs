@@ -30,6 +30,10 @@ impl AppCategory {
     pub fn bundle_ids(&self) -> &'static [&'static str] {
         match self {
             Self::Anarlog => &[
+                "com.playbookinteractivemediallc.app",
+                "com.playbookinteractivemediallc.app.dev",
+                "com.playbookinteractivemediallc.app.nightly",
+                "com.playbookinteractivemediallc.app.staging",
                 "com.hyprnote.dev",
                 "com.hyprnote.stable",
                 "com.hyprnote.nightly",

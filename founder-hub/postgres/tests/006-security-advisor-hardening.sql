@@ -95,16 +95,14 @@ select ok(
 
 select ok(
   to_regclass('founder_hub.media_assets') is null
-    or exists (
+    or not exists (
       select 1
       from pg_policies
       where schemaname = 'founder_hub'
         and tablename = 'media_assets'
         and policyname = 'media_assets_admin_all'
-        and roles = array['cloud_member']::name[]
-        and cmd = 'ALL'
     ),
-  'Media assets have an cloud_member admin policy'
+  'Legacy email-based media_assets admin policy is removed'
 );
 
 select ok(

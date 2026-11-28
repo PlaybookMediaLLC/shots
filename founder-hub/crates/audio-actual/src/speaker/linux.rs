@@ -164,7 +164,7 @@ impl SpeakerStream {
             }
             Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
                 let _ = shutdown_tx.send(());
-                let _ = capture_thread.join();
+                drop(capture_thread);
                 anyhow::bail!("Timed out initializing PipeWire speaker capture");
             }
             Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => {
@@ -235,7 +235,7 @@ impl SpeakerStream {
             }
             Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
                 running.store(false, Ordering::Release);
-                let _ = capture_thread.join();
+                drop(capture_thread);
                 anyhow::bail!("Timed out initializing PulseAudio speaker capture");
             }
             Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => {
@@ -595,7 +595,14 @@ fn pulseaudio_capture_loop(
                 thread::sleep(Duration::from_millis(5));
             }
             Err(_) => {
+                let state = stream.get_state();
                 mainloop.unlock();
+                if matches!(
+                    state,
+                    pulse::stream::State::Failed | pulse::stream::State::Terminated
+                ) {
+                    break;
+                }
                 thread::sleep(Duration::from_millis(10));
             }
         }
@@ -603,6 +610,8 @@ fn pulseaudio_capture_loop(
 
     mainloop.lock();
     let _ = stream.disconnect();
+    drop(stream);
+    drop(_context);
     mainloop.unlock();
     mainloop.stop();
     alive.store(false, Ordering::Release);

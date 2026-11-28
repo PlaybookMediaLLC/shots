@@ -1172,3 +1172,57 @@ fn unicode_minus_with_markdown_punctuation_does_not_panic_or_corrupt_text() {
 
     assert_eq!(tiptap_json_to_md(&json).unwrap().trim_end(), text);
 }
+
+#[test]
+fn test_strike_roundtrips_to_markdown() {
+    let json = serde_json::json!({
+        "type": "doc",
+        "content": [{
+            "type": "paragraph",
+            "content": [
+                { "type": "text", "text": "Keep " },
+                { "type": "text", "text": "removed", "marks": [{ "type": "strike" }] }
+            ]
+        }]
+    });
+    let md = tiptap_json_to_md(&json).unwrap();
+    assert_eq!(md.trim(), "Keep ~~removed~~");
+}
+
+#[test]
+fn test_fenced_code_and_gfm_tables_and_escaped_mentions_preserved() {
+    let md_with_table = "| Name | Role |\n| --- | --- |\n| Alice | CEO |";
+    let table_doc = md_to_tiptap_json(md_with_table).unwrap();
+    let table_roundtrip = tiptap_json_to_md(&table_doc).unwrap();
+    assert!(table_roundtrip.contains("Alice"));
+    assert!(table_roundtrip.contains("CEO"));
+
+    let code_doc = serde_json::json!({
+        "type": "doc",
+        "content": [{
+            "type": "codeBlock",
+            "attrs": { "language": "sh" },
+            "content": [{ "type": "text", "text": "echo \\*hello\\*\n- item" }]
+        }]
+    });
+    let code_md = tiptap_json_to_md(&code_doc).unwrap();
+    assert!(code_md.contains("echo \\*hello\\*"));
+
+    let mention_doc = serde_json::json!({
+        "type": "doc",
+        "content": [{
+            "type": "paragraph",
+            "content": [{
+                "type": "mention-@",
+                "attrs": { "id": "u-1", "type": "human", "label": "Alice \"A\" & <B>" }
+            }]
+        }]
+    });
+    let mention_md = tiptap_json_to_md(&mention_doc).unwrap();
+    assert!(mention_md.contains("&quot;"));
+    let parsed = md_to_tiptap_json(&mention_md).unwrap();
+    assert_eq!(
+        parsed["content"][0]["content"][0]["attrs"]["label"],
+        "Alice \"A\" & <B>"
+    );
+}

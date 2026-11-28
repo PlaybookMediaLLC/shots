@@ -195,10 +195,8 @@ fn shell_join_args(args: &[OsString]) -> String {
 
 fn do_shell_script_with_privileges(shell_script: &str) -> String {
     let escaped = shell_script.replace('\\', "\\\\").replace('"', "\\\"");
-    format!(
-        "'do shell script \"{}\" with administrator privileges'",
-        escaped
-    )
+    let applescript = format!("do shell script \"{escaped}\" with administrator privileges");
+    shell_quote_arg(OsStr::new(&applescript))
 }
 
 #[cfg(test)]
@@ -375,5 +373,25 @@ mod tests {
             "open -n '/Applications/Shots Founder Hub Nightly.app' --args '--onboarding=123' '--updater2-skip-startup-migration=1'"
         ));
         assert_eq!(&args[2..], ["sh", "4242"]);
+    }
+
+    #[test]
+    fn privileged_osascript_argument_remains_a_single_valid_shell_word_with_spaces_and_metacharacters() {
+        let auth = do_shell_script_with_privileges(&authorization_script(
+            Path::new("/tmp/Hyprnote $(touch pwned).app"),
+            Path::new("/Applications/Shots Founder Hub.app"),
+        ));
+        let script = format!("printf '%s' {auth}");
+        let output = Command::new("/bin/sh")
+            .arg("-c")
+            .arg(&script)
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "sh failed: {:?}", output);
+        let decoded = String::from_utf8(output.stdout).unwrap();
+        assert!(decoded.starts_with("do shell script \""));
+        assert!(decoded.ends_with("\" with administrator privileges"));
+        assert!(decoded.contains("'/Applications/Shots Founder Hub.app'"));
+        assert!(decoded.contains("'/tmp/Hyprnote $(touch pwned).app'"));
     }
 }

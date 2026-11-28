@@ -21,7 +21,11 @@ runs:
     - shell: bash
       env:
         GH_TOKEN: ${{ inputs.token }}
+        REPO: ${{ inputs.repo }}
+        COMMENT_ID: ${{ inputs.comment }}
+        REACTION: ${{ inputs.reaction }}
       run: |
-        gh api repos/${{ inputs.repo }}/issues/comments/${{ inputs.comment }}/reactions \
-          -f content='${{ inputs.reaction }}' \
+        set -euo pipefail
+        gh api "repos/$REPO/issues/comments/$COMMENT_ID/reactions" \
+          -f "content=$REACTION" \
           --silent

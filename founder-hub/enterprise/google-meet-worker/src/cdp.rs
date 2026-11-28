@@ -79,6 +79,8 @@ impl CdpPage {
         let discovery_url = discovery_url(browser_websocket_url, meeting_url)?;
         let client = reqwest::Client::builder()
             .no_proxy()
+            .timeout(Duration::from_secs(15))
+            .redirect(reqwest::redirect::Policy::none())
             .build()
             .map_err(CdpError::DiscoveryClient)?;
         let response = client

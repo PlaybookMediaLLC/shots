@@ -235,7 +235,12 @@ async fn fly_second_hop_preserves_distinct_client_rate_limit_identities() {
                             .headers()
                             .contains_key("x-anarlog-client-ip-signature")
                     );
-                    request.headers()["do-connecting-ip"]
+                    assert!(!request.headers().contains_key("do-connecting-ip"));
+                    request
+                        .headers()
+                        .get("x-anarlog-verified-client-ip")
+                        .or_else(|| request.headers().get("x-forwarded-for"))
+                        .unwrap()
                         .to_str()
                         .unwrap()
                         .to_owned()
@@ -249,7 +254,7 @@ async fn fly_second_hop_preserves_distinct_client_rate_limit_identities() {
                 |mut request: Request, next: Next| async move {
                     request
                         .headers_mut()
-                        .insert("do-connecting-ip", HeaderValue::from_static("198.51.100.1"));
+                        .insert("x-forwarded-for", HeaderValue::from_static("198.51.100.1"));
                     next.run(request).await
                 },
             )),
@@ -261,7 +266,8 @@ async fn fly_second_hop_preserves_distinct_client_rate_limit_identities() {
     for ip in ["192.0.2.1", "192.0.2.2", "2001:db8::1"] {
         let response = client
             .get(format!("{base}/identity"))
-            .header("do-connecting-ip", ip)
+            .header("x-forwarded-for", ip)
+            .header("do-connecting-ip", "203.0.113.99")
             .header("x-anarlog-client-ip", "192.0.2.99")
             .header("x-anarlog-client-ip-signature", "spoofed")
             .send()

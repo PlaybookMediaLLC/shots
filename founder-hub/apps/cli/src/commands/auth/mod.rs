@@ -468,24 +468,24 @@ impl Environment {
         if executable.contains("nightly") {
             return Self {
                 scheme: "anarlog-nightly",
-                bundle_id: "com.hyprnote.nightly",
+                bundle_id: "com.playbookinteractivemediallc.app.nightly",
             };
         }
         if executable.contains("staging") {
             return Self {
                 scheme: "anarlog-staging",
-                bundle_id: "com.hyprnote.staging",
+                bundle_id: "com.playbookinteractivemediallc.app.staging",
             };
         }
         if executable.contains("dev") {
             return Self {
                 scheme: "anarlog-dev",
-                bundle_id: "com.hyprnote.dev",
+                bundle_id: "com.playbookinteractivemediallc.app.dev",
             };
         }
         Self {
             scheme: "anarlog",
-            bundle_id: "com.hyprnote.stable",
+            bundle_id: "com.playbookinteractivemediallc.app",
         }
     }
 }
@@ -505,7 +505,10 @@ mod tests {
     fn each_channel_uses_its_own_login_callback_and_token_store() {
         let environment = Environment::for_executable("sfh-nightly");
         assert_eq!(environment.scheme, "anarlog-nightly");
-        assert_eq!(environment.bundle_id, "com.hyprnote.nightly");
+        assert_eq!(
+            environment.bundle_id,
+            "com.playbookinteractivemediallc.app.nightly"
+        );
         assert!(
             login_url(environment.scheme)
                 .unwrap()
@@ -514,7 +517,7 @@ mod tests {
         );
         assert_eq!(
             Environment::for_executable("sfh").bundle_id,
-            "com.hyprnote.stable"
+            "com.playbookinteractivemediallc.app"
         );
         assert_eq!(
             login_url("anarlog").unwrap().as_str(),

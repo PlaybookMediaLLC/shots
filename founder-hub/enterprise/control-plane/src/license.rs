@@ -63,13 +63,22 @@ impl License {
         ))
     }
 
-    pub fn authorizes_workspace(&self, workspace_id: &str) -> bool {
-        self.claims.workspace_ids.is_empty()
-            || self
+    pub fn is_active(&self, now: DateTime<Utc>) -> bool {
+        now >= self.claims.not_before
+            && self
                 .claims
-                .workspace_ids
-                .iter()
-                .any(|allowed| allowed == workspace_id)
+                .expires_at
+                .is_none_or(|expires_at| now < expires_at)
+    }
+
+    pub fn authorizes_workspace(&self, workspace_id: &str) -> bool {
+        self.is_active(Utc::now())
+            && (self.claims.workspace_ids.is_empty()
+                || self
+                    .claims
+                    .workspace_ids
+                    .iter()
+                    .any(|allowed| allowed == workspace_id))
     }
 
     pub fn has_feature(&self, feature: &str) -> bool {
@@ -248,5 +257,25 @@ mod tests {
         .unwrap();
         assert!(license.authorizes_workspace("any-workspace"));
         assert!(license.has_feature("zoom"));
+    }
+
+    #[test]
+    fn expired_license_is_rejected_at_runtime() {
+        let mut claims = claims();
+        claims.expires_at = Some(
+            DateTime::parse_from_rfc3339("2026-02-01T00:00:00Z")
+                .unwrap()
+                .with_timezone(&Utc),
+        );
+        let token = License::issue(&claims, KEY).unwrap();
+        let license = License::parse(
+            &token,
+            KEY,
+            DateTime::parse_from_rfc3339("2026-01-15T00:00:00Z")
+                .unwrap()
+                .with_timezone(&Utc),
+        )
+        .unwrap();
+        assert!(!license.authorizes_workspace("workspace-a"));
     }
 }

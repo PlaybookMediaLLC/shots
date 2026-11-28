@@ -148,15 +148,29 @@ const SLASH_COMMANDS: SlashCommandItem[] = [
     action(view, from, to) {
       const tr = view.state.tr.delete(from, to);
       view.dispatch(tr);
+      const { $from } = view.state.selection;
+      const parentDepth = Math.max(0, $from.depth - 1);
+      const parent = $from.node(parentDepth);
+      const index = $from.index(parentDepth);
+      const currentBlock = $from.parent;
+      const isEmptyBlock = currentBlock.content.size === 0;
       const taskItem = schema.nodes.taskItem.create(
         createTaskItemAttrs(false),
         schema.nodes.paragraph.create(),
       );
       const taskList = schema.nodes.taskList.create(null, taskItem);
-      const { $from } = view.state.selection;
-      const blockStart = $from.start($from.depth) - 1;
-      const blockEnd = $from.end($from.depth) + 1;
-      view.dispatch(view.state.tr.replaceWith(blockStart, blockEnd, taskList));
+
+      if (isEmptyBlock && parent.canReplaceWith(index, index + 1, schema.nodes.taskList)) {
+        const blockStart = $from.before($from.depth);
+        const blockEnd = $from.after($from.depth);
+        view.dispatch(view.state.tr.replaceWith(blockStart, blockEnd, taskList));
+        return;
+      }
+
+      if (parent.canReplaceWith(index + 1, index + 1, schema.nodes.taskList)) {
+        const insertPos = $from.after($from.depth);
+        view.dispatch(view.state.tr.insert(insertPos, taskList));
+      }
     },
   },
   {
@@ -197,14 +211,31 @@ const SLASH_COMMANDS: SlashCommandItem[] = [
     action(view, from, to) {
       const tr = view.state.tr.delete(from, to);
       view.dispatch(tr);
+      const { $from } = view.state.selection;
+      const parentDepth = Math.max(0, $from.depth - 1);
+      const parent = $from.node(parentDepth);
+      const index = $from.index(parentDepth);
+      const currentBlock = $from.parent;
+      const isEmptyBlock = currentBlock.content.size === 0;
       const hr = schema.nodes.horizontalRule.create();
       const paragraph = schema.nodes.paragraph.create();
-      const { $from } = view.state.selection;
-      const blockStart = $from.start($from.depth) - 1;
-      const blockEnd = $from.end($from.depth) + 1;
-      view.dispatch(
-        view.state.tr.replaceWith(blockStart, blockEnd, [hr, paragraph]),
-      );
+
+      if (
+        isEmptyBlock &&
+        parent.canReplaceWith(index, index + 1, schema.nodes.horizontalRule)
+      ) {
+        const blockStart = $from.before($from.depth);
+        const blockEnd = $from.after($from.depth);
+        view.dispatch(
+          view.state.tr.replaceWith(blockStart, blockEnd, [hr, paragraph]),
+        );
+        return;
+      }
+
+      if (parent.canReplaceWith(index + 1, index + 1, schema.nodes.horizontalRule)) {
+        const insertPos = $from.after($from.depth);
+        view.dispatch(view.state.tr.insert(insertPos, [hr, paragraph]));
+      }
     },
   },
 ];
@@ -348,6 +379,11 @@ export function SlashCommandMenu() {
     cleanupRef.current?.();
     cleanupRef.current = autoUpdate(referenceEl, popup, update);
     update();
+
+    return () => {
+      cleanupRef.current?.();
+      cleanupRef.current = null;
+    };
   });
 
   if (!active || items.length === 0) return null;

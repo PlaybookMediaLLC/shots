@@ -18,7 +18,7 @@ test("packages only Android architectures with a bundled CloudSync library", asy
   ];
   const config = withAnarlogAndroidArchitectures({
     name: "Shots Founder Hub",
-    slug: "anarlog-mobile",
+    slug: "shots-founder-hub",
   });
   let result = {
     ...config,
@@ -54,4 +54,49 @@ test("packages only Android architectures with a bundled CloudSync library", asy
       preserved,
     );
   }
+});
+
+test("sets Playbook Media Apple development team on iOS Xcode build configurations", async () => {
+  const config = withAnarlogAndroidArchitectures({
+    name: "Shots Founder Hub",
+    slug: "shots-founder-hub",
+  });
+  const configurations = {
+    DEBUG_CFG: { buildSettings: { PRODUCT_NAME: "ShotsFounderHub" } },
+    DEBUG_CFG_comment: "Debug",
+    RELEASE_CFG: { buildSettings: { DEVELOPMENT_TEAM: "OLDTEAM" } },
+    RELEASE_CFG_comment: "Release",
+  };
+  const result = await config.mods.ios.xcodeproj({
+    ...config,
+    modRequest: {
+      platform: "ios",
+      modName: "xcodeproj",
+      projectRoot: process.cwd(),
+    },
+    modResults: {
+      pbxXCBuildConfigurationSection: () => configurations,
+    },
+  });
+
+  assert.equal(
+    result.modResults.pbxXCBuildConfigurationSection().DEBUG_CFG.buildSettings
+      .DEVELOPMENT_TEAM,
+    "T44K9669GA",
+  );
+  assert.equal(
+    result.modResults.pbxXCBuildConfigurationSection().DEBUG_CFG.buildSettings
+      .XCODE_DEVELOPMENT_TEAM,
+    "T44K9669GA",
+  );
+  assert.equal(
+    result.modResults.pbxXCBuildConfigurationSection().RELEASE_CFG.buildSettings
+      .DEVELOPMENT_TEAM,
+    "T44K9669GA",
+  );
+  assert.equal(
+    result.modResults.pbxXCBuildConfigurationSection().RELEASE_CFG.buildSettings
+      .XCODE_DEVELOPMENT_TEAM,
+    "T44K9669GA",
+  );
 });

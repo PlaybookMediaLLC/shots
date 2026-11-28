@@ -110,7 +110,13 @@ export const FileAttachmentView = forwardRef<
     typeof attachmentId === "string" ? resolveAttachment?.(attachmentId) : null;
   const { name, mimeType, size } = node.attrs;
   const src = resolvedAttachment?.src ?? node.attrs.src;
-  const path = resolvedAttachment?.path ?? node.attrs.path;
+  const localPath = resolvedAttachment?.path ?? null;
+  const openableTarget =
+    localPath ??
+    (typeof node.attrs.path === "string" &&
+    node.attrs.path.startsWith("https://")
+      ? node.attrs.path
+      : null);
 
   const Icon = getFileIcon(mimeType ?? "");
   const sizeLabel = formatFileSize(size);
@@ -127,12 +133,11 @@ export const FileAttachmentView = forwardRef<
   });
 
   const handleOpen = () => {
-    if (path) {
-      if (path.startsWith("https://")) {
-        openerCommands.openUrl(path, null);
-      } else {
-        openerCommands.openPath(path, null);
-      }
+    if (!openableTarget) return;
+    if (openableTarget.startsWith("https://")) {
+      void openerCommands.openUrl(openableTarget, null).catch(() => {});
+    } else {
+      void openerCommands.openPath(openableTarget, null).catch(() => {});
     }
   };
 
@@ -171,7 +176,7 @@ export const FileAttachmentView = forwardRef<
         </div>
 
         <div className="flex shrink-0 items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
-          {src && (
+          {openableTarget && (
             <button
               type="button"
               onMouseDown={(e) => {

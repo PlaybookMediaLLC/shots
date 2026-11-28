@@ -70,10 +70,13 @@ impl PendingState {
             } else {
                 TungsteniteMessage::Binary(queued.data.into())
             };
-            if sender.send(msg).await.is_err() {
-                // Reset state since we failed (remaining messages are lost, but state is consistent)
-                self.bytes = 0;
-                return Err(FlushError::SendFailed);
+            match tokio::time::timeout(std::time::Duration::from_secs(15), sender.send(msg)).await {
+                Ok(Ok(())) => {}
+                Ok(Err(_)) | Err(_) => {
+                    // Reset state since we failed (remaining messages are lost, but state is consistent)
+                    self.bytes = 0;
+                    return Err(FlushError::SendFailed);
+                }
             }
         }
         // Only reset bytes after successful flush

@@ -26,7 +26,8 @@ pub(crate) struct CatalogStore {
 pub(crate) struct SchemaCatalog {
     schema_version: i64,
     objects: HashMap<String, SchemaObject>,
-    query_objects: HashSet<String>,
+    lower_to_canonical: HashMap<String, String>,
+    view_sqls: Vec<String>,
     raw_to_targets: HashMap<String, HashSet<DependencyTarget>>,
     target_to_raw: HashMap<DependencyTarget, HashSet<String>>,
 }
@@ -83,26 +84,19 @@ impl CatalogStore {
         Ok(targets)
     }
 
-    pub(crate) async fn latest_dependency_seq(
+    pub(crate) async fn latest_dependency_seq_snapshot(
         &self,
         change_notifier: &ChangeNotifier,
         targets: &HashSet<DependencyTarget>,
         pool: &SqlitePool,
-    ) -> Result<Option<u64>, sqlx::Error> {
+    ) -> Result<(u64, Option<u64>), sqlx::Error> {
         let catalog = self.catalog(pool, false).await?;
-        let mut latest = None;
-
-        for target in targets {
-            if let Some(raw_tables) = catalog.target_to_raw.get(target) {
-                for raw_table in raw_tables {
-                    if let Some(seq) = change_notifier.latest_table_seq(raw_table) {
-                        latest = Some(latest.unwrap_or(seq).max(seq));
-                    }
-                }
-            }
-        }
-
-        Ok(latest)
+        let raw_tables: Vec<&str> = targets
+            .iter()
+            .filter_map(|target| catalog.target_to_raw.get(target))
+            .flat_map(|tables| tables.iter().map(String::as_str))
+            .collect();
+        Ok(change_notifier.snapshot_latest_seq(raw_tables))
     }
 
     async fn catalog(
@@ -146,6 +140,12 @@ impl SchemaCatalog {
             })
             .collect();
 
+        let view_sqls: Vec<String> = master_entries
+            .values()
+            .filter(|(kind, _)| kind == "view")
+            .filter_map(|(_, sql)| sql.clone())
+            .collect();
+
         let table_list_rows = sqlx::query("PRAGMA table_list").fetch_all(pool).await?;
         let mut objects = HashMap::new();
 
@@ -175,14 +175,15 @@ impl SchemaCatalog {
             objects.insert(name.clone(), SchemaObject { name, kind });
         }
 
-        let mut query_objects = HashSet::new();
+        let mut lower_to_canonical = HashMap::new();
         let mut raw_to_targets = HashMap::new();
         let mut target_to_raw = HashMap::new();
 
         for object in objects.values() {
             match &object.kind {
                 SchemaObjectKind::Table => {
-                    query_objects.insert(object.name.clone());
+                    lower_to_canonical
+                        .insert(object.name.to_ascii_lowercase(), object.name.clone());
                     register_target_mapping(
                         &mut raw_to_targets,
                         &mut target_to_raw,
@@ -191,10 +192,12 @@ impl SchemaCatalog {
                     );
                 }
                 SchemaObjectKind::View => {
-                    query_objects.insert(object.name.clone());
+                    lower_to_canonical
+                        .insert(object.name.to_ascii_lowercase(), object.name.clone());
                 }
                 SchemaObjectKind::Virtual { module } => {
-                    query_objects.insert(object.name.clone());
+                    lower_to_canonical
+                        .insert(object.name.to_ascii_lowercase(), object.name.clone());
                     if let Some(target) = supported_virtual_target(&object.name, module.as_deref())
                     {
                         register_target_mapping(
@@ -235,7 +238,8 @@ impl SchemaCatalog {
         Ok(Self {
             schema_version,
             objects,
-            query_objects,
+            lower_to_canonical,
+            view_sqls,
             raw_to_targets,
             target_to_raw,
         })
@@ -246,7 +250,17 @@ impl SchemaCatalog {
         pool: &SqlitePool,
         sql: &str,
     ) -> Result<HashSet<DependencyTarget>, DependencyResolutionError> {
-        let alias_map = super::explain::build_alias_map(sql, &self.query_objects);
+        let mut alias_map = HashMap::new();
+        for view_sql in &self.view_sqls {
+            alias_map.extend(super::explain::build_alias_map(
+                view_sql,
+                &self.lower_to_canonical,
+            ));
+        }
+        alias_map.extend(super::explain::build_alias_map(
+            sql,
+            &self.lower_to_canonical,
+        ));
         let eqp_rows = sqlx::query(sqlx::AssertSqlSafe(format!("EXPLAIN QUERY PLAN {sql}")))
             .fetch_all(pool)
             .await?;
@@ -259,12 +273,23 @@ impl SchemaCatalog {
                 continue;
             };
             let normalized_name = super::explain::normalize_identifier(name);
-            let schema_name = if self.query_objects.contains(&normalized_name) {
-                normalized_name
-            } else if let Some(mapped) = alias_map.get(&normalized_name) {
+            let upper = normalized_name.to_ascii_uppercase();
+            if matches!(
+                upper.as_str(),
+                "SUBQUERY" | "CO-ROUTINE" | "MATERIALIZED" | "CONSTANT"
+            ) {
+                continue;
+            }
+            let lower = normalized_name.to_ascii_lowercase();
+            let schema_name = if let Some(canonical) = self.lower_to_canonical.get(&lower) {
+                canonical.clone()
+            } else if let Some(mapped) = alias_map.get(&lower) {
                 mapped.clone()
             } else {
-                continue;
+                return Err(DependencyResolutionError::UnsupportedObject {
+                    name: normalized_name,
+                    kind: "unresolved query plan target".to_string(),
+                });
             };
 
             let target = self.resolve_query_object(&schema_name)?;

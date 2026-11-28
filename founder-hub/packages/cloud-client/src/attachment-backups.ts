@@ -216,6 +216,9 @@ async function requestJson<T>(input: {
   signal?: AbortSignal;
   timeoutMs: number;
 }): Promise<T> {
+  if (input.signal?.aborted) {
+    throw input.signal.reason ?? abortError();
+  }
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), input.timeoutMs);
   const abort = () => controller.abort();

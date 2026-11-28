@@ -67,6 +67,9 @@ pub enum SyncError {
     #[error("Shared note recap email is unavailable")]
     RecapEmailUnavailable,
 
+    #[error("Shared note recap email limit reached")]
+    RecapEmailRateLimited,
+
     #[error("CloudSync credential service is unavailable")]
     Upstream,
 
@@ -224,6 +227,11 @@ impl IntoResponse for SyncError {
                 StatusCode::BAD_GATEWAY,
                 "shared_note_recap_email_unavailable",
                 "Shared note recap email is unavailable".to_string(),
+            ),
+            Self::RecapEmailRateLimited => (
+                StatusCode::TOO_MANY_REQUESTS,
+                "shared_note_recap_email_rate_limited",
+                "Recap email recipient limit reached; try again later".to_string(),
             ),
             Self::Upstream => (
                 StatusCode::BAD_GATEWAY,

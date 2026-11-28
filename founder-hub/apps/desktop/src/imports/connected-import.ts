@@ -86,6 +86,7 @@ export function connectedImportSyncQueryOptions(
   provider: Pick<MeetingImportProvider, "id" | "name">,
   enabled: boolean,
 ) {
+  // eslint-disable-next-line @tanstack/query/exhaustive-deps -- provider.id uniquely identifies the sync source; provider.name is display metadata only.
   return queryOptions({
     queryKey: connectedImportSyncQueryKey(provider.id),
     queryFn: () => syncConnectedMeetings(provider),
@@ -105,6 +106,7 @@ export function nangoImportSyncQueryOptions(
   headers: Record<string, string> | null,
   enabled: boolean,
 ) {
+  // eslint-disable-next-line @tanstack/query/exhaustive-deps -- provider.id and connectionId identify the sync; auth headers must not become cache keys.
   return queryOptions({
     queryKey: [...connectedImportSyncQueryKey(provider.id), connectionId],
     queryFn: () => syncNangoMeetings(provider, connectionId!, headers!),

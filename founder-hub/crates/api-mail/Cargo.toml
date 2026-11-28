@@ -10,6 +10,7 @@ anlg-api-nango = { workspace = true }
 anlg-google-mail = { workspace = true, features = ["utoipa"] }
 
 axum = { workspace = true }
+tracing = { workspace = true }
 utoipa = { workspace = true }
 
 serde = { workspace = true, features = ["derive"] }

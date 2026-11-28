@@ -285,6 +285,10 @@ fn command_error(error: crate::CloudApiError) -> McpError {
         crate::CloudApiError::NotFound(message) | crate::CloudApiError::InvalidRequest(message) => {
             McpError::invalid_params(message, None)
         }
+        crate::CloudApiError::Internal(message) => {
+            tracing::error!(error = %message, "cloud_mcp_internal_error");
+            McpError::internal_error("Internal server error", None)
+        }
         other => McpError::internal_error(other.to_string(), None),
     }
 }

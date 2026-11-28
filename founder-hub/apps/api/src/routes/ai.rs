@@ -58,6 +58,18 @@ pub(crate) fn router(
         "/stt",
         anlg_transcribe_proxy::callback_router(stt_config.clone()),
     );
+    let paid_ai_rate_limit = rate_limit::RateLimitState::builder()
+        .pro(
+            governor::Quota::with_period(Duration::from_secs(2))
+                .unwrap()
+                .allow_burst(NonZeroU32::new(20).unwrap()),
+        )
+        .free(
+            governor::Quota::with_period(Duration::from_mins(1))
+                .unwrap()
+                .allow_burst(NonZeroU32::new(5).unwrap()),
+        )
+        .build();
     let paid_routes = if research_config.is_none() && pyannote_config.is_none() {
         Router::new()
     } else {
@@ -69,6 +81,10 @@ pub(crate) fn router(
             routes = routes.nest("/pyannote", anlg_api_pyannote::router(config));
         }
         routes
+            .route_layer(middleware::from_fn_with_state(
+                paid_ai_rate_limit,
+                rate_limit::rate_limit,
+            ))
             .route_layer(middleware::from_fn(auth::sentry_and_analytics))
             .route_layer(middleware::from_fn_with_state(
                 auth_state_paid.clone(),

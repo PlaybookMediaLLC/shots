@@ -321,7 +321,12 @@ impl E2eeSyncHook {
             activity: activity.to_string(),
             key: key.to_string(),
         });
-        removed && activities.is_empty()
+        let now_empty = removed && activities.is_empty();
+        drop(activities);
+        if removed {
+            self.activity_changed.notify_waiters();
+        }
+        now_empty
     }
 
     pub fn activity_paused(&self) -> bool {

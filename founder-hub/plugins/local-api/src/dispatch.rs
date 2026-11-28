@@ -147,9 +147,7 @@ pub async fn create_endpoint(
         .lock()
         .await;
     let url = url.trim();
-    if !url.starts_with("http://") && !url.starts_with("https://") {
-        return Err("url must start with http:// or https://".to_string());
-    }
+    validate_webhook_url(url)?;
     if let Some(unknown) = events
         .iter()
         .find(|event| !KNOWN_EVENTS.contains(&event.as_str()))
@@ -326,14 +324,54 @@ async fn deliver_with_retry(
     }
 }
 
+fn validate_webhook_url(raw: &str) -> Result<reqwest::Url, String> {
+    let parsed = reqwest::Url::parse(raw)
+        .map_err(|_| "url must be a valid http:// or https:// URL".to_string())?;
+    if !matches!(parsed.scheme(), "http" | "https") {
+        return Err("url must start with http:// or https://".to_string());
+    }
+    if !parsed.username().is_empty() || parsed.password().is_some() {
+        return Err("webhook URL must not include embedded credentials".to_string());
+    }
+    let host = parsed
+        .host_str()
+        .ok_or_else(|| "webhook URL must include a host".to_string())?;
+    if host.eq_ignore_ascii_case("metadata.google.internal")
+        || host.eq_ignore_ascii_case("metadata.goog")
+        || host.eq_ignore_ascii_case("instance-data")
+    {
+        return Err("webhook URL cannot target cloud metadata endpoints".to_string());
+    }
+    if let Ok(ip) = host.parse::<std::net::IpAddr>() {
+        let is_link_local = match ip {
+            std::net::IpAddr::V4(v4) => v4.is_link_local() || v4.is_unspecified(),
+            std::net::IpAddr::V6(v6) => {
+                (v6.segments()[0] & 0xffc0) == 0xfe80 || v6.is_unspecified()
+            }
+        };
+        if is_link_local {
+            return Err("webhook URL cannot target link-local or metadata addresses".to_string());
+        }
+    }
+    Ok(parsed)
+}
+
 async fn deliver_once(
     endpoint: &anlg_db_app::WebhookEndpointRow,
     event: &str,
     body: &Bytes,
     delivery_id: &str,
 ) -> DeliveryOutcome {
+    if let Err(error) = validate_webhook_url(&endpoint.url) {
+        return DeliveryOutcome {
+            delivered: false,
+            status: format!("blocked: {error}"),
+        };
+    }
+
     let client = match reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(DELIVERY_TIMEOUT_SECS))
+        .redirect(reqwest::redirect::Policy::none())
         .build()
     {
         Ok(client) => client,

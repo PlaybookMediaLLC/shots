@@ -450,12 +450,16 @@ pub const APP_MIGRATION_STEPS: &[anlg_db_migrate::MigrationStep] = &[
     },
     anlg_db_migrate::MigrationStep {
         id: "20260830160000_folder_instructions",
-        scope: anlg_db_migrate::MigrationScope::Plain,
+        scope: anlg_db_migrate::MigrationScope::CloudsyncAlter {
+            table_name: "folders",
+        },
         sql: include_str!("../migrations/20260830160000_folder_instructions.sql"),
     },
     anlg_db_migrate::MigrationStep {
         id: "20260831120000_folder_icons",
-        scope: anlg_db_migrate::MigrationScope::Plain,
+        scope: anlg_db_migrate::MigrationScope::CloudsyncAlter {
+            table_name: "folders",
+        },
         sql: include_str!("../migrations/20260831120000_folder_icons.sql"),
     },
     anlg_db_migrate::MigrationStep {
@@ -613,6 +617,11 @@ pub const APP_MIGRATION_STEPS: &[anlg_db_migrate::MigrationStep] = &[
         id: "20261013090000_recording_import_jobs",
         scope: anlg_db_migrate::MigrationScope::Plain,
         sql: include_str!("../migrations/20261013090000_recording_import_jobs.sql"),
+    },
+    anlg_db_migrate::MigrationStep {
+        id: "20261128030000_fix_local_library_dirty_insert",
+        scope: anlg_db_migrate::MigrationScope::Plain,
+        sql: include_str!("../migrations/20261128030000_fix_local_library_dirty_insert.sql"),
     },
 ];
 

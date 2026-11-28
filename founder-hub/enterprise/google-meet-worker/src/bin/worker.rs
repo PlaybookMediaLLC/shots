@@ -22,18 +22,24 @@ async fn main() -> anyhow::Result<()> {
         .ok();
 
     let config = WorkerConfig::from_env()?;
-    if let Some(job_id) = config.job_id.clone() {
-        return run_job(&config, job_id).await;
-    }
-
-    tracing::info!("polling control plane for dispatched Google Meet capture jobs");
-    let client = reqwest::Client::new();
-    let mut shutdown = false;
     let (shutdown_tx, mut shutdown_rx) = watch::channel(false);
     tokio::spawn(async move {
         shutdown_signal().await;
         let _ = shutdown_tx.send(true);
     });
+
+    if let Some(job_id) = config.job_id.clone() {
+        let _ = run_job(&config, job_id, 1, shutdown_rx).await?;
+        return Ok(());
+    }
+
+    tracing::info!("polling control plane for dispatched Google Meet capture jobs");
+    let client = reqwest::Client::builder()
+        .timeout(Duration::from_secs(15))
+        .redirect(reqwest::redirect::Policy::none())
+        .build()?;
+    let mut terminal_jobs = std::collections::HashSet::new();
+    let mut run_seq: u64 = 0;
     loop {
         if *shutdown_rx.borrow() {
             break;
@@ -42,11 +48,26 @@ async fn main() -> anyhow::Result<()> {
             Ok(job_ids) => {
                 for job_id in job_ids {
                     if *shutdown_rx.borrow() {
-                        shutdown = true;
                         break;
                     }
-                    if let Err(error) = run_job(&config, job_id.clone()).await {
-                        tracing::warn!(job_id, error = %error, "google meet capture job failed");
+                    if terminal_jobs.contains(&job_id) {
+                        continue;
+                    }
+                    run_seq = run_seq.saturating_add(1);
+                    match run_job(&config, job_id.clone(), run_seq, shutdown_rx.clone()).await {
+                        Ok(
+                            CaptureJobSupervisorOutcome::AlreadyTerminal(_)
+                            | CaptureJobSupervisorOutcome::Terminal(_),
+                        ) => {
+                            if terminal_jobs.len() >= 1024 {
+                                terminal_jobs.clear();
+                            }
+                            terminal_jobs.insert(job_id);
+                        }
+                        Ok(CaptureJobSupervisorOutcome::ShutdownBeforeClaim) => break,
+                        Err(error) => {
+                            tracing::warn!(job_id, error = %error, "google meet capture job failed");
+                        }
                     }
                 }
             }
@@ -54,7 +75,7 @@ async fn main() -> anyhow::Result<()> {
                 tracing::warn!(error = %error, "failed to list dispatched capture jobs");
             }
         }
-        if shutdown {
+        if *shutdown_rx.borrow() {
             break;
         }
         tokio::select! {
@@ -65,7 +86,12 @@ async fn main() -> anyhow::Result<()> {
     Ok(())
 }
 
-async fn run_job(config: &WorkerConfig, job_id: String) -> anyhow::Result<()> {
+async fn run_job(
+    config: &WorkerConfig,
+    job_id: String,
+    run_seq: u64,
+    shutdown_rx: watch::Receiver<bool>,
+) -> anyhow::Result<CaptureJobSupervisorOutcome> {
     let store = FilesystemRecordingStore::new(&config.recording_root).await?;
     let sink = ChunkedRecordingSink::new(
         ChunkedRecordingConfig {
@@ -103,21 +129,20 @@ async fn run_job(config: &WorkerConfig, job_id: String) -> anyhow::Result<()> {
         job_id,
         config.workspace_token.clone(),
     ))?;
+    let lease_nonce = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis();
     let supervisor = CaptureJobSupervisor::new(
         control_plane,
         runtime,
         config.worker_id.clone(),
-        format!("lease-{}", std::process::id()),
+        format!("lease-{}-{lease_nonce}-{run_seq}", std::process::id()),
         CaptureJobSupervisorConfig::default(),
     )?;
 
-    let (shutdown_tx, shutdown_rx) = watch::channel(false);
-    tokio::spawn(async move {
-        shutdown_signal().await;
-        let _ = shutdown_tx.send(true);
-    });
-
-    match supervisor.run(shutdown_rx).await? {
+    let outcome = supervisor.run(shutdown_rx).await?;
+    match &outcome {
         CaptureJobSupervisorOutcome::AlreadyTerminal(state) => {
             tracing::info!(?state, "capture job was already terminal");
         }
@@ -128,7 +153,7 @@ async fn run_job(config: &WorkerConfig, job_id: String) -> anyhow::Result<()> {
             tracing::info!(?state, "capture job reached a terminal state");
         }
     }
-    Ok(())
+    Ok(outcome)
 }
 
 async fn list_dispatched_meet_jobs(

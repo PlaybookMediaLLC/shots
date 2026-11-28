@@ -51,7 +51,12 @@ export function useLegacyMigrationCleanup() {
     ? !status.migrationVerified || status.available
     : !query.isPending;
 
-  return { ...query, visible };
+  return {
+    data: query.data,
+    error: query.error,
+    isPending: query.isPending,
+    visible,
+  };
 }
 
 export function LegacyMigrationCleanupRow() {

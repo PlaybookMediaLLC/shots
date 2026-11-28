@@ -27,7 +27,7 @@ pub async fn import_meetings(
     proxy: &OwnedNangoProxy,
     known_meeting_ids: &[String],
 ) -> Result<ZoomImportResult, String> {
-    let known = known_meeting_ids.iter().cloned().collect::<HashSet<_>>();
+    let mut known = known_meeting_ids.iter().cloned().collect::<HashSet<_>>();
     let mut recordings = Vec::new();
     let mut warnings = Vec::new();
 
@@ -56,7 +56,7 @@ pub async fn import_meetings(
         let Some(external_id) = recording.external_id() else {
             continue;
         };
-        if known.contains(&external_id) {
+        if !known.insert(external_id) {
             continue;
         }
 
@@ -124,32 +124,65 @@ fn recording_windows() -> Vec<(chrono::NaiveDate, chrono::NaiveDate)> {
     windows
 }
 
-async fn download_transcript(
-    proxy: &OwnedNangoProxy,
-    download_url: &str,
-) -> Vec<TranscriptSegment> {
-    let Ok(url) = Url::parse(download_url) else {
-        return Vec::new();
-    };
-    let origin = format!("{}://{}", url.scheme(), url.host_str().unwrap_or("zoom.us"));
+const TRANSCRIPT_DOWNLOAD_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
+const MAX_TRANSCRIPT_BYTES: usize = 25 * 1024 * 1024;
+
+fn validate_zoom_download_url(download_url: &str) -> Option<(String, String)> {
+    let url = Url::parse(download_url).ok()?;
+    if url.scheme() != "https" || !url.username().is_empty() || url.password().is_some() {
+        return None;
+    }
+    let host = url.host_str()?.trim_end_matches('.').to_ascii_lowercase();
+    if host.parse::<std::net::IpAddr>().is_ok() {
+        return None;
+    }
+    let allowed = ["zoom.us", "zoomgov.com", "zoom.com"]
+        .iter()
+        .any(|domain| host == *domain || host.ends_with(&format!(".{domain}")));
+    if !allowed {
+        return None;
+    }
+    let origin = url.origin().ascii_serialization();
     let path = match url.query() {
         Some(query) => format!("{}?{query}", url.path()),
         None => url.path().to_string(),
     };
-    let response = match proxy.clone().base_url_override(origin).get(&path) {
-        Ok(request) => request.send().await,
-        Err(_) => return Vec::new(),
-    };
-    let Ok(response) = response else {
+    Some((origin, path))
+}
+
+async fn download_transcript(
+    proxy: &OwnedNangoProxy,
+    download_url: &str,
+) -> Vec<TranscriptSegment> {
+    let Some((origin, path)) = validate_zoom_download_url(download_url) else {
         return Vec::new();
+    };
+    let response = match proxy.clone().base_url_override(origin).get(&path) {
+        Ok(request) => match request.timeout(TRANSCRIPT_DOWNLOAD_TIMEOUT).send().await {
+            Ok(response) => response,
+            Err(_) => return Vec::new(),
+        },
+        Err(_) => return Vec::new(),
     };
     if !response.status().is_success() {
         return Vec::new();
     }
-    let Ok(body) = response.text().await else {
+    if response
+        .content_length()
+        .is_some_and(|len| len > MAX_TRANSCRIPT_BYTES as u64)
+    {
+        return Vec::new();
+    }
+    let Ok(bytes) = response.bytes().await else {
         return Vec::new();
     };
-    parse_vtt(&body)
+    if bytes.len() > MAX_TRANSCRIPT_BYTES {
+        return Vec::new();
+    }
+    let Ok(body) = std::str::from_utf8(&bytes) else {
+        return Vec::new();
+    };
+    parse_vtt(body)
 }
 
 fn safe_file_component(value: &str) -> String {
@@ -167,5 +200,20 @@ fn safe_file_component(value: &str) -> String {
         "meeting".to_string()
     } else {
         sanitized
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::validate_zoom_download_url;
+
+    #[test]
+    fn validate_zoom_download_url_enforces_https_and_zoom_domains() {
+        assert!(validate_zoom_download_url("https://us06web.zoom.us/rec/download/abc").is_some());
+        assert!(validate_zoom_download_url("https://zoomgov.com/rec/download/abc").is_some());
+        assert!(validate_zoom_download_url("http://us06web.zoom.us/rec/download/abc").is_none());
+        assert!(validate_zoom_download_url("https://127.0.0.1/rec/download/abc").is_none());
+        assert!(validate_zoom_download_url("https://evil-zoom.us/rec/download/abc").is_none());
+        assert!(validate_zoom_download_url("https://user@zoom.us/rec/download/abc").is_none());
     }
 }

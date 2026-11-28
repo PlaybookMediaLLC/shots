@@ -38,19 +38,27 @@ function isFileDropRemainder(
 }
 
 export function fileHandlerPlugin(config: FileHandlerConfig) {
+  function clampedPos(view: EditorView, pos?: number): number | undefined {
+    if (pos == null) return undefined;
+    return Math.max(0, Math.min(pos, view.state.doc.content.size));
+  }
+
   function insertImage(
     view: EditorView,
     url: string,
     attachmentId: string | null,
     pos?: number,
-  ) {
+  ): number | undefined {
+    if (view.isDestroyed) return undefined;
     const imageType = view.state.schema.nodes.image;
     const node = imageType.create({ src: url, attachmentId });
+    const safePos = clampedPos(view, pos);
     const tr =
-      pos != null
-        ? view.state.tr.insert(pos, node)
+      safePos != null
+        ? view.state.tr.insert(safePos, node)
         : view.state.tr.replaceSelectionWith(node);
     view.dispatch(tr);
+    return safePos != null ? safePos + node.nodeSize : undefined;
   }
 
   function insertFileAttachment(
@@ -64,26 +72,32 @@ export function fileHandlerPlugin(config: FileHandlerConfig) {
       size: number;
     },
     pos?: number,
-  ) {
+  ): number | undefined {
+    if (view.isDestroyed) return undefined;
     const attachmentType = view.state.schema.nodes.fileAttachment;
-    if (!attachmentType) return;
+    if (!attachmentType) return pos;
     const node = attachmentType.create(attrs);
+    const safePos = clampedPos(view, pos);
     const tr =
-      pos != null
-        ? view.state.tr.insert(pos, node)
+      safePos != null
+        ? view.state.tr.insert(safePos, node)
         : view.state.tr.replaceSelectionWith(node);
     view.dispatch(tr);
+    return safePos != null ? safePos + node.nodeSize : undefined;
   }
 
   async function handleFiles(view: EditorView, files: File[], pos?: number) {
+    let nextPos = pos;
     for (const file of files) {
+      if (view.isDestroyed) return;
       if (config.onFileUpload) {
         try {
           const result = await config.onFileUpload(file);
+          if (view.isDestroyed) return;
           if (isImageFile(file)) {
-            insertImage(view, result.url, result.attachmentId, pos);
+            nextPos = insertImage(view, result.url, result.attachmentId, nextPos);
           } else {
-            insertFileAttachment(
+            nextPos = insertFileAttachment(
               view,
               {
                 attachmentId: result.attachmentId,
@@ -93,7 +107,7 @@ export function fileHandlerPlugin(config: FileHandlerConfig) {
                 path: result.path,
                 size: file.size,
               },
-              pos,
+              nextPos,
             );
           }
         } catch (error) {
@@ -102,10 +116,12 @@ export function fileHandlerPlugin(config: FileHandlerConfig) {
         }
       } else if (isImageFile(file)) {
         const reader = new FileReader();
-        reader.readAsDataURL(file);
+        const insertAt = nextPos;
         reader.onload = () => {
-          insertImage(view, reader.result as string, null, pos);
+          if (view.isDestroyed || typeof reader.result !== "string") return;
+          insertImage(view, reader.result, null, insertAt);
         };
+        reader.readAsDataURL(file);
       }
     }
   }

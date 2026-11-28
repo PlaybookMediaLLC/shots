@@ -17,6 +17,7 @@ use sha2::Sha256;
 const IP: &str = "x-anarlog-client-ip";
 const TIME: &str = "x-anarlog-client-ip-time";
 const SIGNATURE: &str = "x-anarlog-client-ip-signature";
+pub const VERIFIED_CLIENT_IP: &str = "x-anarlog-verified-client-ip";
 const DOMAIN: &[u8] = b"anarlog.gateway.client-ip.v1\0";
 
 fn now() -> u64 {
@@ -24,6 +25,38 @@ fn now() -> u64 {
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
         .as_secs()
+}
+
+fn trusted_proxy_hops() -> usize {
+    std::env::var("TRUSTED_PROXY_HOPS")
+        .ok()
+        .and_then(|v| v.trim().parse::<usize>().ok())
+        .filter(|&n| n >= 1)
+        .unwrap_or(1)
+}
+
+pub fn extract_forwarded_client_ip(headers: &HeaderMap) -> Option<IpAddr> {
+    let hops = trusted_proxy_hops();
+    let ips: Vec<IpAddr> = headers
+        .get_all("x-forwarded-for")
+        .iter()
+        .filter_map(|value| value.to_str().ok())
+        .flat_map(|value| value.split(','))
+        .filter_map(|part| part.trim().parse::<IpAddr>().ok())
+        .collect();
+    if ips.is_empty() {
+        return None;
+    }
+    let idx = ips.len().saturating_sub(hops);
+    ips.get(idx).copied()
+}
+
+pub fn resolve_client_ip(headers: &HeaderMap) -> Option<IpAddr> {
+    headers
+        .get(VERIFIED_CLIENT_IP)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.parse::<IpAddr>().ok())
+        .or_else(|| extract_forwarded_client_ip(headers))
 }
 
 fn mac(key: &str, ip: &str, time: &str) -> Hmac<Sha256> {
@@ -41,11 +74,7 @@ pub(super) fn sign(headers: &mut HeaderMap, key: &str) {
     for name in [IP, TIME, SIGNATURE] {
         headers.remove(name);
     }
-    let Some(ip) = headers
-        .get("do-connecting-ip")
-        .and_then(|value| value.to_str().ok())
-        .and_then(|value| value.parse::<IpAddr>().ok())
-    else {
+    let Some(ip) = resolve_client_ip(headers) else {
         return;
     };
     let ip = ip.to_string();
@@ -71,13 +100,20 @@ fn verified(headers: &HeaderMap, key: &str, now: u64) -> Option<HeaderValue> {
 }
 
 pub async fn restore(State(key): State<Arc<str>>, mut request: Request, next: Next) -> Response {
-    // A role service sees the gateway as its client. Only a recent authenticated
-    // assertion may restore the original rate-limit identity.
-    if let Some(ip) = verified(request.headers(), &key, now()) {
-        request.headers_mut().insert("do-connecting-ip", ip);
-    }
+    // Strip any client-supplied internal or legacy proxy headers before resolving trusted IP.
+    request.headers_mut().remove(VERIFIED_CLIENT_IP);
+    request.headers_mut().remove("do-connecting-ip");
+
+    let resolved = verified(request.headers(), &key, now()).or_else(|| {
+        extract_forwarded_client_ip(request.headers())
+            .and_then(|ip| HeaderValue::from_str(&ip.to_string()).ok())
+    });
+
     for name in [IP, TIME, SIGNATURE] {
         request.headers_mut().remove(name);
+    }
+    if let Some(ip) = resolved {
+        request.headers_mut().insert(VERIFIED_CLIENT_IP, ip);
     }
     next.run(request).await
 }
@@ -89,7 +125,10 @@ mod tests {
     #[test]
     fn unsigned_tampered_expired_and_wrong_key_assertions_are_rejected() {
         let mut headers = HeaderMap::new();
-        headers.insert("do-connecting-ip", HeaderValue::from_static("192.0.2.1"));
+        headers.insert(
+            "x-forwarded-for",
+            HeaderValue::from_static("198.51.100.99, 192.0.2.1"),
+        );
         headers.insert(IP, HeaderValue::from_static("192.0.2.99"));
         assert!(verified(&headers, "key", now()).is_none());
         sign(&mut headers, "key");
@@ -100,7 +139,8 @@ mod tests {
         assert!(verified(&headers, "key", signed_at - 61).is_none());
         headers.insert(IP, HeaderValue::from_static("192.0.2.99"));
         assert!(verified(&headers, "key", now()).is_none());
-        headers.remove("do-connecting-ip");
+        headers.remove("x-forwarded-for");
+        headers.insert("do-connecting-ip", HeaderValue::from_static("203.0.113.5"));
         sign(&mut headers, "key");
         assert!(!headers.contains_key(SIGNATURE));
     }

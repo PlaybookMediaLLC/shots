@@ -80,20 +80,25 @@ pub(crate) async fn grant(
         .await
         .map_err(|_| StatusCode::BAD_GATEWAY)?;
     let token = format!("{}{}", Uuid::new_v4().simple(), Uuid::new_v4().simple());
+    let mut newly_created_upload_id: Option<String> = None;
     if let Some(row) = existing {
-        let mut stored_metadata = row.metadata.clone();
-        stored_metadata
-            .as_object_mut()
-            .ok_or(StatusCode::BAD_GATEWAY)?
-            .remove("uploadSession");
-        if row.owner_user_id != owner
-            || row.content_type != content_type
-            || row.size_bytes != size as i64
-            || stored_metadata != metadata
-        {
+        if row.owner_user_id != owner {
             return Err(StatusCode::CONFLICT);
         }
         let restart = row.status == "aborted";
+        if !restart {
+            let mut stored_metadata = row.metadata.clone();
+            stored_metadata
+                .as_object_mut()
+                .ok_or(StatusCode::BAD_GATEWAY)?
+                .remove("uploadSession");
+            if row.content_type != content_type
+                || row.size_bytes != size as i64
+                || stored_metadata != metadata
+            {
+                return Err(StatusCode::CONFLICT);
+            }
+        }
         let mut row = row.into_active_model();
         if restart {
             let mut metadata = metadata;
@@ -106,13 +111,21 @@ pub(crate) async fn grant(
                 .begin_upload(bucket, key, content_type, &metadata)
                 .await
                 .map_err(|_| StatusCode::BAD_GATEWAY)?;
+            newly_created_upload_id = Some(upload_id.clone());
             row.upload_id = Set(upload_id);
+            row.content_type = Set(content_type.into());
+            row.size_bytes = Set(size as i64);
             row.metadata = Set(metadata);
             row.status = Set("active".into());
         }
         row.token_hash = Set(hash(&token));
         row.expires_at = Set(expiry);
-        row.update(&tx).await.map_err(|_| StatusCode::BAD_GATEWAY)?;
+        if row.update(&tx).await.is_err() {
+            if let Some(upload_id) = newly_created_upload_id.as_deref() {
+                let _ = state.storage.abort_upload(bucket, key, upload_id).await;
+            }
+            return Err(StatusCode::BAD_GATEWAY);
+        }
     } else {
         let id = Uuid::new_v4();
         let mut metadata = metadata;
@@ -125,13 +138,14 @@ pub(crate) async fn grant(
             .begin_upload(bucket, key, content_type, &metadata)
             .await
             .map_err(|_| StatusCode::BAD_GATEWAY)?;
+        newly_created_upload_id = Some(upload_id.clone());
         let result = file_upload::ActiveModel {
             id: Set(id),
             bucket: Set(bucket.into()),
             object_key: Set(key.into()),
             owner_user_id: Set(owner),
             token_hash: Set(hash(&token)),
-            upload_id: Set(upload_id.clone()),
+            upload_id: Set(upload_id),
             content_type: Set(content_type.into()),
             metadata: Set(metadata),
             size_bytes: Set(size as i64),
@@ -142,11 +156,18 @@ pub(crate) async fn grant(
         .insert(&tx)
         .await;
         if result.is_err() {
-            let _ = state.storage.abort_upload(bucket, key, &upload_id).await;
+            if let Some(upload_id) = newly_created_upload_id.as_deref() {
+                let _ = state.storage.abort_upload(bucket, key, upload_id).await;
+            }
             return Err(StatusCode::BAD_GATEWAY);
         }
     }
-    tx.commit().await.map_err(|_| StatusCode::BAD_GATEWAY)?;
+    if tx.commit().await.is_err() {
+        if let Some(upload_id) = newly_created_upload_id.as_deref() {
+            let _ = state.storage.abort_upload(bucket, key, upload_id).await;
+        }
+        return Err(StatusCode::BAD_GATEWAY);
+    }
     Ok(token)
 }
 
@@ -350,6 +371,28 @@ fn owned_file(bucket: &str, key: &str, owner: &str) -> Result<()> {
     Ok(())
 }
 
+fn is_allowed_audio_content_type(content_type: &str) -> bool {
+    matches!(
+        content_type,
+        "audio/mpeg"
+            | "audio/mp3"
+            | "audio/mp4"
+            | "audio/m4a"
+            | "audio/x-m4a"
+            | "audio/wav"
+            | "audio/x-wav"
+            | "audio/wave"
+            | "audio/webm"
+            | "audio/ogg"
+            | "audio/flac"
+            | "audio/aac"
+            | "audio/opus"
+            | "audio/pcm"
+            | "audio/l16"
+            | "audio/L16"
+    )
+}
+
 async fn begin(
     State(state): State<AppState>,
     axum::Extension(auth): axum::Extension<anlg_api_auth::AuthContext>,
@@ -358,23 +401,23 @@ async fn begin(
     owned_file(&request.bucket, &request.key, &auth.claims.sub)?;
     if request.size == 0
         || request.size > MAX_OBJECT_SIZE
-        || request.bucket == "profile-avatars"
+        || (request.bucket == "profile-avatars"
             && (request.size > 262144
-                || !matches!(request.content_type.as_str(), "image/jpeg" | "image/png"))
+                || !matches!(request.content_type.as_str(), "image/jpeg" | "image/png")))
+        || (request.bucket == "audio-files"
+            && !is_allowed_audio_content_type(&request.content_type))
     {
         return Err(StatusCode::BAD_REQUEST);
     }
     let principal = auth.principal().map_err(|_| StatusCode::UNAUTHORIZED)?;
+    // Verify the authenticated member's Shots permission boundary before issuing an upload grant,
+    // without inserting a phantom founder_hub_files.objects row before upload completion.
     let tx = state
         .config
         .database
         .transaction(&principal)
         .await
         .map_err(|_| StatusCode::FORBIDDEN)?;
-    tx.execute_raw(Statement::from_sql_and_values(DbBackend::Postgres,
-        "INSERT INTO founder_hub_files.objects(bucket_id,name,owner,metadata) VALUES($1,$2,$3,$4) ON CONFLICT(bucket_id,name) DO NOTHING",
-        [request.bucket.clone().into(), request.key.clone().into(), auth.claims.sub.clone().into(), json!({"size":request.size,"mimetype":request.content_type}).into()]))
-        .await.map_err(|_| StatusCode::FORBIDDEN)?;
     tx.commit().await.map_err(|_| StatusCode::BAD_GATEWAY)?;
     let expiry = (chrono::Utc::now() + chrono::Duration::minutes(30)).to_rfc3339();
     let token = grant(

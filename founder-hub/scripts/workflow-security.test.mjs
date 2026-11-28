@@ -62,3 +62,19 @@ test("staging and release result steps treat shell metacharacters as literal dat
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+test("workflows never use invalid $/.github/ local action references", async () => {
+  const { readdir } = await import("node:fs/promises");
+  const dirUrl = new URL("../.github/workflows/", import.meta.url);
+  const files = (await readdir(dirUrl)).filter(
+    (name) => name.endsWith(".yml") || name.endsWith(".yaml"),
+  );
+  for (const name of files) {
+    const source = await readFile(new URL(name, dirUrl), "utf8");
+    assert.doesNotMatch(
+      source,
+      /uses:\s*\$\//,
+      `${name} contains invalid local action reference 'uses: $/'`,
+    );
+  }
+});

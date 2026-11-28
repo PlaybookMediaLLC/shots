@@ -225,6 +225,15 @@ impl<'a, R: tauri::Runtime, M: tauri::Manager<R>> Listener2<'a, R, M> {
     ) -> Result<String, String> {
         use tauri_plugin_settings::SettingsPluginExt;
 
+        if session_id.is_empty()
+            || session_id == "."
+            || session_id == ".."
+            || session_id.contains(['/', '\\'])
+            || session_id.chars().any(char::is_control)
+        {
+            return Err("invalid session_id".to_string());
+        }
+
         let base = self
             .manager
             .settings()

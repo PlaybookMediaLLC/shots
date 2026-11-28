@@ -209,6 +209,7 @@ export function SlackRecapForm({
   const connected = Boolean(
     slackConnection && slackConnection.status !== "reconnect_required",
   );
+  // eslint-disable-next-line @tanstack/query/exhaustive-deps -- Cache by account; rotating access tokens must not become cache keys.
   const channels = useQuery({
     queryKey: ["slack-channels", auth.session?.user.id],
     enabled: connected && Boolean(auth.session?.access_token),

@@ -105,6 +105,7 @@ pub struct SharedNotesConfig {
     pub(crate) database: anlg_cloud_db::Database,
     pub(crate) storage: anlg_r2_storage::Storage,
     pub(crate) handoff_signing_key: String,
+    pub(crate) share_origin: String,
     pub(crate) loops_api_key: Option<String>,
     pub(crate) loops_api_base: Option<reqwest::Url>,
     pub(crate) resend_api_key: Option<String>,
@@ -125,12 +126,24 @@ impl SharedNotesConfig {
             database,
             storage,
             handoff_signing_key,
+            share_origin: "https://shots.playbookmedia.io".to_string(),
             loops_api_key: None,
             loops_api_base: None,
             resend_api_key: None,
             resend_api_base: None,
             resend_from_email: None,
         })
+    }
+
+    pub fn with_share_origin(mut self, origin: impl Into<String>) -> Result<Self, String> {
+        let raw = origin.into();
+        let parsed = reqwest::Url::parse(raw.trim())
+            .map_err(|_| "share origin must be a valid http(s) URL".to_string())?;
+        if !matches!(parsed.scheme(), "http" | "https") || parsed.host_str().is_none() {
+            return Err("share origin must use http or https with a host".to_string());
+        }
+        self.share_origin = parsed.origin().ascii_serialization();
+        Ok(self)
     }
 
     pub fn with_resend_email(

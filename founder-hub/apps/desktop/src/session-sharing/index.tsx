@@ -531,6 +531,7 @@ export function SessionShareButton({
     activeSharePanelIdentity?.ownerUserId ?? "",
     activeSharePanelIdentity?.shareId ?? "",
   );
+  // eslint-disable-next-line @tanstack/query/exhaustive-deps -- Auth supplies request credentials; ownerUserId and shareId are the cache identity.
   const shareQuery = useQuery({
     queryKey,
     enabled: Boolean(activeSharePanelIdentity),

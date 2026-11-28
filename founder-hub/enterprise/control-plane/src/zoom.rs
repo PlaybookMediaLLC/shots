@@ -1579,6 +1579,7 @@ mod tests {
 
         async fn dispatch_due_scheduled_captures(
             &self,
+            _workspace_id: Option<&str>,
             _now: chrono::DateTime<Utc>,
         ) -> Result<Vec<CaptureJobStatus>, StoreError> {
             Ok(Vec::new())

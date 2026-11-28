@@ -28,12 +28,12 @@ const validateSearch = z.object({
 export const Route = createFileRoute("/_view/app/checkout")({
   validateSearch,
   beforeLoad: ({ context }) => {
+    const shotsUserId = context.user?.shotsUserId;
+    if (!shotsUserId) {
+      throw redirect({ to: "/auth/", search: { flow: "web" } });
+    }
     throw redirect({
-      href: getShotsSettingsUrl(
-        env.VITE_SHOTS_URL,
-        context.user?.shotsUserId ?? "",
-        "billing",
-      ),
+      href: getShotsSettingsUrl(env.VITE_SHOTS_URL, shotsUserId, "billing"),
     } as any);
   },
 });

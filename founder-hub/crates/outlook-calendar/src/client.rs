@@ -33,7 +33,7 @@ impl<C: HttpClient> OutlookCalendarClient<C> {
     }
 
     pub async fn list_events(&self, req: ListEventsRequest) -> Result<ListEventsResponse, Error> {
-        let calendar_id = &req.calendar_id;
+        let calendar_id = urlencoding::encode(&req.calendar_id);
 
         let use_calendar_view = req.start_date_time.is_some() && req.end_date_time.is_some();
 
@@ -97,7 +97,7 @@ impl<C: HttpClient> OutlookCalendarClient<C> {
     }
 
     pub async fn create_event(&self, req: CreateEventRequest) -> Result<Event, Error> {
-        let calendar_id = &req.calendar_id;
+        let calendar_id = urlencoding::encode(&req.calendar_id);
         let path = format!("/me/calendars/{calendar_id}/events");
 
         let body = serde_json::to_vec(&req.event)?;

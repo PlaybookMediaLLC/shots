@@ -395,14 +395,20 @@ function hydrateSharedAttachmentAttrs(
       typeof sharedAttachmentId === "string"
         ? manifest.get(sharedAttachmentId)
         : undefined;
-    if (!attachment) return content ? { ...node, content } : node;
+    if (node.type !== "image" && node.type !== "fileAttachment") {
+      return content ? { ...node, content } : node;
+    }
     const attrs = { ...node.attrs };
-    if (node.type === "image") {
-      attrs.alt = attachment.filename;
-    } else if (node.type === "fileAttachment") {
-      attrs.name = attachment.filename;
-      attrs.mimeType = attachment.contentType;
-      attrs.size = attachment.sizeBytes;
+    delete attrs.path;
+    delete attrs.src;
+    if (attachment) {
+      if (node.type === "image") {
+        attrs.alt = attachment.filename;
+      } else if (node.type === "fileAttachment") {
+        attrs.name = attachment.filename;
+        attrs.mimeType = attachment.contentType;
+        attrs.size = attachment.sizeBytes;
+      }
     }
     return { ...node, attrs, ...(content ? { content } : {}) };
   };

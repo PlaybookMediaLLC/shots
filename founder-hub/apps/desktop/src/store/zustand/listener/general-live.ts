@@ -731,7 +731,9 @@ export const startLiveSession = <T extends LiveStore>(
         console.error(JSON.stringify(cause));
         const error = getCaptureStartErrorMessage(cause);
         const currentLive = get().live;
-        clearLiveInterval(currentLive.intervalId);
+        if (currentLive.sessionId === targetSessionId) {
+          clearLiveInterval(currentLive.intervalId);
+        }
         clearLiveEventUnlisteners(
           currentLive.eventUnlistenersBySession[targetSessionId],
         );
@@ -815,6 +817,15 @@ export const attachLiveSession = <T extends LiveStore>(
     }
   };
 
+  const resetInactiveLoading = () => {
+    setLiveState(set, (live) => {
+      if (live.sessionId === targetSessionId && live.status === "inactive") {
+        live.loading = false;
+        live.sessionId = null;
+      }
+    });
+  };
+
   const currentLive = get().live;
   if (currentLive.eventUnlistenersBySession[targetSessionId]) {
     if (!options?.handlePersist && !options?.onStopped) {
@@ -828,6 +839,8 @@ export const attachLiveSession = <T extends LiveStore>(
             "[listener] capture snapshot unavailable:",
             result.error,
           );
+          clearAttachedCallbacks();
+          resetInactiveLoading();
           return "error";
         }
 
@@ -841,11 +854,25 @@ export const attachLiveSession = <T extends LiveStore>(
           snapshot.finalizingSessionIds.includes(targetSessionId);
         if (!isAttached) {
           clearAttachedCallbacks();
+          const staleUnlisteners =
+            get().live.eventUnlistenersBySession[targetSessionId];
+          clearLiveEventUnlisteners(staleUnlisteners);
+          setLiveState(set, (live) => {
+            if (
+              live.eventUnlistenersBySession[targetSessionId] ===
+              staleUnlisteners
+            ) {
+              delete live.eventUnlistenersBySession[targetSessionId];
+            }
+          });
+          resetInactiveLoading();
         }
         return isAttached ? "attached" : "inactive";
       })
       .catch((error) => {
         console.error("[listener] capture snapshot unavailable:", error);
+        clearAttachedCallbacks();
+        resetInactiveLoading();
         return "error";
       });
   }
@@ -858,6 +885,23 @@ export const attachLiveSession = <T extends LiveStore>(
       live.sessionId = targetSessionId;
     }
   });
+
+  const cleanupRegisteredAttachment = () => {
+    clearAttachedCallbacks();
+    clearLiveEventUnlisteners(registeredUnlisteners);
+    setLiveState(set, (live) => {
+      if (
+        live.eventUnlistenersBySession[targetSessionId] ===
+        registeredUnlisteners
+      ) {
+        delete live.eventUnlistenersBySession[targetSessionId];
+      }
+      if (live.sessionId === targetSessionId && live.status === "inactive") {
+        live.loading = false;
+        live.sessionId = null;
+      }
+    });
+  };
 
   let bufferedSegmentDeltas: ReturnType<
     typeof createLiveSegmentDeltaBuffer
@@ -894,6 +938,7 @@ export const attachLiveSession = <T extends LiveStore>(
     ) {
       clearLiveEventUnlisteners(unlisteners);
       clearAttachedCallbacks();
+      resetInactiveLoading();
       return "error" as const;
     }
 
@@ -909,6 +954,7 @@ export const attachLiveSession = <T extends LiveStore>(
         snapshotResult.error,
       );
       replayBufferedSegmentDeltas();
+      cleanupRegisteredAttachment();
       return "error" as const;
     }
 
@@ -920,7 +966,7 @@ export const attachLiveSession = <T extends LiveStore>(
         snapshot.activeSessionId === targetSessionId) ||
       snapshot.finalizingSessionIds.includes(targetSessionId);
     if (!isAttached) {
-      clearAttachedCallbacks();
+      cleanupRegisteredAttachment();
     }
     return isAttached ? ("attached" as const) : ("inactive" as const);
   });
@@ -929,22 +975,7 @@ export const attachLiveSession = <T extends LiveStore>(
     Exit.match(exit, {
       onFailure: (cause) => {
         console.error("[listener] failed to attach live session:", cause);
-        clearAttachedCallbacks();
-        clearLiveEventUnlisteners(registeredUnlisteners);
-        setLiveState(set, (live) => {
-          if (
-            live.eventUnlistenersBySession[targetSessionId] ===
-            registeredUnlisteners
-          ) {
-            delete live.eventUnlistenersBySession[targetSessionId];
-          }
-          if (
-            live.sessionId === targetSessionId &&
-            live.status === "inactive"
-          ) {
-            live.sessionId = null;
-          }
-        });
+        cleanupRegisteredAttachment();
         return "error" as const;
       },
       onSuccess: (result) => result,

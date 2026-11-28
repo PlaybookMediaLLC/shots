@@ -141,10 +141,20 @@ async function fetchText(url) {
 }
 
 async function fetchReleaseChecksum(version, asset) {
-  const text = await fetchText(
-    `https://github.com/${REPO}/releases/download/desktop_v${version}/${asset}.sha256`,
-  );
-  return text.trim().split(/\s+/)[0];
+  const baseUrl = `https://github.com/${REPO}/releases/download/desktop_v${version}`;
+  try {
+    const text = await fetchText(`${baseUrl}/${asset}.sha256`);
+    return text.trim().split(/\s+/)[0];
+  } catch {
+    const sums = await fetchText(`${baseUrl}/SHA256SUMS`);
+    for (const line of sums.split(/\r?\n/)) {
+      const [hash, filename] = line.trim().split(/\s+/);
+      if (hash && filename?.replace(/^\*/, "") === asset) {
+        return hash;
+      }
+    }
+    throw new Error(`Checksum for ${asset} not found in SHA256SUMS`);
+  }
 }
 
 async function fetchLicenseChecksum(version) {

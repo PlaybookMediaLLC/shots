@@ -7,7 +7,7 @@ use futures_util::StreamExt;
 
 use crate::analytics::GenerationEvent;
 
-use super::{AnalyticsContext, AppState, report_with_cost};
+use super::{AnalyticsContext, AppState};
 
 pub(super) async fn handle_stream_response(
     state: AppState,
@@ -45,6 +45,11 @@ pub(super) async fn handle_stream_response(
         scope.set_context("gen_ai.response", sentry::protocol::Context::Other(ctx));
     });
 
+    let upstream_content_type = response
+        .headers()
+        .get(reqwest::header::CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok())
+        .map(ToOwned::to_owned);
     let upstream = response.bytes_stream();
     let stream_span = span.clone();
 
@@ -78,34 +83,43 @@ pub(super) async fn handle_stream_response(
         }
 
         if let Some(generation_id) = accumulator.generation_id {
-                if let Some(model) = accumulator.model.as_deref() {
-                    stream_span.record("gen_ai.response.model", model);
-                }
-                stream_span.record("gen_ai.usage.input_tokens", accumulator.input_tokens as i64);
-                stream_span.record("gen_ai.usage.output_tokens", accumulator.output_tokens as i64);
-            if let Some(analytics) = analytics {
-                let event = GenerationEvent {
-                    fingerprint: analytics_ctx.fingerprint,
-                    user_id: analytics_ctx.user_id,
-                    generation_id,
-                    model: accumulator.model.unwrap_or_default(),
-                    input_tokens: accumulator.input_tokens,
-                    output_tokens: accumulator.output_tokens,
-                    latency: start_time.elapsed().as_secs_f64(),
-                    http_status,
-                    total_cost: None,
-                    provider_name: provider.name().to_string(),
-                    base_url: provider.base_url().to_string(),
-                };
-                report_with_cost(&*analytics, &*provider, &client, &api_key, event).await;
+            if let Some(model) = accumulator.model.as_deref() {
+                stream_span.record("gen_ai.response.model", model);
             }
+            stream_span.record("gen_ai.usage.input_tokens", accumulator.input_tokens as i64);
+            stream_span.record("gen_ai.usage.output_tokens", accumulator.output_tokens as i64);
+            let event = GenerationEvent {
+                fingerprint: analytics_ctx.fingerprint,
+                user_id: analytics_ctx.user_id,
+                generation_id,
+                model: accumulator.model.unwrap_or_default(),
+                input_tokens: accumulator.input_tokens,
+                output_tokens: accumulator.output_tokens,
+                latency: start_time.elapsed().as_secs_f64(),
+                http_status,
+                total_cost: None,
+                provider_name: provider.name().to_string(),
+                base_url: provider.base_url().to_string(),
+            };
+            super::spawn_analytics_report(
+                analytics,
+                provider,
+                client,
+                api_key,
+                event,
+            );
         }
     };
 
+    let response_content_type = if status.is_success() {
+        "text/event-stream".to_string()
+    } else {
+        upstream_content_type.unwrap_or_else(|| "application/json".to_string())
+    };
     let body = Body::from_stream(output_stream);
     Response::builder()
         .status(status)
-        .header("Content-Type", "text/event-stream")
+        .header("Content-Type", response_content_type)
         .header("Cache-Control", "no-cache")
         .body(body)
         .unwrap()

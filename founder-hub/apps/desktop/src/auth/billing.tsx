@@ -81,16 +81,22 @@ export function BillingProvider({ children }: { children: ReactNode }) {
 
       setIsUpgradingToPro(true);
       try {
+        if (!auth?.session) {
+          await auth?.signIn();
+          return;
+        }
         const url = await buildWebAppUrl("/app/checkout", { source });
         await openUrlWithInstruction(url, "billing", (u) =>
           openerCommands.openUrl(u, null),
         );
+      } catch (error) {
+        console.error("[billing] failed to open upgrade flow", error);
       } finally {
         upgradeInFlightRef.current = false;
         setIsUpgradingToPro(false);
       }
     },
-    [],
+    [auth],
   );
 
   const upgradeToPro = useCallback(() => {

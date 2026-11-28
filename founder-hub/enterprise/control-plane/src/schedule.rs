@@ -100,21 +100,38 @@ pub fn decide_schedule(policy: &CapturePolicy, event: &CalendarEventInput) -> Sc
 }
 
 pub fn scheduled_job_id(calendar_event_id: &str) -> String {
-    let mut job_id = String::from("cal-");
-    for byte in calendar_event_id.bytes() {
-        if job_id.len() >= 128 {
-            break;
-        }
+    use sha2::{Digest, Sha256};
+
+    let is_plain_safe = !calendar_event_id.is_empty()
+        && calendar_event_id.len() <= 100
+        && calendar_event_id
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || b"-_.".contains(&byte));
+    if is_plain_safe {
+        return format!("cal-{calendar_event_id}");
+    }
+
+    let digest = Sha256::digest(calendar_event_id.as_bytes());
+    let mut hash_hex = String::with_capacity(16);
+    for byte in &digest[..8] {
+        use std::fmt::Write;
+        let _ = write!(&mut hash_hex, "{byte:02x}");
+    }
+
+    // Reserve space for "cal-" (4) + "-" (1) + 16 hex chars (16) = 21 bytes so
+    // `job_id.len() <= 124` and `format!("bot-{job_id}").len() <= 128`.
+    let mut prefix = String::with_capacity(99);
+    for byte in calendar_event_id.bytes().take(99) {
         if byte.is_ascii_alphanumeric() || b"-_.".contains(&byte) {
-            job_id.push(byte as char);
+            prefix.push(byte as char);
         } else {
-            job_id.push('-');
+            prefix.push('-');
         }
     }
-    if job_id == "cal-" {
-        "cal-event".into()
+    if prefix.is_empty() {
+        format!("cal-event-{hash_hex}")
     } else {
-        job_id
+        format!("cal-{prefix}-{hash_hex}")
     }
 }
 
@@ -183,5 +200,14 @@ mod tests {
     fn job_ids_are_stable_identifiers_for_the_same_calendar_event() {
         assert_eq!(scheduled_job_id("evt-1"), "cal-evt-1");
         assert_eq!(scheduled_job_id("evt-1"), scheduled_job_id("evt-1"));
+
+        let graph_a = format!("AAMk{}", "a".repeat(148));
+        let graph_b = format!("AAMk{}b", "a".repeat(147));
+        let id_a = scheduled_job_id(&graph_a);
+        let id_b = scheduled_job_id(&graph_b);
+        assert!(format!("bot-{id_a}").len() <= 128);
+        assert!(format!("bot-{id_b}").len() <= 128);
+        assert_ne!(id_a, id_b);
+        assert_ne!(scheduled_job_id("evt:1"), scheduled_job_id("evt/1"));
     }
 }

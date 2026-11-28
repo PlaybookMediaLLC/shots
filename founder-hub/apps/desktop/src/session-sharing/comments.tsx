@@ -161,6 +161,7 @@ function useSessionComments({
     cloudClient !== null &&
     cloudClient !== undefined;
 
+  // eslint-disable-next-line @tanstack/query/exhaustive-deps -- cloudClient and session supply transport credentials; shareId is the cache identity.
   const commentsQuery = useQuery({
     queryKey: sessionShareCommentsQueryKey(shareId ?? ""),
     queryFn: ({ signal }) => {

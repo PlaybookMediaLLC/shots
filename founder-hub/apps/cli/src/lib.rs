@@ -91,7 +91,14 @@ pub async fn run(mut args: Args) -> Result<u8> {
             commands::meetings::run(&source, command, json).await?
         }
         cli::Command::Proposals { command } => {
-            let db = db::open_write(&args).await?;
+            let db = match command {
+                cli::ProposalCommand::List { .. } | cli::ProposalCommand::Show { .. } => {
+                    db::open(&args).await?
+                }
+                cli::ProposalCommand::Create { .. } | cli::ProposalCommand::Decline { .. } => {
+                    db::open_write(&args).await?
+                }
+            };
             commands::proposals::run(&db, command, json).await?
         }
         cli::Command::Mcp => {
@@ -140,7 +147,7 @@ mod tests {
         })
         .await
         .unwrap();
-        assert_eq!(status, 2);
+        assert_eq!(status, 124);
         let job_id: String = sqlx::query_scalar(
             "SELECT id FROM local_recording_import_jobs WHERE processing_status = 'queued'",
         )
