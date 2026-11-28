@@ -9,6 +9,12 @@ pub enum Error {
     #[error(transparent)]
     Updater(#[from] tauri_plugin_updater::Error),
     #[error(transparent)]
+    Download(#[from] updater_core::Error),
+    #[error(transparent)]
+    Config(#[from] serde_json::Error),
+    #[error(transparent)]
+    Version(#[from] semver::Error),
+    #[error(transparent)]
     Io(#[from] std::io::Error),
     #[error("cache path unavailable")]
     CachePathUnavailable,
@@ -26,6 +32,12 @@ pub enum Error {
     UpdateNotNewer { version: String, current: String },
     #[error("failed to determine current app path")]
     FailedToDetermineCurrentAppPath,
+    #[error(
+        "The update needs system packages apt can't install, so Anarlog stays on its current version ({0}). Run `sudo apt update`, then try the update again."
+    )]
+    DebDependencies(String),
+    #[error("The update failed to install: {0}")]
+    DebInstall(String),
     #[error("failed to schedule installed app launch at {path}: {details}")]
     FailedToScheduleInstalledAppLaunch { path: String, details: String },
 }
