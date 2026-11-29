@@ -2,6 +2,19 @@
 
 import * as React from 'react'
 import { useRouter } from 'next/navigation'
+import { ArrowClockwiseIcon } from '@phosphor-icons/react/dist/ssr/ArrowClockwise'
+import { CameraIcon } from '@phosphor-icons/react/dist/ssr/Camera'
+import { ClosedCaptioningIcon } from '@phosphor-icons/react/dist/ssr/ClosedCaptioning'
+import { DownloadSimpleIcon } from '@phosphor-icons/react/dist/ssr/DownloadSimple'
+import { FilmSlateIcon } from '@phosphor-icons/react/dist/ssr/FilmSlate'
+import { FloppyDiskIcon } from '@phosphor-icons/react/dist/ssr/FloppyDisk'
+import { PaperPlaneTiltIcon } from '@phosphor-icons/react/dist/ssr/PaperPlaneTilt'
+import { PlayIcon } from '@phosphor-icons/react/dist/ssr/Play'
+import { ScissorsIcon } from '@phosphor-icons/react/dist/ssr/Scissors'
+import { ShareNetworkIcon } from '@phosphor-icons/react/dist/ssr/ShareNetwork'
+import { SlidersHorizontalIcon } from '@phosphor-icons/react/dist/ssr/SlidersHorizontal'
+import { StopIcon } from '@phosphor-icons/react/dist/ssr/Stop'
+import { WaveformIcon } from '@phosphor-icons/react/dist/ssr/Waveform'
 import { toast } from 'sonner'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -841,70 +854,109 @@ export function VideoStudioApp({
   const completedCount = batchTasks.filter((t) => t.status === 'completed').length
 
   return (
-    <div className="mx-auto grid max-w-7xl gap-6 p-4 sm:p-6" data-testid="video-studio-app">
-      {/* Header */}
-      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border pb-4">
-        <div className="grid gap-1">
-          <div className="flex items-center gap-2">
-            <h1 className="text-xl font-semibold tracking-tight text-foreground">Video Studio</h1>
-            <Badge variant="secondary">Preserves original</Badge>
-            <Badge variant="outline">Browser FFmpeg WASM</Badge>
+    <div
+      className="flex h-full min-h-0 w-full flex-col overflow-hidden bg-background"
+      data-testid="video-studio-app"
+    >
+      {/* Top Studio Command Bar */}
+      <header className="flex shrink-0 flex-wrap items-center justify-between gap-4 border-b border-border/70 bg-card/75 px-5 py-3.5 backdrop-blur-md sm:px-6">
+        <div className="flex min-w-0 items-center gap-3.5">
+          <div className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-primary/25 bg-primary/10 text-primary">
+            <FilmSlateIcon className="size-4.5" weight="duotone" />
           </div>
-          <p className="text-sm text-muted-foreground">
-            Upload one original product demo, release recording, or testimonial. Prepare, reframe,
-            caption, repurpose, verify, and send platform-specific approved variants straight to
-            Write &amp; Schedule.
-          </p>
+          <div className="grid min-w-0 gap-0.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-base font-semibold tracking-tight text-foreground sm:text-lg">
+                Video Studio
+              </h1>
+              <Badge
+                className="border-emerald-500/30 bg-emerald-500/12 text-[11px] text-emerald-700 dark:text-emerald-300"
+                variant="outline"
+              >
+                Preserves original
+              </Badge>
+              <Badge className="text-[11px] text-muted-foreground" variant="outline">
+                Browser FFmpeg WASM
+              </Badge>
+            </div>
+            <p className="truncate text-xs text-muted-foreground">
+              Prepare, reframe, caption, repurpose, and send destination-approved variants straight
+              to Write &amp; Schedule.
+            </p>
+          </div>
         </div>
+
         <div className="flex flex-wrap items-center gap-2">
           <Button
+            className="gap-1.5"
             disabled={!sourceFile || batchRunning || plannedBatchTasks.length === 0}
             onClick={() => void executeBatch(false)}
           >
+            <PlayIcon className="size-3.5" weight="fill" />
             {batchRunning
               ? 'Generating variants…'
               : `Generate ${plannedBatchTasks.length} variant${plannedBatchTasks.length === 1 ? '' : 's'}`}
           </Button>
           {batchRunning ? (
-            <Button onClick={() => batchAbortRef.current?.abort()} variant="destructive">
+            <Button
+              className="gap-1.5"
+              onClick={() => batchAbortRef.current?.abort()}
+              variant="destructive"
+            >
+              <StopIcon className="size-3.5" weight="fill" />
               Stop
             </Button>
           ) : null}
           {hasFailed && !batchRunning ? (
-            <Button onClick={() => void executeBatch(true)} variant="outline">
+            <Button className="gap-1.5" onClick={() => void executeBatch(true)} variant="outline">
+              <ArrowClockwiseIcon className="size-3.5" />
               Retry failed only
             </Button>
           ) : null}
           <Button
+            className="gap-1.5"
             disabled={completedCount === 0 || savingAll || !canEdit}
             onClick={() => void handleSaveVariantsToLibrary()}
             variant="outline"
           >
+            <FloppyDiskIcon className="size-3.5" />
             {savingAll ? 'Saving…' : 'Save to Library'}
           </Button>
           <Button
+            className="gap-1.5"
             disabled={completedCount === 0 || sendingToWrite || !canStartPost}
             onClick={() => void handleSendToWrite()}
             variant="secondary"
           >
+            <PaperPlaneTiltIcon className="size-3.5" weight="fill" />
             {sendingToWrite ? 'Opening Write…' : 'Send to Write & Schedule'}
           </Button>
         </div>
-      </div>
+      </header>
 
-      {/* Main 2-column workspace */}
-      <div className="grid gap-6 lg:grid-cols-[400px_1fr]">
-        {/* Left: Source import, Live Preview, Cover Capture */}
-        <div className="grid content-start gap-4">
-          <Card>
+      {/* Edge-to-Edge Split-Pane Studio Workbench */}
+      <div className="grid min-h-0 w-full flex-1 grid-cols-1 overflow-y-auto lg:grid-cols-[minmax(420px,40%)_minmax(0,1fr)] lg:overflow-hidden xl:grid-cols-[minmax(480px,38%)_minmax(0,1fr)]">
+        {/* Left Pane: Source Monitor, Cover Capture & Rendered Variants Deck */}
+        <div className="flex min-h-0 flex-col gap-5 border-b border-border/60 bg-muted/15 p-5 sm:p-6 lg:overflow-y-auto lg:overscroll-contain lg:border-e lg:border-b-0">
+          <Card className="rounded-xl border-border/70 bg-card/80 shadow-none">
             <CardHeader className="pb-3">
-              <CardTitle className="text-base">Original Source Video</CardTitle>
-              <CardDescription>
+              <div className="flex items-center justify-between gap-2">
+                <CardTitle className="text-sm font-semibold">Original Source Video</CardTitle>
+                {previewDims ? (
+                  <Badge
+                    className="border-primary/30 bg-primary/10 font-mono text-[11px] text-foreground tabular-nums"
+                    variant="outline"
+                  >
+                    Target: {previewDims.width}×{previewDims.height}
+                  </Badge>
+                ) : null}
+              </div>
+              <CardDescription className="text-xs">
                 Shots keeps your original untouched and saves every processed clip as a derived
                 asset.
               </CardDescription>
             </CardHeader>
-            <CardContent className="grid gap-3">
+            <CardContent className="grid gap-3.5">
               <FileDropZone
                 accept={{
                   'video/mp4': ['.mp4', '.m4v'],
@@ -922,10 +974,10 @@ export function VideoStudioApp({
               />
 
               {sourceFile && sourceUrl ? (
-                <div className="grid gap-2.5">
-                  <div className="relative overflow-hidden rounded-lg border border-border bg-black">
+                <div className="grid gap-3">
+                  <div className="relative overflow-hidden rounded-xl border border-border/80 bg-zinc-950 shadow-sm ring-1 ring-white/[0.04]">
                     <video
-                      className="max-h-72 w-full object-contain"
+                      className="aspect-video max-h-80 w-full bg-black object-contain"
                       controls
                       onLoadedMetadata={(e) => {
                         const el = e.currentTarget
@@ -953,7 +1005,7 @@ export function VideoStudioApp({
                         style={{ top: `${Math.min(88, Math.max(10, captionStyle.y))}%` }}
                       >
                         <span
-                          className="rounded px-2.5 py-1 text-xs font-semibold shadow"
+                          className="rounded-md px-2.5 py-1 text-xs font-semibold shadow-md"
                           style={{
                             backgroundColor: captionStyle.background,
                             color: captionStyle.color,
@@ -965,55 +1017,76 @@ export function VideoStudioApp({
                     ) : null}
                   </div>
 
-                  <div className="flex flex-wrap gap-1.5 text-xs">
-                    <Badge variant="outline">{sourceFile.name}</Badge>
-                    <Badge variant="outline">{mbLabel(sourceFile.size)}</Badge>
+                  <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                    <Badge className="max-w-[200px] truncate font-medium" variant="outline">
+                      {sourceFile.name}
+                    </Badge>
+                    <Badge className="font-mono text-[11px] tabular-nums" variant="outline">
+                      {mbLabel(sourceFile.size)}
+                    </Badge>
                     {videoInfo ? (
                       <>
-                        <Badge variant="outline">
+                        <Badge className="font-mono text-[11px] tabular-nums" variant="outline">
                           {videoInfo.width}×{videoInfo.height}
                         </Badge>
                         {videoInfo.durationSec ? (
-                          <Badge variant="outline">{formatDuration(videoInfo.durationSec)}</Badge>
+                          <Badge className="font-mono text-[11px] tabular-nums" variant="outline">
+                            {formatDuration(videoInfo.durationSec)}
+                          </Badge>
                         ) : null}
-                        <Badge variant="outline">
+                        <Badge
+                          className={
+                            videoInfo.hasAudio
+                              ? 'border-emerald-500/30 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
+                              : undefined
+                          }
+                          variant="outline"
+                        >
                           {videoInfo.hasAudio ? 'Audio track' : 'Silent'}
                         </Badge>
                       </>
                     ) : null}
-                    {previewDims ? (
-                      <Badge variant="secondary">
-                        Target: {previewDims.width}×{previewDims.height}
-                      </Badge>
-                    ) : null}
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
-                    <Button onClick={() => void handleCaptureCover()} size="sm" variant="outline">
+                    <Button
+                      className="gap-1.5"
+                      onClick={() => void handleCaptureCover()}
+                      size="sm"
+                      variant="outline"
+                    >
+                      <CameraIcon className="size-3.5" />
                       Capture cover at {currentTimeSec.toFixed(1)}s
                     </Button>
-                    <Button onClick={splitAtPlayhead} size="sm" variant="outline">
+                    <Button
+                      className="gap-1.5"
+                      onClick={splitAtPlayhead}
+                      size="sm"
+                      variant="outline"
+                    >
+                      <ScissorsIcon className="size-3.5" />
                       Split at {currentTimeSec.toFixed(1)}s
                     </Button>
                   </div>
 
                   {capturedCover ? (
-                    <div className="flex items-center justify-between gap-2 rounded-md border border-border bg-muted/30 p-2">
-                      <div className="flex items-center gap-2">
+                    <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-500/25 bg-emerald-500/[0.06] p-2.5">
+                      <div className="flex items-center gap-2.5">
                         <img
                           alt="Captured video cover frame"
-                          className="h-12 w-12 rounded object-cover"
+                          className="h-12 w-16 rounded-lg border border-border/70 object-cover"
                           src={capturedCover.url}
                         />
-                        <div className="text-xs">
-                          <div className="font-medium text-foreground">Cover frame captured</div>
-                          <div className="text-muted-foreground">
+                        <div className="grid gap-0.5 text-xs">
+                          <div className="font-semibold text-foreground">Cover frame captured</div>
+                          <div className="font-mono text-[11px] text-muted-foreground tabular-nums">
                             {(capturedCover.timestampMs / 1000).toFixed(1)}s · {capturedCover.width}
                             ×{capturedCover.height}
                           </div>
                         </div>
                       </div>
                       <Button
+                        className="gap-1.5"
                         onClick={() =>
                           downloadBlob(
                             capturedCover.blob,
@@ -1023,6 +1096,7 @@ export function VideoStudioApp({
                         size="sm"
                         variant="ghost"
                       >
+                        <DownloadSimpleIcon className="size-3.5" />
                         Download
                       </Button>
                     </div>
@@ -1034,12 +1108,15 @@ export function VideoStudioApp({
 
           {/* Batch Queue & Measured Output Review */}
           {batchTasks.length > 0 ? (
-            <Card data-testid="video-batch-results">
+            <Card
+              className="rounded-xl border-border/70 bg-card/80 shadow-none"
+              data-testid="video-batch-results"
+            >
               <CardHeader className="pb-3">
-                <CardTitle className="text-base">
+                <CardTitle className="text-sm font-semibold">
                   Rendered Variants ({completedCount}/{batchTasks.length})
                 </CardTitle>
-                <CardDescription>
+                <CardDescription className="text-xs">
                   Review actual outputs, verify measured size &amp; dimensions, and retry failed
                   items independently.
                 </CardDescription>
@@ -1050,22 +1127,35 @@ export function VideoStudioApp({
                   const previewUrl = outputPreviewUrls.get(task.id)
                   return (
                     <div
-                      className="grid gap-2 rounded-lg border border-border p-3 text-xs"
+                      className="grid gap-2.5 rounded-xl border border-border/70 bg-background/60 p-3.5 text-xs"
                       key={task.id}
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-medium text-foreground">{task.label}</span>
+                        <span className="font-semibold text-foreground">{task.label}</span>
                         <div className="flex items-center gap-1.5">
-                          {task.reused ? <Badge variant="secondary">Reused</Badge> : null}
-                          {task.savedAssetId ? <Badge variant="secondary">In Library</Badge> : null}
+                          {task.reused ? (
+                            <Badge
+                              className="border-sky-500/30 bg-sky-500/12 text-sky-700 dark:text-sky-300"
+                              variant="outline"
+                            >
+                              Reused
+                            </Badge>
+                          ) : null}
+                          {task.savedAssetId ? (
+                            <Badge
+                              className="border-emerald-500/30 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300"
+                              variant="outline"
+                            >
+                              In Library
+                            </Badge>
+                          ) : null}
                           <Badge
-                            variant={
-                              task.status === 'failed'
-                                ? 'destructive'
-                                : task.status === 'completed'
-                                  ? 'default'
-                                  : 'outline'
+                            className={
+                              task.status === 'completed'
+                                ? 'border-emerald-500/35 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                : undefined
                             }
+                            variant={task.status === 'failed' ? 'destructive' : 'outline'}
                           >
                             {task.status === 'running'
                               ? `${Math.round(task.progress * 100)}%`
@@ -1077,7 +1167,7 @@ export function VideoStudioApp({
                       {task.status === 'running' ? (
                         <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
                           <div
-                            className="h-full bg-primary transition-all"
+                            className="h-full rounded-full bg-primary transition-all"
                             style={{ width: `${Math.round(task.progress * 100)}%` }}
                           />
                         </div>
@@ -1086,8 +1176,8 @@ export function VideoStudioApp({
                       {task.error ? <p className="text-destructive">{task.error}</p> : null}
 
                       {out ? (
-                        <div className="grid gap-2">
-                          <div className="flex flex-wrap gap-1.5 text-muted-foreground">
+                        <div className="grid gap-2.5">
+                          <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px] text-muted-foreground tabular-nums">
                             <span>{mbLabel(out.bytes)}</span>
                             <span>·</span>
                             <span>
@@ -1107,17 +1197,19 @@ export function VideoStudioApp({
                           </div>
                           {previewUrl ? (
                             <video
-                              className="max-h-44 w-full rounded border border-border bg-black object-contain"
+                              className="max-h-48 w-full rounded-lg border border-border/70 bg-black object-contain"
                               controls
                               src={previewUrl}
                             />
                           ) : null}
                           <div className="flex flex-wrap gap-2">
                             <Button
+                              className="gap-1.5"
                               onClick={() => downloadBlob(out.blob, out.fileName)}
                               size="sm"
                               variant="outline"
                             >
+                              <DownloadSimpleIcon className="size-3.5" />
                               Download MP4
                             </Button>
                           </div>
@@ -1131,675 +1223,694 @@ export function VideoStudioApp({
           ) : null}
         </div>
 
-        {/* Right: Tabbed Video Preparation & Repurposing Controls */}
-        <Tabs className="grid content-start gap-4" defaultValue="destinations">
-          <TabsList className="grid w-full grid-cols-4">
-            <TabsTrigger value="destinations">
-              Destinations ({selectedPlacements.length})
-            </TabsTrigger>
-            <TabsTrigger value="edit">Edit &amp; Reframe</TabsTrigger>
-            <TabsTrigger value="audio-brand">Audio &amp; Brand</TabsTrigger>
-            <TabsTrigger value="captions-clips">
-              Captions &amp; Clips ({captions.length})
-            </TabsTrigger>
-          </TabsList>
+        {/* Right Pane: Full-Width Inspector & Destination Workbench */}
+        <div className="flex min-h-0 flex-col gap-5 bg-background p-5 sm:p-6 lg:overflow-y-auto lg:overscroll-contain">
+          {/* Transparent preflight summary bar */}
+          {sourceFile && plannedBatchTasks.length > 0 && batchTasks.length === 0 ? (
+            <Alert className="rounded-xl border-primary/25 bg-primary/[0.06]">
+              <AlertTitle className="text-xs font-semibold">
+                Ready to prepare {plannedBatchTasks.length} variant(s)
+              </AlertTitle>
+              <AlertDescription className="text-xs leading-relaxed">
+                Planned outputs:{' '}
+                {plannedBatchTasks
+                  .map((t) => `${t.label} (${t.recipe.aspectPreset}, ${t.recipe.reframeMode})`)
+                  .join(' · ')}
+                . Your original file will not be modified.
+              </AlertDescription>
+            </Alert>
+          ) : null}
 
-          <TabsContent value="destinations">
-            <DestinationMatrixPanel
-              facts={sourceFacts}
-              hasCoverSelected={Boolean(capturedCover)}
-              onTogglePlacement={togglePlacement}
-              selectedPlacements={selectedPlacements}
-            />
-          </TabsContent>
+          <Tabs className="grid w-full content-start gap-5" defaultValue="destinations">
+            <TabsList className="grid h-10 w-full grid-cols-2 rounded-xl bg-muted/60 p-1 sm:grid-cols-4">
+              <TabsTrigger className="gap-1.5 rounded-lg text-xs font-medium" value="destinations">
+                <ShareNetworkIcon className="size-3.5" />
+                Destinations ({selectedPlacements.length})
+              </TabsTrigger>
+              <TabsTrigger className="gap-1.5 rounded-lg text-xs font-medium" value="edit">
+                <SlidersHorizontalIcon className="size-3.5" />
+                Edit &amp; Reframe
+              </TabsTrigger>
+              <TabsTrigger className="gap-1.5 rounded-lg text-xs font-medium" value="audio-brand">
+                <WaveformIcon className="size-3.5" />
+                Audio &amp; Brand
+              </TabsTrigger>
+              <TabsTrigger
+                className="gap-1.5 rounded-lg text-xs font-medium"
+                value="captions-clips"
+              >
+                <ClosedCaptioningIcon className="size-3.5" />
+                Captions &amp; Clips ({captions.length})
+              </TabsTrigger>
+            </TabsList>
 
-          <TabsContent className="grid gap-4" value="edit">
-            {/* Trim / Split / Join */}
-            <Card>
-              <CardHeader className="pb-3">
-                <CardTitle className="text-base">Trim, Split &amp; Join Segments</CardTitle>
-                <CardDescription>
-                  Keep one trimmed range or join multiple segments with synchronized audio/video.
-                  Empty means keep the full original length.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="grid gap-3">
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    disabled={!sourceFile}
-                    onClick={() => {
-                      const dur = Math.max(5_000, durationMs || 15_000)
-                      setRecipe((prev) => ({
-                        ...prev,
-                        segments: [
-                          ...prev.segments,
-                          {
-                            id: `seg-${Date.now()}`,
-                            label: `Segment ${prev.segments.length + 1}`,
-                            startMs: 0,
-                            endMs: Math.min(dur, 15_000),
-                          },
-                        ],
-                      }))
-                    }}
-                    size="sm"
-                    variant="outline"
-                  >
-                    + Add segment
-                  </Button>
-                  {recipe.segments.length > 0 ? (
+            <TabsContent value="destinations">
+              <DestinationMatrixPanel
+                facts={sourceFacts}
+                hasCoverSelected={Boolean(capturedCover)}
+                onTogglePlacement={togglePlacement}
+                selectedPlacements={selectedPlacements}
+              />
+            </TabsContent>
+
+            <TabsContent className="grid gap-4" value="edit">
+              {/* Trim / Split / Join */}
+              <Card className="rounded-xl border-border/70 bg-card/70 shadow-none">
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-base">Trim, Split &amp; Join Segments</CardTitle>
+                  <CardDescription>
+                    Keep one trimmed range or join multiple segments with synchronized audio/video.
+                    Empty means keep the full original length.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="grid gap-3">
+                  <div className="flex flex-wrap gap-2">
                     <Button
-                      onClick={() => setRecipe((prev) => ({ ...prev, segments: [] }))}
+                      disabled={!sourceFile}
+                      onClick={() => {
+                        const dur = Math.max(5_000, durationMs || 15_000)
+                        setRecipe((prev) => ({
+                          ...prev,
+                          segments: [
+                            ...prev.segments,
+                            {
+                              id: `seg-${Date.now()}`,
+                              label: `Segment ${prev.segments.length + 1}`,
+                              startMs: 0,
+                              endMs: Math.min(dur, 15_000),
+                            },
+                          ],
+                        }))
+                      }}
                       size="sm"
-                      variant="ghost"
+                      variant="outline"
                     >
-                      Reset to full length
+                      + Add segment
                     </Button>
-                  ) : null}
-                </div>
-                {recipe.segments.map((seg, idx) => (
-                  <div
-                    className="grid items-end gap-2 rounded border border-border p-2.5 sm:grid-cols-[1fr_110px_110px_auto]"
-                    key={seg.id}
-                  >
-                    <div className="grid gap-1">
-                      <Label className="text-xs" htmlFor={`seg-label-${seg.id}`}>
-                        Segment {idx + 1}
-                      </Label>
-                      <Input
-                        id={`seg-label-${seg.id}`}
-                        onChange={(e) => {
-                          const next = [...recipe.segments]
-                          next[idx] = { ...seg, label: e.target.value }
-                          setRecipe((prev) => ({ ...prev, segments: next }))
-                        }}
-                        value={seg.label ?? ''}
-                      />
-                    </div>
-                    <div className="grid gap-1">
-                      <Label className="text-xs" htmlFor={`seg-start-${seg.id}`}>
-                        Start (s)
-                      </Label>
-                      <Input
-                        id={`seg-start-${seg.id}`}
-                        min={0}
-                        onChange={(e) => {
-                          const v = Number(e.target.value)
-                          if (!Number.isFinite(v) || v < 0) return
-                          const startMs = Math.round(v * 1000)
-                          const next = [...recipe.segments]
-                          next[idx] = {
-                            ...seg,
-                            startMs,
-                            endMs: Math.max(seg.endMs, startMs + 500),
-                          }
-                          setRecipe((prev) => ({ ...prev, segments: next }))
-                        }}
-                        step="0.5"
-                        type="number"
-                        value={(seg.startMs / 1000).toFixed(1)}
-                      />
-                    </div>
-                    <div className="grid gap-1">
-                      <Label className="text-xs" htmlFor={`seg-end-${seg.id}`}>
-                        End (s)
-                      </Label>
-                      <Input
-                        id={`seg-end-${seg.id}`}
-                        min={0.5}
-                        onChange={(e) => {
-                          const v = Number(e.target.value)
-                          if (!Number.isFinite(v) || v <= 0) return
-                          const next = [...recipe.segments]
-                          next[idx] = {
-                            ...seg,
-                            endMs: Math.max(seg.startMs + 500, Math.round(v * 1000)),
-                          }
-                          setRecipe((prev) => ({ ...prev, segments: next }))
-                        }}
-                        step="0.5"
-                        type="number"
-                        value={(seg.endMs / 1000).toFixed(1)}
-                      />
-                    </div>
-                    <Button
-                      onClick={() =>
-                        setRecipe((prev) => ({
-                          ...prev,
-                          segments: prev.segments.filter((s) => s.id !== seg.id),
-                        }))
-                      }
-                      size="sm"
-                      variant="ghost"
-                    >
-                      Remove
-                    </Button>
+                    {recipe.segments.length > 0 ? (
+                      <Button
+                        onClick={() => setRecipe((prev) => ({ ...prev, segments: [] }))}
+                        size="sm"
+                        variant="ghost"
+                      >
+                        Reset to full length
+                      </Button>
+                    ) : null}
                   </div>
-                ))}
-              </CardContent>
-            </Card>
-
-            {/* Framing, Aspect Ratio, Rotation & Compression */}
-            <Card>
-              <CardHeader className="pb-3">
-                <CardTitle className="text-base">
-                  Reframe, Rotation &amp; Target Compression
-                </CardTitle>
-                <CardDescription>
-                  Preserve readable product UI with Blur Pad or Fit/Pad, or crop with an adjustable
-                  focal point. Avoids unnecessary upscaling.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="grid gap-4">
-                <div className="grid gap-3 sm:grid-cols-3">
-                  <div className="grid gap-1.5">
-                    <Label>Aspect preset</Label>
-                    <Select
-                      onValueChange={(v) =>
-                        setRecipe((prev) => ({
-                          ...prev,
-                          aspectPreset: v as AspectPresetId,
-                          reframeMode:
-                            v !== 'original' && prev.reframeMode === 'original'
-                              ? 'blur_pad'
-                              : prev.reframeMode,
-                        }))
-                      }
-                      value={recipe.aspectPreset}
+                  {recipe.segments.map((seg, idx) => (
+                    <div
+                      className="grid items-end gap-2 rounded border border-border p-2.5 sm:grid-cols-[1fr_110px_110px_auto]"
+                      key={seg.id}
                     >
-                      <SelectTrigger aria-label="Aspect preset">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="original">Auto per destination</SelectItem>
-                        <SelectItem value="9:16">9:16 Vertical (Reels/TikTok/Shorts)</SelectItem>
-                        <SelectItem value="16:9">16:9 Widescreen (YouTube/LinkedIn/X)</SelectItem>
-                        <SelectItem value="1:1">1:1 Square</SelectItem>
-                        <SelectItem value="4:5">4:5 Portrait Feed</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  <div className="grid gap-1.5">
-                    <Label>Reframe mode</Label>
-                    <Select
-                      onValueChange={(v) =>
-                        setRecipe((prev) => ({ ...prev, reframeMode: v as ReframeMode }))
-                      }
-                      value={recipe.reframeMode}
-                    >
-                      <SelectTrigger aria-label="Reframe mode">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="original">Auto (blur-pad when adapting)</SelectItem>
-                        <SelectItem value="blur_pad">Blurred background (keeps full UI)</SelectItem>
-                        <SelectItem value="contain">Fit / Pad (solid background)</SelectItem>
-                        <SelectItem value="cover">Fill / Crop (uses focal point)</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  <div className="grid gap-1.5">
-                    <Label>Rotation</Label>
-                    <Select
-                      onValueChange={(v) =>
-                        setRecipe((prev) => ({
-                          ...prev,
-                          rotationDeg: Number(v) as 0 | 90 | 180 | 270,
-                        }))
-                      }
-                      value={String(recipe.rotationDeg)}
-                    >
-                      <SelectTrigger aria-label="Rotation">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="0">0° (Original)</SelectItem>
-                        <SelectItem value="90">90° Clockwise</SelectItem>
-                        <SelectItem value="180">180°</SelectItem>
-                        <SelectItem value="270">270° Clockwise</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
-
-                {recipe.reframeMode === 'cover' ? (
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <div className="grid gap-1.5">
-                      <Label>Focal point X ({Math.round(recipe.focusX * 100)}%)</Label>
-                      <Slider
-                        max={100}
-                        min={0}
-                        onValueChange={([v]) =>
-                          setRecipe((prev) => ({ ...prev, focusX: (v ?? 50) / 100 }))
+                      <div className="grid gap-1">
+                        <Label className="text-xs" htmlFor={`seg-label-${seg.id}`}>
+                          Segment {idx + 1}
+                        </Label>
+                        <Input
+                          id={`seg-label-${seg.id}`}
+                          onChange={(e) => {
+                            const next = [...recipe.segments]
+                            next[idx] = { ...seg, label: e.target.value }
+                            setRecipe((prev) => ({ ...prev, segments: next }))
+                          }}
+                          value={seg.label ?? ''}
+                        />
+                      </div>
+                      <div className="grid gap-1">
+                        <Label className="text-xs" htmlFor={`seg-start-${seg.id}`}>
+                          Start (s)
+                        </Label>
+                        <Input
+                          id={`seg-start-${seg.id}`}
+                          min={0}
+                          onChange={(e) => {
+                            const v = Number(e.target.value)
+                            if (!Number.isFinite(v) || v < 0) return
+                            const startMs = Math.round(v * 1000)
+                            const next = [...recipe.segments]
+                            next[idx] = {
+                              ...seg,
+                              startMs,
+                              endMs: Math.max(seg.endMs, startMs + 500),
+                            }
+                            setRecipe((prev) => ({ ...prev, segments: next }))
+                          }}
+                          step="0.5"
+                          type="number"
+                          value={(seg.startMs / 1000).toFixed(1)}
+                        />
+                      </div>
+                      <div className="grid gap-1">
+                        <Label className="text-xs" htmlFor={`seg-end-${seg.id}`}>
+                          End (s)
+                        </Label>
+                        <Input
+                          id={`seg-end-${seg.id}`}
+                          min={0.5}
+                          onChange={(e) => {
+                            const v = Number(e.target.value)
+                            if (!Number.isFinite(v) || v <= 0) return
+                            const next = [...recipe.segments]
+                            next[idx] = {
+                              ...seg,
+                              endMs: Math.max(seg.startMs + 500, Math.round(v * 1000)),
+                            }
+                            setRecipe((prev) => ({ ...prev, segments: next }))
+                          }}
+                          step="0.5"
+                          type="number"
+                          value={(seg.endMs / 1000).toFixed(1)}
+                        />
+                      </div>
+                      <Button
+                        onClick={() =>
+                          setRecipe((prev) => ({
+                            ...prev,
+                            segments: prev.segments.filter((s) => s.id !== seg.id),
+                          }))
                         }
-                        value={[recipe.focusX * 100]}
-                      />
+                        size="sm"
+                        variant="ghost"
+                      >
+                        Remove
+                      </Button>
                     </div>
-                    <div className="grid gap-1.5">
-                      <Label>Focal point Y ({Math.round(recipe.focusY * 100)}%)</Label>
-                      <Slider
-                        max={100}
-                        min={0}
-                        onValueChange={([v]) =>
-                          setRecipe((prev) => ({ ...prev, focusY: (v ?? 50) / 100 }))
-                        }
-                        value={[recipe.focusY * 100]}
-                      />
-                    </div>
-                  </div>
-                ) : null}
+                  ))}
+                </CardContent>
+              </Card>
 
-                <div className="grid gap-3 border-t border-border pt-3 sm:grid-cols-3">
-                  <div className="grid gap-1.5">
-                    <Label>Compression mode</Label>
-                    <Select
-                      onValueChange={(v) =>
-                        setRecipe((prev) => ({
-                          ...prev,
-                          rateMode: v as 'profile' | 'crf' | 'target_mb',
-                          targetMb: v === 'target_mb' ? (prev.targetMb ?? 25) : prev.targetMb,
-                        }))
-                      }
-                      value={recipe.rateMode}
-                    >
-                      <SelectTrigger aria-label="Compression mode">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="profile">Destination profile (recommended)</SelectItem>
-                        <SelectItem value="crf">Custom quality (CRF)</SelectItem>
-                        <SelectItem value="target_mb">Target file size (2-pass MB)</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  {recipe.rateMode === 'crf' ? (
-                    <div className="grid gap-1.5">
-                      <Label>Quality CRF ({recipe.crf})</Label>
-                      <Slider
-                        max={34}
-                        min={18}
-                        onValueChange={([v]) => setRecipe((prev) => ({ ...prev, crf: v ?? 22 }))}
-                        value={[recipe.crf]}
-                      />
-                    </div>
-                  ) : null}
-
-                  {recipe.rateMode === 'target_mb' ? (
-                    <div className="grid gap-1.5">
-                      <Label htmlFor="video-target-mb">Target size (MB)</Label>
-                      <Input
-                        id="video-target-mb"
-                        max={500}
-                        min={1}
-                        onChange={(e) => {
-                          const v = Number(e.target.value)
-                          if (Number.isFinite(v) && v >= 1) {
-                            setRecipe((prev) => ({ ...prev, targetMb: Math.min(500, v) }))
-                          }
-                        }}
-                        type="number"
-                        value={recipe.targetMb ?? 25}
-                      />
-                    </div>
-                  ) : null}
-
-                  <div className="flex items-center gap-2 pt-5">
-                    <Checkbox
-                      checked={recipe.avoidUpscale}
-                      id="video-avoid-upscale"
-                      onCheckedChange={(checked) =>
-                        setRecipe((prev) => ({ ...prev, avoidUpscale: checked === true }))
-                      }
-                    />
-                    <Label htmlFor="video-avoid-upscale">Avoid upscaling smaller sources</Label>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          </TabsContent>
-
-          <TabsContent className="grid gap-4" value="audio-brand">
-            {/* Audio Controls */}
-            <Card>
-              <CardHeader className="pb-3">
-                <CardTitle className="text-base">Audio Mixing &amp; Loudness</CardTitle>
-                <CardDescription>
-                  Mute, adjust gain, apply EBU R128 loudness normalization, add smooth fades, or mix
-                  optional background music / voice-over.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="grid gap-4">
-                <div className="flex flex-wrap items-center gap-6">
-                  <div className="flex items-center gap-2">
-                    <Switch
-                      checked={recipe.audio.mute}
-                      id="audio-mute"
-                      onCheckedChange={(mute) =>
-                        setRecipe((prev) => ({ ...prev, audio: { ...prev.audio, mute } }))
-                      }
-                    />
-                    <Label htmlFor="audio-mute">Mute original audio</Label>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Switch
-                      checked={recipe.audio.normalizeLoudness}
-                      disabled={recipe.audio.mute}
-                      id="audio-loudnorm"
-                      onCheckedChange={(normalizeLoudness) =>
-                        setRecipe((prev) => ({
-                          ...prev,
-                          audio: { ...prev.audio, normalizeLoudness },
-                        }))
-                      }
-                    />
-                    <Label htmlFor="audio-loudnorm">Normalize loudness (-16 LUFS)</Label>
-                  </div>
-                </div>
-
-                {!recipe.audio.mute ? (
+              {/* Framing, Aspect Ratio, Rotation & Compression */}
+              <Card className="rounded-xl border-border/70 bg-card/70 shadow-none">
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-base">
+                    Reframe, Rotation &amp; Target Compression
+                  </CardTitle>
+                  <CardDescription>
+                    Preserve readable product UI with Blur Pad or Fit/Pad, or crop with an
+                    adjustable focal point. Avoids unnecessary upscaling.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="grid gap-4">
                   <div className="grid gap-3 sm:grid-cols-3">
                     <div className="grid gap-1.5">
-                      <Label>
-                        Source gain ({recipe.audio.gainDb > 0 ? '+' : ''}
-                        {recipe.audio.gainDb} dB)
-                      </Label>
-                      <Slider
-                        max={18}
-                        min={-24}
-                        onValueChange={([v]) =>
+                      <Label>Aspect preset</Label>
+                      <Select
+                        onValueChange={(v) =>
                           setRecipe((prev) => ({
                             ...prev,
-                            audio: { ...prev.audio, gainDb: v ?? 0 },
+                            aspectPreset: v as AspectPresetId,
+                            reframeMode:
+                              v !== 'original' && prev.reframeMode === 'original'
+                                ? 'blur_pad'
+                                : prev.reframeMode,
                           }))
                         }
-                        step={1}
-                        value={[recipe.audio.gainDb]}
-                      />
+                        value={recipe.aspectPreset}
+                      >
+                        <SelectTrigger aria-label="Aspect preset">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="original">Auto per destination</SelectItem>
+                          <SelectItem value="9:16">9:16 Vertical (Reels/TikTok/Shorts)</SelectItem>
+                          <SelectItem value="16:9">16:9 Widescreen (YouTube/LinkedIn/X)</SelectItem>
+                          <SelectItem value="1:1">1:1 Square</SelectItem>
+                          <SelectItem value="4:5">4:5 Portrait Feed</SelectItem>
+                        </SelectContent>
+                      </Select>
                     </div>
+
                     <div className="grid gap-1.5">
-                      <Label htmlFor="audio-fade-in">Fade in (ms)</Label>
-                      <Input
-                        id="audio-fade-in"
-                        max={10000}
-                        min={0}
-                        onChange={(e) =>
-                          setRecipe((prev) => ({
-                            ...prev,
-                            audio: {
-                              ...prev.audio,
-                              fadeInMs: Math.max(0, Number(e.target.value) || 0),
-                            },
-                          }))
+                      <Label>Reframe mode</Label>
+                      <Select
+                        onValueChange={(v) =>
+                          setRecipe((prev) => ({ ...prev, reframeMode: v as ReframeMode }))
                         }
-                        step={100}
-                        type="number"
-                        value={recipe.audio.fadeInMs}
-                      />
+                        value={recipe.reframeMode}
+                      >
+                        <SelectTrigger aria-label="Reframe mode">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="original">Auto (blur-pad when adapting)</SelectItem>
+                          <SelectItem value="blur_pad">
+                            Blurred background (keeps full UI)
+                          </SelectItem>
+                          <SelectItem value="contain">Fit / Pad (solid background)</SelectItem>
+                          <SelectItem value="cover">Fill / Crop (uses focal point)</SelectItem>
+                        </SelectContent>
+                      </Select>
                     </div>
+
                     <div className="grid gap-1.5">
-                      <Label htmlFor="audio-fade-out">Fade out (ms)</Label>
-                      <Input
-                        id="audio-fade-out"
-                        max={10000}
-                        min={0}
-                        onChange={(e) =>
+                      <Label>Rotation</Label>
+                      <Select
+                        onValueChange={(v) =>
                           setRecipe((prev) => ({
                             ...prev,
-                            audio: {
-                              ...prev.audio,
-                              fadeOutMs: Math.max(0, Number(e.target.value) || 0),
-                            },
+                            rotationDeg: Number(v) as 0 | 90 | 180 | 270,
                           }))
                         }
-                        step={100}
-                        type="number"
-                        value={recipe.audio.fadeOutMs}
-                      />
+                        value={String(recipe.rotationDeg)}
+                      >
+                        <SelectTrigger aria-label="Rotation">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="0">0° (Original)</SelectItem>
+                          <SelectItem value="90">90° Clockwise</SelectItem>
+                          <SelectItem value="180">180°</SelectItem>
+                          <SelectItem value="270">270° Clockwise</SelectItem>
+                        </SelectContent>
+                      </Select>
                     </div>
                   </div>
-                ) : null}
 
-                <div className="grid gap-2 border-t border-border pt-3">
-                  <Label>Optional music or voice-over track</Label>
-                  <FileDropZone
-                    accept={{
-                      'audio/mpeg': ['.mp3'],
-                      'audio/wav': ['.wav'],
-                      'audio/mp4': ['.m4a'],
-                      'audio/aac': ['.aac'],
-                      'audio/ogg': ['.ogg'],
-                    }}
-                    hint="Mixed underneath or in place of source audio (MP3, WAV, M4A, AAC, OGG)"
-                    label="Add music or voice-over track"
-                    maxSize={50 * 1024 * 1024}
-                    onFiles={([file]) => setExtraAudioFile(file ?? null)}
-                    onRemove={() => setExtraAudioFile(null)}
-                    preview={extraAudioFile ? <span>{extraAudioFile.name}</span> : null}
-                  />
-                  {extraAudioFile ? (
-                    <div className="grid gap-1.5 sm:max-w-xs">
-                      <Label>Track mix level ({recipe.audio.extraAudioGainDb} dB)</Label>
-                      <Slider
-                        max={6}
-                        min={-30}
-                        onValueChange={([v]) =>
-                          setRecipe((prev) => ({
-                            ...prev,
-                            audio: { ...prev.audio, extraAudioGainDb: v ?? -10 },
-                          }))
-                        }
-                        value={[recipe.audio.extraAudioGainDb]}
-                      />
+                  {recipe.reframeMode === 'cover' ? (
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div className="grid gap-1.5">
+                        <Label>Focal point X ({Math.round(recipe.focusX * 100)}%)</Label>
+                        <Slider
+                          max={100}
+                          min={0}
+                          onValueChange={([v]) =>
+                            setRecipe((prev) => ({ ...prev, focusX: (v ?? 50) / 100 }))
+                          }
+                          value={[recipe.focusX * 100]}
+                        />
+                      </div>
+                      <div className="grid gap-1.5">
+                        <Label>Focal point Y ({Math.round(recipe.focusY * 100)}%)</Label>
+                        <Slider
+                          max={100}
+                          min={0}
+                          onValueChange={([v]) =>
+                            setRecipe((prev) => ({ ...prev, focusY: (v ?? 50) / 100 }))
+                          }
+                          value={[recipe.focusY * 100]}
+                        />
+                      </div>
                     </div>
                   ) : null}
-                </div>
-              </CardContent>
-            </Card>
 
-            {/* Brand Kit Treatment */}
-            <Card>
-              <CardHeader className="pb-3">
-                <CardTitle className="text-base">
-                  Brand Kit Watermark, Text &amp; Intro/Outro Cards
-                </CardTitle>
-                <CardDescription>
-                  Apply consistent brand badge, release callout text, and optional intro/outro title
-                  cards.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="grid gap-4">
-                <div className="flex items-center gap-2">
-                  <Switch
-                    checked={brand.enabled}
-                    id="brand-treatment-enabled"
-                    onCheckedChange={(enabled) => setBrand((prev) => ({ ...prev, enabled }))}
-                  />
-                  <Label htmlFor="brand-treatment-enabled">Enable brand treatment on exports</Label>
-                </div>
-
-                {brand.enabled ? (
-                  <div className="grid gap-3">
-                    <div className="grid gap-3 sm:grid-cols-3">
-                      <div className="grid gap-1.5">
-                        <Label htmlFor="brand-badge-name">Brand badge text</Label>
-                        <Input
-                          id="brand-badge-name"
-                          maxLength={80}
-                          onChange={(e) =>
-                            setBrand((prev) => ({ ...prev, brandName: e.target.value }))
-                          }
-                          placeholder="Shots"
-                          value={brand.brandName}
-                        />
-                      </div>
-                      <div className="grid gap-1.5">
-                        <Label htmlFor="brand-callout-text">Lower-third / release text</Label>
-                        <Input
-                          id="brand-callout-text"
-                          maxLength={120}
-                          onChange={(e) =>
-                            setBrand((prev) => ({ ...prev, overlayText: e.target.value }))
-                          }
-                          placeholder="Now shipping in v2.4"
-                          value={brand.overlayText}
-                        />
-                      </div>
-                      <div className="grid gap-1.5">
-                        <Label>Badge corner</Label>
-                        <Select
-                          onValueChange={(v) =>
-                            setBrand((prev) => ({
-                              ...prev,
-                              logoPosition: v as BrandTreatment['logoPosition'],
-                            }))
-                          }
-                          value={brand.logoPosition}
-                        >
-                          <SelectTrigger aria-label="Badge position">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="top-right">Top right</SelectItem>
-                            <SelectItem value="top-left">Top left</SelectItem>
-                            <SelectItem value="bottom-right">Bottom right</SelectItem>
-                            <SelectItem value="bottom-left">Bottom left</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </div>
+                  <div className="grid gap-3 border-t border-border pt-3 sm:grid-cols-3">
+                    <div className="grid gap-1.5">
+                      <Label>Compression mode</Label>
+                      <Select
+                        onValueChange={(v) =>
+                          setRecipe((prev) => ({
+                            ...prev,
+                            rateMode: v as 'profile' | 'crf' | 'target_mb',
+                            targetMb: v === 'target_mb' ? (prev.targetMb ?? 25) : prev.targetMb,
+                          }))
+                        }
+                        value={recipe.rateMode}
+                      >
+                        <SelectTrigger aria-label="Compression mode">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="profile">Destination profile (recommended)</SelectItem>
+                          <SelectItem value="crf">Custom quality (CRF)</SelectItem>
+                          <SelectItem value="target_mb">Target file size (2-pass MB)</SelectItem>
+                        </SelectContent>
+                      </Select>
                     </div>
 
-                    <div className="grid gap-3 border-t border-border pt-3 sm:grid-cols-2">
-                      <div className="grid gap-2 rounded border border-border p-3">
-                        <div className="flex items-center gap-2">
-                          <Checkbox
-                            checked={brand.introCard.enabled}
-                            id="brand-intro-enabled"
-                            onCheckedChange={(checked) =>
-                              setBrand((prev) => ({
-                                ...prev,
-                                introCard: { ...prev.introCard, enabled: checked === true },
-                              }))
-                            }
-                          />
-                          <Label htmlFor="brand-intro-enabled">Add intro title card (2s)</Label>
-                        </div>
-                        {brand.introCard.enabled ? (
-                          <div className="grid gap-2">
-                            <Input
-                              aria-label="Intro title"
-                              onChange={(e) =>
-                                setBrand((prev) => ({
-                                  ...prev,
-                                  introCard: { ...prev.introCard, title: e.target.value },
-                                }))
-                              }
-                              placeholder="Intro headline"
-                              value={brand.introCard.title}
-                            />
-                            <Input
-                              aria-label="Intro subtitle"
-                              onChange={(e) =>
-                                setBrand((prev) => ({
-                                  ...prev,
-                                  introCard: { ...prev.introCard, subtitle: e.target.value },
-                                }))
-                              }
-                              placeholder="Optional subtitle"
-                              value={brand.introCard.subtitle}
-                            />
-                          </div>
-                        ) : null}
+                    {recipe.rateMode === 'crf' ? (
+                      <div className="grid gap-1.5">
+                        <Label>Quality CRF ({recipe.crf})</Label>
+                        <Slider
+                          max={34}
+                          min={18}
+                          onValueChange={([v]) => setRecipe((prev) => ({ ...prev, crf: v ?? 22 }))}
+                          value={[recipe.crf]}
+                        />
                       </div>
+                    ) : null}
 
-                      <div className="grid gap-2 rounded border border-border p-3">
-                        <div className="flex items-center gap-2">
-                          <Checkbox
-                            checked={brand.outroCard.enabled}
-                            id="brand-outro-enabled"
-                            onCheckedChange={(checked) =>
-                              setBrand((prev) => ({
-                                ...prev,
-                                outroCard: { ...prev.outroCard, enabled: checked === true },
-                              }))
+                    {recipe.rateMode === 'target_mb' ? (
+                      <div className="grid gap-1.5">
+                        <Label htmlFor="video-target-mb">Target size (MB)</Label>
+                        <Input
+                          id="video-target-mb"
+                          max={500}
+                          min={1}
+                          onChange={(e) => {
+                            const v = Number(e.target.value)
+                            if (Number.isFinite(v) && v >= 1) {
+                              setRecipe((prev) => ({ ...prev, targetMb: Math.min(500, v) }))
                             }
-                          />
-                          <Label htmlFor="brand-outro-enabled">Add outro CTA card (2s)</Label>
-                        </div>
-                        {brand.outroCard.enabled ? (
-                          <div className="grid gap-2">
-                            <Input
-                              aria-label="Outro title"
-                              onChange={(e) =>
-                                setBrand((prev) => ({
-                                  ...prev,
-                                  outroCard: { ...prev.outroCard, title: e.target.value },
-                                }))
-                              }
-                              placeholder="Try it today"
-                              value={brand.outroCard.title}
-                            />
-                            <Input
-                              aria-label="Outro subtitle"
-                              onChange={(e) =>
-                                setBrand((prev) => ({
-                                  ...prev,
-                                  outroCard: { ...prev.outroCard, subtitle: e.target.value },
-                                }))
-                              }
-                              placeholder="yourproduct.com"
-                              value={brand.outroCard.subtitle}
-                            />
-                          </div>
-                        ) : null}
+                          }}
+                          type="number"
+                          value={recipe.targetMb ?? 25}
+                        />
                       </div>
+                    ) : null}
+
+                    <div className="flex items-center gap-2 pt-5">
+                      <Checkbox
+                        checked={recipe.avoidUpscale}
+                        id="video-avoid-upscale"
+                        onCheckedChange={(checked) =>
+                          setRecipe((prev) => ({ ...prev, avoidUpscale: checked === true }))
+                        }
+                      />
+                      <Label htmlFor="video-avoid-upscale">Avoid upscaling smaller sources</Label>
                     </div>
                   </div>
-                ) : null}
-              </CardContent>
-            </Card>
-          </TabsContent>
+                </CardContent>
+              </Card>
+            </TabsContent>
 
-          <TabsContent value="captions-clips">
-            <CaptionsAndClipsPanel
-              burnInCaptions={recipe.burnInCaptions}
-              captions={captions}
-              captionStyle={captionStyle}
-              clips={clips}
-              durationMs={durationMs}
-              onApplyClipToSegments={(segments) => {
-                setRecipe((prev) => ({ ...prev, segments }))
-                toast.success('Loaded clip range into timeline segments.')
-              }}
-              onBurnInCaptionsChange={(burnInCaptions) =>
-                setRecipe((prev) => ({ ...prev, burnInCaptions }))
-              }
-              onCaptionsChange={setCaptions}
-              onCaptionStyleChange={setCaptionStyle}
-              onClipsChange={setClips}
-              onTranslationsChange={setTranslations}
-              sourceFile={sourceFile}
-              translations={translations}
-            />
-          </TabsContent>
-        </Tabs>
+            <TabsContent className="grid gap-4" value="audio-brand">
+              {/* Audio Controls */}
+              <Card className="rounded-xl border-border/70 bg-card/70 shadow-none">
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-base">Audio Mixing &amp; Loudness</CardTitle>
+                  <CardDescription>
+                    Mute, adjust gain, apply EBU R128 loudness normalization, add smooth fades, or
+                    mix optional background music / voice-over.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="grid gap-4">
+                  <div className="flex flex-wrap items-center gap-6">
+                    <div className="flex items-center gap-2">
+                      <Switch
+                        checked={recipe.audio.mute}
+                        id="audio-mute"
+                        onCheckedChange={(mute) =>
+                          setRecipe((prev) => ({ ...prev, audio: { ...prev.audio, mute } }))
+                        }
+                      />
+                      <Label htmlFor="audio-mute">Mute original audio</Label>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Switch
+                        checked={recipe.audio.normalizeLoudness}
+                        disabled={recipe.audio.mute}
+                        id="audio-loudnorm"
+                        onCheckedChange={(normalizeLoudness) =>
+                          setRecipe((prev) => ({
+                            ...prev,
+                            audio: { ...prev.audio, normalizeLoudness },
+                          }))
+                        }
+                      />
+                      <Label htmlFor="audio-loudnorm">Normalize loudness (-16 LUFS)</Label>
+                    </div>
+                  </div>
+
+                  {!recipe.audio.mute ? (
+                    <div className="grid gap-3 sm:grid-cols-3">
+                      <div className="grid gap-1.5">
+                        <Label>
+                          Source gain ({recipe.audio.gainDb > 0 ? '+' : ''}
+                          {recipe.audio.gainDb} dB)
+                        </Label>
+                        <Slider
+                          max={18}
+                          min={-24}
+                          onValueChange={([v]) =>
+                            setRecipe((prev) => ({
+                              ...prev,
+                              audio: { ...prev.audio, gainDb: v ?? 0 },
+                            }))
+                          }
+                          step={1}
+                          value={[recipe.audio.gainDb]}
+                        />
+                      </div>
+                      <div className="grid gap-1.5">
+                        <Label htmlFor="audio-fade-in">Fade in (ms)</Label>
+                        <Input
+                          id="audio-fade-in"
+                          max={10000}
+                          min={0}
+                          onChange={(e) =>
+                            setRecipe((prev) => ({
+                              ...prev,
+                              audio: {
+                                ...prev.audio,
+                                fadeInMs: Math.max(0, Number(e.target.value) || 0),
+                              },
+                            }))
+                          }
+                          step={100}
+                          type="number"
+                          value={recipe.audio.fadeInMs}
+                        />
+                      </div>
+                      <div className="grid gap-1.5">
+                        <Label htmlFor="audio-fade-out">Fade out (ms)</Label>
+                        <Input
+                          id="audio-fade-out"
+                          max={10000}
+                          min={0}
+                          onChange={(e) =>
+                            setRecipe((prev) => ({
+                              ...prev,
+                              audio: {
+                                ...prev.audio,
+                                fadeOutMs: Math.max(0, Number(e.target.value) || 0),
+                              },
+                            }))
+                          }
+                          step={100}
+                          type="number"
+                          value={recipe.audio.fadeOutMs}
+                        />
+                      </div>
+                    </div>
+                  ) : null}
+
+                  <div className="grid gap-2 border-t border-border pt-3">
+                    <Label>Optional music or voice-over track</Label>
+                    <FileDropZone
+                      accept={{
+                        'audio/mpeg': ['.mp3'],
+                        'audio/wav': ['.wav'],
+                        'audio/mp4': ['.m4a'],
+                        'audio/aac': ['.aac'],
+                        'audio/ogg': ['.ogg'],
+                      }}
+                      hint="Mixed underneath or in place of source audio (MP3, WAV, M4A, AAC, OGG)"
+                      label="Add music or voice-over track"
+                      maxSize={50 * 1024 * 1024}
+                      onFiles={([file]) => setExtraAudioFile(file ?? null)}
+                      onRemove={() => setExtraAudioFile(null)}
+                      preview={extraAudioFile ? <span>{extraAudioFile.name}</span> : null}
+                    />
+                    {extraAudioFile ? (
+                      <div className="grid gap-1.5 sm:max-w-xs">
+                        <Label>Track mix level ({recipe.audio.extraAudioGainDb} dB)</Label>
+                        <Slider
+                          max={6}
+                          min={-30}
+                          onValueChange={([v]) =>
+                            setRecipe((prev) => ({
+                              ...prev,
+                              audio: { ...prev.audio, extraAudioGainDb: v ?? -10 },
+                            }))
+                          }
+                          value={[recipe.audio.extraAudioGainDb]}
+                        />
+                      </div>
+                    ) : null}
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Brand Kit Treatment */}
+              <Card className="rounded-xl border-border/70 bg-card/70 shadow-none">
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-base">
+                    Brand Kit Watermark, Text &amp; Intro/Outro Cards
+                  </CardTitle>
+                  <CardDescription>
+                    Apply consistent brand badge, release callout text, and optional intro/outro
+                    title cards.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="grid gap-4">
+                  <div className="flex items-center gap-2">
+                    <Switch
+                      checked={brand.enabled}
+                      id="brand-treatment-enabled"
+                      onCheckedChange={(enabled) => setBrand((prev) => ({ ...prev, enabled }))}
+                    />
+                    <Label htmlFor="brand-treatment-enabled">
+                      Enable brand treatment on exports
+                    </Label>
+                  </div>
+
+                  {brand.enabled ? (
+                    <div className="grid gap-3">
+                      <div className="grid gap-3 sm:grid-cols-3">
+                        <div className="grid gap-1.5">
+                          <Label htmlFor="brand-badge-name">Brand badge text</Label>
+                          <Input
+                            id="brand-badge-name"
+                            maxLength={80}
+                            onChange={(e) =>
+                              setBrand((prev) => ({ ...prev, brandName: e.target.value }))
+                            }
+                            placeholder="Shots"
+                            value={brand.brandName}
+                          />
+                        </div>
+                        <div className="grid gap-1.5">
+                          <Label htmlFor="brand-callout-text">Lower-third / release text</Label>
+                          <Input
+                            id="brand-callout-text"
+                            maxLength={120}
+                            onChange={(e) =>
+                              setBrand((prev) => ({ ...prev, overlayText: e.target.value }))
+                            }
+                            placeholder="Now shipping in v2.4"
+                            value={brand.overlayText}
+                          />
+                        </div>
+                        <div className="grid gap-1.5">
+                          <Label>Badge corner</Label>
+                          <Select
+                            onValueChange={(v) =>
+                              setBrand((prev) => ({
+                                ...prev,
+                                logoPosition: v as BrandTreatment['logoPosition'],
+                              }))
+                            }
+                            value={brand.logoPosition}
+                          >
+                            <SelectTrigger aria-label="Badge position">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="top-right">Top right</SelectItem>
+                              <SelectItem value="top-left">Top left</SelectItem>
+                              <SelectItem value="bottom-right">Bottom right</SelectItem>
+                              <SelectItem value="bottom-left">Bottom left</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      </div>
+
+                      <div className="grid gap-3 border-t border-border pt-3 sm:grid-cols-2">
+                        <div className="grid gap-2 rounded border border-border p-3">
+                          <div className="flex items-center gap-2">
+                            <Checkbox
+                              checked={brand.introCard.enabled}
+                              id="brand-intro-enabled"
+                              onCheckedChange={(checked) =>
+                                setBrand((prev) => ({
+                                  ...prev,
+                                  introCard: { ...prev.introCard, enabled: checked === true },
+                                }))
+                              }
+                            />
+                            <Label htmlFor="brand-intro-enabled">Add intro title card (2s)</Label>
+                          </div>
+                          {brand.introCard.enabled ? (
+                            <div className="grid gap-2">
+                              <Input
+                                aria-label="Intro title"
+                                onChange={(e) =>
+                                  setBrand((prev) => ({
+                                    ...prev,
+                                    introCard: { ...prev.introCard, title: e.target.value },
+                                  }))
+                                }
+                                placeholder="Intro headline"
+                                value={brand.introCard.title}
+                              />
+                              <Input
+                                aria-label="Intro subtitle"
+                                onChange={(e) =>
+                                  setBrand((prev) => ({
+                                    ...prev,
+                                    introCard: { ...prev.introCard, subtitle: e.target.value },
+                                  }))
+                                }
+                                placeholder="Optional subtitle"
+                                value={brand.introCard.subtitle}
+                              />
+                            </div>
+                          ) : null}
+                        </div>
+
+                        <div className="grid gap-2 rounded border border-border p-3">
+                          <div className="flex items-center gap-2">
+                            <Checkbox
+                              checked={brand.outroCard.enabled}
+                              id="brand-outro-enabled"
+                              onCheckedChange={(checked) =>
+                                setBrand((prev) => ({
+                                  ...prev,
+                                  outroCard: { ...prev.outroCard, enabled: checked === true },
+                                }))
+                              }
+                            />
+                            <Label htmlFor="brand-outro-enabled">Add outro CTA card (2s)</Label>
+                          </div>
+                          {brand.outroCard.enabled ? (
+                            <div className="grid gap-2">
+                              <Input
+                                aria-label="Outro title"
+                                onChange={(e) =>
+                                  setBrand((prev) => ({
+                                    ...prev,
+                                    outroCard: { ...prev.outroCard, title: e.target.value },
+                                  }))
+                                }
+                                placeholder="Try it today"
+                                value={brand.outroCard.title}
+                              />
+                              <Input
+                                aria-label="Outro subtitle"
+                                onChange={(e) =>
+                                  setBrand((prev) => ({
+                                    ...prev,
+                                    outroCard: { ...prev.outroCard, subtitle: e.target.value },
+                                  }))
+                                }
+                                placeholder="yourproduct.com"
+                                value={brand.outroCard.subtitle}
+                              />
+                            </div>
+                          ) : null}
+                        </div>
+                      </div>
+                    </div>
+                  ) : null}
+                </CardContent>
+              </Card>
+            </TabsContent>
+
+            <TabsContent value="captions-clips">
+              <CaptionsAndClipsPanel
+                burnInCaptions={recipe.burnInCaptions}
+                captions={captions}
+                captionStyle={captionStyle}
+                clips={clips}
+                durationMs={durationMs}
+                onApplyClipToSegments={(segments) => {
+                  setRecipe((prev) => ({ ...prev, segments }))
+                  toast.success('Loaded clip range into timeline segments.')
+                }}
+                onBurnInCaptionsChange={(burnInCaptions) =>
+                  setRecipe((prev) => ({ ...prev, burnInCaptions }))
+                }
+                onCaptionsChange={setCaptions}
+                onCaptionStyleChange={setCaptionStyle}
+                onClipsChange={setClips}
+                onTranslationsChange={setTranslations}
+                sourceFile={sourceFile}
+                translations={translations}
+              />
+            </TabsContent>
+          </Tabs>
+        </div>
       </div>
-
-      {/* Transparent preflight notice */}
-      {sourceFile && plannedBatchTasks.length > 0 && batchTasks.length === 0 ? (
-        <Alert>
-          <AlertTitle>Ready to prepare {plannedBatchTasks.length} variant(s)</AlertTitle>
-          <AlertDescription>
-            Planned outputs:{' '}
-            {plannedBatchTasks
-              .map((t) => `${t.label} (${t.recipe.aspectPreset}, ${t.recipe.reframeMode})`)
-              .join(' · ')}
-            . Your original file will not be modified.
-          </AlertDescription>
-        </Alert>
-      ) : null}
     </div>
   )
 }

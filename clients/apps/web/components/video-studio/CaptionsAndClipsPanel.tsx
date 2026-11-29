@@ -280,7 +280,7 @@ export function CaptionsAndClipsPanel({
   return (
     <div className="grid gap-6" data-testid="video-captions-clips-panel">
       {/* Section 1: Transcript & Captions */}
-      <div className="grid gap-3 rounded-lg border border-border p-3.5">
+      <div className="grid gap-4 rounded-xl border border-border/70 bg-card/70 p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="text-sm font-semibold text-foreground">
@@ -643,7 +643,7 @@ export function CaptionsAndClipsPanel({
       </div>
 
       {/* Section 2: Multi-Clip Repurposing & Suggested Highlights */}
-      <div className="grid gap-3 rounded-lg border border-border p-3.5">
+      <div className="grid gap-4 rounded-xl border border-border/70 bg-card/70 p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="text-sm font-semibold text-foreground">
