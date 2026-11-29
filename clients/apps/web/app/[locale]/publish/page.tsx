@@ -1,20 +1,20 @@
 import type { Metadata } from 'next'
 import { PlatformShell } from '@/components/platform-shell/PlatformShell'
 import { ImportDraft } from '@/components/write/import-draft'
-import { NewDraftMenu } from '@/components/write/library'
+import { PostsWorkspace } from '@/components/write/PostsWorkspace'
 import { WriteFrame } from '@/components/write/WriteFrame'
 import { accessAllows } from '@/lib/auth/permissions'
 import { requireDraftsPageAccess } from '../drafts/page-access'
 import { loadWrite } from './write-data'
 
-export const metadata: Metadata = { title: 'Drafts · Publish' }
+export const metadata: Metadata = { title: 'Posts · Publish' }
 
 type WritePageProps = {
   params: Promise<{ locale: string }>
   searchParams: Promise<Record<string, string | undefined>>
 }
 
-/** Write: the social set's library, with nothing open yet. */
+/** Publish -> Posts: full-width workspace for Drafts, Scheduled, Queue, In review, Posted, Failed, and Archived posts. */
 export default async function WritePage({ params, searchParams }: WritePageProps) {
   const { locale } = await params
   const query = await searchParams
@@ -44,22 +44,7 @@ export default async function WritePage({ params, searchParams }: WritePageProps
         {canEdit && typeof query.new === 'string' ? (
           <ImportDraft text={query.new} socialSetId={data.activeSet?.id} />
         ) : (
-          <div className="flex h-full items-center justify-center p-8 text-center">
-            <div className="max-w-sm">
-              <p className="text-sm text-foreground">
-                Write it once, adapt it per platform, publish when it is right.
-              </p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Open a draft on the left, or start a new one in{' '}
-                {data.activeSet?.name ?? 'this profile'}.
-              </p>
-              {canEdit ? (
-                <div className="mt-4 flex justify-center">
-                  <NewDraftMenu compact />
-                </div>
-              ) : null}
-            </div>
-          </div>
+          <PostsWorkspace key={data.activeSet?.id ?? 'none'} />
         )}
       </WriteFrame>
     </PlatformShell>

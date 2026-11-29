@@ -74,7 +74,7 @@ export function SearchButton() {
       title={`${t('searchCommands')} (${keys.label({ key: 'k', mod: true })})`}
       onClick={() => window.dispatchEvent(new Event('shots:search'))}
     >
-      <SearchIcon className="size-[18px]" aria-hidden="true" />
+      <SearchIcon className="size-4" aria-hidden="true" />
     </Button>
   )
 }
@@ -149,7 +149,7 @@ export function ShellActions({
             )}
             aria-label={t('new')}
           >
-            <AddIcon className="size-[18px]" aria-hidden="true" />
+            <AddIcon className="size-4" aria-hidden="true" />
             {!collapsed ? t('new') : null}
           </Button>
         </DropdownMenuTrigger>

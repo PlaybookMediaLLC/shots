@@ -4524,6 +4524,16 @@ export interface components {
             variantId?: string;
         };
         ContentDraftListResponse: {
+            counts?: {
+                all: number;
+                archived: number;
+                drafts: number;
+                failed: number;
+                inReview: number;
+                posted: number;
+                scheduled: number;
+            };
+            failedCount?: number;
             items: {
                 assetIds: string[];
                 body: {
@@ -13790,11 +13800,11 @@ export interface operations {
                 limit?: number;
                 search?: string;
                 socialSetId?: string;
-                sort?: "updated_desc" | "updated_asc" | "created_desc" | "created_asc";
+                sort?: "updated_desc" | "updated_asc" | "created_desc" | "created_asc" | "scheduled_asc";
                 status?: "draft" | "scheduled" | "archived";
                 tagId?: string;
                 to?: string;
-                view?: "drafts" | "posted" | "failed" | "archived";
+                view?: "drafts" | "scheduled" | "in_review" | "posted" | "failed" | "archived";
             };
             header?: never;
             path?: never;

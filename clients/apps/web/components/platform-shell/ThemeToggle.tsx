@@ -34,8 +34,8 @@ export function ThemeToggle() {
           size="icon"
           className="touch-hitbox size-8 shrink-0 text-muted-foreground hover:text-foreground"
         >
-          <LightModeIcon aria-hidden="true" className="hidden size-[17px] dark:block" />
-          <DarkModeIcon aria-hidden="true" className="size-[17px] dark:hidden" />
+          <LightModeIcon aria-hidden="true" className="hidden size-4 dark:block" />
+          <DarkModeIcon aria-hidden="true" className="size-4 dark:hidden" />
         </Button>
       </TooltipTrigger>
       <TooltipContent side="right">{label}</TooltipContent>

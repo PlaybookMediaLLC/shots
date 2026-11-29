@@ -323,18 +323,23 @@ function FrameLayout({
           />
         </div>
         <div className="flex min-h-0 flex-1">
+          {activeId || section !== 'drafts' ? (
+            <div
+              data-write-rail-column
+              className={cn(
+                'w-full shrink-0 border-border md:w-80 md:border-r',
+                activeId || blank ? 'hidden' : 'block',
+                railOpen ? 'md:block' : 'md:hidden'
+              )}
+            >
+              <WriteRail key={data.activeSet?.id ?? 'none'} />
+            </div>
+          ) : null}
           <div
-            data-write-rail-column
             className={cn(
-              'w-full shrink-0 border-border md:w-80 md:border-r',
-              activeId || blank ? 'hidden' : 'block',
-              railOpen ? 'md:block' : 'md:hidden'
+              'relative flex min-w-0 flex-1',
+              section !== 'drafts' && !activeId && !blank && 'hidden md:flex'
             )}
-          >
-            <WriteRail key={data.activeSet?.id ?? 'none'} />
-          </div>
-          <div
-            className={cn('relative flex min-w-0 flex-1', !activeId && !blank && 'hidden md:flex')}
           >
             <main
               // Focused controls scroll clear of the floating formatting bar.

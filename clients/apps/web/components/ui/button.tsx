@@ -65,7 +65,7 @@ function Button({
   const content = (
     <>
       {children}
-      {shouldShowArrow && !asChild && <ArrowRight01Icon size={20} />}
+      {shouldShowArrow && !asChild && <ArrowRight01Icon aria-hidden="true" className="size-4" />}
     </>
   )
 

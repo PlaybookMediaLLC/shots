@@ -376,3 +376,254 @@ func TestContentDraftListTimeFilterMatchesCalendarDay(t *testing.T) {
 		}
 	}
 }
+
+func TestContentDraftLifecycleViewsCountsAndScheduledSort(t *testing.T) {
+	w := newTestWorkspace(t)
+	ctx, repo, owner := w.ctx, w.repo, w.owner
+	subscribe(t, ctx, repo, w.org, "pro")
+	set, err := repo.CreateSocialSet(ctx, owner, SocialSetInput{Name: "Launch"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	x := "x" + w.id
+	w.exec(t, `INSERT INTO channel_connection(id,"organizationId",provider,"externalAccountId","secretReference","createdByUserId","updatedAt",platform,"socialSetId")
+		VALUES($1,$2,'social',$1,'test-only',$3,now(),'x',$4)`, x, w.org, owner.UserID, set.ID)
+
+	makeDraft := func(title string) *ContentDraftRecord {
+		t.Helper()
+		rec, err := repo.CreateContentDraft(ctx, owner, ContentDraftInput{
+			Title:                title,
+			SocialSetID:          set.ID,
+			ChannelConnectionIDs: []string{x},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return rec
+	}
+	addPost := func(draftID string, at time.Time, status scheduledpost.Status) {
+		t.Helper()
+		create := w.db.Client.ScheduledPost.Create().
+			SetID(cuid.New()).
+			SetOrganizationID(w.org).
+			SetContentDraftID(draftID).
+			SetChannelConnectionID(x).
+			SetSocialSetID(set.ID).
+			SetScheduledFor(at).
+			SetStatus(status).
+			SetCaption("caption").
+			SetIdempotencyKey(cuid.New())
+		if status == scheduledpost.StatusPUBLISHED {
+			create.SetPublishedAt(at)
+		}
+		if _, err := create.Save(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	plain := makeDraft("Plain draft")
+	later := makeDraft("Scheduled later")
+	tiedLater := makeDraft("Scheduled later tie")
+	sooner := makeDraft("Scheduled sooner")
+	inReview := makeDraft("Needs review")
+	posted := makeDraft("Already posted")
+	failed := makeDraft("Failed post")
+	archived := makeDraft("Archived draft")
+
+	base := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
+	addPost(later.ID, base.Add(48*time.Hour), scheduledpost.StatusSCHEDULED)
+	addPost(tiedLater.ID, base.Add(48*time.Hour), scheduledpost.StatusSCHEDULED)
+	addPost(sooner.ID, base.Add(2*time.Hour), scheduledpost.StatusPROCESSING)
+	addPost(posted.ID, base.Add(-24*time.Hour), scheduledpost.StatusPUBLISHED)
+	addPost(failed.ID, base.Add(-2*time.Hour), scheduledpost.StatusFAILED)
+	// Archived draft with pending review and scheduled post must stay excluded from active views/counts.
+	addPost(archived.ID, base.Add(1*time.Hour), scheduledpost.StatusSCHEDULED)
+	w.exec(t, `UPDATE content_draft SET "reviewStatus" = 'pending' WHERE id IN ($1, $2)`, inReview.ID, archived.ID)
+	w.exec(t, `UPDATE content_draft SET status = 'archived' WHERE id = $1`, archived.ID)
+
+	// 1. Scheduled view sorted soonest-first + cursor pagination across PROCESSING -> equal SCHEDULED timestamps.
+	page1, err := repo.ListContentDrafts(ctx, owner, ContentDraftListQuery{
+		SocialSetID: set.ID,
+		View:        "scheduled",
+		Sort:        "scheduled_asc",
+		Limit:       1,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(page1.Items) != 1 || page1.Items[0].ID != sooner.ID {
+		t.Fatalf("scheduled page1 got=%+v want sooner=%s", page1.Items, sooner.ID)
+	}
+	if page1.NextCursor == nil {
+		t.Fatal("expected nextCursor on scheduled page1")
+	}
+	if page1.Counts == nil {
+		t.Fatal("expected counts on first page")
+	}
+	wantCounts := ContentDraftViewCounts{
+		All:       7, // plain, later, tiedLater, sooner, inReview, posted, failed
+		Drafts:    5, // plain, later, tiedLater, sooner, inReview (not posted, not failed, not archived)
+		Scheduled: 3, // sooner, later, tiedLater (archived excluded)
+		InReview:  1, // inReview (archived excluded)
+		Posted:    1, // posted
+		Failed:    1, // failed
+		Archived:  1, // archived
+	}
+	if *page1.Counts != wantCounts {
+		t.Errorf("counts=%+v, want %+v", *page1.Counts, wantCounts)
+	}
+	if page1.FailedCount != wantCounts.Failed {
+		t.Errorf("failedCount=%d, want %d", page1.FailedCount, wantCounts.Failed)
+	}
+
+	page2, err := repo.ListContentDrafts(ctx, owner, ContentDraftListQuery{
+		SocialSetID: set.ID,
+		View:        "scheduled",
+		Sort:        "scheduled_asc",
+		Limit:       1,
+		Cursor:      *page1.NextCursor,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(page2.Items) != 1 || page2.NextCursor == nil {
+		t.Fatalf("scheduled page2 got=%+v cursor=%v", page2.Items, page2.NextCursor)
+	}
+	if page2.Counts != nil {
+		t.Errorf("expected nil counts on cursor page, got %+v", *page2.Counts)
+	}
+
+	page3, err := repo.ListContentDrafts(ctx, owner, ContentDraftListQuery{
+		SocialSetID: set.ID,
+		View:        "scheduled",
+		Sort:        "scheduled_asc",
+		Limit:       1,
+		Cursor:      *page2.NextCursor,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(page3.Items) != 1 {
+		t.Fatalf("scheduled page3 got=%+v", page3.Items)
+	}
+	if page3.NextCursor != nil {
+		t.Errorf("expected nil nextCursor on final scheduled page, got %v", *page3.NextCursor)
+	}
+	gotTied := []string{page2.Items[0].ID, page3.Items[0].ID}
+	wantTied := []string{later.ID, tiedLater.ID}
+	slices.Sort(wantTied)
+	if !slices.Equal(gotTied, wantTied) {
+		t.Errorf("scheduled tie-break order=%v, want ascending ID order %v", gotTied, wantTied)
+	}
+
+	// 2. In-review view returns only non-archived pending drafts.
+	reviewPage, err := repo.ListContentDrafts(ctx, owner, ContentDraftListQuery{
+		SocialSetID: set.ID,
+		View:        "in_review",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(reviewPage.Items) != 1 || reviewPage.Items[0].ID != inReview.ID {
+		t.Fatalf("in_review got=%+v want %s", reviewPage.Items, inReview.ID)
+	}
+
+	// 3. Plain draft appears in drafts/all and not in scheduled/in_review.
+	draftsPage, err := repo.ListContentDrafts(ctx, owner, ContentDraftListQuery{
+		SocialSetID: set.ID,
+		View:        "drafts",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	foundPlain := false
+	for _, row := range draftsPage.Items {
+		if row.ID == plain.ID {
+			foundPlain = true
+		}
+	}
+	if !foundPlain {
+		t.Errorf("plain draft %s missing from drafts view", plain.ID)
+	}
+
+	// 4. Private social set drafts must never leak into another member's Counts.
+	privateSet, err := repo.CreateSocialSet(ctx, owner, SocialSetInput{Name: "Private", Visibility: "PRIVATE"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	privateDraft, err := repo.CreateContentDraft(ctx, owner, ContentDraftInput{
+		Title:       "Private scheduled",
+		SocialSetID: privateSet.ID,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.exec(t, `UPDATE content_draft SET "reviewStatus" = 'pending' WHERE id = $1`, privateDraft.ID)
+	w.addMember(t, "other", "member")
+	otherPage, err := repo.ListContentDrafts(ctx, w.actor("other"), ContentDraftListQuery{View: "drafts"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if otherPage.Counts == nil || otherPage.Counts.InReview != wantCounts.InReview || otherPage.Counts.All != wantCounts.All {
+		t.Errorf("private set leaked into other member counts: got=%+v want=%+v", otherPage.Counts, wantCounts)
+	}
+
+	// 5. Unknown view and sort are rejected with ErrInvalidInput.
+	if _, err := repo.ListContentDrafts(ctx, owner, ContentDraftListQuery{View: "bogus"}); !errors.Is(err, ErrInvalidInput) {
+		t.Errorf("unknown view err=%v, want ErrInvalidInput", err)
+	}
+	if _, err := repo.ListContentDrafts(ctx, owner, ContentDraftListQuery{Sort: "bogus"}); !errors.Is(err, ErrInvalidInput) {
+		t.Errorf("unknown sort err=%v, want ErrInvalidInput", err)
+	}
+
+	// 6. scheduled_asc across mixed scheduled (multi-post) and unscheduled drafts, plus pinned drafts.
+	// Give `later` an earlier CANCELLED post and a later SCHEDULED post; MIN(scheduledFor) must stay at +48h.
+	addPost(later.ID, base.Add(-1*time.Hour), scheduledpost.StatusCANCELLED)
+	addPost(later.ID, base.Add(72*time.Hour), scheduledpost.StatusSCHEDULED)
+	// Pin `sooner` so it appears in Pinned, is excluded from Items, and is still counted once in Counts.
+	w.exec(t, `UPDATE content_draft SET "pinnedAt" = now() WHERE id = $1`, sooner.ID)
+
+	var seenIDs []string
+	var pinnedIDs []string
+	var cursor string
+	for pageNum := 0; pageNum < 10; pageNum++ {
+		p, err := repo.ListContentDrafts(ctx, owner, ContentDraftListQuery{
+			SocialSetID: set.ID,
+			View:        "",
+			Sort:        "scheduled_asc",
+			Limit:       2,
+			Cursor:      cursor,
+		})
+		if err != nil {
+			t.Fatalf("mixed scheduled_asc page %d: %v", pageNum, err)
+		}
+		if pageNum == 0 {
+			if p.Counts == nil || *p.Counts != wantCounts {
+				t.Fatalf("pinned draft should not change counts: got=%+v want=%+v", p.Counts, wantCounts)
+			}
+			for _, row := range p.Pinned {
+				pinnedIDs = append(pinnedIDs, row.ID)
+			}
+		}
+		for _, row := range p.Items {
+			seenIDs = append(seenIDs, row.ID)
+		}
+		if p.NextCursor == nil {
+			break
+		}
+		cursor = *p.NextCursor
+	}
+	if !slices.Equal(pinnedIDs, []string{sooner.ID}) {
+		t.Errorf("pinned=%v, want [%s]", pinnedIDs, sooner.ID)
+	}
+	// Remaining 6 non-archived unpinned drafts: 2 scheduled (`later`, `tiedLater` sorted by ID ASC),
+	// followed by 4 unscheduled (`plain`, `inReview`, `posted`, `failed` sorted by ID ASC via sentinel).
+	wantScheduledTail := []string{later.ID, tiedLater.ID}
+	slices.Sort(wantScheduledTail)
+	wantUnscheduledTail := []string{plain.ID, inReview.ID, posted.ID, failed.ID}
+	slices.Sort(wantUnscheduledTail)
+	wantAllUnpinned := append(wantScheduledTail, wantUnscheduledTail...)
+	if !slices.Equal(seenIDs, wantAllUnpinned) {
+		t.Errorf("mixed scheduled_asc items=%v, want %v", seenIDs, wantAllUnpinned)
+	}
+}
