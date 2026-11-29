@@ -132,3 +132,8 @@ export function draftHref(id: string, setId?: string | null, panel?: string, tab
   if (tab && tab !== 'drafts') query.set('tab', tab)
   return `/publish/${encodeURIComponent(id)}${query.size > 0 ? `?${query}` : ''}`
 }
+
+/** The default sort for a lifecycle tab when the user has not chosen an explicit override. */
+export function defaultSortForTab(tab: string): 'scheduled_asc' | 'updated_desc' {
+  return tab === 'scheduled' ? 'scheduled_asc' : 'updated_desc'
+}

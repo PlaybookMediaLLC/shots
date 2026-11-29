@@ -1,4 +1,5 @@
 import { useId } from 'react'
+import { cn } from '@/lib/utils'
 
 /** Seven soft lobes in a 24-unit box, a little wider than tall: a puffy cloud. */
 const LOBES = 7
@@ -26,12 +27,12 @@ const CLOUD = (() => {
  * The assistant's mark: a small, puffy cloud with two dot eyes, lit from the
  * top left. Decorative; whatever it sits in names the assistant.
  */
-export function AssistantMark({ className, size = 22 }: { className?: string; size?: number }) {
+export function AssistantMark({ className, size }: { className?: string; size?: number }) {
   const id = useId()
   return (
     <svg
       aria-hidden="true"
-      className={className}
+      className={cn(size === undefined && 'size-[1.125rem]', className)}
       fill="none"
       height={size}
       viewBox="0 0 24 24"

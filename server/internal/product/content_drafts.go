@@ -142,20 +142,34 @@ type ContentDraftRecord struct {
 	SentToAppPosts int `json:"sentToAppPosts"`
 }
 
+// ContentDraftViewCounts summarizes how many drafts sit in each lifecycle view
+// for the active workspace/social-set scope (returned on first-page queries).
+type ContentDraftViewCounts struct {
+	All       int `json:"all"`
+	Drafts    int `json:"drafts"`
+	Scheduled int `json:"scheduled"`
+	InReview  int `json:"inReview"`
+	Posted    int `json:"posted"`
+	Failed    int `json:"failed"`
+	Archived  int `json:"archived"`
+}
+
 // ContentDraftPage is one page of a workspace's drafts in the asked order.
 // Pinned drafts come first, in Pinned, on the first page only.
 type ContentDraftPage struct {
-	FailedCount int                  `json:"failedCount"`
-	Items       []ContentDraftRecord `json:"items"`
-	NextCursor  *string              `json:"nextCursor"`
-	Pinned      []ContentDraftRecord `json:"pinned"`
+	Counts      *ContentDraftViewCounts `json:"counts,omitempty"`
+	FailedCount int                     `json:"failedCount"`
+	Items       []ContentDraftRecord    `json:"items"`
+	NextCursor  *string                 `json:"nextCursor"`
+	Pinned      []ContentDraftRecord    `json:"pinned"`
 }
 
 // ContentDraftListQuery filters a draft list. Status is empty for every
 // status except archived. View, when set, is a lifecycle tab: drafts (not
-// yet live, and nothing needs someone), posted (something went live), failed
-// (a post needs someone), or archived. Sort is updated_desc
-// (the default), updated_asc, created_desc or created_asc.
+// yet live, and nothing needs someone), scheduled (has an active scheduled or
+// publishing post), in_review (awaiting team approval), posted (something went
+// live), failed (a post needs someone), or archived. Sort is updated_desc
+// (the default), updated_asc, created_desc, created_asc, or scheduled_asc.
 type ContentDraftListQuery struct {
 	Cursor      string
 	Kind        string
@@ -871,55 +885,224 @@ func (c *Configuration) GetContentDraft(ctx context.Context, actor Actor, id str
 
 // contentDraftOrder is a list's sort: the field, and newest or oldest first.
 type contentDraftOrder struct {
-	field string
-	desc  bool
+	field     string
+	desc      bool
+	scheduled bool
 }
 
-var contentDraftOrders = map[string]contentDraftOrder{
-	"": {contentdraft.FieldUpdatedAt, true}, "updated_desc": {contentdraft.FieldUpdatedAt, true},
-	"updated_asc": {contentdraft.FieldUpdatedAt, false}, "created_desc": {contentdraft.FieldCreatedAt, true},
-	"created_asc": {contentdraft.FieldCreatedAt, false},
+var (
+	contentDraftOrders = map[string]contentDraftOrder{
+		"":              {field: contentdraft.FieldUpdatedAt, desc: true},
+		"updated_desc":  {field: contentdraft.FieldUpdatedAt, desc: true},
+		"updated_asc":   {field: contentdraft.FieldUpdatedAt, desc: false},
+		"created_desc":  {field: contentdraft.FieldCreatedAt, desc: true},
+		"created_asc":   {field: contentdraft.FieldCreatedAt, desc: false},
+		"scheduled_asc": {scheduled: true},
+	}
+	unscheduledSentinelTime = time.Date(9999, 12, 31, 23, 59, 59, 0, time.UTC)
+)
+
+// writeNextScheduledSQL writes a correlated subquery computing a draft's earliest
+// active SCHEDULED/PROCESSING scheduledFor UTC timestamp (or a far-future sentinel when none).
+func writeNextScheduledSQL(b *sql.Builder, s *sql.Selector, orgID string) {
+	posts := sql.Table(scheduledpost.Table)
+	sub := sql.Dialect(s.Dialect()).Select(sql.Min(posts.C(scheduledpost.FieldScheduledFor))).
+		From(posts).
+		Where(sql.And(
+			sql.ColumnsEQ(posts.C(scheduledpost.FieldContentDraftID), s.C(contentdraft.FieldID)),
+			sql.EQ(posts.C(scheduledpost.FieldOrganizationID), orgID),
+			sql.In(posts.C(scheduledpost.FieldStatus), "SCHEDULED", "PROCESSING"),
+		))
+	b.WriteString("COALESCE((")
+	b.Join(sub)
+	b.WriteString("), ")
+	b.Arg(unscheduledSentinelTime.UTC())
+	b.WriteString("::timestamp)")
 }
 
-// draftPostExists matches drafts with a post in one of the statuses.
-func draftPostExists(statuses ...string) predicate.ContentDraft {
+// draftPostExists matches drafts with a tenant-scoped post in one of the statuses.
+func draftPostExists(orgID string, statuses ...string) predicate.ContentDraft {
 	return func(s *sql.Selector) {
 		posts := sql.Table(scheduledpost.Table)
 		values := make([]any, 0, len(statuses))
 		for _, status := range statuses {
 			values = append(values, status)
 		}
-		s.Where(sql.Exists(sql.Select(posts.C(scheduledpost.FieldID)).From(posts).Where(sql.And(
+		s.Where(sql.Exists(sql.Dialect(s.Dialect()).Select(posts.C(scheduledpost.FieldID)).From(posts).Where(sql.And(
+			sql.EQ(posts.C(scheduledpost.FieldOrganizationID), orgID),
 			sql.ColumnsEQ(posts.C(scheduledpost.FieldContentDraftID), s.C(contentdraft.FieldID)),
 			sql.In(posts.C(scheduledpost.FieldStatus), values...)))))
 	}
 }
 
+func liveOrFailedStatusArgs() []any {
+	args := make([]any, 0, len(liveOrFailedStatuses))
+	for _, status := range liveOrFailedStatuses {
+		args = append(args, string(status))
+	}
+	return args
+}
+
+// postNeedsAttentionSQL returns the SQL predicate identifying a scheduled_post row
+// requiring user action: UNKNOWN_DELIVERY, or FAILED with no newer live/failed post
+// for the same draft and channel connection within the organization.
+func postNeedsAttentionSQL(dialect, orgID string, posts *sql.SelectTable, newerAlias string) *sql.Predicate {
+	newer := sql.Table(scheduledpost.Table).As(newerAlias)
+	current := liveOrFailedStatusArgs()
+	replaced := sql.Exists(sql.Dialect(dialect).Select(newer.C(scheduledpost.FieldID)).From(newer).Where(sql.And(
+		sql.EQ(newer.C(scheduledpost.FieldOrganizationID), orgID),
+		sql.ColumnsEQ(newer.C(scheduledpost.FieldContentDraftID), posts.C(scheduledpost.FieldContentDraftID)),
+		sql.ColumnsEQ(newer.C(scheduledpost.FieldChannelConnectionID), posts.C(scheduledpost.FieldChannelConnectionID)),
+		sql.In(newer.C(scheduledpost.FieldStatus), current...),
+		sql.ColumnsGT(newer.C(scheduledpost.FieldCreatedAt), posts.C(scheduledpost.FieldCreatedAt)),
+	)))
+	return sql.Or(
+		sql.EQ(posts.C(scheduledpost.FieldStatus), "UNKNOWN_DELIVERY"),
+		sql.And(sql.EQ(posts.C(scheduledpost.FieldStatus), "FAILED"), sql.Not(replaced)),
+	)
+}
+
 // draftNeedsAttention matches a draft with a post someone must act on: its
 // outcome is unknown, or it failed and no newer post to its destination
 // replaced it. replacedFailures applies the same rule to loaded posts.
-func draftNeedsAttention() predicate.ContentDraft {
+func draftNeedsAttention(orgID string) predicate.ContentDraft {
 	return func(s *sql.Selector) {
 		posts := sql.Table(scheduledpost.Table).As("attention_post")
-		newer := sql.Table(scheduledpost.Table).As("newer_post")
-		current := make([]any, 0, len(liveOrFailedStatuses))
-		for _, status := range liveOrFailedStatuses {
-			current = append(current, string(status))
-		}
-		replaced := sql.Exists(sql.Select(newer.C(scheduledpost.FieldID)).From(newer).Where(sql.And(
-			sql.ColumnsEQ(newer.C(scheduledpost.FieldContentDraftID), posts.C(scheduledpost.FieldContentDraftID)),
-			sql.ColumnsEQ(newer.C(scheduledpost.FieldChannelConnectionID), posts.C(scheduledpost.FieldChannelConnectionID)),
-			sql.In(newer.C(scheduledpost.FieldStatus), current...),
-			sql.ColumnsGT(newer.C(scheduledpost.FieldCreatedAt), posts.C(scheduledpost.FieldCreatedAt)),
-		)))
-		s.Where(sql.Exists(sql.Select(posts.C(scheduledpost.FieldID)).From(posts).Where(sql.And(
+		s.Where(sql.Exists(sql.Dialect(s.Dialect()).Select(posts.C(scheduledpost.FieldID)).From(posts).Where(sql.And(
+			sql.EQ(posts.C(scheduledpost.FieldOrganizationID), orgID),
 			sql.ColumnsEQ(posts.C(scheduledpost.FieldContentDraftID), s.C(contentdraft.FieldID)),
-			sql.Or(
-				sql.EQ(posts.C(scheduledpost.FieldStatus), "UNKNOWN_DELIVERY"),
-				sql.And(sql.EQ(posts.C(scheduledpost.FieldStatus), "FAILED"), sql.Not(replaced)),
-			),
+			postNeedsAttentionSQL(s.Dialect(), orgID, posts, "newer_post"),
 		))))
 	}
+}
+
+// draftViewPredicates resolves a lifecycle view name into its Ent predicates.
+func draftViewPredicates(orgID, view string) ([]predicate.ContentDraft, error) {
+	switch view {
+	case "":
+		return nil, nil
+	case "drafts":
+		return []predicate.ContentDraft{
+			contentdraft.StatusNEQ(contentdraft.StatusArchived),
+			contentdraft.Not(draftPostExists(orgID, "PUBLISHED", "SENT_TO_APP")),
+			contentdraft.Not(draftNeedsAttention(orgID)),
+		}, nil
+	case "scheduled":
+		return []predicate.ContentDraft{
+			contentdraft.StatusNEQ(contentdraft.StatusArchived),
+			draftPostExists(orgID, "SCHEDULED", "PROCESSING"),
+		}, nil
+	case "in_review":
+		return []predicate.ContentDraft{
+			contentdraft.StatusNEQ(contentdraft.StatusArchived),
+			contentdraft.ReviewStatusEQ(contentdraft.ReviewStatusPending),
+		}, nil
+	case "posted":
+		// A post sent to an app left Shots too; the person finishes it there.
+		return []predicate.ContentDraft{
+			contentdraft.StatusNEQ(contentdraft.StatusArchived),
+			draftPostExists(orgID, "PUBLISHED", "SENT_TO_APP"),
+		}, nil
+	case "failed":
+		return []predicate.ContentDraft{
+			contentdraft.StatusNEQ(contentdraft.StatusArchived),
+			draftNeedsAttention(orgID),
+		}, nil
+	case "archived":
+		return []predicate.ContentDraft{contentdraft.StatusEQ(contentdraft.StatusArchived)}, nil
+	default:
+		return nil, invalid("A view is drafts, scheduled, in_review, posted, failed, or archived.")
+	}
+}
+
+// countContentDraftViews computes all seven lifecycle counts for the scoped
+// workspace/social-set in a single SQL query using FILTER aggregates and one
+// tenant-scoped LEFT JOIN over scheduled_post.
+func (c *Configuration) countContentDraftViews(ctx context.Context, orgID string, setFilter predicate.ContentDraft) (ContentDraftViewCounts, error) {
+	type countRow struct {
+		All       int `sql:"all_count"`
+		Drafts    int `sql:"drafts_count"`
+		Scheduled int `sql:"scheduled_count"`
+		InReview  int `sql:"in_review_count"`
+		Posted    int `sql:"posted_count"`
+		Failed    int `sql:"failed_count"`
+		Archived  int `sql:"archived_count"`
+	}
+	joinFlags := predicate.ContentDraft(func(s *sql.Selector) {
+		posts := sql.Table(scheduledpost.Table).As("sp_flag")
+		current := liveOrFailedStatusArgs()
+		attention := postNeedsAttentionSQL(s.Dialect(), orgID, posts, "sp_newer")
+		flags := sql.Dialect(s.Dialect()).
+			Select(posts.C(scheduledpost.FieldContentDraftID)).
+			AppendSelectExpr(
+				sql.ExprFunc(func(b *sql.Builder) {
+					b.WriteString("BOOL_OR(")
+					b.Join(sql.In(posts.C(scheduledpost.FieldStatus), "PUBLISHED", "SENT_TO_APP"))
+					b.WriteString(") AS has_posted")
+				}),
+				sql.ExprFunc(func(b *sql.Builder) {
+					b.WriteString("BOOL_OR(")
+					b.Join(sql.In(posts.C(scheduledpost.FieldStatus), "SCHEDULED", "PROCESSING"))
+					b.WriteString(") AS has_scheduled")
+				}),
+				sql.ExprFunc(func(b *sql.Builder) {
+					b.WriteString("BOOL_OR(")
+					b.Join(attention)
+					b.WriteString(") AS has_attention")
+				}),
+			).
+			From(posts).
+			Where(sql.And(
+				sql.EQ(posts.C(scheduledpost.FieldOrganizationID), orgID),
+				sql.NotNull(posts.C(scheduledpost.FieldContentDraftID)),
+				sql.In(posts.C(scheduledpost.FieldStatus), current...),
+			)).
+			GroupBy(posts.C(scheduledpost.FieldContentDraftID)).
+			As("draft_post_flags")
+		s.LeftJoin(flags).On(s.C(contentdraft.FieldID), flags.C(scheduledpost.FieldContentDraftID))
+	})
+	var rows []countRow
+	err := c.client.ContentDraft.Query().
+		Where(contentdraft.OrganizationID(orgID), setFilter, joinFlags).
+		Aggregate(
+			func(s *sql.Selector) string {
+				return `COUNT(*) FILTER (WHERE ` + s.C(contentdraft.FieldStatus) + ` <> 'archived') AS all_count`
+			},
+			func(s *sql.Selector) string {
+				return `COUNT(*) FILTER (WHERE ` + s.C(contentdraft.FieldStatus) + ` <> 'archived' AND NOT COALESCE(draft_post_flags.has_posted, FALSE) AND NOT COALESCE(draft_post_flags.has_attention, FALSE)) AS drafts_count`
+			},
+			func(s *sql.Selector) string {
+				return `COUNT(*) FILTER (WHERE ` + s.C(contentdraft.FieldStatus) + ` <> 'archived' AND COALESCE(draft_post_flags.has_scheduled, FALSE)) AS scheduled_count`
+			},
+			func(s *sql.Selector) string {
+				return `COUNT(*) FILTER (WHERE ` + s.C(contentdraft.FieldStatus) + ` <> 'archived' AND ` + s.C(contentdraft.FieldReviewStatus) + ` = 'pending') AS in_review_count`
+			},
+			func(s *sql.Selector) string {
+				return `COUNT(*) FILTER (WHERE ` + s.C(contentdraft.FieldStatus) + ` <> 'archived' AND COALESCE(draft_post_flags.has_posted, FALSE)) AS posted_count`
+			},
+			func(s *sql.Selector) string {
+				return `COUNT(*) FILTER (WHERE ` + s.C(contentdraft.FieldStatus) + ` <> 'archived' AND COALESCE(draft_post_flags.has_attention, FALSE)) AS failed_count`
+			},
+			func(s *sql.Selector) string {
+				return `COUNT(*) FILTER (WHERE ` + s.C(contentdraft.FieldStatus) + ` = 'archived') AS archived_count`
+			},
+		).
+		Scan(ctx, &rows)
+	if err != nil {
+		return ContentDraftViewCounts{}, err
+	}
+	if len(rows) == 0 {
+		return ContentDraftViewCounts{}, nil
+	}
+	return ContentDraftViewCounts{
+		All:       rows[0].All,
+		Drafts:    rows[0].Drafts,
+		Scheduled: rows[0].Scheduled,
+		InReview:  rows[0].InReview,
+		Posted:    rows[0].Posted,
+		Failed:    rows[0].Failed,
+		Archived:  rows[0].Archived,
+	}, nil
 }
 
 // draftPostsMatch matches a draft when one live post meets every criterion:
@@ -990,20 +1173,11 @@ func (c *Configuration) draftListFilters(ctx context.Context, actor Actor, query
 	default:
 		return nil, nil, invalid("Filter by draft, scheduled, or archived.")
 	}
-	switch query.View {
-	case "":
-	case "drafts":
-		filters = append(filters, contentdraft.StatusNEQ(contentdraft.StatusArchived), contentdraft.Not(draftPostExists("PUBLISHED", "SENT_TO_APP")), contentdraft.Not(draftNeedsAttention()))
-	case "posted":
-		// A post sent to an app left Shots too; the person finishes it there.
-		filters = append(filters, contentdraft.StatusNEQ(contentdraft.StatusArchived), draftPostExists("PUBLISHED", "SENT_TO_APP"))
-	case "failed":
-		filters = append(filters, contentdraft.StatusNEQ(contentdraft.StatusArchived), draftNeedsAttention())
-	case "archived":
-		filters = append(filters, contentdraft.StatusEQ(contentdraft.StatusArchived))
-	default:
-		return nil, nil, invalid("A view is drafts, posted, failed, or archived.")
+	viewFilters, err := draftViewPredicates(actor.OrganizationID, query.View)
+	if err != nil {
+		return nil, nil, err
 	}
+	filters = append(filters, viewFilters...)
 	if query.ConnectionID != "" && !contentDraftRefPattern.MatchString(query.ConnectionID) {
 		return nil, nil, invalid("Filter by a valid account.")
 	}
@@ -1047,7 +1221,7 @@ func (c *Configuration) ListContentDrafts(ctx context.Context, actor Actor, quer
 	}
 	order, ok := contentDraftOrders[query.Sort]
 	if !ok {
-		return nil, invalid("Sort by updated_desc, updated_asc, created_desc or created_asc.")
+		return nil, invalid("Sort by updated_desc, updated_asc, created_desc, created_asc, or scheduled_asc.")
 	}
 	filters, setFilter, err := c.draftListFilters(ctx, actor, query)
 	if err != nil {
@@ -1055,9 +1229,9 @@ func (c *Configuration) ListContentDrafts(ctx context.Context, actor Actor, quer
 	}
 	page := &ContentDraftPage{Items: []ContentDraftRecord{}, Pinned: []ContentDraftRecord{}}
 	var (
-		pinned      []*ent.ContentDraft
-		found       []*ent.ContentDraft
-		failedCount int
+		pinned []*ent.ContentDraft
+		found  []*ent.ContentDraft
+		counts ContentDraftViewCounts
 	)
 	var cursorPred func(*sql.Selector)
 	if query.Cursor != "" {
@@ -1065,7 +1239,23 @@ func (c *Configuration) ListContentDrafts(ctx context.Context, actor Actor, quer
 		if err != nil {
 			return nil, err
 		}
-		if order.desc {
+		if order.scheduled {
+			orgID := actor.OrganizationID
+			atUTC := at.UTC()
+			cursorPred = func(s *sql.Selector) {
+				s.Where(sql.P(func(b *sql.Builder) {
+					b.WriteString("(")
+					writeNextScheduledSQL(b, s, orgID)
+					b.WriteString(", ")
+					b.Ident(s.C(contentdraft.FieldID))
+					b.WriteString(") > (")
+					b.Arg(atUTC)
+					b.WriteString("::timestamp, ")
+					b.Arg(id)
+					b.WriteString(")")
+				}))
+			}
+		} else if order.desc {
 			cursorPred = func(s *sql.Selector) {
 				s.Where(sql.Or(sql.LT(s.C(order.field), at), sql.And(sql.EQ(s.C(order.field), at), sql.LT(s.C(contentdraft.FieldID), id))))
 			}
@@ -1088,7 +1278,20 @@ func (c *Configuration) ListContentDrafts(ctx context.Context, actor Actor, quer
 				rows.Where(cursorPred)
 			}
 			var err error
-			found, err = rows.Order(direction(order.field), direction(contentdraft.FieldID)).Limit(query.Limit + 1).All(ctx)
+			if order.scheduled {
+				orgID := actor.OrganizationID
+				found, err = rows.Order(
+					func(s *sql.Selector) {
+						s.OrderExpr(sql.ExprFunc(func(b *sql.Builder) {
+							writeNextScheduledSQL(b, s, orgID)
+							b.WriteString(" ASC")
+						}))
+					},
+					ent.Asc(contentdraft.FieldID),
+				).Limit(query.Limit + 1).All(ctx)
+			} else {
+				found, err = rows.Order(direction(order.field), direction(contentdraft.FieldID)).Limit(query.Limit + 1).All(ctx)
+			}
 			return err
 		},
 	}
@@ -1100,34 +1303,25 @@ func (c *Configuration) ListContentDrafts(ctx context.Context, actor Actor, quer
 				Order(ent.Desc(contentdraft.FieldPinnedAt), ent.Desc(contentdraft.FieldID)).Limit(50).All(ctx)
 			return err
 		})
-		failedFilters := []predicate.ContentDraft{
-			contentdraft.OrganizationID(actor.OrganizationID),
-			setFilter,
-			contentdraft.StatusNEQ(contentdraft.StatusArchived),
-			draftNeedsAttention(),
-		}
 		tasks = append(tasks, func(ctx context.Context) error {
 			var err error
-			failedCount, err = c.client.ContentDraft.Query().Where(failedFilters...).Count(ctx)
+			counts, err = c.countContentDraftViews(ctx, actor.OrganizationID, setFilter)
 			return err
 		})
 	}
 	if err := runParallel(ctx, len(tasks), tasks...); err != nil {
 		return nil, err
 	}
-	page.FailedCount = failedCount
-	if len(found) > query.Limit {
+	if query.Cursor == "" {
+		page.Counts = &counts
+		page.FailedCount = counts.Failed
+	}
+	hasMore := len(found) > query.Limit
+	if hasMore {
 		found = found[:query.Limit]
-		last := found[len(found)-1]
-		value := last.UpdatedAt
-		if order.field == contentdraft.FieldCreatedAt {
-			value = last.CreatedAt
-		}
-		next := encodeTimeCursor(value, last.ID)
-		page.NextCursor = &next
 	}
 	all := append(append([]*ent.ContentDraft{}, pinned...), found...)
-	summaries, err := c.draftPostSummaries(ctx, actor, all)
+	summaries, nextActiveByDraft, err := c.draftPostSummaries(ctx, actor, all)
 	if err != nil {
 		return nil, err
 	}
@@ -1137,12 +1331,33 @@ func (c *Configuration) ListContentDrafts(ctx context.Context, actor Actor, quer
 	for _, row := range found {
 		page.Items = append(page.Items, summaries(row))
 	}
+	if hasMore && len(found) > 0 {
+		last := found[len(found)-1]
+		var value time.Time
+		if order.scheduled {
+			if nextAt, ok := nextActiveByDraft[last.ID]; ok {
+				value = nextAt
+			} else {
+				value = unscheduledSentinelTime
+			}
+		} else if order.field == contentdraft.FieldCreatedAt {
+			value = last.CreatedAt
+		} else {
+			value = last.UpdatedAt
+		}
+		next := encodeTimeCursor(value, last.ID)
+		page.NextCursor = &next
+	}
 	return page, nil
 }
 
 // draftPostSummaries reads the posts of listed drafts once, for each row's
-// live, queued and attention counts and next post time.
-func (c *Configuration) draftPostSummaries(ctx context.Context, actor Actor, rows []*ent.ContentDraft) (func(*ent.ContentDraft) ContentDraftRecord, error) {
+// live, queued and attention counts, next post time, and earliest active
+// (SCHEDULED or PROCESSING) timestamp used by scheduled_asc cursor pagination.
+func (c *Configuration) draftPostSummaries(ctx context.Context, actor Actor, rows []*ent.ContentDraft) (func(*ent.ContentDraft) ContentDraftRecord, map[string]time.Time, error) {
+	if len(rows) == 0 {
+		return func(row *ent.ContentDraft) ContentDraftRecord { return contentDraftRecord(row) }, map[string]time.Time{}, nil
+	}
 	ids := make([]string, 0, len(rows))
 	for _, row := range rows {
 		ids = append(ids, row.ID)
@@ -1160,15 +1375,15 @@ func (c *Configuration) draftPostSummaries(ctx context.Context, actor Actor, row
 			scheduledpost.FieldCreatedAt,
 		).All(ctx)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	removed, err := c.voiceSourcesRemoved(ctx, actor.OrganizationID, rows)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	type summary struct {
 		attention, check, published, publishing, queued, sentToApp int
-		next, attentionAt, lastPublished                           *time.Time
+		next, nextActive, attentionAt, lastPublished               *time.Time
 	}
 	byDraft := map[string]*summary{}
 	// A failure needs attention only while it is its destination's newest
@@ -1192,11 +1407,19 @@ func (c *Configuration) draftPostSummaries(ctx context.Context, actor Actor, row
 		case scheduledpost.StatusPROCESSING:
 			item.queued++
 			item.publishing++
+			if item.nextActive == nil || post.ScheduledFor.Before(*item.nextActive) {
+				at := post.ScheduledFor
+				item.nextActive = &at
+			}
 		case scheduledpost.StatusSCHEDULED:
 			item.queued++
 			if item.next == nil || post.ScheduledFor.Before(*item.next) {
 				at := post.ScheduledFor
 				item.next = &at
+			}
+			if item.nextActive == nil || post.ScheduledFor.Before(*item.nextActive) {
+				at := post.ScheduledFor
+				item.nextActive = &at
 			}
 		case scheduledpost.StatusUNKNOWN_DELIVERY:
 			item.attention++
@@ -1215,6 +1438,12 @@ func (c *Configuration) draftPostSummaries(ctx context.Context, actor Actor, row
 			}
 		}
 	}
+	nextActiveByDraft := make(map[string]time.Time, len(byDraft))
+	for id, item := range byDraft {
+		if item.nextActive != nil {
+			nextActiveByDraft[id] = *item.nextActive
+		}
+	}
 	return func(row *ent.ContentDraft) ContentDraftRecord {
 		record := contentDraftRecord(row)
 		record.SourceVoiceRemoved = row.SourceVoiceRevisionID != nil && removed[*row.SourceVoiceRevisionID]
@@ -1224,7 +1453,7 @@ func (c *Configuration) draftPostSummaries(ctx context.Context, actor Actor, row
 			record.AttentionAt, record.LastPublishedAt = item.attentionAt, item.lastPublished
 		}
 		return record
-	}, nil
+	}, nextActiveByDraft, nil
 }
 
 func encodeTimeCursor(at time.Time, id string) string {
