@@ -490,6 +490,14 @@ func mediaPath(post integrations.PostDetails) string {
 	return ""
 }
 
+func isVideoPost(post integrations.PostDetails) bool {
+	if m := firstMedia(post); m != nil && m.Type != "" {
+		return m.Type == "video"
+	}
+	p := mediaPath(post)
+	return helpers.HasExtension(p, "mp4") || helpers.HasExtension(p, "mov") || helpers.HasExtension(p, "webm")
+}
+
 // sliceRunes is String.prototype.slice(0, n).
 func sliceRunes(s string, n int) string {
 	r := []rune(s)
@@ -500,7 +508,7 @@ func sliceRunes(s string, n int) string {
 }
 
 func buildPostInfoBody(post integrations.PostDetails, s *TikTokDTO) map[string]any {
-	isPhoto := !helpers.HasExtension(mediaPath(post), "mp4")
+	isPhoto := !isVideoPost(post)
 	info := map[string]any{}
 	if isPhoto && s.Title != "" {
 		info["title"] = s.Title
@@ -636,7 +644,7 @@ func uploadChunk(ctx context.Context, uploadURL, path string, start, end, videoS
 func buildSourceInfoBody(post integrations.PostDetails, s *TikTokDTO, videoSize int64) map[string]any {
 	// TikTok photo posts only support PULL_FROM_URL, there is no FILE_UPLOAD
 	// path for photos, so this branch keeps pulling from the URL.
-	if !helpers.HasExtension(mediaPath(post), "mp4") {
+	if !isVideoPost(post) {
 		mode := "MEDIA_UPLOAD"
 		if contentPostingMethod(s) == "DIRECT_POST" {
 			mode = "DIRECT_POST"
@@ -678,7 +686,7 @@ func (p *Provider) PostPending(ctx context.Context, id, accessToken string, post
 	}
 	firstPost := posts[0]
 	settings := decodeSettings(firstPost.Settings)
-	isPhoto := !helpers.HasExtension(mediaPath(firstPost), "mp4")
+	isPhoto := !isVideoPost(firstPost)
 	videoPath := mediaPath(firstPost)
 
 	location, err := url.Parse(videoPath)

@@ -256,6 +256,11 @@ export async function draftTargets(
           xVideoMaxSeconds: accounts.get(channelConnectionId)?.xVideoMaxSeconds,
           pollLimits: accounts.get(channelConnectionId)?.pollLimits,
           mastodonQuotes: accounts.get(channelConnectionId)?.mastodonQuotes,
+          mastodonVideoMaxBytes: accounts.get(channelConnectionId)?.mastodonVideoMaxBytes,
+          mastodonVideoMaxFps: accounts.get(channelConnectionId)?.mastodonVideoMaxFps,
+          mastodonMediaMimeTypes: accounts.get(channelConnectionId)?.mastodonMediaMimeTypes,
+          blueskyVideoCanUpload: accounts.get(channelConnectionId)?.blueskyVideoCanUpload,
+          blueskyVideoMaxBytes: accounts.get(channelConnectionId)?.blueskyVideoMaxBytes,
         },
       },
       blockImages

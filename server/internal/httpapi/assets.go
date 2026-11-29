@@ -88,6 +88,9 @@ func (s *Server) completeAssetUpload(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid request body")
 		return
 	}
+	// Large multipart video completions stream and verify up to 512 MiB; extend
+	// the response write deadline beyond the default 30s API timeout.
+	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(5 * time.Minute))
 	row, err := s.configuration.CompleteAssetUpload(r.Context(), workspaceActor(r), id, input.SHA256, input.PartSHA256...)
 	if err != nil {
 		writeStoreError(w, err)

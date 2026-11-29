@@ -348,13 +348,40 @@ func (p *Publisher) PublishThread(ctx context.Context, input socialapi.PublishIn
 	if settings, err = p.articleCover(ctx, input, settings); err != nil {
 		return socialapi.Receipt{}, socialapi.NewError(http.StatusServiceUnavailable, false, "article cover could not be signed")
 	}
-	if strings.HasPrefix(input.Platform, "instagram") && input.Cover != nil && len(media) == 1 {
-		// Instagram takes a reel's cover in the same request as the reel.
+	if input.Cover != nil && len(media) == 1 &&
+		(strings.HasPrefix(input.Platform, "instagram") || input.Platform == "pinterest" ||
+			strings.HasPrefix(input.Platform, "linkedin") || strings.HasPrefix(input.Platform, "mastodon")) {
+		// Instagram Reels, Pinterest video pins, LinkedIn videos, and Mastodon videos
+		// accept their cover/thumbnail alongside the media upload.
 		cover, err := p.signedMedia(ctx, input.OrganizationID, []publishing.MediaAsset{*input.Cover})
 		if err != nil || len(cover) == 0 {
-			return socialapi.Receipt{}, socialapi.NewError(http.StatusServiceUnavailable, false, "reel cover could not be signed")
+			return socialapi.Receipt{}, socialapi.NewError(http.StatusServiceUnavailable, false, "video cover could not be signed")
 		}
 		media[0].Thumbnail = cover[0].Path
+	}
+	if input.Platform == "tiktok" && tiktokOptions != nil && !tiktokOptions.SendToApp && tiktokOptions.CoverTimestampMs != nil && len(media) == 1 {
+		ts := int64(*tiktokOptions.CoverTimestampMs)
+		media[0].ThumbnailTimestamp = &ts
+	}
+	if len(input.Captions) > 0 && len(media) == 1 && (strings.HasPrefix(input.Platform, "linkedin") || input.Platform == "bluesky") {
+		signedCaptions := make([]integrations.CaptionTrack, 0, len(input.Captions))
+		for _, capAsset := range input.Captions {
+			path, err := p.signer.SignDelivery(ctx, input.OrganizationID, capAsset.ObjectKey)
+			if err != nil {
+				return socialapi.Receipt{}, socialapi.NewError(http.StatusServiceUnavailable, false, "caption track could not be signed")
+			}
+			format := "srt"
+			if capAsset.MediaType == "text/vtt" {
+				format = "vtt"
+			}
+			signedCaptions = append(signedCaptions, integrations.CaptionTrack{
+				Path:     path,
+				Language: capAsset.Language,
+				Name:     capAsset.Name,
+				Format:   format,
+			})
+		}
+		media[0].Captions = signedCaptions
 	}
 	// Signing media can take time. Reload the grant immediately before handoff,
 	// allowing credential refresh but never a different destination identity.
@@ -511,6 +538,26 @@ func (p *Publisher) PublishThread(ctx context.Context, input socialapi.PublishIn
 		publication.Visibility = visibility
 		if confirmErr != nil {
 			return socialapi.Receipt{PostID: response[0].PostID, Thread: postoptions.ThreadProgress{Publication: publication}}, publicationOutcome(confirmErr)
+		}
+		if len(input.Captions) > 0 {
+			if captioner, ok := provider.(interface {
+				InsertCaption(ctx context.Context, accessToken, videoID, captionURL, language, name string) (string, error)
+			}); ok {
+				for _, capAsset := range input.Captions {
+					capCtx, cancel := context.WithTimeout(ctx, 20*time.Second)
+					signedURL, signErr := p.signer.SignDelivery(capCtx, input.OrganizationID, capAsset.ObjectKey)
+					if signErr != nil {
+						cancel()
+						slog.WarnContext(ctx, "YouTube caption track could not be signed; video remains published", "post", input.PostID, "language", capAsset.Language, "error", signErr)
+						continue
+					}
+					if _, capErr := captioner.InsertCaption(capCtx, account.Token, response[0].PostID, signedURL, capAsset.Language, capAsset.Name); capErr != nil {
+						// Caption failure never fails an already-live YouTube video.
+						slog.WarnContext(ctx, "YouTube caption track upload failed; video remains published", "post", input.PostID, "language", capAsset.Language, "error", capErr)
+					}
+					cancel()
+				}
+			}
 		}
 	}
 	if input.Platform == "tiktok" {
@@ -760,7 +807,7 @@ func (p *Publisher) signedMedia(ctx context.Context, organizationID string, asse
 		if strings.HasPrefix(asset.MediaType, "video/") {
 			mediaType = "video"
 		}
-		media = append(media, integrations.MediaContent{Alt: asset.Alt, Type: mediaType, Path: path})
+		media = append(media, integrations.MediaContent{Alt: asset.Alt, Type: mediaType, Path: path, Width: asset.Width, Height: asset.Height})
 	}
 	return media, nil
 }

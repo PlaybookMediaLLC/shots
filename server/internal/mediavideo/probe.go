@@ -22,6 +22,15 @@ type Info struct {
 	Width, Height int
 	// Codecs are the sample entry types in track order, such as avc1 or mp4a.
 	Codecs []string
+	// FPS is the average frame rate of the primary video track, when stated.
+	FPS float64
+	// Faststart is true when the moov box precedes the first mdat box.
+	Faststart bool
+	// Fragmented is true when movie fragments (mvex/moof) are present.
+	Fragmented bool
+	// HasVideo and HasAudio record which elementary track types were detected.
+	HasVideo bool
+	HasAudio bool
 }
 
 // ErrInvalid is a file that is not a readable MP4 or QuickTime movie.
@@ -33,7 +42,7 @@ const moovLimit = 32 << 20
 // Probe consumes r to its end, or to the first malformed box.
 func Probe(r io.Reader) (Info, error) {
 	var moov []byte
-	data, typed := false, false
+	data, typed, faststart, sawMoof := false, false, false, false
 	header := make([]byte, 16)
 	for boxes := 0; ; boxes++ {
 		if boxes > 10000 {
@@ -75,14 +84,20 @@ func Probe(r io.Reader) (Info, error) {
 			if moov != nil || size > moovLimit {
 				return Info{}, ErrInvalid
 			}
+			if !data {
+				faststart = true
+			}
 			moov = make([]byte, size)
 			copy(moov, header[:headerSize])
 			if _, err := io.ReadFull(r, moov[headerSize:]); err != nil {
 				return Info{}, ErrInvalid
 			}
 			continue
-		case "mdat", "moof":
+		case "mdat":
 			data = data || body > 0
+		case "moof":
+			data = data || body > 0
+			sawMoof = true
 		}
 		if n, err := io.CopyN(io.Discard, r, int64(body)); err != nil || n != int64(body) {
 			return Info{}, ErrInvalid
@@ -91,7 +106,15 @@ func Probe(r io.Reader) (Info, error) {
 	if moov == nil || !data {
 		return Info{}, ErrInvalid
 	}
-	return readMovie(moov)
+	info, err := readMovie(moov)
+	if err != nil {
+		return Info{}, err
+	}
+	info.Faststart = faststart
+	if sawMoof {
+		info.Fragmented = true
+	}
+	return info, nil
 }
 
 // ProbeRange inspects top-level MP4/QuickTime boxes via targeted inclusive
@@ -113,6 +136,8 @@ func ProbeRange(totalSize int64, readRange func(start, end int64) ([]byte, error
 		moov       []byte
 		data       bool
 		typed      bool
+		faststart  bool
+		sawMoof    bool
 		rangeReads int
 	)
 	fetchRange := func(start, end int64) ([]byte, error) {
@@ -178,6 +203,9 @@ func ProbeRange(totalSize int64, readRange func(start, end int64) ([]byte, error
 			if moov != nil || size > moovLimit {
 				return Info{}, ErrInvalid
 			}
+			if !data {
+				faststart = true
+			}
 			if size > windowSize {
 				// Read large moov directly without double-buffering inside buf.
 				moovBytes, err := fetchRange(offset, offset+int64(size)-1)
@@ -195,8 +223,11 @@ func ProbeRange(totalSize int64, readRange func(start, end int64) ([]byte, error
 				}
 				moov = append([]byte(nil), moovBytes...)
 			}
-		case "mdat", "moof":
+		case "mdat":
 			data = data || body > 0
+		case "moof":
+			data = data || body > 0
+			sawMoof = true
 		}
 		offset += int64(size)
 		if moov != nil && data {
@@ -206,20 +237,32 @@ func ProbeRange(totalSize int64, readRange func(start, end int64) ([]byte, error
 	if moov == nil || !data {
 		return Info{}, ErrInvalid
 	}
-	return readMovie(moov)
+	info, err := readMovie(moov)
+	if err != nil {
+		return Info{}, err
+	}
+	info.Faststart = faststart
+	if sawMoof {
+		info.Fragmented = true
+	}
+	return info, nil
 }
 
 type track struct {
-	handler       string
-	width, height uint32
-	matrix        [9]int32
-	codecs        []string
+	handler          string
+	width, height    uint32
+	matrix           [9]int32
+	codecs           []string
+	mediaTimescale   uint32
+	sampleCount      uint64
+	sampleDuration   uint64
 }
 
 func readMovie(moov []byte) (Info, error) {
 	var (
 		movie    *mp4.Mvhd
 		fragment uint64
+		hasMvex  bool
 		tracks   []*track
 		boxes    int
 	)
@@ -238,7 +281,10 @@ func readMovie(moov []byte) (Info, error) {
 			current, _ = h.Params[0].(*track)
 		}
 		switch full {
-		case "moov", "moov/mvex":
+		case "moov":
+			return h.Expand()
+		case "moov/mvex":
+			hasMvex = true
 			return h.Expand()
 		case "moov/trak":
 			if len(tracks) >= 16 {
@@ -251,7 +297,7 @@ func readMovie(moov []byte) (Info, error) {
 			return h.Expand(current)
 		case "moov/trak/mdia/minf/stbl/stsd":
 			return h.Expand(current)
-		case "moov/mvhd", "moov/mvex/mehd", "moov/trak/tkhd", "moov/trak/mdia/hdlr":
+		case "moov/mvhd", "moov/mvex/mehd", "moov/trak/tkhd", "moov/trak/mdia/hdlr", "moov/trak/mdia/mdhd", "moov/trak/mdia/minf/stbl/stts":
 			box, _, err := h.ReadPayload()
 			if err != nil {
 				return nil, ErrInvalid
@@ -265,6 +311,13 @@ func readMovie(moov []byte) (Info, error) {
 				current.width, current.height, current.matrix = b.Width>>16, b.Height>>16, b.Matrix
 			case *mp4.Hdlr:
 				current.handler = string(b.HandlerType[:])
+			case *mp4.Mdhd:
+				current.mediaTimescale = b.Timescale
+			case *mp4.Stts:
+				for _, entry := range b.Entries {
+					current.sampleCount += uint64(entry.SampleCount)
+					current.sampleDuration += uint64(entry.SampleCount) * uint64(entry.SampleDelta)
+				}
 			}
 			return nil, nil
 		}
@@ -276,7 +329,7 @@ func readMovie(moov []byte) (Info, error) {
 	if err != nil || movie == nil || movie.Timescale == 0 {
 		return Info{}, ErrInvalid
 	}
-	info := Info{}
+	info := Info{Fragmented: hasMvex}
 	duration := movie.GetDuration()
 	if duration == 0 {
 		duration = fragment
@@ -286,13 +339,26 @@ func readMovie(moov []byte) (Info, error) {
 	}
 	for _, t := range tracks {
 		info.Codecs = append(info.Codecs, t.codecs...)
-		if t.handler != "vide" || info.Width != 0 {
+		if t.handler == "soun" {
+			info.HasAudio = true
+		}
+		if t.handler != "vide" {
+			continue
+		}
+		info.HasVideo = true
+		if info.Width != 0 {
 			continue
 		}
 		info.Width, info.Height = int(t.width), int(t.height)
 		// A quarter turn (b and c set, a and d zero) swaps the displayed sides.
 		if t.matrix[0] == 0 && t.matrix[4] == 0 && t.matrix[1] != 0 && t.matrix[3] != 0 {
 			info.Width, info.Height = info.Height, info.Width
+		}
+		if t.mediaTimescale > 0 && t.sampleCount > 0 && t.sampleDuration > 0 {
+			fps := float64(t.sampleCount) * float64(t.mediaTimescale) / float64(t.sampleDuration)
+			if fps > 0 && fps <= 240 {
+				info.FPS = math.Round(fps*100) / 100
+			}
 		}
 	}
 	if info.Width == 0 || info.Height == 0 {

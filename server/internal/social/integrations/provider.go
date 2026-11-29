@@ -64,12 +64,22 @@ type AuthMessage string
 
 func (m AuthMessage) Error() string { return string(m) }
 
+type CaptionTrack struct {
+	Path     string `json:"path"`
+	Language string `json:"language"`
+	Name     string `json:"name,omitempty"`
+	Format   string `json:"format,omitempty"` // srt | vtt
+}
+
 type MediaContent struct {
-	Type               string `json:"type"` // image | video
-	Path               string `json:"path"`
-	Alt                string `json:"alt,omitempty"`
-	Thumbnail          string `json:"thumbnail,omitempty"`
-	ThumbnailTimestamp *int64 `json:"thumbnailTimestamp,omitempty"`
+	Type               string         `json:"type"` // image | video
+	Path               string         `json:"path"`
+	Alt                string         `json:"alt,omitempty"`
+	Thumbnail          string         `json:"thumbnail,omitempty"`
+	ThumbnailTimestamp *int64         `json:"thumbnailTimestamp,omitempty"`
+	Captions           []CaptionTrack `json:"captions,omitempty"`
+	Width              int            `json:"width,omitempty"`
+	Height             int            `json:"height,omitempty"`
 }
 
 type PollDetails struct {

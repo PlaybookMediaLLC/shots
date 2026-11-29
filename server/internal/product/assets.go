@@ -44,8 +44,10 @@ type AssetListItem struct {
 	ID             string    `json:"id"`
 	Bytes          int       `json:"bytes"`
 	CreatedAt      time.Time `json:"createdAt"`
+	DurationMs     *int      `json:"durationMs,omitempty"`
 	Height         *int      `json:"height"`
 	MediaType      string    `json:"mediaType"`
+	ParentAssetID  *string   `json:"parentAssetId,omitempty"`
 	Width          *int      `json:"width"`
 }
 
@@ -178,7 +180,7 @@ func (c *Configuration) ListAssets(ctx context.Context, actor Actor, options Ass
 		}
 	}
 	for _, row := range rows {
-		item := AssetListItem{SHA256: row.Sha256, PosterAssetID: posters[row.ID], ID: row.ID, Bytes: row.Bytes, CreatedAt: row.CreatedAt, Height: row.Height, MediaType: row.MediaType, Width: row.Width, FileName: path.Base(row.ObjectKey)}
+		item := AssetListItem{SHA256: row.Sha256, PosterAssetID: posters[row.ID], ID: row.ID, Bytes: row.Bytes, CreatedAt: row.CreatedAt, DurationMs: row.DurationMs, Height: row.Height, MediaType: row.MediaType, ParentAssetID: row.ParentAssetID, Width: row.Width, FileName: path.Base(row.ObjectKey)}
 		parts := strings.Split(row.ObjectKey, "/")
 		if len(parts) >= 3 {
 			item.Classification = parts[2]

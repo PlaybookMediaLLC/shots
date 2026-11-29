@@ -90,6 +90,20 @@ func verifyAssetBytesWithDimensions(ctx context.Context, mediaType string, objec
 		}
 		return nil, nil
 	}
+	if mediaType == "text/vtt" {
+		trimmed := bytes.TrimPrefix(head, []byte{0xEF, 0xBB, 0xBF})
+		if !bytes.HasPrefix(trimmed, []byte("WEBVTT")) {
+			return nil, invalid("This file is not a valid WebVTT (.vtt) caption track.")
+		}
+		return nil, nil
+	}
+	if mediaType == "application/x-subrip" {
+		trimmed := bytes.TrimPrefix(head, []byte{0xEF, 0xBB, 0xBF})
+		if !bytes.Contains(trimmed, []byte("-->")) {
+			return nil, invalid("This file is not a valid SubRip (.srt) caption track.")
+		}
+		return nil, nil
+	}
 	want, checked := sniffedTypes[mediaType]
 	if !checked {
 		return nil, nil

@@ -153,10 +153,24 @@ const nextConfig: NextConfig = {
           { key: 'Cross-Origin-Embedder-Policy', value: 'credentialless' },
         ],
       },
-      // Same isolation as the editor, so the video compressor gets the
-      // multi-threaded FFmpeg core instead of the much slower single thread.
+      // Same isolation as the editor, so the video compressor and Video Studio
+      // get the multi-threaded FFmpeg core instead of the slower single thread.
       {
         source: '/:locale(es|fr|de|ja|pt|ko|zh)?/compress-video',
+        headers: [
+          { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
+          { key: 'Cross-Origin-Embedder-Policy', value: 'credentialless' },
+        ],
+      },
+      {
+        source: '/:locale(es|fr|de|ja|pt|ko|zh)?/create/tools/compress-video',
+        headers: [
+          { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
+          { key: 'Cross-Origin-Embedder-Policy', value: 'credentialless' },
+        ],
+      },
+      {
+        source: '/:locale(es|fr|de|ja|pt|ko|zh)?/create/video',
         headers: [
           { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
           { key: 'Cross-Origin-Embedder-Policy', value: 'credentialless' },

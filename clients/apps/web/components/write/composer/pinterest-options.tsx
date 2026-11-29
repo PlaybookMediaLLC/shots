@@ -14,6 +14,7 @@ import {
 } from '@/components/ui/select'
 import { listPinterestBoardsContract } from '@/lib/api/contracts/social-communities'
 import { writeApi } from '@/lib/write/client'
+import { CoverUpload, type UploadFile } from './video-options'
 
 type Boards =
   | { status: 'loading' }
@@ -21,18 +22,21 @@ type Boards =
   | { status: 'ready'; boards: { id: string; name: string }[] }
 
 /**
- * A pin's board, title and link. The boards are the set's Pinterest
- * account's own; Go requires one when the pin is scheduled.
+ * A pin's board, title, link, and video cover image. The boards are the set's
+ * Pinterest account's own; Go requires one when the pin is scheduled, and
+ * requires a cover image for video pins.
  */
 export function PinterestOptions({
   disabled,
   onChange,
   setId,
+  uploadFile,
   value,
 }: {
   disabled: boolean
   onChange: (value: Options | undefined) => void
   setId: string | null
+  uploadFile?: UploadFile
   value: Options | undefined
 }) {
   const options = value ?? {}
@@ -144,6 +148,17 @@ export function PinterestOptions({
         />
         <p>Where the pin leads when someone opens it.</p>
       </div>
+      {uploadFile ? (
+        <CoverUpload
+          assetId={options.coverAssetId}
+          channel="pinterest"
+          disabled={disabled}
+          hint="Required for Pinterest video pins (JPEG or PNG up to 20 MB)."
+          label="Video cover image"
+          onChange={(coverAssetId) => change({ coverAssetId })}
+          uploadFile={uploadFile}
+        />
+      ) : null}
     </div>
   )
 }

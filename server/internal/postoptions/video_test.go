@@ -59,6 +59,9 @@ func TestVideoOptionsRequireExplicitPlatformChoices(t *testing.T) {
 		{"app draft with comments", "tiktok", nil, &TikTokOptions{SendToApp: true, AllowComments: true}, false, false},
 		{"app draft with disclosure", "tiktok", nil, &TikTokOptions{SendToApp: true, CommercialContent: true, BrandOrganic: true}, true, false},
 		{"app draft with consent", "tiktok", nil, &TikTokOptions{SendToApp: true, Consent: true}, true, false},
+		{"tiktok direct cover timestamp", "tiktok", nil, &TikTokOptions{Privacy: "SELF_ONLY", Consent: true, CoverTimestampMs: new(2500)}, true, true},
+		{"tiktok negative cover timestamp", "tiktok", nil, &TikTokOptions{Privacy: "SELF_ONLY", Consent: true, CoverTimestampMs: new(-1)}, true, false},
+		{"app draft with cover timestamp", "tiktok", nil, &TikTokOptions{SendToApp: true, CoverTimestampMs: new(1000)}, true, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if err := ValidateVideoOptions(tc.channel, tc.youtube, tc.tiktok, tc.complete); (err == nil) != tc.valid {

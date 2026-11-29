@@ -208,6 +208,13 @@ type AccountStanding struct {
 	XQuotes        bool                       `json:"xQuotes"`
 	// XVideoMaxSeconds is the verified account's X video length; nil is unverified.
 	XVideoMaxSeconds *int `json:"xVideoMaxSeconds"`
+	// Mastodon instance media limits verified from /api/v2/instance.
+	MastodonVideoMaxBytes *int64   `json:"mastodonVideoMaxBytes,omitempty"`
+	MastodonVideoMaxFPS   *int     `json:"mastodonVideoMaxFps,omitempty"`
+	MastodonMediaMIMEs    []string `json:"mastodonMediaMimeTypes,omitempty"`
+	// Bluesky video upload permission and effective byte limit.
+	BlueskyVideoCanUpload *bool  `json:"blueskyVideoCanUpload,omitempty"`
+	BlueskyVideoMaxBytes  *int64 `json:"blueskyVideoMaxBytes,omitempty"`
 }
 
 // AccountStandingReader reads an account's standing from its platform
@@ -481,6 +488,34 @@ func (c *Configuration) draftTargetConnections(ctx context.Context, tx *ent.Tx, 
 			}
 			if err := standing.TikTokCreator.Check(target.Options.TikTok, duration); err != nil {
 				return nil, nil, conflict(err.Error())
+			}
+		}
+		if connection.Platform == "mastodon-custom" && len(rows) > 0 {
+			hasVideo := false
+			for _, row := range rows {
+				if strings.HasPrefix(row.MediaType, "video/") {
+					hasVideo = true
+					break
+				}
+			}
+			if hasVideo {
+				standing := c.accountStanding(ctx, connection)
+				if standing.MastodonVideoMaxBytes != nil && *standing.MastodonVideoMaxBytes > 0 {
+					for i, row := range rows {
+						if strings.HasPrefix(row.MediaType, "video/") && int64(row.Bytes) > *standing.MastodonVideoMaxBytes {
+							return nil, nil, conflict(fmt.Sprintf("This Mastodon instance accepts videos up to %d MB; attachment %d is %.1f MB. Compress or re-encode it before scheduling.", *standing.MastodonVideoMaxBytes/1_000_000, i+1, float64(row.Bytes)/1_000_000))
+						}
+					}
+				}
+			}
+		}
+		if channel == "bluesky" && len(rows) == 1 && strings.HasPrefix(rows[0].MediaType, "video/") {
+			standing := c.accountStanding(ctx, connection)
+			if standing.BlueskyVideoCanUpload != nil && !*standing.BlueskyVideoCanUpload {
+				return nil, nil, conflict("Bluesky does not currently allow video uploads on this account. Verify your Bluesky account email and daily video quota.")
+			}
+			if standing.BlueskyVideoMaxBytes != nil && *standing.BlueskyVideoMaxBytes > 0 && int64(rows[0].Bytes) > *standing.BlueskyVideoMaxBytes {
+				return nil, nil, conflict(fmt.Sprintf("This Bluesky server accepts videos up to %d MB; this attachment is %.1f MB. Compress it before scheduling.", *standing.BlueskyVideoMaxBytes/1_000_000, float64(rows[0].Bytes)/1_000_000))
 			}
 		}
 		if channel == "instagram" && len(ids) == 0 {
@@ -916,7 +951,10 @@ func (c *Configuration) scheduleContentDraft(ctx context.Context, actor Actor, d
 		}
 		if target.Options != nil {
 			media = append(media, target.Options.DocumentAssetID, target.Options.ArticleCoverAssetID,
-				postoptions.CoverAsset(target.Options.YouTube, target.Options.Instagram))
+				postoptions.CoverAssetForOptions(target.Options))
+			for _, track := range postoptions.CaptionTracksForOptions(target.Options) {
+				media = append(media, track.AssetID)
+			}
 		}
 	}
 	if _, err := tx.PlatformExec(ctx, `SELECT id FROM asset WHERE "organizationId"=$1 AND id = ANY($2::text[]) FOR SHARE`,

@@ -58,11 +58,20 @@ type CreateScheduledPostResult struct {
 // MediaAsset is one stored file a post publishes.
 type MediaAsset struct {
 	DurationMs *int   `json:",omitempty"`
+	Width      int    `json:",omitempty"`
+	Height     int    `json:",omitempty"`
 	AssetID    string `json:",omitempty"`
 	MediaType  string
 	ObjectKey  string
 	// Alt describes an image (RFC 025); jobs recorded before it have none.
 	Alt string `json:",omitempty"`
+}
+
+// CaptionAsset is one stored subtitle/caption file attached to a video post.
+type CaptionAsset struct {
+	MediaAsset
+	Language string `json:"language"`
+	Name     string `json:"name,omitempty"`
 }
 
 // PublishReply is a thread reply to publish after the post: its text and files.
@@ -89,9 +98,11 @@ type PublishJob struct {
 	// Options are the first post's settings beyond its text (RFC 025).
 	Options postoptions.PublishOptions
 	// Document is a LinkedIn PDF posted as a document carousel; Cover is an
-	// X article's cover, an Instagram reel's cover or a YouTube thumbnail.
+	// X article's cover, an Instagram reel's cover, a Pinterest video pin cover,
+	// a LinkedIn/Mastodon video thumbnail, or a YouTube thumbnail.
 	Document        *MediaAsset
 	Cover           *MediaAsset
+	Captions        []CaptionAsset
 	Connection      *ent.ChannelConnection
 	Post            *ent.ScheduledPost
 	WorkspaceActive bool

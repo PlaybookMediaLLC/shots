@@ -385,7 +385,8 @@ func uploadVideo(ctx context.Context, uploadURL string, params [][2]string, vide
 	if err != nil {
 		return err
 	}
-	video, err := ssrf.Client().Do(get)
+	get.Header.Set("Accept-Encoding", "identity")
+	video, err := ssrf.StreamingClient().Do(get)
 	if err != nil {
 		return err
 	}
@@ -404,9 +405,11 @@ func uploadVideo(ctx context.Context, uploadURL string, params [][2]string, vide
 			return err
 		}
 	}
-	// form-data names an http response part after its request path and types
-	// it from the response header, then the file name, then octet-stream.
-	filename := path.Base(get.URL.RequestURI())
+	// Strip query strings so signed delivery tokens never leak into the filename header.
+	filename := path.Base(get.URL.Path)
+	if filename == "" || filename == "." || filename == "/" {
+		filename = "video.mp4"
+	}
 	contentType := video.Header.Get("Content-Type")
 	if contentType == "" {
 		contentType = mime.TypeByExtension(path.Ext(filename))
@@ -436,7 +439,7 @@ func uploadVideo(ctx context.Context, uploadURL string, params [][2]string, vide
 		req.ContentLength = int64(len(pre)) + video.ContentLength + int64(len(post))
 	}
 	req.Header.Set("Content-Type", writer.FormDataContentType())
-	res, err := ssrf.Client().Do(req)
+	res, err := ssrf.StreamingClient().Do(req)
 	if err != nil {
 		return err
 	}
@@ -448,18 +451,25 @@ func uploadVideo(ctx context.Context, uploadURL string, params [][2]string, vide
 	return nil
 }
 
+func isPinterestVideo(m integrations.MediaContent) bool {
+	return m.Type == "video" || helpers.HasExtension(m.Path, "mp4") || helpers.HasExtension(m.Path, "mov") || helpers.HasExtension(m.Path, "m4v")
+}
+
 func (p *Provider) PostPending(ctx context.Context, _ string, accessToken string, posts []integrations.PostDetails, _ *ent.Integration) ([]integrations.PostResponse, error) {
 	firstPost := posts[0]
 	var findMp4, picture *integrations.MediaContent
 	for i := range firstPost.Media {
 		m := &firstPost.Media[i]
-		if helpers.HasExtension(m.Path, "mp4") {
+		if isPinterestVideo(*m) {
 			if findMp4 == nil {
 				findMp4 = m
 			}
 		} else if picture == nil {
 			picture = m
 		}
+	}
+	if findMp4 != nil && picture == nil && findMp4.Thumbnail != "" {
+		picture = &integrations.MediaContent{Type: "image", Path: findMp4.Thumbnail}
 	}
 
 	// Upload the video now; the processing wait moves to checkPostStatus and

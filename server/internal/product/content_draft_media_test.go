@@ -80,10 +80,13 @@ func TestDraftMediaFollowsEachDestination(t *testing.T) {
 		{"facebook eleven photos", "facebook", many(photo, 11), "up to 10 attachments"},
 		{"facebook photo and video", "facebook", []*ent.Asset{photo, mp4}, "on its own"},
 		{"facebook quicktime", "facebook", []*ent.Asset{mov}, "takes MP4 video"},
-		{"pinterest empty", "pinterest", nil, "Pinterest needs an image"},
+		{"facebook over shots cap", "facebook", []*ent.Asset{mediaRow("video/mp4", 600_000_000, 1920, 1080, 30_000)}, "up to 536 MB"},
+		{"pinterest empty", "pinterest", nil, "needs at least one"},
 		{"pinterest one photo", "pinterest", []*ent.Asset{photo}, ""},
 		{"pinterest two photos", "pinterest", many(photo, 2), "up to 1 attachment"},
-		{"pinterest video", "pinterest", []*ent.Asset{mp4}, "video"},
+		{"pinterest video", "pinterest", []*ent.Asset{mp4}, ""},
+		{"pinterest short video", "pinterest", []*ent.Asset{mediaRow("video/mp4", 1_000_000, 1080, 1920, 3_000)}, "from 0:04 to 15:00"},
+		{"pinterest webm", "pinterest", []*ent.Asset{webm}, "MP4, MOV"},
 		{"google business text only", "gmb", nil, ""},
 		{"google business one photo", "gmb", []*ent.Asset{photo}, ""},
 		{"google business two photos", "gmb", many(photo, 2), "up to 1 attachment"},
@@ -110,8 +113,9 @@ func TestVideoDraftChannelsAcceptStandardPostsOnly(t *testing.T) {
 	}
 }
 
-// Instagram's reel settings need one video, tags need a photo or a reel, and
-// each cover follows its destination's published formats and size.
+// Instagram's reel settings need one video, tags need a photo or a reel,
+// Pinterest video pins require a cover image, and covers/captions follow each
+// destination's published formats and size limits.
 func TestOptionMediaFollowsEachDestination(t *testing.T) {
 	photo := mediaRow("image/jpeg", 300_000, 1080, 1350, 0)
 	reel := mediaRow("video/mp4", 20_000_000, 1080, 1920, 30_000)
@@ -121,19 +125,24 @@ func TestOptionMediaFollowsEachDestination(t *testing.T) {
 	}
 	for _, tc := range []struct {
 		name    string
+		channel string
 		options *postoptions.PublishOptions
 		rows    []*ent.Asset
 		valid   bool
 	}{
-		{"grid choice on a reel", ig(postoptions.InstagramOptions{ShareToFeed: &off}), []*ent.Asset{reel}, true},
-		{"grid choice on a photo", ig(postoptions.InstagramOptions{ShareToFeed: &off}), []*ent.Asset{photo}, false},
-		{"trial on a carousel", ig(postoptions.InstagramOptions{TrialReel: true}), []*ent.Asset{reel, reel}, false},
-		{"tags on a photo", ig(postoptions.InstagramOptions{UserTags: []string{"brand"}}), []*ent.Asset{photo}, true},
-		{"tags on a carousel of videos", ig(postoptions.InstagramOptions{UserTags: []string{"brand"}}), []*ent.Asset{reel, reel}, false},
-		{"collaborators on a carousel", ig(postoptions.InstagramOptions{Collaborators: []string{"partner"}}), []*ent.Asset{photo, reel}, true},
+		{"grid choice on a reel", "instagram", ig(postoptions.InstagramOptions{ShareToFeed: &off}), []*ent.Asset{reel}, true},
+		{"grid choice on a photo", "instagram", ig(postoptions.InstagramOptions{ShareToFeed: &off}), []*ent.Asset{photo}, false},
+		{"trial on a carousel", "instagram", ig(postoptions.InstagramOptions{TrialReel: true}), []*ent.Asset{reel, reel}, false},
+		{"tags on a photo", "instagram", ig(postoptions.InstagramOptions{UserTags: []string{"brand"}}), []*ent.Asset{photo}, true},
+		{"tags on a carousel of videos", "instagram", ig(postoptions.InstagramOptions{UserTags: []string{"brand"}}), []*ent.Asset{reel, reel}, false},
+		{"collaborators on a carousel", "instagram", ig(postoptions.InstagramOptions{Collaborators: []string{"partner"}}), []*ent.Asset{photo, reel}, true},
+		{"pinterest video without cover rejected", "pinterest", &postoptions.PublishOptions{Pinterest: &postoptions.PinterestOptions{BoardID: "123"}}, []*ent.Asset{reel}, false},
+		{"pinterest photo with cover rejected", "pinterest", &postoptions.PublishOptions{Pinterest: &postoptions.PinterestOptions{BoardID: "123", CoverAssetID: "cov-1"}}, []*ent.Asset{photo}, false},
+		{"linkedin video thumbnail on photo rejected", "linkedin", &postoptions.PublishOptions{VideoThumbnailAssetID: "thumb-1"}, []*ent.Asset{photo}, false},
+		{"bluesky captions on photo rejected", "bluesky", &postoptions.PublishOptions{BlueskyCaptions: []postoptions.VideoCaptionTrack{{AssetID: "cap-1", Language: "en"}}}, []*ent.Asset{photo}, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if err := checkOptionMedia(context.Background(), nil, "org", "instagram", tc.options, tc.rows); (err == nil) != tc.valid {
+			if err := checkOptionMedia(context.Background(), nil, "org", tc.channel, tc.options, tc.rows); (err == nil) != tc.valid {
 				t.Fatalf("valid=%v error=%v", tc.valid, err)
 			}
 		})
@@ -146,13 +155,41 @@ func TestOptionMediaFollowsEachDestination(t *testing.T) {
 		{"instagram", mediaRow("image/jpeg", 8_000_000, 1080, 1920, 0), true},
 		{"instagram", mediaRow("image/png", 300_000, 1080, 1920, 0), false},
 		{"instagram", mediaRow("image/jpeg", 8_000_001, 1080, 1920, 0), false},
-		{"youtube", mediaRow("image/png", 2_097_152, 1280, 720, 0), true},
-		{"youtube", mediaRow("image/png", 2_097_153, 1280, 720, 0), false},
+		// YouTube raised thumbnails.set to 50 MB (2026-09-14); Shots caps paid images at 20 MB.
+		{"youtube", mediaRow("image/png", 20_000_000, 1280, 720, 0), true},
+		{"youtube", mediaRow("image/png", 20_000_001, 1280, 720, 0), false},
 		{"youtube", mediaRow("image/webp", 300_000, 1280, 720, 0), false},
+		{"linkedin", mediaRow("image/jpeg", 5_000_000, 1280, 720, 0), true},
+		{"linkedin", mediaRow("image/jpeg", 5_000_001, 1280, 720, 0), false},
+		{"pinterest", mediaRow("image/png", 10_000_000, 1000, 1500, 0), true},
+		{"pinterest", mediaRow("image/webp", 300_000, 1000, 1500, 0), false},
 		{"x", mediaRow("image/jpeg", 300_000, 1280, 720, 0), false},
 	} {
 		if err := checkCover(tc.channel, tc.cover); (err == nil) != tc.valid {
 			t.Fatalf("%s %s %d bytes: valid=%v error=%v", tc.channel, tc.cover.MediaType, tc.cover.Bytes, tc.valid, err)
+		}
+	}
+	srt := mediaRow("application/x-subrip", 10_000, 0, 0, 0)
+	vtt := mediaRow("text/vtt", 10_000, 0, 0, 0)
+	bigVtt := mediaRow("text/vtt", 20_001, 0, 0, 0)
+	for _, tc := range []struct {
+		name    string
+		channel string
+		tracks  []postoptions.VideoCaptionTrack
+		rows    []*ent.Asset
+		valid   bool
+	}{
+		{"linkedin english srt", "linkedin", []postoptions.VideoCaptionTrack{{AssetID: "c1", Language: "en"}}, []*ent.Asset{srt}, true},
+		{"linkedin spanish srt rejected", "linkedin", []postoptions.VideoCaptionTrack{{AssetID: "c1", Language: "es"}}, []*ent.Asset{srt}, false},
+		{"linkedin vtt rejected", "linkedin", []postoptions.VideoCaptionTrack{{AssetID: "c1", Language: "en"}}, []*ent.Asset{vtt}, false},
+		{"youtube srt and vtt", "youtube", []postoptions.VideoCaptionTrack{{AssetID: "c1", Language: "en", Name: "English"}, {AssetID: "c2", Language: "fr", Name: "French"}}, []*ent.Asset{srt, vtt}, true},
+		{"bluesky vtt", "bluesky", []postoptions.VideoCaptionTrack{{AssetID: "c1", Language: "en"}}, []*ent.Asset{vtt}, true},
+		{"bluesky oversize vtt rejected", "bluesky", []postoptions.VideoCaptionTrack{{AssetID: "c1", Language: "en"}}, []*ent.Asset{bigVtt}, false},
+		{"bluesky srt rejected", "bluesky", []postoptions.VideoCaptionTrack{{AssetID: "c1", Language: "en"}}, []*ent.Asset{srt}, false},
+		{"instagram native captions rejected", "instagram", []postoptions.VideoCaptionTrack{{AssetID: "c1", Language: "en"}}, []*ent.Asset{srt}, false},
+	} {
+		if err := checkCaptions(tc.channel, tc.tracks, tc.rows); (err == nil) != tc.valid {
+			t.Fatalf("%s: valid=%v error=%v", tc.name, tc.valid, err)
 		}
 	}
 }

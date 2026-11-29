@@ -9,13 +9,15 @@ import (
 )
 
 // PinterestOptions are a pin's settings beyond its description, sent as the
-// Pins API's board_id, title and link.
+// Pins API's board_id, title, link, and (for video pins) cover_image_url.
 type PinterestOptions struct {
 	// BoardID is one of the account's boards, from its boards list.
 	BoardID string `json:"boardId,omitempty"`
 	Title   string `json:"title,omitempty"`
 	// Link is the page the pin leads to.
 	Link string `json:"link,omitempty"`
+	// CoverAssetID is the required cover image for a Pinterest video pin.
+	CoverAssetID string `json:"coverAssetId,omitempty"`
 }
 
 // Pinterest's documented limits (POST /v5/pins).

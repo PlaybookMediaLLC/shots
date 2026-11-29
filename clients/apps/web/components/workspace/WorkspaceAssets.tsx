@@ -572,6 +572,13 @@ export function WorkspaceAssets({
                           <a href={`/editor?asset=${asset.id}`}>Use image in new design</a>
                         </DropdownMenuItem>
                       ) : null}
+                      {asset.mediaType.startsWith('video/') ? (
+                        <DropdownMenuItem asChild>
+                          <a href={`/create/video?assetId=${encodeURIComponent(asset.id)}`}>
+                            Edit &amp; repurpose video
+                          </a>
+                        </DropdownMenuItem>
+                      ) : null}
                       <DropdownMenuItem onSelect={() => void handleOpen(asset.id)}>
                         Download
                       </DropdownMenuItem>

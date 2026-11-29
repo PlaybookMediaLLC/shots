@@ -236,7 +236,7 @@ func pollFor(poll *postoptions.Poll, options *postoptions.PublishOptions) *integ
 // AccountStanding projects verified account capabilities. Editable settings
 // and workspace plans never establish account-specific publishing access.
 func (p *Publisher) AccountStanding(ctx context.Context, organizationID, destinationID, platform, secretReference string) (product.AccountStanding, error) {
-	if platform != "x" && platform != "mastodon-custom" && platform != "tiktok" {
+	if platform != "x" && platform != "mastodon-custom" && platform != "tiktok" && platform != "bluesky" {
 		return product.AccountStanding{}, nil
 	}
 	account, provider, _, err := p.account(ctx, organizationID, destinationID, platform, secretReference, nil)
@@ -255,7 +255,34 @@ func (p *Publisher) AccountStanding(ctx context.Context, organizationID, destina
 	}
 	if platform == "mastodon-custom" {
 		quotes := socialidentity.CanQuoteMastodon(*account.VerifiedCapabilities, account.VerifiedScopes)
-		return product.AccountStanding{PollLimits: account.VerifiedCapabilities.Polls, MastodonQuotes: &quotes}, nil
+		standing := product.AccountStanding{PollLimits: account.VerifiedCapabilities.Polls, MastodonQuotes: &quotes}
+		if account.VerifiedCapabilities.VideoSizeLimit > 0 {
+			v := account.VerifiedCapabilities.VideoSizeLimit
+			standing.MastodonVideoMaxBytes = &v
+		}
+		if account.VerifiedCapabilities.VideoFrameRateLimit > 0 {
+			fps := account.VerifiedCapabilities.VideoFrameRateLimit
+			standing.MastodonVideoMaxFPS = &fps
+		}
+		if len(account.VerifiedCapabilities.MediaMIMETypes) > 0 {
+			standing.MastodonMediaMIMEs = append([]string(nil), account.VerifiedCapabilities.MediaMIMETypes...)
+		}
+		return standing, nil
+	}
+	if platform == "bluesky" {
+		if account.VerifiedCapabilities == nil || account.VerifiedCapabilities.Bluesky == nil {
+			return product.AccountStanding{}, nil
+		}
+		bsky := account.VerifiedCapabilities.Bluesky
+		standing := product.AccountStanding{BlueskyVideoCanUpload: bsky.VideoCanUpload}
+		if bsky.VideoMaxBytes > 0 {
+			limit := bsky.VideoMaxBytes
+			if bsky.BlobUploadLimit != nil && *bsky.BlobUploadLimit > 0 && *bsky.BlobUploadLimit < limit {
+				limit = *bsky.BlobUploadLimit
+			}
+			standing.BlueskyVideoMaxBytes = &limit
+		}
+		return standing, nil
 	}
 	caps := account.VerifiedCapabilities.X
 	limit := caps.PostTextLimit()

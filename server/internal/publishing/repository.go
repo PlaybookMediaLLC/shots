@@ -634,10 +634,11 @@ func (r *Repository) loadDraftPublishJob(ctx context.Context, post *ent.Schedule
 		job.ReplyTo = *post.ReplyTo
 	}
 	// A document or cover that was deleted cancels the post too. A YouTube
-	// thumbnail does not: it is a follow-up, and its step reports it missing.
+	// thumbnail or caption track does not: they run as follow-ups so their
+	// absence never blocks publishing the video itself.
 	options := post.PublishOptions
 	thumbnail := options.YouTube != nil && options.YouTube.ThumbnailAssetID != ""
-	for _, id := range []string{options.DocumentAssetID, options.ArticleCoverAssetID, postoptions.CoverAsset(options.YouTube, options.Instagram)} {
+	for _, id := range []string{options.DocumentAssetID, options.ArticleCoverAssetID, postoptions.CoverAssetForOptions(&options)} {
 		if id == "" {
 			continue
 		}
@@ -656,6 +657,27 @@ func (r *Repository) loadDraftPublishJob(ctx context.Context, post *ent.Schedule
 		} else {
 			job.Cover = &media[0]
 		}
+	}
+	ytCaptions := options.YouTube != nil && len(options.YouTube.Captions) > 0
+	for _, track := range postoptions.CaptionTracksForOptions(&options) {
+		if track.AssetID == "" {
+			continue
+		}
+		media, missing, err := r.draftMedia(ctx, post.OrganizationID, []string{track.AssetID})
+		if err != nil {
+			return inactive, err
+		}
+		if missing {
+			if ytCaptions {
+				continue
+			}
+			return inactive, nil
+		}
+		job.Captions = append(job.Captions, CaptionAsset{
+			MediaAsset: media[0],
+			Language:   track.Language,
+			Name:       track.Name,
+		})
 	}
 	for _, reply := range post.Replies {
 		media, missing, err := r.draftMedia(ctx, post.OrganizationID, reply.AssetIDs)
@@ -692,7 +714,14 @@ func (r *Repository) draftMedia(ctx context.Context, organizationID string, ids 
 		if row.AltText != nil {
 			alt = *row.AltText
 		}
-		media = append(media, MediaAsset{DurationMs: row.DurationMs, AssetID: row.ID, Alt: alt, MediaType: row.MediaType, ObjectKey: row.ObjectKey})
+		width, height := 0, 0
+		if row.Width != nil {
+			width = *row.Width
+		}
+		if row.Height != nil {
+			height = *row.Height
+		}
+		media = append(media, MediaAsset{DurationMs: row.DurationMs, Width: width, Height: height, AssetID: row.ID, Alt: alt, MediaType: row.MediaType, ObjectKey: row.ObjectKey})
 	}
 	return media, false, nil
 }

@@ -214,8 +214,49 @@ func (p *Provider) Authenticate(ctx context.Context, params integrations.Authent
 // request is rebuilt per attempt by RunStreamedUpload since a consumed stream
 // can't be replayed.
 func (p *Provider) UploadFile(ctx context.Context, instanceURL, fileURL, accessToken, alt string) (string, error) {
+	return p.UploadFileWithThumbnail(ctx, instanceURL, fileURL, accessToken, alt, "")
+}
+
+// UploadFileWithThumbnail streams a media file and optional custom thumbnail
+// (for video attachments) to Mastodon's media endpoint.
+func (p *Provider) UploadFileWithThumbnail(ctx context.Context, instanceURL, fileURL, accessToken, alt, thumbnailURL string) (string, error) {
 	// The media stays invisible until a status uses it, so a resend is safe.
 	return integrations.RunStreamedUpload(ctx, p.Base, true, func() (string, error) {
+		mediaClient := ssrf.StreamingClient()
+		if p.client != nil {
+			mediaClient = ssrf.PublicStreamingClient()
+		}
+		var thumbBytes []byte
+		var thumbType string
+		if thumbnailURL != "" {
+			thumbReq, err := http.NewRequestWithContext(ctx, http.MethodGet, thumbnailURL, nil)
+			if err != nil {
+				return "", err
+			}
+			thumbRes, err := mediaClient.Do(thumbReq)
+			if err != nil {
+				return "", err
+			}
+			thumbBytes, err = io.ReadAll(io.LimitReader(thumbRes.Body, 8*1024*1024+1))
+			thumbRes.Body.Close()
+			if err != nil {
+				return "", err
+			}
+			if thumbRes.StatusCode >= 400 && thumbRes.StatusCode < 500 && thumbRes.StatusCode != http.StatusTooManyRequests {
+				return "", temporalx.BadBody(p.identifier, "{}", "{}", "Mastodon video thumbnail could not be found")
+			}
+			if thumbRes.StatusCode < 200 || thumbRes.StatusCode > 299 {
+				return "", fmt.Errorf("Failed to fetch Mastodon video thumbnail: status %d", thumbRes.StatusCode)
+			}
+			if len(thumbBytes) == 0 || len(thumbBytes) > 8*1024*1024 {
+				return "", temporalx.BadBody(p.identifier, "{}", "{}", "Mastodon video thumbnail must be between 1 byte and 8 MB")
+			}
+			thumbType = thumbRes.Header.Get("Content-Type")
+			if !strings.HasPrefix(thumbType, "image/") {
+				thumbType = http.DetectContentType(thumbBytes)
+			}
+		}
+
 		temporalx.SetHeartbeatDetails(ctx, "mastodon: read media "+temporalx.StripQuery(fileURL))
 		fileReq, err := http.NewRequestWithContext(ctx, http.MethodGet, fileURL, nil)
 		if err != nil {
@@ -223,10 +264,6 @@ func (p *Provider) UploadFile(ctx context.Context, instanceURL, fileURL, accessT
 		}
 		// identity encoding so content-length matches the streamed bytes
 		fileReq.Header.Set("Accept-Encoding", "identity")
-		mediaClient := ssrf.StreamingClient()
-		if p.client != nil {
-			mediaClient = ssrf.PublicClient()
-		}
 		fileRes, err := mediaClient.Do(fileReq)
 		if err != nil {
 			return "", err
@@ -263,6 +300,18 @@ func (p *Provider) UploadFile(ctx context.Context, instanceURL, fileURL, accessT
 			return "", err
 		}
 		prefixLength := framing.Len()
+		if len(thumbBytes) > 0 {
+			th := textproto.MIMEHeader{}
+			th.Set("Content-Disposition", `form-data; name="thumbnail"; filename="thumbnail.jpg"`)
+			th.Set("Content-Type", thumbType)
+			part, err := w.CreatePart(th)
+			if err != nil {
+				return "", err
+			}
+			if _, err := part.Write(thumbBytes); err != nil {
+				return "", err
+			}
+		}
 		if alt != "" {
 			_ = w.WriteField("description", alt)
 		}
@@ -282,10 +331,7 @@ func (p *Provider) UploadFile(ctx context.Context, instanceURL, fileURL, accessT
 		}
 		req.Header.Set("Content-Type", w.FormDataContentType())
 		req.Header.Set("Authorization", "Bearer "+accessToken)
-		uploadClient := ssrf.StreamingClient()
-		if p.client != nil {
-			uploadClient = p.client
-		}
+		uploadClient := streamingUploadClient(p.client)
 		res, err := uploadClient.Do(req)
 		if err != nil {
 			return "", err
@@ -308,6 +354,15 @@ func (p *Provider) UploadFile(ctx context.Context, instanceURL, fileURL, accessT
 	})
 }
 
+func streamingUploadClient(c *http.Client) *http.Client {
+	if c == nil {
+		return ssrf.StreamingClient()
+	}
+	streaming := *c
+	streaming.Timeout = 0
+	return &streaming
+}
+
 // PendingData travels through the workflow history between PostPending,
 // CheckPostStatus and FinalizePost - keep it small JSON (the instance url,
 // media ids and the status content). The url makes CheckPostStatus /
@@ -324,7 +379,7 @@ type PendingData struct {
 func (p *Provider) uploadAll(ctx context.Context, url, accessToken string, media []integrations.MediaContent) ([]string, error) {
 	out := []string{}
 	for _, m := range media {
-		id, err := p.UploadFile(ctx, url, m.Path, accessToken, m.Alt)
+		id, err := p.UploadFileWithThumbnail(ctx, url, m.Path, accessToken, m.Alt, m.Thumbnail)
 		if err != nil {
 			return nil, err
 		}

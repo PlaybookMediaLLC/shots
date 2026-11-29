@@ -65,6 +65,14 @@ type VersionOptions struct {
 	FirstComment string `json:"firstComment,omitempty"`
 	// LinkedIn: a PDF document shown as a carousel.
 	Document *Document `json:"document,omitempty"`
+	// LinkedIn: optional custom video thumbnail (JPEG/PNG <= 5 MB) and English SRT captions.
+	VideoThumbnailAssetID string `json:"videoThumbnailAssetId,omitempty"`
+	VideoCaptionAssetID   string `json:"videoCaptionAssetId,omitempty"`
+	VideoCaptionLanguage  string `json:"videoCaptionLanguage,omitempty"`
+	// Mastodon: optional custom video thumbnail image.
+	MastodonThumbnailAssetID string `json:"mastodonThumbnailAssetId,omitempty"`
+	// Bluesky: up to 20 WebVTT caption tracks attached to a video post.
+	BlueskyCaptions []postoptions.VideoCaptionTrack `json:"blueskyCaptions,omitempty"`
 	// X: follow-ups once the post is live (Auto-RT, Auto-Plug).
 	Automation *postoptions.AutoActions `json:"automation,omitempty"`
 }

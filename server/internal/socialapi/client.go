@@ -48,6 +48,7 @@ type PublishInput struct {
 	Options          *postoptions.PublishOptions
 	Document         *publishing.MediaAsset
 	Cover            *publishing.MediaAsset
+	Captions         []publishing.CaptionAsset
 	Caption          string
 	DestinationID    string
 	OrganizationID   string
