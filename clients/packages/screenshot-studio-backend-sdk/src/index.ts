@@ -1595,6 +1595,16 @@ export type BackendBatchValidation = {
   valid: boolean
 }
 
+export type BackendContentDraftViewCounts = {
+  all: number
+  archived: number
+  drafts: number
+  failed: number
+  inReview: number
+  posted: number
+  scheduled: number
+}
+
 export type BackendContentDraftListQuery = {
   /** A draft with a live post to this account, or, with none, meant for it. */
   connectionId?: string
@@ -1605,11 +1615,11 @@ export type BackendContentDraftListQuery = {
   limit?: number
   search?: string
   socialSetId?: string
-  sort?: 'updated_desc' | 'updated_asc' | 'created_desc' | 'created_asc'
+  sort?: 'updated_desc' | 'updated_asc' | 'created_desc' | 'created_asc' | 'scheduled_asc'
   status?: BackendContentDraftStatus
   tagId?: string
   to?: string
-  view?: 'drafts' | 'posted' | 'failed' | 'archived'
+  view?: 'drafts' | 'scheduled' | 'in_review' | 'posted' | 'failed' | 'archived'
 }
 
 /** A cloud project: an editor composition with revision-checked writes. */
@@ -3686,6 +3696,7 @@ export class ScreenshotStudioBackendSDK {
       if (value !== undefined && value !== '') params.set(key, String(value))
     }
     return this.request<{
+      counts?: BackendContentDraftViewCounts
       failedCount?: number
       items: BackendContentDraft[]
       nextCursor: string | null

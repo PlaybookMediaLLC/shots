@@ -1,7 +1,7 @@
 import 'server-only'
 
 import { contentDraftSchema } from '@/lib/api/contracts/content-drafts'
-import { filterQueue, libraryDraft, libraryRange } from '@/lib/write/library'
+import { defaultSortForTab, filterQueue, libraryDraft, libraryRange } from '@/lib/write/library'
 import { cookies } from 'next/headers'
 import { z } from 'zod'
 import type { OrganizationAccess } from '@/lib/auth/access'
@@ -22,8 +22,17 @@ import { SOCIAL_SET_COOKIE } from '@/lib/settings/appearance'
  * then the last one chosen (a cookie), then the workspace's default set.
  */
 
-/** The library tabs: drafts being written, what failed, the queue, what went live, the archive. */
-export const writeTabSchema = z.enum(['all', 'drafts', 'failed', 'queue', 'posted', 'archived'])
+/** The library tabs: all, drafts, scheduled, queue, in review, posted, failed, archived. */
+export const writeTabSchema = z.enum([
+  'all',
+  'drafts',
+  'scheduled',
+  'queue',
+  'in_review',
+  'posted',
+  'failed',
+  'archived',
+])
 
 /** One of {@link writeTabSchema}. */
 export type WriteTab = z.infer<typeof writeTabSchema>
@@ -75,7 +84,7 @@ export async function loadWrite(
         kind: query.kind,
         limit: 100,
         socialSetId: setId,
-        sort: query.sort,
+        sort: query.sort ?? defaultSortForTab(query.tab ?? 'drafts'),
         tagId: tags ? query.tag : undefined,
         // All leaves the view out, which leaves out only archived drafts.
         view:
@@ -160,10 +169,12 @@ export async function loadWrite(
   return {
     activeSet: activeSet ?? null,
     advancedScheduling,
+    counts: page.counts ?? null,
     experiments,
     failedCount: page.failedCount,
     library,
     hasMore: page.nextCursor !== null,
+    nextCursor: page.nextCursor,
     query: { ...query, tab },
     queue,
     sets,

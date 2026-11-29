@@ -27,7 +27,7 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { DateRangePicker } from '@/components/ui/date-range-picker'
-import { datePreset, draftName } from '@/lib/write/library'
+import { datePreset, defaultSortForTab, draftName } from '@/lib/write/library'
 import { useHydratedSession } from '@/lib/auth/client'
 import { trackPostManagementUse } from '@/lib/plan/feature-use'
 import { zonedDayKey } from '@/lib/settings/zoned-time'
@@ -94,24 +94,28 @@ import { createWritingDraft } from './pending-draft'
 /** The drag type a queued post carries, so only a queue row accepts it. */
 const QUEUE_DRAG = 'application/x-shots-queue-post'
 
-/** The library tabs, in order. */
-const TABS = [
+/** The library tabs, in lifecycle order. */
+export const TABS = [
   { label: 'All', tab: 'all' },
   { label: 'Drafts', tab: 'drafts' },
-  { label: 'Failed', tab: 'failed' },
+  { label: 'Scheduled', tab: 'scheduled' },
   { label: 'Queue', tab: 'queue' },
+  { label: 'In review', tab: 'in_review' },
   { label: 'Posted', tab: 'posted' },
+  { label: 'Failed', tab: 'failed' },
   { label: 'Archived', tab: 'archived' },
 ] as const
 
 /** What the search box looks through on each tab. */
-const SEARCH_LABELS: Record<(typeof TABS)[number]['tab'], string> = {
+export const SEARCH_LABELS: Record<(typeof TABS)[number]['tab'], string> = {
   all: 'Search all posts',
   archived: 'Search archived drafts',
   drafts: 'Search drafts',
   failed: 'Search failed posts',
+  in_review: 'Search posts in review',
   posted: 'Search posted',
   queue: 'Search the queue',
+  scheduled: 'Search scheduled posts',
 }
 
 /** A menu's group heading: quieter than its items, so it does not read as one. */
@@ -121,7 +125,7 @@ const MENU_GROUP = 'pt-2 pb-1 text-[0.6875rem] font-normal uppercase tracking-wi
 const DATE_PRESETS = { Today: 'today', 'This week': 'week', 'This month': 'month' } as const
 
 /** Everything a filter can set, for the buttons that clear them all. */
-const NO_FILTERS = {
+export const NO_FILTERS = {
   account: undefined,
   from: undefined,
   kind: undefined,
@@ -131,15 +135,16 @@ const NO_FILTERS = {
 }
 
 /** The orders the library sorts by. */
-const SORTS: { label: string; sort: ContentDraftSort }[] = [
+export const SORTS: { label: string; sort: ContentDraftSort }[] = [
   { label: 'Recently updated', sort: 'updated_desc' },
   { label: 'Least recently updated', sort: 'updated_asc' },
   { label: 'Newest created', sort: 'created_desc' },
   { label: 'Oldest created', sort: 'created_asc' },
+  { label: 'Soonest scheduled', sort: 'scheduled_asc' },
 ]
 
 /** A kind's label in the library. */
-const KIND_LABELS: Record<DraftKind, string> = {
+export const KIND_LABELS: Record<DraftKind, string> = {
   article: 'Article',
   quote: 'Quote',
   reply: 'Reply',
@@ -147,21 +152,60 @@ const KIND_LABELS: Record<DraftKind, string> = {
   standard: 'Post',
 }
 
+/** Count badge for each tab from server view counts (or queue/failed counts). */
+export function tabBadgeCount(
+  tab: (typeof TABS)[number]['tab'],
+  data: WriteLibrary
+): number | null {
+  if (tab === 'queue') return data.queue.length
+  if (tab === 'failed') return data.failedCount
+  if (!data.counts) return null
+  switch (tab) {
+    case 'all':
+      return data.counts.all
+    case 'drafts':
+      return data.counts.drafts
+    case 'scheduled':
+      return data.counts.scheduled
+    case 'in_review':
+      return data.counts.inReview
+    case 'posted':
+      return data.counts.posted
+    case 'archived':
+      return data.counts.archived
+  }
+}
+
+/** Empty-state message per lifecycle tab when no search/filter is active. */
+export const EMPTY_TAB_MESSAGES: Record<(typeof TABS)[number]['tab'], string> = {
+  all: 'Nothing in this profile yet. Start a post to get going.',
+  archived: 'Nothing archived.',
+  drafts: 'No drafts in this profile. Start a new post to begin writing.',
+  failed: 'Nothing failed. Every post went out or is still on its way.',
+  in_review: 'Nothing awaiting review right now.',
+  posted: 'Nothing posted from this profile yet.',
+  queue: '',
+  scheduled: 'No scheduled posts yet. Pick a draft and schedule it or add it to the queue.',
+}
+
 /**
- * The left rail: the brand, the lifecycle tabs, search and filters,
- * new drafts, and the draft list with its actions. Every action that
- * changes access (a public link) asks first.
+ * Shared library view state used by both the narrow composer rail (`WriteRail`)
+ * and the full-width Posts hub (`PostsWorkspace`): lifecycle tabs with roving
+ * keyboard navigation, selection with safe range checks and automatic pruning,
+ * series-scheduler URL intake, and the Drafts "hide scheduled" toggle.
  */
-export function WriteRail() {
-  const { activeId, canEdit, canPublish, data, libraryPending, setQuery } = useWrite()
+export function useLibraryView() {
+  const { canPublish, canReview, data, setQuery } = useWrite()
+  const tabsId = React.useId()
   const [now, setNow] = React.useState<number | undefined>()
   React.useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 60_000)
     return () => clearInterval(timer)
   }, [])
   const [selected, setSelected] = React.useState<string[]>([])
-  const [lastClicked, setLastClicked] = React.useState<string | null>(null)
+  const lastClickedRef = React.useRef<string | null>(null)
   const [managingTags, setManagingTags] = React.useState(false)
+  const [hideQueued, setHideQueued] = React.useState(false)
   const tab = data.query.tab
   // A run of drafts just split out of one paste arrives here named in the URL:
   // select them and open the series scheduler, so one confirmation times them
@@ -174,38 +218,182 @@ export function WriteRail() {
     const ids = series.split(',').filter(Boolean)
     if (ids.length) {
       setSelected(ids)
-      setScheduling(true)
+      if (canPublish) setScheduling(true)
     }
     setQuery({ series: undefined })
-  }, [series, setQuery])
+  }, [canPublish, series, setQuery])
   const filtered = Boolean(
     data.query.q ||
-    data.query.tag ||
-    data.query.kind ||
-    data.query.account ||
-    data.query.from ||
-    data.query.to
+      data.query.tag ||
+      data.query.kind ||
+      data.query.account ||
+      data.query.from ||
+      data.query.to
   )
   // Drafts with a queued post are still drafts, but they are not unfinished
   // work; the Drafts tab can set them aside without changing what a draft is.
-  const [hideQueued, setHideQueued] = React.useState(false)
-  const queuedInList =
-    tab === 'drafts' ? data.library.filter((draft) => draft.queuedPosts > 0).length : 0
-  const shownLibrary =
-    tab === 'drafts' && hideQueued
-      ? data.library.filter((draft) => draft.queuedPosts === 0)
-      : data.library
-  const select = (id: string, range: boolean) => {
+  const queuedInList = React.useMemo(
+    () => (tab === 'drafts' ? data.library.filter((draft) => draft.queuedPosts > 0).length : 0),
+    [data.library, tab]
+  )
+  const shownLibrary = React.useMemo(
+    () =>
+      tab === 'drafts' && hideQueued
+        ? data.library.filter((draft) => draft.queuedPosts === 0)
+        : data.library,
+    [data.library, hideQueued, tab]
+  )
+  const shownIdSet = React.useMemo(
+    () => new Set(shownLibrary.map((draft) => draft.id)),
+    [shownLibrary]
+  )
+  // Drop hidden or stale draft IDs when filters, tabs, or the hide-scheduled toggle change,
+  // unless the series scheduler is active or being seeded from the URL in this commit.
+  React.useEffect(() => {
+    if (scheduling || series) return
     setSelected((current) => {
-      if (range && lastClicked) {
-        const ids = shownLibrary.map((draft) => draft.id)
-        const [from, to] = [ids.indexOf(lastClicked), ids.indexOf(id)].sort((a, b) => a - b)
-        return [...new Set([...current, ...ids.slice(from, to + 1)])]
-      }
-      return current.includes(id) ? current.filter((item) => item !== id) : [...current, id]
+      if (current.length === 0) return current
+      const next = current.filter((id) => shownIdSet.has(id))
+      return next.length === current.length ? current : next
     })
-    setLastClicked(id)
+    if (lastClickedRef.current && !shownIdSet.has(lastClickedRef.current)) {
+      lastClickedRef.current = null
+    }
+  }, [scheduling, series, shownIdSet])
+  const selectedSet = React.useMemo(() => new Set(selected), [selected])
+  const clearSelection = React.useCallback(() => {
+    setSelected([])
+    setScheduling(false)
+    lastClickedRef.current = null
+  }, [])
+  const select = React.useCallback(
+    (id: string, range: boolean) => {
+      const anchor = lastClickedRef.current
+      setSelected((current) => {
+        if (range && anchor) {
+          const ids = shownLibrary.map((draft) => draft.id)
+          const a = ids.indexOf(anchor)
+          const b = ids.indexOf(id)
+          if (a !== -1 && b !== -1) {
+            const [from, to] = a <= b ? [a, b] : [b, a]
+            return [...new Set([...current, ...ids.slice(from, to + 1)])]
+          }
+        }
+        return current.includes(id) ? current.filter((item) => item !== id) : [...current, id]
+      })
+      lastClickedRef.current = id
+    },
+    [shownLibrary]
+  )
+  const visibleTabs = React.useMemo(
+    () =>
+      TABS.filter((item) => {
+        if (item.tab === 'failed') return data.failedCount > 0 || tab === 'failed'
+        if (item.tab === 'in_review')
+          return (data.counts?.inReview ?? 0) > 0 || canReview || tab === 'in_review'
+        return true
+      }),
+    [canReview, data.counts?.inReview, data.failedCount, tab]
+  )
+  const tabRefs = React.useRef<Partial<Record<(typeof TABS)[number]['tab'], HTMLButtonElement | null>>>(
+    {}
+  )
+  const selectTab = React.useCallback(
+    (nextTab: (typeof TABS)[number]['tab']) => {
+      clearSelection()
+      setQuery({ tab: nextTab === 'drafts' ? undefined : nextTab })
+    },
+    [clearSelection, setQuery]
+  )
+  const onTabKeyDown = React.useCallback(
+    (event: React.KeyboardEvent<HTMLButtonElement>, currentIndex: number) => {
+      let nextIndex: number | null = null
+      if (event.key === 'ArrowRight') nextIndex = (currentIndex + 1) % visibleTabs.length
+      else if (event.key === 'ArrowLeft')
+        nextIndex = (currentIndex - 1 + visibleTabs.length) % visibleTabs.length
+      else if (event.key === 'Home') nextIndex = 0
+      else if (event.key === 'End') nextIndex = visibleTabs.length - 1
+      if (nextIndex === null) return
+      event.preventDefault()
+      const next = visibleTabs[nextIndex]
+      if (!next) return
+      selectTab(next.tab)
+      tabRefs.current[next.tab]?.focus()
+    },
+    [selectTab, visibleTabs]
+  )
+  return {
+    clearSelection,
+    filtered,
+    hideQueued,
+    managingTags,
+    now,
+    onTabKeyDown,
+    queuedInList,
+    scheduling,
+    select,
+    selectTab,
+    selected,
+    selectedSet,
+    setHideQueued,
+    setManagingTags,
+    setScheduling,
+    setSelected,
+    shownLibrary,
+    tab,
+    tabRefs,
+    tabsId,
+    visibleTabs,
   }
+}
+
+/**
+ * The left rail: the brand, the lifecycle tabs, search and filters,
+ * new drafts, and the draft list with its actions. Every action that
+ * changes access (a public link) asks first.
+ */
+export function WriteRail() {
+  const {
+    activeId,
+    canEdit,
+    canPublish,
+    data,
+    libraryError,
+    libraryPending,
+    loadMore,
+    loadingMore,
+    retryLibrary,
+    setQuery,
+  } = useWrite()
+  const {
+    clearSelection,
+    filtered,
+    hideQueued,
+    managingTags,
+    now,
+    onTabKeyDown,
+    queuedInList,
+    scheduling,
+    select,
+    selectTab,
+    selected,
+    selectedSet,
+    setHideQueued,
+    setManagingTags,
+    setScheduling,
+    shownLibrary,
+    tab,
+    tabRefs,
+    tabsId,
+    visibleTabs,
+  } = useLibraryView()
+  const postsIndexHref = React.useMemo(() => {
+    const query = new URLSearchParams()
+    if (data.activeSet) query.set('set', data.activeSet.id)
+    if (tab !== 'drafts') query.set('tab', tab)
+    return `/publish${query.size > 0 ? `?${query}` : ''}`
+  }, [data.activeSet, tab])
+  const failedTotal = data.failedCount || data.library.length
   return (
     <aside
       aria-label="Publish library"
@@ -213,7 +401,18 @@ export function WriteRail() {
       data-testid="write-rail"
     >
       <div className="flex items-center justify-between gap-2 px-3 pt-4">
-        <h2 className="text-heading">Publish</h2>
+        <div className="flex min-w-0 items-center gap-2">
+          {activeId ? (
+            <Link
+              className="text-caption font-medium text-muted-foreground transition-colors hover:text-foreground"
+              href={postsIndexHref}
+            >
+              ← Posts
+            </Link>
+          ) : (
+            <h2 className="text-heading">Publish</h2>
+          )}
+        </div>
         <div className="flex items-center gap-1">
           <ProductTourButton label="Take the Publish tour" tourId="publish" />
           {canEdit && (
@@ -247,53 +446,56 @@ export function WriteRail() {
         ) : null}
       </div>
       {/* Underlined tabs: the current one is medium weight over a 2px line. */}
-      <div
-        className="border-b border-border px-1"
-        data-tour-id="write-tabs"
-        role="tablist"
-        aria-label="Library"
-      >
+      <div className="border-b border-border px-1" data-tour-id="write-tabs">
         {/* They wrap rather than scroll, so no tab is cut off or moves under the pointer. */}
-        <div className="flex flex-wrap">
-          {/* Failed appears while something failed, or while it is the open tab. */}
-          {TABS.filter(
-            (item) => item.tab !== 'failed' || data.failedCount > 0 || tab === 'failed'
-          ).map((item) => (
-            <Button
-              aria-selected={tab === item.tab}
-              className={cn(
-                'flex h-10 shrink-0 items-center px-2.5 py-2.5 text-ui transition-colors',
-                tab === item.tab
-                  ? 'font-medium text-foreground shadow-[inset_0_-2px_0_var(--foreground)]'
-                  : 'text-muted-foreground hover:text-foreground'
-              )}
-              data-testid={`library-tab-${item.tab}`}
-              key={item.tab}
-              onClick={() => {
-                setSelected([])
-                setQuery({ tab: item.tab === 'drafts' ? undefined : item.tab })
-              }}
-              role="tab"
-              size={null}
-              type="button"
-              variant="custom"
-            >
-              {item.label}
-              {item.tab === 'queue' && data.queue.length > 0 ? (
-                <span className="ml-1 text-[0.6875rem] leading-[11px] font-semibold text-muted-foreground">
-                  {data.queue.length}
-                </span>
-              ) : null}
-              {item.tab === 'failed' && data.failedCount > 0 ? (
-                <span
-                  className="ml-1 text-[0.6875rem] leading-[11px] font-semibold text-red-700 dark:text-red-300"
-                  data-testid="failed-count"
-                >
-                  {data.failedCount}
-                </span>
-              ) : null}
-            </Button>
-          ))}
+        <div aria-label="Library" className="flex flex-wrap" role="tablist">
+          {visibleTabs.map((item, index) => {
+            const count = tabBadgeCount(item.tab, data)
+            const active = tab === item.tab
+            return (
+              <Button
+                aria-controls={`${tabsId}-panel`}
+                aria-selected={active}
+                className={cn(
+                  'flex h-10 shrink-0 items-center px-2.5 py-2.5 text-ui transition-colors',
+                  active
+                    ? 'font-medium text-foreground shadow-[inset_0_-2px_0_var(--foreground)]'
+                    : 'text-muted-foreground hover:text-foreground'
+                )}
+                data-testid={`library-tab-${item.tab}`}
+                id={`${tabsId}-tab-${item.tab}`}
+                key={item.tab}
+                onClick={() => selectTab(item.tab)}
+                onKeyDown={(event) => onTabKeyDown(event, index)}
+                ref={(node) => {
+                  tabRefs.current[item.tab] = node
+                }}
+                role="tab"
+                size={null}
+                tabIndex={active ? 0 : -1}
+                type="button"
+                variant="custom"
+              >
+                {item.label}
+                {item.tab === 'failed' && data.failedCount > 0 ? (
+                  <span
+                    aria-hidden="true"
+                    className="ml-1 text-[0.6875rem] leading-none font-semibold text-red-700 tabular-nums dark:text-red-300"
+                    data-testid="failed-count"
+                  >
+                    {data.failedCount}
+                  </span>
+                ) : count !== null && count > 0 ? (
+                  <span
+                    aria-hidden="true"
+                    className="ml-1 text-[0.6875rem] leading-none font-semibold text-muted-foreground tabular-nums"
+                  >
+                    {count}
+                  </span>
+                ) : null}
+              </Button>
+            )
+          })}
         </div>
       </div>
       <LibraryFilters onManageTags={() => setManagingTags(true)} />
@@ -342,15 +544,17 @@ export function WriteRail() {
       {selected.length > 0 ? (
         <BulkBar
           key={scheduling ? 'series' : 'selection'}
-          onDone={() => setSelected([])}
+          onDone={clearSelection}
           onSchedulerClosed={() => setScheduling(false)}
           openScheduler={scheduling}
           selected={selected}
         />
       ) : null}
       <nav
-        aria-label="Drafts"
+        aria-labelledby={`${tabsId}-tab-${tab}`}
         className="mt-2 min-h-0 flex-1 overflow-y-auto border-t border-border"
+        id={`${tabsId}-panel`}
+        role="tabpanel"
       >
         {tab === 'queue' ? (
           <QueueList />
@@ -361,18 +565,22 @@ export function WriteRail() {
               <Skeleton className="h-12 w-full" key={row} />
             ))}
           </div>
+        ) : libraryError ? (
+          <div className="px-4 py-6 text-xs text-muted-foreground" role="alert">
+            <p className="text-red-700 dark:text-red-300">{libraryError}</p>
+            <Button
+              className="mt-2"
+              onClick={retryLibrary}
+              size="sm"
+              type="button"
+              variant="outline"
+            >
+              Try again
+            </Button>
+          </div>
         ) : data.library.length === 0 ? (
           <div className="px-4 py-6 text-xs text-muted-foreground">
-            {filtered
-              ? 'Nothing matches these filters.'
-              : {
-                  all: 'Nothing in this profile yet. Start a draft above.',
-                  archived: 'Nothing archived.',
-                  drafts: 'No drafts in this profile. Start one above.',
-                  failed: 'Nothing failed. Every post went out or is still on its way.',
-                  posted: 'Nothing posted from this profile yet.',
-                  queue: '',
-                }[tab]}
+            {filtered ? 'Nothing matches these filters.' : EMPTY_TAB_MESSAGES[tab]}
             {filtered ? (
               <Button
                 className="mt-2 block"
@@ -389,8 +597,7 @@ export function WriteRail() {
             {tab === 'failed' && canPublish ? (
               <li className="flex flex-wrap items-center gap-2 px-4 py-2 text-[0.6875rem] text-muted-foreground">
                 <span>
-                  {data.library.length} draft{data.library.length === 1 ? '' : 's'} with a failed
-                  post.
+                  {failedTotal} draft{failedTotal === 1 ? '' : 's'} with a failed post.
                 </span>
                 <RetryAllFailed draftIds={data.library.map((draft) => draft.id)} />
               </li>
@@ -421,13 +628,22 @@ export function WriteRail() {
                 draft={draft}
                 key={draft.id}
                 onSelect={select}
-                selected={selected.includes(draft.id)}
+                selected={selectedSet.has(draft.id)}
                 selecting={selected.length > 0}
               />
             ))}
-            {filtered && data.hasMore ? (
-              <li className="px-4 py-3 text-xs text-muted-foreground" role="status">
-                Showing the first 100. Narrow your filters to see the rest.
+            {data.hasMore ? (
+              <li className="px-4 py-3" role="status">
+                <Button
+                  className="w-full"
+                  disabled={loadingMore}
+                  onClick={() => void loadMore()}
+                  size="sm"
+                  type="button"
+                  variant="outline"
+                >
+                  {loadingMore ? 'Loading more…' : 'Load more'}
+                </Button>
               </li>
             ) : null}
           </ul>
@@ -445,7 +661,17 @@ export function WriteRail() {
  * tab the account and dates (a brand holds one active account per platform, so
  * the account is the platform too); on the lists also sort, tags and kind.
  */
-function LibraryFilters({ onManageTags }: { onManageTags: () => void }) {
+export function LibraryFilters({
+  className,
+  dateRangeClassName,
+  onManageTags,
+  showTagClear = true,
+}: {
+  className?: string
+  dateRangeClassName?: string
+  onManageTags: () => void
+  showTagClear?: boolean
+}) {
   const { data, setQuery } = useWrite()
   const workspaceId = useHydratedSession().data?.session.activeOrganizationId
   // Setting an account or dates counts toward the post-management metric.
@@ -454,6 +680,9 @@ function LibraryFilters({ onManageTags }: { onManageTags: () => void }) {
     setQuery(next)
   }
   const queue = data.query.tab === 'queue'
+  const defaultSort = defaultSortForTab(data.query.tab)
+  const effectiveSort = data.query.sort ?? defaultSort
+  const hasNonDefaultSort = effectiveSort !== defaultSort
   const { account, from, to } = data.query
   const accounts = data.activeSet?.accounts ?? []
   const today = zonedDayKey(new Date(), data.activeSet?.timeZone ?? 'UTC')
@@ -473,7 +702,7 @@ function LibraryFilters({ onManageTags }: { onManageTags: () => void }) {
   const activeTag = data.tags.find((tag) => tag.id === data.query.tag)
   return (
     <>
-    <div className="flex items-center gap-1.5 px-3 pt-2">
+    <div className={cn('flex items-center gap-1.5 px-3 pt-2', className)}>
       <Input
         aria-label={SEARCH_LABELS[data.query.tab]}
         className="h-8 min-w-0 flex-1"
@@ -496,7 +725,7 @@ function LibraryFilters({ onManageTags }: { onManageTags: () => void }) {
               (account ||
                 from ||
                 to ||
-                (!queue && (activeTag || data.query.kind || data.query.sort))) &&
+                (!queue && (activeTag || data.query.kind || hasNonDefaultSort))) &&
                 'border-sky-400/50 text-sky-700 dark:text-sky-200'
             )}
             size={null}
@@ -547,9 +776,9 @@ function LibraryFilters({ onManageTags }: { onManageTags: () => void }) {
           <DropdownMenuLabel>Sort</DropdownMenuLabel>
           <DropdownMenuRadioGroup
             onValueChange={(value) =>
-              setQuery({ sort: value === 'updated_desc' ? undefined : value })
+              setQuery({ sort: value === defaultSort ? undefined : value })
             }
-            value={data.query.sort ?? 'updated_desc'}
+            value={effectiveSort}
           >
             {SORTS.map((item) => (
               <DropdownMenuRadioItem key={item.sort} value={item.sort}>
@@ -595,10 +824,10 @@ function LibraryFilters({ onManageTags }: { onManageTags: () => void }) {
           )}
         </DropdownMenuContent>
       </DropdownMenu>
-      {activeTag && !queue ? (
+      {showTagClear && activeTag && !queue ? (
         <Button
           aria-label={`Clear the ${activeTag.name} filter`}
-          className="text-xs text-muted-foreground hover:text-foreground"
+          className="grid size-8 place-items-center rounded-md text-xs text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground"
           onClick={() => setQuery({ tag: undefined })}
           size={null}
           type="button"
@@ -609,7 +838,7 @@ function LibraryFilters({ onManageTags }: { onManageTags: () => void }) {
       ) : null}
     </div>
     {customDates || (!preset && (from || to)) ? (
-      <div className="px-3 pt-2">
+      <div className={cn('px-3 pt-2', dateRangeClassName)}>
         <DateRangePicker
           aria-label="Dates"
           className="h-7 w-full min-w-0 text-xs"
@@ -977,7 +1206,13 @@ function DraftRow({
 const ROW_DAY: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short' }
 
 /** A row's status line: scheduled, planned, posted, needs attention, in review, shared. */
-function RowStatus({ draft }: { draft: LibraryDraft }) {
+export function RowStatus({
+  draft,
+  fallback = null,
+}: {
+  draft: LibraryDraft
+  fallback?: React.ReactNode
+}) {
   // Times read in the set's scheduling zone, as the Plan calendar shows them.
   const timeZone = useWrite().data.activeSet?.timeZone
   const parts: React.ReactNode[] = []
@@ -1057,7 +1292,7 @@ function RowStatus({ draft }: { draft: LibraryDraft }) {
       </span>
     )
   if (draft.shared) parts.push(<span key="shared">Public link on</span>)
-  if (parts.length === 0) return null
+  if (parts.length === 0) return fallback
   return (
     <p className="mt-1 flex flex-wrap gap-x-2 text-[0.6875rem] text-muted-foreground">
       {parts.map((part, index) => (
@@ -1397,12 +1632,14 @@ function CopyDialog({
 }
 
 /** Actions on several selected drafts. */
-function BulkBar({
+export function BulkBar({
+  className,
   onDone,
   openScheduler = false,
   onSchedulerClosed,
   selected,
 }: {
+  className?: string
   onDone: () => void
   /** A run that just arrived from a split paste opens its scheduler at once. */
   openScheduler?: boolean
@@ -1449,7 +1686,10 @@ function BulkBar({
   const version = (id: string) => data.library.find((draft) => draft.id === id)
   return (
     <div
-      className="mx-3 mt-2 flex flex-wrap items-center gap-1 rounded-lg border border-sky-400/30 bg-sky-400/[0.05] px-2 py-1.5 text-xs"
+      className={cn(
+        'mx-3 mt-2 flex flex-wrap items-center gap-1 rounded-lg border border-sky-400/30 bg-sky-400/[0.05] px-2 py-1.5 text-xs',
+        className
+      )}
       aria-busy={progress !== null}
       role="toolbar"
       aria-label="Selected drafts"
@@ -1521,39 +1761,43 @@ function BulkBar({
           </DropdownMenuContent>
         </DropdownMenu>
       ) : null}
-      <Button
-        disabled={progress !== null}
-        onClick={() => void run('Pinned', (id) => writeApi.properties(id, { pinned: true }))}
-        size="sm"
-        type="button"
-        variant="ghost"
-      >
-        Pin
-      </Button>
-      <Button
-        disabled={progress !== null}
-        onClick={() =>
-          void run('Archived', async (id) => {
-            const fresh = await draftsApi.get(id)
-            return draftsApi.save(id, { baseVersion: fresh.version, status: 'archived' })
-          })
-        }
-        size="sm"
-        type="button"
-        variant="ghost"
-      >
-        Archive
-      </Button>
-      <Button
-        disabled={progress !== null}
-        className="text-red-700 dark:text-red-300"
-        onClick={() => setConfirm(true)}
-        size="sm"
-        type="button"
-        variant="ghost"
-      >
-        Delete
-      </Button>
+      {canEdit ? (
+        <>
+          <Button
+            disabled={progress !== null}
+            onClick={() => void run('Pinned', (id) => writeApi.properties(id, { pinned: true }))}
+            size="sm"
+            type="button"
+            variant="ghost"
+          >
+            Pin
+          </Button>
+          <Button
+            disabled={progress !== null}
+            onClick={() =>
+              void run('Archived', async (id) => {
+                const fresh = await draftsApi.get(id)
+                return draftsApi.save(id, { baseVersion: fresh.version, status: 'archived' })
+              })
+            }
+            size="sm"
+            type="button"
+            variant="ghost"
+          >
+            Archive
+          </Button>
+          <Button
+            disabled={progress !== null}
+            className="text-red-700 dark:text-red-300"
+            onClick={() => setConfirm(true)}
+            size="sm"
+            type="button"
+            variant="ghost"
+          >
+            Delete
+          </Button>
+        </>
+      ) : null}
       <Button
         disabled={progress !== null}
         aria-label="Clear selection"
@@ -1596,7 +1840,7 @@ function BulkBar({
  * slot is a prompt to write: "+ New" opens a draft set to that time. Planned
  * drafts never publish by themselves.
  */
-function QueueList() {
+export function QueueList() {
   const router = useWriteRouter()
   const { beforeLeaveRef, canEdit, canPublish, data, setQuery } = useWrite()
   const set = data.activeSet

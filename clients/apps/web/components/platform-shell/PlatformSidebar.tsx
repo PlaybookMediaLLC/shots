@@ -303,8 +303,7 @@ function WorkspaceSwitcher({
             </span>
           </span>
           <ChevronDownIcon
-            className="shrink-0 text-muted-foreground"
-            size={16}
+            className="size-3.5 shrink-0 text-muted-foreground"
             aria-hidden="true"
           />
         </>
@@ -396,7 +395,7 @@ function SidebarFooter({
             rel="noopener"
             target="_blank"
           >
-            Documentation <OutwardIcon aria-hidden="true" size={14} />
+            Documentation <OutwardIcon aria-hidden="true" className="size-3.5 shrink-0" />
           </a>
         )}
         {/* The settings sidebar lists its own sections, not the places the tours show. */}
@@ -415,7 +414,7 @@ function SidebarFooter({
                 type="button"
                 variant="custom"
               >
-                <SidebarIcon size={17} aria-hidden="true" />
+                <SidebarIcon className="size-4" aria-hidden="true" />
               </Button>
             </TooltipTrigger>
             <TooltipContent side="right">
@@ -634,7 +633,7 @@ export function PlatformSidebar({
                 className="grid size-11 place-items-center rounded-lg text-foreground/65 hover:bg-foreground/[0.04] hover:text-foreground"
                 type="button"
               >
-                <MenuIcon size={20} />
+                <MenuIcon aria-hidden="true" className="size-5" />
               </Button>
             </SheetTrigger>
             <SheetContent

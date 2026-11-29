@@ -22,6 +22,7 @@ import {
   useNotificationPageVisible,
 } from '@/lib/notifications/client'
 import { notificationViewSchema } from '@/lib/notifications/schema'
+import { cn } from '@/lib/utils'
 import { NotificationFeed } from './NotificationFeed'
 
 const WorkspaceNotifications = dynamic(
@@ -126,16 +127,19 @@ export function NotificationCenter({
             ref={trigger}
             type="button"
             aria-label={`Notifications${n ? `, ${n} unread` : ''}`}
-            className={`touch-hitbox relative flex h-10 items-center gap-3 rounded-lg px-3 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground ${collapsed ? 'size-8 justify-center px-0' : 'w-full'}`}
+            className={cn(
+              'touch-hitbox relative flex items-center rounded-lg text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground',
+              collapsed ? 'size-8 justify-center px-0' : 'h-10 w-full gap-3 px-3'
+            )}
           >
-            <NotificationsIcon className="size-[18px] shrink-0" aria-hidden="true" />
+            <NotificationsIcon className="size-4 shrink-0" aria-hidden="true" />
             {!collapsed ? <span>Notifications</span> : null}
             {n > 0 ? (
               <span
                 aria-hidden="true"
                 className={
                   collapsed
-                    ? 'absolute -right-1 -top-1 min-w-4 rounded-full bg-primary px-1 text-center text-[0.5625rem] text-primary-foreground'
+                    ? 'absolute -right-0.5 -top-0.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-primary px-1 text-center text-[0.5625rem] leading-none font-medium text-primary-foreground ring-2 ring-[var(--sidebar)]'
                     : 'ml-auto rounded-full bg-primary px-1.5 text-xs text-primary-foreground'
                 }
               >
@@ -171,7 +175,7 @@ export function NotificationCenter({
                   setSettings(true)
                 }}
               >
-                <SlidersHorizontal className="size-4" />
+                <SlidersHorizontal aria-hidden="true" className="size-4" />
               </Button>
             </div>
             {panelViewSchema.options.map((tab) => (

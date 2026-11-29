@@ -54,8 +54,7 @@ export function NavRow({
     >
       <Icon
         aria-hidden="true"
-        className="shrink-0"
-        size={20}
+        className={cn('shrink-0', collapsed ? 'size-[1.125rem]' : 'size-4')}
         weight={active ? 'fill' : 'regular'}
       />
       {collapsed ? null : <span className="truncate">{label}</span>}

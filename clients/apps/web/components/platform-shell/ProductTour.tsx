@@ -468,7 +468,7 @@ export function ProductTourButton({ label, tourId }: { label: string; tourId: Pr
           type="button"
           variant="ghost"
         >
-          <TourIcon aria-hidden="true" className="size-[17px]" />
+          <TourIcon aria-hidden="true" className="size-4" />
         </Button>
       </TooltipTrigger>
       <TooltipContent side="right">{label}</TooltipContent>
@@ -499,7 +499,7 @@ export function ProductTourMenu() {
               type="button"
               variant="ghost"
             >
-              <TourIcon aria-hidden="true" className="size-[17px]" />
+              <TourIcon aria-hidden="true" className="size-4" />
             </Button>
           </PopoverTrigger>
         </TooltipTrigger>

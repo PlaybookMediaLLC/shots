@@ -12,6 +12,7 @@ import {
 } from '@/lib/api/contracts/content-draft-list'
 import { draftKindSchema, draftChannelSchema } from '@/lib/write/document'
 import {
+  contentDraftViewCountsSchema,
   draftEngagementSchema,
   draftWriteFieldsSchema,
   draftWriteInputSchema,
@@ -167,6 +168,8 @@ export const listContentDraftsContract = defineContract({
   method: 'GET',
   name: 'content-drafts.list',
   output: z.object({
+    counts: contentDraftViewCountsSchema.optional(),
+    failedCount: z.number().int().nonnegative().optional(),
     items: z.array(contentDraftSchema),
     nextCursor: z.string().nullable(),
     pinned: z.array(contentDraftSchema),

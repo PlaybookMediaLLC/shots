@@ -51,7 +51,7 @@ export function SidebarRecents({
                 title={`${item.title} · ${item.type}`}
                 className="flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-[0.84375rem] text-foreground/85 transition-colors hover:bg-foreground/[0.05] hover:text-foreground"
               >
-                <Icon size={15} aria-hidden="true" className="shrink-0 text-muted-foreground" />
+                <Icon aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
                 <span className="truncate">{item.title}</span>
               </SidebarLink>
             </li>

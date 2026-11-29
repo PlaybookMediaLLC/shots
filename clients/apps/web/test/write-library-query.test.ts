@@ -1,6 +1,18 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { datePreset, filterQueue, libraryQuery, libraryRange } from '@/lib/write/library'
+import {
+  datePreset,
+  defaultSortForTab,
+  draftHref,
+  filterQueue,
+  libraryQuery,
+  libraryRange,
+} from '@/lib/write/library'
+import {
+  contentDraftSortSchema,
+  contentDraftViewCountsSchema,
+  contentDraftViewSchema,
+} from '@/lib/write/wire'
 
 test('FILTER-01: a search typed while a filter removal is in flight does not restore the filter', () => {
   let location = '?set=brand&kind=article'
@@ -30,10 +42,64 @@ test('a lifecycle tab alone switches without a navigation', () => {
     navigate: false,
     search: 'set=brand&tab=queue',
   })
+  assert.deepEqual(query.change({ tab: 'scheduled' }), {
+    navigate: false,
+    search: 'set=brand&tab=scheduled',
+  })
+  assert.deepEqual(query.change({ tab: 'in_review' }), {
+    navigate: false,
+    search: 'set=brand&tab=in_review',
+  })
   assert.deepEqual(query.change({ kind: 'thread' }), {
     navigate: true,
     search: 'set=brand&kind=thread',
   })
+})
+
+test('draft view, sort, counts schemas, defaultSortForTab, and draftHref support scheduled and in_review tabs', () => {
+  assert.equal(contentDraftViewSchema.parse('scheduled'), 'scheduled')
+  assert.equal(contentDraftViewSchema.parse('in_review'), 'in_review')
+  assert.equal(contentDraftSortSchema.parse('scheduled_asc'), 'scheduled_asc')
+  assert.equal(contentDraftViewSchema.safeParse('bogus').success, false)
+  assert.equal(contentDraftSortSchema.safeParse('scheduled_desc').success, false)
+  assert.equal(
+    contentDraftViewCountsSchema.safeParse({
+      all: -1,
+      archived: 0,
+      drafts: 0,
+      failed: 0,
+      inReview: 0,
+      posted: 0,
+      scheduled: 0,
+    }).success,
+    false
+  )
+  assert.deepEqual(
+    contentDraftViewCountsSchema.parse({
+      all: 10,
+      archived: 2,
+      drafts: 4,
+      failed: 1,
+      inReview: 1,
+      posted: 3,
+      scheduled: 2,
+    }),
+    { all: 10, archived: 2, drafts: 4, failed: 1, inReview: 1, posted: 3, scheduled: 2 }
+  )
+  assert.equal(defaultSortForTab('scheduled'), 'scheduled_asc')
+  assert.equal(defaultSortForTab('drafts'), 'updated_desc')
+  assert.equal(defaultSortForTab('all'), 'updated_desc')
+  assert.equal(defaultSortForTab('in_review'), 'updated_desc')
+  assert.equal(defaultSortForTab('posted'), 'updated_desc')
+  assert.equal(
+    draftHref('d1', 'set1', undefined, 'scheduled'),
+    '/publish/d1?set=set1&tab=scheduled'
+  )
+  assert.equal(
+    draftHref('d1', 'set1', undefined, 'in_review'),
+    '/publish/d1?set=set1&tab=in_review'
+  )
+  assert.equal(draftHref('d1', 'set1', undefined, 'drafts'), '/publish/d1?set=set1')
 })
 
 test('filter days become instants in the brand zone, and the last day is whole', () => {

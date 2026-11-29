@@ -78,16 +78,38 @@ export const contentDraftSortSchema = z.enum([
   'updated_asc',
   'created_desc',
   'created_asc',
+  'scheduled_asc',
 ])
 
 /** One of {@link contentDraftSortSchema}. */
 export type ContentDraftSort = z.infer<typeof contentDraftSortSchema>
 
-/** A lifecycle tab: not yet live, something went live, a post needs someone, or archived. */
-export const contentDraftViewSchema = z.enum(['drafts', 'posted', 'failed', 'archived'])
+/** A lifecycle tab: not yet live, scheduled, in review, something went live, needs attention, or archived. */
+export const contentDraftViewSchema = z.enum([
+  'drafts',
+  'scheduled',
+  'in_review',
+  'posted',
+  'failed',
+  'archived',
+])
 
 /** One of {@link contentDraftViewSchema}. */
 export type ContentDraftView = z.infer<typeof contentDraftViewSchema>
+
+/** Per-view counts for the active workspace/profile scope, returned on first-page draft queries. */
+export const contentDraftViewCountsSchema = z.object({
+  all: z.number().int().nonnegative(),
+  archived: z.number().int().nonnegative(),
+  drafts: z.number().int().nonnegative(),
+  failed: z.number().int().nonnegative(),
+  inReview: z.number().int().nonnegative(),
+  posted: z.number().int().nonnegative(),
+  scheduled: z.number().int().nonnegative(),
+})
+
+/** One of {@link contentDraftViewCountsSchema}. */
+export type ContentDraftViewCounts = z.infer<typeof contentDraftViewCountsSchema>
 
 /**
  * When a schedule goes out, beside `scheduledFor`: now (`publishNow`), or a
