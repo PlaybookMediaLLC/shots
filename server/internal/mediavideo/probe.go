@@ -249,13 +249,13 @@ func ProbeRange(totalSize int64, readRange func(start, end int64) ([]byte, error
 }
 
 type track struct {
-	handler          string
-	width, height    uint32
-	matrix           [9]int32
-	codecs           []string
-	mediaTimescale   uint32
-	sampleCount      uint64
-	sampleDuration   uint64
+	handler        string
+	width, height  uint32
+	matrix         [9]int32
+	codecs         []string
+	mediaTimescale uint32
+	sampleCount    uint64
+	sampleDuration uint64
 }
 
 func readMovie(moov []byte) (Info, error) {

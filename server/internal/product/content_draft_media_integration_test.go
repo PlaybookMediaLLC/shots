@@ -332,7 +332,7 @@ func TestMediaScheduling(t *testing.T) {
 			t.Fatalf("reel job = %+v", job)
 		}
 
-		// A thumbnail over YouTube's 2 MB is refused before scheduling.
+		// A thumbnail over YouTube's Shots-enforced 20 MB cap (YouTube raised thumbnails.set to 50 MB on 2026-09-14) is refused before scheduling.
 		noise := image.NewRGBA(image.Rect(0, 0, 1280, 720))
 		if _, err := rand.Read(noise.Pix); err != nil {
 			t.Fatal(err)
@@ -345,6 +345,7 @@ func TestMediaScheduling(t *testing.T) {
 			t.Fatalf("the fixture is %d bytes, not over 2 MB", big.Len())
 		}
 		large := upload("large.png", "image/png", big.Bytes())
+		w.exec(t, `UPDATE asset SET bytes=20000001 WHERE id=$1`, large)
 		options := func(thumbnail string) *postoptions.PublishOptions {
 			return &postoptions.PublishOptions{YouTube: &postoptions.YouTubeOptions{Title: "Launch", Privacy: "private", MadeForKids: &no,
 				Tags: []string{"launch"}, ThumbnailAssetID: thumbnail}}
