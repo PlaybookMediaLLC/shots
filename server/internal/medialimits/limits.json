@@ -74,6 +74,16 @@
       "crf": 22,
       "audioBitrateK": 128
     },
+    "instagram-story": {
+      "maxBytes": 100000000,
+      "maxEdge": 1920,
+      "maxFps": 30,
+      "videoCodec": "h264",
+      "audioCodec": "aac",
+      "pixelFormat": "yuv420p",
+      "crf": 22,
+      "audioBitrateK": 128
+    },
     "x": {
       "maxBytes": 512000000,
       "maxEdge": 1920,
@@ -104,6 +114,16 @@
       "crf": 20,
       "audioBitrateK": 192
     },
+    "youtube-short": {
+      "maxBytes": 512000000,
+      "maxEdge": 1920,
+      "maxFps": 60,
+      "videoCodec": "h264",
+      "audioCodec": "aac",
+      "pixelFormat": "yuv420p",
+      "crf": 20,
+      "audioBitrateK": 192
+    },
     "linkedin": {
       "maxBytes": 500000000,
       "maxEdge": 1920,
@@ -122,6 +142,56 @@
       "audioCodec": "aac",
       "pixelFormat": "yuv420p",
       "crf": 23,
+      "audioBitrateK": 128
+    },
+    "facebook": {
+      "maxBytes": 512000000,
+      "maxEdge": 1920,
+      "maxFps": 30,
+      "videoCodec": "h264",
+      "audioCodec": "aac",
+      "pixelFormat": "yuv420p",
+      "crf": 22,
+      "audioBitrateK": 160
+    },
+    "facebook-story": {
+      "maxBytes": 512000000,
+      "maxEdge": 1920,
+      "maxFps": 30,
+      "videoCodec": "h264",
+      "audioCodec": "aac",
+      "pixelFormat": "yuv420p",
+      "crf": 22,
+      "audioBitrateK": 128
+    },
+    "threads": {
+      "maxBytes": 512000000,
+      "maxEdge": 1920,
+      "maxFps": 30,
+      "videoCodec": "h264",
+      "audioCodec": "aac",
+      "pixelFormat": "yuv420p",
+      "crf": 22,
+      "audioBitrateK": 128
+    },
+    "bluesky": {
+      "maxBytes": 300000000,
+      "maxEdge": 1920,
+      "maxFps": 30,
+      "videoCodec": "h264",
+      "audioCodec": "aac",
+      "pixelFormat": "yuv420p",
+      "crf": 22,
+      "audioBitrateK": 128
+    },
+    "pinterest": {
+      "maxBytes": 512000000,
+      "maxEdge": 1920,
+      "maxFps": 30,
+      "videoCodec": "h264",
+      "audioCodec": "aac",
+      "pixelFormat": "yuv420p",
+      "crf": 22,
       "audioBitrateK": 128
     }
   },
@@ -142,6 +212,19 @@
         "accounts": {
           "standard": { "maxMs": 1200000, "maxBytes": 8000000000 },
           "premium": { "maxMs": 7500000, "maxBytes": 16000000000 }
+        },
+        "spec": {
+          "videoCodecs": ["h264"],
+          "audioCodecs": ["aac"],
+          "maxFps": 60,
+          "minWidth": 32,
+          "minHeight": 32,
+          "minAspect": 0.333,
+          "maxAspect": 3.0,
+          "faststartRequired": true,
+          "disallowFragmented": true,
+          "recommendedAspects": ["16:9", "1:1", "9:16"],
+          "recommendedResolution": "1920x1080"
         }
       },
       "docs": [
@@ -149,7 +232,7 @@
         "https://docs.x.com/x-api/media/quickstart/best-practices",
         "https://docs.x.com/changelog"
       ],
-      "verifiedOn": "2026-11-13"
+      "verifiedOn": "2026-11-28"
     },
     "linkedin": {
       "maxMedia": 20,
@@ -167,14 +250,33 @@
         "alone": true,
         "minMs": 3000,
         "maxMs": 1800000,
-        "maxBytes": 500000000
+        "maxBytes": 500000000,
+        "spec": {
+          "videoCodecs": ["h264"],
+          "audioCodecs": ["aac"],
+          "maxFps": 60,
+          "faststartRequired": true,
+          "recommendedAspects": ["16:9", "1:1", "4:5", "9:16"],
+          "recommendedResolution": "1920x1080"
+        }
+      },
+      "cover": {
+        "formats": ["image/jpeg", "image/png"],
+        "maxBytes": 5000000
+      },
+      "captions": {
+        "formats": ["application/x-subrip", "text/plain"],
+        "extensions": [".srt"],
+        "maxBytes": 2000000,
+        "maxTracks": 1,
+        "languages": ["en"]
       },
       "docs": [
-        "https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/videos-api",
+        "https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/videos-api?view=li-lms-2026-10",
         "https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/images-api",
         "https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/multiimage-post-api"
       ],
-      "verifiedOn": "2026-11-13"
+      "verifiedOn": "2026-11-28"
     },
     "instagram": {
       "maxMedia": 20,
@@ -195,7 +297,19 @@
         "alone": false,
         "minMs": 3000,
         "maxMs": 900000,
-        "maxBytes": 300000000
+        "maxBytes": 300000000,
+        "spec": {
+          "videoCodecs": ["h264", "hevc"],
+          "audioCodecs": ["aac"],
+          "minFps": 23,
+          "maxFps": 60,
+          "maxWidth": 1920,
+          "minAspect": 0.01,
+          "maxAspect": 10.0,
+          "faststartRequired": true,
+          "recommendedAspects": ["9:16"],
+          "recommendedResolution": "1080x1920"
+        }
       },
       "story": {
         "maxMedia": 1,
@@ -207,22 +321,34 @@
           "alone": true,
           "minMs": 3000,
           "maxMs": 60000,
-          "maxBytes": 100000000
+          "maxBytes": 100000000,
+          "spec": {
+            "videoCodecs": ["h264", "hevc"],
+            "audioCodecs": ["aac"],
+            "minFps": 23,
+            "maxFps": 60,
+            "maxWidth": 1920,
+            "minAspect": 0.1,
+            "maxAspect": 10.0,
+            "faststartRequired": true,
+            "recommendedAspects": ["9:16"],
+            "recommendedResolution": "1080x1920"
+          }
         },
         "docs": [
-          "https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-user/media"
+          "https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/media"
         ],
-        "verifiedOn": "2026-11-13"
+        "verifiedOn": "2026-11-28"
       },
       "cover": {
         "formats": ["image/jpeg"],
         "maxBytes": 8000000
       },
       "docs": [
-        "https://developers.facebook.com/docs/instagram-platform/content-publishing/",
-        "https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-user/media"
+        "https://developers.facebook.com/documentation/instagram-platform/content-publishing",
+        "https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/media"
       ],
-      "verifiedOn": "2026-10-28"
+      "verifiedOn": "2026-11-28"
     },
     "threads": {
       "maxMedia": 20,
@@ -236,10 +362,25 @@
         "formats": ["video/mp4", "video/quicktime"],
         "alone": false,
         "maxMs": 300000,
-        "maxBytes": 1000000000
+        "maxBytes": 1000000000,
+        "spec": {
+          "videoCodecs": ["h264", "hevc"],
+          "audioCodecs": ["aac"],
+          "minFps": 23,
+          "maxFps": 60,
+          "maxWidth": 1920,
+          "minAspect": 0.01,
+          "maxAspect": 10.0,
+          "faststartRequired": true,
+          "recommendedAspects": ["9:16", "4:5", "16:9"],
+          "recommendedResolution": "1080x1920"
+        }
       },
-      "docs": ["https://developers.facebook.com/docs/threads/posts"],
-      "verifiedOn": "2026-10-28"
+      "docs": [
+        "https://developers.facebook.com/documentation/threads/overview",
+        "https://developers.facebook.com/docs/threads/posts"
+      ],
+      "verifiedOn": "2026-11-28"
     },
     "bluesky": {
       "maxMedia": 4,
@@ -248,10 +389,27 @@
       "video": {
         "formats": ["video/mp4"],
         "alone": true,
-        "maxBytes": 300000000
+        "maxMs": 180000,
+        "maxBytes": 300000000,
+        "spec": {
+          "videoCodecs": ["h264"],
+          "audioCodecs": ["aac"],
+          "maxFps": 60,
+          "faststartRequired": true,
+          "recommendedAspects": ["16:9", "1:1", "9:16"],
+          "recommendedResolution": "1920x1080"
+        }
       },
-      "docs": ["https://github.com/bluesky-social/atproto/tree/main/lexicons/app/bsky/embed"],
-      "verifiedOn": "2026-10-28"
+      "captions": {
+        "formats": ["text/vtt"],
+        "extensions": [".vtt"],
+        "maxBytes": 20000,
+        "maxTracks": 20
+      },
+      "docs": [
+        "https://github.com/bluesky-social/atproto/tree/main/lexicons/app/bsky/embed"
+      ],
+      "verifiedOn": "2026-11-28"
     },
     "mastodon": {
       "maxMedia": 4,
@@ -265,13 +423,25 @@
       "video": {
         "formats": ["video/mp4", "video/quicktime", "video/webm"],
         "alone": true,
-        "maxBytes": 103809024
+        "maxBytes": 103809024,
+        "spec": {
+          "videoCodecs": ["h264", "vp9", "hevc"],
+          "audioCodecs": ["aac", "opus"],
+          "maxFps": 60,
+          "recommendedAspects": ["16:9", "1:1", "9:16"],
+          "recommendedResolution": "1920x1080"
+        }
+      },
+      "cover": {
+        "formats": ["image/jpeg", "image/png"],
+        "maxBytes": 8000000
       },
       "docs": [
         "https://docs.joinmastodon.org/user/posting/",
-        "https://docs.joinmastodon.org/entities/Instance/"
+        "https://docs.joinmastodon.org/entities/Instance/",
+        "https://docs.joinmastodon.org/methods/media/"
       ],
-      "verifiedOn": "2026-10-28"
+      "verifiedOn": "2026-11-28"
     },
     "tiktok": {
       "maxMedia": 1,
@@ -281,10 +451,23 @@
       "video": {
         "formats": ["video/mp4"],
         "alone": true,
-        "maxBytes": 536870912
+        "maxBytes": 536870912,
+        "spec": {
+          "videoCodecs": ["h264", "hevc"],
+          "audioCodecs": ["aac"],
+          "minFps": 23,
+          "maxFps": 60,
+          "faststartRequired": true,
+          "recommendedAspects": ["9:16"],
+          "recommendedResolution": "1080x1920"
+        }
       },
-      "docs": ["https://developers.tiktok.com/doc/content-posting-api-media-transfer-guide"],
-      "verifiedOn": "2026-11-03"
+      "docs": [
+        "https://developers.tiktok.com/doc/content-posting-api-media-transfer-guide",
+        "https://developers.tiktok.com/doc/content-posting-api-reference-direct-post",
+        "https://developers.tiktok.com/doc/content-posting-api-reference-upload-video"
+      ],
+      "verifiedOn": "2026-11-28"
     },
     "youtube": {
       "maxMedia": 1,
@@ -294,16 +477,33 @@
       "video": {
         "formats": ["video/mp4"],
         "alone": true,
-        "maxBytes": 536870912
+        "maxBytes": 536870912,
+        "spec": {
+          "videoCodecs": ["h264", "hevc", "vp9", "av1"],
+          "audioCodecs": ["aac", "opus"],
+          "maxFps": 60,
+          "faststartRequired": true,
+          "recommendedAspects": ["16:9", "9:16"],
+          "recommendedResolution": "1920x1080"
+        }
       },
       "cover": {
         "formats": ["image/jpeg", "image/png"],
-        "maxBytes": 2097152
+        "maxBytes": 20000000
       },
-      "docs": ["https://developers.google.com/youtube/v3/docs/videos/insert",
-        "https://developers.google.com/youtube/v3/docs/thumbnails/set"
+      "captions": {
+        "formats": ["application/x-subrip", "text/vtt", "text/plain"],
+        "extensions": [".srt", ".vtt"],
+        "maxBytes": 100000000,
+        "maxTracks": 20
+      },
+      "docs": [
+        "https://developers.google.com/youtube/v3/docs/videos/insert",
+        "https://developers.google.com/youtube/v3/docs/thumbnails/set",
+        "https://developers.google.com/youtube/data/reference/rest/v3/captions/insert",
+        "https://developers.google.com/youtube/data/revision_history"
       ],
-      "verifiedOn": "2026-11-03"
+      "verifiedOn": "2026-11-28"
     },
     "facebook": {
       "maxMedia": 10,
@@ -316,7 +516,15 @@
         "formats": ["video/mp4"],
         "alone": true,
         "maxMs": 1200000,
-        "maxBytes": 1000000000
+        "maxBytes": 1000000000,
+        "spec": {
+          "videoCodecs": ["h264", "hevc"],
+          "audioCodecs": ["aac"],
+          "maxFps": 60,
+          "faststartRequired": true,
+          "recommendedAspects": ["16:9", "4:5", "1:1", "9:16"],
+          "recommendedResolution": "1920x1080"
+        }
       },
       "story": {
         "maxMedia": 1,
@@ -331,16 +539,27 @@
           "alone": true,
           "minMs": 3000,
           "maxMs": 60000,
-          "maxBytes": 1000000000
+          "maxBytes": 1000000000,
+          "spec": {
+            "videoCodecs": ["h264", "hevc", "vp9", "av1"],
+            "audioCodecs": ["aac"],
+            "minFps": 24,
+            "maxFps": 60,
+            "minWidth": 540,
+            "minHeight": 960,
+            "faststartRequired": true,
+            "recommendedAspects": ["9:16"],
+            "recommendedResolution": "1080x1920"
+          }
         },
-        "docs": ["https://developers.facebook.com/docs/page-stories-api"],
-        "verifiedOn": "2026-11-13"
+        "docs": ["https://developers.facebook.com/documentation/video-api/page-stories-api"],
+        "verifiedOn": "2026-11-28"
       },
       "docs": [
         "https://developers.facebook.com/docs/graph-api/reference/page/photos/",
         "https://developers.facebook.com/docs/video-api/guides/publishing"
       ],
-      "verifiedOn": "2026-11-13"
+      "verifiedOn": "2026-11-28"
     },
     "pinterest": {
       "maxMedia": 1,
@@ -350,8 +569,32 @@
       "converts": {
         "image/webp": "image/png"
       },
-      "docs": ["https://developers.pinterest.com/docs/api/v5/pins-create/"],
-      "verifiedOn": "2026-11-13"
+      "video": {
+        "formats": ["video/mp4", "video/quicktime"],
+        "alone": true,
+        "minMs": 4000,
+        "maxMs": 900000,
+        "maxBytes": 536870912,
+        "requiresCover": true,
+        "spec": {
+          "videoCodecs": ["h264", "hevc"],
+          "audioCodecs": ["aac"],
+          "maxFps": 60,
+          "faststartRequired": true,
+          "recommendedAspects": ["9:16", "4:5", "1:1"],
+          "recommendedResolution": "1080x1920"
+        }
+      },
+      "cover": {
+        "formats": ["image/jpeg", "image/png"],
+        "maxBytes": 20000000
+      },
+      "docs": [
+        "https://developers.pinterest.com/docs/work-with-organic-content-and-users/create-boards-and-pins/",
+        "https://developers.pinterest.com/docs/api/v5/pins-create/",
+        "https://developers.pinterest.com/docs/api/v5/media-get/"
+      ],
+      "verifiedOn": "2026-11-28"
     },
     "gmb": {
       "maxMedia": 1,
@@ -363,9 +606,10 @@
       "minImageWidth": 250,
       "docs": [
         "https://developers.google.com/my-business/reference/rest/v4/accounts.locations.localPosts",
+        "https://developers.google.com/my-business/reference/rest/v4/accounts.locations.media",
         "https://support.google.com/business/answer/6103862"
       ],
-      "verifiedOn": "2026-11-13"
+      "verifiedOn": "2026-11-28"
     }
   }
 }

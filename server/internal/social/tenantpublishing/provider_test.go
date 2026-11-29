@@ -73,6 +73,8 @@ type fakePoster struct {
 	message               string
 	path                  string
 	thumbnail             string
+	thumbnailTimestamp    *int64
+	captions              []integrations.CaptionTrack
 	err                   error
 	status                string
 	expectedNativeID      string
@@ -92,7 +94,10 @@ func (f *fakePoster) Post(_ context.Context, id, token string, posts []integrati
 	}
 	f.message, f.media, f.poll = posts[0].Message, len(posts[0].Media), posts[0].Poll
 	if len(posts[0].Media) > 0 {
-		f.path, f.thumbnail = posts[0].Media[0].Path, posts[0].Media[0].Thumbnail
+		f.path = posts[0].Media[0].Path
+		f.thumbnail = posts[0].Media[0].Thumbnail
+		f.thumbnailTimestamp = posts[0].Media[0].ThumbnailTimestamp
+		f.captions = posts[0].Media[0].Captions
 	}
 	if f.err != nil {
 		return nil, f.err
@@ -664,5 +669,157 @@ func TestInstagramReelCarriesItsSignedCover(t *testing.T) {
 	}
 	if signer.calls != 2 || poster.thumbnail != "https://r2.example/private/image.png?fresh-signature" {
 		t.Fatalf("signed=%d cover=%q", signer.calls, poster.thumbnail)
+	}
+}
+
+func TestVideoCoversCaptionsAndTikTokCoverTimestamp(t *testing.T) {
+	t.Run("LinkedIn signs cover and SRT caption track", func(t *testing.T) {
+		p, signer, poster, input := directFixture()
+		p.integrations = fakeIntegrations{&socialent.Integration{ID: "destination", OrganizationID: "social-org", ProviderIdentifier: "linkedin", InternalID: "remote-user", Token: "private-token"}}
+		input.Platform = "linkedin"
+		input.AssetObjectKey, input.AssetMediaType = "org/product-org/demo.mp4", "video/mp4"
+		input.Cover = &publishing.MediaAsset{AssetID: "thumb-1", MediaType: "image/jpeg", ObjectKey: "org/product-org/thumb.jpg"}
+		input.Captions = []publishing.CaptionAsset{{MediaAsset: publishing.MediaAsset{AssetID: "cap-1", MediaType: "application/x-subrip", ObjectKey: "org/product-org/en.srt"}, Language: "en"}}
+		if _, err := p.Publish(context.Background(), input); err != nil {
+			t.Fatal(err)
+		}
+		if signer.calls != 3 || poster.thumbnail == "" || len(poster.captions) != 1 || poster.captions[0].Format != "srt" || poster.captions[0].Language != "en" {
+			t.Fatalf("signed=%d thumb=%q captions=%+v", signer.calls, poster.thumbnail, poster.captions)
+		}
+	})
+
+	t.Run("Bluesky signs WebVTT caption tracks", func(t *testing.T) {
+		p, signer, poster, input := directFixture()
+		account := p.integrations.(fakeIntegrations).item
+		verifiedDirectAccount(t, account, "bluesky")
+		poster.expectedNativeID = account.InternalID
+		input.Platform = "bluesky"
+		input.AssetObjectKey, input.AssetMediaType = "org/product-org/demo.mp4", "video/mp4"
+		input.Captions = []publishing.CaptionAsset{{MediaAsset: publishing.MediaAsset{AssetID: "cap-vtt", MediaType: "text/vtt", ObjectKey: "org/product-org/en.vtt"}, Language: "en"}}
+		if _, err := p.Publish(context.Background(), input); err != nil {
+			t.Fatal(err)
+		}
+		if signer.calls != 2 || len(poster.captions) != 1 || poster.captions[0].Format != "vtt" {
+			t.Fatalf("signed=%d captions=%+v", signer.calls, poster.captions)
+		}
+	})
+
+	t.Run("Pinterest and Mastodon sign video cover images", func(t *testing.T) {
+		for _, platform := range []string{"pinterest", "mastodon-custom"} {
+			p, signer, poster, input := directFixture()
+			if platform == "mastodon-custom" {
+				account := p.integrations.(fakeIntegrations).item
+				verifiedDirectAccount(t, account, "mastodon-custom")
+				poster.expectedNativeID = account.InternalID
+			} else {
+				p.integrations = fakeIntegrations{&socialent.Integration{ID: "destination", OrganizationID: "social-org", ProviderIdentifier: platform, InternalID: "remote-user", Token: "private-token"}}
+			}
+			input.Platform = platform
+			input.AssetObjectKey, input.AssetMediaType = "org/product-org/demo.mp4", "video/mp4"
+			input.Cover = &publishing.MediaAsset{AssetID: "cover-1", MediaType: "image/jpeg", ObjectKey: "org/product-org/cover.jpg"}
+			if platform == "pinterest" {
+				input.Options = &postoptions.PublishOptions{Pinterest: &postoptions.PinterestOptions{BoardID: "123456", CoverAssetID: "cover-1"}}
+			}
+			if _, err := p.Publish(context.Background(), input); err != nil {
+				t.Fatalf("%s: %v", platform, err)
+			}
+			if signer.calls != 2 || poster.thumbnail == "" {
+				t.Fatalf("%s: signed=%d thumb=%q", platform, signer.calls, poster.thumbnail)
+			}
+		}
+	})
+
+	t.Run("TikTok forwards CoverTimestampMs only for Direct Post", func(t *testing.T) {
+		p, _, base, input := directFixture()
+		base.status = "completed"
+		tt := &fakeTikTokPoster{fakePoster: base}
+		p.resolve = func(string) poster { return tt }
+		p.integrations = fakeIntegrations{&socialent.Integration{ID: "destination", OrganizationID: "social-org", ProviderIdentifier: "tiktok", InternalID: "remote-user", Token: "private-token"}}
+		input.Platform = "tiktok"
+		input.Assets = []publishing.MediaAsset{{AssetID: "vid-1", MediaType: "video/mp4", ObjectKey: "org/product-org/demo.mp4", DurationMs: new(15_000)}}
+		input.Options = &postoptions.PublishOptions{
+			TikTok: &postoptions.TikTokOptions{Privacy: "SELF_ONLY", Consent: true, CoverTimestampMs: new(3500)},
+		}
+		if _, err := p.Publish(context.Background(), input); err != nil {
+			t.Fatal(err)
+		}
+		if base.thumbnailTimestamp == nil || *base.thumbnailTimestamp != 3500 {
+			t.Fatalf("expected ThumbnailTimestamp=3500, got %v", base.thumbnailTimestamp)
+		}
+	})
+}
+
+type fakeTikTokPoster struct {
+	*fakePoster
+}
+
+func (f *fakeTikTokPoster) Post(ctx context.Context, id, token string, posts []integrations.PostDetails, acct *socialent.Integration) ([]integrations.PostResponse, error) {
+	if _, err := f.fakePoster.Post(ctx, id, token, posts, acct); err != nil {
+		return nil, err
+	}
+	return []integrations.PostResponse{{
+		PostID:     "7391234567890",
+		ReleaseURL: "https://www.tiktok.com/@creator/video/7391234567890",
+		Status:     "completed",
+	}}, nil
+}
+
+func (f *fakeTikTokPoster) CreatorInfo(context.Context, string) (*postoptions.TikTokCreator, error) {
+	return &postoptions.TikTokCreator{
+		Nickname:           "ShotsCreator",
+		PrivacyLevels:      []string{"SELF_ONLY"},
+		MaxDurationSeconds: 60,
+	}, nil
+}
+
+type fakeYouTubePoster struct {
+	*fakePoster
+	confirmErr error
+	captionErr error
+	inserted   []string
+}
+
+func (y *fakeYouTubePoster) ConfirmVideo(context.Context, string, string, string) (string, error) {
+	if y.confirmErr != nil {
+		return "", y.confirmErr
+	}
+	return "public", nil
+}
+
+func (y *fakeYouTubePoster) InsertCaption(_ context.Context, _, videoID, _, language, _ string) (string, error) {
+	y.inserted = append(y.inserted, videoID+":"+language)
+	if y.captionErr != nil {
+		return "", y.captionErr
+	}
+	return "cap-id-1", nil
+}
+
+func TestYouTubePostConfirmCaptionUploadIsNonFatal(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		captionErr error
+	}{
+		{"happy path", nil},
+		{"caption upload fails but video stays published", errors.New("quota exceeded")},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p, _, base, input := directFixture()
+			yt := &fakeYouTubePoster{fakePoster: base, captionErr: tc.captionErr}
+			p.resolve = func(string) poster { return yt }
+			p.integrations = fakeIntegrations{&socialent.Integration{ID: "destination", OrganizationID: "social-org", ProviderIdentifier: "youtube", InternalID: "remote-user", Token: "private-token"}}
+			input.Platform = "youtube"
+			input.AssetObjectKey, input.AssetMediaType = "org/product-org/demo.mp4", "video/mp4"
+			no := false
+			input.Options = &postoptions.PublishOptions{YouTube: &postoptions.YouTubeOptions{Title: "Demo", Privacy: "public", MadeForKids: &no}}
+			input.Captions = []publishing.CaptionAsset{{MediaAsset: publishing.MediaAsset{AssetID: "cap-1", MediaType: "application/x-subrip", ObjectKey: "org/product-org/en.srt"}, Language: "en", Name: "English"}}
+
+			postID, err := p.Publish(context.Background(), input)
+			if err != nil {
+				t.Fatalf("expected published postID even on caption error, got %v", err)
+			}
+			if postID != "remote-post-1" || len(yt.inserted) != 1 || yt.inserted[0] != "remote-post-1:en" {
+				t.Fatalf("unexpected postID=%q inserted=%v", postID, yt.inserted)
+			}
+		})
 	}
 }

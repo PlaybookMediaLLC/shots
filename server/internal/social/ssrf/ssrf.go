@@ -92,10 +92,21 @@ var publicOnly = &http.Client{
 	},
 }
 
+var publicStreaming = &http.Client{
+	Transport: guardedTransport,
+	CheckRedirect: func(*http.Request, []*http.Request) error {
+		return errors.New("instance redirects are not allowed")
+	},
+}
+
 // PublicClient keeps public instance discovery and credentials off private
 // networks even when a self-hosted deployment disables the general guard.
 // Redirects are refused so credentials cannot leave the chosen instance.
 func PublicClient() *http.Client { return publicOnly }
+
+// PublicStreamingClient enforces the same public-network and no-redirect policy
+// as PublicClient without a 10s overall deadline so large media streams are bounded by ctx.
+func PublicStreamingClient() *http.Client { return publicStreaming }
 
 func newGuardedTransport() *http.Transport {
 	dialer := &net.Dialer{

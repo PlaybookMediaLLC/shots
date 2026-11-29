@@ -5,6 +5,7 @@ import {
   facebookOptionsSchema,
   instagramOptionsSchema,
   pinterestOptionsSchema,
+  videoCaptionTrackSchema,
   youtubeOptionsSchema,
   tiktokOptionsSchema,
 } from 'screenshot-studio-backend-sdk'
@@ -71,6 +72,11 @@ export const publishOptionsSchema = z.object({
   communityId: z.string().optional(),
   documentAssetId: z.string().optional(),
   documentTitle: z.string().optional(),
+  videoThumbnailAssetId: z.string().min(1).max(64).optional(),
+  videoCaptionAssetId: z.string().min(1).max(64).optional(),
+  videoCaptionLanguage: z.string().max(16).optional(),
+  mastodonThumbnailAssetId: z.string().min(1).max(64).optional(),
+  blueskyCaptions: z.array(videoCaptionTrackSchema).max(20).optional(),
   firstComment: z.string().optional(),
   madeWithAi: z.boolean().optional(),
   paidPartnership: z.boolean().optional(),
@@ -170,6 +176,7 @@ function pinChoices(options: PinterestOptions | undefined): PinterestOptions {
     ...(options?.boardId ? { boardId: options.boardId } : {}),
     ...(title ? { title } : {}),
     ...(link ? { link } : {}),
+    ...(options?.coverAssetId ? { coverAssetId: options.coverAssetId } : {}),
   }
 }
 
@@ -197,9 +204,7 @@ export function isStory(channel: DraftChannel, options: VersionOptions | undefin
 }
 
 /** Instagram's settings that do something, or undefined when none is on. */
-function instagramChoices(
-  options: InstagramOptions | undefined
-): InstagramOptions | undefined {
+function instagramChoices(options: InstagramOptions | undefined): InstagramOptions | undefined {
   if (!options) return undefined
   // A story takes none of the feed's settings (Go: InstagramOptions.Validate).
   if (options.placement === 'story') return { placement: 'story' }
@@ -325,6 +330,13 @@ export function buildPublication(
   const pinterest = channel === 'pinterest' ? pinChoices(options.pinterest) : undefined
   if (channel === 'pinterest' && !pinterest?.boardId)
     optionProblems.push('Choose the Pinterest board to save the pin to.')
+  if (
+    channel === 'pinterest' &&
+    first?.media.length === 1 &&
+    first.media[0]?.kind === 'video' &&
+    !pinterest?.coverAssetId
+  )
+    optionProblems.push('Add a JPEG or PNG cover image before scheduling a Pinterest video pin.')
   if (pinterest?.link && !webAddress(pinterest.link))
     optionProblems.push("A pin's link is a web address starting with https:// or http://.")
   if (channel === 'tiktok') {
@@ -332,6 +344,8 @@ export function buildPublication(
     // An app draft is finished in TikTok: its privacy, interactions, disclosures
     // and consent are chosen there (postoptions.ValidateVideoOptions).
     const direct = !options.tiktok?.sendToApp
+    if (!direct && options.tiktok?.coverTimestampMs !== undefined)
+      optionProblems.push('Cover frame selection is only available for TikTok Direct Post.')
     if (!creator)
       accountProblems.push(
         'TikTok account permissions are unavailable. Refresh the account before scheduling.'
@@ -371,6 +385,13 @@ export function buildPublication(
     if (direct && options.tiktok?.brandedContent && options.tiktok.privacy === 'SELF_ONLY')
       optionProblems.push('Branded TikTok content cannot be private.')
   }
+  if (
+    channel === 'linkedin' &&
+    options.videoCaptionAssetId &&
+    options.videoCaptionLanguage &&
+    !options.videoCaptionLanguage.toLowerCase().startsWith('en')
+  )
+    optionProblems.push('LinkedIn native video captions currently support English SRT files only.')
   // Go refuses X video until the account's video length is verified (socialidentity.CheckXMedia).
   // Only a standing that was read (it has a caption limit) and reports no length says so; an
   // unread standing, or an API without the field, is unknown and left to Go, like the caption limit.
@@ -384,6 +405,14 @@ export function buildPublication(
     serialized.posts.some((post) => post.videos > 0)
   )
     accountProblems.push("Reconnect X to verify this account's video limits.")
+  if (
+    channel === 'bluesky' &&
+    standing?.blueskyVideoCanUpload === false &&
+    serialized.posts.some((post) => post.videos > 0)
+  )
+    accountProblems.push(
+      'Bluesky does not currently allow video uploads on this account. Check email verification and daily quota.'
+    )
   problems.push(...accountProblems, ...optionProblems)
   if (channel === 'x')
     settings.forEach((setting, index) => {
@@ -473,7 +502,17 @@ export function buildPublication(
       firstOptions.documentAssetId = options.document.assetId
       firstOptions.documentTitle = options.document.title
     }
+    if (options.videoThumbnailAssetId)
+      firstOptions.videoThumbnailAssetId = options.videoThumbnailAssetId
+    if (options.videoCaptionAssetId) {
+      firstOptions.videoCaptionAssetId = options.videoCaptionAssetId
+      firstOptions.videoCaptionLanguage = options.videoCaptionLanguage ?? 'en'
+    }
   }
+  if (channel === 'mastodon' && options.mastodonThumbnailAssetId)
+    firstOptions.mastodonThumbnailAssetId = options.mastodonThumbnailAssetId
+  if (channel === 'bluesky' && options.blueskyCaptions?.length)
+    firstOptions.blueskyCaptions = options.blueskyCaptions
   if (poll.question) firstOptions.pollQuestion = poll.question
   const automation =
     channel === 'x'

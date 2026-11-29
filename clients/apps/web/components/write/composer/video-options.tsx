@@ -225,13 +225,124 @@ function YouTubeExtras({
           assetId={value.thumbnailAssetId}
           channel="youtube"
           disabled={disabled}
-          hint="JPEG or PNG up to 2 MB; 1280×720 works best. Needs a verified channel, and Shorts ignore it. If YouTube refuses it, the video still goes out."
+          hint="JPEG or PNG up to 20 MB; 1280×720 works best. Needs a verified channel. If YouTube refuses it, the video still goes out."
           label="Custom thumbnail"
           onChange={(thumbnailAssetId) => onChange({ thumbnailAssetId })}
           uploadFile={uploadFile}
         />
       ) : null}
+      {uploadFile ? (
+        <CaptionTrackUpload
+          channel="youtube"
+          disabled={disabled}
+          hint="Native SRT or WebVTT (.vtt) subtitle track uploaded via YouTube captions.insert after publish."
+          label="Native subtitle track"
+          onChange={(track) => onChange({ captions: track ? [track] : undefined })}
+          uploadFile={uploadFile}
+          value={value.captions?.[0]}
+        />
+      ) : null}
+      <p>
+        Vertical or square videos up to 3 minutes are eligible for YouTube Shorts; YouTube decides
+        Shorts classification automatically after upload.
+      </p>
     </>
+  )
+}
+
+/** Upload one native subtitle file (.vtt or .srt) with a BCP-47 language tag. */
+export function CaptionTrackUpload({
+  channel,
+  disabled,
+  hint,
+  label,
+  lockedLanguage,
+  onChange,
+  uploadFile,
+  value,
+}: {
+  channel: DraftChannel
+  disabled: boolean
+  hint: string
+  label: string
+  lockedLanguage?: string
+  onChange: (track: { assetId: string; language: string; name?: string } | undefined) => void
+  uploadFile: UploadFile
+  value?: { assetId: string; language: string; name?: string }
+}) {
+  const [busy, setBusy] = React.useState(false)
+  const [lang, setLang] = React.useState(lockedLanguage ?? value?.language ?? 'en')
+  const latest = React.useRef(onChange)
+  React.useEffect(() => {
+    latest.current = onChange
+  })
+  const rules = DESTINATION_MEDIA[channel].captions
+  if (!rules) return null
+  const accept: Record<string, string[]> = {}
+  if (rules.formats.includes('text/vtt')) accept['text/vtt'] = ['.vtt']
+  if (rules.formats.includes('application/x-subrip')) accept['application/x-subrip'] = ['.srt']
+
+  return (
+    <div className="grid gap-1.5">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-ui-lg font-medium text-foreground">{label}</span>
+        {lockedLanguage ? (
+          <span className="text-xs text-muted-foreground">Language: {lockedLanguage}</span>
+        ) : (
+          <Input
+            aria-label={`${label} language code`}
+            className="h-7 w-20 text-xs"
+            disabled={disabled}
+            maxLength={12}
+            onChange={(event) => {
+              const nextLang = event.target.value.trim() || 'en'
+              setLang(nextLang)
+              if (value?.assetId) onChange({ ...value, language: nextLang })
+            }}
+            placeholder="en"
+            value={lang}
+          />
+        )}
+      </div>
+      <FileDropZone
+        accept={accept}
+        busy={busy}
+        disabled={disabled}
+        hint={hint}
+        label={label}
+        maxSize={rules.maxBytes ?? 2_000_000}
+        onFiles={async ([file]) => {
+          if (!file) return
+          setBusy(true)
+          try {
+            const lower = file.name.toLowerCase()
+            const mime = lower.endsWith('.vtt')
+              ? 'text/vtt'
+              : lower.endsWith('.srt')
+                ? 'application/x-subrip'
+                : file.type
+            const typedFile =
+              mime && mime !== file.type ? new File([file], file.name, { type: mime }) : file
+            const uploaded = await uploadFile(typedFile)
+            if (uploaded.assetId) {
+              latest.current({
+                assetId: uploaded.assetId,
+                language: lockedLanguage ?? (lang.trim() || 'en'),
+                name: file.name.slice(0, 120),
+              })
+            }
+          } catch {
+            toast.error(`The ${label.toLowerCase()} could not be uploaded.`)
+          } finally {
+            setBusy(false)
+          }
+        }}
+        onRemove={() => onChange(undefined)}
+        preview={
+          value?.assetId ? <span>{value.name || `${label} (${value.language})`}</span> : null
+        }
+      />
+    </div>
   )
 }
 
@@ -288,7 +399,10 @@ export function VideoOptions({
               change({ privacy: youtubeOptionsSchema.shape.privacy.parse(privacy) })
             }
           >
-            <SelectTrigger aria-label="YouTube privacy" data-option-missing={missing === 'privacy' || undefined}>
+            <SelectTrigger
+              aria-label="YouTube privacy"
+              data-option-missing={missing === 'privacy' || undefined}
+            >
               <SelectValue placeholder="Choose privacy" />
             </SelectTrigger>
             <SelectContent>
@@ -306,7 +420,10 @@ export function VideoOptions({
             disabled={disabled}
             onValueChange={(audience) => change({ madeForKids: audience === 'true' })}
           >
-            <SelectTrigger aria-label="YouTube audience" data-option-missing={missing === 'audience' || undefined}>
+            <SelectTrigger
+              aria-label="YouTube audience"
+              data-option-missing={missing === 'audience' || undefined}
+            >
               <SelectValue placeholder="Choose audience" />
             </SelectTrigger>
             <SelectContent>
@@ -511,6 +628,34 @@ function TikTokDirectPost({
       {value.commercialContent && !value.brandOrganic && !value.brandedContent && (
         <p>Indicate whether your content promotes yourself, a third party, or both.</p>
       )}
+      <div className="grid gap-1.5">
+        <Label htmlFor="tiktok-cover-time">Cover frame time (seconds)</Label>
+        <Input
+          disabled={disabled || !creator}
+          id="tiktok-cover-time"
+          min={0}
+          onChange={(event) => {
+            const raw = event.target.value.trim()
+            if (!raw) {
+              change({ coverTimestampMs: undefined })
+              return
+            }
+            const seconds = Number(raw)
+            if (Number.isFinite(seconds) && seconds >= 0) {
+              change({ coverTimestampMs: Math.min(3_600_000, Math.round(seconds * 1000)) })
+            }
+          }}
+          placeholder="0.0 (first frame)"
+          step="0.5"
+          type="number"
+          value={
+            value.coverTimestampMs !== undefined
+              ? String(Math.round((value.coverTimestampMs / 1000) * 10) / 10)
+              : ''
+          }
+        />
+        <p>Optional timestamp sent as TikTok’s cover frame offset on Direct Post.</p>
+      </div>
       {value.privacy === 'SELF_ONLY' && value.commercialContent ? (
         <p>Branded content visibility cannot be private.</p>
       ) : null}

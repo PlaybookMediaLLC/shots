@@ -91,11 +91,7 @@ import { useTRPCClient } from '@/lib/trpc/react'
 import { engagementAutomation } from '@/lib/write/automation'
 import { CAPABILITIES } from '@/lib/write/capabilities'
 import { writeApi } from '@/lib/write/client'
-import {
-  blankDraftContext,
-  rememberChannels,
-  takeOffNotice,
-} from '@/lib/write/composing-session'
+import { blankDraftContext, rememberChannels, takeOffNotice } from '@/lib/write/composing-session'
 import {
   type DraftChannel,
   type PlateBody,
@@ -409,11 +405,7 @@ export function WriteComposer({
   const assistantOpen = useAssistantStore((state) => state.open)
   const [panel, setPanel] = React.useState<Panel | null>(() => {
     const asked = params.get('panel')
-    return asked === 'properties' ||
-      asked === 'preview' ||
-      asked === 'comments'
-      ? asked
-      : null
+    return asked === 'properties' || asked === 'preview' || asked === 'comments' ? asked : null
   })
   const [dialog, setDialog] = React.useState<Dialog>(() =>
     params.has('attach')
@@ -629,6 +621,11 @@ export function WriteComposer({
                 xVideoMaxSeconds: account.xVideoMaxSeconds,
                 pollLimits: account.pollLimits,
                 mastodonQuotes: account.mastodonQuotes,
+                mastodonVideoMaxBytes: account.mastodonVideoMaxBytes,
+                mastodonVideoMaxFps: account.mastodonVideoMaxFps,
+                mastodonMediaMimeTypes: account.mastodonMediaMimeTypes,
+                blueskyVideoCanUpload: account.blueskyVideoCanUpload,
+                blueskyVideoMaxBytes: account.blueskyVideoMaxBytes,
               },
             },
             blocks
@@ -937,7 +934,9 @@ export function WriteComposer({
   // The platforms with a post over their limit: their tabs and counters say so.
   const over = items
     .filter((item) =>
-      item.publication.serialized.posts.some((post) => post.length > item.publication.serialized.limit)
+      item.publication.serialized.posts.some(
+        (post) => post.length > item.publication.serialized.limit
+      )
     )
     .map((item) => item.account.channel)
   // Always in view beside the post, including what an empty draft still needs.
@@ -1223,7 +1222,10 @@ export function WriteComposer({
   const excess: PostExcess = Object.fromEntries(
     activePublication.serialized.posts
       .filter((post) => post.length > captionLimit)
-      .map((post) => [CAPABILITIES[active].thread ? post.group : postCount, post.length - captionLimit])
+      .map((post) => [
+        CAPABILITIES[active].thread ? post.group : postCount,
+        post.length - captionLimit,
+      ])
   )
   const excessKey = JSON.stringify(excess)
   React.useEffect(() => {
@@ -1246,7 +1248,10 @@ export function WriteComposer({
       liveExcess = Object.fromEntries(
         livePub.serialized.posts
           .filter((post) => post.length > liveLimit)
-          .map((post) => [CAPABILITIES[active].thread ? post.group : livePostCount, post.length - liveLimit])
+          .map((post) => [
+            CAPABILITIES[active].thread ? post.group : livePostCount,
+            post.length - liveLimit,
+          ])
       )
     }
     const point = overflowStart(current.children, number, liveExcess, active)
@@ -1326,7 +1331,9 @@ export function WriteComposer({
     openOnArrival: params.get('panel') === 'assistant',
     openWithPrompt: params.get('prompt'),
     setId: set?.id ?? null,
-    canEditText: canEditText && (active === primary || versionFor(document.versions, active).mode === 'manual'),
+    canEditText:
+      canEditText &&
+      (active === primary || versionFor(document.versions, active).mode === 'manual'),
     channel: active,
     draftId: initial.id,
     editor,
@@ -1381,21 +1388,22 @@ export function WriteComposer({
             })
         : undefined,
       settings: canEditText
-      ? ({
-          number,
-          settings,
-        }: {
-          number: number
-          settings: Parameters<typeof PostSettingsTools>[0]['settings']
-        }) => (
-          <PostSettingsTools
-            channel={active}
-            number={number}
-            pollSources={channels
-              .filter((channel) => channel !== active)
-              .flatMap((channel) =>
-                bodyPosts(bodyFor(document.value as PlateBody, document.versions, channel)).flatMap(
-                  (post, index) =>
+        ? ({
+            number,
+            settings,
+          }: {
+            number: number
+            settings: Parameters<typeof PostSettingsTools>[0]['settings']
+          }) => (
+            <PostSettingsTools
+              channel={active}
+              number={number}
+              pollSources={channels
+                .filter((channel) => channel !== active)
+                .flatMap((channel) =>
+                  bodyPosts(
+                    bodyFor(document.value as PlateBody, document.versions, channel)
+                  ).flatMap((post, index) =>
                     post.settings.poll
                       ? [
                           {
@@ -1405,15 +1413,15 @@ export function WriteComposer({
                           },
                         ]
                       : []
-                )
-              )}
-            settings={settings}
-            standing={{
-              pollLimits: accounts.find((account) => account.channel === active)?.pollLimits,
-            }}
-          />
-        )
-      : undefined,
+                  )
+                )}
+              settings={settings}
+              standing={{
+                pollLimits: accounts.find((account) => account.channel === active)?.pollLimits,
+              }}
+            />
+          )
+        : undefined,
     },
     readOnly: !canEditText,
     services,
@@ -1445,31 +1453,31 @@ export function WriteComposer({
   // Shown options take a paste's split; otherwise its tools show above the text.
   const optionsShown = panel === 'options' && !focus && !settingsOpen(params)
   const previewPanel = (
-      <PreviewPanel
-        initialChannel={active}
-        onDescribe={canEdit ? (media) => setDescription(media) : undefined}
-        onSelect={(next) => {
-          // The platform shown is the tab being edited, whichever side changes it.
-          if (next.channel) setTab(next.channel)
-          setPreviewSelection({ ...next, channel: null })
-        }}
-        selection={previewSelection}
-        items={
-          items.length
-            ? items
-            : [
-                {
-                  account: {
-                    id: 'preview',
-                    channel: active,
-                    displayName: set?.name ?? user.name,
-                  },
-                  publication: activePublication,
+    <PreviewPanel
+      initialChannel={active}
+      onDescribe={canEdit ? (media) => setDescription(media) : undefined}
+      onSelect={(next) => {
+        // The platform shown is the tab being edited, whichever side changes it.
+        if (next.channel) setTab(next.channel)
+        setPreviewSelection({ ...next, channel: null })
+      }}
+      selection={previewSelection}
+      items={
+        items.length
+          ? items
+          : [
+              {
+                account: {
+                  id: 'preview',
+                  channel: active,
+                  displayName: set?.name ?? user.name,
                 },
-              ]
-        }
-        target={document.target}
-      />
+                publication: activePublication,
+              },
+            ]
+      }
+      target={document.target}
+    />
   )
   const connectAccount =
     canManageSets && set
@@ -1565,603 +1573,646 @@ export function WriteComposer({
       .map((post) => post.id)
   )
   const composer = (
-      <div
-        // Opening a side panel changes text wrapping. Native scroll anchoring
-        // would otherwise jump the editor to a different scroll position.
-        ref={focusRoot}
-        className={cn(
-          'flex min-h-full [overflow-anchor:none]',
-          compact && 'write-compact',
-          focus && 'fixed inset-0 z-40 overflow-y-auto bg-card'
-        )}
-        data-testid="write-composer"
-      >
-        {/* The panel gives way before the editor drops below a readable column. */}
-        <div className="flex min-w-[min(26rem,100%)] flex-1 flex-col">
-          <header className="sticky top-0 z-20 flex min-h-12 shrink-0 flex-wrap items-center gap-2 border-b border-border bg-card/90 px-3 py-2 backdrop-blur">
-            {layout === 'page' ? <DraftsDrawerButton /> : null}
-            {set ? (
-              // The brand's dot shows only beside its name: alone, it read as a save indicator.
-              <span
-                className={cn(
-                  'hidden items-center gap-1.5 text-xs text-muted-foreground',
-                  !sidePanel && 'xl:flex'
-                )}
-                data-testid="composer-identity"
-                title={`Writing as ${set.name}`}
-              >
-                <SetDot color={set.color} />
-                <span className="max-w-32 truncate">{set.name}</span>
-              </span>
-            ) : null}
-            <span className="flex items-center gap-1 text-muted-foreground md:hidden">
-              {items.map((item) => (
-                <ChannelIcon channel={item.account.channel} key={item.account.id} />
-              ))}
-            </span>
-            <Input
-              aria-label="Draft title"
-              hidden={focus}
-              className="h-8 min-w-20 max-w-64 flex-1 truncate border-transparent bg-transparent text-ui-lg font-medium text-foreground focus:text-foreground"
-              disabled={!canEdit}
-              maxLength={200}
-              onChange={(event) => update({ title: event.target.value })}
-              placeholder="Add a title"
-              value={document.title}
-            />
-            {/* Wide enough for the everyday labels, so the header never shifts. */}
+    <div
+      // Opening a side panel changes text wrapping. Native scroll anchoring
+      // would otherwise jump the editor to a different scroll position.
+      ref={focusRoot}
+      className={cn(
+        'flex min-h-full [overflow-anchor:none]',
+        compact && 'write-compact',
+        focus && 'fixed inset-0 z-40 overflow-y-auto bg-card'
+      )}
+      data-testid="write-composer"
+    >
+      {/* The panel gives way before the editor drops below a readable column. */}
+      <div className="flex min-w-[min(26rem,100%)] flex-1 flex-col">
+        <header className="sticky top-0 z-20 flex min-h-12 shrink-0 flex-wrap items-center gap-2 border-b border-border bg-card/90 px-3 py-2 backdrop-blur">
+          {layout === 'page' ? <DraftsDrawerButton /> : null}
+          {set ? (
+            // The brand's dot shows only beside its name: alone, it read as a save indicator.
             <span
               className={cn(
-                'min-w-[8ch] shrink-0 text-xs',
-                saveState === 'error' || saveState === 'offline' || saveState === 'conflict'
-                  ? 'text-amber-700 dark:text-amber-300'
-                  : 'text-muted-foreground'
+                'hidden items-center gap-1.5 text-xs text-muted-foreground',
+                !sidePanel && 'xl:flex'
               )}
-              data-testid="save-state"
-              role="status"
+              data-testid="composer-identity"
+              title={`Writing as ${set.name}`}
             >
-              {SAVE_LABELS[saveState]}
+              <SetDot color={set.color} />
+              <span className="max-w-32 truncate">{set.name}</span>
             </span>
-            {saveState === 'error' || saveState === 'offline' ? (
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() =>
-                  void flush().catch((error: unknown) =>
-                    toast.error(error instanceof Error ? error.message : 'Could not save.')
-                  )
-                }
-              >
-                Retry save
-              </Button>
-            ) : null}
-            {status ? (
-              <span className="shrink-0" data-testid="draft-status">
-                <Pill tone={status.tone}>{status.label}</Pill>
-              </span>
-            ) : null}
-            {requireApproval || canEdit || server.reviewStatus !== 'none' ? (
-              <span className="contents" ref={reviewControls}>
-                <ReviewControls
-                  canEdit={canEdit}
-                  canReview={canReview}
-                  draftId={initial.id}
-                  onDraft={(next) => {
-                    setServer(next)
-                    router.refresh()
-                  }}
-                  review={{ ...server, version: version.current }}
-                />
-              </span>
-            ) : null}
-            {/* The actions wrap inside the column, so a panel beside it is never drawn over. */}
-            <div
-              className="ml-auto flex max-w-full min-w-0 flex-wrap items-center justify-end gap-1"
-              data-testid="composer-actions"
-            >
-              {focus ? null : (
-                <>
-                  <PanelButton
-                    active={panel === 'preview'}
-                    icon={<Eye aria-hidden className="size-4" />}
-                    label="Preview"
-                    onClick={() => togglePanel('preview')}
-                    shortcut={`${mod}⇧V`}
-                  />
-                  <PanelButton
-                    active={panel === 'comments'}
-                    className="hidden md:inline-flex"
-                    icon={<MessageSquare aria-hidden className="size-4" />}
-                    label="Comments"
-                    onClick={() => togglePanel('comments')}
-                    shortcut={`${mod}⇧M`}
-                  />
-                  <PanelButton
-                    active={panel === 'properties'}
-                    className="hidden md:inline-flex"
-                    icon={<PanelRight aria-hidden className="size-4" />}
-                    label="Draft details"
-                    onClick={() => togglePanel('properties')}
-                    shortcut={`${mod}\\`}
-                  />
-                  {aiEnabled ? (
-                    <PanelButton
-                      active={assistantOpen}
-                      className="hidden md:inline-flex"
-                      icon={<Sparkles aria-hidden className="size-4" />}
-                      label="Assistant"
-                      onClick={() => openAssistant()}
-                    />
-                  ) : null}
-                  {/* The set's settings open beside the draft without unmounting it (RFC 024). */}
-                  {set ? (
-                    <span className="hidden md:contents">
-                      <BrandSettingsButton id={set.id} name={set.name} />
-                    </span>
-                  ) : null}
-                </>
-              )}
-              {/* With a panel open, Share shows as an icon so the header stays in its column. */}
-              <Button
-                ref={shareButton}
-                aria-label="Share"
-                className={cn('hidden', !focus && 'lg:inline-flex', sidePanel && 'size-8 px-0')}
-                onClick={() => setDialog('share')}
-                size="sm"
-                title={`Share (${mod}${alt}S)`}
-                variant="ghost"
-              >
-                {sidePanel ? <Share2 aria-hidden className="size-4" /> : 'Share'}
-              </Button>
-              {canPublish && server.status !== 'archived' && locked ? (
-                <Button
-                  data-testid="post-again-button"
-                  onClick={() => setPostAgain(true)}
-                  size="sm"
-                  variant="outline"
-                >
-                  Post again as new…
-                </Button>
-              ) : null}
-              {canPublish && server.status !== 'archived' && !locked ? (
-                <>
-                  {blockers.length > 0 ? (
-                    <Button
-                      className="text-amber-700 dark:text-amber-300"
-                      data-testid="blockers-button"
-                      onClick={() => fixList.current?.focus()}
-                      size="sm"
-                      variant="ghost"
-                    >
-                      <span aria-hidden className="size-1.5 rounded-full bg-amber-500" />
-                      {blockers.length} to fix
-                    </Button>
-                  ) : null}
-                  <Button
-                    className={cn(
-                      'hidden',
-                      !focus && 'sm:inline-flex',
-                      blockers.length > 0 && 'opacity-60'
-                    )}
-                    data-testid="publish-button"
-                    onClick={() => startPublishing('publish')}
-                    size="sm"
-                    title={
-                      blockers.length > 0
-                        ? 'Shows what to fix before publishing'
-                        : `Review and publish now (${mod}⇧↵)`
-                    }
-                    variant="outline"
-                  >
-                    Publish now…
-                  </Button>
-                  {/* Schedule picks a time; its arrow takes the next free queue slot. One
-                      joined control: custom halves, so the shell's per-button radius and
-                      border do not split it into two pills. */}
-                  <span
-                    className={cn('flex items-center', blockers.length > 0 && 'opacity-60')}
-                    role="group"
-                    aria-label="Schedule"
-                  >
-                    <Button
-                      className="inline-flex h-8 items-center whitespace-nowrap rounded-l-md bg-foreground px-3 text-ui font-medium text-background transition-colors hover:bg-foreground/85"
-                      data-testid="schedule-button"
-                      onClick={() => startPublishing('schedule')}
-                      size={null}
-                      title={
-                        blockers.length > 0 ? 'Shows what to fix before scheduling' : 'Choose a time'
-                      }
-                      variant="custom"
-                    >
-                      {posts.some((post) => post.status === 'SCHEDULED')
-                        ? 'Reschedule'
-                        : live.size > 0
-                          ? 'Schedule the rest'
-                          : 'Schedule'}
-                    </Button>
-                    <Button
-                      aria-label="Add to the next free slot"
-                      className="grid h-8 place-items-center rounded-r-md border-l border-background/20 bg-foreground pe-2.5 ps-2 text-background transition-colors hover:bg-foreground/85"
-                      data-testid="queue-button"
-                      onClick={() => startPublishing('queue')}
-                      size={null}
-                      title={
-                        blockers.length > 0
-                          ? 'Shows what to fix before scheduling'
-                          : `Add to the next free slot (${mod}${alt}↵)`
-                      }
-                      variant="custom"
-                    >
-                      <ListPlus aria-hidden className="size-4" />
-                    </Button>
-                  </span>
-                </>
-              ) : null}
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    aria-label="More draft actions"
-                    className="size-8 px-0"
-                    size="sm"
-                    variant="ghost"
-                  >
-                    <DotsThreeIcon aria-hidden className="size-4" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-60">
-                  {canPublish && server.status !== 'archived' && !locked ? (
-                    <>
-                      <DropdownMenuItem onSelect={() => startPublishing('queue')}>
-                        Add to queue
-                        <DropdownMenuShortcut>
-                          {mod}
-                          {alt}↵
-                        </DropdownMenuShortcut>
-                      </DropdownMenuItem>
-                      <DropdownMenuItem className="sm:hidden" onSelect={() => startPublishing('publish')}>
-                        Publish now…
-                      </DropdownMenuItem>
-                    </>
-                  ) : null}
-                  <DropdownMenuItem className="lg:hidden" onSelect={() => setDialog('share')}>
-                    Share…
-                  </DropdownMenuItem>
-                  {focus ? null : (
-                    <>
-                      <DropdownMenuItem
-                        className="md:hidden"
-                        onSelect={() => togglePanel('comments')}
-                      >
-                        Comments
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
-                        className="md:hidden"
-                        onSelect={() => togglePanel('properties')}
-                      >
-                        Draft details
-                      </DropdownMenuItem>
-                      {aiEnabled ? (
-                        <DropdownMenuItem
-                          className="md:hidden"
-                          onSelect={() => openAssistant()}
-                        >
-                          Assistant
-                        </DropdownMenuItem>
-                      ) : null}
-                      {set ? (
-                        <DropdownMenuItem
-                          className="md:hidden"
-                          onSelect={() => openBrandSettings('scheduling', set.id)}
-                        >
-                          Profile settings…
-                        </DropdownMenuItem>
-                      ) : null}
-                    </>
-                  )}
-                  {canEdit && activePublication.settings[0]?.poll ? (
-                    <DropdownMenuItem
-                      onSelect={() => {
-                        setCopiedPoll({
-                          channel: active,
-                          poll: structuredClone(activePublication.settings[0].poll!),
-                        })
-                        setDialog('copy-poll')
-                      }}
-                    >
-                      Copy poll to channel…
-                    </DropdownMenuItem>
-                  ) : null}
-                  {canEdit && CAPABILITIES[active].thread ? (
-                    <DropdownMenuItem onSelect={() => setDialog('paste')}>
-                      Paste as thread…
-                    </DropdownMenuItem>
-                  ) : null}
-                  <DropdownMenuItem onSelect={() => setDialog('backups')}>
-                    View automatic backups
-                  </DropdownMenuItem>
-                  {canEdit ? (
-                    <DropdownMenuItem onSelect={() => void pin()}>
-                      {server.pinnedAt ? 'Unpin draft' : 'Pin draft'}
-                      <DropdownMenuShortcut>{mod}⇧P</DropdownMenuShortcut>
-                    </DropdownMenuItem>
-                  ) : null}
-                  <DropdownMenuItem onSelect={() => setFocus((current) => !current)}>
-                    {focus ? 'Leave focus mode' : 'Focus mode'}
-                    <DropdownMenuShortcut>{mod}⇧F</DropdownMenuShortcut>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => setCompact((current) => !current)}>
-                    {compact ? 'Comfortable display' : 'Compact display'}
-                    <DropdownMenuShortcut>{mod}⇧H</DropdownMenuShortcut>
-                  </DropdownMenuItem>
-                  {aiEnabled && canEdit ? (
-                    <DropdownMenuCheckboxItem
-                      checked={inlineSuggestions}
-                      onCheckedChange={(checked) => setInlineSuggestions(checked === true)}
-                    >
-                      Inline AI suggestions
-                    </DropdownMenuCheckboxItem>
-                  ) : null}
-                  {canEdit ? (
-                    <>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem
-                        onSelect={() =>
-                          void archive(server.status === 'archived' ? 'draft' : 'archived')
-                        }
-                      >
-                        {server.status === 'archived' ? 'Restore from archive' : 'Archive draft'}
-                      </DropdownMenuItem>
-                    </>
-                  ) : null}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-          </header>
-          {server.status === 'archived' ? (
-            <div
-              role="status"
-              className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-foreground/[0.04] px-4 py-3 text-sm text-foreground"
-            >
-              <span>Archived draft. Restore it before scheduling or publishing.</span>
-              {canEdit ? (
-                <Button size="sm" variant="outline" onClick={() => void archive('draft')}>
-                  Restore draft
-                </Button>
-              ) : null}
-            </div>
           ) : null}
-          {conflict ? (
-            <div
-              className="flex flex-wrap items-center gap-2 border-b border-amber-400/40 bg-amber-400/[0.08] px-4 py-3 text-sm text-foreground"
-              data-testid="save-conflict"
-              ref={conflictBanner}
-              role="alert"
+          <span className="flex items-center gap-1 text-muted-foreground md:hidden">
+            {items.map((item) => (
+              <ChannelIcon channel={item.account.channel} key={item.account.id} />
+            ))}
+          </span>
+          <Input
+            aria-label="Draft title"
+            hidden={focus}
+            className="h-8 min-w-20 max-w-64 flex-1 truncate border-transparent bg-transparent text-ui-lg font-medium text-foreground focus:text-foreground"
+            disabled={!canEdit}
+            maxLength={200}
+            onChange={(event) => update({ title: event.target.value })}
+            placeholder="Add a title"
+            value={document.title}
+          />
+          {/* Wide enough for the everyday labels, so the header never shifts. */}
+          <span
+            className={cn(
+              'min-w-[8ch] shrink-0 text-xs',
+              saveState === 'error' || saveState === 'offline' || saveState === 'conflict'
+                ? 'text-amber-700 dark:text-amber-300'
+                : 'text-muted-foreground'
+            )}
+            data-testid="save-state"
+            role="status"
+          >
+            {SAVE_LABELS[saveState]}
+          </span>
+          {saveState === 'error' || saveState === 'offline' ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() =>
+                void flush().catch((error: unknown) =>
+                  toast.error(error instanceof Error ? error.message : 'Could not save.')
+                )
+              }
             >
-              <span className="min-w-0 flex-1 basis-64">
-                This draft changed elsewhere. You are seeing the latest version; your unsaved edit
-                is kept here until you choose.
-              </span>
-              {canEdit && !collabUrl ? (
-                <Button
-                  onClick={restoreConflict}
-                  size="sm"
-                  title="Replaces the newer version with your edit"
-                  variant="outline"
-                >
-                  Use my version
-                </Button>
-              ) : null}
+              Retry save
+            </Button>
+          ) : null}
+          {status ? (
+            <span className="shrink-0" data-testid="draft-status">
+              <Pill tone={status.tone}>{status.label}</Pill>
+            </span>
+          ) : null}
+          {requireApproval || canEdit || server.reviewStatus !== 'none' ? (
+            <span className="contents" ref={reviewControls}>
+              <ReviewControls
+                canEdit={canEdit}
+                canReview={canReview}
+                draftId={initial.id}
+                onDraft={(next) => {
+                  setServer(next)
+                  router.refresh()
+                }}
+                review={{ ...server, version: version.current }}
+              />
+            </span>
+          ) : null}
+          {/* The actions wrap inside the column, so a panel beside it is never drawn over. */}
+          <div
+            className="ml-auto flex max-w-full min-w-0 flex-wrap items-center justify-end gap-1"
+            data-testid="composer-actions"
+          >
+            {focus ? null : (
+              <>
+                <PanelButton
+                  active={panel === 'preview'}
+                  icon={<Eye aria-hidden className="size-4" />}
+                  label="Preview"
+                  onClick={() => togglePanel('preview')}
+                  shortcut={`${mod}⇧V`}
+                />
+                <PanelButton
+                  active={panel === 'comments'}
+                  className="hidden md:inline-flex"
+                  icon={<MessageSquare aria-hidden className="size-4" />}
+                  label="Comments"
+                  onClick={() => togglePanel('comments')}
+                  shortcut={`${mod}⇧M`}
+                />
+                <PanelButton
+                  active={panel === 'properties'}
+                  className="hidden md:inline-flex"
+                  icon={<PanelRight aria-hidden className="size-4" />}
+                  label="Draft details"
+                  onClick={() => togglePanel('properties')}
+                  shortcut={`${mod}\\`}
+                />
+                {aiEnabled ? (
+                  <PanelButton
+                    active={assistantOpen}
+                    className="hidden md:inline-flex"
+                    icon={<Sparkles aria-hidden className="size-4" />}
+                    label="Assistant"
+                    onClick={() => openAssistant()}
+                  />
+                ) : null}
+                {/* The set's settings open beside the draft without unmounting it (RFC 024). */}
+                {set ? (
+                  <span className="hidden md:contents">
+                    <BrandSettingsButton id={set.id} name={set.name} />
+                  </span>
+                ) : null}
+              </>
+            )}
+            {/* With a panel open, Share shows as an icon so the header stays in its column. */}
+            <Button
+              ref={shareButton}
+              aria-label="Share"
+              className={cn('hidden', !focus && 'lg:inline-flex', sidePanel && 'size-8 px-0')}
+              onClick={() => setDialog('share')}
+              size="sm"
+              title={`Share (${mod}${alt}S)`}
+              variant="ghost"
+            >
+              {sidePanel ? <Share2 aria-hidden className="size-4" /> : 'Share'}
+            </Button>
+            {canPublish && server.status !== 'archived' && locked ? (
               <Button
-                onClick={() =>
-                  void navigator.clipboard
-                    .writeText(
-                      [conflict.title, draftPlainText(conflict.value)].filter(Boolean).join('\n\n')
-                    )
-                    .then(() => toast.success('Your edit is copied.'))
-                    .catch(() => toast.error('Copying was blocked by the browser.'))
-                }
+                data-testid="post-again-button"
+                onClick={() => setPostAgain(true)}
                 size="sm"
                 variant="outline"
               >
-                Copy my text
+                Post again as new…
               </Button>
-              <Button onClick={discardConflict} size="sm" variant="ghost">
-                Discard my edit
-              </Button>
-            </div>
-          ) : null}
-          {accounts.length === 0 && !focus ? (
-            <div className="flex flex-wrap items-center gap-2 px-4 py-3 text-sm text-foreground">
-              <span>
-                {canManageSets
-                  ? 'Connect an account to publish. You can write your draft now.'
-                  : canEdit
-                    ? 'An owner or admin can connect an account. You can write your draft now.'
-                    : 'An owner or admin can connect an account to publish this draft.'}
-              </span>
-              {connectAccount ? (
-                <ConnectMenu accounts={accounts} onConnect={connectAccount} />
-              ) : null}
-            </div>
-          ) : null}
-          {/* Focus mode (⌘⇧F) keeps the posts and Schedule; everything else steps away. */}
-          {focus ? null : (
-            <>
-          <PlatformTabs
-            accounts={accounts}
-            active={active}
-            canEdit={canEdit}
-            enabled={enabled}
-            kind={server.kind}
-            onSelect={setTab}
-            onToggle={toggle}
-            over={over}
-            blocked={blockers.flatMap((blocker) => (blocker.channel ? [blocker.channel] : []))}
-            options={
-              // TikTok's options all sit in its section below; an off platform has none to set.
-              publishing && active !== 'tiktok' ? (
-                <OptionsChip
-                  blocked={activePublication.optionProblems.length > 0}
-                  channel={active}
-                  onClick={() => togglePanel('options')}
-                  open={panel === 'options'}
-                  options={versionOfTab.options ?? {}}
-                />
-              ) : null
-            }
-            primary={primary}
-            value={document.value as PlateBody}
-            versions={document.versions}
-          />
-          <ActivePlatform
-            accounts={accounts}
-            active={active}
-            canEdit={canEdit}
-            defaultsHref={set ? socialSetHref(set.id, 'new-draft') : undefined}
-            draftVersion={version.current}
-            enabled={enabled}
-            kind={server.kind}
-            onChange={(change) =>
-              update({
-                ...(change.primaryPlatform ? { primaryPlatform: change.primaryPlatform } : {}),
-                ...(change.versions ? { versions: change.versions } : {}),
-              })
-            }
-            onConnect={connectAccount}
-            onResync={setResync}
-            onToggle={toggle}
-            primary={primary}
-            value={document.value as PlateBody}
-            versions={document.versions}
-          />
-          {/* What this platform must have is on the page, not behind the options chip. */}
-          {(active === 'tiktok' || active === 'youtube') && publishing ? (
-            <section
-              aria-label={`${CHANNEL_META[active].label} settings`}
-              className={cn(
-                'mx-4 mb-3 rounded-xl border',
-                activePublication.optionProblems.length > 0
-                  ? 'border-amber-400/50'
-                  : 'border-border'
-              )}
-              data-testid="required-options"
-            >
-              <VideoOptions
-                channel={active}
-                creator={accounts.find((item) => item.channel === active)?.tiktokCreator}
-                disabled={!canEdit}
-                onChange={(options) => setOptions(active, options)}
-                options={versionOfTab.options ?? {}}
-                uploadFile={services.uploadFile}
-              />
-            </section>
-          ) : null}
-          {isStory(active, versionOfTab.options) ? (
-            <p
-              className="mx-4 mb-3 rounded-lg border border-border bg-foreground/[0.02] px-3 py-2 text-xs text-muted-foreground"
-              data-testid="story-notice"
-              role="status"
-            >
-              This {CHANNEL_META[active].label} post is a story: one image or video, shown for 24
-              hours, without this text. The text goes to your other platforms.
-            </p>
-          ) : null}
-          {namedElsewhere ? (
-            <p
-              className="mx-4 mb-3 rounded-lg border border-amber-400/30 bg-amber-400/[0.05] px-3 py-2 text-xs text-amber-700 dark:text-amber-200"
-              data-testid="names-other-platform"
-              role="status"
-            >
-              This {CHANNEL_META[active].label} post mentions {namedElsewhere}. Check that is what
-              you mean to say here.
-            </p>
-          ) : null}
-          {done ? (
-            <p
-              className="mx-4 mb-3 rounded-lg border border-border bg-foreground/[0.02] px-3 py-2 text-xs text-muted-foreground"
-              data-testid="live-notice"
-              role="status"
-            >
-              {locked
-                ? `This post is ${done}. Changes here would not reach it, so its text is locked. To send a changed version, post it again as new.`
-                : `Already ${done}. Changes here only reach the platforms not sent yet.`}
-            </p>
-          ) : null}
-          <TargetBanner draft={server} />
-          {canEditText && server.kind === 'article' ? (
-            <ArticleTools
-              article={document.article}
-              onChange={(article) => update(() => ({ article }))}
-              editor={editor}
-              upload={services.uploadFile}
-            />
-          ) : null}
-          {/* A paste can become a thread: its tools show here until it is split or dismissed. */}
-          {pasteNotice && threadTools && !optionsShown ? (
-            <div className="relative mx-4 mb-3 rounded-xl border border-border bg-card">
-              {threadTools(true)}
-              <Button
-                aria-label="Dismiss the paste notice"
-                className="absolute top-2 right-2"
-                onClick={() => setPasteNotice(false)}
-                size="sm"
-                variant="ghost"
-              >
-                <XIcon aria-hidden className="size-4" />
-              </Button>
-            </div>
-          ) : null}
-            </>
-          )}
-          {/* The width of the phone and feed previews it draws; wider would only stretch them. */}
-          {previewing ? (
-            <div className="mx-auto w-full max-w-[419px] flex-1">{previewPanel}</div>
-          ) : null}
-          {/* Hidden, not removed: unmounting would drop the live room, undo history and caret. */}
-          {/* A column, so the publish bar below is pushed to the foot of the
-              page: its day and time stay in one place whatever the post's length. */}
-          <div
-            className={cn('relative flex flex-1 flex-col', previewing && 'hidden')}
-            data-testid="composer-body"
-            ref={bodyArea}
-            onPasteCapture={() => setPasteNotice(true)}
-          >
-            {canEdit &&
-            legacyCount(active === primary ? document.value : versionOfTab.body) > 0 ? (
-              <div
-                className={cn(
-                  'mb-2 flex flex-wrap items-center gap-2 text-caption text-muted-foreground',
-                  POST_COLUMN
-                )}
-                data-testid="legacy-formatting"
-                role="status"
-              >
-                <InfoIcon aria-hidden className="size-4 shrink-0" />
-                <span>Headings, callouts and colored text in this draft post as plain text.</span>
+            ) : null}
+            {canPublish && server.status !== 'archived' && !locked ? (
+              <>
+                {blockers.length > 0 ? (
+                  <Button
+                    className="text-amber-700 dark:text-amber-300"
+                    data-testid="blockers-button"
+                    onClick={() => fixList.current?.focus()}
+                    size="sm"
+                    variant="ghost"
+                  >
+                    <span aria-hidden className="size-1.5 rounded-full bg-amber-500" />
+                    {blockers.length} to fix
+                  </Button>
+                ) : null}
                 <Button
-                  onClick={() => editor.current && convertLegacyBlocks(editor.current)}
+                  className={cn(
+                    'hidden',
+                    !focus && 'sm:inline-flex',
+                    blockers.length > 0 && 'opacity-60'
+                  )}
+                  data-testid="publish-button"
+                  onClick={() => startPublishing('publish')}
                   size="sm"
+                  title={
+                    blockers.length > 0
+                      ? 'Shows what to fix before publishing'
+                      : `Review and publish now (${mod}⇧↵)`
+                  }
                   variant="outline"
                 >
-                  Convert to text
+                  Publish now…
+                </Button>
+                {/* Schedule picks a time; its arrow takes the next free queue slot. One
+                      joined control: custom halves, so the shell's per-button radius and
+                      border do not split it into two pills. */}
+                <span
+                  className={cn('flex items-center', blockers.length > 0 && 'opacity-60')}
+                  role="group"
+                  aria-label="Schedule"
+                >
+                  <Button
+                    className="inline-flex h-8 items-center whitespace-nowrap rounded-l-md bg-foreground px-3 text-ui font-medium text-background transition-colors hover:bg-foreground/85"
+                    data-testid="schedule-button"
+                    onClick={() => startPublishing('schedule')}
+                    size={null}
+                    title={
+                      blockers.length > 0 ? 'Shows what to fix before scheduling' : 'Choose a time'
+                    }
+                    variant="custom"
+                  >
+                    {posts.some((post) => post.status === 'SCHEDULED')
+                      ? 'Reschedule'
+                      : live.size > 0
+                        ? 'Schedule the rest'
+                        : 'Schedule'}
+                  </Button>
+                  <Button
+                    aria-label="Add to the next free slot"
+                    className="grid h-8 place-items-center rounded-r-md border-l border-background/20 bg-foreground pe-2.5 ps-2 text-background transition-colors hover:bg-foreground/85"
+                    data-testid="queue-button"
+                    onClick={() => startPublishing('queue')}
+                    size={null}
+                    title={
+                      blockers.length > 0
+                        ? 'Shows what to fix before scheduling'
+                        : `Add to the next free slot (${mod}${alt}↵)`
+                    }
+                    variant="custom"
+                  >
+                    <ListPlus aria-hidden className="size-4" />
+                  </Button>
+                </span>
+              </>
+            ) : null}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  aria-label="More draft actions"
+                  className="size-8 px-0"
+                  size="sm"
+                  variant="ghost"
+                >
+                  <DotsThreeIcon aria-hidden className="size-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-60">
+                {canPublish && server.status !== 'archived' && !locked ? (
+                  <>
+                    <DropdownMenuItem onSelect={() => startPublishing('queue')}>
+                      Add to queue
+                      <DropdownMenuShortcut>
+                        {mod}
+                        {alt}↵
+                      </DropdownMenuShortcut>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      className="sm:hidden"
+                      onSelect={() => startPublishing('publish')}
+                    >
+                      Publish now…
+                    </DropdownMenuItem>
+                  </>
+                ) : null}
+                <DropdownMenuItem className="lg:hidden" onSelect={() => setDialog('share')}>
+                  Share…
+                </DropdownMenuItem>
+                {focus ? null : (
+                  <>
+                    <DropdownMenuItem
+                      className="md:hidden"
+                      onSelect={() => togglePanel('comments')}
+                    >
+                      Comments
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      className="md:hidden"
+                      onSelect={() => togglePanel('properties')}
+                    >
+                      Draft details
+                    </DropdownMenuItem>
+                    {aiEnabled ? (
+                      <DropdownMenuItem className="md:hidden" onSelect={() => openAssistant()}>
+                        Assistant
+                      </DropdownMenuItem>
+                    ) : null}
+                    {set ? (
+                      <DropdownMenuItem
+                        className="md:hidden"
+                        onSelect={() => openBrandSettings('scheduling', set.id)}
+                      >
+                        Profile settings…
+                      </DropdownMenuItem>
+                    ) : null}
+                  </>
+                )}
+                {canEdit && activePublication.settings[0]?.poll ? (
+                  <DropdownMenuItem
+                    onSelect={() => {
+                      setCopiedPoll({
+                        channel: active,
+                        poll: structuredClone(activePublication.settings[0].poll!),
+                      })
+                      setDialog('copy-poll')
+                    }}
+                  >
+                    Copy poll to channel…
+                  </DropdownMenuItem>
+                ) : null}
+                {canEdit && CAPABILITIES[active].thread ? (
+                  <DropdownMenuItem onSelect={() => setDialog('paste')}>
+                    Paste as thread…
+                  </DropdownMenuItem>
+                ) : null}
+                <DropdownMenuItem onSelect={() => setDialog('backups')}>
+                  View automatic backups
+                </DropdownMenuItem>
+                {canEdit ? (
+                  <DropdownMenuItem onSelect={() => void pin()}>
+                    {server.pinnedAt ? 'Unpin draft' : 'Pin draft'}
+                    <DropdownMenuShortcut>{mod}⇧P</DropdownMenuShortcut>
+                  </DropdownMenuItem>
+                ) : null}
+                <DropdownMenuItem onSelect={() => setFocus((current) => !current)}>
+                  {focus ? 'Leave focus mode' : 'Focus mode'}
+                  <DropdownMenuShortcut>{mod}⇧F</DropdownMenuShortcut>
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => setCompact((current) => !current)}>
+                  {compact ? 'Comfortable display' : 'Compact display'}
+                  <DropdownMenuShortcut>{mod}⇧H</DropdownMenuShortcut>
+                </DropdownMenuItem>
+                {aiEnabled && canEdit ? (
+                  <DropdownMenuCheckboxItem
+                    checked={inlineSuggestions}
+                    onCheckedChange={(checked) => setInlineSuggestions(checked === true)}
+                  >
+                    Inline AI suggestions
+                  </DropdownMenuCheckboxItem>
+                ) : null}
+                {canEdit ? (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      onSelect={() =>
+                        void archive(server.status === 'archived' ? 'draft' : 'archived')
+                      }
+                    >
+                      {server.status === 'archived' ? 'Restore from archive' : 'Archive draft'}
+                    </DropdownMenuItem>
+                  </>
+                ) : null}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        </header>
+        {server.status === 'archived' ? (
+          <div
+            role="status"
+            className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-foreground/[0.04] px-4 py-3 text-sm text-foreground"
+          >
+            <span>Archived draft. Restore it before scheduling or publishing.</span>
+            {canEdit ? (
+              <Button size="sm" variant="outline" onClick={() => void archive('draft')}>
+                Restore draft
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
+        {conflict ? (
+          <div
+            className="flex flex-wrap items-center gap-2 border-b border-amber-400/40 bg-amber-400/[0.08] px-4 py-3 text-sm text-foreground"
+            data-testid="save-conflict"
+            ref={conflictBanner}
+            role="alert"
+          >
+            <span className="min-w-0 flex-1 basis-64">
+              This draft changed elsewhere. You are seeing the latest version; your unsaved edit is
+              kept here until you choose.
+            </span>
+            {canEdit && !collabUrl ? (
+              <Button
+                onClick={restoreConflict}
+                size="sm"
+                title="Replaces the newer version with your edit"
+                variant="outline"
+              >
+                Use my version
+              </Button>
+            ) : null}
+            <Button
+              onClick={() =>
+                void navigator.clipboard
+                  .writeText(
+                    [conflict.title, draftPlainText(conflict.value)].filter(Boolean).join('\n\n')
+                  )
+                  .then(() => toast.success('Your edit is copied.'))
+                  .catch(() => toast.error('Copying was blocked by the browser.'))
+              }
+              size="sm"
+              variant="outline"
+            >
+              Copy my text
+            </Button>
+            <Button onClick={discardConflict} size="sm" variant="ghost">
+              Discard my edit
+            </Button>
+          </div>
+        ) : null}
+        {accounts.length === 0 && !focus ? (
+          <div className="flex flex-wrap items-center gap-2 px-4 py-3 text-sm text-foreground">
+            <span>
+              {canManageSets
+                ? 'Connect an account to publish. You can write your draft now.'
+                : canEdit
+                  ? 'An owner or admin can connect an account. You can write your draft now.'
+                  : 'An owner or admin can connect an account to publish this draft.'}
+            </span>
+            {connectAccount ? <ConnectMenu accounts={accounts} onConnect={connectAccount} /> : null}
+          </div>
+        ) : null}
+        {/* Focus mode (⌘⇧F) keeps the posts and Schedule; everything else steps away. */}
+        {focus ? null : (
+          <>
+            <PlatformTabs
+              accounts={accounts}
+              active={active}
+              canEdit={canEdit}
+              enabled={enabled}
+              kind={server.kind}
+              onSelect={setTab}
+              onToggle={toggle}
+              over={over}
+              blocked={blockers.flatMap((blocker) => (blocker.channel ? [blocker.channel] : []))}
+              options={
+                // TikTok's options all sit in its section below; an off platform has none to set.
+                publishing && active !== 'tiktok' ? (
+                  <OptionsChip
+                    blocked={activePublication.optionProblems.length > 0}
+                    channel={active}
+                    onClick={() => togglePanel('options')}
+                    open={panel === 'options'}
+                    options={versionOfTab.options ?? {}}
+                  />
+                ) : null
+              }
+              primary={primary}
+              value={document.value as PlateBody}
+              versions={document.versions}
+            />
+            <ActivePlatform
+              accounts={accounts}
+              active={active}
+              canEdit={canEdit}
+              defaultsHref={set ? socialSetHref(set.id, 'new-draft') : undefined}
+              draftVersion={version.current}
+              enabled={enabled}
+              kind={server.kind}
+              onChange={(change) =>
+                update({
+                  ...(change.primaryPlatform ? { primaryPlatform: change.primaryPlatform } : {}),
+                  ...(change.versions ? { versions: change.versions } : {}),
+                })
+              }
+              onConnect={connectAccount}
+              onResync={setResync}
+              onToggle={toggle}
+              primary={primary}
+              value={document.value as PlateBody}
+              versions={document.versions}
+            />
+            {/* What this platform must have is on the page, not behind the options chip. */}
+            {(active === 'tiktok' || active === 'youtube') && publishing ? (
+              <section
+                aria-label={`${CHANNEL_META[active].label} settings`}
+                className={cn(
+                  'mx-4 mb-3 rounded-xl border',
+                  activePublication.optionProblems.length > 0
+                    ? 'border-amber-400/50'
+                    : 'border-border'
+                )}
+                data-testid="required-options"
+              >
+                <VideoOptions
+                  channel={active}
+                  creator={accounts.find((item) => item.channel === active)?.tiktokCreator}
+                  disabled={!canEdit}
+                  onChange={(options) => setOptions(active, options)}
+                  options={versionOfTab.options ?? {}}
+                  uploadFile={services.uploadFile}
+                />
+              </section>
+            ) : null}
+            {isStory(active, versionOfTab.options) ? (
+              <p
+                className="mx-4 mb-3 rounded-lg border border-border bg-foreground/[0.02] px-3 py-2 text-xs text-muted-foreground"
+                data-testid="story-notice"
+                role="status"
+              >
+                This {CHANNEL_META[active].label} post is a story: one image or video, shown for 24
+                hours, without this text. The text goes to your other platforms.
+              </p>
+            ) : null}
+            {namedElsewhere ? (
+              <p
+                className="mx-4 mb-3 rounded-lg border border-amber-400/30 bg-amber-400/[0.05] px-3 py-2 text-xs text-amber-700 dark:text-amber-200"
+                data-testid="names-other-platform"
+                role="status"
+              >
+                This {CHANNEL_META[active].label} post mentions {namedElsewhere}. Check that is what
+                you mean to say here.
+              </p>
+            ) : null}
+            {done ? (
+              <p
+                className="mx-4 mb-3 rounded-lg border border-border bg-foreground/[0.02] px-3 py-2 text-xs text-muted-foreground"
+                data-testid="live-notice"
+                role="status"
+              >
+                {locked
+                  ? `This post is ${done}. Changes here would not reach it, so its text is locked. To send a changed version, post it again as new.`
+                  : `Already ${done}. Changes here only reach the platforms not sent yet.`}
+              </p>
+            ) : null}
+            <TargetBanner draft={server} />
+            {canEditText && server.kind === 'article' ? (
+              <ArticleTools
+                article={document.article}
+                onChange={(article) => update(() => ({ article }))}
+                editor={editor}
+                upload={services.uploadFile}
+              />
+            ) : null}
+            {/* A paste can become a thread: its tools show here until it is split or dismissed. */}
+            {pasteNotice && threadTools && !optionsShown ? (
+              <div className="relative mx-4 mb-3 rounded-xl border border-border bg-card">
+                {threadTools(true)}
+                <Button
+                  aria-label="Dismiss the paste notice"
+                  className="absolute top-2 right-2"
+                  onClick={() => setPasteNotice(false)}
+                  size="sm"
+                  variant="ghost"
+                >
+                  <XIcon aria-hidden className="size-4" />
                 </Button>
               </div>
             ) : null}
-            {active === primary ? (
+          </>
+        )}
+        {/* The width of the phone and feed previews it draws; wider would only stretch them. */}
+        {previewing ? (
+          <div className="mx-auto w-full max-w-[419px] flex-1">{previewPanel}</div>
+        ) : null}
+        {/* Hidden, not removed: unmounting would drop the live room, undo history and caret. */}
+        {/* A column, so the publish bar below is pushed to the foot of the
+              page: its day and time stay in one place whatever the post's length. */}
+        <div
+          className={cn('relative flex flex-1 flex-col', previewing && 'hidden')}
+          data-testid="composer-body"
+          ref={bodyArea}
+          onPasteCapture={() => setPasteNotice(true)}
+        >
+          {canEdit && legacyCount(active === primary ? document.value : versionOfTab.body) > 0 ? (
+            <div
+              className={cn(
+                'mb-2 flex flex-wrap items-center gap-2 text-caption text-muted-foreground',
+                POST_COLUMN
+              )}
+              data-testid="legacy-formatting"
+              role="status"
+            >
+              <InfoIcon aria-hidden className="size-4 shrink-0" />
+              <span>Headings, callouts and colored text in this draft post as plain text.</span>
+              <Button
+                onClick={() => editor.current && convertLegacyBlocks(editor.current)}
+                size="sm"
+                variant="outline"
+              >
+                Convert to text
+              </Button>
+            </div>
+          ) : null}
+          {active === primary ? (
+            <DraftEditor
+              {...editorProps}
+              collaboration={collaboration}
+              initialDiscussions={readDiscussionsOnce(initial)}
+              initialValue={document.value}
+              // A new generation is a new live room. Without one, every body save
+              // bumps it, and keying on it remounted the editor (and lost focus) per save.
+              key={`primary-${editorKey}${collaboration ? `-${server.collabGeneration}` : ''}`}
+              onChange={(next) => update({ value: next })}
+              onDiscussionsChange={onDiscussionsChange}
+              onEditor={(next) => {
+                // A tab without its own editor must not reach the one that has left the page.
+                editor.current = next
+                setPrimaryEditor(next)
+                if (!next) return
+                editorChannel.current = active
+                setEditorInstance(next)
+              }}
+              toolbarExtras={(documentActions) => (
+                <ComposerToolbar
+                  aiEnabled={aiEnabled}
+                  channel={active}
+                  document={documentActions}
+                  draftId={initial.id}
+                  onDescriptionSaved={onDescriptionSaved}
+                  onSnippetsChange={() => setSnippetsRead((count) => count + 1)}
+                  onTool={setTool}
+                  setId={snippetSet}
+                  tool={tool}
+                />
+              )}
+            />
+          ) : versionOfTab.mode === 'manual' ? (
+            <>
+              <ManualVersionNotice
+                channel={active}
+                onCompare={() => setDialog('compare')}
+                onResync={canEdit ? () => setResync(active) : undefined}
+                primary={primary}
+                value={document.value as PlateBody}
+                versions={document.versions}
+              />
               <DraftEditor
                 {...editorProps}
-                collaboration={collaboration}
-                initialDiscussions={readDiscussionsOnce(initial)}
-                initialValue={document.value}
-                // A new generation is a new live room. Without one, every body save
-                // bumps it, and keying on it remounted the editor (and lost focus) per save.
-                key={`primary-${editorKey}${collaboration ? `-${server.collabGeneration}` : ''}`}
-                onChange={(next) => update({ value: next })}
-                onDiscussionsChange={onDiscussionsChange}
+                collaboration={null}
+                initialDiscussions={{ threads: [], users: {} }}
+                initialValue={(versionOfTab.body ?? []) as Value}
+                key={`version-${active}-${editorKey}`}
+                onChange={(next) =>
+                  update((current) => ({
+                    versions: withVersion(current.versions, {
+                      ...versionFor(current.versions, active),
+                      body: next as PlateBody,
+                    }),
+                  }))
+                }
+                onDiscussionsChange={() => undefined}
                 onEditor={(next) => {
                   // A tab without its own editor must not reach the one that has left the page.
                   editor.current = next
-                  setPrimaryEditor(next)
                   if (!next) return
                   editorChannel.current = active
                   setEditorInstance(next)
@@ -2180,255 +2231,222 @@ export function WriteComposer({
                   />
                 )}
               />
-            ) : versionOfTab.mode === 'manual' ? (
-              <>
-                <ManualVersionNotice
-                  channel={active}
-                  onCompare={() => setDialog('compare')}
-                  onResync={canEdit ? () => setResync(active) : undefined}
-                  primary={primary}
-                  value={document.value as PlateBody}
-                  versions={document.versions}
-                />
-                <DraftEditor
-                  {...editorProps}
-                  collaboration={null}
-                  initialDiscussions={{ threads: [], users: {} }}
-                  initialValue={(versionOfTab.body ?? []) as Value}
-                  key={`version-${active}-${editorKey}`}
-                  onChange={(next) =>
-                    update((current) => ({
-                      versions: withVersion(current.versions, {
-                        ...versionFor(current.versions, active),
-                        body: next as PlateBody,
-                      }),
-                    }))
-                  }
-                  onDiscussionsChange={() => undefined}
-                  onEditor={(next) => {
-                    // A tab without its own editor must not reach the one that has left the page.
-                    editor.current = next
-                    if (!next) return
-                    editorChannel.current = active
-                    setEditorInstance(next)
-                  }}
-                  toolbarExtras={(documentActions) => (
-                    <ComposerToolbar
-                      aiEnabled={aiEnabled}
-                      channel={active}
-                      document={documentActions}
-                      draftId={initial.id}
-                      onDescriptionSaved={onDescriptionSaved}
-                      onSnippetsChange={() => setSnippetsRead((count) => count + 1)}
-                      onTool={setTool}
-                      setId={snippetSet}
-                      tool={tool}
-                    />
-                  )}
-                />
-              </>
-            ) : (
-              <SyncedVersion
-                channel={active}
-                header={postHeader()}
-                limit={activePublication.serialized.limit}
-                onSplit={
-                  canEditText && CAPABILITIES[active].thread
-                    ? () => {
-                        try {
-                          const forked = forkVersion(
-                            document.versions,
-                            active,
-                            document.value as PlateBody,
-                            version.current,
-                            true
-                          )
-                          const own = versionFor(forked, active)
-                          const body = splitThread(
-                            own.body ?? [],
-                            active,
-                            activePublication.serialized.limit,
-                            own.options?.numbering
-                          )
-                          update({ versions: withVersion(forked, { ...own, body }) })
-                        } catch (error) {
-                          toast.error(
-                            error instanceof Error ? error.message : 'The text could not be split.'
-                          )
-                        }
+            </>
+          ) : (
+            <SyncedVersion
+              channel={active}
+              header={postHeader()}
+              limit={activePublication.serialized.limit}
+              onSplit={
+                canEditText && CAPABILITIES[active].thread
+                  ? () => {
+                      try {
+                        const forked = forkVersion(
+                          document.versions,
+                          active,
+                          document.value as PlateBody,
+                          version.current,
+                          true
+                        )
+                        const own = versionFor(forked, active)
+                        const body = splitThread(
+                          own.body ?? [],
+                          active,
+                          activePublication.serialized.limit,
+                          own.options?.numbering
+                        )
+                        update({ versions: withVersion(forked, { ...own, body }) })
+                      } catch (error) {
+                        toast.error(
+                          error instanceof Error ? error.message : 'The text could not be split.'
+                        )
                       }
-                    : undefined
-                }
-                onFork={
-                  canEditText
-                    ? () =>
-                        update((current) => ({
-                          versions: forkVersion(
-                            current.versions,
-                            active,
-                            current.value as PlateBody,
-                            version.current,
-                            Boolean(CAPABILITIES[active].thread)
-                          ),
-                        }))
-                    : undefined
-                }
-                primary={primary}
-                publishing={publishing}
-                value={document.value as PlateBody}
-              />
-            )}
-            {focus ? null : (
-              <>
-          {server.kind === 'article' ? null : (
-            <IncomingMedia
-              draftId={initial.id}
-              // Only the main version's live editor takes arrivals; another version waits.
-              editor={canEditText ? primaryEditor : null}
+                    }
+                  : undefined
+              }
+              onFork={
+                canEditText
+                  ? () =>
+                      update((current) => ({
+                        versions: forkVersion(
+                          current.versions,
+                          active,
+                          current.value as PlateBody,
+                          version.current,
+                          Boolean(CAPABILITIES[active].thread)
+                        ),
+                      }))
+                  : undefined
+              }
+              primary={primary}
+              publishing={publishing}
+              value={document.value as PlateBody}
             />
           )}
-          {server.kind === 'article' ? null : (
-            <MediaStrip
-              canEdit={canEditText}
-              channel={active}
-              editor={ownEditor ? editorInstance : null}
-              onBrowse={() => setTool('library')}
-              onEditMain={() => setTab(primary)}
-              onManage={() => setTool('media')}
-              value={active !== primary && ownEditor ? ((versionOfTab.body ?? []) as Value) : document.value}
-            />
-          )}
-          {canEditText && server.kind !== 'article' ? (
-            <LinkCards
-              text={activePublication.serialized.posts.map((post) => post.caption).join('\n')}
-              channel={active}
-              cards={versionOfTab.options?.linkPreviews ?? []}
-              onChange={(card) =>
-                update((current) => {
-                  const options = versionFor(current.versions, active).options ?? {}
-                  return {
-                    versions: withOptions(current.versions, active, {
-                      ...options,
-                      linkPreviews: [
-                        ...(options.linkPreviews ?? []).filter((item) => item.url !== card.url),
-                        card,
-                      ].slice(-25),
-                    }),
+          {focus ? null : (
+            <>
+              {server.kind === 'article' ? null : (
+                <IncomingMedia
+                  draftId={initial.id}
+                  // Only the main version's live editor takes arrivals; another version waits.
+                  editor={canEditText ? primaryEditor : null}
+                />
+              )}
+              {server.kind === 'article' ? null : (
+                <MediaStrip
+                  canEdit={canEditText}
+                  channel={active}
+                  editor={ownEditor ? editorInstance : null}
+                  onBrowse={() => setTool('library')}
+                  onEditMain={() => setTab(primary)}
+                  onManage={() => setTool('media')}
+                  value={
+                    active !== primary && ownEditor
+                      ? ((versionOfTab.body ?? []) as Value)
+                      : document.value
                   }
-                })
-              }
-              onQuote={(url) => {
-                void (async () => {
-                  await flush()
-                  const next = await draftsApi.create({
-                    kind: 'quote',
-                    socialSetId: server.socialSetId ?? undefined,
-                    target: { url },
-                    body: bodyFor(document.value as PlateBody, document.versions, active),
-                  })
-                  router.push(`/publish/${next.id}`)
-                })().catch((error) =>
-                  toast.error(
-                    error instanceof Error ? error.message : 'The quote draft could not be created.'
+                />
+              )}
+              {canEditText && server.kind !== 'article' ? (
+                <LinkCards
+                  text={activePublication.serialized.posts.map((post) => post.caption).join('\n')}
+                  channel={active}
+                  cards={versionOfTab.options?.linkPreviews ?? []}
+                  onChange={(card) =>
+                    update((current) => {
+                      const options = versionFor(current.versions, active).options ?? {}
+                      return {
+                        versions: withOptions(current.versions, active, {
+                          ...options,
+                          linkPreviews: [
+                            ...(options.linkPreviews ?? []).filter((item) => item.url !== card.url),
+                            card,
+                          ].slice(-25),
+                        }),
+                      }
+                    })
+                  }
+                  onQuote={(url) => {
+                    void (async () => {
+                      await flush()
+                      const next = await draftsApi.create({
+                        kind: 'quote',
+                        socialSetId: server.socialSetId ?? undefined,
+                        target: { url },
+                        body: bodyFor(document.value as PlateBody, document.versions, active),
+                      })
+                      router.push(`/publish/${next.id}`)
+                    })().catch((error) =>
+                      toast.error(
+                        error instanceof Error
+                          ? error.message
+                          : 'The quote draft could not be created.'
+                      )
+                    )
+                  }}
+                />
+              ) : null}
+              <div
+                className={cn('mb-6 flex flex-wrap justify-end gap-3', POST_COLUMN)}
+                data-testid="platform-counters"
+              >
+                {/* One limit per tab: the edited platform's, when its posts show none in their headers. */}
+                {items
+                  .filter(
+                    (item) =>
+                      item.account.channel === active &&
+                      ((active !== primary && versionOfTab.mode !== 'manual') ||
+                        item.publication.serialized.posts.length === 0)
                   )
-                )
-              }}
-            />
-          ) : null}
-            <div
-              className={cn('mb-6 flex flex-wrap justify-end gap-3', POST_COLUMN)}
-              data-testid="platform-counters"
-            >
-              {/* One limit per tab: the edited platform's, when its posts show none in their headers. */}
-              {items
-                .filter(
-                  (item) =>
-                    item.account.channel === active &&
-                    ((active !== primary && versionOfTab.mode !== 'manual') ||
-                      item.publication.serialized.posts.length === 0)
-                )
-                .map((item) => {
-                  return (
-                    <span
-                      className={cn(
-                        'flex items-center gap-1 text-xs',
-                        over.includes(item.account.channel)
-                          ? 'text-red-700 dark:text-red-400'
-                          : 'text-muted-foreground'
-                      )}
-                      data-testid={`counter-${item.account.channel}`}
-                      key={item.account.id}
-                    >
-                      <ChannelIcon channel={item.account.channel} />
-                      {item.publication.serialized.length} / {item.publication.serialized.limit}
-                      {item.publication.serialized.limit >
-                      CAPABILITIES[item.account.channel].captionLimit ? (
-                        <span className="text-muted-foreground">
-                          ({CAPABILITIES[item.account.channel].captionLimit} for a standard account)
-                        </span>
-                      ) : null}
-                    </span>
+                  .map((item) => {
+                    return (
+                      <span
+                        className={cn(
+                          'flex items-center gap-1 text-xs',
+                          over.includes(item.account.channel)
+                            ? 'text-red-700 dark:text-red-400'
+                            : 'text-muted-foreground'
+                        )}
+                        data-testid={`counter-${item.account.channel}`}
+                        key={item.account.id}
+                      >
+                        <ChannelIcon channel={item.account.channel} />
+                        {item.publication.serialized.length} / {item.publication.serialized.limit}
+                        {item.publication.serialized.limit >
+                        CAPABILITIES[item.account.channel].captionLimit ? (
+                          <span className="text-muted-foreground">
+                            ({CAPABILITIES[item.account.channel].captionLimit} for a standard
+                            account)
+                          </span>
+                        ) : null}
+                      </span>
+                    )
+                  })}
+              </div>
+              <DraftPosts
+                canSchedule={canPublish}
+                edited={edited}
+                fixFor={(platform) => {
+                  const channel = channelForPlatform(platform)
+                  const found = blockers.filter((blocker) => blocker.channel === channel)
+                  if (!channel || found.length === 0) return null
+                  return {
+                    // A retry waits while the platform's account or required options are unfinished.
+                    blocksRetry: found.some(
+                      (blocker) => blocker.fix === 'account' || blocker.options
+                    ),
+                    label: blockerFixLabel(found[0]),
+                    open: () => jumpTo(found[0]),
+                    problems: found.map((blocker) =>
+                      blocker.text.replace(`${CHANNEL_META[channel].label}: `, '')
+                    ),
+                  }
+                }}
+                notAttempted={items
+                  .filter(
+                    (item) => !posts.some((post) => post.channelConnectionId === item.account.id)
                   )
-                })}
-            </div>
-            <DraftPosts
-              canSchedule={canPublish}
-              edited={edited}
-              fixFor={(platform) => {
-                const channel = channelForPlatform(platform)
-                const found = blockers.filter((blocker) => blocker.channel === channel)
-                if (!channel || found.length === 0) return null
-                return {
-                  // A retry waits while the platform's account or required options are unfinished.
-                  blocksRetry: found.some((blocker) => blocker.fix === 'account' || blocker.options),
-                  label: blockerFixLabel(found[0]),
-                  open: () => jumpTo(found[0]),
-                  problems: found.map((blocker) =>
-                    blocker.text.replace(`${CHANNEL_META[channel].label}: `, '')
-                  ),
+                  .map(({ account: destination }) => ({
+                    channel: destination.channel,
+                    id: destination.id,
+                    label: CHANNEL_META[destination.channel].label,
+                  }))}
+                zone={set?.timeZone}
+                onReschedule={
+                  canPublish && edited.size > 0 ? () => setDialog('schedule') : undefined
                 }
-              }}
-              notAttempted={items
-                .filter((item) => !posts.some((post) => post.channelConnectionId === item.account.id))
-                .map(({ account: destination }) => ({
-                  channel: destination.channel,
-                  id: destination.id,
-                  label: CHANNEL_META[destination.channel].label,
-                }))}
-              zone={set?.timeZone}
-              onReschedule={canPublish && edited.size > 0 ? () => setDialog('schedule') : undefined}
-              onCancel={async (postId) => {
-                try {
-                  await trpcClient.scheduledPost.cancel.mutate({ scheduledPostId: postId })
-                  await refreshPosts()
-                  toast.success('Post cancelled.')
-                } catch (error) {
-                  toast.error(
-                    error instanceof Error ? error.message : 'The post could not be cancelled.'
+                onCancel={async (postId) => {
+                  try {
+                    await trpcClient.scheduledPost.cancel.mutate({ scheduledPostId: postId })
+                    await refreshPosts()
+                    toast.success('Post cancelled.')
+                  } catch (error) {
+                    toast.error(
+                      error instanceof Error ? error.message : 'The post could not be cancelled.'
+                    )
+                  }
+                }}
+                onChange={(changed) =>
+                  setPosts((current) =>
+                    current.some((post) => post.id === changed.id)
+                      ? current.map((post) => (post.id === changed.id ? changed : post))
+                      : [changed, ...current]
                   )
                 }
-              }}
-              onChange={(changed) =>
-                setPosts((current) =>
-                  current.some((post) => post.id === changed.id)
-                    ? current.map((post) => (post.id === changed.id ? changed : post))
-                    : [changed, ...current]
-                )
-              }
-              onEdit={(platform) => {
-                const channel = channelForPlatform(platform)
-                if (channel && channels.includes(channel)) setTab(channel)
-                focusRoot.current?.closest('main')?.scrollTo({ top: 0 })
-              }}
-              posts={posts}
-            />
-              </>
-            )}
-            {/* Takes the slack under a short post, so the bar below it does not
+                onEdit={(platform) => {
+                  const channel = channelForPlatform(platform)
+                  if (channel && channels.includes(channel)) setTab(channel)
+                  focusRoot.current?.closest('main')?.scrollTo({ top: 0 })
+                }}
+                posts={posts}
+              />
+            </>
+          )}
+          {/* Takes the slack under a short post, so the bar below it does not
                 float in the middle of the page. */}
-            <div className="h-32 shrink-0 grow" />
-            {/* Below the post, so the caret comes first, and pinned so it stays in view. */}
-            {showSchedule || (canEdit && !focus) ? (
+          <div className="h-32 shrink-0 grow" />
+          {/* Below the post, so the caret comes first, and pinned so it stays in view. */}
+          {showSchedule || (canEdit && !focus) ? (
             <div
               className={cn(
                 'sticky bottom-0 z-10 grid gap-2 border-t border-border bg-background pt-3',
@@ -2445,7 +2463,9 @@ export function WriteComposer({
                   />
                   {postCount > 1 ? (
                     <span className="text-label text-muted-foreground" data-testid="thread-label">
-                      <span className="font-medium text-foreground">Thread · {postCount} posts</span>
+                      <span className="font-medium text-foreground">
+                        Thread · {postCount} posts
+                      </span>
                       {' · '}
                       {CAPABILITIES[primary].thread
                         ? `${postCount === 2 ? 'post 2 replies' : `posts 2–${postCount} reply in order`} to post 1 on ${CHANNEL_META[primary].label}`
@@ -2492,297 +2512,298 @@ export function WriteComposer({
                 />
               )}
             </div>
-            ) : null}
-          </div>
+          ) : null}
         </div>
-        {sidePanel && !focus && !narrow && !settingsOpen(params) ? (
-          <aside
-            aria-label={PANEL_TITLES[sidePanel]}
-            // Sticky at the frame's height, so the panel stays in view as the draft scrolls.
-            className={cn(
-              'sticky top-0 max-h-[calc(100vh-1rem-2px)] min-w-64 self-start overflow-y-auto border-l border-border animate-in fade-in duration-150',
-              split ? 'max-w-[70%]' : 'max-w-[48vw]',
-              // The assistant fills the column (its max height caps it) so its message box sits at the foot.
-            )}
-            ref={fitToScroller}
-            data-composer-panel
-            data-testid={split ? 'workspace-side-column' : undefined}
-            style={{ width: panelWidth }}
-          >
-            <div
-              role="separator"
-              aria-label="Resize sidebar"
-              aria-orientation="vertical"
-              aria-valuemin={panelLimits(bodyArea.current?.closest('main')?.clientWidth ?? 0).min}
-              aria-valuemax={panelLimits(bodyArea.current?.closest('main')?.clientWidth ?? 0).max}
-              aria-valuenow={panelWidth}
-              tabIndex={0}
-              className="absolute inset-y-0 left-0 z-10 w-1 cursor-col-resize touch-none hover:bg-sky-400 focus:bg-sky-400"
-              onPointerDown={(event) => {
-                resize.current = { x: event.clientX, width: panelWidth }
-                event.currentTarget.setPointerCapture(event.pointerId)
-              }}
-              onPointerMove={(event) => {
-                if (!resize.current) return
+      </div>
+      {sidePanel && !focus && !narrow && !settingsOpen(params) ? (
+        <aside
+          aria-label={PANEL_TITLES[sidePanel]}
+          // Sticky at the frame's height, so the panel stays in view as the draft scrolls.
+          className={cn(
+            'sticky top-0 max-h-[calc(100vh-1rem-2px)] min-w-64 self-start overflow-y-auto border-l border-border animate-in fade-in duration-150',
+            split ? 'max-w-[70%]' : 'max-w-[48vw]'
+            // The assistant fills the column (its max height caps it) so its message box sits at the foot.
+          )}
+          ref={fitToScroller}
+          data-composer-panel
+          data-testid={split ? 'workspace-side-column' : undefined}
+          style={{ width: panelWidth }}
+        >
+          <div
+            role="separator"
+            aria-label="Resize sidebar"
+            aria-orientation="vertical"
+            aria-valuemin={panelLimits(bodyArea.current?.closest('main')?.clientWidth ?? 0).min}
+            aria-valuemax={panelLimits(bodyArea.current?.closest('main')?.clientWidth ?? 0).max}
+            aria-valuenow={panelWidth}
+            tabIndex={0}
+            className="absolute inset-y-0 left-0 z-10 w-1 cursor-col-resize touch-none hover:bg-sky-400 focus:bg-sky-400"
+            onPointerDown={(event) => {
+              resize.current = { x: event.clientX, width: panelWidth }
+              event.currentTarget.setPointerCapture(event.pointerId)
+            }}
+            onPointerMove={(event) => {
+              if (!resize.current) return
+              const { max, min } = panelLimits(bodyArea.current?.closest('main')?.clientWidth ?? 0)
+              setPanelWidth(
+                Math.min(
+                  max,
+                  Math.max(min, resize.current.width + resize.current.x - event.clientX)
+                )
+              )
+            }}
+            onPointerUp={() => {
+              resize.current = null
+              rememberWorkspaceShare(split, panelWidth, bodyArea.current)
+            }}
+            onPointerCancel={() => {
+              resize.current = null
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+                event.preventDefault()
                 const { max, min } = panelLimits(
                   bodyArea.current?.closest('main')?.clientWidth ?? 0
                 )
-                setPanelWidth(
-                  Math.min(max, Math.max(min, resize.current.width + resize.current.x - event.clientX))
+                const next = Math.min(
+                  max,
+                  Math.max(min, panelWidth + (event.key === 'ArrowLeft' ? 32 : -32))
                 )
-              }}
-              onPointerUp={() => {
-                resize.current = null
-                rememberWorkspaceShare(split, panelWidth, bodyArea.current)
-              }}
-              onPointerCancel={() => {
-                resize.current = null
-              }}
-              onKeyDown={(event) => {
-                if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
-                  event.preventDefault()
-                  const { max, min } = panelLimits(
-                    bodyArea.current?.closest('main')?.clientWidth ?? 0
-                  )
-                  const next = Math.min(
-                    max,
-                    Math.max(min, panelWidth + (event.key === 'ArrowLeft' ? 32 : -32))
-                  )
-                  setPanelWidth(next)
-                  rememberWorkspaceShare(split, next, bodyArea.current)
-                }
-              }}
-            />
-            {/* The workspace's preview is its standing column, so it has no close. */}
-            {split && sidePanel === 'preview' ? (
-              <div className="border-b border-border px-4 py-2">
-                <h2 className="text-ui-lg font-medium text-foreground">Preview</h2>
-              </div>
-            ) : (
-              <PanelHeader onClose={() => setPanel(null)} title={PANEL_TITLES[sidePanel]} />
-            )}
-            {panelContent}
-          </aside>
-        ) : null}
-        {sidePanel && !focus && narrow && !settingsOpen(params) ? (
-          <>
-            <Sheet onOpenChange={(open) => !open && setPanel(null)} open>
-              <SheetContent className="w-full overflow-y-auto p-0 sm:max-w-md" side="right">
-                <SheetHeader>
-                  <SheetTitle>{PANEL_TITLES[sidePanel]}</SheetTitle>
-                  <SheetDescription className="sr-only">
-                    {PANEL_TITLES[sidePanel]} for this draft
-                  </SheetDescription>
-                </SheetHeader>
-                {panelContent}
-              </SheetContent>
-            </Sheet>
-          </>
-        ) : null}
-        {description ? (
-          <PreviewImageDescription
-            assetId={description.assetId}
-            initialAlt={description.alt}
-            onClose={() => setDescription(null)}
-            onSaved={(alt) => onDescriptionSaved(description.assetId, alt)}
-          />
-        ) : null}
-        <AlertDialog onOpenChange={setPostAgain} open={postAgain}>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>Post this again as a new draft?</AlertDialogTitle>
-              <AlertDialogDescription>
-                This post is already live, so it stays as it is. The copy starts with no schedule:
-                nothing goes out until you schedule it. Platforms can treat the same text posted
-                twice as spam, so change it if you can.
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>Keep this one</AlertDialogCancel>
-              <AlertDialogAction
-                onClick={() =>
-                  void (async () => {
-                    await flush()
-                    const copy = await writeApi.duplicate(initial.id)
-                    router.push(`/publish/${copy.draft.id}`)
-                  })().catch((error: unknown) =>
-                    toast.error(
-                      error instanceof Error ? error.message : 'The copy could not be made.'
-                    )
-                  )
-                }
-              >
-                Make a new draft
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
-        {dialog === 'schedule' || dialog === 'queue' ? (
-          <ScheduleDialog
-            context={context}
-            initialDay={params.get('day') ?? undefined}
-            initialTime={params.get('time') ?? undefined}
-            initialQueue={dialog === 'queue'}
-            onPreview={() => {
-              setDialog(null)
-              setPanel('preview')
-            }}
-            onClose={() => setDialog(null)}
-          />
-        ) : null}
-        {dialog === 'publish' ? (
-          <PublishReview
-            context={context}
-            onClose={() => setDialog(null)}
-            onPreview={() => {
-              setDialog(null)
-              setPanel('preview')
+                setPanelWidth(next)
+                rememberWorkspaceShare(split, next, bodyArea.current)
+              }
             }}
           />
-        ) : null}
-        <ResyncDialog
-          channel={resync}
-          onClose={() => setResync(null)}
-          onResynced={(versions) => update({ versions })}
+          {/* The workspace's preview is its standing column, so it has no close. */}
+          {split && sidePanel === 'preview' ? (
+            <div className="border-b border-border px-4 py-2">
+              <h2 className="text-ui-lg font-medium text-foreground">Preview</h2>
+            </div>
+          ) : (
+            <PanelHeader onClose={() => setPanel(null)} title={PANEL_TITLES[sidePanel]} />
+          )}
+          {panelContent}
+        </aside>
+      ) : null}
+      {sidePanel && !focus && narrow && !settingsOpen(params) ? (
+        <>
+          <Sheet onOpenChange={(open) => !open && setPanel(null)} open>
+            <SheetContent className="w-full overflow-y-auto p-0 sm:max-w-md" side="right">
+              <SheetHeader>
+                <SheetTitle>{PANEL_TITLES[sidePanel]}</SheetTitle>
+                <SheetDescription className="sr-only">
+                  {PANEL_TITLES[sidePanel]} for this draft
+                </SheetDescription>
+              </SheetHeader>
+              {panelContent}
+            </SheetContent>
+          </Sheet>
+        </>
+      ) : null}
+      {description ? (
+        <PreviewImageDescription
+          assetId={description.assetId}
+          initialAlt={description.alt}
+          onClose={() => setDescription(null)}
+          onSaved={(alt) => onDescriptionSaved(description.assetId, alt)}
+        />
+      ) : null}
+      <AlertDialog onOpenChange={setPostAgain} open={postAgain}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Post this again as a new draft?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This post is already live, so it stays as it is. The copy starts with no schedule:
+              nothing goes out until you schedule it. Platforms can treat the same text posted twice
+              as spam, so change it if you can.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep this one</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() =>
+                void (async () => {
+                  await flush()
+                  const copy = await writeApi.duplicate(initial.id)
+                  router.push(`/publish/${copy.draft.id}`)
+                })().catch((error: unknown) =>
+                  toast.error(
+                    error instanceof Error ? error.message : 'The copy could not be made.'
+                  )
+                )
+              }
+            >
+              Make a new draft
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      {dialog === 'schedule' || dialog === 'queue' ? (
+        <ScheduleDialog
+          context={context}
+          initialDay={params.get('day') ?? undefined}
+          initialTime={params.get('time') ?? undefined}
+          initialQueue={dialog === 'queue'}
+          onPreview={() => {
+            setDialog(null)
+            setPanel('preview')
+          }}
+          onClose={() => setDialog(null)}
+        />
+      ) : null}
+      {dialog === 'publish' ? (
+        <PublishReview
+          context={context}
+          onClose={() => setDialog(null)}
+          onPreview={() => {
+            setDialog(null)
+            setPanel('preview')
+          }}
+        />
+      ) : null}
+      <ResyncDialog
+        channel={resync}
+        onClose={() => setResync(null)}
+        onResynced={(versions) => update({ versions })}
+        primary={primary}
+        versions={document.versions}
+      />
+      {dialog === 'share' ? (
+        <ShareDialog
+          onInsertLink={
+            CAPABILITIES[active].thread
+              ? (link) => {
+                  if (editor.current) appendPost(editor.current, `Read the thread: ${link}`)
+                }
+              : undefined
+          }
+          canEdit={canEdit}
+          draft={server}
+          onClose={() => {
+            setDialog(null)
+            requestAnimationFrame(() => shareButton.current?.focus())
+          }}
+          onDraft={setServer}
+        />
+      ) : null}
+      {dialog === 'copy-poll' && copiedPoll ? (
+        <CopyPollDialog
+          source={copiedPoll.channel}
+          poll={copiedPoll.poll}
+          destinations={accounts.map((account) => ({
+            channel: account.channel,
+            limits: account.pollLimits,
+          }))}
+          onClose={() => setDialog(null)}
+          onPrepare={(target) => {
+            if (target !== primary && versionFor(document.versions, target).mode !== 'manual')
+              update((current) => ({
+                versions: forkVersion(
+                  current.versions,
+                  target,
+                  current.value as PlateBody,
+                  server.version,
+                  Boolean(CAPABILITIES[target].thread)
+                ),
+              }))
+            setTab(target)
+          }}
+          onCopy={(target, poll) => {
+            const current = editor.current
+            const index = current?.children.findIndex((node) => node.type === 'post_break') ?? -1
+            if (!current || editorChannel.current !== target || index < 0) {
+              toast.info('Wait for the destination editor to load, then copy the poll.')
+              return false
+            }
+            current.tf.setNodes({ poll: structuredClone(poll) }, { at: [index] })
+            toast.success('Poll copied. Review the destination before scheduling.')
+            return true
+          }}
+        />
+      ) : null}
+      {dialog === 'media' && editorInstance ? (
+        <MediaImportDialog
+          editor={editorInstance}
+          returnedAsset={params.get('attach') ?? ''}
+          returnedType={params.get('attachType') ?? ''}
+          onClose={() => {
+            setDialog(null)
+            const url = new URL(window.location.href)
+            url.searchParams.delete('attach')
+            url.searchParams.delete('attachType')
+            window.history.replaceState(null, '', url)
+          }}
+        />
+      ) : null}
+      {dialog === 'paste' ? (
+        <PasteThreadDialog
+          channel={active}
+          editor={editor}
+          limit={activePublication.serialized.limit}
+          onClose={() => setDialog(null)}
+        />
+      ) : null}
+      {dialog === 'backups' ? (
+        <BackupsBrowser
+          channels={channels}
+          current={document.value as PlateBody}
+          draftId={initial.id}
+          onClose={() => setDialog(null)}
+        />
+      ) : null}
+      {dialog === 'compare' ? (
+        <CompareDialog
+          channel={active}
+          onClose={() => setDialog(null)}
           primary={primary}
+          value={document.value as PlateBody}
           versions={document.versions}
         />
-        {dialog === 'share' ? (
-          <ShareDialog
-            onInsertLink={
-              CAPABILITIES[active].thread
-                ? (link) => {
-                    if (editor.current) appendPost(editor.current, `Read the thread: ${link}`)
-                  }
-                : undefined
-            }
-            canEdit={canEdit}
-            draft={server}
-            onClose={() => {
-              setDialog(null)
-              requestAnimationFrame(() => shareButton.current?.focus())
-            }}
-            onDraft={setServer}
-          />
-        ) : null}
-        {dialog === 'copy-poll' && copiedPoll ? (
-          <CopyPollDialog
-            source={copiedPoll.channel}
-            poll={copiedPoll.poll}
-            destinations={accounts.map((account) => ({
-              channel: account.channel,
-              limits: account.pollLimits,
-            }))}
-            onClose={() => setDialog(null)}
-            onPrepare={(target) => {
-              if (target !== primary && versionFor(document.versions, target).mode !== 'manual')
-                update((current) => ({
-                  versions: forkVersion(
-                    current.versions,
-                    target,
-                    current.value as PlateBody,
-                    server.version,
-                    Boolean(CAPABILITIES[target].thread)
-                  ),
-                }))
-              setTab(target)
-            }}
-            onCopy={(target, poll) => {
-              const current = editor.current
-              const index = current?.children.findIndex((node) => node.type === 'post_break') ?? -1
-              if (!current || editorChannel.current !== target || index < 0) {
-                toast.info('Wait for the destination editor to load, then copy the poll.')
-                return false
-              }
-              current.tf.setNodes({ poll: structuredClone(poll) }, { at: [index] })
-              toast.success('Poll copied. Review the destination before scheduling.')
-              return true
-            }}
-          />
-        ) : null}
-        {dialog === 'media' && editorInstance ? (
-          <MediaImportDialog
-            editor={editorInstance}
-            returnedAsset={params.get('attach') ?? ''}
-            returnedType={params.get('attachType') ?? ''}
-            onClose={() => {
-              setDialog(null)
-              const url = new URL(window.location.href)
-              url.searchParams.delete('attach')
-              url.searchParams.delete('attachType')
-              window.history.replaceState(null, '', url)
-            }}
-          />
-        ) : null}
-        {dialog === 'paste' ? (
-          <PasteThreadDialog
-            channel={active}
-            editor={editor}
-            limit={activePublication.serialized.limit}
-            onClose={() => setDialog(null)}
-          />
-        ) : null}
-        {dialog === 'backups' ? (
-          <BackupsBrowser
-            channels={channels}
-            current={document.value as PlateBody}
-            draftId={initial.id}
-            onClose={() => setDialog(null)}
-          />
-        ) : null}
-        {dialog === 'compare' ? (
-          <CompareDialog
-            channel={active}
-            onClose={() => setDialog(null)}
-            primary={primary}
-            value={document.value as PlateBody}
-            versions={document.versions}
-          />
-        ) : null}
-      </div>
+      ) : null}
+    </div>
   )
   return (
     <SocialMentionContext.Provider
       value={{ channel: active, setId: server.socialSetId ?? set?.id ?? null }}
     >
       <HashtagsContext.Provider value={vocabulary.hashtags}>
-      <ComposerCommandsContext.Provider
-        value={{
-          addMedia,
-          channel: active,
-          channels,
-          drive,
-          giphy,
-          senja,
-          openTool: setTool,
-          postSetting: (number, setting) => setPostSetting({ at: Date.now(), number, setting }),
-          snippets,
-        }}
-      >
-        <PostSettingRequestContext.Provider value={postSetting}>
-          {aiEnabled ? (
-            <RefineProvider
-              apiRef={refineApi}
-              channel={active}
-              draftId={initial.id}
-              editor={editor}
-              limit={activePublication.serialized.limit}
-              limitFor={limitFor}
-              onVersion={writeVersion}
-              versionBase={(target) =>
-                adaptBody(
-                  (editor.current?.children ?? document.value) as PlateBody,
-                  Boolean(CAPABILITIES[target].thread)
-                )
-              }
-            >
-              {composer}
-            </RefineProvider>
-          ) : (
-            composer
-          )}
-        </PostSettingRequestContext.Provider>
-      </ComposerCommandsContext.Provider>
+        <ComposerCommandsContext.Provider
+          value={{
+            addMedia,
+            channel: active,
+            channels,
+            drive,
+            giphy,
+            senja,
+            openTool: setTool,
+            postSetting: (number, setting) => setPostSetting({ at: Date.now(), number, setting }),
+            snippets,
+          }}
+        >
+          <PostSettingRequestContext.Provider value={postSetting}>
+            {aiEnabled ? (
+              <RefineProvider
+                apiRef={refineApi}
+                channel={active}
+                draftId={initial.id}
+                editor={editor}
+                limit={activePublication.serialized.limit}
+                limitFor={limitFor}
+                onVersion={writeVersion}
+                versionBase={(target) =>
+                  adaptBody(
+                    (editor.current?.children ?? document.value) as PlateBody,
+                    Boolean(CAPABILITIES[target].thread)
+                  )
+                }
+              >
+                {composer}
+              </RefineProvider>
+            ) : (
+              composer
+            )}
+          </PostSettingRequestContext.Provider>
+        </ComposerCommandsContext.Provider>
       </HashtagsContext.Provider>
     </SocialMentionContext.Provider>
   )

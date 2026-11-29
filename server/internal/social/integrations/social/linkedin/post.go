@@ -7,7 +7,9 @@ import (
 	"errors"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/mediadocument"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/medialimits"
+	"mime/multipart"
 	"net/http"
+	"net/textproto"
 	"strings"
 	"time"
 
@@ -100,7 +102,7 @@ type uploaded struct {
 // uploadPicture uploads one media. data holds the bytes for images and
 // converted PDFs; videos pass nil and are streamed chunk-by-chunk from
 // fileName instead of being held in memory.
-func (p *Provider) uploadPicture(ctx context.Context, fileName, accessToken, personID string, data []byte, postType string, isVideo bool) (*uploaded, error) {
+func (p *Provider) uploadPicture(ctx context.Context, fileName, accessToken, personID string, data []byte, postType string, isVideo bool, thumbnailPath, captionPath string) (*uploaded, error) {
 	isPdf := helpers.HasExtension(fileName, "pdf")
 
 	size := int64(len(data))
@@ -121,8 +123,8 @@ func (p *Provider) uploadPicture(ctx context.Context, fileName, accessToken, per
 	request := map[string]any{"owner": authorURN(postType, personID)}
 	if isVideo {
 		request["fileSizeBytes"] = size
-		request["uploadCaptions"] = false
-		request["uploadThumbnail"] = false
+		request["uploadCaptions"] = captionPath != ""
+		request["uploadThumbnail"] = thumbnailPath != ""
 	}
 	body, _ := json.Marshal(map[string]any{"initializeUploadRequest": request})
 	// Uploads stay invisible until a post references them, so a resend is safe.
@@ -135,11 +137,16 @@ func (p *Provider) uploadPicture(ctx context.Context, fileName, accessToken, per
 	var initialized struct {
 		Value struct {
 			UploadURL          string `json:"uploadUrl"`
+			UploadToken        string `json:"uploadToken"`
+			CaptionsUploadURL  string `json:"captionsUploadUrl"`
+			ThumbnailUploadURL string `json:"thumbnailUploadUrl"`
 			Image              string `json:"image"`
 			Video              string `json:"video"`
 			Document           string `json:"document"`
 			UploadInstructions []struct {
 				UploadURL string `json:"uploadUrl"`
+				FirstByte int64  `json:"firstByte"`
+				LastByte  int64  `json:"lastByte"`
 			} `json:"uploadInstructions"`
 		} `json:"value"`
 	}
@@ -161,28 +168,80 @@ func (p *Provider) uploadPicture(ctx context.Context, fileName, accessToken, per
 
 	etags := []any{}
 	if isVideo {
-		// Only the Videos API uses multipart chunked uploads. Each 2MB part is
-		// PUT separately and the returned etags are passed to finalizeUpload.
-		// Each part is read on demand so only one chunk is resident in memory.
-		const chunkSize = 1024 * 1024 * 2
-		for i := int64(0); i < size; i += chunkSize {
-			end := min(i+chunkSize, size)
-			var chunk []byte
-			if data != nil {
-				chunk = data[i:end]
-			} else if chunk, err = p.MediaChunk(ctx, fileName, i, end-1, p.identifier); err != nil {
+		// LinkedIn Videos API returns non-overlapping byte-range instructions (typically 4 MiB each).
+		// When multiple instructions or explicit byte ranges are returned, honor every part's
+		// exact URL and byte range; otherwise fall back to 2 MiB streaming chunks to the single URL.
+		useInstructions := len(value.UploadInstructions) > 1 ||
+			(len(value.UploadInstructions) == 1 && value.UploadInstructions[0].LastByte > 0)
+		if useInstructions {
+			for _, part := range value.UploadInstructions {
+				partURL := part.UploadURL
+				if partURL == "" {
+					partURL = sendURL
+				}
+				start := part.FirstByte
+				if start < 0 || part.LastByte < start {
+					return nil, temporalx.BadBody(p.identifier, "{}", "{}", "LinkedIn returned an invalid video upload byte range")
+				}
+				end := min(part.LastByte+1, size)
+				if start >= size || end <= start {
+					continue
+				}
+				var chunk []byte
+				if data != nil {
+					chunk = data[start:end]
+				} else if chunk, err = p.MediaChunk(ctx, fileName, start, end-1, p.identifier); err != nil {
+					return nil, err
+				}
+				upload, err := p.Fetch(ctx, partURL, integrations.Request{
+					Method: http.MethodPut, Headers: Headers(accessToken, "application/octet-stream"), Body: chunk, Retryable: true,
+				})
+				if err != nil {
+					return nil, err
+				}
+				if etag := upload.Header.Get("etag"); etag != "" {
+					etags = append(etags, etag)
+				} else {
+					etags = append(etags, nil)
+				}
+			}
+		} else {
+			const chunkSize = 1024 * 1024 * 2
+			for i := int64(0); i < size; i += chunkSize {
+				end := min(i+chunkSize, size)
+				var chunk []byte
+				if data != nil {
+					chunk = data[i:end]
+				} else if chunk, err = p.MediaChunk(ctx, fileName, i, end-1, p.identifier); err != nil {
+					return nil, err
+				}
+				upload, err := p.Fetch(ctx, sendURL, integrations.Request{
+					Method: http.MethodPut, Headers: Headers(accessToken, "application/octet-stream"), Body: chunk, Retryable: true,
+				})
+				if err != nil {
+					return nil, err
+				}
+				if etag := upload.Header.Get("etag"); etag != "" {
+					etags = append(etags, etag)
+				} else {
+					etags = append(etags, nil)
+				}
+			}
+		}
+		if thumbnailPath != "" {
+			if value.ThumbnailUploadURL == "" {
+				return nil, temporalx.BadBody(p.identifier, "{}", "{}", "LinkedIn did not return a thumbnail upload URL for this video")
+			}
+			if err := p.uploadVideoThumbnail(ctx, value.ThumbnailUploadURL, accessToken, thumbnailPath); err != nil {
 				return nil, err
 			}
-			upload, err := p.Fetch(ctx, sendURL, integrations.Request{
-				Method: http.MethodPut, Headers: Headers(accessToken, "application/octet-stream"), Body: chunk, Retryable: true,
-			})
-			if err != nil {
-				return nil, err
+		}
+		if captionPath != "" {
+			if value.CaptionsUploadURL == "" {
+				return nil, temporalx.BadBody(p.identifier, "{}", "{}", "LinkedIn did not return a caption upload URL for this video")
 			}
-			if etag := upload.Header.Get("etag"); etag != "" {
-				etags = append(etags, etag)
-			} else {
-				etags = append(etags, nil)
+			if err := p.uploadVideoCaptions(ctx, value.CaptionsUploadURL, accessToken, captionPath); err != nil {
+				return nil, err
 			}
 		}
 	} else {
@@ -203,7 +262,7 @@ func (p *Provider) uploadPicture(ctx context.Context, fileName, accessToken, per
 
 	if isVideo {
 		body, _ := json.Marshal(map[string]any{"finalizeUploadRequest": map[string]any{
-			"video": value.Video, "uploadToken": "", "uploadedPartIds": etags,
+			"video": value.Video, "uploadToken": value.UploadToken, "uploadedPartIds": etags,
 		}})
 		if _, err := p.Fetch(ctx, APIURL+"/rest/videos?action=finalizeUpload", integrations.Request{
 			Method: http.MethodPost, Headers: Headers(accessToken, "application/json"), Body: body, Retryable: true,
@@ -252,11 +311,63 @@ func (p *Provider) mediaProcessingStatus(ctx context.Context, accessToken, urn, 
 	return &status, res.Body, nil
 }
 
+// uploadVideoThumbnail uploads a JPEG or PNG thumbnail image to LinkedIn's
+// thumbnailUploadUrl (PUT with media-type-family: STILLIMAGE).
+func (p *Provider) uploadVideoThumbnail(ctx context.Context, uploadURL, accessToken, thumbnailPath string) error {
+	const maxLinkedInThumbBytes = 5 * 1024 * 1024
+	raw, err := p.ReadOrFetchBounded(ctx, thumbnailPath, maxLinkedInThumbBytes)
+	if err != nil {
+		return err
+	}
+	headers := Headers(accessToken, "application/octet-stream")
+	headers["media-type-family"] = "STILLIMAGE"
+	_, err = p.Fetch(ctx, uploadURL, integrations.Request{
+		Method: http.MethodPut, Headers: headers, Body: raw, Retryable: true,
+	})
+	return err
+}
+
+// uploadVideoCaptions uploads an English SRT file to LinkedIn's captionsUploadUrl
+// (POST multipart/form-data with metadata JSON and file=@captions.srt;type=text/plain).
+func (p *Provider) uploadVideoCaptions(ctx context.Context, uploadURL, accessToken, captionPath string) error {
+	const maxLinkedInCaptionBytes = 2 * 1024 * 1024
+	raw, err := p.ReadOrFetchBounded(ctx, captionPath, maxLinkedInCaptionBytes)
+	if err != nil {
+		return err
+	}
+	var buf bytes.Buffer
+	writer := multipart.NewWriter(&buf)
+	metaJSON := `{"format":"SRT","formattedForEasyReader":true,"largeText":true,"source":"USER_PROVIDED","locale":{"variant":"AMERICAN","country":"US","language":"EN"},"transcriptType":"CLOSED_CAPTION"}`
+	if err := writer.WriteField("metadata", metaJSON); err != nil {
+		return err
+	}
+	partHeader := textproto.MIMEHeader{}
+	partHeader.Set("Content-Disposition", `form-data; name="file"; filename="captions.srt"`)
+	partHeader.Set("Content-Type", "text/plain")
+	part, err := writer.CreatePart(partHeader)
+	if err != nil {
+		return err
+	}
+	if _, err := part.Write(raw); err != nil {
+		return err
+	}
+	if err := writer.Close(); err != nil {
+		return err
+	}
+	headers := Headers(accessToken, writer.FormDataContentType())
+	_, err = p.Fetch(ctx, uploadURL, integrations.Request{
+		Method: http.MethodPost, Headers: headers, Body: buf.Bytes(), Retryable: true,
+	})
+	return err
+}
+
 type mediaItem struct {
 	path string
 	data []byte // set for the converted PDF carousel
 	// video is the asset's stored type; a signed URL's name need not end in .mp4.
-	video bool
+	video         bool
+	thumbnailPath string
+	captionPath   string
 }
 
 // processMedia uploads sequentially on purpose: uploading in parallel holds
@@ -284,7 +395,7 @@ func (p *Provider) processMedia(ctx context.Context, media []mediaItem, accessTo
 				return nil, nil, 0, err
 			}
 		}
-		up, err := p.uploadPicture(ctx, m.path, accessToken, personID, data, postType, m.video)
+		up, err := p.uploadPicture(ctx, m.path, accessToken, personID, data, postType, m.video, m.thumbnailPath, m.captionPath)
 		if err != nil {
 			return nil, nil, 0, err
 		}
@@ -496,7 +607,16 @@ func (p *Provider) PostPendingAs(ctx context.Context, id, accessToken string, po
 		alts = nil
 	} else {
 		for _, m := range first.Media {
-			media = append(media, mediaItem{path: m.Path, video: m.Type == "video" || helpers.HasExtension(m.Path, "mp4")})
+			captionPath := ""
+			if len(m.Captions) > 0 {
+				captionPath = m.Captions[0].Path
+			}
+			media = append(media, mediaItem{
+				path:          m.Path,
+				video:         m.Type == "video" || helpers.HasExtension(m.Path, "mp4"),
+				thumbnailPath: m.Thumbnail,
+				captionPath:   captionPath,
+			})
 			alts = append(alts, m.Alt)
 		}
 	}

@@ -9,6 +9,71 @@ import (
 	"unicode/utf16"
 )
 
+// VideoCaptionTrack references a native subtitle/caption asset uploaded to the workspace.
+type VideoCaptionTrack struct {
+	AssetID  string `json:"assetId"`
+	Language string `json:"language"`
+	Name     string `json:"name,omitempty"`
+}
+
+// ValidateCaptionTracks checks a list of native caption tracks for valid language
+// tags, track names, duplicates, and track count bounds.
+func ValidateCaptionTracks(tracks []VideoCaptionTrack, maxTracks int, allowedLanguages []string, complete bool) error {
+	if len(tracks) == 0 {
+		return nil
+	}
+	if maxTracks > 0 && len(tracks) > maxTracks {
+		return fmt.Errorf("attach up to %d caption tracks", maxTracks)
+	}
+	seen := map[string]bool{}
+	for _, track := range tracks {
+		lang := strings.TrimSpace(track.Language)
+		name := strings.TrimSpace(track.Name)
+		if complete && strings.TrimSpace(track.AssetID) == "" {
+			return fmt.Errorf("each caption track must reference an uploaded subtitle asset")
+		}
+		if lang == "" || len(lang) > 16 || !validCaptionLang(lang) {
+			return fmt.Errorf("choose a valid BCP-47 language code (such as en or es) for each caption track")
+		}
+		if len(allowedLanguages) > 0 {
+			primary := strings.ToLower(strings.SplitN(lang, "-", 2)[0])
+			if !slices.Contains(allowedLanguages, primary) {
+				return fmt.Errorf("this destination only accepts %s caption tracks", strings.Join(allowedLanguages, ", "))
+			}
+		}
+		if len([]rune(name)) > 150 {
+			return fmt.Errorf("keep caption track names under 150 characters")
+		}
+		key := strings.ToLower(lang) + "|" + strings.ToLower(name)
+		if seen[key] {
+			return fmt.Errorf("use a distinct language or track name for each caption track")
+		}
+		seen[key] = true
+	}
+	return nil
+}
+
+func validCaptionLang(lang string) bool {
+	parts := strings.Split(lang, "-")
+	if len(parts) == 0 || len(parts) > 3 {
+		return false
+	}
+	for i, part := range parts {
+		if len(part) < 2 || len(part) > 8 {
+			return false
+		}
+		for _, r := range part {
+			if i == 0 && !((r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z')) {
+				return false
+			}
+			if i > 0 && !((r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9')) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
 // YouTubeOptions preserves the creator's explicit upload metadata.
 type YouTubeOptions struct {
 	Title       string `json:"title"`
@@ -22,6 +87,9 @@ type YouTubeOptions struct {
 	// ThumbnailAssetID is set as the custom thumbnail once the video is live,
 	// a follow-up of its own: its failure never fails the video.
 	ThumbnailAssetID string `json:"thumbnailAssetId,omitempty"`
+	// Captions are native subtitle tracks uploaded via YouTube Data API v3
+	// captions.insert as a non-fatal follow-up once the video is live.
+	Captions []VideoCaptionTrack `json:"captions,omitempty"`
 }
 
 // YouTubeTagsLimit is YouTube's cap on all of a video's tags together.
@@ -76,6 +144,9 @@ type TikTokOptions struct {
 	BrandedContent    bool   `json:"brandedContent"`
 	MadeWithAI        bool   `json:"madeWithAi"`
 	Consent           bool   `json:"consent"`
+	// CoverTimestampMs selects the video frame used as the TikTok Direct Post cover
+	// (video_cover_timestamp_ms). Ignored/disallowed when SendToApp is true.
+	CoverTimestampMs *int `json:"coverTimestampMs,omitempty"`
 }
 
 // ValidateVideoOptions checks stored drafts permissively and scheduled snapshots completely.
@@ -91,15 +162,21 @@ func ValidateVideoOptions(channel string, youtube *YouTubeOptions, tiktok *TikTo
 		if err := checkYouTubeTags(youtube.Tags, complete); err != nil {
 			return err
 		}
+		if err := ValidateCaptionTracks(youtube.Captions, 20, nil, complete); err != nil {
+			return err
+		}
 		if complete && (length < 2 || youtube.Privacy == "" || youtube.MadeForKids == nil) {
 			return fmt.Errorf("choose a YouTube title, privacy and audience before scheduling")
 		}
 	}
 	if tiktok != nil && tiktok.SendToApp {
-		if *tiktok != (TikTokOptions{SendToApp: true}) {
+		if tiktok.CoverTimestampMs != nil || *tiktok != (TikTokOptions{SendToApp: true}) {
 			return fmt.Errorf("a TikTok app draft takes its privacy, interactions and disclosures in the TikTok app")
 		}
 	} else if tiktok != nil {
+		if tiktok.CoverTimestampMs != nil && *tiktok.CoverTimestampMs < 0 {
+			return fmt.Errorf("choose a non-negative TikTok cover frame timestamp")
+		}
 		if tiktok.Privacy != "" && !slices.Contains([]string{"PUBLIC_TO_EVERYONE", "MUTUAL_FOLLOW_FRIENDS", "FOLLOWER_OF_CREATOR", "SELF_ONLY"}, tiktok.Privacy) {
 			return fmt.Errorf("choose a permitted TikTok privacy setting")
 		}

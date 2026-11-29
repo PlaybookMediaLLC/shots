@@ -42,6 +42,9 @@ const SUPPORTED_CONTENT_TYPES = new Set([
   'font/otf',
   // LinkedIn documents (RFC 025).
   'application/pdf',
+  // Native video subtitle tracks (WebVTT for Bluesky/YouTube, SRT for LinkedIn/YouTube).
+  'text/vtt',
+  'application/x-subrip',
 ])
 
 export interface SaveToWorkspaceInput {

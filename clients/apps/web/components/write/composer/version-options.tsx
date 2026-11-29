@@ -39,6 +39,7 @@ import { PdfCarousel } from './pdf-carousel'
 import { FacebookOptions } from './facebook-options'
 import { InstagramOptions } from './instagram-options'
 import { PinterestOptions } from './pinterest-options'
+import { CaptionTrackUpload, CoverUpload } from './video-options'
 import { AutoDmDraft } from './auto-dm-draft'
 
 /** A numbering style as the dialog shows it. */
@@ -196,8 +197,81 @@ export function VersionOptionsBar({
         key="pinterest"
         onChange={(pinterest) => onChange({ ...options, pinterest })}
         setId={setId}
+        uploadFile={uploadFile}
         value={options.pinterest}
       />
+    )
+  }
+  if (channel === 'linkedin' && uploadFile) {
+    tools.push(
+      <div className="grid w-full gap-3 border-t border-border pt-3" key="linkedin-video">
+        <CoverUpload
+          assetId={options.videoThumbnailAssetId}
+          channel="linkedin"
+          disabled={readOnly}
+          hint="Optional JPEG or PNG custom video thumbnail up to 5 MB."
+          label="Video thumbnail"
+          onChange={(videoThumbnailAssetId) => onChange({ ...options, videoThumbnailAssetId })}
+          uploadFile={uploadFile}
+        />
+        <CaptionTrackUpload
+          channel="linkedin"
+          disabled={readOnly}
+          hint="Optional English SubRip (.srt) caption track up to 2 MB (LinkedIn Videos API)."
+          label="Video captions (SRT)"
+          lockedLanguage="en"
+          onChange={(track) =>
+            onChange({
+              ...options,
+              videoCaptionAssetId: track?.assetId,
+              videoCaptionLanguage: track ? 'en' : undefined,
+            })
+          }
+          uploadFile={uploadFile}
+          value={
+            options.videoCaptionAssetId
+              ? {
+                  assetId: options.videoCaptionAssetId,
+                  language: options.videoCaptionLanguage ?? 'en',
+                }
+              : undefined
+          }
+        />
+      </div>
+    )
+  }
+  if (channel === 'mastodon' && uploadFile) {
+    tools.push(
+      <div className="grid w-full gap-3 border-t border-border pt-3" key="mastodon-video">
+        <CoverUpload
+          assetId={options.mastodonThumbnailAssetId}
+          channel="mastodon"
+          disabled={readOnly}
+          hint="Optional JPEG or PNG video thumbnail up to 8 MB."
+          label="Video thumbnail"
+          onChange={(mastodonThumbnailAssetId) =>
+            onChange({ ...options, mastodonThumbnailAssetId })
+          }
+          uploadFile={uploadFile}
+        />
+      </div>
+    )
+  }
+  if (channel === 'bluesky' && uploadFile) {
+    tools.push(
+      <div className="grid w-full gap-3 border-t border-border pt-3" key="bluesky-video">
+        <CaptionTrackUpload
+          channel="bluesky"
+          disabled={readOnly}
+          hint="Optional WebVTT (.vtt) subtitle track up to 20 KB attached to Bluesky video embeds."
+          label="Video captions (WebVTT)"
+          onChange={(track) =>
+            onChange({ ...options, blueskyCaptions: track ? [track] : undefined })
+          }
+          uploadFile={uploadFile}
+          value={options.blueskyCaptions?.[0]}
+        />
+      </div>
     )
   }
   if (capabilities.settings.pdfDocument) {

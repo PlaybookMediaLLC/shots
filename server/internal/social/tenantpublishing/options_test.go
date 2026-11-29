@@ -138,6 +138,53 @@ func TestAccountStandingRequiresVerifiedCapabilities(t *testing.T) {
 	}
 }
 
+func TestAccountStandingProjectsMastodonAndBlueskyVideoLimits(t *testing.T) {
+	t.Run("mastodon custom instance video limits", func(t *testing.T) {
+		p, _, _, _ := directFixture()
+		account := p.integrations.(fakeIntegrations).item
+		verifiedDirectAccount(t, account, "mastodon-custom")
+		account.VerifiedCapabilities.VideoSizeLimit = 80 * 1024 * 1024
+		account.VerifiedCapabilities.VideoFrameRateLimit = 60
+		account.VerifiedCapabilities.MediaMIMETypes = []string{"video/mp4", "video/webm"}
+		standing, err := p.AccountStanding(context.Background(), "product-org", "destination", "mastodon-custom", "SOCIAL_API_KEY")
+		if err != nil {
+			t.Fatalf("AccountStanding failed: %v", err)
+		}
+		if standing.MastodonVideoMaxBytes == nil || *standing.MastodonVideoMaxBytes != 80*1024*1024 {
+			t.Fatalf("expected MastodonVideoMaxBytes=80MiB, got %+v", standing.MastodonVideoMaxBytes)
+		}
+		if standing.MastodonVideoMaxFPS == nil || *standing.MastodonVideoMaxFPS != 60 {
+			t.Fatalf("expected MastodonVideoMaxFPS=60, got %+v", standing.MastodonVideoMaxFPS)
+		}
+		if len(standing.MastodonMediaMIMEs) != 2 || standing.MastodonMediaMIMEs[1] != "video/webm" {
+			t.Fatalf("expected MastodonMediaMIMEs, got %+v", standing.MastodonMediaMIMEs)
+		}
+	})
+
+	t.Run("bluesky video allowance and PDS blob limit clamping", func(t *testing.T) {
+		p, _, _, _ := directFixture()
+		account := p.integrations.(fakeIntegrations).item
+		verifiedDirectAccount(t, account, "bluesky")
+		caps := socialidentity.BlueskyLexiconLimits()
+		allowed := false
+		blobLimit := int64(50 * 1024 * 1024)
+		caps.VideoCanUpload = &allowed
+		caps.BlobUploadLimit = &blobLimit
+		account.VerifiedCapabilities.Bluesky = &caps
+
+		standing, err := p.AccountStanding(context.Background(), "product-org", "destination", "bluesky", "SOCIAL_API_KEY")
+		if err != nil {
+			t.Fatalf("AccountStanding failed: %v", err)
+		}
+		if standing.BlueskyVideoCanUpload == nil || *standing.BlueskyVideoCanUpload != false {
+			t.Fatalf("expected BlueskyVideoCanUpload=false, got %+v", standing.BlueskyVideoCanUpload)
+		}
+		if standing.BlueskyVideoMaxBytes == nil || *standing.BlueskyVideoMaxBytes != 50*1024*1024 {
+			t.Fatalf("expected BlueskyVideoMaxBytes clamped to 50MiB, got %+v", standing.BlueskyVideoMaxBytes)
+		}
+	})
+}
+
 func must(raw json.RawMessage, err error) json.RawMessage {
 	if err != nil {
 		panic(err)

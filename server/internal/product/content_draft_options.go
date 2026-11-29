@@ -53,8 +53,13 @@ func checkPostOptions(channel string, options *postoptions.PublishOptions, first
 	if err := postoptions.ValidateInstagramOptions(channel, o.Instagram); err != nil {
 		return invalid(err.Error())
 	}
-	if cover := postoptions.CoverAsset(o.YouTube, o.Instagram); cover != "" && !contentDraftRefPattern.MatchString(cover) {
+	if cover := postoptions.CoverAssetForOptions(&o); cover != "" && !contentDraftRefPattern.MatchString(cover) {
 		return invalid("A cover or thumbnail is an uploaded image of this workspace.")
+	}
+	for _, track := range postoptions.CaptionTracksForOptions(&o) {
+		if track.AssetID != "" && !contentDraftRefPattern.MatchString(track.AssetID) {
+			return invalid("A caption track is an uploaded subtitle file of this workspace.")
+		}
 	}
 	if err := postoptions.CheckPhotoTags(o.PhotoTagIDs); err != nil {
 		return invalid(err.Error())
@@ -72,16 +77,29 @@ func checkPostOptions(channel string, options *postoptions.PublishOptions, first
 	}
 	xOnly := len(o.PhotoTagIDs) > 0 || len(o.TaggedUserIDs) > 0 || o.ReplySettings != "" || o.MadeWithAI || o.PaidPartnership || o.CommunityID != "" || o.ShareWithFollowers ||
 		o.ArticleTitle != "" || o.ArticleCoverAssetID != "" || o.ArticleHTML != ""
-	linkedInOnly := o.Visibility != "" || o.DocumentAssetID != "" || o.DocumentTitle != "" || o.PollQuestion != ""
+	linkedInOnly := o.Visibility != "" || o.DocumentAssetID != "" || o.DocumentTitle != "" || o.PollQuestion != "" ||
+		o.VideoThumbnailAssetID != "" || o.VideoCaptionAssetID != "" || o.VideoCaptionLanguage != ""
 	switch {
 	case xOnly && channel != "x":
 		return invalid("Reply settings, labels, communities and articles are X settings.")
 	case linkedInOnly && channel != "linkedin":
-		return invalid("Visibility, documents and poll questions are LinkedIn settings here.")
+		return invalid("Visibility, documents, video thumbnails/captions and poll questions are LinkedIn settings here.")
+	case o.MastodonThumbnailAssetID != "" && (channel != "mastodon" || !first):
+		return invalid("A Mastodon video thumbnail belongs on the first Mastodon post.")
+	case len(o.BlueskyCaptions) > 0 && (channel != "bluesky" || !first):
+		return invalid("Bluesky caption tracks belong on the first Bluesky post.")
 	case o.FirstComment != "" && !firstCommentChannels[channel]:
 		return invalid("First comments are for LinkedIn, Instagram and Facebook posts.")
 	case (o.QuoteRemoteID != "" || o.QuoteFirstPost) && channel != "x" && channel != "linkedin" && channel != "bluesky" && channel != "mastodon":
 		return invalid("Quotes are for X, LinkedIn, Bluesky and supported Mastodon servers.")
+	}
+	if o.VideoCaptionLanguage != "" && o.VideoCaptionAssetID == "" {
+		return invalid("Choose an SRT caption file for LinkedIn captions.")
+	}
+	if len(o.BlueskyCaptions) > 0 {
+		if err := postoptions.ValidateCaptionTracks(o.BlueskyCaptions, 20, nil, true); err != nil {
+			return invalid(err.Error())
+		}
 	}
 	if o.ReplySettings != "" && !slices.Contains(xReplySettings, o.ReplySettings) {
 		return invalid("Replies are open to everyone, or limited to following, mentionedUsers, subscribers or verified.")

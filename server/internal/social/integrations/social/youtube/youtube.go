@@ -3,13 +3,16 @@
 package youtube
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"log"
+	"mime/multipart"
 	"net/http"
+	"net/textproto"
 	"net/url"
 	"os"
 	"strconv"
@@ -772,6 +775,123 @@ func setThumbnail(ctx context.Context, accessToken, videoID, thumbnail string) e
 	req.ContentLength = image.ContentLength
 	req.Header.Set("Authorization", "Bearer "+accessToken)
 	return googleapi.Send(req, nil)
+}
+
+// InsertCaption uploads a timed SRT/VTT caption track via YouTube Data API v3
+// captions.insert (requires youtube.force-ssl, already requested by OAuth).
+// Like SetThumbnail, callers run it as a follow-up so caption errors never fail the video.
+func (p *Provider) InsertCaption(ctx context.Context, accessToken, videoID, captionURL, language, name string) (string, error) {
+	res, err := integrations.RunInConcurrent(p.Base, func() (any, error) {
+		return insertCaption(ctx, accessToken, videoID, captionURL, language, name)
+	})
+	if err != nil {
+		return "", err
+	}
+	id, _ := res.(string)
+	return id, nil
+}
+
+func insertCaption(ctx context.Context, accessToken, videoID, captionURL, language, name string) (string, error) {
+	const maxCaptionBytes = 100 * 1024 * 1024
+	get, err := http.NewRequestWithContext(ctx, http.MethodGet, captionURL, nil)
+	if err != nil {
+		return "", err
+	}
+	get.Header.Set("Accept-Encoding", "identity")
+	captionRes, err := ssrf.StreamingClient().Do(get)
+	if err != nil {
+		return "", err
+	}
+	defer captionRes.Body.Close()
+	if captionRes.StatusCode < 200 || captionRes.StatusCode > 299 {
+		data, _ := io.ReadAll(io.LimitReader(captionRes.Body, 1<<20))
+		return "", &googleapi.Error{Status: captionRes.StatusCode, Body: string(data)}
+	}
+	if captionRes.ContentLength > maxCaptionBytes {
+		return "", fmt.Errorf("YouTube caption track must be between 1 byte and 100 MB")
+	}
+	// Peek the first byte so 0-byte tracks fail fast without sending a request.
+	var first [1]byte
+	nFirst, readErr := io.ReadFull(captionRes.Body, first[:])
+	if nFirst == 0 || (readErr != nil && !errors.Is(readErr, io.EOF)) {
+		return "", fmt.Errorf("YouTube caption track must be between 1 byte and 100 MB")
+	}
+	if strings.TrimSpace(name) == "" {
+		name = strings.ToUpper(language)
+	}
+	meta, err := json.Marshal(map[string]any{
+		"snippet": map[string]any{
+			"videoId":  videoID,
+			"language": language,
+			"name":     name,
+			"isDraft":  false,
+		},
+	})
+	if err != nil {
+		return "", err
+	}
+	// Build multipart/related framing with a random boundary and stream the
+	// caption bytes directly via io.MultiReader (zero full-file buffering).
+	var framing bytes.Buffer
+	mw := multipart.NewWriter(&framing)
+	metaHeader := textproto.MIMEHeader{}
+	metaHeader.Set("Content-Type", "application/json; charset=UTF-8")
+	metaPart, err := mw.CreatePart(metaHeader)
+	if err != nil {
+		return "", err
+	}
+	if _, err := metaPart.Write(meta); err != nil {
+		return "", err
+	}
+	capHeader := textproto.MIMEHeader{}
+	capHeader.Set("Content-Type", "application/octet-stream")
+	if _, err := mw.CreatePart(capHeader); err != nil {
+		return "", err
+	}
+	prefixLen := framing.Len()
+	if err := mw.Close(); err != nil {
+		return "", err
+	}
+	prefix := framing.Bytes()[:prefixLen]
+	suffix := framing.Bytes()[prefixLen:]
+
+	captionStream := io.MultiReader(
+		bytes.NewReader(first[:nFirst]),
+		io.LimitReader(captionRes.Body, maxCaptionBytes-int64(nFirst)),
+	)
+	req, err := http.NewRequestWithContext(
+		ctx,
+		http.MethodPost,
+		uploadAPI+"/upload/youtube/v3/captions?"+url.Values{"part": {"snippet"}, "uploadType": {"multipart"}}.Encode(),
+		io.MultiReader(bytes.NewReader(prefix), captionStream, bytes.NewReader(suffix)),
+	)
+	if err != nil {
+		return "", err
+	}
+	if captionRes.ContentLength > 0 {
+		req.ContentLength = int64(len(prefix)) + captionRes.ContentLength + int64(len(suffix))
+	}
+	req.Header.Set("Authorization", "Bearer "+accessToken)
+	req.Header.Set("Content-Type", "multipart/related; boundary="+mw.Boundary())
+	res, err := ssrf.StreamingClient().Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer res.Body.Close()
+	raw, err := io.ReadAll(io.LimitReader(res.Body, 1<<20))
+	if err != nil {
+		return "", err
+	}
+	if res.StatusCode < 200 || res.StatusCode > 299 {
+		return "", &googleapi.Error{Status: res.StatusCode, Body: string(raw)}
+	}
+	var out struct {
+		ID string `json:"id"`
+	}
+	if err := json.Unmarshal(raw, &out); err != nil {
+		return "", err
+	}
+	return out.ID, nil
 }
 
 // postTimeout caps the blocking Post below the 10-minute activity timeout of

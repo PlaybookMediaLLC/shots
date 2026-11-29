@@ -212,6 +212,11 @@ export const accountStandingSchema = z.object({
   /** The verified X video length in seconds; null, absent or 0 is unverified. */
   xVideoMaxSeconds: z.number().int().nonnegative().nullish(),
   mastodonQuotes: z.boolean().nullish(),
+  mastodonVideoMaxBytes: z.number().int().nonnegative().nullish(),
+  mastodonVideoMaxFps: z.number().int().nonnegative().nullish(),
+  mastodonMediaMimeTypes: z.array(z.string()).nullish(),
+  blueskyVideoCanUpload: z.boolean().nullish(),
+  blueskyVideoMaxBytes: z.number().int().nonnegative().nullish(),
   pollLimits: z
     .object({
       maxOptions: z.number().int().min(2).max(20),

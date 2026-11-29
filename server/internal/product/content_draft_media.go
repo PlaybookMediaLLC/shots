@@ -158,8 +158,12 @@ func checkMedia(label string, rules medialimits.Destination, rows []*ent.Asset) 
 			if !slices.Contains(video.Formats, row.MediaType) {
 				return conflict(fmt.Sprintf("%s takes %s video; %s is %s. Export it as MP4.", label, formatNames(video.Formats), strings.ToLower(item), formatNames([]string{row.MediaType})))
 			}
-			if row.Bytes > video.MaxBytes {
-				return conflict(fmt.Sprintf("%s takes videos up to %d MB; %s is %d MB.", label, video.MaxBytes/1_000_000, strings.ToLower(item), row.Bytes/1_000_000))
+			effectiveMaxBytes := video.MaxBytes
+			if medialimits.Limits.VideoBytes > 0 && effectiveMaxBytes > medialimits.Limits.VideoBytes {
+				effectiveMaxBytes = medialimits.Limits.VideoBytes
+			}
+			if row.Bytes > effectiveMaxBytes {
+				return conflict(fmt.Sprintf("%s takes videos up to %d MB; %s is %d MB.", label, effectiveMaxBytes/1_000_000, strings.ToLower(item), row.Bytes/1_000_000))
 			}
 			if video.MinMs > 0 || video.MaxMs > 0 {
 				if row.DurationMs == nil || *row.DurationMs == 0 {
@@ -192,31 +196,68 @@ func checkMedia(label string, rules medialimits.Destination, rows []*ent.Asset) 
 }
 
 // checkOptionMedia checks what a post's options need of its media: one video
-// for Instagram's reel settings, a photo or a reel to tag accounts on, and a
-// cover or thumbnail its destination takes.
+// for Instagram's reel settings, a photo or a reel to tag accounts on, a
+// required cover image for Pinterest video pins, a cover or thumbnail its
+// destination takes, and native caption tracks against destination rules.
 func checkOptionMedia(ctx context.Context, client *ent.Client, organizationID, channel string, options *postoptions.PublishOptions, rows []*ent.Asset) error {
+	singleVideo := len(rows) == 1 && strings.HasPrefix(rows[0].MediaType, "video/")
+	if channel == "pinterest" && singleVideo {
+		if options == nil || options.Pinterest == nil || options.Pinterest.CoverAssetID == "" {
+			return conflict("Pinterest video pins require a cover image. Add a JPEG or PNG cover before scheduling.")
+		}
+	}
 	if options == nil {
 		return nil
 	}
 	if ig := options.Instagram; ig != nil {
-		reel := len(rows) == 1 && strings.HasPrefix(rows[0].MediaType, "video/")
 		photo := slices.ContainsFunc(rows, func(row *ent.Asset) bool { return strings.HasPrefix(row.MediaType, "image/") })
-		if ig.Reel() && !reel {
+		if ig.Reel() && !singleVideo {
 			return invalid("A cover, grid setting or trial is for a reel. Post one video, or turn them off.")
 		}
-		if len(ig.UserTags) > 0 && !reel && !photo {
+		if len(ig.UserTags) > 0 && !singleVideo && !photo {
 			return invalid("Tag accounts on a photo or a reel.")
 		}
 	}
-	id := postoptions.CoverAsset(options.YouTube, options.Instagram)
-	if id == "" {
-		return nil
+	if options.Pinterest != nil && options.Pinterest.CoverAssetID != "" && !singleVideo {
+		return invalid("A Pinterest cover image is only for a video pin.")
 	}
-	covers, err := draftMediaRows(ctx, client, organizationID, []string{id})
-	if err != nil {
-		return err
+	if (options.VideoThumbnailAssetID != "" || options.VideoCaptionAssetID != "") && !singleVideo {
+		return invalid("LinkedIn video thumbnails and caption tracks require a single video attachment.")
 	}
-	return checkCover(channel, covers[0])
+	if options.MastodonThumbnailAssetID != "" && !singleVideo {
+		return invalid("A Mastodon video thumbnail requires a single video attachment.")
+	}
+	if len(options.BlueskyCaptions) > 0 && !singleVideo {
+		return invalid("Bluesky caption tracks require a single video attachment.")
+	}
+	if options.TikTok != nil && options.TikTok.CoverTimestampMs != nil && singleVideo && rows[0].DurationMs != nil && *rows[0].DurationMs > 0 {
+		if *options.TikTok.CoverTimestampMs > *rows[0].DurationMs {
+			return conflict("TikTok cover timestamp exceeds the video duration. Choose an earlier frame.")
+		}
+	}
+	if id := postoptions.CoverAssetForOptions(options); id != "" {
+		covers, err := draftMediaRows(ctx, client, organizationID, []string{id})
+		if err != nil {
+			return err
+		}
+		if err := checkCover(channel, covers[0]); err != nil {
+			return err
+		}
+	}
+	if tracks := postoptions.CaptionTracksForOptions(options); len(tracks) > 0 {
+		ids := make([]string, len(tracks))
+		for i, track := range tracks {
+			ids[i] = track.AssetID
+		}
+		captionRows, err := draftMediaRows(ctx, client, organizationID, ids)
+		if err != nil {
+			return err
+		}
+		if err := checkCaptions(channel, tracks, captionRows); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // checkCover checks a cover or thumbnail against its destination's rules.
@@ -227,6 +268,26 @@ func checkCover(channel string, cover *ent.Asset) error {
 	}
 	if !slices.Contains(rules.Formats, cover.MediaType) || cover.Bytes > rules.MaxBytes {
 		return conflict(fmt.Sprintf("%s takes a %s cover of up to %.0f MB. Choose another image.", label, formatNames(rules.Formats), float64(rules.MaxBytes)/1_000_000))
+	}
+	return nil
+}
+
+// checkCaptions checks native subtitle tracks against the destination's API rules.
+func checkCaptions(channel string, tracks []postoptions.VideoCaptionTrack, rows []*ent.Asset) error {
+	label, rules := draftChannelLabels[channel], medialimits.Limits.Destinations[channel].Captions
+	if rules == nil {
+		return invalid(label + " does not accept native caption tracks via its publishing API. Use burned-in captions instead.")
+	}
+	if err := postoptions.ValidateCaptionTracks(tracks, rules.MaxTracks, rules.Languages, true); err != nil {
+		return invalid(err.Error())
+	}
+	for i, row := range rows {
+		if !slices.Contains(rules.Formats, row.MediaType) {
+			return conflict(fmt.Sprintf("%s takes %s caption tracks; track %d is %s.", label, strings.Join(rules.Extensions, ", "), i+1, row.MediaType))
+		}
+		if rules.MaxBytes > 0 && row.Bytes > rules.MaxBytes {
+			return conflict(fmt.Sprintf("%s caption tracks must be at most %d KB; track %d is %d KB.", label, rules.MaxBytes/1000, i+1, (row.Bytes+999)/1000))
+		}
 	}
 	return nil
 }

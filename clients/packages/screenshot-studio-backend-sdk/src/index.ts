@@ -1,6 +1,36 @@
-import { kitArtifactPreviewSchema, createReleaseKitSchema, prepareReleaseKitSchema, decideReleaseKitSchema, requestKitExportSchema, releaseKitSchema, kitExportSchema, type CreateReleaseKitInput, type PrepareReleaseKitInput, type DecideReleaseKitInput, type RequestKitExportInput } from './release-kits.ts'
+import {
+  kitArtifactPreviewSchema,
+  createReleaseKitSchema,
+  prepareReleaseKitSchema,
+  decideReleaseKitSchema,
+  requestKitExportSchema,
+  releaseKitSchema,
+  kitExportSchema,
+  type CreateReleaseKitInput,
+  type PrepareReleaseKitInput,
+  type DecideReleaseKitInput,
+  type RequestKitExportInput,
+} from './release-kits.ts'
 export * from './release-kits.ts'
-import { readinessMutationSchema, releaseEvidencePageSchema, releaseClaimsPageSchema, type CreateReleaseEvidenceInput, createReleaseEvidenceSchema, type LinkReleaseEvidenceInput, linkReleaseEvidenceSchema, type ChangeEvidenceAccessInput, changeEvidenceAccessSchema, type SaveReleaseClaimInput, saveReleaseClaimSchema, type SetClaimSupportsInput, setClaimSupportsSchema, type VerifyReleaseClaimInput, verifyReleaseClaimSchema, type ImportReleaseSpecClaimsInput, importReleaseSpecClaimsSchema } from './release-evidence.ts'
+import {
+  readinessMutationSchema,
+  releaseEvidencePageSchema,
+  releaseClaimsPageSchema,
+  type CreateReleaseEvidenceInput,
+  createReleaseEvidenceSchema,
+  type LinkReleaseEvidenceInput,
+  linkReleaseEvidenceSchema,
+  type ChangeEvidenceAccessInput,
+  changeEvidenceAccessSchema,
+  type SaveReleaseClaimInput,
+  saveReleaseClaimSchema,
+  type SetClaimSupportsInput,
+  setClaimSupportsSchema,
+  type VerifyReleaseClaimInput,
+  verifyReleaseClaimSchema,
+  type ImportReleaseSpecClaimsInput,
+  importReleaseSpecClaimsSchema,
+} from './release-evidence.ts'
 export * from './release-evidence.ts'
 import type {
   YouTubeOptions,
@@ -9,9 +39,11 @@ import type {
   PinterestOptions,
   FacebookOptions,
   PublicationReceipt,
+  VideoCaptionTrack,
 } from './video-publishing.ts'
 export {
   publicationReceiptSchema,
+  videoCaptionTrackSchema,
   youtubeOptionsSchema,
   tiktokOptionsSchema,
   tiktokCreatorSchema,
@@ -26,9 +58,30 @@ export type {
   InstagramOptions,
   PinterestOptions,
   FacebookOptions,
+  VideoCaptionTrack,
 } from './video-publishing.ts'
 import { z } from 'zod'
-import { mergeReleaseSchema, splitReleaseSchema, releaseLineageHistorySchema, releaseLineageResultSchema, type MergeReleaseInput, type SplitReleaseInput, createQualificationSchema, decideQualificationSchema, qualificationResultSchema, qualificationRevisionSchema, readinessCommandKeySchema, releaseQualificationSchema, releaseSourcePageSchema, releaseSourceHistorySchema, releaseSourceSelectionSchema, selectReleaseSourcesSchema, type CreateQualificationInput, type DecideQualificationInput, type SelectReleaseSourcesInput } from './release-readiness.ts'
+import {
+  mergeReleaseSchema,
+  splitReleaseSchema,
+  releaseLineageHistorySchema,
+  releaseLineageResultSchema,
+  type MergeReleaseInput,
+  type SplitReleaseInput,
+  createQualificationSchema,
+  decideQualificationSchema,
+  qualificationResultSchema,
+  qualificationRevisionSchema,
+  readinessCommandKeySchema,
+  releaseQualificationSchema,
+  releaseSourcePageSchema,
+  releaseSourceHistorySchema,
+  releaseSourceSelectionSchema,
+  selectReleaseSourcesSchema,
+  type CreateQualificationInput,
+  type DecideQualificationInput,
+  type SelectReleaseSourcesInput,
+} from './release-readiness.ts'
 export * from './release-readiness.ts'
 import {
   founderHubProfileSchema,
@@ -39,13 +92,34 @@ import {
   founderHubSettingsUpdateSchema,
 } from './founder-hub.ts'
 export * from './founder-hub.ts'
-import { founderHubTemplateSchema, founderHubTemplateQuerySchema, founderHubTemplatePageSchema, founderHubTemplateUpdateSchema } from './founder-hub-templates.ts'
+import {
+  founderHubTemplateSchema,
+  founderHubTemplateQuerySchema,
+  founderHubTemplatePageSchema,
+  founderHubTemplateUpdateSchema,
+} from './founder-hub-templates.ts'
 export * from './founder-hub-templates.ts'
-import { founderHubResourceActionSchema, founderHubResourceResultSchema, founderHubShareWorkspaceSchema } from './founder-hub-resources.ts'
+import {
+  founderHubResourceActionSchema,
+  founderHubResourceResultSchema,
+  founderHubShareWorkspaceSchema,
+} from './founder-hub-resources.ts'
 export * from './founder-hub-resources.ts'
-import { founderHubReferralSummarySchema, founderHubReferralClaimSchema, founderHubReferralClaimResultSchema } from './founder-hub-referrals.ts'
+import {
+  founderHubReferralSummarySchema,
+  founderHubReferralClaimSchema,
+  founderHubReferralClaimResultSchema,
+} from './founder-hub-referrals.ts'
 export * from './founder-hub-referrals.ts'
-import { founderHubCRMProvidersSchema, founderHubCRMConnectionsSchema, founderHubCRMConnectInputSchema, founderHubCRMConnectSessionSchema, founderHubCRMDisconnectResultSchema, founderHubCRMRegisterInputSchema, founderHubCRMRegisterResultSchema } from './founder-hub-crm.ts'
+import {
+  founderHubCRMProvidersSchema,
+  founderHubCRMConnectionsSchema,
+  founderHubCRMConnectInputSchema,
+  founderHubCRMConnectSessionSchema,
+  founderHubCRMDisconnectResultSchema,
+  founderHubCRMRegisterInputSchema,
+  founderHubCRMRegisterResultSchema,
+} from './founder-hub-crm.ts'
 export * from './founder-hub-crm.ts'
 import {
   founderHubDeviceSchema,
@@ -789,9 +863,11 @@ export type BackendAssetListItem = {
   uploadedBy?: string
   bytes: number
   createdAt: string
+  durationMs?: number | null
   height: number | null
   id: string
   mediaType: string
+  parentAssetId?: string | null
   width: number | null
 }
 
@@ -832,7 +908,7 @@ export type BackendReleaseListItem = BackendReleaseSummary & {
 }
 
 export type BackendReleaseDetail = BackendReleaseListItem & {
-	canonicalReleaseId?: string
+  canonicalReleaseId?: string
   audience: string | null
   description: string | null
   notes?: string | null
@@ -1315,7 +1391,8 @@ export type BackendPostAutomation = {
   dueAt: string
   failureCode: string | null
   key: string
-  kind: 'first_comment' | 'retweet' | 'unretweet' | 'plug' | 'repost_at_likes' | 'quote' | 'thumbnail'
+  kind:
+    'first_comment' | 'retweet' | 'unretweet' | 'plug' | 'repost_at_likes' | 'quote' | 'thumbnail'
   remoteId: string | null
   status: 'pending' | 'done' | 'failed' | 'skipped' | 'cancelled' | 'expired'
   updatedAt: string
@@ -1446,6 +1523,11 @@ export type BackendPublishOptions = {
   communityId?: string
   documentAssetId?: string
   documentTitle?: string
+  videoThumbnailAssetId?: string
+  videoCaptionAssetId?: string
+  videoCaptionLanguage?: string
+  mastodonThumbnailAssetId?: string
+  blueskyCaptions?: VideoCaptionTrack[]
   firstComment?: string
   madeWithAi?: boolean
   paidPartnership?: boolean
@@ -2504,10 +2586,7 @@ const HEAVY_PATH_PREFIXES = [
   'v1/workflows/',
 ]
 
-function defaultTimeoutForRequest(
-  path: string,
-  responseType?: 'bytes' | 'response'
-): number {
+function defaultTimeoutForRequest(path: string, responseType?: 'bytes' | 'response'): number {
   if (responseType === 'bytes' || responseType === 'response') {
     return HEAVY_REQUEST_TIMEOUT_MS
   }
@@ -2585,8 +2664,7 @@ export class ScreenshotStudioBackendSDK {
       method === 'GET' && init.responseType !== 'response' && init.rawBody === undefined
     const maxAttempts = canRetry ? MAX_GET_RETRIES + 1 : 1
     const url = new URL(path, this.baseURL)
-    const body =
-      init.rawBody ?? (init.body === undefined ? undefined : JSON.stringify(init.body))
+    const body = init.rawBody ?? (init.body === undefined ? undefined : JSON.stringify(init.body))
     const headers = {
       authorization: `Bearer ${this.serviceToken}`,
       'content-type': 'application/json',
@@ -3052,15 +3130,24 @@ export class ScreenshotStudioBackendSDK {
 
   async getFounderHubTemplates(input: z.input<typeof founderHubTemplateQuerySchema>) {
     const query = new URLSearchParams(founderHubTemplateQuerySchema.parse(input))
-    return founderHubTemplatePageSchema.parse(await this.request(`v1/founder-hub/templates?${query}`))
+    return founderHubTemplatePageSchema.parse(
+      await this.request(`v1/founder-hub/templates?${query}`)
+    )
   }
 
   async founderHubResourceAction(input: z.input<typeof founderHubResourceActionSchema>) {
-    return founderHubResourceResultSchema.parse(await this.request('v1/founder-hub/resources', {method: 'POST', body: founderHubResourceActionSchema.parse(input)}))
+    return founderHubResourceResultSchema.parse(
+      await this.request('v1/founder-hub/resources', {
+        method: 'POST',
+        body: founderHubResourceActionSchema.parse(input),
+      })
+    )
   }
 
   async founderHubShareWorkspaces() {
-    return z.array(founderHubShareWorkspaceSchema).parse(await this.request('v1/founder-hub/resources/workspaces'))
+    return z
+      .array(founderHubShareWorkspaceSchema)
+      .parse(await this.request('v1/founder-hub/resources/workspaces'))
   }
 
   async getFounderHubReferralSummary() {
@@ -3068,10 +3155,12 @@ export class ScreenshotStudioBackendSDK {
   }
 
   async claimFounderHubReferral(input: z.input<typeof founderHubReferralClaimSchema>) {
-    return founderHubReferralClaimResultSchema.parse(await this.request('v1/founder-hub/referrals/claim', {
-      method: 'POST',
-      body: founderHubReferralClaimSchema.parse(input),
-    }))
+    return founderHubReferralClaimResultSchema.parse(
+      await this.request('v1/founder-hub/referrals/claim', {
+        method: 'POST',
+        body: founderHubReferralClaimSchema.parse(input),
+      })
+    )
   }
 
   async getFounderHubCRMProviders() {
@@ -3079,34 +3168,51 @@ export class ScreenshotStudioBackendSDK {
   }
 
   async getFounderHubCRMConnections() {
-    return founderHubCRMConnectionsSchema.parse(await this.request('v1/founder-hub/crm/connections'))
+    return founderHubCRMConnectionsSchema.parse(
+      await this.request('v1/founder-hub/crm/connections')
+    )
   }
 
   async createFounderHubCRMConnectSession(input: z.input<typeof founderHubCRMConnectInputSchema>) {
-    return founderHubCRMConnectSessionSchema.parse(await this.request('v1/founder-hub/crm/session', {
-      method: 'POST',
-      body: founderHubCRMConnectInputSchema.parse(input),
-    }))
+    return founderHubCRMConnectSessionSchema.parse(
+      await this.request('v1/founder-hub/crm/session', {
+        method: 'POST',
+        body: founderHubCRMConnectInputSchema.parse(input),
+      })
+    )
   }
 
   async registerFounderHubCRMConnection(input: z.input<typeof founderHubCRMRegisterInputSchema>) {
-    return founderHubCRMRegisterResultSchema.parse(await this.request('v1/founder-hub/crm/connections', {
-      method: 'POST',
-      body: founderHubCRMRegisterInputSchema.parse(input),
-    }))
+    return founderHubCRMRegisterResultSchema.parse(
+      await this.request('v1/founder-hub/crm/connections', {
+        method: 'POST',
+        body: founderHubCRMRegisterInputSchema.parse(input),
+      })
+    )
   }
 
   async deleteFounderHubCRMConnection(provider: string, connectionId: string) {
     const query = new URLSearchParams({ provider })
-    return founderHubCRMDisconnectResultSchema.parse(await this.request(`v1/founder-hub/crm/connections/${encodeURIComponent(connectionId)}?${query}`, { method: 'DELETE' }))
+    return founderHubCRMDisconnectResultSchema.parse(
+      await this.request(
+        `v1/founder-hub/crm/connections/${encodeURIComponent(connectionId)}?${query}`,
+        { method: 'DELETE' }
+      )
+    )
   }
 
-  async updateFounderHubTemplate(id: string, input: z.input<typeof founderHubTemplateUpdateSchema>, native = false) {
-    return founderHubTemplateSchema.parse(await this.request(`v1/founder-hub/templates/${encodeURIComponent(id)}`, {
-      method: 'PATCH',
-      headers: { 'X-Shots-Founder-Hub-Native': String(native) },
-      body: founderHubTemplateUpdateSchema.parse(input),
-    }))
+  async updateFounderHubTemplate(
+    id: string,
+    input: z.input<typeof founderHubTemplateUpdateSchema>,
+    native = false
+  ) {
+    return founderHubTemplateSchema.parse(
+      await this.request(`v1/founder-hub/templates/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        headers: { 'X-Shots-Founder-Hub-Native': String(native) },
+        body: founderHubTemplateUpdateSchema.parse(input),
+      })
+    )
   }
 
   async getFounderHubDevices() {
@@ -3329,158 +3435,288 @@ export class ScreenshotStudioBackendSDK {
   }
 
   async createReleaseEvidence(id: string, key: string, input: CreateReleaseEvidenceInput) {
-    return readinessMutationSchema.parse(await this.request<unknown>(`v1/releases/${encodeURIComponent(id)}/evidence`, {
-      body: createReleaseEvidenceSchema.parse(input), headers: { 'Idempotency-Key': readinessCommandKeySchema.parse(key) }, method: 'POST',
-    }))
+    return readinessMutationSchema.parse(
+      await this.request<unknown>(`v1/releases/${encodeURIComponent(id)}/evidence`, {
+        body: createReleaseEvidenceSchema.parse(input),
+        headers: { 'Idempotency-Key': readinessCommandKeySchema.parse(key) },
+        method: 'POST',
+      })
+    )
   }
 
   async linkReleaseEvidence(id: string, key: string, input: LinkReleaseEvidenceInput) {
-    return readinessMutationSchema.parse(await this.request<unknown>(`v1/releases/${encodeURIComponent(id)}/evidence/links`, {
-      body: linkReleaseEvidenceSchema.parse(input), headers: { 'Idempotency-Key': readinessCommandKeySchema.parse(key) }, method: 'POST',
-    }))
+    return readinessMutationSchema.parse(
+      await this.request<unknown>(`v1/releases/${encodeURIComponent(id)}/evidence/links`, {
+        body: linkReleaseEvidenceSchema.parse(input),
+        headers: { 'Idempotency-Key': readinessCommandKeySchema.parse(key) },
+        method: 'POST',
+      })
+    )
   }
 
   async changeEvidenceAccess(id: string, key: string, input: ChangeEvidenceAccessInput) {
-    return readinessMutationSchema.parse(await this.request<unknown>(`v1/releases/${encodeURIComponent(id)}/evidence/access`, {
-      body: changeEvidenceAccessSchema.parse(input), headers: { 'Idempotency-Key': readinessCommandKeySchema.parse(key) }, method: 'POST',
-    }))
+    return readinessMutationSchema.parse(
+      await this.request<unknown>(`v1/releases/${encodeURIComponent(id)}/evidence/access`, {
+        body: changeEvidenceAccessSchema.parse(input),
+        headers: { 'Idempotency-Key': readinessCommandKeySchema.parse(key) },
+        method: 'POST',
+      })
+    )
   }
 
   async saveReleaseClaim(id: string, key: string, input: SaveReleaseClaimInput) {
-    return readinessMutationSchema.parse(await this.request<unknown>(`v1/releases/${encodeURIComponent(id)}/claims`, {
-      body: saveReleaseClaimSchema.parse(input), headers: { 'Idempotency-Key': readinessCommandKeySchema.parse(key) }, method: 'POST',
-    }))
+    return readinessMutationSchema.parse(
+      await this.request<unknown>(`v1/releases/${encodeURIComponent(id)}/claims`, {
+        body: saveReleaseClaimSchema.parse(input),
+        headers: { 'Idempotency-Key': readinessCommandKeySchema.parse(key) },
+        method: 'POST',
+      })
+    )
   }
 
   async setClaimSupports(id: string, claimId: string, key: string, input: SetClaimSupportsInput) {
-    return readinessMutationSchema.parse(await this.request<unknown>(`v1/releases/${encodeURIComponent(id)}/claims/${encodeURIComponent(claimId)}/support`, {
-      body: setClaimSupportsSchema.parse(input), headers: { 'Idempotency-Key': readinessCommandKeySchema.parse(key) }, method: 'POST',
-    }))
+    return readinessMutationSchema.parse(
+      await this.request<unknown>(
+        `v1/releases/${encodeURIComponent(id)}/claims/${encodeURIComponent(claimId)}/support`,
+        {
+          body: setClaimSupportsSchema.parse(input),
+          headers: { 'Idempotency-Key': readinessCommandKeySchema.parse(key) },
+          method: 'POST',
+        }
+      )
+    )
   }
 
-  async verifyReleaseClaim(id: string, claimId: string, key: string, input: VerifyReleaseClaimInput) {
-    return readinessMutationSchema.parse(await this.request<unknown>(`v1/releases/${encodeURIComponent(id)}/claims/${encodeURIComponent(claimId)}/decisions`, {
-      body: verifyReleaseClaimSchema.parse(input), headers: { 'Idempotency-Key': readinessCommandKeySchema.parse(key) }, method: 'POST',
-    }))
+  async verifyReleaseClaim(
+    id: string,
+    claimId: string,
+    key: string,
+    input: VerifyReleaseClaimInput
+  ) {
+    return readinessMutationSchema.parse(
+      await this.request<unknown>(
+        `v1/releases/${encodeURIComponent(id)}/claims/${encodeURIComponent(claimId)}/decisions`,
+        {
+          body: verifyReleaseClaimSchema.parse(input),
+          headers: { 'Idempotency-Key': readinessCommandKeySchema.parse(key) },
+          method: 'POST',
+        }
+      )
+    )
   }
 
   async importReleaseSpecClaims(id: string, key: string, input: ImportReleaseSpecClaimsInput) {
-    return readinessMutationSchema.parse(await this.request<unknown>(`v1/releases/${encodeURIComponent(id)}/claims/imports`, {
-      body: importReleaseSpecClaimsSchema.parse(input), headers: { 'Idempotency-Key': readinessCommandKeySchema.parse(key) }, method: 'POST',
-    }))
+    return readinessMutationSchema.parse(
+      await this.request<unknown>(`v1/releases/${encodeURIComponent(id)}/claims/imports`, {
+        body: importReleaseSpecClaimsSchema.parse(input),
+        headers: { 'Idempotency-Key': readinessCommandKeySchema.parse(key) },
+        method: 'POST',
+      })
+    )
   }
 
   async listReleaseEvidence(id: string, cursor?: string) {
     const params = new URLSearchParams()
     if (cursor) params.set('cursor', cursor)
-    return releaseEvidencePageSchema.parse(await this.request<unknown>(`v1/releases/${encodeURIComponent(id)}/evidence?${params}`))
+    return releaseEvidencePageSchema.parse(
+      await this.request<unknown>(`v1/releases/${encodeURIComponent(id)}/evidence?${params}`)
+    )
   }
 
   async listReleaseClaims(id: string, cursor?: string) {
     const params = new URLSearchParams()
     if (cursor) params.set('cursor', cursor)
-    return releaseClaimsPageSchema.parse(await this.request<unknown>(`v1/releases/${encodeURIComponent(id)}/claims?${params}`))
+    return releaseClaimsPageSchema.parse(
+      await this.request<unknown>(`v1/releases/${encodeURIComponent(id)}/claims?${params}`)
+    )
   }
 
   async createReleaseKitRevision(id: string, key: string, input: CreateReleaseKitInput) {
-    return readinessMutationSchema.parse(await this.request<unknown>(`v1/releases/${encodeURIComponent(id)}/kits`, { body: createReleaseKitSchema.parse(input), headers: { 'Idempotency-Key': readinessCommandKeySchema.parse(key) }, method: 'POST' }))
+    return readinessMutationSchema.parse(
+      await this.request<unknown>(`v1/releases/${encodeURIComponent(id)}/kits`, {
+        body: createReleaseKitSchema.parse(input),
+        headers: { 'Idempotency-Key': readinessCommandKeySchema.parse(key) },
+        method: 'POST',
+      })
+    )
   }
 
-  async prepareReleaseKit(id: string, revisionId: string, key: string, input: PrepareReleaseKitInput) {
-    return readinessMutationSchema.parse(await this.request<unknown>(`v1/releases/${encodeURIComponent(id)}/kits/${encodeURIComponent(revisionId)}/prepare`, { body: prepareReleaseKitSchema.parse(input), headers: { 'Idempotency-Key': readinessCommandKeySchema.parse(key) }, method: 'POST' }))
+  async prepareReleaseKit(
+    id: string,
+    revisionId: string,
+    key: string,
+    input: PrepareReleaseKitInput
+  ) {
+    return readinessMutationSchema.parse(
+      await this.request<unknown>(
+        `v1/releases/${encodeURIComponent(id)}/kits/${encodeURIComponent(revisionId)}/prepare`,
+        {
+          body: prepareReleaseKitSchema.parse(input),
+          headers: { 'Idempotency-Key': readinessCommandKeySchema.parse(key) },
+          method: 'POST',
+        }
+      )
+    )
   }
 
-  async decideReleaseKit(id: string, revisionId: string, key: string, input: DecideReleaseKitInput) {
-    return readinessMutationSchema.parse(await this.request<unknown>(`v1/releases/${encodeURIComponent(id)}/kits/${encodeURIComponent(revisionId)}/decisions`, { body: decideReleaseKitSchema.parse(input), headers: { 'Idempotency-Key': readinessCommandKeySchema.parse(key) }, method: 'POST' }))
+  async decideReleaseKit(
+    id: string,
+    revisionId: string,
+    key: string,
+    input: DecideReleaseKitInput
+  ) {
+    return readinessMutationSchema.parse(
+      await this.request<unknown>(
+        `v1/releases/${encodeURIComponent(id)}/kits/${encodeURIComponent(revisionId)}/decisions`,
+        {
+          body: decideReleaseKitSchema.parse(input),
+          headers: { 'Idempotency-Key': readinessCommandKeySchema.parse(key) },
+          method: 'POST',
+        }
+      )
+    )
   }
 
-  async requestKitExport(id: string, revisionId: string, key: string, input: RequestKitExportInput) {
-    return readinessMutationSchema.parse(await this.request<unknown>(`v1/releases/${encodeURIComponent(id)}/kits/${encodeURIComponent(revisionId)}/exports`, { body: requestKitExportSchema.parse(input), headers: { 'Idempotency-Key': readinessCommandKeySchema.parse(key) }, method: 'POST' }))
+  async requestKitExport(
+    id: string,
+    revisionId: string,
+    key: string,
+    input: RequestKitExportInput
+  ) {
+    return readinessMutationSchema.parse(
+      await this.request<unknown>(
+        `v1/releases/${encodeURIComponent(id)}/kits/${encodeURIComponent(revisionId)}/exports`,
+        {
+          body: requestKitExportSchema.parse(input),
+          headers: { 'Idempotency-Key': readinessCommandKeySchema.parse(key) },
+          method: 'POST',
+        }
+      )
+    )
   }
 
   /** Private pinned output for a watermarked preview, with current session authority. */
   async readKitExportDownload(id: string, exportId: string, token: string) {
-    return this.request<Response>(`v1/internal/releases/${encodeURIComponent(id)}/kit-exports/${encodeURIComponent(exportId)}/download`, { body: { token }, method: 'POST', responseType: 'response' })
+    return this.request<Response>(
+      `v1/internal/releases/${encodeURIComponent(id)}/kit-exports/${encodeURIComponent(exportId)}/download`,
+      { body: { token }, method: 'POST', responseType: 'response' }
+    )
   }
 
   /** Private bytes for a watermarked kit preview. */
   async getKitArtifactPreview(id: string, revisionId: string, artifactId: string) {
-    return kitArtifactPreviewSchema.parse(await this.request<unknown>(`v1/releases/${encodeURIComponent(id)}/kits/${encodeURIComponent(revisionId)}/artifacts/${encodeURIComponent(artifactId)}/preview`))
+    return kitArtifactPreviewSchema.parse(
+      await this.request<unknown>(
+        `v1/releases/${encodeURIComponent(id)}/kits/${encodeURIComponent(revisionId)}/artifacts/${encodeURIComponent(artifactId)}/preview`
+      )
+    )
   }
   async getReleaseKit(id: string, revisionId?: string) {
     const query = new URLSearchParams()
     if (revisionId) query.set('revisionId', revisionId)
-    return releaseKitSchema.parse(await this.request<unknown>(`v1/releases/${encodeURIComponent(id)}/kits?${query}`))
+    return releaseKitSchema.parse(
+      await this.request<unknown>(`v1/releases/${encodeURIComponent(id)}/kits?${query}`)
+    )
   }
   async getKitExport(id: string, exportId: string, download = false) {
-    return kitExportSchema.parse(await this.request<unknown>(`v1/releases/${encodeURIComponent(id)}/kit-exports/${encodeURIComponent(exportId)}?download=${download}`))
+    return kitExportSchema.parse(
+      await this.request<unknown>(
+        `v1/releases/${encodeURIComponent(id)}/kit-exports/${encodeURIComponent(exportId)}?download=${download}`
+      )
+    )
   }
 
   async getReleaseQualification(id: string) {
-    return releaseQualificationSchema.parse(await this.request<unknown>(`v1/releases/${encodeURIComponent(id)}/qualification`))
+    return releaseQualificationSchema.parse(
+      await this.request<unknown>(`v1/releases/${encodeURIComponent(id)}/qualification`)
+    )
   }
 
   async listReleaseSources(query: { releaseId?: string; cursor?: string } = {}) {
     const params = new URLSearchParams()
     if (query.releaseId) params.set('releaseId', query.releaseId)
     if (query.cursor) params.set('cursor', query.cursor)
-    return releaseSourcePageSchema.parse(await this.request<unknown>(`v1/release-sources?${params}`))
+    return releaseSourcePageSchema.parse(
+      await this.request<unknown>(`v1/release-sources?${params}`)
+    )
   }
 
   async getReleaseSourceHistory(id: string, cursor?: string) {
     const params = new URLSearchParams()
     if (cursor) params.set('cursor', cursor)
-    return releaseSourceHistorySchema.parse(await this.request<unknown>(`v1/release-sources/${encodeURIComponent(id)}/observations?${params}`))
+    return releaseSourceHistorySchema.parse(
+      await this.request<unknown>(
+        `v1/release-sources/${encodeURIComponent(id)}/observations?${params}`
+      )
+    )
   }
 
   async selectReleaseSources(key: string, input: SelectReleaseSourcesInput) {
-    return releaseSourceSelectionSchema.parse(await this.request<unknown>('v1/release-sources/selections', {
-      body: selectReleaseSourcesSchema.parse(input),
-      headers: { 'Idempotency-Key': readinessCommandKeySchema.parse(key) },
-      method: 'POST',
-    }))
+    return releaseSourceSelectionSchema.parse(
+      await this.request<unknown>('v1/release-sources/selections', {
+        body: selectReleaseSourcesSchema.parse(input),
+        headers: { 'Idempotency-Key': readinessCommandKeySchema.parse(key) },
+        method: 'POST',
+      })
+    )
   }
 
   async getQualificationRevision(id: string, revisionId: string) {
-    return qualificationRevisionSchema.parse(await this.request<unknown>(`v1/releases/${encodeURIComponent(id)}/qualification/revisions/${encodeURIComponent(revisionId)}`))
+    return qualificationRevisionSchema.parse(
+      await this.request<unknown>(
+        `v1/releases/${encodeURIComponent(id)}/qualification/revisions/${encodeURIComponent(revisionId)}`
+      )
+    )
   }
 
   async createQualificationRevision(id: string, key: string, input: CreateQualificationInput) {
-    return qualificationResultSchema.parse(await this.request<unknown>(`v1/releases/${encodeURIComponent(id)}/qualification/revisions`, {
-      body: createQualificationSchema.parse(input),
-      headers: { 'Idempotency-Key': readinessCommandKeySchema.parse(key) },
-      method: 'POST',
-    }))
+    return qualificationResultSchema.parse(
+      await this.request<unknown>(`v1/releases/${encodeURIComponent(id)}/qualification/revisions`, {
+        body: createQualificationSchema.parse(input),
+        headers: { 'Idempotency-Key': readinessCommandKeySchema.parse(key) },
+        method: 'POST',
+      })
+    )
   }
 
   async decideReleaseQualification(id: string, key: string, input: DecideQualificationInput) {
-    return qualificationResultSchema.parse(await this.request<unknown>(`v1/releases/${encodeURIComponent(id)}/qualification/decisions`, {
-      body: decideQualificationSchema.parse(input),
-      headers: { 'Idempotency-Key': readinessCommandKeySchema.parse(key) },
-      method: 'POST',
-    }))
+    return qualificationResultSchema.parse(
+      await this.request<unknown>(`v1/releases/${encodeURIComponent(id)}/qualification/decisions`, {
+        body: decideQualificationSchema.parse(input),
+        headers: { 'Idempotency-Key': readinessCommandKeySchema.parse(key) },
+        method: 'POST',
+      })
+    )
   }
 
   async getReleaseLineage(id: string, cursor?: string) {
     const params = new URLSearchParams()
     if (cursor) params.set('cursor', cursor)
-    return releaseLineageHistorySchema.parse(await this.request<unknown>(`v1/releases/${encodeURIComponent(id)}/qualification/lineage?${params}`))
+    return releaseLineageHistorySchema.parse(
+      await this.request<unknown>(
+        `v1/releases/${encodeURIComponent(id)}/qualification/lineage?${params}`
+      )
+    )
   }
 
   async mergeRelease(id: string, key: string, input: MergeReleaseInput) {
-    return releaseLineageResultSchema.parse(await this.request<unknown>(`v1/releases/${encodeURIComponent(id)}/qualification/merge`, {
-      body: mergeReleaseSchema.parse(input),
-      headers: { 'Idempotency-Key': readinessCommandKeySchema.parse(key) },
-      method: 'POST',
-    }))
+    return releaseLineageResultSchema.parse(
+      await this.request<unknown>(`v1/releases/${encodeURIComponent(id)}/qualification/merge`, {
+        body: mergeReleaseSchema.parse(input),
+        headers: { 'Idempotency-Key': readinessCommandKeySchema.parse(key) },
+        method: 'POST',
+      })
+    )
   }
 
   async splitRelease(id: string, key: string, input: SplitReleaseInput) {
-    return releaseLineageResultSchema.parse(await this.request<unknown>(`v1/releases/${encodeURIComponent(id)}/qualification/split`, {
-      body: splitReleaseSchema.parse(input),
-      headers: { 'Idempotency-Key': readinessCommandKeySchema.parse(key) },
-      method: 'POST',
-    }))
+    return releaseLineageResultSchema.parse(
+      await this.request<unknown>(`v1/releases/${encodeURIComponent(id)}/qualification/split`, {
+        body: splitReleaseSchema.parse(input),
+        headers: { 'Idempotency-Key': readinessCommandKeySchema.parse(key) },
+        method: 'POST',
+      })
+    )
   }
 
   async createRelease(input: BackendCreateReleaseInput) {
@@ -3497,7 +3733,14 @@ export class ScreenshotStudioBackendSDK {
     })
   }
 
-  async listCampaigns(filter?: { cursor?: string; idempotencyKey?: string; limit: number; releaseId?: string; search?: string; sort?: 'updated' }) {
+  async listCampaigns(filter?: {
+    cursor?: string
+    idempotencyKey?: string
+    limit: number
+    releaseId?: string
+    search?: string
+    sort?: 'updated'
+  }) {
     const query = new URLSearchParams()
     if (filter) {
       query.set('limit', String(filter.limit))
@@ -4558,7 +4801,10 @@ export class ScreenshotStudioBackendSDK {
   }
 
   /** Moves a set, at the previewed version, to a workspace the person manages. */
-  async transferSocialSet(id: string, input: { destinationOrganizationId: string; version: number }) {
+  async transferSocialSet(
+    id: string,
+    input: { destinationOrganizationId: string; version: number }
+  ) {
     return this.request<{
       cancelledPostIds: string[]
       movedDrafts: number
