@@ -15,10 +15,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import {
-  openAssistant,
-  pushAssistantEntry,
-} from '@/components/assistant/assistant-store'
+import { openAssistant, pushAssistantEntry } from '@/components/assistant/assistant-store'
 import { useAiThumbnailsAvailability } from '@/components/video-studio/AiCoverStudio'
 import {
   ESTIMATED_THUMBNAIL_BATCH_CREDITS,
@@ -200,7 +197,7 @@ export function CoverUpload({
                 className="h-12 w-20 rounded-md border border-border/60 object-cover"
                 src={`/api/v1/assets/${assetId}/content`}
               />
-              <span className="text-xs font-medium text-foreground">{label} attached</span>
+              <span className="text-xs font-medium text-foreground">{label} added</span>
             </div>
           ) : null
         }
