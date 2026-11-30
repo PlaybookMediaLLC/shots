@@ -2289,8 +2289,14 @@
           "401": {
             "description": "Authentication required"
           },
+          "403": {
+            "description": "Pro plan required"
+          },
           "404": {
             "description": "Shared note unavailable"
+          },
+          "429": {
+            "description": "Recap email limit reached"
           },
           "502": {
             "description": "Recap email service unavailable"
