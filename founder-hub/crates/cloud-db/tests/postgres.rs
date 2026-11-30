@@ -1,6 +1,7 @@
 use cloud_db::{Database, Error, Principal, entities::transcription_job, migrations};
 use sea_orm::{ActiveModelTrait, ConnectionTrait, DbBackend, EntityTrait, Set, Statement};
 use serde_json::{Value, json};
+use sha2::Digest;
 use uuid::Uuid;
 
 #[tokio::test]
@@ -160,6 +161,38 @@ async fn a_changed_bootstrap_is_reapplied_and_a_changed_migration_is_refused() {
     let mut list = vec![(name, changed_bootstrap.as_str())];
     list.extend_from_slice(&migrations::MIGRATIONS[1..]);
     migrations::apply(&database, &list).await.unwrap();
+    let connection = database.connection().await.unwrap();
+    let recorded = connection
+        .query_one_raw(Statement::from_string(
+            DbBackend::Postgres,
+            "SELECT sha256 FROM cloud_migrations.applied WHERE name = 'bootstrap.sql'",
+        ))
+        .await
+        .unwrap()
+        .unwrap()
+        .try_get::<String>("", "sha256")
+        .unwrap();
+    let expected = sha2::Sha256::digest(changed_bootstrap.as_bytes())
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect::<String>();
+    assert_eq!(recorded, expected);
+    // PostgreSQL 16 keeps a membership's INHERIT option from grant time; the
+    // bootstrap must leave the hub roles inheriting.
+    let inherits = connection
+        .query_one_raw(Statement::from_string(
+            DbBackend::Postgres,
+            "SELECT bool_and(m.inherit_option) AS inherits FROM pg_auth_members m \
+             JOIN pg_roles r ON r.oid = m.roleid JOIN pg_roles u ON u.oid = m.member \
+             WHERE (r.rolname, u.rolname) IN \
+               (('cloud_member', 'shots_hub_authenticated'), ('cloud_service', 'shots_hub_service_role'))",
+        ))
+        .await
+        .unwrap()
+        .unwrap()
+        .try_get::<bool>("", "inherits")
+        .unwrap();
+    assert!(inherits);
     // Re-applying records the new version, so the original is now the change.
     migrations::migrate(&database).await.unwrap();
 
