@@ -664,12 +664,16 @@ test(
     await expect(page.getByRole('dialog')).toContainText('Launch')
     await page.keyboard.press('Escape')
     await rowMenu('Pricing')
-    await page.getByRole('menuitem', { name: 'Tag this draft' }).click()
-    await page
-      .getByRole('menuitemcheckbox', { name: 'Launch' })
-      .or(page.getByRole('menuitem', { name: 'Launch' }))
-      .click()
+    // From the keyboard, like `choose`: the submenu re-renders while it opens,
+    // so a pointer click raced its animation and landed on a detached item.
+    await page.getByRole('menuitem', { name: 'Tag this draft' }).focus()
+    await page.keyboard.press('ArrowRight')
+    const launchTag = page.getByRole('menuitemcheckbox', { name: 'Launch' })
+    await expect(launchTag).toBeVisible()
+    await launchTag.focus()
+    await page.keyboard.press('Enter')
     await page.keyboard.press('Escape')
+    await expect(rows().filter({ hasText: 'Pricing' }).first()).toContainText('Launch')
 
     // Pin it; a pinned draft comes first and says so.
     await rowMenu('Pricing')
