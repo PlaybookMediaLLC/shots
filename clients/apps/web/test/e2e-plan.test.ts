@@ -178,6 +178,7 @@ function planOutputs(env: Record<string, string>): Record<string, string> {
       EVENT: '',
       BASE: '',
       CHANGED_FILES: '',
+      CHANGED_FILES_FILE: '',
       MERGE_QUEUE: '',
       SHARDS: '6',
       REF: 'refs/pull/1/merge',
@@ -220,16 +221,30 @@ test('the plan step runs everything in the queue and when the diff is unreadable
 })
 
 test('the plan step skips the Shots suite and stack for Founder Hub alone, in the queue and on push', () => {
-  for (const env of [
+  const events: Array<Record<string, string>> = [
     { EVENT: 'merge_group' },
     { EVENT: 'push', REF: 'refs/heads/develop' },
     { EVENT: 'pull_request', BASE: 'develop' },
-  ]) {
+  ]
+  for (const env of events) {
     const plan = planOutputs({
       ...env,
       CHANGED_FILES: 'founder-hub/apps/api/src/main.rs\ndocs/x.md',
     })
     assert.deepEqual([plan.tier, plan.run, plan.stack], ['none', 'false', 'false'], env.EVENT)
+  }
+})
+
+test('the plan step reads a changed-file list too long for an environment variable from a file', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'e2e-plan-'))
+  try {
+    const list = join(dir, 'changed-files.txt')
+    const files = Array.from({ length: 12_000 }, (_, i) => `founder-hub/crates/c${i}/src/lib.rs`)
+    writeFileSync(list, `${files.join('\n')}\n`)
+    const plan = planOutputs({ EVENT: 'merge_group', CHANGED_FILES_FILE: list })
+    assert.deepEqual([plan.tier, plan.stack], ['none', 'false'])
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
   }
 })
 

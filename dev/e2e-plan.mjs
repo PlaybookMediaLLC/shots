@@ -4,7 +4,8 @@
 // decisions. test/e2e/README.md ("When the suite runs") is the prose version.
 //
 // Usage: node dev/e2e-plan.mjs
-// Reads EVENT, REF, BASE, CHANGED_FILES, MERGE_QUEUE and SHARDS; writes
+// Reads EVENT, REF, BASE, CHANGED_FILES (or the file CHANGED_FILES_FILE names),
+// MERGE_QUEUE and SHARDS; writes
 // `tier`, `run`, `stack` and `matrix` to GITHUB_OUTPUT, or to stdout when it
 // is unset.
 import { readFileSync, readdirSync, existsSync, appendFileSync } from 'node:fs'
@@ -261,9 +262,10 @@ export function buildMatrix({ tier, shards, specs, durations }) {
 function main() {
   const shards = Number(process.env.SHARDS || 3)
   // A blank list means the diff could not be read, which runs everything.
-  const changedFiles = process.env.CHANGED_FILES?.trim()
-    ? process.env.CHANGED_FILES.split('\n').map((line) => line.trim())
-    : undefined
+  const listed = process.env.CHANGED_FILES_FILE
+    ? readFileSync(process.env.CHANGED_FILES_FILE, 'utf8')
+    : process.env.CHANGED_FILES
+  const changedFiles = listed?.trim() ? listed.split('\n').map((line) => line.trim()) : undefined
   const event = process.env.EVENT
   const mergeQueue = process.env.MERGE_QUEUE === 'true'
   const tier = planTier({
