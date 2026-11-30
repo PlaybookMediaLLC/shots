@@ -7,6 +7,7 @@ import test from 'node:test'
 import {
   balanceShards,
   buildMatrix,
+  isFounderHubOnly,
   listSpecs,
   needsStack,
   planTier,
@@ -137,6 +138,34 @@ test('without a merge queue, every run builds the stack', () => {
   }
 })
 
+test('a Founder-Hub-only change runs no Shots browser tests or stack, on any event', () => {
+  const files = ['founder-hub/apps/desktop/src/main.tsx', 'founder-hub/README.md', 'docs/x.md']
+  assert.equal(isFounderHubOnly(files), true)
+  for (const input of [
+    { event: 'pull_request', baseRef: 'develop' },
+    { event: 'pull_request', baseRef: 'main' },
+    { event: 'merge_group' },
+    { event: 'push', ref: 'refs/heads/develop' },
+  ]) {
+    const tier = planTier({ ...input, changedFiles: files })
+    assert.equal(tier, 'none')
+    assert.equal(needsStack({ event: input.event, tier, founderHubOnly: true }), false)
+  }
+})
+
+test('a change touching Founder Hub and Shots is planned as a Shots change', () => {
+  const files = ['founder-hub/apps/api/src/main.rs', 'server/internal/product/x.go']
+  assert.equal(isFounderHubOnly(files), false)
+  assert.equal(planTier({ event: 'pull_request', baseRef: 'develop', changedFiles: files }), 'full')
+  assert.equal(planTier({ event: 'merge_group', changedFiles: files }), 'full')
+})
+
+test('docs alone, or an unreadable diff, is never Founder-Hub-only', () => {
+  assert.equal(isFounderHubOnly(['docs/a.md']), false)
+  assert.equal(isFounderHubOnly([]), false)
+  assert.equal(isFounderHubOnly(undefined), false)
+})
+
 /** What the CI step reads: the script's outputs for one environment. */
 function planOutputs(env: Record<string, string>): Record<string, string> {
   const output = execFileSync(process.execPath, ['../../../dev/e2e-plan.mjs'], {
@@ -149,6 +178,7 @@ function planOutputs(env: Record<string, string>): Record<string, string> {
       EVENT: '',
       BASE: '',
       CHANGED_FILES: '',
+      CHANGED_FILES_FILE: '',
       MERGE_QUEUE: '',
       SHARDS: '6',
       REF: 'refs/pull/1/merge',
@@ -188,6 +218,34 @@ test('the plan step runs everything in the queue and when the diff is unreadable
     CHANGED_FILES: 'clients/apps/web/app/page.tsx',
   })
   assert.equal(unqueued.stack, 'true')
+})
+
+test('the plan step skips the Shots suite and stack for Founder Hub alone, in the queue and on push', () => {
+  const events: Array<Record<string, string>> = [
+    { EVENT: 'merge_group' },
+    { EVENT: 'push', REF: 'refs/heads/develop' },
+    { EVENT: 'pull_request', BASE: 'develop' },
+  ]
+  for (const env of events) {
+    const plan = planOutputs({
+      ...env,
+      CHANGED_FILES: 'founder-hub/apps/api/src/main.rs\ndocs/x.md',
+    })
+    assert.deepEqual([plan.tier, plan.run, plan.stack], ['none', 'false', 'false'], env.EVENT)
+  }
+})
+
+test('the plan step reads a changed-file list too long for an environment variable from a file', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'e2e-plan-'))
+  try {
+    const list = join(dir, 'changed-files.txt')
+    const files = Array.from({ length: 12_000 }, (_, i) => `founder-hub/crates/c${i}/src/lib.rs`)
+    writeFileSync(list, `${files.join('\n')}\n`)
+    const plan = planOutputs({ EVENT: 'merge_group', CHANGED_FILES_FILE: list })
+    assert.deepEqual([plan.tier, plan.stack], ['none', 'false'])
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })
 
 test('a release pull request into main runs the full suite even beside a queue', () => {

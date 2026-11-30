@@ -1,0 +1,8 @@
+# Founder Hub (founder-hub/), carried over from PlaybookMediaLLC/dante-founder-hub.
+/founder-hub/enterprise/ @yoanyombapro1234
+/founder-hub/LICENSE.enterprise @yoanyombapro1234
+/founder-hub/LICENSING.md @yoanyombapro1234
+/.github/CODEOWNERS @yoanyombapro1234
+/founder-hub/.github/scripts/check_license_boundary.py @yoanyombapro1234
+/founder-hub/.github/scripts/test_check_license_boundary.py @yoanyombapro1234
+/.github/workflows/founder-hub-checks.yml @yoanyombapro1234

@@ -1,0 +1,269 @@
+# Publishes a prepared Founder Hub desktop version when develop is promoted to
+# main. Release Please prepares the version on develop
+# (founder-hub/release-please-config.json); this workflow refuses anything but
+# a merged develop -> main release PR, builds that exact commit, and publishes
+# `founder-hub-v<version>` on it, never marked latest (the repository's latest
+# release stays Shots). It then repoints the updater feed and opens the APT
+# metadata pull request into develop.
+#
+# A promotion that carries no new Founder Hub version does nothing. Dispatch
+# from main with `dry_run` to build and verify without publishing.
+name: Founder Hub release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Build and verify the version in founder-hub/version.txt without publishing
+        type: boolean
+        default: true
+      windows:
+        description: Build Windows
+        type: boolean
+        default: true
+      macos:
+        description: Build macOS
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  # GitHub keeps one pending run per group: a dry run must never displace a
+  # queued release.
+  group: founder-hub-release-${{ (github.event_name == 'workflow_dispatch' && inputs.dry_run) && 'dry-run' || 'release' }}
+  cancel-in-progress: false
+
+env:
+  UPDATER_TAG: founder-hub-desktop-latest
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      build: ${{ steps.plan.outputs.build }}
+      publish: ${{ steps.plan.outputs.publish }}
+      version: ${{ steps.plan.outputs.version }}
+      tag: ${{ steps.plan.outputs.tag }}
+      sha: ${{ steps.plan.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      # The promotion checks run before the build, so a bad promotion never
+      # spends two hours of runners.
+      - id: plan
+        uses: actions/github-script@v7
+        env:
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+        with:
+          script: |
+            const {readFileSync} = require('node:fs');
+            const {planPromotedRelease} = require('./dev/release-flow.cjs');
+            if (context.ref !== 'refs/heads/main') throw new Error('Run Founder Hub releases from main.');
+            if (process.env.DRY_RUN === 'true') {
+              const version = readFileSync('founder-hub/version.txt', 'utf8').trim();
+              core.setOutput('build', 'true');
+              core.setOutput('publish', 'false');
+              core.setOutput('version', version);
+              core.setOutput('tag', `founder-hub-v${version}`);
+              core.setOutput('sha', context.sha);
+              core.notice(`Dry run: building ${version} from ${context.sha} without publishing.`);
+              return;
+            }
+            const plan = await planPromotedRelease({github, context, component: 'founder-hub'});
+            core.setOutput('version', plan.version);
+            core.setOutput('tag', plan.tag);
+            // The tagged commit when finishing an existing release, else the promoted one.
+            core.setOutput('sha', plan.sha);
+            if (plan.exists) {
+              // A publish interrupted after the release was created leaves it
+              // without assets; finish it. A tag with no release (imported
+              // from dante-founder-hub) has nothing to finish.
+              const release = await github.rest.repos.getReleaseByTag({...context.repo, tag: plan.tag})
+                .then(({data}) => data, error => { if (error.status === 404) return null; throw error; });
+              const complete = !release || release.assets.some(asset => asset.name === 'latest.json');
+              if (complete) {
+                core.info(`${plan.tag} is already published; nothing to release.`);
+                core.setOutput('build', 'false');
+                core.setOutput('publish', 'false');
+                return;
+              }
+              core.notice(`${plan.tag} exists without its assets; rebuilding to finish the publish.`);
+            }
+            core.setOutput('build', 'true');
+            core.setOutput('publish', 'true');
+
+  build:
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
+    uses: ./.github/workflows/founder-hub-desktop-build.yml
+    with:
+      version: ${{ needs.plan.outputs.version }}
+      sha: ${{ needs.plan.outputs.sha }}
+      tag: ${{ needs.plan.outputs.tag }}
+      windows: ${{ github.event_name != 'workflow_dispatch' || inputs.windows }}
+      macos: ${{ github.event_name != 'workflow_dispatch' || inputs.macos }}
+    secrets: inherit
+
+  publish:
+    needs: [plan, build]
+    if: needs.plan.outputs.publish == 'true' && needs.build.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      issues: write
+      # Moving the preparation PR's label to "tagged" is a PR write.
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: release
+          path: release
+      # Re-validates the promotion, then creates the tag and release on the
+      # promoted develop commit with notes from founder-hub/CHANGELOG.md. A
+      # rerun finds the release and only finishes the label cleanup.
+      - name: Publish the promoted version
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const {publishPromotedRelease} = require('./dev/release-flow.cjs');
+            await publishPromotedRelease({github, context, core, component: 'founder-hub'});
+      - name: Upload the assets and install notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.plan.outputs.tag }}
+          VERSION: ${{ needs.plan.outputs.version }}
+          MACOS: ${{ needs.build.outputs.macos }}
+        working-directory: release
+        run: |
+          set -euo pipefail
+          # --clobber keeps a rerun idempotent.
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber shots-founder-hub-* SHA256SUMS
+          # latest.json last: the plan treats a release with it as complete.
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber latest.json
+          notes="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body)"
+          if ! grep -q '^### Install' <<< "$notes"; then
+            install="### Install
+
+          - Linux: install with APT from https://shots.playbookmedia.io/apt, or download the .deb or AppImage.
+          - Windows: the installer has no Authenticode signature yet, so SmartScreen asks you to confirm (More info > Run anyway)."
+            if [[ "$MACOS" == signed ]]; then
+              install="$install
+          - macOS: signed and notarized DMG for Apple silicon and Intel."
+            elif [[ "$MACOS" == adhoc ]]; then
+              install="$install
+          - macOS: the DMG is not notarized yet. After the first launch is blocked, open System Settings > Privacy & Security and click Open Anyway."
+            fi
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes "$notes
+
+          $install"
+          fi
+      # Installed apps poll this rolling prerelease (through
+      # https://shots.playbookmedia.io/founder-hub/updater/latest.json), and the
+      # website links its installers. It is never latest, so /releases/latest
+      # stays Shots. Its latest.json points at the versioned release, whose
+      # assets the previous step finished uploading.
+      - name: Point the updater feed at this version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ needs.plan.outputs.sha }}
+        working-directory: release
+        run: |
+          set -euo pipefail
+          if ! gh release view "$UPDATER_TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release create "$UPDATER_TAG" --repo "$GITHUB_REPOSITORY" --target "$SHA" \
+              --prerelease --latest=false --title "Founder Hub updater feed" \
+              --notes "The latest.json that installed Founder Hub apps poll. Its downloads point at the versioned founder-hub-v* releases."
+          fi
+          # The installers ride along so "latest" download links have a stable
+          # URL; assets this version no longer ships (a skipped platform) go.
+          gh release upload "$UPDATER_TAG" --repo "$GITHUB_REPOSITORY" --clobber shots-founder-hub-* SHA256SUMS
+          # latest.json last: the feed switches only once the rest is in place.
+          gh release upload "$UPDATER_TAG" --repo "$GITHUB_REPOSITORY" --clobber latest.json
+          gh release view "$UPDATER_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' |
+            while read -r asset; do
+              [[ -e "$asset" ]] || gh release delete-asset "$UPDATER_TAG" "$asset" --repo "$GITHUB_REPOSITORY" --yes
+            done
+
+  apt:
+    needs: [plan, publish]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: founder-hub-desktop-release
+    permissions:
+      contents: write
+      pull-requests: write
+    defaults:
+      run:
+        working-directory: founder-hub
+    steps:
+      # Shots accepts work only into develop; the APT proxy reads develop.
+      - uses: actions/checkout@v4
+        with:
+          ref: develop
+          persist-credentials: false
+      - name: Sign the APT metadata and open a PR to develop
+        env:
+          # A PAT lets GitHub run CI on the PR; a GITHUB_TOKEN PR needs a close and reopen.
+          GH_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN || github.token }}
+          TAG: ${{ needs.plan.outputs.tag }}
+          VERSION: ${{ needs.plan.outputs.version }}
+          APT_REPOSITORY_GPG_FINGERPRINT: ${{ vars.APT_REPOSITORY_GPG_FINGERPRINT }}
+          APT_REPOSITORY_GPG_PRIVATE_KEY: ${{ secrets.APT_REPOSITORY_GPG_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          packages="$RUNNER_TEMP/apt-packages"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "shots-founder-hub-linux-*.deb" --dir "$packages"
+          published_at=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json publishedAt --jq .publishedAt)
+
+          export GNUPGHOME="$RUNNER_TEMP/gnupg"
+          mkdir -m 700 "$GNUPGHOME"
+          printf '%s' "$APT_REPOSITORY_GPG_PRIVATE_KEY" | gpg --batch --import
+          gpg --batch --list-secret-keys "$APT_REPOSITORY_GPG_FINGERPRINT" > /dev/null
+          published=$(gpg --batch --with-colons --show-keys apps/web/public/apt/shots-founder-hub-archive-keyring.asc \
+            | awk -F: '$1 == "fpr" { print $10; exit }')
+          if [[ "$published" != "$APT_REPOSITORY_GPG_FINGERPRINT" ]]; then
+            echo "::error::The published APT key $published does not match $APT_REPOSITORY_GPG_FINGERPRINT"
+            exit 1
+          fi
+
+          node scripts/update-apt-repository.mjs --version "$VERSION" \
+            --amd64 "$packages/shots-founder-hub-linux-x86_64.deb" \
+            --arm64 "$packages/shots-founder-hub-linux-aarch64.deb" \
+            --date "$published_at"
+          dist="apps/web/public/apt/dists/stable"
+          gpg --batch --yes --armor --local-user "$APT_REPOSITORY_GPG_FINGERPRINT" \
+            --output "$dist/InRelease" --clearsign "$dist/Release"
+          gpg --batch --yes --armor --detach-sign --local-user "$APT_REPOSITORY_GPG_FINGERPRINT" \
+            --output "$dist/Release.gpg" "$dist/Release"
+          gpg --batch --verify "$dist/InRelease"
+          gpg --batch --verify "$dist/Release.gpg" "$dist/Release"
+
+          branch="chore/founder-hub-apt-metadata-$VERSION"
+          git checkout -b "$branch"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add apps/web/public/apt
+          # A rerun after the metadata PR merged has nothing to publish.
+          # InRelease and Release.gpg are re-signed with a new timestamp every run.
+          if git diff --cached --quiet -- . ':!**/InRelease' ':!**/Release.gpg'; then
+            echo "APT metadata for $VERSION is already on develop."
+            exit 0
+          fi
+          git commit -m "chore(founder-hub): publish APT metadata for $VERSION"
+          # The branch belongs to this job; a rerun replaces what an earlier attempt pushed.
+          git -c http.https://github.com/.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')" \
+            push --force origin "HEAD:refs/heads/$branch"
+          gh pr create --repo "$GITHUB_REPOSITORY" --base develop --head "$branch" \
+            --title "chore(founder-hub): publish APT metadata for $VERSION" \
+            --body "Publishes signed APT repository metadata for Founder Hub \`$VERSION\` (release \`$TAG\`)." || \
+            gh pr edit "$branch" --repo "$GITHUB_REPOSITORY" --title "chore(founder-hub): publish APT metadata for $VERSION"

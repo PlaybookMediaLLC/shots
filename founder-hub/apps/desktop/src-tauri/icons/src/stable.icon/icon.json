@@ -1,0 +1,28 @@
+{
+  "fill": {
+    "solid": "srgb:0.03922,0.03922,0.03922,1.00000"
+  },
+  "groups": [
+    {
+      "layers": [
+        {
+          "image-name": "shots-mark.svg",
+          "name": "Shots",
+          "position": {
+            "scale": 0.72,
+            "translation-in-points": [
+              0,
+              0
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "supported-platforms": {
+    "circles": [
+      "watchOS"
+    ],
+    "squares": "shared"
+  }
+}

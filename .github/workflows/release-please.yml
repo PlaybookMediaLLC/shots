@@ -4,11 +4,6 @@ on:
   push:
     branches: [develop, main]
   workflow_dispatch:
-    inputs:
-      release_as:
-        description: Optional explicit version for a release-preparation PR on develop
-        type: string
-        default: ''
 
 permissions:
   contents: read
@@ -18,10 +13,25 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Each releasable subpath has its own config, manifest and labels, so one
+  # component's prepared-but-unpublished version never blocks the other.
+  # To force a version, set "release-as" for the package in its config.
   prepare:
     if: github.ref == 'refs/heads/develop'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - component: shots
+            config: release-please-config.json
+            manifest: .release-please-manifest.json
+            tag-prefix: v
+          - component: founder-hub
+            config: founder-hub/release-please-config.json
+            manifest: founder-hub/.release-please-manifest.json
+            tag-prefix: founder-hub-v
     permissions:
       contents: write
       issues: write
@@ -30,18 +40,27 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      # The manifest holds the last prepared version. Its tag appears only
+      # when a promotion to main publishes it; until then, preparing again
+      # would propose the same release twice.
       - name: Wait for any prepared version to be released
         id: pending
         uses: actions/github-script@v7
+        env:
+          MANIFEST: ${{ matrix.manifest }}
+          TAG_PREFIX: ${{ matrix.tag-prefix }}
         with:
           script: |
-            const version = require('./package.json').version;
+            const {readFileSync} = require('node:fs');
+            const versions = Object.values(JSON.parse(readFileSync(process.env.MANIFEST, 'utf8')));
+            if (versions.length !== 1) throw new Error(`${process.env.MANIFEST} must hold exactly one package.`);
+            const tag = `${process.env.TAG_PREFIX}${versions[0]}`;
             try {
-              await github.rest.repos.getReleaseByTag({...context.repo, tag: `v${version}`});
+              await github.rest.git.getRef({...context.repo, ref: `tags/${tag}`});
               core.setOutput('ready', 'true');
             } catch (error) {
               if (error.status !== 404) throw error;
-              core.info(`Version ${version} is prepared but not released. Promote develop to main first.`);
+              core.info(`${tag} is prepared but not released. Promote develop to main first.`);
               core.setOutput('ready', 'false');
             }
       # The PAT lets GitHub run CI for the generated PR. A GITHUB_TOKEN PR
@@ -58,9 +77,9 @@ jobs:
         if: steps.pending.outputs.ready == 'true'
         uses: googleapis/release-please-action@v4
         with:
-          release-type: node
+          config-file: ${{ matrix.config }}
+          manifest-file: ${{ matrix.manifest }}
           target-branch: develop
-          release-as: ${{ inputs.release_as || '' }}
           skip-github-release: true
           token: ${{ secrets.RELEASE_PLEASE_TOKEN || github.token }}
 
@@ -78,6 +97,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      # Shots only; founder-hub-release.yml publishes Founder Hub after its build.
       - name: Publish the promoted version
         uses: actions/github-script@v7
         with:

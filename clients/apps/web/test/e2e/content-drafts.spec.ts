@@ -153,23 +153,13 @@ test(
     await expect(blocked).toBeHidden()
     await caretAtDocumentEnd(page)
 
-    // Fix it: select what was added and delete it, as the writer would. One
-    // Backspace per character took ~100 ms each on a loaded runner, most of
-    // the 30 s below.
-    await draftEditor(page).evaluate((editor) => {
-      const strings = editor.querySelectorAll('[data-slate-string]')
-      const text = strings[strings.length - 1]?.firstChild
-      const value = text?.textContent ?? ''
-      const start = value.search(/ ?x+$/)
-      if (!text || start < 0) return
-      const range = document.createRange()
-      range.setStart(text, start)
-      range.setEnd(text, value.length)
-      window.getSelection()?.removeAllRanges()
-      window.getSelection()?.addRange(range)
-    })
-    await settleSelection(page)
-    await page.keyboard.press('Backspace')
+    // Fix it: delete the added word, as the writer would. One Backspace per
+    // character took ~100 ms each on a loaded runner, more than the 30 s below,
+    // and a selection set through the DOM was not always adopted by the editor,
+    // which left that slow path as the only one. The editor handles word
+    // deletion natively (beforeinput deleteWordBackward): one key removes the
+    // whole run of x, and the loop below removes the space before it.
+    await page.keyboard.press(process.platform === 'darwin' ? 'Alt+Backspace' : 'Control+Backspace')
 
     // Count from the counter, so a keystroke the browser dropped under load
     // cannot skew it.

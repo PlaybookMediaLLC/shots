@@ -1,0 +1,114 @@
+import { createFileRoute, redirect } from "@tanstack/react-router";
+import { z } from "zod";
+
+import { HomePage } from "@/components/home-page";
+import {
+  DEFAULT_DESKTOP_SCHEME,
+  desktopSchemeSchema,
+} from "@/functions/desktop-flow";
+import {
+  ROOT_DESCRIPTION,
+  getCanonicalUrl,
+  getOrganizationJsonLd,
+  getSoftwareApplicationJsonLd,
+  getStructuredDataGraph,
+} from "@/lib/seo";
+
+const featureList = [
+  "Voice-to-content",
+  "Content scheduling in Shots",
+  "Editable notes and summaries",
+  "Searchable notes and transcripts",
+  "Exportable conversation records",
+  "On-device or bring-your-own-key AI",
+  "Local-first storage",
+];
+
+const authCallbackSearchSchema = z.object({
+  code: z.string().optional(),
+  token_hash: z.string().optional(),
+  type: z
+    .enum([
+      "email",
+      "recovery",
+      "magiclink",
+      "signup",
+      "invite",
+      "email_change",
+    ])
+    .optional()
+    .catch(undefined),
+  flow: z.enum(["desktop", "web"]).optional().catch(undefined),
+  scheme: desktopSchemeSchema.optional().catch(DEFAULT_DESKTOP_SCHEME),
+  redirect: z.string().optional(),
+  redirect_to: z.string().max(2048).optional(),
+  error: z.string().optional(),
+  error_description: z.string().optional(),
+});
+
+export const Route = createFileRoute("/")({
+  validateSearch: authCallbackSearchSchema,
+  beforeLoad: ({ search }) => {
+    if (search.token_hash && search.type) {
+      throw redirect({
+        to: "/confirm-auth/",
+        search: {
+          token_hash: search.token_hash,
+          type: search.type,
+          flow: search.flow,
+          scheme: search.scheme,
+          redirect: search.redirect,
+          redirect_to: search.redirect_to,
+        },
+      });
+    }
+
+    const hasAuthCallback = !!search.code || !!search.error;
+
+    if (!hasAuthCallback) {
+      return;
+    }
+
+    const flow = search.flow ?? "web";
+    const scheme = search.scheme ?? DEFAULT_DESKTOP_SCHEME;
+
+    throw redirect({
+      to: "/callback/auth/",
+      search: {
+        flow,
+        scheme,
+        code: search.code,
+        redirect: search.redirect,
+        error: search.error,
+        error_description: search.error_description,
+      } as any,
+    });
+  },
+  component: Component,
+  head: () => ({
+    links: [{ rel: "canonical", href: getCanonicalUrl() }],
+    scripts: [
+      {
+        type: "application/ld+json",
+        children: JSON.stringify(
+          getStructuredDataGraph([
+            getOrganizationJsonLd(),
+            {
+              "@type": "WebSite",
+              name: "Shots Founder Hub",
+              url: getCanonicalUrl(),
+            },
+            getSoftwareApplicationJsonLd({
+              description: ROOT_DESCRIPTION,
+              featureList,
+            }),
+          ]),
+        ),
+      },
+    ],
+  }),
+});
+
+function Component() {
+  return <HomePage />;
+}

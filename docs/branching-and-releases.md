@@ -85,13 +85,27 @@ develop first; promote an urgent fix through a deliberate release PR.
 
 ## Prepare and release
 
-1. Release Please runs on develop and prepares a version/changelog PR targeting
-   develop. It never tags or publishes from develop, and does not auto-merge
-   that PR. Review and merge the preparation PR normally.
-2. A prepared version pauses additional preparation until that version is
-   published. To explicitly choose a version, dispatch Release Please on
-   develop with the optional release_as input. A GITHUB_TOKEN-created PR may
-   need a human close/reopen to trigger CI if RELEASE_PLEASE_TOKEN is unset.
+The repository releases two components, each versioned only by the
+Conventional Commits under its path:
+
+| Component | Path | Config and manifest | Tag | Published by |
+| --- | --- | --- | --- | --- |
+| Shots | everything except `founder-hub/` | `release-please-config.json`, `.release-please-manifest.json` | `v<version>`, marked latest | `release-please.yml` (publish) |
+| Founder Hub | `founder-hub/` except `apps/mobile`, `apps/watch` | `founder-hub/release-please-config.json`, `founder-hub/.release-please-manifest.json` | `founder-hub-v<version>`, never latest | `founder-hub-release.yml`, after its desktop build |
+
+Each component has its own pending label (`autorelease: pending`,
+`autorelease: founder-hub pending`), so one component's unpublished version
+never blocks the other's preparation. A commit touching both paths lands in
+both changelogs.
+
+1. Release Please runs on develop and prepares a version/changelog PR per
+   component targeting develop. It never tags or publishes from develop, and
+   does not auto-merge that PR. Review and merge the preparation PR normally.
+2. A prepared version pauses additional preparation of that component until
+   its tag is published. To explicitly choose a version, set `release-as` on
+   the package in its config through a PR (and remove it after the release).
+   A GITHUB_TOKEN-created PR may need a human close/reopen to trigger CI if
+   RELEASE_PLEASE_TOKEN is unset.
 3. Open the release PR explicitly:
 
    ```sh
@@ -101,8 +115,9 @@ develop first; promote an urgent fix through a deliberate release PR.
 4. Review the whole release diff and checks. Resolve conflicts on develop so
    the resulting main tree exactly matches the reviewed develop tree. Merge
    using **Create a merge commit**, never squash/rebase. Keep develop.
-5. Main's production workflows deploy changed components. Its release job
-   publishes the prepared version using the corresponding CHANGELOG section.
+5. Main's production workflows deploy changed components. Each component's
+   release job publishes its prepared version using its CHANGELOG section; a
+   component without a new prepared version is left alone.
    Verify deployment health and release results separately: a tag is not a
    claim that the production deployment succeeded.
 

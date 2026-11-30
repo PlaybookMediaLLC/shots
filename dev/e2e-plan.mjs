@@ -4,7 +4,8 @@
 // decisions. test/e2e/README.md ("When the suite runs") is the prose version.
 //
 // Usage: node dev/e2e-plan.mjs
-// Reads EVENT, REF, BASE, CHANGED_FILES, MERGE_QUEUE and SHARDS; writes
+// Reads EVENT, REF, BASE, CHANGED_FILES (or the file CHANGED_FILES_FILE names),
+// MERGE_QUEUE and SHARDS; writes
 // `tier`, `run`, `stack` and `matrix` to GITHUB_OUTPUT, or to stdout when it
 // is unset.
 import { readFileSync, readdirSync, existsSync, appendFileSync } from 'node:fs'
@@ -85,6 +86,26 @@ export function isDocsOnly(changedFiles) {
   return files.length > 0 && files.every((file) => DOCS_PATTERNS.some((p) => p.test(file)))
 }
 
+/** Founder Hub is its own workspace with its own CI (`founder-hub-ci.yml`). */
+export const FOUNDER_HUB_PATTERNS = [/^founder-hub\//]
+
+/**
+ * True when the change touches Founder Hub and otherwise only prose, so no
+ * Shots check can observe it, on any event. Founder Hub's coupling to Shots is
+ * tested by `founder-hub-integration.yml`, not by the Shots browser suite.
+ *
+ * @param {string[]} [changedFiles]
+ * @returns {boolean}
+ */
+export function isFounderHubOnly(changedFiles) {
+  const files = (changedFiles ?? []).filter(Boolean)
+  const inFounderHub = (file) => FOUNDER_HUB_PATTERNS.some((p) => p.test(file))
+  return (
+    files.some(inFounderHub) &&
+    files.every((file) => inFounderHub(file) || DOCS_PATTERNS.some((p) => p.test(file)))
+  )
+}
+
 /**
  * Tier A (`full`), tier B (`smoke`) or tier C (`none`).
  *
@@ -99,6 +120,7 @@ export function isDocsOnly(changedFiles) {
  * @returns {'full' | 'smoke' | 'none'}
  */
 export function planTier({ event, ref, baseRef, changedFiles, mergeQueue }) {
+  if (isFounderHubOnly(changedFiles)) return 'none'
   if (event === 'merge_group') return 'full'
   if (event === 'push') return ref === 'refs/heads/develop' ? 'full' : 'none'
   if (baseRef === 'main') return 'full'
@@ -117,13 +139,15 @@ export function planTier({ event, ref, baseRef, changedFiles, mergeQueue }) {
 
 /**
  * Whether the run builds the images and runs the Docker stack jobs (the
- * browser shards and the social gate). Only a pull request that a merge queue
- * will test in full, and that needs no browser tests of its own, skips them.
+ * browser shards and the social gate). A Founder-Hub-only change skips them on
+ * every event; otherwise only a pull request that a merge queue will test in
+ * full, and that needs no browser tests of its own, skips them.
  *
- * @param {{event?: string, mergeQueue?: boolean, tier: string}} input
+ * @param {{event?: string, mergeQueue?: boolean, tier: string, founderHubOnly?: boolean}} input
  * @returns {boolean}
  */
-export function needsStack({ event, mergeQueue, tier }) {
+export function needsStack({ event, mergeQueue, tier, founderHubOnly = false }) {
+  if (founderHubOnly) return false
   return !(event === 'pull_request' && mergeQueue && tier === 'none')
 }
 
@@ -238,9 +262,10 @@ export function buildMatrix({ tier, shards, specs, durations }) {
 function main() {
   const shards = Number(process.env.SHARDS || 3)
   // A blank list means the diff could not be read, which runs everything.
-  const changedFiles = process.env.CHANGED_FILES?.trim()
-    ? process.env.CHANGED_FILES.split('\n').map((line) => line.trim())
-    : undefined
+  const listed = process.env.CHANGED_FILES_FILE
+    ? readFileSync(process.env.CHANGED_FILES_FILE, 'utf8')
+    : process.env.CHANGED_FILES
+  const changedFiles = listed?.trim() ? listed.split('\n').map((line) => line.trim()) : undefined
   const event = process.env.EVENT
   const mergeQueue = process.env.MERGE_QUEUE === 'true'
   const tier = planTier({
@@ -257,7 +282,9 @@ function main() {
     tier,
     docs_only: String(isDocsOnly(changedFiles)),
     run: String(matrix.length > 0),
-    stack: String(needsStack({ event, mergeQueue, tier })),
+    stack: String(
+      needsStack({ event, mergeQueue, tier, founderHubOnly: isFounderHubOnly(changedFiles) })
+    ),
     // An empty matrix would make the job fail to expand; the job's `if` keys
     // off `run`, so give it a shape it can parse either way.
     matrix: JSON.stringify(

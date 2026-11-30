@@ -78,6 +78,11 @@ the queue runs the full suite on the exact tree before the pull request lands.
 A pull request that changes CI, `dev/`, a Dockerfile or a lockfile still runs
 the full suite itself, so a CI change is proven where it is made.
 
+A change that touches only `founder-hub/` (plus docs) runs no browser tests
+and builds no images on any event: nothing the Shots suite observes changed.
+Founder Hub has its own CI (`founder-hub-ci.yml`), and its coupling to Shots
+is tested by `founder-hub-integration.yml`.
+
 [`dev/e2e-plan.mjs`](../../../../../dev/e2e-plan.mjs) makes that decision and
 owns the escalation list; `test/e2e-plan.test.ts` holds it to those rules.
 Anything it cannot classify runs the full suite, never fewer tests.

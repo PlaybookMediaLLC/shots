@@ -1,0 +1,347 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { lazy, Suspense, useEffect, useState } from "react";
+import { z } from "zod";
+
+import { getShotsSettingsUrl } from "@anlg/cloud-client/shots";
+
+import { AnarlogLogo } from "@/components/anarlog-logo";
+import { env } from "@/env";
+import { getCloudBrowserClient } from "@/functions/cloud-client";
+import { desktopSchemeSchema } from "@/functions/desktop-flow";
+import { useMountEffect } from "@/hooks/useMountEffect";
+import { accountWorkspacePlanQueryKey } from "@/lib/account-plan";
+import {
+  ACCOUNT_SECTIONS,
+  type AccountSectionId,
+  type AccountTabId,
+  accountTabForSection,
+  resolveAccountTab,
+  sectionsForAccountTab,
+} from "@/lib/account-tabs";
+import { checkoutSourceSchema } from "@/lib/checkout-source";
+import { capturePrivateRouteEvent } from "@/lib/private-route-analytics";
+
+import { AccountTabs } from "./-account-nav";
+import { accountSessionQueryKey } from "./-account-session";
+import { accountPillSecondaryClassName } from "./-account-ui";
+
+const loadAccountAccessSection = () => import("./-account-access");
+const loadApiKeysSection = () => import("./-account-api-keys");
+const loadDevicesSection = () => import("./-account-devices");
+const loadIntegrationsSection = () => import("./-account-integrations");
+const loadSharedNotesSection = () => import("./-account-shares");
+
+const AccountAccessSection = lazy(() =>
+  loadAccountAccessSection().then((module) => ({
+    default: module.AccountAccessSection,
+  })),
+);
+const ApiKeysSection = lazy(() =>
+  loadApiKeysSection().then((module) => ({ default: module.ApiKeysSection })),
+);
+const DevicesSection = lazy(() =>
+  loadDevicesSection().then((module) => ({ default: module.DevicesSection })),
+);
+const IntegrationsSection = lazy(() =>
+  loadIntegrationsSection().then((module) => ({
+    default: module.IntegrationsSection,
+  })),
+);
+const SharedNotesSection = lazy(() =>
+  loadSharedNotesSection().then((module) => ({
+    default: module.SharedNotesSection,
+  })),
+);
+
+const accountTabPreloaders: Record<AccountTabId, () => Promise<unknown>> = {
+  account: () => Promise.all([loadAccountAccessSection()]),
+  connections: () =>
+    Promise.all([loadIntegrationsSection(), loadDevicesSection()]),
+  notes: () => Promise.all([loadSharedNotesSection()]),
+  developer: () => Promise.all([loadApiKeysSection()]),
+};
+
+function preloadAccountTab(tabId: AccountTabId) {
+  void accountTabPreloaders[tabId]().catch(() => undefined);
+}
+
+function scrollHashSectionIntoView(element: HTMLElement | null) {
+  if (
+    element &&
+    (window.location.hash === `#${element.id}` ||
+      new URLSearchParams(window.location.search).get("section") === element.id)
+  ) {
+    element.scrollIntoView({ block: "start" });
+  }
+}
+
+const validateSearch = z
+  .object({
+    account_user_id: z.uuid(),
+    section: z.literal("connected-accounts"),
+    success: z.coerce.boolean(),
+    trial: z.enum(["started"]),
+    scheme: desktopSchemeSchema,
+    checkout: z.enum(["trial", "paid", "canceled", "failed"]),
+    checkout_type: z.enum(["trial", "paid"]),
+    source: checkoutSourceSchema,
+    referral: z.enum(["ineligible"]),
+    perk: z.enum(["applied", "claimed", "invalid"]),
+    tab: z.enum(["account", "connections", "notes", "developer"]),
+  })
+  .partial();
+
+export const Route = createFileRoute("/_view/app/account")({
+  validateSearch,
+  component: Component,
+  loader: async ({ context }) => ({ user: context.user }),
+});
+
+function Component() {
+  const { user } = Route.useLoaderData();
+  const search = Route.useSearch();
+  const navigate = useNavigate({ from: Route.fullPath });
+  const queryClient = useQueryClient();
+  const [hash, setHash] = useState("");
+  const [optimisticTab, setOptimisticTab] = useState<AccountTabId | null>(null);
+  const routeTab = resolveAccountTab({
+    tab: search.tab,
+    hash: hash || search.section,
+  });
+  const activeTab = optimisticTab ?? routeTab;
+
+  useEffect(() => {
+    if (!search.success && search.trial !== "started") {
+      if (search.checkout === "canceled" || search.checkout === "failed") {
+        capturePrivateRouteEvent(`checkout_${search.checkout}`, {
+          checkout_type: search.checkout_type ?? "unknown",
+          entry_source: search.source ?? "unknown",
+        });
+      }
+      return;
+    }
+
+    if (search.scheme) {
+      window.location.href = `${search.scheme}://billing/refresh`;
+      return;
+    }
+
+    const syncBillingAnalytics = async () => {
+      const cloudClient = getCloudBrowserClient();
+      await cloudClient.auth.refreshSession();
+      // Re-fetch the Shots billing snapshot after returning from settings.
+      void queryClient.invalidateQueries({ queryKey: accountSessionQueryKey });
+      void queryClient.invalidateQueries({
+        queryKey: accountWorkspacePlanQueryKey,
+      });
+    };
+
+    void syncBillingAnalytics();
+  }, [
+    queryClient,
+    search.checkout,
+    search.checkout_type,
+    search.scheme,
+    search.source,
+    search.success,
+    search.trial,
+  ]);
+
+  useMountEffect(() => {
+    const syncHash = () => setHash(window.location.hash);
+    syncHash();
+    window.addEventListener("hashchange", syncHash);
+    return () => window.removeEventListener("hashchange", syncHash);
+  });
+
+  useEffect(() => {
+    const sectionId = hash.replace(/^#/, "");
+    if (!sectionId || accountTabForSection(sectionId) !== activeTab) {
+      return;
+    }
+
+    document.getElementById(sectionId)?.scrollIntoView({ block: "start" });
+  }, [activeTab, hash]);
+
+  const selectTab = (tabId: AccountTabId) => {
+    setHash("");
+    setOptimisticTab(tabId);
+    void navigate({
+      search: (prev: ReturnType<typeof Route.useSearch>) => ({
+        ...prev,
+        tab: tabId === "account" ? undefined : tabId,
+        section: undefined,
+      }),
+      // Empty string is treated as omitted and would keep the current hash.
+      hash: () => "",
+      replace: true,
+    }).finally(() => {
+      setOptimisticTab((current) => (current === tabId ? null : current));
+    });
+  };
+
+  return (
+    <main className="surface text-color min-h-screen">
+      <div className="mx-auto w-full max-w-[700px] px-5 pt-10 pb-16 md:px-8 md:pt-12 md:pb-24">
+        <Link
+          to="/"
+          aria-label="Shots Founder Hub home"
+          className="inline-flex"
+        >
+          <AnarlogLogo className="h-8 w-auto" />
+        </Link>
+
+        <header className="mt-12 md:mt-16">
+          <p className="text-brand-dark font-hand text-2xl leading-none font-semibold">
+            Your account
+          </p>
+          <h1 className="font-hand mt-4 text-5xl leading-[0.98] font-semibold tracking-normal text-balance md:text-6xl">
+            Welcome back,{" "}
+            <mark className="brand-yellow text-color px-1">
+              {user?.email?.split("@")[0] || "Guest"}
+            </mark>
+          </h1>
+        </header>
+
+        <div className="mt-10 md:mt-12 lg:mt-16">
+          <div className="surface border-color-subtle sticky top-0 z-10 -mx-5 border-b px-5 py-3 md:-mx-8 md:px-8">
+            <AccountTabs
+              activeId={activeTab}
+              onSelect={selectTab}
+              onPreload={preloadAccountTab}
+            />
+          </div>
+
+          <div
+            role="tabpanel"
+            id={`account-tabpanel-${activeTab}`}
+            aria-labelledby={`account-tab-${activeTab}`}
+            className="mt-10 flex min-w-0 flex-col gap-14"
+          >
+            <Suspense fallback={<AccountTabFallback tabId={activeTab} />}>
+              {sectionsForAccountTab(activeTab)
+                .filter(
+                  (section) =>
+                    ![
+                      "connected-accounts",
+                      "plan",
+                      "referrals",
+                      "danger",
+                    ].includes(section.id),
+                )
+                .map((section) => (
+                  <AccountSection key={section.id} id={section.id}>
+                    <AccountSectionBody
+                      id={section.id}
+                      shotsUserId={user?.shotsUserId ?? undefined}
+                    />
+                  </AccountSection>
+                ))}
+            </Suspense>
+          </div>
+        </div>
+      </div>
+    </main>
+  );
+}
+
+function AccountTabFallback({ tabId }: { tabId: AccountTabId }) {
+  return (
+    <>
+      <span role="status" className="sr-only">
+        Loading account sections...
+      </span>
+      {sectionsForAccountTab(tabId).map((section) => (
+        <section key={section.id} aria-hidden="true">
+          <h2 className="text-brand-dark font-hand text-3xl leading-none font-semibold">
+            {section.label}
+          </h2>
+          <div className="surface-subtle border-color-subtle mt-6 h-28 animate-pulse rounded-[24px] border" />
+        </section>
+      ))}
+    </>
+  );
+}
+
+function AccountSection({
+  id,
+  children,
+}: {
+  id: AccountSectionId;
+  children: React.ReactNode;
+}) {
+  const title = ACCOUNT_SECTIONS.find((section) => section.id === id)?.label;
+
+  return (
+    <section ref={scrollHashSectionIntoView} id={id} className="scroll-mt-20">
+      {id !== "shares" && (
+        <h2 className="text-brand-dark font-hand text-3xl leading-none font-semibold">
+          {title}
+        </h2>
+      )}
+      <div className={id === "shares" ? undefined : "mt-6"}>{children}</div>
+    </section>
+  );
+}
+
+function AccountSectionBody({
+  id,
+  shotsUserId,
+}: {
+  id: AccountSectionId;
+  shotsUserId?: string;
+}) {
+  switch (id) {
+    case "profile":
+      return (
+        <div className="flex flex-col gap-4">
+          <p>Your account, teams, and plan are managed by Shots.</p>
+          <div className="flex flex-wrap gap-3">
+            {shotsUserId ? (
+              (["account", "members", "billing", "security"] as const).map(
+                (section) => (
+                  <a
+                    key={section}
+                    className={accountPillSecondaryClassName}
+                    href={getShotsSettingsUrl(
+                      env.VITE_SHOTS_URL,
+                      shotsUserId,
+                      section,
+                    )}
+                  >
+                    {section === "members"
+                      ? "Teams"
+                      : section === "account"
+                        ? "Account"
+                        : section === "billing"
+                          ? "Billing"
+                          : "Security"}
+                  </a>
+                ),
+              )
+            ) : (
+              <a
+                className={accountPillSecondaryClassName}
+                href={env.VITE_SHOTS_URL}
+              >
+                Open Shots
+              </a>
+            )}
+          </div>
+        </div>
+      );
+    case "integrations":
+      return <IntegrationsSection />;
+    case "devices":
+      return <DevicesSection />;
+    case "shares":
+      return <SharedNotesSection />;
+    case "api-keys":
+      return <ApiKeysSection />;
+    case "session":
+      return <AccountAccessSection />;
+    default:
+      return null;
+  }
+}

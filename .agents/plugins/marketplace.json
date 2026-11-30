@@ -1,11 +1,31 @@
 {
   "name": "shots",
-  "interface": { "displayName": "Shots" },
+  "interface": {
+    "displayName": "Shots"
+  },
   "plugins": [
     {
       "name": "shots",
-      "source": { "source": "local", "path": "./clients/integrations/agent-plugin" },
-      "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
+      "source": {
+        "source": "local",
+        "path": "./clients/integrations/agent-plugin"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    },
+    {
+      "name": "sfh",
+      "source": {
+        "source": "local",
+        "path": "./founder-hub/agent-plugins/sfh"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_USE"
+      },
       "category": "Productivity"
     }
   ]

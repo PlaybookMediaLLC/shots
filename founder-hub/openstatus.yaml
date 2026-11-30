@@ -1,0 +1,253 @@
+# yaml-language-server: $schema=https://www.openstatus.dev/schema.json
+
+"11026":
+  active: true
+  assertions:
+    - compare: eq
+      kind: statusCode
+      target: 200
+  frequency: 1m
+  kind: http
+  name: Shots Founder Hub API
+  openTelemetry: {}
+  regions:
+    - iad
+    - arn
+    - sin
+    - syd
+    - gru
+    - jnb
+  request:
+    method: GET
+    url: https://founder-hub-api.shots.playbookmedia.io/health
+  retry: 3
+  timeout: 45000
+"11027":
+  active: true
+  assertions:
+    - compare: eq
+      kind: statusCode
+      target: 200
+  frequency: 1m
+  kind: http
+  name: Shots Founder Hub Web
+  openTelemetry: {}
+  regions:
+    - iad
+    - arn
+    - sin
+    - syd
+    - gru
+    - jnb
+  request:
+    method: GET
+    url: https://shots.playbookmedia.io
+  retry: 3
+  timeout: 45000
+"11028":
+  active: true
+  assertions:
+    - compare: eq
+      kind: statusCode
+      target: 200
+  frequency: 1m
+  kind: http
+  name: Shots Founder Hub Docs
+  openTelemetry: {}
+  regions:
+    - iad
+    - arn
+    - sin
+    - syd
+    - gru
+    - jnb
+  request:
+    method: GET
+    url: https://shots.playbookmedia.io/docs
+  retry: 3
+  timeout: 45000
+"11509":
+  active: true
+  assertions:
+    - compare: eq
+      kind: statusCode
+      target: 200
+    - compare: contains
+      kind: textBody
+      target: '"status":"ok"'
+  description: Checks that production CloudSync is configured and ready.
+  frequency: 1m
+  kind: http
+  name: Shots Founder Hub Sync API
+  openTelemetry: {}
+  regions:
+    - iad
+    - arn
+    - sin
+    - syd
+    - gru
+    - jnb
+  request:
+    method: GET
+    url: https://founder-hub-api.shots.playbookmedia.io/health/sync
+  retry: 3
+  timeout: 45000
+"11510":
+  active: true
+  assertions:
+    - compare: eq
+      kind: statusCode
+      target: 200
+    - compare: contains
+      kind: textBody
+      target: '"status":"ok"'
+  description: Checks transcription-provider configuration and stream readiness.
+  frequency: 1m
+  kind: http
+  name: Shots Founder Hub Transcription API
+  openTelemetry: {}
+  regions:
+    - iad
+    - arn
+    - sin
+    - syd
+    - gru
+    - jnb
+  request:
+    method: GET
+    url: https://founder-hub-api.shots.playbookmedia.io/health/transcription
+  retry: 3
+  timeout: 45000
+"11511":
+  active: true
+  assertions:
+    - compare: eq
+      kind: statusCode
+      target: 200
+    - compare: contains
+      kind: textBody
+      target: '"status":"ok"'
+  description: Checks that the production LLM provider is configured and ready.
+  frequency: 1m
+  kind: http
+  name: Shots Founder Hub LLM API
+  openTelemetry: {}
+  regions:
+    - iad
+    - arn
+    - sin
+    - syd
+    - gru
+    - jnb
+  request:
+    method: GET
+    url: https://founder-hub-api.shots.playbookmedia.io/health/llm
+  retry: 3
+  timeout: 45000
+"11515":
+  active: true
+  assertions:
+    - compare: eq
+      kind: statusCode
+      target: 200
+    - compare: contains
+      kind: textBody
+      target: https://founder-hub-api.shots.playbookmedia.io/mcp
+  description: Verifies Cloud API and MCP OAuth discovery metadata.
+  frequency: 1m
+  kind: http
+  name: Shots Founder Hub Cloud API & MCP
+  openTelemetry: {}
+  regions:
+    - iad
+    - arn
+    - sin
+    - syd
+    - gru
+    - jnb
+  request:
+    method: GET
+    url: https://founder-hub-api.shots.playbookmedia.io/.well-known/oauth-protected-resource/mcp
+  retry: 3
+  timeout: 45000
+"11519":
+  active: true
+  assertions:
+    - compare: eq
+      kind: statusCode
+      target: 401
+    - compare: eq
+      kind: textBody
+      target: missing_authorization_header
+  description: Verifies that the production sync route remains protected.
+  frequency: 1m
+  kind: http
+  name: Shots Founder Hub Sync Auth Guard
+  openTelemetry: {}
+  regions:
+    - iad
+    - arn
+    - sin
+    - syd
+    - gru
+    - jnb
+  request:
+    method: GET
+    url: https://founder-hub-api.shots.playbookmedia.io/sync/devices
+  retry: 3
+  timeout: 45000
+"11514":
+  active: true
+  assertions:
+    - compare: eq
+      kind: statusCode
+      target: 401
+    - compare: eq
+      kind: textBody
+      target: missing_authorization_header
+  description: Verifies that the production transcription route remains protected.
+  frequency: 1m
+  kind: http
+  name: Shots Founder Hub Transcription Auth Guard
+  openTelemetry: {}
+  regions:
+    - iad
+    - arn
+    - sin
+    - syd
+    - gru
+    - jnb
+  request:
+    method: GET
+    url: https://founder-hub-api.shots.playbookmedia.io/stt/status/openstatus-probe
+  retry: 3
+  timeout: 45000
+"11512":
+  active: true
+  assertions:
+    - compare: eq
+      kind: statusCode
+      target: 401
+    - compare: eq
+      kind: textBody
+      target: missing_authorization_header
+  description: Verifies that the production LLM route remains protected.
+  frequency: 1m
+  kind: http
+  name: Shots Founder Hub LLM Auth Guard
+  openTelemetry: {}
+  regions:
+    - iad
+    - arn
+    - sin
+    - syd
+    - gru
+    - jnb
+  request:
+    body: "{}"
+    headers:
+      Content-Type: application/json
+    method: POST
+    url: https://founder-hub-api.shots.playbookmedia.io/llm/chat/completions
+  retry: 3
+  timeout: 45000

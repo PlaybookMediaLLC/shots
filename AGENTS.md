@@ -27,6 +27,11 @@ The repository separates the backend from its clients, as polar.sh does:
   `dev/verify-rfcs.py` and `dev/release-flow.cjs` back the RFC and release
   checks.
 - `infra/`: deployment (Helm chart in `infra/charts/`, DigitalOcean, storage).
+- `founder-hub/`: Shots Founder Hub (desktop app, mobile, CLI and its API), a
+  separate pnpm and Cargo workspace imported from `dante-founder-hub` with its
+  history. Its own [AGENTS.md](founder-hub/AGENTS.md) governs it; its CI is
+  `founder-hub-*.yml` in `.github/workflows/` and it releases as
+  `founder-hub-v<version>` ([migration plan](docs/founder-hub-monorepo-migration.md)).
 - `docs/`: product, architecture and RFC documentation.
 
 When instructions conflict, the `AGENTS.md` nearest to the changed file wins
@@ -112,7 +117,8 @@ effects (writes, audit records, emails, provider calls, quota use).
 | End-to-end test hooks | `web/lib/e2e-hooks.ts`; one gate for every behavior the suite needs and production must not have |
 | CI pipeline | `.github/workflows/ci.yml` with `dev/e2e-plan.mjs` and `dev/ci-image.cjs` ([the CI pipeline](docs/ci.md)) |
 | PR video evidence | `dev/pr-video-evidence/`, `.agents/skills/pr-video-evidence/SKILL.md`, `.github/workflows/pr-video-evidence.yml` |
-| Dependencies | `clients/apps/web/package.json`, `clients/package.json`, `server/go.mod`; npm is the only JS package manager |
+| Dependencies | `clients/apps/web/package.json`, `clients/package.json`, `server/go.mod`; npm is the only JS package manager outside `founder-hub/`, which uses pnpm and Cargo |
+| Founder Hub | `founder-hub/` (its own AGENTS.md); CI `.github/workflows/founder-hub-*.yml`; release config `founder-hub/release-please-config.json` |
 
 Check the dependency files for a library that already does the job before you
 add one.
@@ -215,6 +221,7 @@ authorization, tenant isolation or database constraints there.
 | --- | --- |
 | `clients/` | `npm run quality:check` in `clients/`; `make check` runs it in Docker and adds the RFC check |
 | `server/` | `make -C server check` |
+| `founder-hub/` | the checks in [founder-hub/AGENTS.md](founder-hub/AGENTS.md); CI's required `Founder Hub validation` runs the areas a change touches |
 | `.github/workflows/` | the full suite — `dev/e2e-plan.mjs` escalates a CI change to it |
 | A zod API contract | `npm run api:generate` in `clients/`, then commit the diff |
 | `docs/rfcs/` | `python3 dev/verify-rfcs.py` |
@@ -418,7 +425,10 @@ For implementation work, end with a short report sized to the change:
 - Merge release PRs with a merge commit; do not squash or rebase `develop`
   into `main`. Preserve both long-lived branches after merging.
 - Prepare version/changelog changes through Release Please PRs into `develop`.
-  Production deploys and published releases remain tied to `main`.
+  Production deploys and published releases remain tied to `main`. Shots
+  (`v<version>`) and Founder Hub (`founder-hub-v<version>`) are versioned
+  separately from the commits under their paths; one promotion publishes
+  whichever has a prepared version.
 - See [branching and releases](docs/branching-and-releases.md) for checks,
   repository rules and the release procedure.
 
