@@ -1,4 +1,5 @@
-// GitHub only marks stable desktop releases as latest.
+// The rolling founder-hub-desktop-latest prerelease carries the newest stable
+// installers (founder-hub-release.yml); the repository's latest release is Shots.
 const latestStableDownloadUrl =
   "https://github.com/PlaybookMediaLLC/shots/releases/download/founder-hub-desktop-latest";
 

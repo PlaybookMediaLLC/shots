@@ -63,7 +63,7 @@ test("public desktop downloads use only the latest stable release", () => {
       if (url.pathname.includes("/releases/")) {
         assert.match(
           url.pathname,
-          /^\/PlaybookMediaLLC\/shots-founder-hub\/releases\/latest\/download\/shots-founder-hub-/,
+          /^\/PlaybookMediaLLC\/shots\/releases\/download\/founder-hub-desktop-latest\/shots-founder-hub-/,
         );
       }
     }
