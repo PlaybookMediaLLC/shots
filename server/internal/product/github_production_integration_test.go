@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -147,6 +148,11 @@ func TestProductionObservationAtomicPinsAndDeduplicates(t *testing.T) {
 	history, err := f.repo.GetGitHubProduction(f.ctx, f.owner, f.source.ID, "")
 	if err != nil || len(history.Observations) != 2 {
 		t.Fatal(history, err)
+	}
+	run = f.db.Client.ReleaseAutomationRun.GetX(f.ctx, run.ID)
+	if i := slices.IndexFunc(history.Observations, func(v GitHubObservationView) bool { return v.ID == observation.ID }); i < 0 ||
+		history.Observations[i].RunID == nil || *history.Observations[i].RunID != run.ID || history.Observations[i].DispatchStatus != run.Status {
+		t.Fatalf("run not linked: %+v", history.Observations)
 	}
 	if _, err := f.repo.GetGitHubProduction(f.ctx, newTestWorkspace(t).owner, f.source.ID, ""); err == nil {
 		t.Fatal("foreign tenant read")
@@ -374,6 +380,28 @@ func TestProductionUnavailableEvidenceAndRevocation(t *testing.T) {
 				if row.Status != "received" {
 					t.Fatal("retry not durable", row.Status)
 				}
+				// The page reports the queued outbox work, then its retries, then a dead letter.
+				dispatch := func() GitHubObservationView {
+					t.Helper()
+					page, err := f.repo.GetGitHubProduction(f.ctx, f.owner, f.source.ID, "")
+					if err != nil || len(page.Observations) != 1 {
+						t.Fatal(page, err)
+					}
+					return page.Observations[0]
+				}
+				work := f.db.Client.OutboxEvent.Query().Where(outboxevent.OrganizationID(f.org), outboxevent.Type(EventGitHubObservation), outboxevent.AggregateID(row.ID)).OnlyX(f.ctx)
+				if v := dispatch(); v.DispatchStatus != "pending" || v.RunID != nil {
+					t.Fatalf("%+v", v)
+				}
+				f.db.Client.OutboxEvent.UpdateOne(work).SetAttempts(1).ExecX(f.ctx)
+				if v := dispatch(); v.DispatchStatus != "retrying" {
+					t.Fatalf("%+v", v)
+				}
+				f.db.Client.OutboxEvent.UpdateOne(work).SetDeadLetteredAt(time.Now()).ExecX(f.ctx)
+				if v := dispatch(); v.DispatchStatus != "failed" || v.Status != "needs_attention" {
+					t.Fatalf("%+v", v)
+				}
+				f.db.Client.OutboxEvent.UpdateOne(work).SetAttempts(work.Attempts).ClearDeadLetteredAt().ExecX(f.ctx)
 				reader.fail = false
 				if err = f.repo.processGitHubObservation(f.ctx, f.org, row.ID); err != nil {
 					t.Fatal(err)

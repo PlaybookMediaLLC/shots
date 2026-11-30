@@ -119,6 +119,37 @@ func (c *Configuration) GetGitHubProduction(ctx context.Context, actor Actor, so
 			result.Policies = append(result.Policies, ProductionPolicyVersion{p.ID, p.Revision, p.Policy, p.CreatedAt})
 		}
 	}
+	// Read the page's runs and pending dispatch work in two queries. A run's
+	// event id is unique, and the observation's one outbox event is written
+	// once, under the unique key "github-observation:<id>".
+	eventIDs, received := []string{}, []string{}
+	for _, r := range rows {
+		if r.EventID != nil {
+			eventIDs = append(eventIDs, *r.EventID)
+		} else if r.Status == "received" {
+			received = append(received, r.ID)
+		}
+	}
+	runs := map[string]*ent.ReleaseAutomationRun{}
+	if len(eventIDs) > 0 {
+		found, err := c.client.ReleaseAutomationRun.Query().Where(releaseautomationrun.OrganizationID(actor.OrganizationID), releaseautomationrun.EventIDIn(eventIDs...)).All(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, run := range found {
+			runs[run.EventID] = run
+		}
+	}
+	works := map[string]*ent.OutboxEvent{}
+	if len(received) > 0 {
+		found, err := c.client.OutboxEvent.Query().Where(outboxevent.OrganizationID(actor.OrganizationID), outboxevent.Type(EventGitHubObservation), outboxevent.AggregateIDIn(received...)).All(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, work := range found {
+			works[work.AggregateID] = work
+		}
+	}
 	for _, r := range rows {
 		e := r.Evidence
 		if r.Enrichment != nil {
@@ -126,19 +157,12 @@ func (c *Configuration) GetGitHubProduction(ctx context.Context, actor Actor, so
 		}
 		view := GitHubObservationView{ID: r.ID, DeliveryID: r.DeliveryID, Evidence: e, PolicyID: r.PolicyID, WorkflowVersionID: r.WorkflowVersionID, EventID: r.EventID, Status: r.Status, Origin: r.Origin, Decision: r.Decision, Duplicates: r.DuplicateCount, ReceivedAt: r.ReceivedAt, ProcessedAt: r.ProcessedAt}
 		if r.EventID != nil {
-			run, err := c.client.ReleaseAutomationRun.Query().Where(releaseautomationrun.OrganizationID(actor.OrganizationID), releaseautomationrun.EventID(*r.EventID)).Only(ctx)
-			if err != nil && !ent.IsNotFound(err) {
-				return nil, err
-			}
-			if run != nil {
+			if run := runs[*r.EventID]; run != nil {
 				view.RunID = &run.ID
 				view.DispatchStatus = run.Status
 			}
 		} else if r.Status == "received" {
-			work, err := c.client.OutboxEvent.Query().Where(outboxevent.OrganizationID(actor.OrganizationID), outboxevent.Type(EventGitHubObservation), outboxevent.AggregateID(r.ID)).Only(ctx)
-			if err != nil && !ent.IsNotFound(err) {
-				return nil, err
-			}
+			work := works[r.ID]
 			view.DispatchStatus = "pending"
 			if work != nil && work.DeadLetteredAt != nil {
 				view.DispatchStatus = "failed"

@@ -18,6 +18,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/frontendactivation"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/frontendsource"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/outboxevent"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/readinesscommandreceipt"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/release"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releasereadiness"
@@ -247,24 +248,43 @@ func (c *Configuration) SelectReleaseSources(ctx context.Context, actor Actor, k
 	if count+len(ids) > 200 {
 		return nil, &SourceSelectionError{Reason: "SOURCE_LIMIT", ReleaseID: &releaseID}
 	}
-	changed := false
+	// Write every changed binding in one statement and claim their pull
+	// requests in another, instead of two or three round trips per source.
+	var bindingIDs, observationIDs []string
+	var sequences []int64
+	var pullRequests []predicate.SourceChange
 	for _, binding := range bindings {
 		if optionalText(binding.CanonicalReleaseID) == releaseID && optionalText(binding.SelectedObservationID) == choices[binding.ID].ObservationID &&
 			binding.SelectedChangeSequence == binding.ChangeSequence && !binding.NeedsResolution {
 			continue
 		}
-		changed = true
-		if err := binding.Update().SetCanonicalReleaseID(releaseID).SetSelectedObservationID(choices[binding.ID].ObservationID).SetSelectedChangeSequence(binding.ChangeSequence).SetNeedsResolution(false).Exec(ctx); err != nil {
-			return nil, err
-		}
+		bindingIDs = append(bindingIDs, binding.ID)
+		observationIDs = append(observationIDs, choices[binding.ID].ObservationID)
+		sequences = append(sequences, binding.ChangeSequence)
 		if binding.ObjectKind == releasesourcebinding.ObjectKindPULL_REQUEST {
 			number, err := strconv.Atoi(binding.ProviderObjectID)
 			if err != nil {
 				return nil, ErrInvalidInput
 			}
-			if _, err := tx.SourceChange.Update().Where(sourcechange.OrganizationID(actor.OrganizationID), sourcechange.SourceAppID(binding.SourceAppID), sourcechange.RepositoryID(binding.RepositoryID), sourcechange.Number(number), sourcechange.ReleaseIDIsNil()).SetReleaseID(releaseID).Save(ctx); err != nil {
-				return nil, err
-			}
+			pullRequests = append(pullRequests, sourcechange.And(sourcechange.SourceAppID(binding.SourceAppID), sourcechange.RepositoryID(binding.RepositoryID), sourcechange.Number(number)))
+		}
+	}
+	changed := len(bindingIDs) > 0
+	if changed {
+		updated, err := tx.PlatformExec(ctx, `UPDATE platform_release_source_binding AS b
+			SET "canonicalReleaseId"=$2, "selectedObservationId"=v.observation, "selectedChangeSequence"=v.sequence, "needsResolution"=false, "updatedAt"=$3
+			FROM unnest($4::text[], $5::text[], $6::bigint[]) AS v(id, observation, sequence)
+			WHERE b."organizationId"=$1 AND b.id=v.id`, actor.OrganizationID, releaseID, time.Now(), bindingIDs, observationIDs, sequences)
+		if err != nil {
+			return nil, err
+		}
+		if n, err := updated.RowsAffected(); err != nil || n != int64(len(bindingIDs)) {
+			return nil, publishing.ErrNotFound
+		}
+	}
+	if len(pullRequests) > 0 {
+		if _, err := tx.SourceChange.Update().Where(sourcechange.OrganizationID(actor.OrganizationID), sourcechange.ReleaseIDIsNil(), sourcechange.Or(pullRequests...)).SetReleaseID(releaseID).Save(ctx); err != nil {
+			return nil, err
 		}
 	}
 	if changed {

@@ -374,6 +374,40 @@ func TestSourceSelectionLateCollectorKeepsCandidate(t *testing.T) {
 	}
 }
 
+func TestSourceSelectionClaimsCollectedPullRequests(t *testing.T) {
+	f, input, event := sourceSelectionFixture(t)
+	// Two more merged pull requests: one selected with the fixture's, one left out.
+	for _, number := range []int{52, 53} {
+		next := event
+		next.Number, next.ObjectID, next.SemanticKey = number, fmt.Sprintf("90%d", number), fmt.Sprintf("pr:1001:%d", number)
+		if _, err := f.repo.acceptGitHubEvent(f.ctx, fmt.Sprintf("selection-source-%d", number), next, []*WebhookSource{webhookSource(f.source)}, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	changes := map[int]string{}
+	for _, number := range []int{51, 52, 53} {
+		collected, err := f.repo.CollectSourceChange(f.ctx, Actor{Kind: "webhook", OrganizationID: f.org}, CollectSourceChangeInput{
+			SourceAppID: f.source.ID, RepositoryID: event.RepositoryID, Number: number, EventID: fmt.Sprintf("early-collector-%d", number), Title: event.Title, URL: event.URL, MergedAt: event.OccurredAt,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		changes[number] = collected.ChangeID
+	}
+	second := f.db.Client.ReleaseSourceBinding.Query().Where(releasesourcebinding.OrganizationID(f.org), releasesourcebinding.ProviderObjectID("52")).OnlyX(f.ctx)
+	input.Sources = append(input.Sources, ReleaseSourceChoice{BindingID: second.ID, ObservationID: *second.CurrentObservationID, ExpectedSequence: "1"})
+	selected, err := f.repo.SelectReleaseSources(f.ctx, f.owner, "choose-after-collector", input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for number, want := range map[int]*string{51: &selected.ReleaseID, 52: &selected.ReleaseID, 53: nil} {
+		got := f.db.Client.SourceChange.GetX(f.ctx, changes[number]).ReleaseID
+		if (want == nil) != (got == nil) || want != nil && *got != *want {
+			t.Fatalf("pull request %d release = %v, want %v", number, got, want)
+		}
+	}
+}
+
 func TestSourceSelectionFrontendAutomationKeepsProjectIdentity(t *testing.T) {
 	f := newAutomationFixture(t)
 	frontendFixtureCleanup(t, f.testWorkspace)
@@ -554,6 +588,7 @@ func TestSourceSelectionLimitAndAssociationConflictAreAtomic(t *testing.T) {
 	for _, binding := range bindings[:200] {
 		input.Sources = append(input.Sources, ReleaseSourceChoice{BindingID: binding.ID, ObservationID: *binding.CurrentObservationID, ExpectedSequence: "1"})
 	}
+	selectedAt := time.Now().UTC()
 	result, err := f.repo.SelectReleaseSources(f.ctx, f.owner, "maximum-selection", input)
 	if err != nil || result.Revision != "1" {
 		t.Fatalf("200 source selection: %+v %v", result, err)
@@ -567,6 +602,11 @@ func TestSourceSelectionLimitAndAssociationConflictAreAtomic(t *testing.T) {
 	}
 	if n := f.db.Client.ReleaseSourceBinding.Query().Where(releasesourcebinding.OrganizationID(f.org), releasesourcebinding.CanonicalReleaseID(result.ReleaseID)).CountX(f.ctx); n != 200 {
 		t.Fatalf("failed selection changed aggregate sources: %d", n)
+	}
+	for _, row := range f.db.Client.ReleaseSourceBinding.Query().Where(releasesourcebinding.OrganizationID(f.org), releasesourcebinding.CanonicalReleaseID(result.ReleaseID)).AllX(f.ctx) {
+		if row.SelectedObservationID == nil || *row.SelectedObservationID != *row.CurrentObservationID || row.SelectedChangeSequence != row.ChangeSequence || row.NeedsResolution || !row.UpdatedAt.After(selectedAt) {
+			t.Fatalf("selection not recorded on every source: %+v", row)
+		}
 	}
 	invalid := extra
 	invalid.Sources = []ReleaseSourceChoice{{BindingID: last.ID, ObservationID: *bindings[0].CurrentObservationID, ExpectedSequence: "1"}}
