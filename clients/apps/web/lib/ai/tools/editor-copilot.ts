@@ -6,6 +6,7 @@ import { variantCountSchema } from '@/lib/ai/variants'
 import { copyLengthSchema, copyToneSchema } from '@/lib/api/contracts/store-screenshots'
 import { designEditSchema } from '@/lib/design/document'
 import { backgroundRequestSchema } from '@/lib/ai/images/background-request'
+import { generateVideoCoversToolInputSchema } from '@/lib/ai/images/video-thumbnail-shared'
 import {
   boardEditSchema,
   codeSceneEditSchema,
@@ -33,6 +34,8 @@ export const editorClientToolNames = [
   'reviewDesign',
   'showCaptions',
   'generateAiBackground',
+  'generateVideoCovers',
+  'inspectVideoStudio',
   'applyBrandKit',
   'scanRedactions',
   'captureIntoCanvas',
@@ -72,6 +75,7 @@ export const editorCopilotCapabilities = {
   inspectCodeScene: { effect: 'read', maxCallsPerRun: 4, permission: 'artifact:read' },
   inspectDraft: { effect: 'read', maxCallsPerRun: 4, permission: 'artifact:read' },
   inspectStorySet: { effect: 'read', maxCallsPerRun: 4, permission: 'artifact:read' },
+  inspectVideoStudio: { effect: 'read', maxCallsPerRun: 4, permission: 'artifact:read' },
   applySavedPreset: { effect: 'draft', maxCallsPerRun: 3, permission: 'artifact:edit' },
   editTweet: { effect: 'draft', maxCallsPerRun: 4, permission: 'artifact:edit' },
   inspectTweet: { effect: 'read', maxCallsPerRun: 4, permission: 'artifact:read' },
@@ -80,6 +84,7 @@ export const editorCopilotCapabilities = {
   dispatchStoreCommands: { effect: 'draft', maxCallsPerRun: 6, permission: 'artifact:edit' },
   generateAiBackground: { effect: 'draft', maxCallsPerRun: 2, permission: 'artifact:edit' },
   generateStoreCopy: { effect: 'read', maxCallsPerRun: 2, permission: 'artifact:edit' },
+  generateVideoCovers: { effect: 'draft', maxCallsPerRun: 2, permission: 'artifact:edit' },
   insertWorkspaceAsset: { effect: 'draft', maxCallsPerRun: 3, permission: 'artifact:edit' },
   inspectCanvas: { effect: 'read', maxCallsPerRun: 4, permission: 'artifact:read' },
   inspectStoreSet: { effect: 'read', maxCallsPerRun: 4, permission: 'artifact:read' },
@@ -176,6 +181,16 @@ export function createEditorCopilotTools(allowedClientTools: readonly string[]) 
       description:
         'Generate a custom AI background image from a visual description and apply it to the canvas background in one undo step.',
       inputSchema: backgroundRequestSchema,
+    }),
+    generateVideoCovers: tool({
+      description:
+        'Open the inline 3-variant Gemini AI video cover generator in the assistant thread (Product Spotlight, Bold Hook, Minimal Studio) with optional exact headline overlay, metered against workspace AI credits (~12 credits).',
+      inputSchema: generateVideoCoversToolInputSchema,
+    }),
+    inspectVideoStudio: tool({
+      description:
+        'Inspect the active Video Studio session: loaded video file, dimensions, duration, selected destination placements, and whether AI or captured covers are ready.',
+      inputSchema: z.object({}),
     }),
     generateStoreCopy: tool({
       description:

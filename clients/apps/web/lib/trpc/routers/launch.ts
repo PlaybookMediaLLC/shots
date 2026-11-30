@@ -95,7 +95,7 @@ export async function requireAiEnabled(access: OrganizationAccess): Promise<void
   }
 }
 
-export async function allowAiAction(access: OrganizationAccess): Promise<void> {
+export async function allowAiAction(access: OrganizationAccess): Promise<number> {
   await requireAiEnabled(access)
   const limit = await checkRateLimit(`launch-ai:${access.organizationId}`, LAUNCH_AI_RATE_LIMIT)
   if (!limit.allowed) {
@@ -105,7 +105,7 @@ export async function allowAiAction(access: OrganizationAccess): Promise<void> {
     })
   }
   // Refuse to start when no credits are left; the run is charged as it goes.
-  await consumeWorkspaceQuota(access, 'ai:credits:monthly', 0)
+  return consumeWorkspaceQuota(access, 'ai:credits:monthly', 0)
 }
 
 async function releaseIdFor(access: OrganizationAccess, campaignId: string): Promise<string> {

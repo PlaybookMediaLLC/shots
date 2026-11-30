@@ -1,7 +1,9 @@
 'use client'
 
+import { SparkleIcon } from '@phosphor-icons/react/dist/ssr'
 import * as React from 'react'
 import { toast } from 'sonner'
+import { Button } from '@/components/ui/button'
 import { FileDropZone } from '@/components/ui/file-drop-zone'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -13,6 +15,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { openAssistant, pushAssistantEntry } from '@/components/assistant/assistant-store'
+import { useAiThumbnailsAvailability } from '@/components/video-studio/AiCoverStudio'
+import {
+  ESTIMATED_THUMBNAIL_BATCH_CREDITS,
+  isThumbnailChannel,
+} from '@/lib/ai/images/video-thumbnail-shared'
 import { youtubeOptionsSchema, tiktokOptionsSchema } from 'screenshot-studio-backend-sdk'
 import {
   type AccountStanding,
@@ -86,11 +94,18 @@ function durationLabel(seconds: number): string {
 /** Upload a file to the workspace; the composer's upload service. */
 export type UploadFile = (file: File) => Promise<{ assetId?: string }>
 
+/** Optional publishing context forwarded to the AI Cover Studio. */
+export type CoverAiContext = {
+  headline?: string
+  subject?: string
+}
+
 /**
  * A video's cover or thumbnail: one image in a format and size its
  * destination takes (`cover` in limits.json, which Go checks too).
  */
 export function CoverUpload({
+  aiContext,
   assetId,
   channel,
   disabled,
@@ -99,6 +114,7 @@ export function CoverUpload({
   onChange,
   uploadFile,
 }: {
+  aiContext?: CoverAiContext
   assetId?: string
   channel: DraftChannel
   disabled: boolean
@@ -108,17 +124,52 @@ export function CoverUpload({
   uploadFile: UploadFile
 }) {
   const [busy, setBusy] = React.useState(false)
+  const rules = DESTINATION_MEDIA[channel].cover
+  const supportsAi = Boolean(rules) && isThumbnailChannel(channel)
+  const ai = useAiThumbnailsAvailability(supportsAi)
   // The upload can take a while: its result goes into the options as they are
   // when it finishes, not as they were when the file was dropped.
   const latest = React.useRef(onChange)
   React.useEffect(() => {
     latest.current = onChange
   })
-  const rules = DESTINATION_MEDIA[channel].cover
   if (!rules) return null
+  const showAiTrigger = supportsAi && ai.loaded && (ai.enabled || ai.paid === false)
   return (
     <div className="grid gap-1.5">
-      <span className="text-ui-lg font-medium text-foreground">{label}</span>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-ui-lg font-medium text-foreground">{label}</span>
+        {showAiTrigger ? (
+          <Button
+            className="h-7 gap-1.5 rounded-md px-2.5 text-xs"
+            disabled={disabled || busy || ai.paid === false}
+            onClick={() => {
+              openAssistant('dock')
+              pushAssistantEntry({
+                channel,
+                headline: aiContext?.headline,
+                kind: 'video-covers',
+                onSelectCover: (selection) => {
+                  latest.current(selection.assetId)
+                  toast.success(`${label} updated with AI cover.`)
+                },
+                subject: aiContext?.subject,
+              })
+            }}
+            size="sm"
+            title={
+              ai.paid === false
+                ? 'AI covers are available on paid plans'
+                : `Generate 3 Gemini cover variants in Shots AI (~${ESTIMATED_THUMBNAIL_BATCH_CREDITS} AI credits)`
+            }
+            type="button"
+            variant="outline"
+          >
+            <SparkleIcon className="size-3.5 text-primary" weight="duotone" />
+            {ai.paid === false ? 'AI covers (Paid)' : 'Generate 3 with AI'}
+          </Button>
+        ) : null}
+      </div>
       <FileDropZone
         accept={Object.fromEntries(rules.formats.map((format) => [format, []]))}
         busy={busy}
@@ -138,7 +189,18 @@ export function CoverUpload({
           }
         }}
         onRemove={() => onChange(undefined)}
-        preview={assetId ? <span>{label} added</span> : null}
+        preview={
+          assetId ? (
+            <div className="flex items-center gap-2.5">
+              <img
+                alt={`${label} preview`}
+                className="h-12 w-20 rounded-md border border-border/60 object-cover"
+                src={`/api/v1/assets/${assetId}/content`}
+              />
+              <span className="text-xs font-medium text-foreground">{label} added</span>
+            </div>
+          ) : null
+        }
       />
     </div>
   )
@@ -222,6 +284,7 @@ function YouTubeExtras({
       </div>
       {uploadFile ? (
         <CoverUpload
+          aiContext={{ headline: value.title, subject: value.title }}
           assetId={value.thumbnailAssetId}
           channel="youtube"
           disabled={disabled}

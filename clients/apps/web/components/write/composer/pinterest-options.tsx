@@ -150,6 +150,7 @@ export function PinterestOptions({
       </div>
       {uploadFile ? (
         <CoverUpload
+          aiContext={{ headline: options.title, subject: options.title }}
           assetId={options.coverAssetId}
           channel="pinterest"
           disabled={disabled}

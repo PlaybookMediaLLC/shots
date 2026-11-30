@@ -8,6 +8,7 @@ import { CaptionsPanel } from '@/components/editor-ai/CaptionsPanel'
 import { VariantsPanel } from '@/components/editor-ai/VariantsPanel'
 import { RedactionReviewDialog } from '@/components/editor/redaction/RedactionReviewDialog'
 import { Button } from '@/components/ui/button'
+import { AiCoverPanel } from '@/components/video-studio/AiCoverStudio'
 import { UseInPostButton } from '@/components/workspace/SaveToWorkspaceButton'
 import type { AssistantDesignSuggestion, AssistantEntry } from '@/lib/assistant/ability'
 import { applyDesignChanges } from '@/lib/design/apply'
@@ -18,7 +19,7 @@ import { useCardState } from './assistant-store'
 /** One entry that renders as an editor card. */
 export type AssistantCardEntry = Extract<
   AssistantEntry,
-  { kind: 'suggestions' | 'variants' | 'captions' | 'redactions' | 'handoff' }
+  { kind: 'suggestions' | 'variants' | 'captions' | 'redactions' | 'handoff' | 'video-covers' }
 >
 
 /** Inline 1-click design critique suggestions card. */
@@ -209,5 +210,26 @@ export default function AssistantCard({ entry }: { entry: AssistantCardEntry }) 
       )
     case 'redactions':
       return <RedactionsCard autoScan={entry.autoScan} stateKey={stateKey} />
+    case 'video-covers':
+      return (
+        <div className="w-full overflow-hidden rounded-xl border border-foreground/10 bg-background">
+          <div className="border-b border-foreground/[0.08] px-3 py-2 text-xs font-medium">
+            AI video covers (Gemini · 3 variants)
+          </div>
+          <AiCoverPanel
+            autoGenerate={entry.autoGenerate}
+            channel={entry.channel}
+            defaultAspect={entry.aspect}
+            defaultHeadline={entry.headline}
+            defaultHeadlinePosition={entry.headlinePosition}
+            defaultStyleNotes={entry.styleNotes}
+            defaultSubject={entry.subject}
+            onSelectCover={entry.onSelectCover}
+            referenceFrameDataUri={entry.referenceFrameDataUri}
+            sourceAssetId={entry.sourceAssetId}
+            stateKey={stateKey}
+          />
+        </div>
+      )
   }
 }

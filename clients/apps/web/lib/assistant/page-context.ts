@@ -25,6 +25,7 @@ export const assistantSurfaceSchema = z.enum([
   'code-studio',
   'write-composer',
   'tweet-image',
+  'video-studio',
   'campaign',
 ])
 
