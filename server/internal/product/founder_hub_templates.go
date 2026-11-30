@@ -3,6 +3,7 @@ package product
 import (
 	"context"
 	"reflect"
+	"slices"
 	"strconv"
 	"time"
 
@@ -109,15 +110,19 @@ func (c *Configuration) initializeFounderHubTemplates(ctx context.Context, userI
 		return err
 	}
 	if !identity.TemplatesInitialized {
+		existing, err := db.PlatformFounderHubTemplate.Query().Where(template.UserID(userID)).Select(template.FieldTemplateID).Strings(ctx)
+		if err != nil {
+			return err
+		}
+		creates := []*ent.PlatformFounderHubTemplateCreate{}
 		for _, item := range founderhub.DefaultTemplates {
-			exists, err := db.PlatformFounderHubTemplate.Query().Where(template.UserID(userID), template.TemplateID(item.ID)).Exist(ctx)
-			if err != nil {
-				return err
+			if !slices.Contains(existing, item.ID) {
+				creates = append(creates, db.PlatformFounderHubTemplate.Create().SetID(cuid.New()).SetUserID(userID).SetTemplateID(item.ID).SetContent(item.Content).SetSeeded(true))
 			}
-			if !exists {
-				if _, err := db.PlatformFounderHubTemplate.Create().SetID(cuid.New()).SetUserID(userID).SetTemplateID(item.ID).SetContent(item.Content).SetSeeded(true).Save(ctx); err != nil {
-					return err
-				}
+		}
+		if len(creates) > 0 {
+			if err := db.PlatformFounderHubTemplate.CreateBulk(creates...).Exec(ctx); err != nil {
+				return err
 			}
 		}
 		if _, err := db.PlatformFounderHubUser.UpdateOneID(userID).SetTemplatesInitialized(true).Save(ctx); err != nil {
