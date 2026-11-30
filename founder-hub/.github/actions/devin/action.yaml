@@ -1,0 +1,73 @@
+name: Trigger Devin Session
+description: Trigger a Devin AI session via API
+
+inputs:
+  api_key:
+    description: Devin API key
+    required: true
+  prompt:
+    description: Prompt template (supports Jinja2 syntax)
+    required: true
+  vars:
+    description: JSON object of template variables
+    required: false
+    default: "{}"
+  title:
+    description: Session title
+    required: false
+  unlisted:
+    description: Whether the session is unlisted
+    required: false
+    default: "false"
+  idempotent:
+    description: Whether the session is idempotent
+    required: false
+    default: "false"
+  tags:
+    description: JSON array of tags
+    required: false
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        VARS_JSON: ${{ inputs.vars }}
+        PROMPT_TEMPLATE: ${{ inputs.prompt }}
+        DEVIN_UNLISTED: ${{ inputs.unlisted }}
+        DEVIN_IDEMPOTENT: ${{ inputs.idempotent }}
+        DEVIN_TITLE: ${{ inputs.title }}
+        DEVIN_TAGS: ${{ inputs.tags }}
+        DEVIN_API_KEY: ${{ inputs.api_key }}
+      run: |
+        set -euo pipefail
+        pip install -q jinja2
+
+        PROMPT=$(python3 -c "
+        import json
+        import os
+        from jinja2 import Template
+        tmpl = Template(os.environ['PROMPT_TEMPLATE'])
+        vars = json.loads(os.environ.get('VARS_JSON', '{}'))
+        print(tmpl.render(**vars))
+        ")
+
+        DATA=$(jq -n \
+          --arg prompt "$PROMPT" \
+          --argjson unlisted "$DEVIN_UNLISTED" \
+          --argjson idempotent "$DEVIN_IDEMPOTENT" \
+          '{prompt: $prompt, unlisted: $unlisted, idempotent: $idempotent}')
+
+        if [ -n "$DEVIN_TITLE" ]; then
+          DATA=$(printf '%s' "$DATA" | jq --arg title "$DEVIN_TITLE" '. + {title: $title}')
+        fi
+
+        if [ -n "$DEVIN_TAGS" ]; then
+          DATA=$(printf '%s' "$DATA" | jq --argjson tags "$DEVIN_TAGS" '. + {tags: $tags}')
+        fi
+
+        curl --fail --silent --show-error --request POST \
+          --url https://api.devin.ai/v1/sessions \
+          --header "Authorization: Bearer $DEVIN_API_KEY" \
+          --header "Content-Type: application/json" \
+          --data "$DATA"

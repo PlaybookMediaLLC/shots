@@ -1,0 +1,31 @@
+{
+  "name": "playbook",
+  "owner": {
+    "name": "Playbook Media Interactive LLC",
+    "email": "team@playbookmedia.io",
+    "url": "https://shots.playbookmedia.io"
+  },
+  "metadata": {
+    "description": "Official plugins from Playbook Media",
+    "version": "1.3.5"
+  },
+  "plugins": [
+    {
+      "name": "sfh",
+      "displayName": "Shots Founder Hub",
+      "source": "./agent-plugins/sfh",
+      "description": "Search local Shots Founder Hub meetings or connect to Cloud with OAuth.",
+      "version": "1.3.5",
+      "author": {
+        "name": "Playbook Media Interactive LLC",
+        "email": "team@playbookmedia.io",
+        "url": "https://shots.playbookmedia.io"
+      },
+      "homepage": "https://shots.playbookmedia.io/docs",
+      "repository": "https://github.com/PlaybookMediaLLC/shots-founder-hub/tree/main/agent-plugins/sfh",
+      "license": "MIT",
+      "category": "Productivity",
+      "tags": ["meetings", "notes", "transcripts", "mcp", "oauth"]
+    }
+  ]
+}

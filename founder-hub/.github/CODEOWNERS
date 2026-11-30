@@ -1,0 +1,7 @@
+/enterprise/ @yoanyombapro1234
+/LICENSE.enterprise @yoanyombapro1234
+/LICENSING.md @yoanyombapro1234
+/.github/CODEOWNERS @yoanyombapro1234
+/.github/scripts/check_license_boundary.py @yoanyombapro1234
+/.github/scripts/test_check_license_boundary.py @yoanyombapro1234
+/.github/workflows/ci.yaml @yoanyombapro1234

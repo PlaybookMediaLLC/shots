@@ -1,0 +1,72 @@
+---
+title: "Shots Founder Hub skill"
+description: "Teach a compatible agent when and how to use Shots Founder Hub's MCP and CLI surfaces."
+---
+
+The public Shots Founder Hub skill teaches agents a single workflow across Cloud MCP and the local CLI:
+
+1. Prefer local MCP or `sfh --json meetings --source local list` when the agent can access your database.
+2. Use OAuth-connected Cloud MCP when running remotely or when local access is unavailable.
+3. Resolve meeting IDs from search results.
+4. Fetch meeting detail before transcript text.
+5. Keep transcript reads bounded and never access SQLite directly.
+
+## Sources
+
+- Published skill: `https://docs.shots.playbookmedia.io/skill.md`
+- Repository package: [`skills/sfh`](https://github.com/PlaybookMediaLLC/shots-founder-hub/tree/main/skills/sfh)
+- Agent plugin: [`agent-plugins/sfh`](https://github.com/PlaybookMediaLLC/shots-founder-hub/tree/main/agent-plugins/sfh)
+
+The published file is self-contained. The repository package adds references for setup, CLI commands, MCP tools, and errors.
+
+## Install the plugin
+
+The `Shots Founder Hub` plugin bundles the skill and an optional hosted Cloud MCP connection. [Install the Shots Founder Hub CLI](/installation) for local access; no Cloud login or Pro subscription is needed. For remote access, enable **Settings → Developers → Cloud API & Connectors** with Pro access through a personal plan or an eligible paid Pro workspace membership and connect through OAuth.
+
+<Note>
+  The repository package is named **Shots Founder Hub**. Its optional hosted connection appears as **Shots Founder Hub Cloud**.
+</Note>
+
+For Claude Code:
+
+```bash
+claude plugin marketplace add PlaybookMediaLLC/shots-founder-hub
+claude plugin install sfh@playbook
+```
+
+For GitHub Copilot CLI:
+
+```bash
+copilot plugin marketplace add PlaybookMediaLLC/shots-founder-hub
+copilot plugin install sfh@playbook
+```
+
+For ChatGPT and Codex, add the repository source, restart the ChatGPT desktop app, then install **Shots Founder Hub** from the Playbook source in the Plugins Directory:
+
+```bash
+codex plugin marketplace add PlaybookMediaLLC/shots-founder-hub \
+  --sparse .agents/plugins \
+  --sparse agent-plugins/sfh
+```
+
+Use the host's cloud connection control to sign in and approve OAuth. Some MCP hosts prompt on first cloud tool use. No cloud API key is required for OAuth connections. A skill-only installation does not create an account connection.
+
+The Shots Founder Hub plugin includes an optional **Shots Founder Hub Cloud** App connection for Codex. Leave it disconnected for local CLI access. Public directory listings have a separate review and release process from the repository marketplace.
+
+Cursor Teams and Enterprise administrators can import `https://github.com/PlaybookMediaLLC/shots-founder-hub` as a team marketplace, then install **Shots Founder Hub**.
+
+## Install in an agent
+
+Install it from the documentation site with the skills CLI:
+
+```bash
+npx skills add https://docs.shots.playbookmedia.io
+```
+
+For a filesystem-based agent, copy the complete `skills/sfh` directory into that agent's skills directory. Keep the directory name `sfh` so relative reference links continue to work.
+
+<Note>
+  Agent skill locations and installer commands vary by client. Follow your agent's skill installation instructions rather than copying only `SKILL.md`.
+</Note>
+
+The contributor skills under `.agents/skills` are internal repository workflows. They are not part of the public Shots Founder Hub skill.

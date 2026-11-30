@@ -1,0 +1,47 @@
+inputs:
+  project-id:
+    required: true
+  folder:
+    required: true
+  env:
+    required: false
+    default: dev
+
+outputs:
+  secrets:
+    value: ${{ steps.export.outputs.secrets }}
+  secrets_file:
+    value: ${{ steps.export.outputs.secrets_file }}
+
+runs:
+  using: "composite"
+  steps:
+    - uses: ./.github/actions/infisical_install
+    - id: export
+      shell: bash
+      env:
+        INFISICAL_PROJECT_ID: ${{ inputs.project-id }}
+        INFISICAL_FOLDER: ${{ inputs.folder }}
+        INFISICAL_ENV: ${{ inputs.env }}
+      run: |
+        set -euo pipefail
+        SECRETS=$(
+          infisical export \
+            --token="$INFISICAL_TOKEN" \
+            --projectId="$INFISICAL_PROJECT_ID" \
+            --path="$INFISICAL_FOLDER" \
+            --env="$INFISICAL_ENV" \
+            --format=json \
+          | jq -c 'map({(.key): .value}) | add // {}'
+        )
+        echo "::add-mask::$SECRETS"
+        while IFS= read -r val; do
+          [[ -n "$val" ]] && echo "::add-mask::$val"
+        done < <(printf '%s' "$SECRETS" | jq -r '.[] | tostring')
+        SECRET_FILE=$(mktemp)
+        chmod 600 "$SECRET_FILE"
+        printf '%s' "$SECRETS" > "$SECRET_FILE"
+        {
+          echo "secrets=$SECRETS"
+          echo "secrets_file=$SECRET_FILE"
+        } >> "$GITHUB_OUTPUT"

@@ -1,0 +1,53 @@
+{
+  "expo": {
+    "name": "Shots Founder Hub",
+    "slug": "shots-founder-hub",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "usesAppleSignIn": true
+    },
+    "android": {
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "output": "single",
+      "favicon": "./assets/images/favicon.png"
+    },
+    "plugins": [
+      "./app.plugin.js",
+      "./modules/quick-actions/app.plugin.js",
+      "expo-asset",
+      "expo-dev-client",
+      "expo-font",
+      "expo-image",
+      "expo-router",
+      "expo-sharing",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#F7E7B0",
+          "image": "./assets/images/splash-icon.png",
+          "imageWidth": 76,
+          "resizeMode": "contain"
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Shots Founder Hub uses the microphone to capture and transcribe your meetings.",
+          "enableBackgroundRecording": true,
+          "enableBackgroundPlayback": false
+        }
+      ],
+      "expo-widgets",
+      "expo-secure-store",
+      ["expo-local-authentication", { "faceIDPermission": "Use Face ID to unlock your Shots Founder Hub notes." }],
+      "@sentry/react-native/expo"
+    ],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    }
+  }
+}

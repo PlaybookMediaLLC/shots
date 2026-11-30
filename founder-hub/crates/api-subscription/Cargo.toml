@@ -1,0 +1,25 @@
+[package]
+name = "api-subscription"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+anlg-cloud-db = { workspace = true }
+anlg-r2-storage = { workspace = true }
+sea-orm = { workspace = true }
+
+tokio = { workspace = true }
+tokio-util = { workspace = true }
+tracing = { workspace = true }
+
+chrono = { workspace = true }
+futures-util = { workspace = true }
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+uuid = { workspace = true, features = ["v7"] }
+
+[dev-dependencies]
+tower = { workspace = true }
+uuid = { workspace = true, features = ["v4"] }
+wiremock = { workspace = true }

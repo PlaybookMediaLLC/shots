@@ -1,0 +1,43 @@
+-----BEGIN PGP SIGNED MESSAGE-----
+Hash: SHA512
+
+Origin: Shots Founder Hub
+Label: Shots Founder Hub
+Suite: stable
+Codename: stable
+Version: 1.5.1
+Date: Mon, 16 Nov 2026 06:05:55 GMT
+Architectures: amd64 arm64
+Components: main
+Description: Shots Founder Hub stable desktop releases
+MD5Sum:
+ 2830f741d7cb010601f1b0bbaf113944 666 main/binary-amd64/Packages
+ 045e6502eac1e13cde38e0ab3b909805 448 main/binary-amd64/Packages.gz
+ 10489a5e73c816b0170f5f3e9699bee9 666 main/binary-arm64/Packages
+ 2ab6a36b2f7cc4dab1e0c02b9287c0a5 449 main/binary-arm64/Packages.gz
+SHA1:
+ b66a6d7fef36edb1910ebdfb3a6aa461dcf03153 666 main/binary-amd64/Packages
+ b3df333f5ef9ac589c216034707addfa63b9e8e9 448 main/binary-amd64/Packages.gz
+ 2168629a598d260d912c5322165844cd31f7d4ab 666 main/binary-arm64/Packages
+ 96a5821fc51f49843e7ae8a2c93a134f2933e3b3 449 main/binary-arm64/Packages.gz
+SHA256:
+ e079baec3d077415146688f5500be135c02df4c62c02285ff05b4eec32f66b20 666 main/binary-amd64/Packages
+ cb1ad8279f3d45f835860675587d3c352e8ac453e5e85690337d68a0d9d23401 448 main/binary-amd64/Packages.gz
+ 94412e8a1dafa6ad76a6fc7440bec5842d2ae29086acaff4099e1e2f354ed4a5 666 main/binary-arm64/Packages
+ f5cc10d51e215f9daf2aa98483663d6b26f2af99994cc9ab0f1c1772c1a2d0d6 449 main/binary-arm64/Packages.gz
+-----BEGIN PGP SIGNATURE-----
+
+iQIzBAEBCgAdFiEEm/6/ef85ucgOG6YV+OWRf93MGkgFAmr6nWYACgkQ+OWRf93M
+GkhhVxAAsSgud/HPSvkGU+tr3l1fYl113CyQA9eLC9fbBRmUdu+IjO435R9qpkVd
+DGDPs5GCqMGMmWSun4+ti1Pgg+0pw30TVEDSk3bTjxrLv25rWQ1IFrbVN0tUIkP7
+V6LhW7C6/vDN11ftlvZZGFqqIYNwdq6GliImD3hcLCmPpvT37BW/v6eaKBKWw3nk
+nZbltnZAPtRmsN5BzlAZ4bnfT9an20V16B6BYOyp1rIkNFMGVnkYhTo95hIfeB/Y
+UoSsfcInIA6ifX3X2UFLj0WvPislblc+R68CukUZPSZrH5IohXNF1Heb/XTP4E14
+Pepwn2nVbIsKOlO3TnY9O3xHBb3h1aliAGeMVxyEvV899CNxeEGU2Ia1sEqDgFy1
+mP/SMJ74LTZyVb1vUSsvQu73cXUVafgUiBlVCxC8VNwSn3QrnbP+ksKBNTuwE1uQ
+s91tNT/h1dRh3PglsuXY24IFg4L8VV5aWe6prdR3TJlG8RxyugC+BQh7hfLKBpYl
+o5UGmwWAmUB47ZjCjjOA2I1RMZsRDXIyolgvK8Qr7gZbpAmHDDN+euWv5rnCDjkU
+8bK2+E7qDHivN18jkbGrYTIJLhfLvPsemyTOU9oKRlt3c1upZzmbeoE/I4SjI4ez
+wydgM2AHnNqf60BAbHj5hLOGnMeaQn4mpT9hgvSbSqlmzl3Y7NY=
+=SuG6
+-----END PGP SIGNATURE-----
