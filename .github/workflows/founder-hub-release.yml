@@ -34,7 +34,7 @@ permissions:
 concurrency:
   # GitHub keeps one pending run per group: a dry run must never displace a
   # queued release.
-  group: founder-hub-release-${{ github.event_name }}
+  group: founder-hub-release-${{ (github.event_name == 'workflow_dispatch' && inputs.dry_run) && 'dry-run' || 'release' }}
   cancel-in-progress: false
 
 env:
@@ -78,7 +78,8 @@ jobs:
             const plan = await planPromotedRelease({github, context, component: 'founder-hub'});
             core.setOutput('version', plan.version);
             core.setOutput('tag', plan.tag);
-            core.setOutput('sha', plan.sourceSha);
+            // The tagged commit when finishing an existing release, else the promoted one.
+            core.setOutput('sha', plan.sha);
             if (plan.exists) {
               // A publish interrupted after the release was created leaves it
               // without assets; finish it. A tag with no release (imported
@@ -146,7 +147,9 @@ jobs:
         run: |
           set -euo pipefail
           # --clobber keeps a rerun idempotent.
-          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber shots-founder-hub-* latest.json SHA256SUMS
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber shots-founder-hub-* SHA256SUMS
+          # latest.json last: the plan treats a release with it as complete.
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber latest.json
           notes="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body)"
           if ! grep -q '^### Install' <<< "$notes"; then
             install="### Install
@@ -251,7 +254,8 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add apps/web/public/apt
           # A rerun after the metadata PR merged has nothing to publish.
-          if git diff --cached --quiet; then
+          # InRelease and Release.gpg are re-signed with a new timestamp every run.
+          if git diff --cached --quiet -- . ':!**/InRelease' ':!**/Release.gpg'; then
             echo "APT metadata for $VERSION is already on develop."
             exit 0
           fi
