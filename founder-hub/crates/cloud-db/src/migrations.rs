@@ -31,11 +31,17 @@ pub async fn apply(database: &Database, migrations: &[(&str, &str)]) -> Result<(
             ))
             .await?;
         if let Some(applied) = applied {
-            if applied.try_get::<String>("", "sha256")? != checksum {
+            if applied.try_get::<String>("", "sha256")? == checksum {
+                tx.commit().await?;
+                continue;
+            }
+            // bootstrap.sql owns roles and grants that only a superuser can
+            // change, and it is idempotent, so a new version is re-applied
+            // (as Shots' runner does with its copy). Any other migration that
+            // changed after it ran is an error.
+            if *name != "bootstrap.sql" {
                 return Err(Error::InvalidOperation);
             }
-            tx.commit().await?;
-            continue;
         }
         if *name != "bootstrap.sql" {
             tx.execute_unprepared(
@@ -47,7 +53,8 @@ pub async fn apply(database: &Database, migrations: &[(&str, &str)]) -> Result<(
         tx.execute_unprepared("RESET ROLE").await?;
         tx.execute_raw(Statement::from_sql_and_values(
             DbBackend::Postgres,
-            "INSERT INTO cloud_migrations.applied(name, sha256) VALUES($1,$2)",
+            "INSERT INTO cloud_migrations.applied(name, sha256) VALUES($1,$2) \
+             ON CONFLICT (name) DO UPDATE SET sha256 = excluded.sha256, applied_at = now()",
             [(*name).into(), checksum.into()],
         ))
         .await?;

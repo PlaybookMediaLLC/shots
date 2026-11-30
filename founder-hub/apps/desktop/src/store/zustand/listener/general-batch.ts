@@ -265,7 +265,12 @@ export const runBatchSession = async <T extends BatchStore>(
             .then(async (result) => {
               if (options?.signal?.aborted) {
                 try {
-                  if (result.status === "ok")
+                  // Stop what this run started or would have adopted; a
+                  // start that failed outright left nothing running.
+                  if (
+                    result.status === "ok" ||
+                    (await findAdoptableBatchSession(params, result.error))
+                  )
                     await transcriptionCommands.stopTranscription(sessionId);
                 } finally {
                   rejectStopped(reject);

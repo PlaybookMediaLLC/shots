@@ -153,6 +153,74 @@ describe("runBatchSession", () => {
     },
   );
 
+  test("an aborted startup stops a matching session that was already running", async () => {
+    const abort = new AbortController();
+    let resolveStart!: (value: unknown) => void;
+    const unlisten = vi.fn();
+    listenMock.mockResolvedValue(unlisten);
+    startTranscriptionMock.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveStart = resolve;
+        }),
+    );
+    listTranscriptionSessionsMock.mockResolvedValue({
+      status: "ok",
+      data: [
+        {
+          session_id: "dictation",
+          provider: "anarlog",
+          file_path: "/tmp/dictation.wav",
+          model: null,
+          started_at_ms: 1,
+          completed: false,
+        },
+      ],
+    });
+    stopTranscriptionMock.mockResolvedValue({ status: "ok", data: null });
+    const stopped = vi.fn();
+    const run = runBatchSession(
+      () => ({
+        batch: {},
+        batchPreview: {},
+        batchPersist: {},
+        handleBatchStarted: vi.fn(),
+        handleBatchRecovered: vi.fn(),
+        handleBatchResponse: vi.fn(),
+        handleBatchCompleted: vi.fn(),
+        clearBatchPersist: vi.fn(),
+        clearBatchSession: vi.fn(),
+        handleBatchResponseStreamed: vi.fn(),
+        handleBatchFailed: vi.fn(),
+        handleBatchStopped: stopped,
+        updateBatchProgress: vi.fn(),
+        setBatchPersist: vi.fn(),
+      }),
+      "dictation",
+      {
+        session_id: "dictation",
+        provider: "anarlog",
+        file_path: "/tmp/dictation.wav",
+        base_url: "",
+        api_key: "",
+      },
+      { signal: abort.signal },
+    );
+    const rejected = expect(run).rejects.toThrow("Transcription stopped.");
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+    abort.abort();
+    resolveStart({
+      status: "error",
+      error: "batch error: session already running",
+    });
+    await rejected;
+    expect(stopTranscriptionMock).toHaveBeenCalledWith("dictation");
+    expect(stopped).toHaveBeenCalledWith("dictation");
+    expect(unlisten).toHaveBeenCalledOnce();
+  });
+
   test("uses synthetic progress only for blocking batch providers", () => {
     expect(
       shouldUseSyntheticBatchProgress({

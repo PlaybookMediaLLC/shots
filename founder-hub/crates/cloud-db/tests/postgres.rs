@@ -149,3 +149,26 @@ async fn postgres_migrations_orm_and_transaction_identity() {
     );
     tx.commit().await.unwrap();
 }
+
+#[tokio::test]
+async fn a_changed_bootstrap_is_reapplied_and_a_changed_migration_is_refused() {
+    let database = Database::new(&std::env::var("CLOUD_DATABASE_TEST_URL").unwrap()).unwrap();
+    migrations::migrate(&database).await.unwrap();
+    let (name, sql) = migrations::MIGRATIONS[0];
+    assert_eq!(name, "bootstrap.sql");
+    let changed_bootstrap = format!("{sql}\n-- a later bootstrap\n");
+    let mut list = vec![(name, changed_bootstrap.as_str())];
+    list.extend_from_slice(&migrations::MIGRATIONS[1..]);
+    migrations::apply(&database, &list).await.unwrap();
+    // Re-applying records the new version, so the original is now the change.
+    migrations::migrate(&database).await.unwrap();
+
+    let (name, sql) = migrations::MIGRATIONS[1];
+    let changed_migration = format!("{sql}\n-- edited after it ran\n");
+    let mut list = migrations::MIGRATIONS.to_vec();
+    list[1] = (name, changed_migration.as_str());
+    assert!(matches!(
+        migrations::apply(&database, &list).await,
+        Err(Error::InvalidOperation)
+    ));
+}
