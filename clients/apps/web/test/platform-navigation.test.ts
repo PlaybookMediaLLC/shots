@@ -393,7 +393,7 @@ test('Store screenshots has one name and route on every Create and Library surfa
 test('every tool has one name and a place in Library', () => {
   assert.deepEqual(
     CREATE_TOOLS.map((tool) => tool.label),
-    ['Screenshot', 'Canvas', 'Story Set', 'Store screenshots', 'Code image']
+    ['Screenshot', 'Canvas', 'Video Studio', 'Story Set', 'Store screenshots', 'Code image']
   )
   for (const tool of CREATE_TOOLS) assert.ok(LIBRARY_LINKS.includes(tool.library), tool.label)
   // Library's first category keeps the area's own address.

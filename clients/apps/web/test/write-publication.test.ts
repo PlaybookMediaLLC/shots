@@ -892,6 +892,17 @@ test('a TikTok app draft needs none of the settings TikTok asks for in the app',
     { channel: 'tiktok', connectionId: 'ct0000000001' }
   )
   assert.ok(unread.problems.some((problem) => problem.includes('permissions are unavailable')))
+
+  const appWithCover = buildPublication(
+    draft({
+      body: [p('Finish me in TikTok')],
+      platformVersions: withOptions(readVersions(undefined), 'tiktok', {
+        tiktok: { ...tiktok, coverTimestampMs: 2_000 },
+      }),
+    }),
+    account
+  )
+  assert.ok(appWithCover.optionProblems.some((problem) => /cover/i.test(problem)))
 })
 
 test('rendered media stays bound to the flushed version for scheduling and publishing', async () => {
@@ -1050,4 +1061,85 @@ test('the over-limit mark starts where the counter passes the limit, on every ch
           reference(channel, text, limit),
           `${channel} ${limit} ${JSON.stringify(text)}`
         )
+})
+
+test('Pinterest video pins require a cover image, LinkedIn forwards video cover and English SRT, and Bluesky checks video allowance', () => {
+  const videoBody = [
+    p('Release walkthrough'),
+    { type: 'video', assetId: 'cvideo000001', children: [{ text: '' }] },
+  ]
+
+  // Pinterest video pin without cover is blocked; with cover + board passes.
+  const pinMissingCover = buildPublication(
+    draft({
+      body: videoBody,
+      platformVersions: withOptions(readVersions(undefined), 'pinterest', {
+        pinterest: { boardId: '123456' },
+      }),
+    }),
+    { channel: 'pinterest', connectionId: 'cpin00000001' }
+  )
+  assert.ok(pinMissingCover.optionProblems.some((msg) => /cover image/i.test(msg)))
+
+  const pinReady = buildPublication(
+    draft({
+      body: videoBody,
+      platformVersions: withOptions(readVersions(undefined), 'pinterest', {
+        pinterest: { boardId: '123456', coverAssetId: 'ccover000001' },
+      }),
+    }),
+    { channel: 'pinterest', connectionId: 'cpin00000001' }
+  )
+  assert.deepEqual(pinReady.optionProblems, [])
+  assert.equal(pinReady.target.options?.pinterest?.coverAssetId, 'ccover000001')
+
+  // LinkedIn forwards thumbnail and English SRT caption, and refuses non-English SRT.
+  const liReady = buildPublication(
+    draft({
+      body: videoBody,
+      platformVersions: withOptions(readVersions(undefined), 'linkedin', {
+        videoThumbnailAssetId: 'cthumb000001',
+        videoCaptionAssetId: 'ccap00000001',
+        videoCaptionLanguage: 'en',
+      }),
+    }),
+    { channel: 'linkedin', connectionId: 'cli000000001' }
+  )
+  assert.deepEqual(liReady.optionProblems, [])
+  assert.equal(liReady.target.options?.videoThumbnailAssetId, 'cthumb000001')
+  assert.equal(liReady.target.options?.videoCaptionAssetId, 'ccap00000001')
+
+  const liNonEnglish = buildPublication(
+    draft({
+      body: videoBody,
+      platformVersions: withOptions(readVersions(undefined), 'linkedin', {
+        videoCaptionAssetId: 'ccap00000001',
+        videoCaptionLanguage: 'es',
+      }),
+    }),
+    { channel: 'linkedin', connectionId: 'cli000000001' }
+  )
+  assert.ok(liNonEnglish.optionProblems.some((msg) => /English SRT/i.test(msg)))
+
+  // Bluesky blocks video when blueskyVideoCanUpload is false, and forwards WebVTT captions.
+  const bskyBlocked = buildPublication(draft({ body: videoBody }), {
+    channel: 'bluesky',
+    connectionId: 'cb0000000001',
+    standing: { blueskyVideoCanUpload: false },
+  })
+  assert.ok(
+    bskyBlocked.accountProblems.some((msg) => /Bluesky does not currently allow video/i.test(msg))
+  )
+
+  const bskyCaptions = buildPublication(
+    draft({
+      body: videoBody,
+      platformVersions: withOptions(readVersions(undefined), 'bluesky', {
+        blueskyCaptions: [{ assetId: 'cvtt00000001', language: 'en' }],
+      }),
+    }),
+    { channel: 'bluesky', connectionId: 'cb0000000001', standing: { blueskyVideoCanUpload: true } }
+  )
+  assert.deepEqual(bskyCaptions.problems, [])
+  assert.equal(bskyCaptions.target.options?.blueskyCaptions?.[0]?.assetId, 'cvtt00000001')
 })

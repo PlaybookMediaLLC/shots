@@ -41,6 +41,8 @@ for earlier designs, not instructions to rebuild superseded architecture.
 
 **Scoped authorization (2026-11-28):** The unified **Agents & API keys** surface amends [RFC 026](026-mcp-and-agent-integrations.md) and [RFC 024](024-settings-platform.md) to group OAuth-connected agent sessions with atomic bulk revocation, track debounced MCP `lastRequest` activity, expand the single-source client guide and per-agent Markdown briefs (`/docs/agents/<agent>.md`), add `post.completed` and `connection.needs_reconnect` outbound webhook events, expose `GET /api/v1/auth/me`, and extend `shots-cli` with `setup`, `whoami`, `accounts`, `posts`, `drafts`, and `releases`. All existing least-privilege scope, private-set isolation, and human-only approval invariants remain unchanged.
 
+**Scoped authorization (2026-11-28):** The **Video Processing & Repurposing Workflow** ([platform matrix](../video-processing-platform-matrix.md)) expands Shots' existing video compression, WebCodecs/FFmpeg encoding, motion caption/audio models, server-side `videoprocessing` worker, shared `limits.json` rules, asset lineage (`parentAssetId`), Write composer, Library, Release Kits, and social provider adapters (LinkedIn video multipart/captions/thumbnails, Pinterest video pins with required cover, YouTube/Bluesky native caption tracks, Mastodon v2 media/instance limits, TikTok cover frame timestamp) without adding a duplicate editor, upload service, scheduler, capability registry, or caption model. Originals are always preserved and never silently trimmed, cropped, muted, or replaced.
+
 ## Build order and exit gates
 
 **Scoped authorization (2026-11-14):** The [managed AI capture and sign-in recovery

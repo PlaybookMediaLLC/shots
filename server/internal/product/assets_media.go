@@ -162,10 +162,18 @@ func validAssetUpload(input AssetUploadInput) bool {
 	default:
 		return false
 	}
+	if input.ContentType == "text/vtt" && !strings.HasSuffix(strings.ToLower(input.FileName), ".vtt") {
+		return false
+	}
+	if input.ContentType == "application/x-subrip" && !strings.HasSuffix(strings.ToLower(input.FileName), ".srt") {
+		return false
+	}
 	switch input.ContentType {
 	case "image/gif", "image/jpeg", "image/png", "image/webp", "video/mp4", "video/quicktime", "video/webm", "application/pdf",
 		// Audio for design timelines (music, voice-over).
 		"audio/aac", "audio/mp4", "audio/mpeg", "audio/ogg", "audio/wav", "audio/webm",
+		// Native caption/subtitle tracks (WebVTT, SubRip).
+		"text/vtt", "application/x-subrip",
 		"font/woff", "font/woff2", "font/ttf", "font/otf":
 		return true
 	default:

@@ -68,6 +68,7 @@ import * as planAnalyze from '@/lib/api/contracts/plan-analyze'
 import * as calendarNotes from '@/lib/api/contracts/calendar-notes'
 import * as voice from '@/lib/api/contracts/voice'
 import * as voiceActions from '@/lib/api/contracts/voice-actions'
+import * as videoStudio from '@/lib/api/contracts/video-studio'
 import { openApiSpec } from '@/lib/api/openapi'
 import { getMinimumPlan } from '@/lib/billing/plans'
 
@@ -139,6 +140,7 @@ const contracts = new Map<string, RouteContract>(
     calendarNotes,
     voice,
     voiceActions,
+    videoStudio,
   ]
     .flatMap((module) => Object.entries(module))
     .filter(([, value]) => routeContractSchema.safeParse(value).success)

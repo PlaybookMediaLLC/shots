@@ -133,10 +133,13 @@ func (p *Provider) uploadMediaForPost(ctx context.Context, a *agent, media []int
 	}
 	if mediaKind(media[0]) == "video" {
 		embed, err := p.uploadVideo(ctx, a, media[0].Path)
-		if embed != nil {
-			embed.Alt = media[0].Alt
+		if err != nil {
+			return nil, err
 		}
-		return embed, err
+		if err := enrichVideoEmbed(ctx, a, embed, media[0]); err != nil {
+			return nil, err
+		}
+		return embed, nil
 	}
 	// Validate the entire image selection before uploading its first byte.
 	prepared, err := prepareImages(ctx, media, a.limits)
@@ -156,6 +159,45 @@ func (p *Provider) uploadMediaForPost(ctx context.Context, a *agent, media []int
 		images = append(images, embedImage{Alt: item.media.Alt, Image: blob, AspectRatio: aspectRatio{Width: item.width, Height: item.height}})
 	}
 	return &imagesEmbed{Type: "app.bsky.embed.images", Images: images}, nil
+}
+
+// enrichVideoEmbed attaches alt text, aspect ratio, and validated WebVTT
+// caption blobs to an app.bsky.embed.video payload before record creation.
+func enrichVideoEmbed(ctx context.Context, a *agent, embed *videoEmbed, media integrations.MediaContent) error {
+	if embed == nil {
+		return nil
+	}
+	embed.Alt = media.Alt
+	if media.Width > 0 && media.Height > 0 {
+		embed.AspectRatio = &aspectRatio{Width: media.Width, Height: media.Height}
+	}
+	if len(media.Captions) == 0 {
+		return nil
+	}
+	const maxBlueskyCaptionBytes = 20_000
+	const maxBlueskyCaptions = 20
+	if len(media.Captions) > maxBlueskyCaptions {
+		return contentFailure("Bluesky supports up to 20 WebVTT caption tracks")
+	}
+	captions := make([]embedCaption, 0, len(media.Captions))
+	for _, track := range media.Captions {
+		temporalx.SetHeartbeatDetails(ctx, "bluesky: upload caption")
+		var buf bytes.Buffer
+		if _, err := copyMedia(ctx, track.Path, maxBlueskyCaptionBytes, &buf); err != nil {
+			return err
+		}
+		trimmed := bytes.TrimPrefix(buf.Bytes(), []byte{0xEF, 0xBB, 0xBF})
+		if !bytes.HasPrefix(trimmed, []byte("WEBVTT")) {
+			return contentFailure("Bluesky caption tracks must be valid WebVTT (.vtt) files")
+		}
+		blob, err := a.uploadBlob(ctx, buf.Bytes(), "text/vtt")
+		if err != nil {
+			return err
+		}
+		captions = append(captions, embedCaption{Lang: track.Language, File: blob})
+	}
+	embed.Captions = captions
+	return nil
 }
 
 // startVideoUpload verifies current allowance and the complete source before

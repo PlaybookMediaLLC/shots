@@ -144,6 +144,11 @@ export const socialAccountSchema = z.object({
   xVideoMaxSeconds: z.number().int().nonnegative().nullish(),
   /** Verified Mastodon server poll limits; absent values do not permit a poll. */
   mastodonQuotes: z.boolean().nullish(),
+  mastodonVideoMaxBytes: z.number().int().nonnegative().nullish(),
+  mastodonVideoMaxFps: z.number().int().nonnegative().nullish(),
+  mastodonMediaMimeTypes: z.array(z.string()).nullish(),
+  blueskyVideoCanUpload: z.boolean().nullish(),
+  blueskyVideoMaxBytes: z.number().int().nonnegative().nullish(),
   pollLimits: z
     .object({
       maxOptions: z.number().int(),

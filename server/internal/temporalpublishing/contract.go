@@ -87,6 +87,7 @@ type PreparedPublication struct {
 	Options          *postoptions.PublishOptions `json:",omitempty"`
 	Document         *publishing.MediaAsset      `json:",omitempty"`
 	Cover            *publishing.MediaAsset      `json:",omitempty"`
+	Captions         []publishing.CaptionAsset   `json:",omitempty"`
 	Caption          string
 	DestinationID    string
 	OrganizationID   string

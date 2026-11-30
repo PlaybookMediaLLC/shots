@@ -10,6 +10,42 @@ import { draftChannelSchema, type DraftChannel } from '@/lib/write/document'
  * (an X subscription, a Mastodon server, Bluesky upload rights) are checked
  * by the backend against the account's verified capabilities.
  */
+const videoSpecSchema = z.strictObject({
+  videoCodecs: z.array(z.string()).optional(),
+  audioCodecs: z.array(z.string()).optional(),
+  minWidth: z.number().int().positive().optional(),
+  maxWidth: z.number().int().positive().optional(),
+  minHeight: z.number().int().positive().optional(),
+  maxHeight: z.number().int().positive().optional(),
+  minFps: z.number().positive().optional(),
+  maxFps: z.number().positive().optional(),
+  minAspect: z.number().positive().optional(),
+  maxAspect: z.number().positive().optional(),
+  faststartRequired: z.boolean().optional(),
+  disallowFragmented: z.boolean().optional(),
+  recommendedAspects: z.array(z.string()).optional(),
+  recommendedResolution: z.string().optional(),
+})
+
+const captionRulesSchema = z.strictObject({
+  formats: z.array(z.string()),
+  extensions: z.array(z.string()),
+  maxBytes: z.number().int().positive(),
+  maxTracks: z.number().int().positive(),
+  languages: z.array(z.string()).optional(),
+})
+
+const videoProfileSchema = z.strictObject({
+  maxBytes: z.number().int().positive(),
+  maxEdge: z.number().int().positive(),
+  maxFps: z.number().int().positive(),
+  videoCodec: z.string(),
+  audioCodec: z.string(),
+  pixelFormat: z.string(),
+  crf: z.number().int().positive(),
+  audioBitrateK: z.number().int().positive(),
+})
+
 const rulesSchema = z.object({
   maxMedia: z.number().int().positive(),
   requiresMedia: z.boolean().optional(),
@@ -27,12 +63,16 @@ const rulesSchema = z.object({
       minMs: z.number().int().optional(),
       maxMs: z.number().int().optional(),
       maxBytes: z.number().int().positive(),
+      requiresCover: z.boolean().optional(),
+      spec: videoSpecSchema.optional(),
     })
     .optional(),
   /** The image a video post takes as its cover or thumbnail. */
   cover: z
     .object({ formats: z.array(z.string()), maxBytes: z.number().int().positive() })
     .optional(),
+  /** Native subtitle/caption track rules when the platform API supports them. */
+  captions: captionRulesSchema.optional(),
   docs: z.array(z.url()),
   verifiedOn: z.string(),
 })
@@ -44,11 +84,25 @@ const destinationSchema = rulesSchema.extend({
 
 /** One destination's media rules. */
 export type DestinationMedia = z.infer<typeof destinationSchema>
+/** One destination video codec/dimension/aspect recommendation spec. */
+export type DestinationVideoSpec = z.infer<typeof videoSpecSchema>
+/** One destination's native subtitle/caption track rules. */
+export type DestinationCaptionRules = z.infer<typeof captionRulesSchema>
+/** One shared encoding profile from limits.json. */
+export type VideoProfileRule = z.infer<typeof videoProfileSchema>
 
 /** Every draft channel's media rules, with the provider pages they come from. */
 export const DESTINATION_MEDIA: Record<DraftChannel, DestinationMedia> = z
   .record(draftChannelSchema, destinationSchema)
   .parse(limits.destinations)
+
+/** Shared video encoding profiles matching Go's medialimits.Limits.VideoProfiles. */
+export const VIDEO_PROFILES: Record<string, VideoProfileRule> = z
+  .record(z.string(), videoProfileSchema)
+  .parse(limits.videoProfiles)
+
+/** Shots maximum video ingestion size in bytes (shared with Go medialimits.Limits.VideoBytes). */
+export const SHOTS_VIDEO_INGESTION_MAX_BYTES: number = limits.videoBytes
 
 /** What Shots knows of one attachment; unknown facts are left to the backend. */
 export type MediaFacts = {
@@ -182,9 +236,10 @@ export function mediaProblems(
         return [
           `${label} takes ${formatNames(video.formats)} video; ${name} is ${formatNames([item.mimeType])}. Export it as MP4.`,
         ]
-      if (item.bytes !== undefined && item.bytes > video.maxBytes)
+      const effectiveMaxBytes = Math.min(video.maxBytes, SHOTS_VIDEO_INGESTION_MAX_BYTES)
+      if (item.bytes !== undefined && item.bytes > effectiveMaxBytes)
         return [
-          `${label} takes videos up to ${Math.floor(video.maxBytes / 1_000_000)} MB; ${name} is ${Math.floor(item.bytes / 1_000_000)} MB.`,
+          `${label} takes videos up to ${Math.floor(effectiveMaxBytes / 1_000_000)} MB; ${name} is ${Math.floor(item.bytes / 1_000_000)} MB.`,
         ]
       const { minMs = 0, maxMs = 0 } = video
       if ((minMs > 0 || maxMs > 0) && item.durationMs) {

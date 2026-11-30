@@ -19,17 +19,35 @@ export type VideoFrame = {
   width: number
 }
 
+/** Options for extracting a video frame at an explicit timestamp and resolution. */
+export type CaptureVideoFrameOptions = {
+  /** Timestamp in seconds to capture; defaults to ~0.1s to skip black opening frames. */
+  atSeconds?: number
+  /** Maximum output width in pixels; defaults to 640 for library posters, pass 0 for full resolution. */
+  maxWidth?: number
+  /** Output image MIME type; defaults to image/jpeg. */
+  format?: 'image/jpeg' | 'image/png'
+  /** JPEG encoding quality (0..1); defaults to 0.8. */
+  quality?: number
+}
+
 /**
- * The opening frame and the facts the browser read on the way: its size and
- * length. Null when this browser can't decode the video.
+ * Capture a frame from a video and the facts the browser read on the way: its
+ * size and length. Null when this browser can't decode the video.
  */
-export async function captureVideoFrame(video: Blob): Promise<VideoFrame | null> {
+export async function captureVideoFrame(
+  video: Blob,
+  options?: CaptureVideoFrameOptions
+): Promise<VideoFrame | null> {
   if (typeof document === 'undefined') return null
   const url = URL.createObjectURL(video)
   const element = document.createElement('video')
   element.muted = true
   element.playsInline = true
   element.preload = 'auto'
+  const maxWidth = options?.maxWidth === undefined ? POSTER_WIDTH : options.maxWidth
+  const format = options?.format ?? 'image/jpeg'
+  const quality = options?.quality ?? POSTER_QUALITY
   try {
     await new Promise<void>((resolve, reject) => {
       const timer = setTimeout(
@@ -44,22 +62,29 @@ export async function captureVideoFrame(video: Blob): Promise<VideoFrame | null>
         clearTimeout(timer)
         reject(new Error('The browser could not read the video.'))
       }
-      // Just past the start: many videos begin on black.
       element.onloadedmetadata = () => {
-        element.currentTime = Math.min(0.1, element.duration || 0)
+        const dur = Number.isFinite(element.duration) ? element.duration : 0
+        const requested =
+          options?.atSeconds !== undefined
+            ? Math.max(
+                0,
+                Math.min(dur > 0 ? Math.max(0, dur - 0.05) : options.atSeconds, options.atSeconds)
+              )
+            : Math.min(0.1, dur)
+        element.currentTime = requested
       }
       element.src = url
     })
     if (!element.videoWidth || !element.videoHeight) return null
-    const scale = Math.min(1, POSTER_WIDTH / element.videoWidth)
+    const scale = maxWidth > 0 ? Math.min(1, maxWidth / element.videoWidth) : 1
     const canvas = document.createElement('canvas')
-    canvas.width = Math.round(element.videoWidth * scale)
-    canvas.height = Math.round(element.videoHeight * scale)
+    canvas.width = Math.max(2, Math.round(element.videoWidth * scale))
+    canvas.height = Math.max(2, Math.round(element.videoHeight * scale))
     const context = canvas.getContext('2d')
     if (!context) return null
     context.drawImage(element, 0, 0, canvas.width, canvas.height)
     const poster = await new Promise<Blob | null>((resolve) =>
-      canvas.toBlob(resolve, 'image/jpeg', POSTER_QUALITY)
+      canvas.toBlob(resolve, format, format === 'image/jpeg' ? quality : undefined)
     )
     if (!poster) return null
     return {

@@ -446,3 +446,29 @@ Not run locally (no Docker): the Playwright suite (four specs were rewritten
 for the batch page), `make tenant-isolation` and `./dev/social-gate`; CI runs
 them. Not verified anywhere: real R2 multipart uploads, a 24-hour real delay,
 and any live provider post. No post was published to a real account.
+
+## AI Video Covers (Gemini 3-Variant Generation)
+
+Both Video Studio (`/create/video`) and Write & Schedule (`CoverUpload`) include
+**AI Cover Studio**, powered by `google/gemini-2.5-flash-image` via OpenRouter
+(`PLATFORM_AI_IMAGE_MODEL` overrideable) over tRPC (`editorAi.startThumbnailBatch`,
+`editorAi.generateThumbnailDirection`, and `editorAi.cropVideoCover`):
+
+- **Supported cover channels:** YouTube (`16:9`), LinkedIn (`16:9`), Mastodon
+  (`16:9`), Instagram Reels (`9:16`), and Pinterest (`2:3`). TikTok does not
+  accept custom cover image uploads through its publishing API and continues to
+  use `coverTimestampMs`.
+- **Three art directions & persistence:** Each run generates 3 distinct
+  text-free concepts (`Product Spotlight`, `Bold Hook`, `Minimal Studio`) and
+  persists every generated variant as a `derived` workspace asset linked to the
+  source video (`parentAssetId`) when available. Optional headlines are rendered
+  deterministically via `sharp` inside each aspect's platform safe zone so text
+  is always exact and legible.
+- **Aspect-matched crops:** Selecting an AI cover in Video Studio automatically
+  derives free server-side attention crops (`cropVideoCover`) for any other
+  selected cover-supporting placements so YouTube, Reels, and Pinterest each
+  receive their matching aspect ratio without upscaling.
+- **Credits & gating:** Requires a paid workspace with AI enabled and at least
+  12 AI credits (`ESTIMATED_THUMBNAIL_BATCH_CREDITS`, ~4 credits per image via
+  `ai:credits:monthly`). Workspaces below the minimum see a clear Billing prompt
+  while manual upload and playhead frame capture remain available.

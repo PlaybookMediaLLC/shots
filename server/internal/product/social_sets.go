@@ -90,6 +90,12 @@ type SocialAccount struct {
 	XQuotes       bool  `json:"xQuotes"`
 	// XVideoMaxSeconds is the verified account's X video length; nil is unverified.
 	XVideoMaxSeconds *int `json:"xVideoMaxSeconds"`
+	// Verified Mastodon custom instance and Bluesky video limits.
+	MastodonVideoMaxBytes *int64   `json:"mastodonVideoMaxBytes,omitempty"`
+	MastodonVideoMaxFPS   *int     `json:"mastodonVideoMaxFps,omitempty"`
+	MastodonMediaMIMEs    []string `json:"mastodonMediaMimeTypes,omitempty"`
+	BlueskyVideoCanUpload *bool    `json:"blueskyVideoCanUpload,omitempty"`
+	BlueskyVideoMaxBytes  *int64   `json:"blueskyVideoMaxBytes,omitempty"`
 }
 
 // WritingAssistantRecord is a set's assistant with its derived status:
@@ -544,7 +550,7 @@ func (c *Configuration) socialSetRecords(ctx context.Context, actor Actor, sets 
 	slots := make(chan struct{}, 5)
 	for i, connection := range connections {
 		built[i] = socialAccount(ctx, connection, health[connection.ID])
-		if (connection.Platform == "x" || connection.Platform == "mastodon-custom" || connection.Platform == "tiktok") && built[i].Health == AccountConnected {
+		if (connection.Platform == "x" || connection.Platform == "mastodon-custom" || connection.Platform == "tiktok" || connection.Platform == "bluesky") && built[i].Health == AccountConnected {
 			standings.Go(func() {
 				slots <- struct{}{}
 				defer func() { <-slots }()
@@ -553,6 +559,8 @@ func (c *Configuration) socialSetRecords(ctx context.Context, actor Actor, sets 
 				account.MastodonQuotes = standing.MastodonQuotes
 				account.XQuotes, account.XVideoMaxSeconds = standing.XQuotes, standing.XVideoMaxSeconds
 				account.TikTokCreator = standing.TikTokCreator
+				account.MastodonVideoMaxBytes, account.MastodonVideoMaxFPS, account.MastodonMediaMIMEs = standing.MastodonVideoMaxBytes, standing.MastodonVideoMaxFPS, standing.MastodonMediaMIMEs
+				account.BlueskyVideoCanUpload, account.BlueskyVideoMaxBytes = standing.BlueskyVideoCanUpload, standing.BlueskyVideoMaxBytes
 			})
 		}
 	}

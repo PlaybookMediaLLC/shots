@@ -3052,6 +3052,11 @@ export interface components {
                                 tags?: string[];
                                 containsSyntheticMedia?: boolean;
                                 thumbnailAssetId?: string;
+                                captions?: {
+                                    assetId: string;
+                                    language: string;
+                                    name?: string;
+                                }[];
                             };
                             tiktok?: {
                                 sendToApp?: boolean;
@@ -3065,6 +3070,7 @@ export interface components {
                                 brandedContent: boolean;
                                 madeWithAi: boolean;
                                 consent: boolean;
+                                coverTimestampMs?: number;
                             };
                             instagram?: {
                                 collaborators?: string[];
@@ -3081,6 +3087,7 @@ export interface components {
                                 boardId?: string;
                                 title?: string;
                                 link?: string;
+                                coverAssetId?: string;
                             };
                             facebook?: {
                                 /** @enum {string} */
@@ -3133,6 +3140,15 @@ export interface components {
                                 assetId: string;
                                 title?: string;
                             };
+                            videoThumbnailAssetId?: string;
+                            videoCaptionAssetId?: string;
+                            videoCaptionLanguage?: string;
+                            mastodonThumbnailAssetId?: string;
+                            blueskyCaptions?: {
+                                assetId: string;
+                                language: string;
+                                name?: string;
+                            }[];
                             firstComment?: string;
                             numbering?: {
                                 enabled: boolean;
@@ -4654,6 +4670,11 @@ export interface components {
                                 tags?: string[];
                                 containsSyntheticMedia?: boolean;
                                 thumbnailAssetId?: string;
+                                captions?: {
+                                    assetId: string;
+                                    language: string;
+                                    name?: string;
+                                }[];
                             };
                             tiktok?: {
                                 sendToApp?: boolean;
@@ -4667,6 +4688,7 @@ export interface components {
                                 brandedContent: boolean;
                                 madeWithAi: boolean;
                                 consent: boolean;
+                                coverTimestampMs?: number;
                             };
                             instagram?: {
                                 collaborators?: string[];
@@ -4683,6 +4705,7 @@ export interface components {
                                 boardId?: string;
                                 title?: string;
                                 link?: string;
+                                coverAssetId?: string;
                             };
                             facebook?: {
                                 /** @enum {string} */
@@ -4735,6 +4758,15 @@ export interface components {
                                 assetId: string;
                                 title?: string;
                             };
+                            videoThumbnailAssetId?: string;
+                            videoCaptionAssetId?: string;
+                            videoCaptionLanguage?: string;
+                            mastodonThumbnailAssetId?: string;
+                            blueskyCaptions?: {
+                                assetId: string;
+                                language: string;
+                                name?: string;
+                            }[];
                             firstComment?: string;
                             numbering?: {
                                 enabled: boolean;
@@ -4890,6 +4922,11 @@ export interface components {
                                 tags?: string[];
                                 containsSyntheticMedia?: boolean;
                                 thumbnailAssetId?: string;
+                                captions?: {
+                                    assetId: string;
+                                    language: string;
+                                    name?: string;
+                                }[];
                             };
                             tiktok?: {
                                 sendToApp?: boolean;
@@ -4903,6 +4940,7 @@ export interface components {
                                 brandedContent: boolean;
                                 madeWithAi: boolean;
                                 consent: boolean;
+                                coverTimestampMs?: number;
                             };
                             instagram?: {
                                 collaborators?: string[];
@@ -4919,6 +4957,7 @@ export interface components {
                                 boardId?: string;
                                 title?: string;
                                 link?: string;
+                                coverAssetId?: string;
                             };
                             facebook?: {
                                 /** @enum {string} */
@@ -4971,6 +5010,15 @@ export interface components {
                                 assetId: string;
                                 title?: string;
                             };
+                            videoThumbnailAssetId?: string;
+                            videoCaptionAssetId?: string;
+                            videoCaptionLanguage?: string;
+                            mastodonThumbnailAssetId?: string;
+                            blueskyCaptions?: {
+                                assetId: string;
+                                language: string;
+                                name?: string;
+                            }[];
                             firstComment?: string;
                             numbering?: {
                                 enabled: boolean;
@@ -5032,6 +5080,11 @@ export interface components {
                             tags?: string[];
                             containsSyntheticMedia?: boolean;
                             thumbnailAssetId?: string;
+                            captions?: {
+                                assetId: string;
+                                language: string;
+                                name?: string;
+                            }[];
                         };
                         tiktok?: {
                             sendToApp?: boolean;
@@ -5045,6 +5098,7 @@ export interface components {
                             brandedContent: boolean;
                             madeWithAi: boolean;
                             consent: boolean;
+                            coverTimestampMs?: number;
                         };
                         instagram?: {
                             collaborators?: string[];
@@ -5061,6 +5115,7 @@ export interface components {
                             boardId?: string;
                             title?: string;
                             link?: string;
+                            coverAssetId?: string;
                         };
                         facebook?: {
                             /** @enum {string} */
@@ -5113,6 +5168,15 @@ export interface components {
                             assetId: string;
                             title?: string;
                         };
+                        videoThumbnailAssetId?: string;
+                        videoCaptionAssetId?: string;
+                        videoCaptionLanguage?: string;
+                        mastodonThumbnailAssetId?: string;
+                        blueskyCaptions?: {
+                            assetId: string;
+                            language: string;
+                            name?: string;
+                        }[];
                         firstComment?: string;
                         numbering?: {
                             enabled: boolean;
@@ -5285,6 +5349,11 @@ export interface components {
                             tags?: string[];
                             containsSyntheticMedia?: boolean;
                             thumbnailAssetId?: string;
+                            captions?: {
+                                assetId: string;
+                                language: string;
+                                name?: string;
+                            }[];
                         };
                         tiktok?: {
                             sendToApp?: boolean;
@@ -5298,6 +5367,7 @@ export interface components {
                             brandedContent: boolean;
                             madeWithAi: boolean;
                             consent: boolean;
+                            coverTimestampMs?: number;
                         };
                         instagram?: {
                             collaborators?: string[];
@@ -5314,6 +5384,7 @@ export interface components {
                             boardId?: string;
                             title?: string;
                             link?: string;
+                            coverAssetId?: string;
                         };
                         facebook?: {
                             /** @enum {string} */
@@ -5366,6 +5437,15 @@ export interface components {
                             assetId: string;
                             title?: string;
                         };
+                        videoThumbnailAssetId?: string;
+                        videoCaptionAssetId?: string;
+                        videoCaptionLanguage?: string;
+                        mastodonThumbnailAssetId?: string;
+                        blueskyCaptions?: {
+                            assetId: string;
+                            language: string;
+                            name?: string;
+                        }[];
                         firstComment?: string;
                         numbering?: {
                             enabled: boolean;
@@ -5426,6 +5506,11 @@ export interface components {
                             tags?: string[];
                             containsSyntheticMedia?: boolean;
                             thumbnailAssetId?: string;
+                            captions?: {
+                                assetId: string;
+                                language: string;
+                                name?: string;
+                            }[];
                         };
                         tiktok?: {
                             sendToApp?: boolean;
@@ -5439,6 +5524,7 @@ export interface components {
                             brandedContent: boolean;
                             madeWithAi: boolean;
                             consent: boolean;
+                            coverTimestampMs?: number;
                         };
                         instagram?: {
                             collaborators?: string[];
@@ -5455,6 +5541,7 @@ export interface components {
                             boardId?: string;
                             title?: string;
                             link?: string;
+                            coverAssetId?: string;
                         };
                         facebook?: {
                             /** @enum {string} */
@@ -5507,6 +5594,15 @@ export interface components {
                             assetId: string;
                             title?: string;
                         };
+                        videoThumbnailAssetId?: string;
+                        videoCaptionAssetId?: string;
+                        videoCaptionLanguage?: string;
+                        mastodonThumbnailAssetId?: string;
+                        blueskyCaptions?: {
+                            assetId: string;
+                            language: string;
+                            name?: string;
+                        }[];
                         firstComment?: string;
                         numbering?: {
                             enabled: boolean;
@@ -5660,6 +5756,7 @@ export interface components {
                             boardId?: string;
                             title?: string;
                             link?: string;
+                            coverAssetId?: string;
                         };
                         tiktok?: {
                             sendToApp?: boolean;
@@ -5673,6 +5770,7 @@ export interface components {
                             brandedContent: boolean;
                             madeWithAi: boolean;
                             consent: boolean;
+                            coverTimestampMs?: number;
                         };
                         /** @enum {string} */
                         visibility?: "PUBLIC" | "CONNECTIONS";
@@ -5684,6 +5782,11 @@ export interface components {
                             tags?: string[];
                             containsSyntheticMedia?: boolean;
                             thumbnailAssetId?: string;
+                            captions?: {
+                                assetId: string;
+                                language: string;
+                                name?: string;
+                            }[];
                         };
                     };
                     posts?: {
@@ -5825,6 +5928,11 @@ export interface components {
                                 tags?: string[];
                                 containsSyntheticMedia?: boolean;
                                 thumbnailAssetId?: string;
+                                captions?: {
+                                    assetId: string;
+                                    language: string;
+                                    name?: string;
+                                }[];
                             };
                             tiktok?: {
                                 sendToApp?: boolean;
@@ -5838,6 +5946,7 @@ export interface components {
                                 brandedContent: boolean;
                                 madeWithAi: boolean;
                                 consent: boolean;
+                                coverTimestampMs?: number;
                             };
                             instagram?: {
                                 collaborators?: string[];
@@ -5854,6 +5963,7 @@ export interface components {
                                 boardId?: string;
                                 title?: string;
                                 link?: string;
+                                coverAssetId?: string;
                             };
                             facebook?: {
                                 /** @enum {string} */
@@ -5906,6 +6016,15 @@ export interface components {
                                 assetId: string;
                                 title?: string;
                             };
+                            videoThumbnailAssetId?: string;
+                            videoCaptionAssetId?: string;
+                            videoCaptionLanguage?: string;
+                            mastodonThumbnailAssetId?: string;
+                            blueskyCaptions?: {
+                                assetId: string;
+                                language: string;
+                                name?: string;
+                            }[];
                             firstComment?: string;
                             numbering?: {
                                 enabled: boolean;
@@ -8747,6 +8866,11 @@ export interface operations {
                                 xQuotes?: boolean;
                                 xVideoMaxSeconds?: number | null;
                                 mastodonQuotes?: boolean | null;
+                                mastodonVideoMaxBytes?: number | null;
+                                mastodonVideoMaxFps?: number | null;
+                                mastodonMediaMimeTypes?: string[] | null;
+                                blueskyVideoCanUpload?: boolean | null;
+                                blueskyVideoMaxBytes?: number | null;
                                 pollLimits?: {
                                     maxOptions: number;
                                     maxOptionCharacters: number;
@@ -8838,6 +8962,11 @@ export interface operations {
                             xQuotes?: boolean;
                             xVideoMaxSeconds?: number | null;
                             mastodonQuotes?: boolean | null;
+                            mastodonVideoMaxBytes?: number | null;
+                            mastodonVideoMaxFps?: number | null;
+                            mastodonMediaMimeTypes?: string[] | null;
+                            blueskyVideoCanUpload?: boolean | null;
+                            blueskyVideoMaxBytes?: number | null;
                             pollLimits?: {
                                 maxOptions: number;
                                 maxOptionCharacters: number;
@@ -8942,6 +9071,11 @@ export interface operations {
                             xQuotes?: boolean;
                             xVideoMaxSeconds?: number | null;
                             mastodonQuotes?: boolean | null;
+                            mastodonVideoMaxBytes?: number | null;
+                            mastodonVideoMaxFps?: number | null;
+                            mastodonMediaMimeTypes?: string[] | null;
+                            blueskyVideoCanUpload?: boolean | null;
+                            blueskyVideoMaxBytes?: number | null;
                             pollLimits?: {
                                 maxOptions: number;
                                 maxOptionCharacters: number;
@@ -9175,6 +9309,11 @@ export interface operations {
                             xQuotes?: boolean;
                             xVideoMaxSeconds?: number | null;
                             mastodonQuotes?: boolean | null;
+                            mastodonVideoMaxBytes?: number | null;
+                            mastodonVideoMaxFps?: number | null;
+                            mastodonMediaMimeTypes?: string[] | null;
+                            blueskyVideoCanUpload?: boolean | null;
+                            blueskyVideoMaxBytes?: number | null;
                             pollLimits?: {
                                 maxOptions: number;
                                 maxOptionCharacters: number;
@@ -14425,6 +14564,11 @@ export interface operations {
                                             tags?: string[];
                                             containsSyntheticMedia?: boolean;
                                             thumbnailAssetId?: string;
+                                            captions?: {
+                                                assetId: string;
+                                                language: string;
+                                                name?: string;
+                                            }[];
                                         };
                                         tiktok?: {
                                             sendToApp?: boolean;
@@ -14438,6 +14582,7 @@ export interface operations {
                                             brandedContent: boolean;
                                             madeWithAi: boolean;
                                             consent: boolean;
+                                            coverTimestampMs?: number;
                                         };
                                         instagram?: {
                                             collaborators?: string[];
@@ -14454,6 +14599,7 @@ export interface operations {
                                             boardId?: string;
                                             title?: string;
                                             link?: string;
+                                            coverAssetId?: string;
                                         };
                                         facebook?: {
                                             /** @enum {string} */
@@ -14506,6 +14652,15 @@ export interface operations {
                                             assetId: string;
                                             title?: string;
                                         };
+                                        videoThumbnailAssetId?: string;
+                                        videoCaptionAssetId?: string;
+                                        videoCaptionLanguage?: string;
+                                        mastodonThumbnailAssetId?: string;
+                                        blueskyCaptions?: {
+                                            assetId: string;
+                                            language: string;
+                                            name?: string;
+                                        }[];
                                         firstComment?: string;
                                         numbering?: {
                                             enabled: boolean;
@@ -14747,6 +14902,11 @@ export interface operations {
                                             tags?: string[];
                                             containsSyntheticMedia?: boolean;
                                             thumbnailAssetId?: string;
+                                            captions?: {
+                                                assetId: string;
+                                                language: string;
+                                                name?: string;
+                                            }[];
                                         };
                                         tiktok?: {
                                             sendToApp?: boolean;
@@ -14760,6 +14920,7 @@ export interface operations {
                                             brandedContent: boolean;
                                             madeWithAi: boolean;
                                             consent: boolean;
+                                            coverTimestampMs?: number;
                                         };
                                         instagram?: {
                                             collaborators?: string[];
@@ -14776,6 +14937,7 @@ export interface operations {
                                             boardId?: string;
                                             title?: string;
                                             link?: string;
+                                            coverAssetId?: string;
                                         };
                                         facebook?: {
                                             /** @enum {string} */
@@ -14828,6 +14990,15 @@ export interface operations {
                                             assetId: string;
                                             title?: string;
                                         };
+                                        videoThumbnailAssetId?: string;
+                                        videoCaptionAssetId?: string;
+                                        videoCaptionLanguage?: string;
+                                        mastodonThumbnailAssetId?: string;
+                                        blueskyCaptions?: {
+                                            assetId: string;
+                                            language: string;
+                                            name?: string;
+                                        }[];
                                         firstComment?: string;
                                         numbering?: {
                                             enabled: boolean;

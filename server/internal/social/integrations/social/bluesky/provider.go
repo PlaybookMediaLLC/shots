@@ -205,10 +205,17 @@ func (p *Provider) getVideoJobStatus(ctx context.Context, jobID string) (*jobSta
 
 func hasBlob(blob json.RawMessage) bool { return len(blob) > 0 && string(blob) != "null" }
 
+type embedCaption struct {
+	Lang string          `json:"lang"`
+	File json.RawMessage `json:"file"`
+}
+
 type videoEmbed struct {
-	Type  string          `json:"$type"`
-	Video json.RawMessage `json:"video"`
-	Alt   string          `json:"alt,omitempty"`
+	Type        string          `json:"$type"`
+	Video       json.RawMessage `json:"video"`
+	Alt         string          `json:"alt,omitempty"`
+	Captions    []embedCaption  `json:"captions,omitempty"`
+	AspectRatio *aspectRatio    `json:"aspectRatio,omitempty"`
 }
 
 // uploadVideo is the blocking upload+wait, used by the paths that still
@@ -324,9 +331,12 @@ type PendingData struct {
 }
 
 type PendingMedia struct {
-	Path string `json:"path"`
-	Alt  string `json:"alt"`
-	Type string `json:"type,omitempty"`
+	Path     string                      `json:"path"`
+	Alt      string                      `json:"alt"`
+	Type     string                      `json:"type,omitempty"`
+	Width    int                         `json:"width,omitempty"`
+	Height   int                         `json:"height,omitempty"`
+	Captions []integrations.CaptionTrack `json:"captions,omitempty"`
 }
 
 func (d PendingData) raw() json.RawMessage {
@@ -386,7 +396,14 @@ func (p *Provider) PostPending(ctx context.Context, _, _ string, posts []integra
 
 	pending := PendingData{LinkPreview: card, QuoteURI: quote, JobID: jobID, Message: firstPost.Message, Media: []PendingMedia{}}
 	for _, m := range firstPost.Media {
-		pending.Media = append(pending.Media, PendingMedia{Path: m.Path, Alt: m.Alt, Type: m.Type})
+		pending.Media = append(pending.Media, PendingMedia{
+			Path:     m.Path,
+			Alt:      m.Alt,
+			Type:     m.Type,
+			Width:    m.Width,
+			Height:   m.Height,
+			Captions: m.Captions,
+		})
 	}
 	return []integrations.PostResponse{{ID: firstPost.ID, Status: "pending", PendingData: pending.raw()}}, nil
 }
@@ -498,14 +515,32 @@ func (p *Provider) FinalizePost(ctx context.Context, _ string, raw json.RawMessa
 			if err := checkBlob(status.Blob, "video/mp4", a.limits.VideoMaxBytes, a.limits); err != nil {
 				return nil, err
 			}
-			embed = &videoEmbed{Type: "app.bsky.embed.video", Video: status.Blob}
+			vEmbed := &videoEmbed{Type: "app.bsky.embed.video", Video: status.Blob}
 			if len(pending.Media) == 1 {
-				embed = &videoEmbed{Type: "app.bsky.embed.video", Video: status.Blob, Alt: pending.Media[0].Alt}
+				m := pending.Media[0]
+				if err := enrichVideoEmbed(ctx, a, vEmbed, integrations.MediaContent{
+					Path:     m.Path,
+					Alt:      m.Alt,
+					Type:     m.Type,
+					Width:    m.Width,
+					Height:   m.Height,
+					Captions: m.Captions,
+				}); err != nil {
+					return nil, err
+				}
 			}
+			embed = vEmbed
 		} else {
 			media := make([]integrations.MediaContent, 0, len(pending.Media))
 			for _, m := range pending.Media {
-				media = append(media, integrations.MediaContent{Path: m.Path, Alt: m.Alt, Type: m.Type})
+				media = append(media, integrations.MediaContent{
+					Path:     m.Path,
+					Alt:      m.Alt,
+					Type:     m.Type,
+					Width:    m.Width,
+					Height:   m.Height,
+					Captions: m.Captions,
+				})
 			}
 			if embed, err = p.uploadMediaForPost(ctx, a, media); err != nil {
 				return nil, err

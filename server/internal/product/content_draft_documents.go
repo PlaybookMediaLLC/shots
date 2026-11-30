@@ -298,6 +298,38 @@ func versionOptions(channel string, options *draftdoc.VersionOptions) (*draftdoc
 			return nil, invalid("A document is an uploaded PDF of this workspace, with a title under 200 characters.")
 		}
 	}
+	if clean.VideoThumbnailAssetID != "" || clean.VideoCaptionAssetID != "" || clean.VideoCaptionLanguage != "" {
+		if channel != "linkedin" {
+			return nil, invalid("LinkedIn video thumbnail and caption settings belong to LinkedIn.")
+		}
+		if clean.VideoThumbnailAssetID != "" && !contentDraftRefPattern.MatchString(clean.VideoThumbnailAssetID) {
+			return nil, invalid("A video thumbnail must be an uploaded asset of this workspace.")
+		}
+		if clean.VideoCaptionAssetID != "" && !contentDraftRefPattern.MatchString(clean.VideoCaptionAssetID) {
+			return nil, invalid("A caption track must be an uploaded asset of this workspace.")
+		}
+	}
+	if clean.MastodonThumbnailAssetID != "" {
+		if channel != "mastodon" {
+			return nil, invalid("A Mastodon video thumbnail belongs to Mastodon.")
+		}
+		if !contentDraftRefPattern.MatchString(clean.MastodonThumbnailAssetID) {
+			return nil, invalid("A Mastodon video thumbnail must be an uploaded asset of this workspace.")
+		}
+	}
+	if len(clean.BlueskyCaptions) > 0 {
+		if channel != "bluesky" {
+			return nil, invalid("Bluesky caption tracks belong to Bluesky.")
+		}
+		if err := postoptions.ValidateCaptionTracks(clean.BlueskyCaptions, 20, nil, false); err != nil {
+			return nil, invalid(err.Error())
+		}
+		for _, track := range clean.BlueskyCaptions {
+			if track.AssetID != "" && !contentDraftRefPattern.MatchString(track.AssetID) {
+				return nil, invalid("A Bluesky caption track must be an uploaded asset of this workspace.")
+			}
+		}
+	}
 	if clean.Automation != nil {
 		if err := checkDraftExtras(channel, ContentDraftScheduleTarget{AutoActions: clean.Automation}, nil); err != nil {
 			return nil, err
@@ -311,12 +343,38 @@ func versionOptions(channel string, options *draftdoc.VersionOptions) (*draftdoc
 func versionDocumentAssets(doc draftdoc.PlatformVersions) []string {
 	ids := []string{}
 	for _, version := range doc.Versions {
-		if version.Options != nil && version.Options.Document != nil {
-			ids = append(ids, version.Options.Document.AssetID)
+		opts := version.Options
+		if opts == nil {
+			continue
 		}
-		if version.Options != nil {
-			if id := postoptions.CoverAsset(version.Options.YouTube, version.Options.Instagram); id != "" {
-				ids = append(ids, id)
+		if opts.Document != nil {
+			ids = append(ids, opts.Document.AssetID)
+		}
+		if id := postoptions.CoverAsset(opts.YouTube, opts.Instagram); id != "" {
+			ids = append(ids, id)
+		}
+		if opts.Pinterest != nil && opts.Pinterest.CoverAssetID != "" {
+			ids = append(ids, opts.Pinterest.CoverAssetID)
+		}
+		if opts.VideoThumbnailAssetID != "" {
+			ids = append(ids, opts.VideoThumbnailAssetID)
+		}
+		if opts.VideoCaptionAssetID != "" {
+			ids = append(ids, opts.VideoCaptionAssetID)
+		}
+		if opts.MastodonThumbnailAssetID != "" {
+			ids = append(ids, opts.MastodonThumbnailAssetID)
+		}
+		if opts.YouTube != nil {
+			for _, track := range opts.YouTube.Captions {
+				if track.AssetID != "" {
+					ids = append(ids, track.AssetID)
+				}
+			}
+		}
+		for _, track := range opts.BlueskyCaptions {
+			if track.AssetID != "" {
+				ids = append(ids, track.AssetID)
 			}
 		}
 	}

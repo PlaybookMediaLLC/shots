@@ -53,14 +53,24 @@ const imageResponseSchema = z.object({
 })
 
 /** Draw an image from a finished prompt, charged to the workspace's AI credits. */
-export async function callImageModel(prompt: string, aspect: string): Promise<Buffer> {
+export async function callImageModel(
+  prompt: string,
+  aspect: string,
+  options?: { referenceImage?: string }
+): Promise<Buffer> {
   const key = process.env.OPENROUTER_API_KEY
   if (!key) throw new BackgroundGenerationError('AI is not configured for this environment.')
   const record = await aiCreditMeter.admit()
+  const userContent = options?.referenceImage
+    ? [
+        { text: prompt, type: 'text' },
+        { image_url: { url: options.referenceImage }, type: 'image_url' },
+      ]
+    : prompt
   const response = await fetch(`${openRouterBaseURL() ?? 'https://openrouter.ai/api/v1'}/chat/completions`, {
     body: JSON.stringify({
       image_config: { aspect_ratio: aspect },
-      messages: [{ content: prompt, role: 'user' }],
+      messages: [{ content: userContent, role: 'user' }],
       modalities: ['image', 'text'],
       model: process.env.PLATFORM_AI_IMAGE_MODEL?.trim() || DEFAULT_IMAGE_MODEL,
       provider: OPENROUTER_PROVIDER_PREFERENCES,
@@ -84,7 +94,7 @@ export async function callImageModel(prompt: string, aspect: string): Promise<Bu
   // A response without a reported cost is still charged, at a typical image price.
   await record(body.usage?.cost ?? FALLBACK_IMAGE_COST_USD)
   const url = body.choices[0]!.message.images?.[0]?.image_url.url
-  const data = url?.match(/^data:image\/[a-z+]+;base64,(.+)$/)?.[1]
+  const data = url?.match(/^data:image\/[a-z0-9.+-]+(?:;[^;,]+)*;base64,(.+)$/i)?.[1]
   if (!data) {
     throw new BackgroundGenerationError(
       'The model returned no image. Try describing it differently.'

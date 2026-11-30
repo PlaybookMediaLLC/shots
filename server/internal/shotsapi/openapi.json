@@ -4354,6 +4354,61 @@
                                     "null"
                                   ]
                                 },
+                                "mastodonVideoMaxBytes": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "mastodonVideoMaxFps": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "mastodonMediaMimeTypes": {
+                                  "anyOf": [
+                                    {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "blueskyVideoCanUpload": {
+                                  "type": [
+                                    "boolean",
+                                    "null"
+                                  ]
+                                },
+                                "blueskyVideoMaxBytes": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
                                 "pollLimits": {
                                   "anyOf": [
                                     {
@@ -4866,6 +4921,61 @@
                               "null"
                             ]
                           },
+                          "mastodonVideoMaxBytes": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "mastodonVideoMaxFps": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "mastodonMediaMimeTypes": {
+                            "anyOf": [
+                              {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "blueskyVideoCanUpload": {
+                            "type": [
+                              "boolean",
+                              "null"
+                            ]
+                          },
+                          "blueskyVideoMaxBytes": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "pollLimits": {
                             "anyOf": [
                               {
@@ -5222,6 +5332,61 @@
                             "type": [
                               "boolean",
                               "null"
+                            ]
+                          },
+                          "mastodonVideoMaxBytes": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "mastodonVideoMaxFps": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "mastodonMediaMimeTypes": {
+                            "anyOf": [
+                              {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "blueskyVideoCanUpload": {
+                            "type": [
+                              "boolean",
+                              "null"
+                            ]
+                          },
+                          "blueskyVideoMaxBytes": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
                             ]
                           },
                           "pollLimits": {
@@ -5975,6 +6140,61 @@
                             "type": [
                               "boolean",
                               "null"
+                            ]
+                          },
+                          "mastodonVideoMaxBytes": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "mastodonVideoMaxFps": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "mastodonMediaMimeTypes": {
+                            "anyOf": [
+                              {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "blueskyVideoCanUpload": {
+                            "type": [
+                              "boolean",
+                              "null"
+                            ]
+                          },
+                          "blueskyVideoMaxBytes": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
                             ]
                           },
                           "pollLimits": {
@@ -16454,6 +16674,33 @@
                                             "type": "string",
                                             "minLength": 1,
                                             "maxLength": 64
+                                          },
+                                          "captions": {
+                                            "maxItems": 20,
+                                            "type": "array",
+                                            "items": {
+                                              "type": "object",
+                                              "properties": {
+                                                "assetId": {
+                                                  "type": "string",
+                                                  "minLength": 1,
+                                                  "maxLength": 64
+                                                },
+                                                "language": {
+                                                  "type": "string",
+                                                  "pattern": "^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,3}$"
+                                                },
+                                                "name": {
+                                                  "type": "string",
+                                                  "maxLength": 120
+                                                }
+                                              },
+                                              "required": [
+                                                "assetId",
+                                                "language"
+                                              ],
+                                              "additionalProperties": false
+                                            }
                                           }
                                         },
                                         "required": [
@@ -16501,6 +16748,11 @@
                                           },
                                           "consent": {
                                             "type": "boolean"
+                                          },
+                                          "coverTimestampMs": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 3600000
                                           }
                                         },
                                         "required": [
@@ -16576,6 +16828,11 @@
                                           "link": {
                                             "type": "string",
                                             "maxLength": 2048
+                                          },
+                                          "coverAssetId": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "maxLength": 64
                                           }
                                         },
                                         "additionalProperties": false
@@ -16797,6 +17054,49 @@
                                           "assetId"
                                         ],
                                         "additionalProperties": false
+                                      },
+                                      "videoThumbnailAssetId": {
+                                        "type": "string",
+                                        "pattern": "^(?:[a-z0-9]{10,32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$"
+                                      },
+                                      "videoCaptionAssetId": {
+                                        "type": "string",
+                                        "pattern": "^(?:[a-z0-9]{10,32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$"
+                                      },
+                                      "videoCaptionLanguage": {
+                                        "type": "string",
+                                        "maxLength": 16
+                                      },
+                                      "mastodonThumbnailAssetId": {
+                                        "type": "string",
+                                        "pattern": "^(?:[a-z0-9]{10,32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$"
+                                      },
+                                      "blueskyCaptions": {
+                                        "maxItems": 20,
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "assetId": {
+                                              "type": "string",
+                                              "minLength": 1,
+                                              "maxLength": 64
+                                            },
+                                            "language": {
+                                              "type": "string",
+                                              "pattern": "^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,3}$"
+                                            },
+                                            "name": {
+                                              "type": "string",
+                                              "maxLength": 120
+                                            }
+                                          },
+                                          "required": [
+                                            "assetId",
+                                            "language"
+                                          ],
+                                          "additionalProperties": false
+                                        }
                                       },
                                       "firstComment": {
                                         "type": "string",
@@ -17848,6 +18148,33 @@
                                             "type": "string",
                                             "minLength": 1,
                                             "maxLength": 64
+                                          },
+                                          "captions": {
+                                            "maxItems": 20,
+                                            "type": "array",
+                                            "items": {
+                                              "type": "object",
+                                              "properties": {
+                                                "assetId": {
+                                                  "type": "string",
+                                                  "minLength": 1,
+                                                  "maxLength": 64
+                                                },
+                                                "language": {
+                                                  "type": "string",
+                                                  "pattern": "^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,3}$"
+                                                },
+                                                "name": {
+                                                  "type": "string",
+                                                  "maxLength": 120
+                                                }
+                                              },
+                                              "required": [
+                                                "assetId",
+                                                "language"
+                                              ],
+                                              "additionalProperties": false
+                                            }
                                           }
                                         },
                                         "required": [
@@ -17895,6 +18222,11 @@
                                           },
                                           "consent": {
                                             "type": "boolean"
+                                          },
+                                          "coverTimestampMs": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 3600000
                                           }
                                         },
                                         "required": [
@@ -17970,6 +18302,11 @@
                                           "link": {
                                             "type": "string",
                                             "maxLength": 2048
+                                          },
+                                          "coverAssetId": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "maxLength": 64
                                           }
                                         },
                                         "additionalProperties": false
@@ -18191,6 +18528,49 @@
                                           "assetId"
                                         ],
                                         "additionalProperties": false
+                                      },
+                                      "videoThumbnailAssetId": {
+                                        "type": "string",
+                                        "pattern": "^(?:[a-z0-9]{10,32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$"
+                                      },
+                                      "videoCaptionAssetId": {
+                                        "type": "string",
+                                        "pattern": "^(?:[a-z0-9]{10,32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$"
+                                      },
+                                      "videoCaptionLanguage": {
+                                        "type": "string",
+                                        "maxLength": 16
+                                      },
+                                      "mastodonThumbnailAssetId": {
+                                        "type": "string",
+                                        "pattern": "^(?:[a-z0-9]{10,32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$"
+                                      },
+                                      "blueskyCaptions": {
+                                        "maxItems": 20,
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "assetId": {
+                                              "type": "string",
+                                              "minLength": 1,
+                                              "maxLength": 64
+                                            },
+                                            "language": {
+                                              "type": "string",
+                                              "pattern": "^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,3}$"
+                                            },
+                                            "name": {
+                                              "type": "string",
+                                              "maxLength": 120
+                                            }
+                                          },
+                                          "required": [
+                                            "assetId",
+                                            "language"
+                                          ],
+                                          "additionalProperties": false
+                                        }
                                       },
                                       "firstComment": {
                                         "type": "string",
@@ -28785,6 +29165,33 @@
                                     "type": "string",
                                     "minLength": 1,
                                     "maxLength": 64
+                                  },
+                                  "captions": {
+                                    "maxItems": 20,
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "assetId": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 64
+                                        },
+                                        "language": {
+                                          "type": "string",
+                                          "pattern": "^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,3}$"
+                                        },
+                                        "name": {
+                                          "type": "string",
+                                          "maxLength": 120
+                                        }
+                                      },
+                                      "required": [
+                                        "assetId",
+                                        "language"
+                                      ],
+                                      "additionalProperties": false
+                                    }
                                   }
                                 },
                                 "required": [
@@ -28832,6 +29239,11 @@
                                   },
                                   "consent": {
                                     "type": "boolean"
+                                  },
+                                  "coverTimestampMs": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 3600000
                                   }
                                 },
                                 "required": [
@@ -28907,6 +29319,11 @@
                                   "link": {
                                     "type": "string",
                                     "maxLength": 2048
+                                  },
+                                  "coverAssetId": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64
                                   }
                                 },
                                 "additionalProperties": false
@@ -29128,6 +29545,49 @@
                                   "assetId"
                                 ],
                                 "additionalProperties": false
+                              },
+                              "videoThumbnailAssetId": {
+                                "type": "string",
+                                "pattern": "^(?:[a-z0-9]{10,32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$"
+                              },
+                              "videoCaptionAssetId": {
+                                "type": "string",
+                                "pattern": "^(?:[a-z0-9]{10,32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$"
+                              },
+                              "videoCaptionLanguage": {
+                                "type": "string",
+                                "maxLength": 16
+                              },
+                              "mastodonThumbnailAssetId": {
+                                "type": "string",
+                                "pattern": "^(?:[a-z0-9]{10,32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$"
+                              },
+                              "blueskyCaptions": {
+                                "maxItems": 20,
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "assetId": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 64
+                                    },
+                                    "language": {
+                                      "type": "string",
+                                      "pattern": "^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,3}$"
+                                    },
+                                    "name": {
+                                      "type": "string",
+                                      "maxLength": 120
+                                    }
+                                  },
+                                  "required": [
+                                    "assetId",
+                                    "language"
+                                  ],
+                                  "additionalProperties": false
+                                }
                               },
                               "firstComment": {
                                 "type": "string",
@@ -34215,7 +34675,7 @@
           },
           "contentType": {
             "type": "string",
-            "pattern": "^(image\\/(gif|jpeg|png|webp)|video\\/(mp4|quicktime|webm)|audio\\/(aac|mp4|mpeg|ogg|wav|webm)|font\\/(woff2?|ttf|otf)|application\\/pdf)$"
+            "pattern": "^(image\\/(gif|jpeg|png|webp)|video\\/(mp4|quicktime|webm)|audio\\/(aac|mp4|mpeg|ogg|wav|webm)|font\\/(woff2?|ttf|otf)|application\\/pdf|text\\/vtt|application\\/x-subrip)$"
           },
           "fileName": {
             "type": "string",
@@ -36772,6 +37232,33 @@
                                     "type": "string",
                                     "minLength": 1,
                                     "maxLength": 64
+                                  },
+                                  "captions": {
+                                    "maxItems": 20,
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "assetId": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 64
+                                        },
+                                        "language": {
+                                          "type": "string",
+                                          "pattern": "^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,3}$"
+                                        },
+                                        "name": {
+                                          "type": "string",
+                                          "maxLength": 120
+                                        }
+                                      },
+                                      "required": [
+                                        "assetId",
+                                        "language"
+                                      ],
+                                      "additionalProperties": false
+                                    }
                                   }
                                 },
                                 "required": [
@@ -36819,6 +37306,11 @@
                                   },
                                   "consent": {
                                     "type": "boolean"
+                                  },
+                                  "coverTimestampMs": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 3600000
                                   }
                                 },
                                 "required": [
@@ -36894,6 +37386,11 @@
                                   "link": {
                                     "type": "string",
                                     "maxLength": 2048
+                                  },
+                                  "coverAssetId": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64
                                   }
                                 },
                                 "additionalProperties": false
@@ -37115,6 +37612,49 @@
                                   "assetId"
                                 ],
                                 "additionalProperties": false
+                              },
+                              "videoThumbnailAssetId": {
+                                "type": "string",
+                                "pattern": "^(?:[a-z0-9]{10,32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$"
+                              },
+                              "videoCaptionAssetId": {
+                                "type": "string",
+                                "pattern": "^(?:[a-z0-9]{10,32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$"
+                              },
+                              "videoCaptionLanguage": {
+                                "type": "string",
+                                "maxLength": 16
+                              },
+                              "mastodonThumbnailAssetId": {
+                                "type": "string",
+                                "pattern": "^(?:[a-z0-9]{10,32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$"
+                              },
+                              "blueskyCaptions": {
+                                "maxItems": 20,
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "assetId": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 64
+                                    },
+                                    "language": {
+                                      "type": "string",
+                                      "pattern": "^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,3}$"
+                                    },
+                                    "name": {
+                                      "type": "string",
+                                      "maxLength": 120
+                                    }
+                                  },
+                                  "required": [
+                                    "assetId",
+                                    "language"
+                                  ],
+                                  "additionalProperties": false
+                                }
                               },
                               "firstComment": {
                                 "type": "string",
@@ -37786,6 +38326,33 @@
                                     "type": "string",
                                     "minLength": 1,
                                     "maxLength": 64
+                                  },
+                                  "captions": {
+                                    "maxItems": 20,
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "assetId": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 64
+                                        },
+                                        "language": {
+                                          "type": "string",
+                                          "pattern": "^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,3}$"
+                                        },
+                                        "name": {
+                                          "type": "string",
+                                          "maxLength": 120
+                                        }
+                                      },
+                                      "required": [
+                                        "assetId",
+                                        "language"
+                                      ],
+                                      "additionalProperties": false
+                                    }
                                   }
                                 },
                                 "required": [
@@ -37833,6 +38400,11 @@
                                   },
                                   "consent": {
                                     "type": "boolean"
+                                  },
+                                  "coverTimestampMs": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 3600000
                                   }
                                 },
                                 "required": [
@@ -37908,6 +38480,11 @@
                                   "link": {
                                     "type": "string",
                                     "maxLength": 2048
+                                  },
+                                  "coverAssetId": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64
                                   }
                                 },
                                 "additionalProperties": false
@@ -38129,6 +38706,49 @@
                                   "assetId"
                                 ],
                                 "additionalProperties": false
+                              },
+                              "videoThumbnailAssetId": {
+                                "type": "string",
+                                "pattern": "^(?:[a-z0-9]{10,32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$"
+                              },
+                              "videoCaptionAssetId": {
+                                "type": "string",
+                                "pattern": "^(?:[a-z0-9]{10,32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$"
+                              },
+                              "videoCaptionLanguage": {
+                                "type": "string",
+                                "maxLength": 16
+                              },
+                              "mastodonThumbnailAssetId": {
+                                "type": "string",
+                                "pattern": "^(?:[a-z0-9]{10,32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$"
+                              },
+                              "blueskyCaptions": {
+                                "maxItems": 20,
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "assetId": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 64
+                                    },
+                                    "language": {
+                                      "type": "string",
+                                      "pattern": "^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,3}$"
+                                    },
+                                    "name": {
+                                      "type": "string",
+                                      "maxLength": 120
+                                    }
+                                  },
+                                  "required": [
+                                    "assetId",
+                                    "language"
+                                  ],
+                                  "additionalProperties": false
+                                }
                               },
                               "firstComment": {
                                 "type": "string",
@@ -38452,6 +39072,33 @@
                               "type": "string",
                               "minLength": 1,
                               "maxLength": 64
+                            },
+                            "captions": {
+                              "maxItems": 20,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "assetId": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64
+                                  },
+                                  "language": {
+                                    "type": "string",
+                                    "pattern": "^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,3}$"
+                                  },
+                                  "name": {
+                                    "type": "string",
+                                    "maxLength": 120
+                                  }
+                                },
+                                "required": [
+                                  "assetId",
+                                  "language"
+                                ],
+                                "additionalProperties": false
+                              }
                             }
                           },
                           "required": [
@@ -38499,6 +39146,11 @@
                             },
                             "consent": {
                               "type": "boolean"
+                            },
+                            "coverTimestampMs": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 3600000
                             }
                           },
                           "required": [
@@ -38574,6 +39226,11 @@
                             "link": {
                               "type": "string",
                               "maxLength": 2048
+                            },
+                            "coverAssetId": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64
                             }
                           },
                           "additionalProperties": false
@@ -38794,6 +39451,49 @@
                             "assetId"
                           ],
                           "additionalProperties": false
+                        },
+                        "videoThumbnailAssetId": {
+                          "type": "string",
+                          "pattern": "^(?:[a-z0-9]{10,32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$"
+                        },
+                        "videoCaptionAssetId": {
+                          "type": "string",
+                          "pattern": "^(?:[a-z0-9]{10,32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$"
+                        },
+                        "videoCaptionLanguage": {
+                          "type": "string",
+                          "maxLength": 16
+                        },
+                        "mastodonThumbnailAssetId": {
+                          "type": "string",
+                          "pattern": "^(?:[a-z0-9]{10,32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$"
+                        },
+                        "blueskyCaptions": {
+                          "maxItems": 20,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "assetId": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64
+                              },
+                              "language": {
+                                "type": "string",
+                                "pattern": "^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,3}$"
+                              },
+                              "name": {
+                                "type": "string",
+                                "maxLength": 120
+                              }
+                            },
+                            "required": [
+                              "assetId",
+                              "language"
+                            ],
+                            "additionalProperties": false
+                          }
                         },
                         "firstComment": {
                           "type": "string",
@@ -39491,6 +40191,33 @@
                               "type": "string",
                               "minLength": 1,
                               "maxLength": 64
+                            },
+                            "captions": {
+                              "maxItems": 20,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "assetId": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64
+                                  },
+                                  "language": {
+                                    "type": "string",
+                                    "pattern": "^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,3}$"
+                                  },
+                                  "name": {
+                                    "type": "string",
+                                    "maxLength": 120
+                                  }
+                                },
+                                "required": [
+                                  "assetId",
+                                  "language"
+                                ],
+                                "additionalProperties": false
+                              }
                             }
                           },
                           "required": [
@@ -39538,6 +40265,11 @@
                             },
                             "consent": {
                               "type": "boolean"
+                            },
+                            "coverTimestampMs": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 3600000
                             }
                           },
                           "required": [
@@ -39613,6 +40345,11 @@
                             "link": {
                               "type": "string",
                               "maxLength": 2048
+                            },
+                            "coverAssetId": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64
                             }
                           },
                           "additionalProperties": false
@@ -39834,6 +40571,49 @@
                             "assetId"
                           ],
                           "additionalProperties": false
+                        },
+                        "videoThumbnailAssetId": {
+                          "type": "string",
+                          "pattern": "^(?:[a-z0-9]{10,32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$"
+                        },
+                        "videoCaptionAssetId": {
+                          "type": "string",
+                          "pattern": "^(?:[a-z0-9]{10,32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$"
+                        },
+                        "videoCaptionLanguage": {
+                          "type": "string",
+                          "maxLength": 16
+                        },
+                        "mastodonThumbnailAssetId": {
+                          "type": "string",
+                          "pattern": "^(?:[a-z0-9]{10,32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$"
+                        },
+                        "blueskyCaptions": {
+                          "maxItems": 20,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "assetId": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64
+                              },
+                              "language": {
+                                "type": "string",
+                                "pattern": "^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,3}$"
+                              },
+                              "name": {
+                                "type": "string",
+                                "maxLength": 120
+                              }
+                            },
+                            "required": [
+                              "assetId",
+                              "language"
+                            ],
+                            "additionalProperties": false
+                          }
                         },
                         "firstComment": {
                           "type": "string",
@@ -40148,6 +40928,33 @@
                               "type": "string",
                               "minLength": 1,
                               "maxLength": 64
+                            },
+                            "captions": {
+                              "maxItems": 20,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "assetId": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64
+                                  },
+                                  "language": {
+                                    "type": "string",
+                                    "pattern": "^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,3}$"
+                                  },
+                                  "name": {
+                                    "type": "string",
+                                    "maxLength": 120
+                                  }
+                                },
+                                "required": [
+                                  "assetId",
+                                  "language"
+                                ],
+                                "additionalProperties": false
+                              }
                             }
                           },
                           "required": [
@@ -40195,6 +41002,11 @@
                             },
                             "consent": {
                               "type": "boolean"
+                            },
+                            "coverTimestampMs": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 3600000
                             }
                           },
                           "required": [
@@ -40270,6 +41082,11 @@
                             "link": {
                               "type": "string",
                               "maxLength": 2048
+                            },
+                            "coverAssetId": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64
                             }
                           },
                           "additionalProperties": false
@@ -40490,6 +41307,49 @@
                             "assetId"
                           ],
                           "additionalProperties": false
+                        },
+                        "videoThumbnailAssetId": {
+                          "type": "string",
+                          "pattern": "^(?:[a-z0-9]{10,32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$"
+                        },
+                        "videoCaptionAssetId": {
+                          "type": "string",
+                          "pattern": "^(?:[a-z0-9]{10,32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$"
+                        },
+                        "videoCaptionLanguage": {
+                          "type": "string",
+                          "maxLength": 16
+                        },
+                        "mastodonThumbnailAssetId": {
+                          "type": "string",
+                          "pattern": "^(?:[a-z0-9]{10,32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$"
+                        },
+                        "blueskyCaptions": {
+                          "maxItems": 20,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "assetId": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64
+                              },
+                              "language": {
+                                "type": "string",
+                                "pattern": "^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,3}$"
+                              },
+                              "name": {
+                                "type": "string",
+                                "maxLength": 120
+                              }
+                            },
+                            "required": [
+                              "assetId",
+                              "language"
+                            ],
+                            "additionalProperties": false
+                          }
                         },
                         "firstComment": {
                           "type": "string",
@@ -41224,6 +42084,11 @@
                         "link": {
                           "type": "string",
                           "maxLength": 2048
+                        },
+                        "coverAssetId": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64
                         }
                       },
                       "additionalProperties": false
@@ -41267,6 +42132,11 @@
                         },
                         "consent": {
                           "type": "boolean"
+                        },
+                        "coverTimestampMs": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 3600000
                         }
                       },
                       "required": [
@@ -41320,6 +42190,33 @@
                           "type": "string",
                           "minLength": 1,
                           "maxLength": 64
+                        },
+                        "captions": {
+                          "maxItems": 20,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "assetId": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64
+                              },
+                              "language": {
+                                "type": "string",
+                                "pattern": "^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,3}$"
+                              },
+                              "name": {
+                                "type": "string",
+                                "maxLength": 120
+                              }
+                            },
+                            "required": [
+                              "assetId",
+                              "language"
+                            ],
+                            "additionalProperties": false
+                          }
                         }
                       },
                       "required": [
@@ -41865,6 +42762,33 @@
                                   "type": "string",
                                   "minLength": 1,
                                   "maxLength": 64
+                                },
+                                "captions": {
+                                  "maxItems": 20,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "assetId": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 64
+                                      },
+                                      "language": {
+                                        "type": "string",
+                                        "pattern": "^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,3}$"
+                                      },
+                                      "name": {
+                                        "type": "string",
+                                        "maxLength": 120
+                                      }
+                                    },
+                                    "required": [
+                                      "assetId",
+                                      "language"
+                                    ],
+                                    "additionalProperties": false
+                                  }
                                 }
                               },
                               "required": [
@@ -41912,6 +42836,11 @@
                                 },
                                 "consent": {
                                   "type": "boolean"
+                                },
+                                "coverTimestampMs": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 3600000
                                 }
                               },
                               "required": [
@@ -41987,6 +42916,11 @@
                                 "link": {
                                   "type": "string",
                                   "maxLength": 2048
+                                },
+                                "coverAssetId": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 64
                                 }
                               },
                               "additionalProperties": false
@@ -42208,6 +43142,49 @@
                                 "assetId"
                               ],
                               "additionalProperties": false
+                            },
+                            "videoThumbnailAssetId": {
+                              "type": "string",
+                              "pattern": "^(?:[a-z0-9]{10,32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$"
+                            },
+                            "videoCaptionAssetId": {
+                              "type": "string",
+                              "pattern": "^(?:[a-z0-9]{10,32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$"
+                            },
+                            "videoCaptionLanguage": {
+                              "type": "string",
+                              "maxLength": 16
+                            },
+                            "mastodonThumbnailAssetId": {
+                              "type": "string",
+                              "pattern": "^(?:[a-z0-9]{10,32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$"
+                            },
+                            "blueskyCaptions": {
+                              "maxItems": 20,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "assetId": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64
+                                  },
+                                  "language": {
+                                    "type": "string",
+                                    "pattern": "^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,3}$"
+                                  },
+                                  "name": {
+                                    "type": "string",
+                                    "maxLength": 120
+                                  }
+                                },
+                                "required": [
+                                  "assetId",
+                                  "language"
+                                ],
+                                "additionalProperties": false
+                              }
                             },
                             "firstComment": {
                               "type": "string",

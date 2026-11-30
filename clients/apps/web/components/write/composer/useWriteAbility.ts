@@ -6,6 +6,10 @@ import { useSurfaceAbility } from '@/components/assistant/use-surface-ability'
 import { useAssistantStore } from '@/components/assistant/assistant-store'
 import { appendPost } from '@/components/drafts/thread'
 import { socialSetHref } from '@/components/workspace/settings-sections'
+import {
+  generateVideoCoversToolInputSchema,
+  isThumbnailChannel,
+} from '@/lib/ai/images/video-thumbnail-shared'
 import { WRITING_PROMPTS } from '@/lib/write/prompt-library'
 import { promptBrief, screenshotPrompts } from '@/lib/write/screenshot-post'
 import { draftProposalSchema } from '@/lib/assistant/surface-commands'
@@ -154,6 +158,32 @@ export function useWriteAbility({
           }),
         }
       }
+      if (call.toolName === 'generateVideoCovers') {
+        const coverParsed = generateVideoCoversToolInputSchema.safeParse(call.input)
+        if (!coverParsed.success) {
+          return { type: 'error-text', value: 'Invalid video cover request.' }
+        }
+        const targetChannel =
+          coverParsed.data.channel ?? (isThumbnailChannel(channel) ? channel : 'youtube')
+        push({
+          aspect: coverParsed.data.aspect,
+          autoGenerate: coverParsed.data.autoGenerate,
+          channel: targetChannel,
+          headline: coverParsed.data.headline,
+          headlinePosition: coverParsed.data.headlinePosition,
+          kind: 'video-covers',
+          styleNotes: coverParsed.data.styleNotes,
+          subject: coverParsed.data.subject || title || posts[0]?.slice(0, 200) || '',
+        })
+        return {
+          type: 'text',
+          value: JSON.stringify({
+            channel: targetChannel,
+            opened: true,
+            subject: coverParsed.data.subject,
+          }),
+        }
+      }
       const parsed = draftProposalSchema.safeParse(call.input)
       if (call.toolName !== 'proposeDraftText' || !parsed.success)
         return { type: 'error-text', value: 'Invalid draft proposal.' }
@@ -193,13 +223,23 @@ export function useWriteAbility({
       `A post draft for ${channel} with ${posts.length} post${posts.length === 1 ? '' : 's'}.`,
     ],
     label: 'Post draft',
-    placeholder: 'Ask to tighten, adapt, or continue this draft',
+    placeholder: 'Ask to tighten, adapt, or generate 3 AI video covers for this draft',
     quickActions: [
       { id: 'tighten', label: 'Tighten', prompt: 'Tighten the first post for this platform.' },
       { id: 'hooks', label: 'Hooks', prompt: 'Offer a stronger opening post.' },
+      ...(isThumbnailChannel(channel)
+        ? [
+            {
+              description: '3 Gemini variants (~12 AI credits)',
+              id: 'video-covers',
+              label: 'AI video covers',
+              prompt: `Generate 3 AI video covers for this ${channel} post.`,
+            },
+          ]
+        : []),
     ],
     selection: selectionLabel,
     surface: 'write-composer',
-    tools: ['inspectDraft', 'proposeDraftText'],
+    tools: ['inspectDraft', 'proposeDraftText', 'generateVideoCovers'],
   })
 }

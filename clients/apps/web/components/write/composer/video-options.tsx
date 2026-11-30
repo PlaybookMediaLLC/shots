@@ -1,7 +1,9 @@
 'use client'
 
+import { SparkleIcon } from '@phosphor-icons/react/dist/ssr'
 import * as React from 'react'
 import { toast } from 'sonner'
+import { Button } from '@/components/ui/button'
 import { FileDropZone } from '@/components/ui/file-drop-zone'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -13,6 +15,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { openAssistant, pushAssistantEntry } from '@/components/assistant/assistant-store'
+import { useAiThumbnailsAvailability } from '@/components/video-studio/AiCoverStudio'
+import {
+  ESTIMATED_THUMBNAIL_BATCH_CREDITS,
+  isThumbnailChannel,
+} from '@/lib/ai/images/video-thumbnail-shared'
 import { youtubeOptionsSchema, tiktokOptionsSchema } from 'screenshot-studio-backend-sdk'
 import {
   type AccountStanding,
@@ -86,11 +94,18 @@ function durationLabel(seconds: number): string {
 /** Upload a file to the workspace; the composer's upload service. */
 export type UploadFile = (file: File) => Promise<{ assetId?: string }>
 
+/** Optional publishing context forwarded to the AI Cover Studio. */
+export type CoverAiContext = {
+  headline?: string
+  subject?: string
+}
+
 /**
  * A video's cover or thumbnail: one image in a format and size its
  * destination takes (`cover` in limits.json, which Go checks too).
  */
 export function CoverUpload({
+  aiContext,
   assetId,
   channel,
   disabled,
@@ -99,6 +114,7 @@ export function CoverUpload({
   onChange,
   uploadFile,
 }: {
+  aiContext?: CoverAiContext
   assetId?: string
   channel: DraftChannel
   disabled: boolean
@@ -108,17 +124,52 @@ export function CoverUpload({
   uploadFile: UploadFile
 }) {
   const [busy, setBusy] = React.useState(false)
+  const rules = DESTINATION_MEDIA[channel].cover
+  const supportsAi = Boolean(rules) && isThumbnailChannel(channel)
+  const ai = useAiThumbnailsAvailability(supportsAi)
   // The upload can take a while: its result goes into the options as they are
   // when it finishes, not as they were when the file was dropped.
   const latest = React.useRef(onChange)
   React.useEffect(() => {
     latest.current = onChange
   })
-  const rules = DESTINATION_MEDIA[channel].cover
   if (!rules) return null
+  const showAiTrigger = supportsAi && ai.loaded && (ai.enabled || ai.paid === false)
   return (
     <div className="grid gap-1.5">
-      <span className="text-ui-lg font-medium text-foreground">{label}</span>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-ui-lg font-medium text-foreground">{label}</span>
+        {showAiTrigger ? (
+          <Button
+            className="h-7 gap-1.5 rounded-md px-2.5 text-xs"
+            disabled={disabled || busy || ai.paid === false}
+            onClick={() => {
+              openAssistant('dock')
+              pushAssistantEntry({
+                channel,
+                headline: aiContext?.headline,
+                kind: 'video-covers',
+                onSelectCover: (selection) => {
+                  latest.current(selection.assetId)
+                  toast.success(`${label} updated with AI cover.`)
+                },
+                subject: aiContext?.subject,
+              })
+            }}
+            size="sm"
+            title={
+              ai.paid === false
+                ? 'AI covers are available on paid plans'
+                : `Generate 3 Gemini cover variants in Shots AI (~${ESTIMATED_THUMBNAIL_BATCH_CREDITS} AI credits)`
+            }
+            type="button"
+            variant="outline"
+          >
+            <SparkleIcon className="size-3.5 text-primary" weight="duotone" />
+            {ai.paid === false ? 'AI covers (Paid)' : 'Generate 3 with AI'}
+          </Button>
+        ) : null}
+      </div>
       <FileDropZone
         accept={Object.fromEntries(rules.formats.map((format) => [format, []]))}
         busy={busy}
@@ -138,7 +189,18 @@ export function CoverUpload({
           }
         }}
         onRemove={() => onChange(undefined)}
-        preview={assetId ? <span>{label} added</span> : null}
+        preview={
+          assetId ? (
+            <div className="flex items-center gap-2.5">
+              <img
+                alt={`${label} preview`}
+                className="h-12 w-20 rounded-md border border-border/60 object-cover"
+                src={`/api/v1/assets/${assetId}/content`}
+              />
+              <span className="text-xs font-medium text-foreground">{label} added</span>
+            </div>
+          ) : null
+        }
       />
     </div>
   )
@@ -222,16 +284,128 @@ function YouTubeExtras({
       </div>
       {uploadFile ? (
         <CoverUpload
+          aiContext={{ headline: value.title, subject: value.title }}
           assetId={value.thumbnailAssetId}
           channel="youtube"
           disabled={disabled}
-          hint="JPEG or PNG up to 2 MB; 1280×720 works best. Needs a verified channel, and Shorts ignore it. If YouTube refuses it, the video still goes out."
+          hint="JPEG or PNG up to 20 MB; 1280×720 works best. Needs a verified channel. If YouTube refuses it, the video still goes out."
           label="Custom thumbnail"
           onChange={(thumbnailAssetId) => onChange({ thumbnailAssetId })}
           uploadFile={uploadFile}
         />
       ) : null}
+      {uploadFile ? (
+        <CaptionTrackUpload
+          channel="youtube"
+          disabled={disabled}
+          hint="Native SRT or WebVTT (.vtt) subtitle track uploaded via YouTube captions.insert after publish."
+          label="Native subtitle track"
+          onChange={(track) => onChange({ captions: track ? [track] : undefined })}
+          uploadFile={uploadFile}
+          value={value.captions?.[0]}
+        />
+      ) : null}
+      <p>
+        Vertical or square videos up to 3 minutes are eligible for YouTube Shorts; YouTube decides
+        Shorts classification automatically after upload.
+      </p>
     </>
+  )
+}
+
+/** Upload one native subtitle file (.vtt or .srt) with a BCP-47 language tag. */
+export function CaptionTrackUpload({
+  channel,
+  disabled,
+  hint,
+  label,
+  lockedLanguage,
+  onChange,
+  uploadFile,
+  value,
+}: {
+  channel: DraftChannel
+  disabled: boolean
+  hint: string
+  label: string
+  lockedLanguage?: string
+  onChange: (track: { assetId: string; language: string; name?: string } | undefined) => void
+  uploadFile: UploadFile
+  value?: { assetId: string; language: string; name?: string }
+}) {
+  const [busy, setBusy] = React.useState(false)
+  const [lang, setLang] = React.useState(lockedLanguage ?? value?.language ?? 'en')
+  const latest = React.useRef(onChange)
+  React.useEffect(() => {
+    latest.current = onChange
+  })
+  const rules = DESTINATION_MEDIA[channel].captions
+  if (!rules) return null
+  const accept: Record<string, string[]> = {}
+  if (rules.formats.includes('text/vtt')) accept['text/vtt'] = ['.vtt']
+  if (rules.formats.includes('application/x-subrip')) accept['application/x-subrip'] = ['.srt']
+
+  return (
+    <div className="grid gap-1.5">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-ui-lg font-medium text-foreground">{label}</span>
+        {lockedLanguage ? (
+          <span className="text-xs text-muted-foreground">Language: {lockedLanguage}</span>
+        ) : (
+          <Input
+            aria-label={`${label} language code`}
+            className="h-7 w-20 text-xs"
+            disabled={disabled}
+            maxLength={12}
+            onChange={(event) => {
+              const nextLang = event.target.value.trim() || 'en'
+              setLang(nextLang)
+              if (value?.assetId) onChange({ ...value, language: nextLang })
+            }}
+            placeholder="en"
+            value={lang}
+          />
+        )}
+      </div>
+      <FileDropZone
+        accept={accept}
+        busy={busy}
+        disabled={disabled}
+        hint={hint}
+        label={label}
+        maxSize={rules.maxBytes ?? 2_000_000}
+        onFiles={async ([file]) => {
+          if (!file) return
+          setBusy(true)
+          try {
+            const lower = file.name.toLowerCase()
+            const mime = lower.endsWith('.vtt')
+              ? 'text/vtt'
+              : lower.endsWith('.srt')
+                ? 'application/x-subrip'
+                : file.type
+            const typedFile =
+              mime && mime !== file.type ? new File([file], file.name, { type: mime }) : file
+            const uploaded = await uploadFile(typedFile)
+            if (uploaded.assetId) {
+              latest.current({
+                assetId: uploaded.assetId,
+                language: lockedLanguage ?? (lang.trim() || 'en'),
+                name: file.name.slice(0, 120),
+              })
+            }
+          } catch {
+            toast.error(`The ${label.toLowerCase()} could not be uploaded.`)
+          } finally {
+            setBusy(false)
+          }
+        }}
+        onRemove={() => onChange(undefined)}
+        preview={
+          value?.assetId ? <span>{value.name || `${label} (${value.language})`}</span> : null
+        }
+      />
+    </div>
   )
 }
 
@@ -288,7 +462,10 @@ export function VideoOptions({
               change({ privacy: youtubeOptionsSchema.shape.privacy.parse(privacy) })
             }
           >
-            <SelectTrigger aria-label="YouTube privacy" data-option-missing={missing === 'privacy' || undefined}>
+            <SelectTrigger
+              aria-label="YouTube privacy"
+              data-option-missing={missing === 'privacy' || undefined}
+            >
               <SelectValue placeholder="Choose privacy" />
             </SelectTrigger>
             <SelectContent>
@@ -306,7 +483,10 @@ export function VideoOptions({
             disabled={disabled}
             onValueChange={(audience) => change({ madeForKids: audience === 'true' })}
           >
-            <SelectTrigger aria-label="YouTube audience" data-option-missing={missing === 'audience' || undefined}>
+            <SelectTrigger
+              aria-label="YouTube audience"
+              data-option-missing={missing === 'audience' || undefined}
+            >
               <SelectValue placeholder="Choose audience" />
             </SelectTrigger>
             <SelectContent>
@@ -511,6 +691,34 @@ function TikTokDirectPost({
       {value.commercialContent && !value.brandOrganic && !value.brandedContent && (
         <p>Indicate whether your content promotes yourself, a third party, or both.</p>
       )}
+      <div className="grid gap-1.5">
+        <Label htmlFor="tiktok-cover-time">Cover frame time (seconds)</Label>
+        <Input
+          disabled={disabled || !creator}
+          id="tiktok-cover-time"
+          min={0}
+          onChange={(event) => {
+            const raw = event.target.value.trim()
+            if (!raw) {
+              change({ coverTimestampMs: undefined })
+              return
+            }
+            const seconds = Number(raw)
+            if (Number.isFinite(seconds) && seconds >= 0) {
+              change({ coverTimestampMs: Math.min(3_600_000, Math.round(seconds * 1000)) })
+            }
+          }}
+          placeholder="0.0 (first frame)"
+          step="0.5"
+          type="number"
+          value={
+            value.coverTimestampMs !== undefined
+              ? String(Math.round((value.coverTimestampMs / 1000) * 10) / 10)
+              : ''
+          }
+        />
+        <p>Optional timestamp sent as TikTok’s cover frame offset on Direct Post.</p>
+      </div>
       {value.privacy === 'SELF_ONLY' && value.commercialContent ? (
         <p>Branded content visibility cannot be private.</p>
       ) : null}

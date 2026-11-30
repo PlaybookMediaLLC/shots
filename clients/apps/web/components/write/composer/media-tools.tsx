@@ -92,9 +92,7 @@ export function MediaTools({
         <DialogContent className="max-h-[85vh] overflow-y-auto" data-testid="media-manager">
           <DialogHeader>
             <DialogTitle>Manage media</DialogTitle>
-            <DialogDescription>
-              Drag to reorder or move between posts.
-            </DialogDescription>
+            <DialogDescription>Drag to reorder or move between posts.</DialogDescription>
           </DialogHeader>
           {ranges.map(([start, end], post) => {
             const attachments = media.filter((item) => item.index >= start && item.index < end)
@@ -253,7 +251,15 @@ function AttachmentRow({
           Remove X photo tags
         </Button>
       ) : null}
-      {!video ? (
+      {video ? (
+        <Button asChild size="sm" variant="outline">
+          <a
+            href={`/create/video?assetId=${encodeURIComponent(String(node.assetId))}&draftId=${encodeURIComponent(draftId)}`}
+          >
+            Edit in Video Studio
+          </a>
+        </Button>
+      ) : (
         <>
           <Button size="sm" variant="outline" onClick={onAlt}>
             {node.alt ? 'ALT' : '+ALT'}
@@ -294,7 +300,7 @@ function AttachmentRow({
             </Button>
           ) : null}
         </>
-      ) : null}
+      )}
       <Button
         aria-label="Move attachment earlier"
         size="sm"

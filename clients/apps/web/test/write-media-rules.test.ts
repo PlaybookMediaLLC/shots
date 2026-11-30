@@ -7,6 +7,8 @@ import {
   mediaProblems,
   type MediaFacts,
   shapeName,
+  SHOTS_VIDEO_INGESTION_MAX_BYTES,
+  VIDEO_PROFILES,
 } from '@/lib/write/media-rules'
 import type { DraftChannel } from '@/lib/write/document'
 
@@ -131,14 +133,19 @@ test('video destinations require exactly one MP4 and refuse photos', () => {
   }
 })
 
-test('a pin is one image; a Facebook Page post is text, photos or one video', () => {
+test('a pin is one image or video; a Facebook Page post is text, photos or one video', () => {
   assert.deepEqual(mediaProblems('pinterest', []), [
-    'Pinterest needs an image. Add one to the post.',
+    'Pinterest needs at least one image or video. Add one to the post.',
   ])
   assert.deepEqual(mediaProblems('pinterest', [photo]), [])
   assert.match(mediaProblems('pinterest', [photo, png]).join(), /up to 1 attachment/)
-  // A video pin needs a cover Shots does not send yet.
-  assert.deepEqual(mediaProblems('pinterest', [mp4]), ["Pinterest doesn't take video here."])
+  // Pinterest now supports video pins (4s–15m MP4/MOV) with a required cover image.
+  assert.deepEqual(mediaProblems('pinterest', [{ ...mp4, durationMs: 10_000 }]), [])
+  assert.deepEqual(mediaProblems('pinterest', [{ ...mov, durationMs: 10_000 }]), [])
+  assert.match(
+    mediaProblems('pinterest', [{ ...mp4, durationMs: 2_000 }]).join(),
+    /from 0:04 to 15:00 long/
+  )
   assert.deepEqual(mediaProblems('facebook', []), [])
   assert.deepEqual(mediaProblems('facebook', [photo, png]), [])
   assert.deepEqual(mediaProblems('facebook', [mp4]), [])
@@ -171,4 +178,26 @@ test('a picture is named by the platform shape it is within 3% of, else by its s
   assert.equal(clock(65_600), '1:06')
   // Seconds round before minutes do: 59.6s is a minute.
   assert.equal(clock(59_600), '1:00')
+})
+
+test('limits.json video specs, profiles, and Shots 512 MiB ingestion cap parse strictly without stripping', () => {
+  assert.equal(SHOTS_VIDEO_INGESTION_MAX_BYTES, 512 * 1024 * 1024)
+  assert.ok(DESTINATION_MEDIA.instagram.video?.spec?.videoCodecs?.includes('h264'))
+  assert.equal(DESTINATION_MEDIA.instagram.video?.spec?.faststartRequired, true)
+  assert.equal(DESTINATION_MEDIA.bluesky.captions?.maxBytes, 20_000)
+  assert.deepEqual(DESTINATION_MEDIA.bluesky.captions?.extensions, ['.vtt'])
+  for (const [name, profile] of Object.entries(VIDEO_PROFILES)) {
+    assert.ok(profile.videoCodec.length > 0, `${name} videoCodec`)
+    assert.ok(profile.audioCodec.length > 0, `${name} audioCodec`)
+    assert.ok(profile.pixelFormat.length > 0, `${name} pixelFormat`)
+    assert.ok(
+      profile.maxBytes <= SHOTS_VIDEO_INGESTION_MAX_BYTES,
+      `${name} exceeds Shots 512 MiB ingestion ceiling`
+    )
+  }
+  // Even when a provider allows 1 GB (Facebook/Threads), Shots rejects >512 MiB uploads coherently.
+  assert.match(
+    mediaProblems('facebook', [row('video/mp4', 600_000_000, 1920, 1080, 30_000)]).join(),
+    /up to 536 MB/
+  )
 })

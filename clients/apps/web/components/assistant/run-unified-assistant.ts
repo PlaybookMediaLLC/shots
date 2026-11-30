@@ -39,6 +39,8 @@ export const TOOL_ACTIVITY_LABELS: Record<string, string> = {
   findPages: 'Finding app pages',
   generateAiBackground: 'Generating AI background',
   generateStoreCopy: 'Writing store copy',
+  generateVideoCovers: 'Preparing 3 AI video covers',
+  inspectVideoStudio: 'Inspecting Video Studio',
   getBrand: 'Checking brand profile',
   getIdealCustomerProfile: 'Checking ideal customer profile',
   getProduct: 'Checking product context',

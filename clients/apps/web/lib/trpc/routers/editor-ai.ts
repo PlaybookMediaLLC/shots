@@ -18,6 +18,15 @@ import {
 import { BackgroundGenerationError, generateBackground } from '@/lib/ai/images/background'
 import { generateGridSlotImage, gridSlotRequestSchema } from '@/lib/ai/images/grid-slot'
 import { backgroundRequestSchema } from '@/lib/ai/images/background-request'
+import { generateThumbnailVariant, normalizeCoverJpeg } from '@/lib/ai/images/video-thumbnail'
+import {
+  cropVideoCoverInputSchema,
+  ESTIMATED_THUMBNAIL_BATCH_CREDITS,
+  ESTIMATED_THUMBNAIL_CREDITS,
+  THUMBNAIL_DIRECTIONS,
+  thumbnailBatchPreflightSchema,
+  thumbnailDirectionInputSchema,
+} from '@/lib/ai/images/video-thumbnail-shared'
 import { withAiCredits } from '@/lib/ai/metering'
 import { variantCountSchema } from '@/lib/ai/variants'
 import { backendSDK, orNull } from '@/lib/backend/sdk'
@@ -25,6 +34,7 @@ import { brandKitById, storedBrandKitSchema } from '@/lib/brand/kit'
 import { captionChannelSchema } from '@/lib/captions/channels'
 import { designDocumentSchema } from '@/lib/design/document'
 import { listBrandKits } from '@/lib/tenant/configuration'
+import { WorkspaceQuotaError } from '@/lib/tenant/entitlements'
 import { getWorkspaceVoice } from '@/lib/launch/store'
 import { draftChannelSchema, writeIdSchema } from '@/lib/write/document'
 import { router } from '../init'
@@ -94,7 +104,13 @@ export const editorAiRouter = router({
   /** Which in-editor AI features this environment and workspace can use. */
   status: organizationProcedure('artifact:read').query(async ({ ctx }) => {
     const enabled = await isAiEnabled(ctx.access)
-    return { backgrounds: enabled, captions: enabled, copilot: enabled, variants: enabled }
+    return {
+      backgrounds: enabled,
+      captions: enabled,
+      copilot: enabled,
+      thumbnails: enabled,
+      variants: enabled,
+    }
   }),
   critique: organizationProcedure('artifact:edit')
     .input(z.object({ document: designDocumentSchema, snapshot: snapshotSchema }))
@@ -184,6 +200,145 @@ export const editorAiRouter = router({
           throw new TRPCError({ cause: error, code: 'BAD_REQUEST', message: error.message })
         }
         throw error
+      }
+    }),
+  /** Pre-flight guard for a 3-variant Gemini video cover batch (requires >= 12 credits). */
+  startThumbnailBatch: organizationProcedure('artifact:edit')
+    .input(thumbnailBatchPreflightSchema)
+    .mutation(async ({ ctx }) => {
+      const remaining = await allowAiAction(ctx.access)
+      if (remaining < ESTIMATED_THUMBNAIL_BATCH_CREDITS) {
+        throw new WorkspaceQuotaError(
+          'ai:credits:monthly',
+          ESTIMATED_THUMBNAIL_BATCH_CREDITS,
+          Date.now() + 60_000
+        )
+      }
+      return {
+        directions: THUMBNAIL_DIRECTIONS.map((item) => item.id),
+      }
+    }),
+  /** Generate and persist one Gemini video cover direction (plain + optional exact headline). */
+  generateThumbnailDirection: organizationProcedure('artifact:edit')
+    .input(thumbnailDirectionInputSchema)
+    .mutation(async ({ ctx, input }) => {
+      const remaining = await allowAiAction(ctx.access)
+      if (remaining < ESTIMATED_THUMBNAIL_CREDITS) {
+        throw new WorkspaceQuotaError(
+          'ai:credits:monthly',
+          ESTIMATED_THUMBNAIL_CREDITS,
+          Date.now() + 60_000
+        )
+      }
+      const sdk = backendSDK(ctx.access)
+      const [brand, sourceCheck] = await Promise.all([
+        variantBrand(ctx.access, input.brandKitId),
+        input.sourceAssetId ? sdk.findAssets({ ids: [input.sourceAssetId] }) : Promise.resolve(null),
+      ])
+      if (input.sourceAssetId && !sourceCheck?.assets[0]) {
+        throw new TRPCError({
+          code: 'NOT_FOUND',
+          message: 'The source video asset could not be found in this workspace.',
+        })
+      }
+      try {
+        const variant = await withAiCredits(ctx.access, () =>
+          generateThumbnailVariant(input, {
+            brand,
+            referenceDataUri: input.reference?.dataUri,
+          })
+        )
+        const [plainAsset, headlineAsset] = await Promise.all([
+          sdk.storeGeneratedAsset({
+            body: variant.plain.body,
+            classification: 'derived',
+            contentType: 'image/jpeg',
+            fileName: `ai-cover-${input.direction}.jpg`,
+            height: variant.plain.height,
+            parentAssetId: input.sourceAssetId,
+            width: variant.plain.width,
+          }),
+          variant.headline
+            ? sdk.storeGeneratedAsset({
+                body: variant.headline.body,
+                classification: 'derived',
+                contentType: 'image/jpeg',
+                fileName: `ai-cover-${input.direction}-headline.jpg`,
+                height: variant.headline.height,
+                parentAssetId: input.sourceAssetId,
+                width: variant.headline.width,
+              })
+            : Promise.resolve(null),
+        ])
+        return {
+          direction: variant.direction,
+          headline:
+            headlineAsset && variant.headline
+              ? {
+                  assetId: headlineAsset.id,
+                  bytes: variant.headline.bytes,
+                  height: variant.headline.height,
+                  width: variant.headline.width,
+                }
+              : null,
+          plain: {
+            assetId: plainAsset.id,
+            bytes: variant.plain.bytes,
+            height: variant.plain.height,
+            width: variant.plain.width,
+          },
+        }
+      } catch (error) {
+        if (error instanceof BackgroundGenerationError) {
+          throw new TRPCError({ cause: error, code: 'BAD_REQUEST', message: error.message })
+        }
+        throw error
+      }
+    }),
+  /** Derive an aspect-matched cover crop from an existing cover image asset (free, no AI call). */
+  cropVideoCover: organizationProcedure('artifact:edit')
+    .input(cropVideoCoverInputSchema)
+    .mutation(async ({ ctx, input }) => {
+      const sdk = backendSDK(ctx.access)
+      const { assets } = await sdk.findAssets({ ids: [input.assetId] })
+      const source = assets[0]
+      if (!source) {
+        throw new TRPCError({
+          code: 'NOT_FOUND',
+          message: 'The cover asset could not be found in this workspace.',
+        })
+      }
+      if (!source.mediaType.startsWith('image/')) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: 'Only image assets can be cropped into a video cover.',
+        })
+      }
+      const sourceBytes = await sdk.readAsset(source.id)
+      let cropped
+      try {
+        cropped = await normalizeCoverJpeg(sourceBytes, input.channel, input.aspect)
+      } catch (error) {
+        throw new TRPCError({
+          cause: error,
+          code: 'BAD_REQUEST',
+          message: 'The cover image could not be decoded for cropping.',
+        })
+      }
+      const stored = await sdk.storeGeneratedAsset({
+        body: cropped.body,
+        classification: 'derived',
+        contentType: 'image/jpeg',
+        fileName: `ai-cover-crop-${input.aspect.replace(':', 'x')}.jpg`,
+        height: cropped.height,
+        parentAssetId: source.id,
+        width: cropped.width,
+      })
+      return {
+        assetId: stored.id,
+        bytes: cropped.bytes,
+        height: cropped.height,
+        width: cropped.width,
       }
     }),
   /** More captions or content items in the spirit of the ones a grid video batch has. */

@@ -2,9 +2,11 @@ package videoprocessing
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net"
 	"net/http"
 	"net/netip"
@@ -17,6 +19,7 @@ import (
 	"time"
 
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/medialimits"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/mediavideo"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publicnet"
 	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/temporal"
@@ -44,12 +47,19 @@ type TranscodeRequest struct {
 	OutputPutURL   string                   `json:"outputPutUrl"`
 	ProfileName    string                   `json:"profileName"`
 	Profile        medialimits.VideoProfile `json:"profile"`
+	Recipe         *VideoRecipe             `json:"recipe,omitempty"`
 }
 
-// TranscodeResult reports the produced derivative's verified size and elapsed time.
+// TranscodeResult reports the produced derivative's verified size, dimensions,
+// duration, container readiness, and elapsed time.
 type TranscodeResult struct {
 	OutputBytes int64 `json:"outputBytes"`
 	ElapsedMs   int64 `json:"elapsedMs"`
+	Width       int   `json:"width,omitempty"`
+	Height      int   `json:"height,omitempty"`
+	DurationMs  int   `json:"durationMs,omitempty"`
+	Faststart   bool  `json:"faststart,omitempty"`
+	HasAudio    bool  `json:"hasAudio,omitempty"`
 }
 
 // Activities executes sandboxed FFmpeg normalization against presigned URLs.
@@ -89,57 +99,16 @@ func Workflow(ctx workflow.Context, req TranscodeRequest) (TranscodeResult, erro
 // only, strict container demuxer whitelist, no stdin, single video+audio stream
 // mapping, bounded duration, H.264 yuv420p + AAC-LC + faststart MP4.
 func ffmpegArgs(inputPath, outputPath string, profile medialimits.VideoProfile) []string {
-	maxEdge := profile.MaxEdge
-	if maxEdge <= 0 {
-		maxEdge = 1920
-	}
-	crf := profile.CRF
-	if crf <= 0 || crf > 35 {
-		crf = 22
-	}
-	audioK := profile.AudioBitrateK
-	if audioK <= 0 {
-		audioK = 160
-	}
-	maxFPS := profile.MaxFPS
-	if maxFPS <= 0 {
-		maxFPS = 30
-	}
+	p := resolveProfileParams(profile)
 	// Scale down only if larger than maxEdge while keeping even dimensions required by yuv420p.
-	scaleFilter := fmt.Sprintf("scale='min(%d,iw)':'min(%d,ih)':force_original_aspect_ratio=decrease,scale=trunc(iw/2)*2:trunc(ih/2)*2", maxEdge, maxEdge)
-	args := []string{
-		"-y",
-		"-nostdin",
-		"-loglevel", "error",
-		"-nostats",
-		"-protocol_whitelist", "file",
-		"-format_whitelist", "mov,mp4,m4a,3gp,3g2,mj2,matroska,webm",
+	scaleFilter := fmt.Sprintf("scale='min(%d,iw)':'min(%d,ih)':force_original_aspect_ratio=decrease,scale=trunc(iw/2)*2:trunc(ih/2)*2", p.maxEdge, p.maxEdge)
+	args := append(sandboxPrefixArgs(),
 		"-i", inputPath,
 		"-map", "0:v:0",
 		"-map", "0:a:0?",
-		"-sn",
-		"-dn",
-		"-t", strconv.Itoa(maxDurationSeconds),
 		"-vf", scaleFilter,
-		"-fpsmax", strconv.Itoa(maxFPS),
-		"-c:v", "libx264",
-		"-preset", "medium",
-		"-crf", strconv.Itoa(crf),
-		"-pix_fmt", "yuv420p",
-		"-c:a", "aac",
-		"-b:a", fmt.Sprintf("%dk", audioK),
-		"-ac", "2",
-		"-ar", "48000",
-		"-movflags", "+faststart",
-		"-map_metadata", "-1",
-		"-max_muxing_queue_size", "1024",
-		"-threads", "2",
-	}
-	if profile.MaxBytes > 0 {
-		// Stop encoding immediately past MaxBytes+1 so oversized outputs still trip the explicit limit check below.
-		args = append(args, "-fs", strconv.FormatInt(int64(profile.MaxBytes)+1, 10))
-	}
-	return append(args, outputPath)
+	)
+	return appendCommonOutputTail(args, profile, p, 0, true, outputPath)
 }
 
 func (a *Activities) resolvedAllowedHosts() []string {
@@ -256,10 +225,10 @@ func defaultSafeHTTPClient() *http.Client {
 		MaxIdleConns:          10,
 		IdleConnTimeout:       60 * time.Second,
 		TLSHandshakeTimeout:   15 * time.Second,
+		ResponseHeaderTimeout: 30 * time.Second,
 		ExpectContinueTimeout: 2 * time.Second,
 	}
 	return &http.Client{
-		Timeout:   3 * time.Minute,
 		Transport: transport,
 		CheckRedirect: func(*http.Request, []*http.Request) error {
 			return http.ErrUseLastResponse
@@ -338,6 +307,13 @@ func (a *Activities) Run(ctx context.Context, req TranscodeRequest) (TranscodeRe
 	defer stopHeartbeat()
 
 	allowedHosts := a.resolvedAllowedHosts()
+	if err := req.Recipe.Validate(); err != nil {
+		return TranscodeResult{}, temporal.NewNonRetryableApplicationError(
+			fmt.Sprintf("invalid video recipe: %v", err),
+			"VIDEO_PROCESSING_FAILED",
+			err,
+		)
+	}
 	if err := validatePresignedURL(req.SourceURL, allowedHosts, a.AllowInsecureForTest); err != nil {
 		return TranscodeResult{}, temporal.NewNonRetryableApplicationError(
 			fmt.Sprintf("invalid source URL: %v", err),
@@ -378,7 +354,21 @@ func (a *Activities) Run(ctx context.Context, req TranscodeRequest) (TranscodeRe
 	if bin == "" {
 		bin = "ffmpeg"
 	}
-	cmd := exec.CommandContext(runCtx, bin, ffmpegArgs(inputPath, outputPath, req.Profile)...)
+	var args []string
+	if req.Recipe != nil {
+		inInfo, probeErr := probeInputVideo(runCtx, bin, inputPath)
+		if probeErr != nil {
+			return TranscodeResult{}, temporal.NewNonRetryableApplicationError(
+				fmt.Sprintf("could not inspect source video streams: %v", probeErr),
+				"VIDEO_PROCESSING_FAILED",
+				probeErr,
+			)
+		}
+		args = buildRecipeFFmpegArgs(inputPath, outputPath, req.Profile, req.Recipe, inInfo)
+	} else {
+		args = ffmpegArgs(inputPath, outputPath, req.Profile)
+	}
+	cmd := exec.CommandContext(runCtx, bin, args...)
 	cmd.Env = []string{"PATH=/usr/local/bin:/usr/bin:/bin"}
 	cmd.Stdout = io.Discard
 	cmd.Stderr = io.Discard
@@ -413,6 +403,8 @@ func (a *Activities) Run(ctx context.Context, req TranscodeRequest) (TranscodeRe
 		)
 	}
 
+	outInfo, _ := probeMP4File(outputPath)
+
 	safeRecordHeartbeat(runCtx, "uploading")
 	if err := uploadFile(runCtx, client, req.OutputPutURL, outputPath, stat.Size()); err != nil {
 		return TranscodeResult{}, err
@@ -420,7 +412,94 @@ func (a *Activities) Run(ctx context.Context, req TranscodeRequest) (TranscodeRe
 	return TranscodeResult{
 		OutputBytes: stat.Size(),
 		ElapsedMs:   time.Since(started).Milliseconds(),
+		Width:       outInfo.Width,
+		Height:      outInfo.Height,
+		DurationMs:  outInfo.DurationMs,
+		Faststart:   outInfo.Faststart,
+		HasAudio:    outInfo.HasAudio,
 	}, nil
+}
+
+func probeMP4File(path string) (mediavideo.Info, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return mediavideo.Info{}, err
+	}
+	defer f.Close()
+	stat, err := f.Stat()
+	if err != nil {
+		return mediavideo.Info{}, err
+	}
+	return mediavideo.ProbeRange(stat.Size(), func(start, end int64) ([]byte, error) {
+		length := end - start + 1
+		if length <= 0 {
+			return nil, nil
+		}
+		buf := make([]byte, length)
+		n, readErr := f.ReadAt(buf, start)
+		if readErr != nil && !errors.Is(readErr, io.EOF) {
+			return nil, readErr
+		}
+		return buf[:n], nil
+	})
+}
+
+func probeInputVideo(ctx context.Context, ffmpegBin, path string) (mediavideo.Info, error) {
+	if info, err := probeMP4File(path); err == nil {
+		return info, nil
+	}
+	ffprobeBin := "ffprobe"
+	if dir := filepath.Dir(ffmpegBin); dir != "." && dir != "" {
+		candidate := filepath.Join(dir, "ffprobe")
+		if _, err := os.Stat(candidate); err == nil {
+			ffprobeBin = candidate
+		}
+	}
+	cmd := exec.CommandContext(ctx, ffprobeBin,
+		"-v", "error",
+		"-protocol_whitelist", "file",
+		"-show_entries", "stream=codec_type,width,height:format=duration",
+		"-of", "json",
+		path,
+	)
+	cmd.Env = []string{"PATH=/usr/local/bin:/usr/bin:/bin"}
+	out, err := cmd.Output()
+	if err != nil {
+		return mediavideo.Info{}, err
+	}
+	var parsed struct {
+		Streams []struct {
+			CodecType string `json:"codec_type"`
+			Width     int    `json:"width"`
+			Height    int    `json:"height"`
+		} `json:"streams"`
+		Format struct {
+			Duration string `json:"duration"`
+		} `json:"format"`
+	}
+	if err := json.Unmarshal(out, &parsed); err != nil {
+		return mediavideo.Info{}, err
+	}
+	var info mediavideo.Info
+	for _, s := range parsed.Streams {
+		switch s.CodecType {
+		case "video":
+			info.HasVideo = true
+			if info.Width == 0 && s.Width > 0 && s.Height > 0 {
+				info.Width = s.Width
+				info.Height = s.Height
+			}
+		case "audio":
+			info.HasAudio = true
+		}
+	}
+	if durSec, err := strconv.ParseFloat(strings.TrimSpace(parsed.Format.Duration), 64); err == nil && durSec > 0 {
+		info.DurationMs = int(math.Round(durSec * 1000))
+	}
+	if !info.HasVideo {
+		return mediavideo.Info{}, errors.New("input file contains no video stream")
+	}
+	return info, nil
 }
 
 func downloadFile(ctx context.Context, client *http.Client, rawURL, dest string, limit int64) error {

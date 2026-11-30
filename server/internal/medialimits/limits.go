@@ -32,14 +32,34 @@ type ImageProfile struct {
 	Formats  []string `json:"formats"`
 }
 
+// VideoSpec separates mandatory container/stream constraints from quality recommendations.
+type VideoSpec struct {
+	VideoCodecs           []string `json:"videoCodecs,omitempty"`
+	AudioCodecs           []string `json:"audioCodecs,omitempty"`
+	MinFPS                int      `json:"minFps,omitempty"`
+	MaxFPS                int      `json:"maxFps,omitempty"`
+	MinWidth              int      `json:"minWidth,omitempty"`
+	MaxWidth              int      `json:"maxWidth,omitempty"`
+	MinHeight             int      `json:"minHeight,omitempty"`
+	MaxHeight             int      `json:"maxHeight,omitempty"`
+	MinAspect             float64  `json:"minAspect,omitempty"`
+	MaxAspect             float64  `json:"maxAspect,omitempty"`
+	FaststartRequired     bool     `json:"faststartRequired,omitempty"`
+	DisallowFragmented    bool     `json:"disallowFragmented,omitempty"`
+	RecommendedAspects    []string `json:"recommendedAspects,omitempty"`
+	RecommendedResolution string   `json:"recommendedResolution,omitempty"`
+}
+
 // VideoRules are a destination's published video limits. Zero means unbounded
 // by Shots; the account or the provider may still refuse.
 type VideoRules struct {
-	Formats  []string `json:"formats"`
-	Alone    bool     `json:"alone"`
-	MinMs    int      `json:"minMs"`
-	MaxMs    int      `json:"maxMs"`
-	MaxBytes int      `json:"maxBytes"`
+	Formats       []string   `json:"formats"`
+	Alone         bool       `json:"alone"`
+	MinMs         int        `json:"minMs"`
+	MaxMs         int        `json:"maxMs"`
+	MaxBytes      int        `json:"maxBytes"`
+	RequiresCover bool       `json:"requiresCover,omitempty"`
+	Spec          *VideoSpec `json:"spec,omitempty"`
 	// Accounts holds the provider's own limits per verified account tier;
 	// MaxBytes above stays Shots' upload ceiling.
 	Accounts struct {
@@ -60,6 +80,16 @@ type AccountVideo struct {
 type CoverRules struct {
 	Formats  []string `json:"formats"`
 	MaxBytes int      `json:"maxBytes"`
+}
+
+// CaptionRules are the native subtitle/caption track rules a destination API accepts.
+type CaptionRules struct {
+	Formats    []string `json:"formats"`
+	Extensions []string `json:"extensions"`
+	MaxBytes   int      `json:"maxBytes"`
+	MaxTracks  int      `json:"maxTracks"`
+	// Languages lists allowed BCP-47 primary language codes; empty means any language.
+	Languages []string `json:"languages,omitempty"`
 }
 
 // Destination is one draft channel's media rules, shared with the composer
@@ -86,6 +116,8 @@ type Destination struct {
 	Video *VideoRules `json:"video"`
 	// Cover is the image a video post takes as its cover or thumbnail.
 	Cover *CoverRules `json:"cover"`
+	// Captions are the native subtitle tracks the destination accepts alongside a video.
+	Captions *CaptionRules `json:"captions"`
 	// Story is what one story takes, where the destination has stories.
 	Story      *Destination `json:"story"`
 	Docs       []string     `json:"docs"`

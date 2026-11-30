@@ -546,7 +546,7 @@ func (p *Provider) PostPending(ctx context.Context, id, accessToken string, post
 	// can never re-publish the stories that already went out.
 	items := []storyItem{}
 	for _, media := range firstPost.Media {
-		if helpers.HasExtension(media.Path, "mp4") {
+		if media.Type == "video" || helpers.HasExtension(media.Path, "mp4") {
 			var start struct {
 				VideoID   string `json:"video_id"`
 				UploadURL string `json:"upload_url"`
@@ -733,7 +733,7 @@ func (p *Provider) postNonStory(ctx context.Context, id, accessToken string, pos
 	settings := settingsOf(firstPost.Settings)
 
 	var finalID, finalURL string
-	if len(firstPost.Media) > 0 && helpers.HasExtension(firstPost.Media[0].Path, "mp4") {
+	if len(firstPost.Media) > 0 && (firstPost.Media[0].Type == "video" || helpers.HasExtension(firstPost.Media[0].Path, "mp4")) {
 		var video struct {
 			ID string `json:"id"`
 		}

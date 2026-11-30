@@ -170,6 +170,14 @@ type PublishOptions struct {
 	DocumentTitle   string `json:"documentTitle,omitempty"`
 	// LinkedIn: a poll's question (X polls ask the post's text).
 	PollQuestion string `json:"pollQuestion,omitempty"`
+	// LinkedIn: custom video thumbnail and English SRT native captions (Videos API).
+	VideoThumbnailAssetID string `json:"videoThumbnailAssetId,omitempty"`
+	VideoCaptionAssetID   string `json:"videoCaptionAssetId,omitempty"`
+	VideoCaptionLanguage  string `json:"videoCaptionLanguage,omitempty"`
+	// Mastodon: custom thumbnail image for a video attachment (/api/v2/media thumbnail).
+	MastodonThumbnailAssetID string `json:"mastodonThumbnailAssetId,omitempty"`
+	// Bluesky: up to 20 native WebVTT caption tracks (app.bsky.embed.video#caption).
+	BlueskyCaptions []VideoCaptionTrack `json:"blueskyCaptions,omitempty"`
 }
 
 // Story reports whether the post is a story, on Instagram or a Facebook Page:
@@ -180,7 +188,55 @@ func (o *PublishOptions) Story() bool {
 
 // Empty reports whether no option is set.
 func (o PublishOptions) Empty() bool {
-	return len(o.PhotoTagIDs) == 0 && len(o.TaggedUserIDs) == 0 && func() bool { o.TaggedUserIDs = nil; o.PhotoTagIDs = nil; return reflect.DeepEqual(o, PublishOptions{}) }()
+	return len(o.PhotoTagIDs) == 0 && len(o.TaggedUserIDs) == 0 && len(o.BlueskyCaptions) == 0 && func() bool {
+		o.TaggedUserIDs = nil
+		o.PhotoTagIDs = nil
+		o.BlueskyCaptions = nil
+		return reflect.DeepEqual(o, PublishOptions{})
+	}()
+}
+
+// CoverAssetForOptions returns the cover/thumbnail image asset ID for any
+// video destination that carries one (YouTube, Instagram, Pinterest, LinkedIn, Mastodon).
+func CoverAssetForOptions(options *PublishOptions) string {
+	if options == nil {
+		return ""
+	}
+	if id := CoverAsset(options.YouTube, options.Instagram); id != "" {
+		return id
+	}
+	if options.Pinterest != nil && options.Pinterest.CoverAssetID != "" {
+		return options.Pinterest.CoverAssetID
+	}
+	if options.VideoThumbnailAssetID != "" {
+		return options.VideoThumbnailAssetID
+	}
+	if options.MastodonThumbnailAssetID != "" {
+		return options.MastodonThumbnailAssetID
+	}
+	return ""
+}
+
+// CaptionTracksForOptions returns the ordered native caption tracks configured
+// for the post across YouTube, LinkedIn, and Bluesky.
+func CaptionTracksForOptions(options *PublishOptions) []VideoCaptionTrack {
+	if options == nil {
+		return nil
+	}
+	if options.YouTube != nil && len(options.YouTube.Captions) > 0 {
+		return options.YouTube.Captions
+	}
+	if options.VideoCaptionAssetID != "" {
+		lang := options.VideoCaptionLanguage
+		if lang == "" {
+			lang = "en"
+		}
+		return []VideoCaptionTrack{{AssetID: options.VideoCaptionAssetID, Language: lang}}
+	}
+	if len(options.BlueskyCaptions) > 0 {
+		return options.BlueskyCaptions
+	}
+	return nil
 }
 
 // PostURL is a live post's address: the provider's own link when its receipt

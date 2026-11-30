@@ -1,5 +1,16 @@
 import { z } from 'zod'
 
+/** A native subtitle/caption track (WebVTT or SubRip SRT) attached to a video post. */
+export const videoCaptionTrackSchema = z.strictObject({
+  assetId: z.string().min(1).max(64),
+  /** BCP-47 language tag (e.g. "en", "es", "fr-CA"). */
+  language: z.string().regex(/^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,3}$/),
+  name: z.string().max(120).optional(),
+})
+
+/** One native subtitle/caption track attached to a video post. */
+export type VideoCaptionTrack = z.infer<typeof videoCaptionTrackSchema>
+
 /** Explicit YouTube metadata; incomplete choices may be saved in drafts. */
 export const youtubeOptionsSchema = z.strictObject({
   title: z
@@ -14,6 +25,8 @@ export const youtubeOptionsSchema = z.strictObject({
   containsSyntheticMedia: z.boolean().optional(),
   /** Set as the custom thumbnail once the video is live, as its own follow-up. */
   thumbnailAssetId: z.string().min(1).max(64).optional(),
+  /** Native SRT/WebVTT caption tracks uploaded via YouTube captions.insert after publish. */
+  captions: z.array(videoCaptionTrackSchema).max(20).optional(),
 })
 
 /** An Instagram username without its @: up to 30 letters, digits, dots and underscores, no dot first, last or twice in a row. */
@@ -40,8 +53,9 @@ export const instagramOptionsSchema = z.strictObject({
 export type InstagramOptions = z.infer<typeof instagramOptionsSchema>
 
 /**
- * A pin's board, title and link. The board is one of the account's, by its
- * numeric id; Go requires it when the pin is scheduled, so a draft always saves.
+ * A pin's board, title, link, and video cover image. The board is one of the
+ * account's, by its numeric id; Go requires it when the pin is scheduled, and
+ * requires coverAssetId for video pins, so a draft always saves.
  */
 export const pinterestOptionsSchema = z.strictObject({
   boardId: z
@@ -54,6 +68,8 @@ export const pinterestOptionsSchema = z.strictObject({
     .refine((value) => [...value].length <= 100)
     .optional(),
   link: z.string().max(2048).optional(),
+  /** Required JPEG/PNG cover image for Pinterest video pins. */
+  coverAssetId: z.string().min(1).max(64).optional(),
 })
 
 /** Pinterest metadata stored with a scheduled snapshot. */
@@ -90,6 +106,8 @@ export const tiktokOptionsSchema = z.strictObject({
   brandedContent: z.boolean(),
   madeWithAi: z.boolean(),
   consent: z.boolean(),
+  /** Millisecond offset into the video for the TikTok Direct Post cover frame. */
+  coverTimestampMs: z.number().int().nonnegative().max(3_600_000).optional(),
 })
 
 /** YouTube metadata stored with a scheduled snapshot. */

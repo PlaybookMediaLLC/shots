@@ -1,5 +1,6 @@
 'use client'
 
+import { generateVideoCoversToolInputSchema } from '@/lib/ai/images/video-thumbnail-shared'
 import type { AbilityRun, AssistantAbility } from '@/lib/assistant/ability'
 import type { PlatformArea } from '@/lib/platform/navigation'
 import { recentMessages, runUnifiedAssistant } from './run-unified-assistant'
@@ -91,7 +92,38 @@ export function workspaceSuggestions(
 export const recent = recentMessages
 
 async function askWorkspace(run: AbilityRun) {
-  await runUnifiedAssistant({ ...run, clientTools: [] })
+  await runUnifiedAssistant({
+    ...run,
+    clientTools: ['generateVideoCovers'],
+    executeClientTool: async (call, { push }) => {
+      if (call.toolName !== 'generateVideoCovers') {
+        return { type: 'error-text', value: `Unknown tool ${call.toolName}.` }
+      }
+      const parsed = generateVideoCoversToolInputSchema.safeParse(call.input)
+      if (!parsed.success) {
+        return { type: 'error-text', value: 'Invalid video cover request.' }
+      }
+      const channel = parsed.data.channel ?? 'youtube'
+      push({
+        aspect: parsed.data.aspect,
+        autoGenerate: parsed.data.autoGenerate,
+        channel,
+        headline: parsed.data.headline,
+        headlinePosition: parsed.data.headlinePosition,
+        kind: 'video-covers',
+        styleNotes: parsed.data.styleNotes,
+        subject: parsed.data.subject,
+      })
+      return {
+        type: 'text',
+        value: JSON.stringify({
+          opened: true,
+          channel,
+          subject: parsed.data.subject,
+        }),
+      }
+    },
+  })
 }
 
 /** The workspace assistant, labelled with the page it is asked from. */

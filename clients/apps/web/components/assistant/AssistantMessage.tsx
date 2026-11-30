@@ -371,7 +371,8 @@ export function AssistantMessage({
     entry.kind === 'variants' ||
     entry.kind === 'captions' ||
     entry.kind === 'redactions' ||
-    entry.kind === 'handoff'
+    entry.kind === 'handoff' ||
+    entry.kind === 'video-covers'
       ? entry
       : null
 
