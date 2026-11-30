@@ -1,7 +1,24 @@
+import type {
+  ThumbnailAspect,
+  ThumbnailChannel,
+  ThumbnailDirection,
+  ThumbnailHeadlinePosition,
+} from '@/lib/ai/images/video-thumbnail-shared'
 import type { AiEffort, AiModelTier } from '@/lib/ai/models/tiers'
 import type { AssistantContextRef } from '@/lib/api/contracts/ai'
 import type { DesignChanges } from '@/lib/design/document'
 import type { AssistantSurfaceKind, PageContext } from './page-context'
+
+/** Selected AI video cover returned from the inline Assistant card. */
+export type AssistantVideoCoverSelection = {
+  aspect: ThumbnailAspect
+  assetId: string
+  bytes: number
+  direction: ThumbnailDirection
+  height: number
+  previewUrl: string
+  width: number
+}
 
 /** Characters one message to the assistant may have. */
 export const ASSISTANT_ASK_MAX = 4_000
@@ -69,6 +86,20 @@ export type AssistantEntry = {
   | { kind: 'handoff' }
   /** Inline on-device PII redaction scanner & review card inside the unified assistant. */
   | { kind: 'redactions'; autoScan?: boolean }
+  /** Inline 3-variant Gemini video cover generator card inside the unified assistant. */
+  | {
+      kind: 'video-covers'
+      aspect?: ThumbnailAspect
+      autoGenerate?: boolean
+      channel: ThumbnailChannel
+      headline?: string
+      headlinePosition?: ThumbnailHeadlinePosition
+      onSelectCover?: (selection: AssistantVideoCoverSelection) => void
+      referenceFrameDataUri?: string | null
+      sourceAssetId?: string | null
+      styleNotes?: string
+      subject?: string
+    }
 )
 
 /** What an ability's run gets. */

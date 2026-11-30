@@ -13,9 +13,26 @@ import { PlayIcon } from '@phosphor-icons/react/dist/ssr/Play'
 import { ScissorsIcon } from '@phosphor-icons/react/dist/ssr/Scissors'
 import { ShareNetworkIcon } from '@phosphor-icons/react/dist/ssr/ShareNetwork'
 import { SlidersHorizontalIcon } from '@phosphor-icons/react/dist/ssr/SlidersHorizontal'
+import { SparkleIcon } from '@phosphor-icons/react/dist/ssr/Sparkle'
 import { StopIcon } from '@phosphor-icons/react/dist/ssr/Stop'
 import { WaveformIcon } from '@phosphor-icons/react/dist/ssr/Waveform'
 import { toast } from 'sonner'
+import {
+  openAssistant,
+  pushAssistantEntry,
+} from '@/components/assistant/assistant-store'
+import {
+  type AiCoverSelection,
+  useAiThumbnailsAvailability,
+} from '@/components/video-studio/AiCoverStudio'
+import { useVideoStudioAbility } from '@/components/video-studio/useVideoStudioAbility'
+import {
+  aspectForThumbnailChannel,
+  ESTIMATED_THUMBNAIL_BATCH_CREDITS,
+  isThumbnailChannel,
+  type ThumbnailAspect,
+  type ThumbnailChannel,
+} from '@/lib/ai/images/video-thumbnail-shared'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -172,6 +189,13 @@ export function VideoStudioApp({
     savedAssetId?: string
   } | null>(null)
 
+  // Per-aspect Gemini AI covers (keyed by aspect so YouTube 16:9, Reels 9:16, Pinterest 2:3 each match).
+  const [aiCoversByAspect, setAiCoversByAspect] = React.useState<
+    Partial<Record<ThumbnailAspect, AiCoverSelection>>
+  >({})
+  const [derivingCrops, setDerivingCrops] = React.useState(false)
+  const aiThumbnails = useAiThumbnailsAvailability()
+
   // Captions, translations, and repurposing short clips.
   const [captions, setCaptions] = React.useState<CaptionItem[]>([])
   const [captionStyle, setCaptionStyle] = React.useState<CaptionStyle>(DEFAULT_CAPTION_STYLE)
@@ -257,6 +281,9 @@ export function VideoStudioApp({
     setSourceUrl(nextUrl)
     setSourceAssetId(existingAssetId)
     setCapturedCover(null)
+    setAiCoversByAspect({})
+    cropRunIdRef.current += 1
+    setDerivingCrops(false)
     setBatchTasks([])
     setBatchOutputs(new Map())
     completedCacheRef.current.clear()
@@ -325,6 +352,138 @@ export function VideoStudioApp({
       toast.error(err instanceof Error ? err.message : 'Could not capture frame.')
     }
   }
+
+  const primaryCoverChannel: ThumbnailChannel = React.useMemo(() => {
+    for (const id of selectedPlacements) {
+      const channel = getVideoPlacement(id).channel
+      if (isThumbnailChannel(channel)) return channel
+    }
+    return 'youtube'
+  }, [selectedPlacements])
+
+  const cropRunIdRef = React.useRef(0)
+
+  const captureCompactReferenceFrame = React.useCallback((): string | null => {
+    try {
+      const video = videoRef.current
+      if (!video || video.videoWidth <= 0 || video.videoHeight <= 0) return null
+      const scale = Math.min(1, 1024 / Math.max(video.videoWidth, video.videoHeight))
+      const width = Math.max(64, Math.round(video.videoWidth * scale))
+      const height = Math.max(64, Math.round(video.videoHeight * scale))
+      const canvas = document.createElement('canvas')
+      canvas.width = width
+      canvas.height = height
+      const ctx = canvas.getContext('2d')
+      if (!ctx) return null
+      ctx.drawImage(video, 0, 0, width, height)
+      for (const quality of [0.8, 0.65, 0.5]) {
+        const dataUri = canvas.toDataURL('image/jpeg', quality)
+        if (dataUri.length <= 590_000) return dataUri
+      }
+      return null
+    } catch {
+      return null
+    }
+  }, [])
+
+  const handleSelectAiCover = async (selection: AiCoverSelection) => {
+    const runId = ++cropRunIdRef.current
+    setAiCoversByAspect((prev) => ({ ...prev, [selection.aspect]: selection }))
+    toast.success(`Selected ${selection.aspect} AI cover (${selection.width}×${selection.height}).`)
+
+    // Derive free server-side attention crops for any other selected placement aspects.
+    const extraTargets = new Map<ThumbnailAspect, ThumbnailChannel>()
+    for (const id of selectedPlacements) {
+      const channel = getVideoPlacement(id).channel
+      if (!isThumbnailChannel(channel)) continue
+      const needed = aspectForThumbnailChannel(channel)
+      if (needed !== selection.aspect && !extraTargets.has(needed)) {
+        extraTargets.set(needed, channel)
+      }
+    }
+    if (extraTargets.size === 0) {
+      setDerivingCrops(false)
+      return
+    }
+
+    setDerivingCrops(true)
+    try {
+      const cropped = await Promise.allSettled(
+        Array.from(extraTargets.entries()).map(async ([aspect, channel]) => {
+          const result = await trpcClient.editorAi.cropVideoCover.mutate({
+            aspect,
+            assetId: selection.assetId,
+            channel,
+          })
+          return {
+            aspect,
+            assetId: result.assetId,
+            bytes: result.bytes,
+            direction: selection.direction,
+            height: result.height,
+            previewUrl: `/api/v1/assets/${result.assetId}/content`,
+            width: result.width,
+          } satisfies AiCoverSelection
+        })
+      )
+      if (cropRunIdRef.current !== runId) return
+      const failedCount = cropped.filter((item) => item.status === 'rejected').length
+      setAiCoversByAspect((prev) => {
+        const next = { ...prev }
+        for (const item of cropped) {
+          if (item.status === 'fulfilled') {
+            next[item.value.aspect] = item.value
+          }
+        }
+        return next
+      })
+      if (failedCount > 0) {
+        toast.warning(
+          `Could not derive ${failedCount} platform crop${failedCount === 1 ? '' : 's'}. You can still capture a cover frame or upload manually.`
+        )
+      }
+    } finally {
+      if (cropRunIdRef.current === runId) {
+        setDerivingCrops(false)
+      }
+    }
+  }
+
+  const selectAiCoverRef = React.useRef(handleSelectAiCover)
+  selectAiCoverRef.current = handleSelectAiCover
+
+  const defaultAiCoverSubject = sourceFile
+    ? baseNameOf(sourceFile.name).replace(/[-_]+/g, ' ').trim()
+    : ''
+
+  const handleOpenAiCovers = () => {
+    openAssistant('dock')
+    pushAssistantEntry({
+      channel: primaryCoverChannel,
+      kind: 'video-covers',
+      onSelectCover: (selection) => void selectAiCoverRef.current(selection),
+      referenceFrameDataUri: captureCompactReferenceFrame(),
+      sourceAssetId: sourceAssetId ?? null,
+      subject: defaultAiCoverSubject,
+    })
+  }
+
+  useVideoStudioAbility({
+    aiCoversCount: Object.keys(aiCoversByAspect).length,
+    captureReferenceFrame: captureCompactReferenceFrame,
+    defaultSubject: defaultAiCoverSubject,
+    durationMs,
+    hasCapturedCover: Boolean(capturedCover),
+    onSelectAiCover: (selection) => void handleSelectAiCover(selection),
+    primaryCoverChannel,
+    selectedPlacements,
+    sourceAssetId,
+    sourceDimensions:
+      videoInfo && videoInfo.width > 0 && videoInfo.height > 0
+        ? { height: videoInfo.height, width: videoInfo.width }
+        : null,
+    sourceFileName: sourceFile?.name ?? null,
+  })
 
   const splitAtPlayhead = () => {
     const dur = Math.max(1_000, durationMs)
@@ -573,14 +732,22 @@ export function VideoStudioApp({
           variantAssetId = saved.assetId
           anyProgress = true
         }
-        if (sharedCoverAssetId && sharedCoverAssetId !== task.savedCoverAssetId) {
+        const placementChannel = task.placementId
+          ? getVideoPlacement(task.placementId).channel
+          : null
+        const matchedAiCoverId =
+          placementChannel && isThumbnailChannel(placementChannel)
+            ? aiCoversByAspect[aspectForThumbnailChannel(placementChannel)]?.assetId
+            : undefined
+        const resolvedCoverAssetId = matchedAiCoverId ?? sharedCoverAssetId
+        if (resolvedCoverAssetId && resolvedCoverAssetId !== task.savedCoverAssetId) {
           anyProgress = true
         }
         // Record saved video & cover IDs immediately so a later caption upload failure never duplicates the video on retry.
         updated[i] = {
           ...task,
           savedAssetId: variantAssetId,
-          savedCoverAssetId: sharedCoverAssetId ?? task.savedCoverAssetId,
+          savedCoverAssetId: resolvedCoverAssetId ?? task.savedCoverAssetId,
         }
 
         // Upload native subtitle sidecar track automatically when destination supports it and cues exist.
@@ -1058,6 +1225,26 @@ export function VideoStudioApp({
                       <CameraIcon className="size-3.5" />
                       Capture cover at {currentTimeSec.toFixed(1)}s
                     </Button>
+                    {aiThumbnails.loaded &&
+                    (aiThumbnails.enabled || aiThumbnails.paid === false) ? (
+                      <Button
+                        className="gap-1.5"
+                        disabled={!canEdit || aiThumbnails.paid === false}
+                        onClick={handleOpenAiCovers}
+                        size="sm"
+                        title={
+                          !canEdit
+                            ? 'Only editors can generate workspace AI covers'
+                            : aiThumbnails.paid === false
+                              ? 'AI covers are available on paid plans'
+                              : `Generate 3 Gemini cover variants (~${ESTIMATED_THUMBNAIL_BATCH_CREDITS} AI credits)`
+                        }
+                        variant="outline"
+                      >
+                        <SparkleIcon className="size-3.5 text-primary" weight="duotone" />
+                        {aiThumbnails.paid === false ? 'AI covers (Paid)' : 'Generate 3 AI covers'}
+                      </Button>
+                    ) : null}
                     <Button
                       className="gap-1.5"
                       onClick={splitAtPlayhead}
@@ -1068,6 +1255,62 @@ export function VideoStudioApp({
                       Split at {currentTimeSec.toFixed(1)}s
                     </Button>
                   </div>
+
+                  {Object.keys(aiCoversByAspect).length > 0 ? (
+                    <div className="grid gap-2 rounded-xl border border-primary/25 bg-primary/[0.04] p-2.5">
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <div className="flex items-center gap-1.5 font-semibold text-foreground">
+                          <SparkleIcon className="size-3.5 text-primary" weight="duotone" />
+                          AI covers ready ({Object.keys(aiCoversByAspect).length} aspect
+                          {Object.keys(aiCoversByAspect).length === 1 ? '' : 's'})
+                        </div>
+                        <div className="flex items-center gap-2">
+                          {derivingCrops ? (
+                            <span className="text-[11px] text-muted-foreground">
+                              Deriving platform crops…
+                            </span>
+                          ) : null}
+                          <Button
+                            className="h-6 px-2 text-[11px]"
+                            onClick={() => {
+                              cropRunIdRef.current += 1
+                              setDerivingCrops(false)
+                              setAiCoversByAspect({})
+                            }}
+                            size="sm"
+                            type="button"
+                            variant="ghost"
+                          >
+                            Clear
+                          </Button>
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        {(
+                          Object.entries(aiCoversByAspect) as Array<
+                            [ThumbnailAspect, AiCoverSelection]
+                          >
+                        ).map(([aspectKey, cover]) => (
+                          <div
+                            className="flex items-center gap-2 rounded-lg border border-border/70 bg-background/80 p-1.5"
+                            key={aspectKey}
+                          >
+                            <img
+                              alt={`${aspectKey} AI video cover`}
+                              className="h-11 w-14 rounded border border-border/60 object-cover"
+                              src={cover.previewUrl}
+                            />
+                            <div className="grid gap-0.5 pr-1 text-[11px]">
+                              <span className="font-semibold text-foreground">{aspectKey}</span>
+                              <span className="font-mono text-muted-foreground tabular-nums">
+                                {cover.width}×{cover.height}
+                              </span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ) : null}
 
                   {capturedCover ? (
                     <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-500/25 bg-emerald-500/[0.06] p-2.5">
@@ -1267,7 +1510,7 @@ export function VideoStudioApp({
             <TabsContent value="destinations">
               <DestinationMatrixPanel
                 facts={sourceFacts}
-                hasCoverSelected={Boolean(capturedCover)}
+                hasCoverSelected={Boolean(capturedCover || Object.keys(aiCoversByAspect).length > 0)}
                 onTogglePlacement={togglePlacement}
                 selectedPlacements={selectedPlacements}
               />

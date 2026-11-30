@@ -235,7 +235,7 @@ export async function runWorkspaceAssistantTurn(
     }
 
     const systemParts: string[] = [WORKSPACE_ASSISTANT_INSTRUCTIONS]
-    if (hasSurfaceTools) {
+    if (hasSurfaceTools && page.surface && page.surface !== 'none') {
       if (page.surface === 'store-screenshots') {
         systemParts.push(STORE_COPILOT_INSTRUCTIONS)
       } else if (page.surface !== 'screenshot-editor' && page.surface !== 'canvas') {

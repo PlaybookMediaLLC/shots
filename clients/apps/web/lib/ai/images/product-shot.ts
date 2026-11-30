@@ -1,6 +1,7 @@
 import path from 'node:path'
 import sharp, { type OverlayOptions } from 'sharp'
 import { getMockupDefinition } from '@/lib/constants/mockups'
+import { renderText } from './text-layer'
 
 /**
  * Server-side product shots: a screenshot inside a real device frame on a
@@ -45,12 +46,7 @@ export type ProductShotInput = {
 }
 
 const hexColor = /^#[0-9a-f]{6}$/i
-const fontDirectory = path.join(process.cwd(), 'public', 'fonts')
 const publicDirectory = path.join(process.cwd(), 'public')
-
-function escapeMarkup(value: string): string {
-  return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-}
 
 function requireHex(value: string, field: string): string {
   if (!hexColor.test(value)) throw new Error(`${field} must be a #rrggbb color.`)
@@ -93,25 +89,6 @@ async function renderDevice(mockupId: ProductShotMockup, screenshot: Uint8Array)
     ])
     .png()
     .toBuffer()
-}
-
-async function renderText(
-  text: string,
-  options: { color: string; file: string; font: string; width: number }
-) {
-  return sharp({
-    text: {
-      align: 'centre',
-      font: options.font,
-      fontfile: path.join(fontDirectory, options.file),
-      rgba: true,
-      text: `<span foreground="${options.color}">${escapeMarkup(text)}</span>`,
-      width: options.width,
-      wrap: 'word',
-    },
-  })
-    .png()
-    .toBuffer({ resolveWithObject: true })
 }
 
 /**
