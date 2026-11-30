@@ -65,5 +65,5 @@ func (PlatformCreativeSetVersion) Fields() []ent.Field {
 }
 
 func (PlatformCreativeSetVersion) Indexes() []ent.Index {
-	return []ent.Index{index.Fields("creative_set_id", "created_at")}
+	return []ent.Index{index.Fields("creative_set_id", "created_at"), index.Fields("organization_id")}
 }

@@ -152,7 +152,8 @@ func (CaptureJob) Fields() []ent.Field {
 }
 
 func (CaptureJob) Indexes() []ent.Index {
-	return []ent.Index{index.Fields("organization_id", "idempotency_key").Unique(), index.Fields("organization_id", "created_at")}
+	return []ent.Index{index.Fields("organization_id", "idempotency_key").Unique(), index.Fields("organization_id", "created_at"),
+		index.Fields("surface_id").Annotations(entsql.IndexWhere(`"surfaceId" IS NOT NULL`)), index.Fields("recipe_id")}
 }
 
 // CaptureAttempt is one try at a job, kept in the legacy capture table. The

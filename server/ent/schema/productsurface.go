@@ -65,5 +65,5 @@ func (SurfaceCapture) Fields() []ent.Field {
 	}
 }
 func (SurfaceCapture) Indexes() []ent.Index {
-	return []ent.Index{index.Fields("surface_id", "captured_at"), index.Fields("organization_id", "captured_at")}
+	return []ent.Index{index.Fields("surface_id", "captured_at"), index.Fields("organization_id", "captured_at"), index.Fields("source_id").Annotations(entsql.IndexWhere(`"sourceId" IS NOT NULL`))}
 }
