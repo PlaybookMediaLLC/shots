@@ -66,7 +66,7 @@ for required server configuration.
 For an isolated local stack, use the Clack development CLI:
 
 ```sh
-pnpm dev:local setup --shots-path ../shots --install
+pnpm dev:local setup --shots-path .. --install
 pnpm dev:local up
 pnpm dev:local desktop
 ```
@@ -273,7 +273,7 @@ mint validate
 mint broken-links --check-anchors --check-redirects
 ```
 
-Check the affected workflow under `.github/workflows/` for stricter package-specific commands.
+Check the affected workflow under the repository root's `.github/workflows/founder-hub-*.yml` for stricter package-specific commands.
 
 ## Open a pull request
 

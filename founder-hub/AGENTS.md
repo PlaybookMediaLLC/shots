@@ -4,10 +4,12 @@ For Anarlog work, read and follow [.agents/skills/anarlog-workflow/SKILL.md](.ag
 
 Anarlog is a pnpm and Rust workspace. Read the nearest `AGENTS.md` before changing a component.
 
+This workspace lives at `founder-hub/` in the Shots repository (`PlaybookMediaLLC/shots`). Paths here are relative to `founder-hub/`. The repository's root [AGENTS.md](../AGENTS.md) still governs branches (work PRs target `develop`), Conventional Commits, review, and PR video evidence. CI lives in the root `.github/workflows/founder-hub-*.yml`; composite actions stay in `.github/actions/` here.
+
 - `apps/desktop/`: Tauri 2 with React, TypeScript, Vite, and Tailwind. Zustand owns UI state; TanStack Query/Form own queries, mutations, and forms.
 - `apps/web/`: React with TanStack Start/Router, Vite, and Tailwind. It is not deployed; users reach Founder Hub through Shots.
 - `apps/mobile/` and `apps/watch/apple/`: Expo/React Native with a Rust UniFFI bridge, plus a native watchOS app. Use the versions in `apps/mobile/package.json` and the mobile instructions.
-- `apps/api/`: Rust/Axum API backed by SeaORM and PostgreSQL, with R2 object storage. Shots owns authentication and billing. `api_cd.yaml` deploys the API to Google Cloud Run (`shots-founder-hub-prod`, `us-west1`); DigitalOcean App Platform remains off.
+- `apps/api/`: Rust/Axum API backed by SeaORM and PostgreSQL, with R2 object storage. Shots owns authentication and billing. `founder-hub-api-deploy.yml` deploys the API to Google Cloud Run (`shots-founder-hub-prod`, `us-west1`); DigitalOcean App Platform remains off.
 - `apps/cli/`: Rust CLI/TUI and MCP entry point (`anarlog-cli` package, `anarlog` binary).
 - `crates/db-app/`: canonical SQLite schema and migrations shared by desktop and mobile. `db-core` owns runtime initialization, `db-migrate` owns migration execution, and `plugins/db/` / `crates/mobile-bridge/` expose transports. React consumes these through `packages/db-runtime`, `packages/db-react`, and `packages/db-tauri`; `packages/db` is the Drizzle adapter.
 - `postgres/`: direct PostgreSQL migrations and database tests, separate from local SQLite migrations.
@@ -85,7 +87,7 @@ Only when the result is exactly `gitbutler/workspace`, use the repository-local 
 
 ## Pre-commit verification
 
-Treat `.github/workflows/` and their composite actions as the source of truth for commands, setup, features, targets, and exclusions. Re-read them when changing this guide or CI. Run locally reproducible checks before committing; include affected consumers of shared packages even when workflow path filters miss them. A skipped workflow/job is not passing coverage.
+Treat the root `.github/workflows/founder-hub-*.yml` and the composite actions in `.github/actions/` as the source of truth for commands, setup, features, targets, and exclusions. Re-read them when changing this guide or CI. Run locally reproducible checks before committing; include affected consumers of shared packages even when workflow path filters miss them. A skipped workflow/job is not passing coverage.
 
 ### Common checks
 
@@ -126,8 +128,8 @@ Fix failures caused by the change before committing. If an existing unrelated fa
 - Before freezing each release candidate, complete the release skill's surface review: check product changes against CLI, local and hosted MCP, API/generated clients, agent skills/plugins, and documentation. Merge required updates and verify their publication through each surface's own channel. Record reasons for unchanged surfaces and explicit deferrals; a desktop build or changelog alone does not prove these surfaces are current.
 - Desktop native CI (macOS, Windows, Linux x86_64/ARM64, and Swift) runs only on the daily schedule and `workflow_dispatch`, including release-candidate verification. PRs and pushes to `main` run desktop JS and i18n checks. Mobile iOS, Android, and watchOS native jobs also skip PRs. Check each required job and SHA, not only the aggregate green result.
 - Follow the release skill's candidate `desktop_ci.yaml` dispatch: CloudSync source rebuilds run on `workflow_dispatch` or a reusable caller with `rebuild_cloudsync=true`. Verify the platform artifacts and tests from that candidate before approving the desktop lanes. Mobile has its own native-build and release requirements.
-- `desktop_cd.yaml` builds a stable draft and records artifact provenance; `desktop_publish.yaml` publishes those verified artifacts using the explicit version, candidate SHA, and dry-run ID. Require a successful first-attempt dry run, matching hashes, and a candidate merged into `main`. For new releases, dispatch from frozen `main` and verify each workflow SHA equals the candidate; if main advances, verify a fresh candidate before continuing. Historical immutable Nightly tags remain supported for existing candidates. Dispatch a fresh build after failure; do not mix evidence across rerun attempts or commits.
-- Verify publish completion, immutable `desktop_v<version>` tag, GitHub/CrabNebula assets, signatures/hashes, and downstream store/package results. Report pending store submission or package-publication work separately.
+- Release Please prepares the desktop version from Conventional Commits under `founder-hub/` (`release-please-config.json` here); promoting develop to main runs `founder-hub-release.yml`, which builds, signs and publishes `founder-hub-v<version>` (never marked latest) and updates the `founder-hub-desktop-latest` updater feed. Follow `references/desktop.md` in the release skill. Releases up to 1.5.1 (`desktop_v*`) stay in the archived `PlaybookMediaLLC/dante-founder-hub`.
+- Verify publish completion, the immutable `founder-hub-v<version>` tag, assets, signatures/hashes, the updater feed, and downstream package results. Report pending package-publication work separately.
 - Web, API, and hosted database have separate `*_cd.yaml` workflows; billing is owned by the paired Shots service. Check the relevant packaging/build path before deployment; filtered Docker builds must include every workspace dependency's manifest and source. Verify the deployed version/health and affected behavior after the workflow succeeds.
 - Release and optional QA are separate requested workflows. Run the QA skills or hardware/provider E2E workflows when explicitly requested; do not add them as implicit publish gates. Report build, QA, publication, and live deployment results separately.
 
@@ -328,8 +330,8 @@ for review. Review-only subagents must not recursively initiate this workflow.
   comments are addressed vs. outstanding. Never reuse an earlier commit's
   recording after subsequent changes.
 - Missing, failed, incomplete, or stale evidence blocks readiness for review
-  and fails the `pr-video-evidence` GitHub Actions check
-  (`.github/workflows/pr-video-evidence.yml`) on ready PRs (and on any draft PR
+  and fails the Shots repository's `pr-video-evidence` GitHub Actions check
+  (root `.github/workflows/pr-video-evidence.yml`) on ready PRs (and on any draft PR
   with malformed/stale evidence or committed binary recordings). If any step or
   pipeline fails, report the exact blocker and leave the pull request in
   **draft**. Never fabricate evidence, weaken quality gates, or merge without

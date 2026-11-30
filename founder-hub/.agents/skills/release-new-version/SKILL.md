@@ -43,22 +43,14 @@ in the child skills refer to `.github/workflows/`.
 
 ## Desktop version selection
 
-- Honor a version supplied by the user. When continuing this release, reuse its
-  recorded version rather than selecting another one on each run.
-- Otherwise, query GitHub releases and select the next patch after the highest
-  published, non-draft, non-prerelease `desktop_v<major>.<minor>.<patch>` version.
-  Paginate as needed; ignore mobile, Nightly, draft, and prerelease entries.
-  For example, `desktop_v1.4.32` selects `1.4.33`.
-- State the selected version and baseline, record them in the release issue,
-  and proceed without confirmation. Do not infer a minor or major bump from
-  the size of the diff or use the combined workspace's version as the baseline.
-- Check existing release issues, preparation PRs, drafts, and tags for the
-  selected version. Resume matching work; ask only when the baseline cannot be
-  verified or conflicting release ownership/version intent needs a decision.
-  Never overwrite a published release or move an immutable tag.
-- Pass the selected exact version to the version script and every release
-  workflow. Automatic selection does not change publication authorization,
-  candidate verification, or any other release gate.
+- Release Please selects the desktop version from the Conventional Commits under
+  `founder-hub/` and opens the preparation PR on develop
+  ([Desktop release procedures](references/desktop.md)). Do not select or bump it
+  by hand; to force one, set `release-as` in `founder-hub/release-please-config.json`.
+- Releases are tagged `founder-hub-v<major>.<minor>.<patch>` in
+  `PlaybookMediaLLC/shots`. Tags before 1.6.0 (`desktop_v*`) live in the archived
+  `PlaybookMediaLLC/dante-founder-hub`. Never overwrite a published release or
+  move a tag.
 
 ## Release Surface Review
 
@@ -118,7 +110,7 @@ review affected shared surfaces and complete the mobile checks.
 
 - Selected exact stable version and baseline, candidate SHA, staging run and verification evidence,
   first-attempt dry-run and publish URLs/head SHAs.
-- Immutable `desktop_v<version>` tag, GitHub/CrabNebula publication, asset
+- Immutable `founder-hub-v<version>` tag, GitHub publication, asset
   hashes/signatures, final stable install/upgrade/restart, and updater/download routes.
 - Packaged CLI version on each shipped platform, installer/update resolution,
   CLI/API CI and contracts, local stdio MCP and hosted MCP checks.
