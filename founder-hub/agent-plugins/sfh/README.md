@@ -24,7 +24,7 @@ The repository package is named **Shots Founder Hub**. Its optional hosted conne
 
 ```bash
 claude plugin marketplace add PlaybookMediaLLC/shots
-claude plugin install sfh@playbook
+claude plugin install sfh@shots
 ```
 
 Or add the remote server directly. Claude discovers OAuth from the MCP endpoint:
@@ -37,7 +37,7 @@ claude mcp add --transport http sfh https://hub.usedante.app/mcp
 
 ```bash
 copilot plugin marketplace add PlaybookMediaLLC/shots
-copilot plugin install sfh@playbook
+copilot plugin install sfh@shots
 ```
 
 ### ChatGPT and Codex
@@ -45,7 +45,7 @@ copilot plugin install sfh@playbook
 ```bash
 codex plugin marketplace add PlaybookMediaLLC/shots \
   --sparse .agents/plugins \
-  --sparse agent-plugins/sfh
+  --sparse founder-hub/agent-plugins/sfh
 ```
 
 Restart the ChatGPT desktop app, open the Plugins Directory, select the Playbook source, and install **Shots Founder Hub**.

@@ -219,6 +219,20 @@ test('the plan step runs everything in the queue and when the diff is unreadable
   assert.equal(unqueued.stack, 'true')
 })
 
+test('the plan step skips the Shots suite and stack for Founder Hub alone, in the queue and on push', () => {
+  for (const env of [
+    { EVENT: 'merge_group' },
+    { EVENT: 'push', REF: 'refs/heads/develop' },
+    { EVENT: 'pull_request', BASE: 'develop' },
+  ]) {
+    const plan = planOutputs({
+      ...env,
+      CHANGED_FILES: 'founder-hub/apps/api/src/main.rs\ndocs/x.md',
+    })
+    assert.deepEqual([plan.tier, plan.run, plan.stack], ['none', 'false', 'false'], env.EVENT)
+  }
+})
+
 test('a release pull request into main runs the full suite even beside a queue', () => {
   assert.equal(
     planTier({

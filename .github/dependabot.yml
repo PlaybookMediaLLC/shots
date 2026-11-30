@@ -41,9 +41,10 @@ updates:
           - version-update:semver-minor
           - version-update:semver-major
   - package-ecosystem: github-actions
+    # Founder Hub's composite actions only; the root workflows are shared with
+    # Shots, which has no Dependabot version updates.
     directories:
-      - /
-      - /.github/actions/*
+      - /founder-hub/.github/actions/*
     schedule:
       interval: weekly
     cooldown:

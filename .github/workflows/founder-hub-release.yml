@@ -32,7 +32,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: founder-hub-release
+  # GitHub keeps one pending run per group: a dry run must never displace a
+  # queued release.
+  group: founder-hub-release-${{ github.event_name }}
   cancel-in-progress: false
 
 env:
@@ -78,10 +80,19 @@ jobs:
             core.setOutput('tag', plan.tag);
             core.setOutput('sha', plan.sourceSha);
             if (plan.exists) {
-              core.info(`${plan.tag} is already published; nothing to release.`);
-              core.setOutput('build', 'false');
-              core.setOutput('publish', 'false');
-              return;
+              // A publish interrupted after the release was created leaves it
+              // without assets; finish it. A tag with no release (imported
+              // from dante-founder-hub) has nothing to finish.
+              const release = await github.rest.repos.getReleaseByTag({...context.repo, tag: plan.tag})
+                .then(({data}) => data, error => { if (error.status === 404) return null; throw error; });
+              const complete = !release || release.assets.some(asset => asset.name === 'latest.json');
+              if (complete) {
+                core.info(`${plan.tag} is already published; nothing to release.`);
+                core.setOutput('build', 'false');
+                core.setOutput('publish', 'false');
+                return;
+              }
+              core.notice(`${plan.tag} exists without its assets; rebuilding to finish the publish.`);
             }
             core.setOutput('build', 'true');
             core.setOutput('publish', 'true');
@@ -172,7 +183,9 @@ jobs:
           fi
           # The installers ride along so "latest" download links have a stable
           # URL; assets this version no longer ships (a skipped platform) go.
-          gh release upload "$UPDATER_TAG" --repo "$GITHUB_REPOSITORY" --clobber shots-founder-hub-* latest.json SHA256SUMS
+          gh release upload "$UPDATER_TAG" --repo "$GITHUB_REPOSITORY" --clobber shots-founder-hub-* SHA256SUMS
+          # latest.json last: the feed switches only once the rest is in place.
+          gh release upload "$UPDATER_TAG" --repo "$GITHUB_REPOSITORY" --clobber latest.json
           gh release view "$UPDATER_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' |
             while read -r asset; do
               [[ -e "$asset" ]] || gh release delete-asset "$UPDATER_TAG" "$asset" --repo "$GITHUB_REPOSITORY" --yes
@@ -237,9 +250,15 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add apps/web/public/apt
+          # A rerun after the metadata PR merged has nothing to publish.
+          if git diff --cached --quiet; then
+            echo "APT metadata for $VERSION is already on develop."
+            exit 0
+          fi
           git commit -m "chore(founder-hub): publish APT metadata for $VERSION"
+          # The branch belongs to this job; a rerun replaces what an earlier attempt pushed.
           git -c http.https://github.com/.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')" \
-            push --force-with-lease origin "HEAD:refs/heads/$branch"
+            push --force origin "HEAD:refs/heads/$branch"
           gh pr create --repo "$GITHUB_REPOSITORY" --base develop --head "$branch" \
             --title "chore(founder-hub): publish APT metadata for $VERSION" \
             --body "Publishes signed APT repository metadata for Founder Hub \`$VERSION\` (release \`$TAG\`)." || \

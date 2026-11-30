@@ -34,7 +34,7 @@ jobs:
       - run: pnpm -F @anlg/provider-validation test
 
   watchos_build:
-    if: ${{ github.event_name != 'pull_request' }}
+    if: ${{ github.event_name != 'pull_request' && github.event_name != 'merge_group' }}
     runs-on: macos-26
     timeout-minutes: 30
     steps:
@@ -50,7 +50,7 @@ jobs:
             build
 
   ios_build:
-    if: ${{ github.event_name != 'pull_request' }}
+    if: ${{ github.event_name != 'pull_request' && github.event_name != 'merge_group' }}
     runs-on: macos-26
     timeout-minutes: 90
     steps:
@@ -89,7 +89,7 @@ jobs:
           node apps/mobile/scripts/verify-ios-shortcuts.mjs "$app"
 
   android_build:
-    if: ${{ github.event_name != 'pull_request' }}
+    if: ${{ github.event_name != 'pull_request' && github.event_name != 'merge_group' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
@@ -159,6 +159,9 @@ jobs:
     if: always()
     needs: [mobile_checks, watchos_build, ios_build, android_build]
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .
     steps:
       - run: exit 1
         if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')

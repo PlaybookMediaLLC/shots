@@ -49,33 +49,37 @@ test("plugin manifests use one stable identity and version", async () => {
   }
 });
 
-test("repository marketplaces list a single sfh plugin", async () => {
+// Marketplaces are read from the Shots repository root, where Founder Hub's
+// plugin is listed beside Shots' own; their sources point into founder-hub/.
+test("repository marketplaces list the sfh plugin from founder-hub/", async () => {
   const { version } = await readJson(`${PLUGIN_ROOT}/plugin.json`);
-  const marketplacePaths = [
-    ".claude-plugin/marketplace.json",
-    ".cursor-plugin/marketplace.json",
-    ".github/plugin/marketplace.json",
-  ];
-  for (const marketplacePath of marketplacePaths) {
+  const source = `./founder-hub/${PLUGIN_ROOT}`;
+  for (const marketplacePath of [
+    "../.claude-plugin/marketplace.json",
+    "../.cursor-plugin/marketplace.json",
+    "../.github/plugin/marketplace.json",
+  ]) {
     const marketplace = await readJson(marketplacePath);
-    assert.equal(marketplace.name, "playbook");
-    assert.deepEqual(
-      marketplace.plugins.map((plugin) => plugin.name),
-      ["sfh"],
-    );
-    assert.equal(marketplace.plugins[0].source, `./${PLUGIN_ROOT}`);
-    assert.equal(marketplace.plugins[0].version, version);
-    assert.equal(marketplace.metadata.version, version);
+    assert.equal(marketplace.name, "shots", marketplacePath);
+    const sfh = marketplace.plugins.filter((plugin) => plugin.name === "sfh");
+    assert.equal(sfh.length, 1, marketplacePath);
+    assert.equal(sfh[0].source, source, marketplacePath);
+    // Claude Code reads the version from plugin.json; the others pin it.
+    if (sfh[0].version !== undefined) {
+      assert.equal(sfh[0].version, version, marketplacePath);
+      assert.equal(marketplace.metadata.version, version, marketplacePath);
+    }
   }
 
-  const codexMarketplace = await readJson(".agents/plugins/marketplace.json");
-  assert.equal(codexMarketplace.name, "playbook");
-  assert.deepEqual(
-    codexMarketplace.plugins.map((plugin) => plugin.name),
-    ["sfh"],
+  const codexMarketplace = await readJson(
+    "../.agents/plugins/marketplace.json",
   );
-  assert.equal(codexMarketplace.plugins[0].source.path, `./${PLUGIN_ROOT}`);
-  assert.equal(codexMarketplace.plugins[0].policy.authentication, "ON_USE");
+  const codexSfh = codexMarketplace.plugins.filter(
+    (plugin) => plugin.name === "sfh",
+  );
+  assert.equal(codexSfh.length, 1);
+  assert.equal(codexSfh[0].source.path, source);
+  assert.equal(codexSfh[0].policy.authentication, "ON_USE");
 });
 
 test("the sfh plugin connects Cloud MCP over HTTP", async () => {

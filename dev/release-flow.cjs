@@ -25,6 +25,9 @@ const COMPONENTS = {
     name: version => `Shots Founder Hub ${version}`,
     // Never "latest": the repository's latest release and /releases/latest stay Shots.
     makeLatest: 'false',
+    // Versions up to 1.5.1 were imported from dante-founder-hub as tags with no
+    // release here; such a tag on an ancestor of the promotion is already released.
+    tagWithoutReleaseIsReleased: true,
   },
 };
 
@@ -119,7 +122,7 @@ async function markPreparedReleases(github, repo, releasedSha, config) {
 
 // Validates a develop -> main promotion for one component without writing
 // anything, so a workflow can refuse a bad promotion before an expensive build.
-async function planPromotedRelease({github, context, version, component = 'shots'}) {
+async function planPromotedRelease({github, context, version, changelog, component = 'shots'}) {
   const config = componentConfig(component);
   if (context.ref !== 'refs/heads/main') throw new Error('Releases may only be published from main.');
   const repo = context.repo;
@@ -150,28 +153,33 @@ async function planPromotedRelease({github, context, version, component = 'shots
     }
     return {exists: true, tag, version, sha: taggedSha, sourceSha};
   }
+  if (config.tagWithoutReleaseIsReleased && taggedSha && taggedSha !== sourceSha &&
+      await included(github, repo, taggedSha, sourceSha)) {
+    return {exists: true, tag, version, sha: taggedSha, sourceSha};
+  }
   const latest = await latestComponentVersion(github, repo, config.tagPrefix);
   if (latest && compareVersions(version, latest) <= 0) {
     throw new Error('A new release must have a version newer than the latest published release.');
   }
   if (taggedSha && taggedSha !== sourceSha) throw new Error(`${tag} already points to a different commit.`);
-  return {exists: false, tag, version, sha: sourceSha, sourceSha};
+  // Fail before any build when the release has no notes to publish.
+  const notes = releaseNotes(changelog ?? readFileSync(config.changelogPath, 'utf8'), version);
+  return {exists: false, tag, version, sha: sourceSha, sourceSha, notes};
 }
 
 async function publishPromotedRelease({github, context, core, version, changelog, component = 'shots'}) {
   const config = componentConfig(component);
   const repo = context.repo;
-  const plan = await planPromotedRelease({github, context, version, component});
+  const plan = await planPromotedRelease({github, context, version, changelog, component});
   const {tag, sha} = plan;
   if (plan.exists) {
     await markPreparedReleases(github, repo, sha, config);
     core.info(`${tag} already exists; no tag or release was changed.`);
     return {created: false, tag, sha};
   }
-  changelog ??= readFileSync(config.changelogPath, 'utf8');
   await github.rest.repos.createRelease({
     ...repo, tag_name: tag, target_commitish: sha, name: config.name(plan.version),
-    body: releaseNotes(changelog, plan.version), draft: false, prerelease: false,
+    body: plan.notes, draft: false, prerelease: false,
     make_latest: config.makeLatest,
   });
   // Tag the promoted develop commit: identical bytes to main, reachable by

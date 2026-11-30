@@ -15,7 +15,7 @@
     "updater": {
       "active": true,
       "endpoints": [
-        "https://github.com/PlaybookMediaLLC/shots/releases/download/founder-hub-desktop-nightly/latest.json"
+        "https://github.com/PlaybookMediaLLC/shots-founder-hub/releases/download/nightly/latest.json"
       ]
     }
   },

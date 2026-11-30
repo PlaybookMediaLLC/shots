@@ -31,14 +31,14 @@ For Claude Code:
 
 ```bash
 claude plugin marketplace add PlaybookMediaLLC/shots
-claude plugin install sfh@playbook
+claude plugin install sfh@shots
 ```
 
 For GitHub Copilot CLI:
 
 ```bash
 copilot plugin marketplace add PlaybookMediaLLC/shots
-copilot plugin install sfh@playbook
+copilot plugin install sfh@shots
 ```
 
 For ChatGPT and Codex, add the repository source, restart the ChatGPT desktop app, then install **Shots Founder Hub** from the Playbook source in the Plugins Directory:
@@ -46,7 +46,7 @@ For ChatGPT and Codex, add the repository source, restart the ChatGPT desktop ap
 ```bash
 codex plugin marketplace add PlaybookMediaLLC/shots \
   --sparse .agents/plugins \
-  --sparse agent-plugins/sfh
+  --sparse founder-hub/agent-plugins/sfh
 ```
 
 Use the host's cloud connection control to sign in and approve OAuth. Some MCP hosts prompt on first cloud tool use. No cloud API key is required for OAuth connections. A skill-only installation does not create an account connection.

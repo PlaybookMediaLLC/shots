@@ -234,20 +234,24 @@ New `founder-hub-release.yml` on `push: main`:
    `uses: ./founder-hub/.github/actions/*` and environment
    `founder-hub-desktop-release`, checking out the promoted develop parent SHA.
 3. `publish`: the publisher creates `founder-hub-v$V` on the promoted develop
-   commit with notes from `founder-hub/CHANGELOG.md`, as a draft. It uploads
-   assets, `latest.json` and `SHA256SUMS`, then publishes with
-   `make_latest: false`. A failed build leaves no tag. Rerunning is idempotent,
-   as it is for Shots.
-4. `updater`: upload `latest.json` with `--clobber` to the rolling prerelease
-   `founder-hub-desktop-latest`, which is never latest. Its asset URLs point
+   commit with notes from `founder-hub/CHANGELOG.md` (checked already at plan
+   time, before the build), `make_latest: false`, then uploads the assets,
+   `latest.json` and `SHA256SUMS` with `--clobber`. A failed build leaves no
+   tag. If the upload is interrupted, a rerun (or the next promotion) sees a
+   release without `latest.json` and rebuilds to finish it. An imported tag
+   with no release (`founder-hub-v1.5.1`) on an ancestor of the promotion
+   counts as released, so promotions before 1.6.0 do nothing.
+4. `updater`: upload the installers, then `latest.json`, with `--clobber` to
+   the rolling prerelease `founder-hub-desktop-latest`, which is never latest,
+   and prune assets the version no longer ships. `latest.json`'s URLs point
    at the versioned `founder-hub-v$V` release.
 5. `apt`: sign the APT metadata and open a PR **into develop** under
    `founder-hub/apps/web/public/apt`. Shots forbids PRs to main other than
    develop, so the APT proxy reads from `develop` (§5).
 
-`workflow_dispatch` with `version` stays for re-runs and must be on `main`.
-Add a `dry_run` input that builds and verifies everything without
-publishing.
+`workflow_dispatch` (from `main`) has a `dry_run` input, on by default, that
+builds and verifies the version in `version.txt` without publishing; dry runs
+use their own concurrency group so they never displace a queued release.
 
 ### 3.5 Proving it works
 
@@ -432,7 +436,7 @@ Deleting them from the old repo in phase 6 closes that window.
 | Phase | State | Evidence or remaining action |
 | --- | --- | --- |
 | 0 | Done in GitHub; **GCP and Infisical pending** | Environments `founder-hub-desktop-release` and `founder-hub-production` exist (branch policy `main`). The three signing secrets were piped from Infisical prod `/desktop-release` after checking the Tauri public key and GPG fingerprint against the shipped ones; `KEYCHAIN_PASSWORD` is a new random value (it only protects a temporary runner keychain). Variables `APT_REPOSITORY_GPG_FINGERPRINT`, `FOUNDER_HUB_API_DEPLOY_ENABLED=false` and `FOUNDER_HUB_INFISICAL_IDENTITY_ID` are set. Remaining: run `founder-hub/scripts/gcp/provision-gcp-runner.sh` for prod (adds `PlaybookMediaLLC/shots:founder-hub-production` to `sa-deploy`) after `gcloud auth login`, and add subject `repo:PlaybookMediaLLC/shots:environment:founder-hub-production` to Infisical identity `ff0e209b…`. |
-| 1 | Done | Import merge on `chore/import-founder-hub`; `HEAD:founder-hub` equals old `main^{tree}` `c5b46343`; 10,141 commits; tags `founder-hub-v1.5.0`/`1.5.1`. |
-| 2 | Done | §4. After merge, apply the rulesets (`bash .github/rulesets/apply.sh`) to require `Founder Hub validation`. |
+| 1 | Done | Import merge on `chore/import-founder-hub`; `HEAD:founder-hub` equals old `main^{tree}` `c5b46343`; 10,141 commits. Tags `founder-hub-v1.5.0`/`1.5.1` are pushed: Release Please's preparation gate needs `founder-hub-v1.5.1` to exist. |
+| 2 | Done | §4. After merge, apply the rulesets (`bash .github/rulesets/apply.sh`) to require `Founder Hub validation`. Mobile native builds run on pushes to develop and main, schedule and dispatch, never in the merge queue. The nightly desktop channel is dropped (its endpoint is left as it was; no workflow publishes it). Dependabot covers only `founder-hub/` (npm and Cargo security updates, its composite actions). |
 | 3 | Done | §3, §5. Models re-hosted as prerelease `founder-hub-models-v0`. A dry run needs `main` (the environment's branch policy) and so follows the first promotion. |
 | 4–6 | Pending | Need a human promotion to main, the bridge release in the old repository, the API variable flip, and archiving. |

@@ -99,7 +99,7 @@ Install the **Shots Founder Hub** plugin:
 
 ```bash
 claude plugin marketplace add PlaybookMediaLLC/shots
-claude plugin install sfh@playbook
+claude plugin install sfh@shots
 ```
 
 Or add the remote server directly. Claude discovers OAuth from the MCP endpoint:
@@ -126,7 +126,7 @@ Import `https://github.com/PlaybookMediaLLC/shots` as a team marketplace and ins
 
 ```bash
 copilot plugin marketplace add PlaybookMediaLLC/shots
-copilot plugin install sfh@playbook
+copilot plugin install sfh@shots
 ```
 
 ### ChatGPT and Codex
@@ -136,7 +136,7 @@ Add the Playbook source, restart the ChatGPT desktop app, then install **Shots F
 ```bash
 codex plugin marketplace add PlaybookMediaLLC/shots \
   --sparse .agents/plugins \
-  --sparse agent-plugins/sfh
+  --sparse founder-hub/agent-plugins/sfh
 ```
 
 Public listing in a host's plugin directory is a separate review step. Installing from the Playbook source does not submit or publish the connector.

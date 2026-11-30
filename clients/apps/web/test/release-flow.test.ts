@@ -27,6 +27,11 @@ function fixture(options: FixtureOptions = {}) {
   const writes: Array<Record<string, unknown>> = []
   const cleanup: number[] = []
   const tagged: number[] = []
+  const labels: { listed: string[]; added: string[]; removed: string[] } = {
+    listed: [],
+    added: [],
+    removed: [],
+  }
   const promotion = {
     merged_at: '2026-10-24T17:00:00Z',
     merge_commit_sha: 'main-sha',
@@ -34,7 +39,10 @@ function fixture(options: FixtureOptions = {}) {
     head: { ref: 'develop', repo: { full_name: options.fork ? 'outsider/fork' : repository } },
   }
   const github = {
-    paginate: async (method: () => Promise<unknown[]>) => method(),
+    paginate: async (
+      method: (params: Record<string, unknown>) => Promise<unknown[]>,
+      params: Record<string, unknown>
+    ) => method(params),
     rest: {
       repos: {
         getCommit: async ({ ref }: { ref: string }) => ({
@@ -70,16 +78,27 @@ function fixture(options: FixtureOptions = {}) {
         },
       },
       issues: {
-        listForRepo: async () => [
-          { number: 10, pull_request: {} },
-          { number: 11, pull_request: {} },
-          { number: 12 },
-        ],
-        addLabels: async ({ issue_number }: { issue_number: number }) => {
+        listForRepo: async ({ labels: label }: { labels: string }) => {
+          labels.listed.push(label)
+          return [
+            { number: 10, pull_request: {} },
+            { number: 11, pull_request: {} },
+            { number: 12 },
+          ]
+        },
+        addLabels: async ({
+          issue_number,
+          labels: added,
+        }: {
+          issue_number: number
+          labels: string[]
+        }) => {
+          labels.added.push(...added)
           tagged.push(issue_number)
         },
-        removeLabel: async ({ issue_number }: { issue_number: number }) => {
+        removeLabel: async ({ issue_number, name }: { issue_number: number; name: string }) => {
           if (options.cleanupFailure) throw new Error('Provider unavailable after publication')
+          labels.removed.push(name)
           cleanup.push(issue_number)
         },
       },
@@ -111,7 +130,7 @@ function fixture(options: FixtureOptions = {}) {
     version: '2.37.0',
     changelog,
   }
-  return { input, writes, cleanup, tagged }
+  return { input, writes, cleanup, tagged, labels }
 }
 
 test('branch policy accepts work into develop and same-repository promotions only', () => {
@@ -246,6 +265,7 @@ test('component versions are independent: Founder Hub 2.36.4 is not a Shots regr
     ...state.input,
     component: 'founder-hub',
     version: '2.0.0',
+    changelog: '## 2.0.0\n\n* Major change',
   })
   assert.equal(plan.exists, false)
   assert.equal(plan.tag, 'founder-hub-v2.0.0')
@@ -296,4 +316,71 @@ test('an unknown component is refused', async () => {
     () => publishPromotedRelease({ ...state.input, component: 'mobile' }),
     /Unknown release component/
   )
+})
+
+test('each component reads and moves only its own Release Please labels', async () => {
+  const shots = fixture()
+  await publishPromotedRelease(shots.input)
+  assert.deepEqual(shots.labels, {
+    listed: ['autorelease: pending'],
+    added: ['autorelease: tagged'],
+    removed: ['autorelease: pending'],
+  })
+  const founderHub = fixture({
+    releases: [],
+    preparationBranch: 'release-please--branches--develop--components--founder-hub',
+  })
+  await publishPromotedRelease({
+    ...founderHub.input,
+    component: 'founder-hub',
+    version: '1.6.0',
+    changelog: founderHubChangelog,
+  })
+  assert.deepEqual(founderHub.labels, {
+    listed: ['autorelease: founder-hub pending'],
+    added: ['autorelease: founder-hub tagged'],
+    removed: ['autorelease: founder-hub pending'],
+  })
+})
+
+test('an imported Founder Hub tag with no release, behind the promotion, is already released', async () => {
+  // founder-hub-v1.5.1 came over from dante-founder-hub as a tag only.
+  const state = fixture({ tagSha: 'imported-sha', releases: [{ tag_name: 'v2.36.4' }] })
+  const plan = await planPromotedRelease({
+    ...state.input,
+    component: 'founder-hub',
+    version: '1.5.1',
+  })
+  assert.equal(plan.exists, true)
+  assert.equal(plan.sha, 'imported-sha')
+  const publish = await publishPromotedRelease({
+    ...state.input,
+    component: 'founder-hub',
+    version: '1.5.1',
+  })
+  assert.equal(publish.created, false)
+  assert.deepEqual(state.writes, [])
+})
+
+test('a Shots tag with no release on another commit still fails', async () => {
+  const state = fixture({ tagSha: 'imported-sha' })
+  await assert.rejects(
+    () => planPromotedRelease(state.input),
+    /already points to a different commit/
+  )
+})
+
+test('a release without a changelog section fails at planning, before any build', async () => {
+  const state = fixture({ releases: [] })
+  await assert.rejects(
+    () =>
+      planPromotedRelease({
+        ...state.input,
+        component: 'founder-hub',
+        version: '1.6.0',
+        changelog: '## 1.5.9\n\n* Older',
+      }),
+    /no section for 1\.6\.0/
+  )
+  assert.deepEqual(state.writes, [])
 })
