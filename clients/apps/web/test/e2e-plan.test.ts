@@ -7,6 +7,7 @@ import test from 'node:test'
 import {
   balanceShards,
   buildMatrix,
+  isFounderHubOnly,
   listSpecs,
   needsStack,
   planTier,
@@ -135,6 +136,34 @@ test('without a merge queue, every run builds the stack', () => {
     assert.equal(needsStack({ event: 'pull_request', mergeQueue: false, tier }), true)
     assert.equal(needsStack({ event: 'push', tier }), true)
   }
+})
+
+test('a Founder-Hub-only change runs no Shots browser tests or stack, on any event', () => {
+  const files = ['founder-hub/apps/desktop/src/main.tsx', 'founder-hub/README.md', 'docs/x.md']
+  assert.equal(isFounderHubOnly(files), true)
+  for (const input of [
+    { event: 'pull_request', baseRef: 'develop' },
+    { event: 'pull_request', baseRef: 'main' },
+    { event: 'merge_group' },
+    { event: 'push', ref: 'refs/heads/develop' },
+  ]) {
+    const tier = planTier({ ...input, changedFiles: files })
+    assert.equal(tier, 'none')
+    assert.equal(needsStack({ event: input.event, tier, founderHubOnly: true }), false)
+  }
+})
+
+test('a change touching Founder Hub and Shots is planned as a Shots change', () => {
+  const files = ['founder-hub/apps/api/src/main.rs', 'server/internal/product/x.go']
+  assert.equal(isFounderHubOnly(files), false)
+  assert.equal(planTier({ event: 'pull_request', baseRef: 'develop', changedFiles: files }), 'full')
+  assert.equal(planTier({ event: 'merge_group', changedFiles: files }), 'full')
+})
+
+test('docs alone, or an unreadable diff, is never Founder-Hub-only', () => {
+  assert.equal(isFounderHubOnly(['docs/a.md']), false)
+  assert.equal(isFounderHubOnly([]), false)
+  assert.equal(isFounderHubOnly(undefined), false)
 })
 
 /** What the CI step reads: the script's outputs for one environment. */

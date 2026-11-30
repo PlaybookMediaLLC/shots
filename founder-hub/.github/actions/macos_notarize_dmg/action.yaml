@@ -32,6 +32,7 @@ runs:
   steps:
     - name: Notarize DMG
       shell: bash
+      working-directory: founder-hub
       env:
         DMG_PATH: ${{ inputs.dmg-path }}
         SIGNING_IDENTITY: ${{ inputs.signing-identity }}

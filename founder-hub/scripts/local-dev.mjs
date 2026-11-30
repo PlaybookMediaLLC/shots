@@ -161,7 +161,7 @@ async function run(
 
 async function loadConfig() {
   if (!existsSync(configFile))
-    throw new Error("Run pnpm dev:local setup --shots-path ../shots first.");
+    throw new Error("Run pnpm dev:local setup --shots-path .. first.");
   const config = JSON.parse(await readFile(configFile, "utf8"));
   if (!config.cloudSigningKey) {
     config.cloudSigningKey = secret();
@@ -512,7 +512,8 @@ async function setup(options) {
     await writeNangoConfiguration();
     return config;
   }
-  let shotsPath = options["shots-path"] || resolve(root, "../shots");
+  // Founder Hub lives at founder-hub/ inside the Shots repository.
+  let shotsPath = options["shots-path"] || resolve(root, "..");
   if (
     !existsSync(join(shotsPath, "server/cmd/platform-migrate/main.go")) &&
     process.stdin.isTTY

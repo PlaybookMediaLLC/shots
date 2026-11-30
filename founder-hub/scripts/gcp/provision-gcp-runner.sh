@@ -328,16 +328,21 @@ for repo in "${ALLOWED_REPOS[@]}"; do
     --member="${WIF_BASE}/attribute.repository/${repo}"
 done
 
+# Founder Hub moved into PlaybookMediaLLC/shots (founder-hub/). Its deploy job
+# runs in the founder-hub-production environment there. The old repository's
+# bindings stay until it is archived (docs/founder-hub-monorepo-migration.md).
 run_cmd gcloud iam service-accounts add-iam-policy-binding "$SA_DEPLOY" \
   --project="$PROJECT_ID" \
   --role="roles/iam.workloadIdentityUser" \
   --member="principal://iam.googleapis.com/projects/${PROJECT_NUMBER}/locations/global/workloadIdentityPools/${POOL_ID}/subject/repo:PlaybookMediaLLC/shots-founder-hub:ref:${DEPLOY_REF}"
 
 if [[ "$ENV_NAME" == "prod" ]]; then
-  run_cmd gcloud iam service-accounts add-iam-policy-binding "$SA_DEPLOY" \
-    --project="$PROJECT_ID" \
-    --role="roles/iam.workloadIdentityUser" \
-    --member="principalSet://iam.googleapis.com/projects/${PROJECT_NUMBER}/locations/global/workloadIdentityPools/${POOL_ID}/attribute.repo_env/PlaybookMediaLLC/shots-founder-hub:production"
+  for repo_env in "PlaybookMediaLLC/shots-founder-hub:production" "PlaybookMediaLLC/shots:founder-hub-production"; do
+    run_cmd gcloud iam service-accounts add-iam-policy-binding "$SA_DEPLOY" \
+      --project="$PROJECT_ID" \
+      --role="roles/iam.workloadIdentityUser" \
+      --member="principalSet://iam.googleapis.com/projects/${PROJECT_NUMBER}/locations/global/workloadIdentityPools/${POOL_ID}/attribute.repo_env/${repo_env}"
+  done
 fi
 
 # 6. Print exact Google Auth Platform (OAuth Console) + Nango Cloud + Infisical checklist

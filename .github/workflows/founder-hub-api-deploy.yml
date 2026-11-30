@@ -1,29 +1,30 @@
-# Builds the API image, pushes it to Google Artifact Registry, runs the
-# Cloud Run migration job, and deploys the combined API to Google Cloud Run
-# (shots-founder-hub-prod, us-west1). DigitalOcean App Platform remains off.
-# Secrets come from Infisical (Desktop App Backend, prod, /founder-hub) through
-# GitHub OIDC and are synced into GCP Secret Manager (never embedded inline).
-# A deploy starts only after api_ci passes on main, for the commit it tested.
-# Deploys are off unless the repository variable API_DEPLOY_ENABLED is "true".
-# The image job accepts only push runs from this repository. A fork pull
-# request can also run api_ci from a branch named main.
+# Builds the Founder Hub API image, pushes it to Google Artifact Registry, runs
+# the Cloud Run migration job, and deploys to Google Cloud Run
+# (shots-founder-hub-prod, us-west1). Secrets come from Infisical (prod,
+# /founder-hub) through GitHub OIDC and are synced into GCP Secret Manager.
+# founder-hub-ci.yml calls this after the API checks pass on a push to main
+# that changed the API; it can also be dispatched from main. Deploys are off
+# unless the repository variable FOUNDER_HUB_API_DEPLOY_ENABLED is "true".
+name: Founder Hub API deploy
+
 on:
-  workflow_run: # zizmor: ignore[dangerous-triggers] the image job guard limits it to pushes to main here
-    workflows: [.github/workflows/api_ci.yaml]
-    types: [completed]
-    branches: [main]
+  workflow_call:
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: api-production
+  group: founder-hub-api-production
   cancel-in-progress: false
+
+defaults:
+  run:
+    working-directory: founder-hub
 
 env:
   GCP_PROJECT_ID: shots-founder-hub-prod
-  GCP_PROJECT_NUMBER: "309614338372"
+  GCP_PROJECT_NUMBER: '309614338372'
   GCP_REGION: us-west1
   GCP_WIF_PROVIDER: projects/309614338372/locations/global/workloadIdentityPools/github-actions-pool/providers/github-oidc
   ARTIFACT_REGISTRY: us-west1-docker.pkg.dev
@@ -32,18 +33,14 @@ env:
   MIGRATE_JOB_NAME: founder-hub-api-migrate
   RUNTIME_SERVICE_ACCOUNT: sa-api-runtime@shots-founder-hub-prod.iam.gserviceaccount.com
   HEALTH_URL: https://hub.usedante.app/health
-  DEPLOY_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+  DEPLOY_SHA: ${{ github.sha }}
 
 jobs:
   image:
     if: >-
-      vars.API_DEPLOY_ENABLED == 'true' && (
-        github.event_name == 'workflow_dispatch' || (
-          github.event.workflow_run.conclusion == 'success' &&
-          github.event.workflow_run.event == 'push' &&
-          github.event.workflow_run.head_repository.full_name == github.repository
-        )
-      )
+      vars.FOUNDER_HUB_API_DEPLOY_ENABLED == 'true' &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     timeout-minutes: 90
     permissions:
@@ -68,8 +65,8 @@ jobs:
       - uses: docker/setup-buildx-action@e468171a9de216ec08956ac3ada2f0791b6bd435 # v3.11.1
       - uses: docker/build-push-action@263435318d21b8e681c14492fe198d362a7d2c83 # v6.18.0
         with:
-          context: .
-          file: apps/api/Dockerfile
+          context: founder-hub
+          file: founder-hub/apps/api/Dockerfile
           target: runtime
           platforms: linux/amd64
           push: true
@@ -77,14 +74,14 @@ jobs:
           build-args: |
             APP_VERSION=${{ env.DEPLOY_SHA }}
             GH_SHA=${{ env.DEPLOY_SHA }}
-          cache-from: type=gha,scope=api
-          cache-to: type=gha,scope=api,mode=max
+          cache-from: type=gha,scope=founder-hub-api
+          cache-to: type=gha,scope=founder-hub-api,mode=max
 
   deploy:
     needs: image
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    environment: production
+    environment: founder-hub-production
     permissions:
       contents: read
       id-token: write
@@ -93,7 +90,7 @@ jobs:
         with:
           ref: ${{ env.DEPLOY_SHA }}
           persist-credentials: false
-      - uses: ./.github/actions/infisical_install
+      - uses: ./founder-hub/.github/actions/infisical_install
       - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
         with:
           workload_identity_provider: ${{ env.GCP_WIF_PROVIDER }}
@@ -101,8 +98,8 @@ jobs:
       - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
       - name: Deploy to Google Cloud Run
         env:
-          INFISICAL_IDENTITY_ID: ${{ vars.INFISICAL_IDENTITY_ID }}
-          INFISICAL_PROJECT_ID: ${{ vars.INFISICAL_PROJECT_ID }}
+          INFISICAL_IDENTITY_ID: ${{ vars.FOUNDER_HUB_INFISICAL_IDENTITY_ID }}
+          INFISICAL_PROJECT_ID: ${{ vars.SCREENSHOT_STUDIO_INFISICAL_PROJECT_ID }}
         run: |
           set -euo pipefail
           umask 077

@@ -69,7 +69,7 @@ Run the idempotent provisioning script for both environments (preview with `--dr
 ### Track B Workload Identity Federation & Service Accounts
 - **Pool:** `github-actions-pool` (`global`)
 - **Provider:** `github-oidc` (`https://token.actions.githubusercontent.com`)
-- **Attribute condition:** Restricted strictly to `PlaybookMediaLLC/shots-founder-hub` and `PlaybookMediaLLC/shots`.
+- **Attribute condition:** Restricted strictly to `PlaybookMediaLLC/shots-founder-hub` (until it is archived) and `PlaybookMediaLLC/shots`, where Founder Hub now lives at `founder-hub/` and deploys from the `founder-hub-production` environment.
 - **Service Accounts (zero static JSON keys):**
   - `sa-ci-runner@<project>.iam.gserviceaccount.com` — Artifact Registry writer + logging/monitoring writer.
   - `sa-deploy@<project>.iam.gserviceaccount.com` — Cloud Run admin + Secret Manager admin + Artifact Registry reader + Service Account user, restricted to `refs/heads/main` / `environment:production` (prod) or `refs/heads/develop` (dev).

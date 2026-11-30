@@ -23,6 +23,11 @@ on:
       - 'clients/package.json'
       - 'clients/package-lock.json'
       - 'dev/**'
+      - 'founder-hub/apps/api/**'
+      - 'founder-hub/apps/desktop/**'
+      - 'founder-hub/crates/**'
+      - 'founder-hub/scripts/local-dev*.mjs'
+      - 'founder-hub/process-compose*.yaml'
       - '.github/workflows/founder-hub-integration.yml'
   push:
     branches: [develop]
@@ -46,13 +51,13 @@ on:
       - 'clients/package.json'
       - 'clients/package-lock.json'
       - 'dev/**'
+      - 'founder-hub/apps/api/**'
+      - 'founder-hub/apps/desktop/**'
+      - 'founder-hub/crates/**'
+      - 'founder-hub/scripts/local-dev*.mjs'
+      - 'founder-hub/process-compose*.yaml'
       - '.github/workflows/founder-hub-integration.yml'
   workflow_dispatch:
-    inputs:
-      counterpart_ref:
-        description: Branch or tag to test from shots-founder-hub-central-auth
-        required: false
-        default: develop
 
 permissions:
   contents: read
@@ -68,20 +73,13 @@ jobs:
     timeout-minutes: 60
     defaults:
       run:
-        working-directory: shots-founder-hub-central-auth
+        working-directory: founder-hub
     steps:
       - uses: actions/checkout@v4
-        with:
-          path: shots-founder-hub-backend
-      - uses: actions/checkout@v4
-        with:
-          repository: PlaybookMediaLLC/shots-founder-hub
-          ref: ${{ inputs.counterpart_ref || 'fix/shots-central-auth' }}
-          path: shots-founder-hub-central-auth
       - uses: actions/setup-go@v5
         with:
-          go-version-file: shots-founder-hub-backend/server/go.mod
-          cache-dependency-path: shots-founder-hub-backend/server/go.sum
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
       - name: Read central-auth Node version
         id: node-version
         run: |
@@ -113,18 +111,18 @@ jobs:
       - name: Install process-compose
         run: go install github.com/f1bonacc1/process-compose@v1.124.0
       - name: Install Shots dependencies
-        working-directory: shots-founder-hub-backend/clients
+        working-directory: clients
         run: npm ci
       - name: Install the isolated pair
-        run: pnpm dev:local setup --profile ci --shots-path ../shots-founder-hub-backend --port 4400
+        run: pnpm dev:local setup --profile ci --shots-path .. --port 4400
       - name: Install Chromium for authenticated browser tests
-        working-directory: shots-founder-hub-backend/clients
+        working-directory: clients
         run: npx playwright install --with-deps chromium
       - name: Start isolated pair
-        working-directory: shots-founder-hub-central-auth
+        working-directory: founder-hub
         run: pnpm dev:local up --profile ci
       - name: Test both repositories
-        working-directory: shots-founder-hub-central-auth
+        working-directory: founder-hub
         run: pnpm dev:local test --profile ci
 
   macos-native-settings:
@@ -132,20 +130,13 @@ jobs:
     timeout-minutes: 90
     defaults:
       run:
-        working-directory: shots-founder-hub-central-auth
+        working-directory: founder-hub
     steps:
       - uses: actions/checkout@v4
-        with:
-          path: shots-founder-hub-backend
-      - uses: actions/checkout@v4
-        with:
-          repository: PlaybookMediaLLC/shots-founder-hub
-          ref: ${{ inputs.counterpart_ref || 'fix/shots-central-auth' }}
-          path: shots-founder-hub-central-auth
       - uses: actions/setup-go@v5
         with:
-          go-version-file: shots-founder-hub-backend/server/go.mod
-          cache-dependency-path: shots-founder-hub-backend/server/go.sum
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
       - name: Read central-auth Node version
         id: node-version
         run: |
@@ -185,7 +176,7 @@ jobs:
           toolchain: ${{ steps.rust-toolchain.outputs.channel }}
           targets: aarch64-apple-darwin
           components: ${{ steps.rust-toolchain.outputs.components }}
-      - uses: ./shots-founder-hub-central-auth/.github/actions/install_desktop_deps
+      - uses: ./founder-hub/.github/actions/install_desktop_deps
         if: steps.webdriver.outputs.available == 'true'
         with:
           target: macos
@@ -206,7 +197,7 @@ jobs:
         id: desktop-e2e
         run: pnpm -F e2e-blackbox exec wdio run wdio.blackbox.conf.ts --spec ./tests/settings.spec.ts
         env:
-          APP_BINARY_PATH: ${{ github.workspace }}/shots-founder-hub-central-auth/apps/desktop/src-tauri/target/aarch64-apple-darwin/debug/anarlog-dev
+          APP_BINARY_PATH: ${{ github.workspace }}/founder-hub/apps/desktop/src-tauri/target/aarch64-apple-darwin/debug/anarlog-dev
           CN_API_KEY_WEBDRIVER: ${{ secrets.CN_API_KEY_WEBDRIVER }}
         continue-on-error: true
       - name: Explain native E2E skip for fork pull requests
@@ -221,8 +212,8 @@ jobs:
         with:
           name: founder-hub-native-settings-e2e
           path: |
-            shots-founder-hub-central-auth/e2e/blackbox/logs/
-            shots-founder-hub-central-auth/e2e/blackbox/videos/
+            founder-hub/e2e/blackbox/logs/
+            founder-hub/e2e/blackbox/videos/
           retention-days: 7
           if-no-files-found: ignore
       - name: Fail on native desktop E2E failure

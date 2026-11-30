@@ -1,7 +1,8 @@
+# Founder Hub (founder-hub/) security updates; Shots has no Dependabot config of its own.
 version: 2
 updates:
   - package-ecosystem: npm
-    directory: /
+    directory: /founder-hub
     schedule:
       interval: weekly
     cooldown:
@@ -13,7 +14,7 @@ updates:
         patterns:
           - "*"
   - package-ecosystem: cargo
-    directory: /
+    directory: /founder-hub
     schedule:
       interval: weekly
     cooldown:

@@ -1,84 +1,17 @@
-name: cli-ci
+# Ported from dante-founder-hub .github/workflows/cli_ci.yaml. Called by
+# founder-hub-ci.yml for changes under founder-hub/; runs from founder-hub/.
+name: Founder Hub cli
 
 on:
+  workflow_call:
   workflow_dispatch:
-  push:
-    branches:
-      - main
-    paths:
-      - .agents/plugins/**
-      - .claude-plugin/**
-      - .cursor-plugin/**
-      - .github/plugin/**
-      - .github/workflows/cli_ci.yaml
-      - .github/actions/rust_install/**
-      - .cargo/**
-      - .agents/skills/**
-      - agent-plugins/**
-      - apps/cli/**
-      - apps/web/vercel-build-config.ts
-      - apps/web/public/llms.txt
-      - crates/agent-access/**
-      - crates/cloudsync/**
-      - crates/cli-docs/**
-      - crates/db-app/**
-      - crates/db-change/**
-      - crates/db-core/**
-      - crates/db-migrate/**
-      - crates/db-reactive/**
-      - crates/db-sync/**
-      - crates/e2ee/**
-      - crates/tiptap/**
-      - docs/**
-      - scripts/publish-sfh-skill.mjs
-      - scripts/publish-sfh-skill.test.mjs
-      - skills/**
-      - Cargo.lock
-      - Cargo.toml
-      - clippy.toml
-      - rust-toolchain.toml
-      - rustfmt.toml
-  pull_request:
-    paths:
-      - .agents/plugins/**
-      - .claude-plugin/**
-      - .cursor-plugin/**
-      - .github/plugin/**
-      - .github/workflows/cli_ci.yaml
-      - .github/actions/rust_install/**
-      - .cargo/**
-      - .agents/skills/**
-      - agent-plugins/**
-      - apps/cli/**
-      - apps/web/vercel-build-config.ts
-      - apps/web/public/llms.txt
-      - crates/agent-access/**
-      - crates/cloudsync/**
-      - crates/cli-docs/**
-      - crates/db-app/**
-      - crates/db-change/**
-      - crates/db-core/**
-      - crates/db-migrate/**
-      - crates/db-reactive/**
-      - crates/db-sync/**
-      - crates/e2ee/**
-      - crates/tiptap/**
-      - docs/**
-      - scripts/publish-sfh-skill.mjs
-      - scripts/publish-sfh-skill.test.mjs
-      - skills/**
-      - Cargo.lock
-      - Cargo.toml
-      - clippy.toml
-      - rust-toolchain.toml
-      - rustfmt.toml
 
 permissions:
   contents: read
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+defaults:
+  run:
+    working-directory: founder-hub
 
 jobs:
   cli-ci:
@@ -93,8 +26,8 @@ jobs:
           df -h /
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: "22.23.4"
-      - uses: ./.github/actions/rust_install
+          node-version: '22.23.4'
+      - uses: ./founder-hub/.github/actions/rust_install
       - run: |
           cargo test --locked -p agent-access
           cargo test --locked -p anarlog-cli
@@ -169,9 +102,9 @@ jobs:
       - run: |
           npx --yes mint@4.2.687 validate
           npx --yes mint@4.2.687 broken-links
-        working-directory: docs
+        working-directory: founder-hub/docs
         env:
-          PUPPETEER_SKIP_DOWNLOAD: "true"
+          PUPPETEER_SKIP_DOWNLOAD: 'true'
 
   cli-windows:
     runs-on: windows-latest
@@ -180,7 +113,7 @@ jobs:
         with:
           submodules: recursive
           fetch-depth: 0
-      - uses: ./.github/actions/rust_install
+      - uses: ./founder-hub/.github/actions/rust_install
         with:
           platform: windows
       - run: cargo test --locked -p anarlog-cli

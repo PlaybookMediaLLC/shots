@@ -10,6 +10,7 @@ runs:
         echo "channel=$(grep 'channel' rust-toolchain.toml | cut -d'"' -f2)" >> $GITHUB_OUTPUT
         echo "components=$(grep 'components' rust-toolchain.toml | sed 's/.*\[//' | sed 's/\].*//' | tr -d '"' | tr -d ' ')" >> $GITHUB_OUTPUT
       shell: bash
+      working-directory: founder-hub
     - id: cache-key
       run: |
         if command -v ldd &> /dev/null; then
@@ -78,4 +79,5 @@ runs:
     - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
       with:
         cache-targets: "true"
+        workspaces: founder-hub -> target
         prefix-key: v0-rust${{ steps.cache-key.outputs.suffix }}
