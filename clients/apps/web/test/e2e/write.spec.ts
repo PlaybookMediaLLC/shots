@@ -735,8 +735,12 @@ test(
     await expect(page.getByText('No drafts in this profile.')).toBeVisible()
     await switchSet(0)
     await rowMenu('Pricing')
-    await page.getByRole('menuitem', { name: 'Copy to profile' }).click()
-    await page.getByRole('menu').last().getByRole('menuitem').first().click()
+    // A submenu, so from the keyboard like the tag submenu above: ArrowRight
+    // opens it with its first set focused.
+    await page.getByRole('menuitem', { name: 'Copy to profile' }).focus()
+    await page.keyboard.press('ArrowRight')
+    await expect(page.getByRole('menu').last().getByRole('menuitem').first()).toBeFocused()
+    await page.keyboard.press('Enter')
     await page.getByRole('button', { name: 'Copy without tags' }).click()
     await expect(page.getByText(/Copied/).first()).toBeVisible()
     // The copy opens in its set.

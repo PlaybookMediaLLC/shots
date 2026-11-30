@@ -4,8 +4,13 @@ use serde_json::{Value, json};
 use sha2::Digest;
 use uuid::Uuid;
 
+// The tests share one database and its migration ledger; one changes the
+// bootstrap the other migrates, so they run one at a time.
+static DATABASE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
 #[tokio::test]
 async fn postgres_migrations_orm_and_transaction_identity() {
+    let _database = DATABASE.lock().await;
     let database = Database::new(&std::env::var("CLOUD_DATABASE_TEST_URL").unwrap()).unwrap();
     migrations::migrate(&database).await.unwrap();
     migrations::migrate(&database).await.unwrap();
@@ -153,6 +158,7 @@ async fn postgres_migrations_orm_and_transaction_identity() {
 
 #[tokio::test]
 async fn a_changed_bootstrap_is_reapplied_and_a_changed_migration_is_refused() {
+    let _database = DATABASE.lock().await;
     let database = Database::new(&std::env::var("CLOUD_DATABASE_TEST_URL").unwrap()).unwrap();
     migrations::migrate(&database).await.unwrap();
     let (name, sql) = migrations::MIGRATIONS[0];
