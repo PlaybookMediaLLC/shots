@@ -26,9 +26,9 @@
   <launchable type="desktop-id">io.playbookmedia.ShotsFounderHub.desktop</launchable>
 
   <url type="homepage">https://shots.playbookmedia.io</url>
-  <url type="bugtracker">https://github.com/PlaybookMediaLLC/shots-founder-hub/issues</url>
-  <url type="vcs-browser">https://github.com/PlaybookMediaLLC/shots-founder-hub</url>
-  <url type="contribute">https://github.com/PlaybookMediaLLC/shots-founder-hub/blob/main/CONTRIBUTING.md</url>
+  <url type="bugtracker">https://github.com/PlaybookMediaLLC/shots/issues</url>
+  <url type="vcs-browser">https://github.com/PlaybookMediaLLC/shots</url>
+  <url type="contribute">https://github.com/PlaybookMediaLLC/shots/blob/main/founder-hub/CONTRIBUTING.md</url>
 
   <developer id="io.playbookmedia">
     <name>Playbook Media Interactive LLC</name>

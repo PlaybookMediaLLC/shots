@@ -21,7 +21,7 @@ const SOCIALS = [
   {
     label: "GitHub",
     icon: GithubLogo,
-    url: "https://github.com/PlaybookMediaLLC/shots-founder-hub",
+    url: "https://github.com/PlaybookMediaLLC/shots",
   },
 ] as const;
 

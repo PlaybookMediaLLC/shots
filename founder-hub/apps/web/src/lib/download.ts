@@ -1,6 +1,6 @@
 // GitHub only marks stable desktop releases as latest.
 const latestStableDownloadUrl =
-  "https://github.com/PlaybookMediaLLC/shots-founder-hub/releases/latest/download";
+  "https://github.com/PlaybookMediaLLC/shots/releases/download/founder-hub-desktop-latest";
 
 function getStableDownloadUrl(asset: string) {
   return `${latestStableDownloadUrl}/shots-founder-hub-${asset}`;
@@ -145,7 +145,7 @@ export const desktopDownloadSections = [
       {
         name: "Arch Linux",
         detail: "Arch-based distros · PKGBUILD",
-        url: "https://github.com/PlaybookMediaLLC/shots-founder-hub/tree/main/packaging/aur/shots-founder-hub-bin",
+        url: "https://github.com/PlaybookMediaLLC/shots/tree/main/founder-hub/packaging/aur/shots-founder-hub-bin",
         actionLabel: "View PKGBUILD",
         showInMenu: false,
       },

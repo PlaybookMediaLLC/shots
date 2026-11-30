@@ -7,7 +7,7 @@
     "email": "team@playbookmedia.io"
   },
   "homepage": "https://shots.playbookmedia.io/docs",
-  "repository": "https://github.com/PlaybookMediaLLC/shots-founder-hub/tree/main/agent-plugins/sfh",
+  "repository": "https://github.com/PlaybookMediaLLC/shots/tree/main/founder-hub/agent-plugins/sfh",
   "license": "MIT",
   "keywords": ["meetings", "notes", "transcripts", "productivity", "mcp", "oauth"],
   "logo": "assets/icon.png",

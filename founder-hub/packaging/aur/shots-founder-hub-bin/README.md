@@ -6,7 +6,7 @@ Works on Arch and Arch-based distros such as Omarchy, EndeavourOS, and Manjaro.
 ## Install
 
 ```bash
-git clone https://github.com/PlaybookMediaLLC/shots-founder-hub.git
+git clone https://github.com/PlaybookMediaLLC/shots.git
 cd shots-founder-hub/packaging/aur/shots-founder-hub-bin
 makepkg -si
 ```

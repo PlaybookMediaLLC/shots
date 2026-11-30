@@ -17,7 +17,7 @@ Please do not open a public issue for security vulnerabilities.
 
 Instead, use one of these private channels:
 
-- **GitHub**: [Report a vulnerability](https://github.com/PlaybookMediaLLC/shots-founder-hub/security/advisories/new) via private vulnerability reporting (preferred)
+- **GitHub**: [Report a vulnerability](https://github.com/PlaybookMediaLLC/shots/security/advisories/new) via private vulnerability reporting (preferred)
 - **Email**: team@playbookmedia.io
 
 When reporting, please include:

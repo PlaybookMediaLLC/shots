@@ -4,7 +4,10 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
-const REPO = "PlaybookMediaLLC/shots-founder-hub";
+// Founder Hub lives at founder-hub/ in the Shots repository and is tagged
+// founder-hub-v<version> there.
+const REPO = "PlaybookMediaLLC/shots";
+const TAG_PREFIX = "founder-hub-v";
 const SHA256_PATTERN = /^[0-9a-f]{64}$/;
 const DEB_ASSETS = {
   x86_64: "shots-founder-hub-linux-x86_64.deb",
@@ -141,7 +144,7 @@ async function fetchText(url) {
 }
 
 async function fetchReleaseChecksum(version, asset) {
-  const baseUrl = `https://github.com/${REPO}/releases/download/desktop_v${version}`;
+  const baseUrl = `https://github.com/${REPO}/releases/download/${TAG_PREFIX}${version}`;
   try {
     const text = await fetchText(`${baseUrl}/${asset}.sha256`);
     return text.trim().split(/\s+/)[0];
@@ -159,7 +162,7 @@ async function fetchReleaseChecksum(version, asset) {
 
 async function fetchLicenseChecksum(version) {
   const license = await fetchText(
-    `https://raw.githubusercontent.com/${REPO}/desktop_v${version}/LICENSE`,
+    `https://raw.githubusercontent.com/${REPO}/${TAG_PREFIX}${version}/founder-hub/LICENSE`,
   );
   return createHash("sha256").update(license).digest("hex");
 }
@@ -219,7 +222,7 @@ async function main() {
     throw new Error("--version is required, for example --version 1.4.9");
   }
 
-  const version = values.version.replace(/^desktop_v/, "");
+  const version = values.version.replace(/^(founder-hub-v|desktop_v)/, "");
   const checksums = await resolveChecksums(version, {
     license: values["sha-license"],
     x86_64: values["sha-x86_64"],

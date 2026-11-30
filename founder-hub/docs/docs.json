@@ -88,7 +88,7 @@
         },
         {
           "anchor": "GitHub",
-          "href": "https://github.com/PlaybookMediaLLC/shots-founder-hub",
+          "href": "https://github.com/PlaybookMediaLLC/shots",
           "icon": "github"
         }
       ]
@@ -131,7 +131,7 @@
   ],
   "footer": {
     "socials": {
-      "github": "https://github.com/PlaybookMediaLLC/shots-founder-hub"
+      "github": "https://github.com/PlaybookMediaLLC/shots"
     }
   }
 }

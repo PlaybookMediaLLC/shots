@@ -30,12 +30,19 @@ test("APT redirects retain the release and architecture", () => {
     ["arm64", "aarch64"],
   ]) {
     const route = routeFor(
-      `https://anarlog.so/apt/pool/desktop_v1.4.22/${arch}/shots-founder-hub.deb`,
+      `https://anarlog.so/apt/pool/founder-hub-v1.6.0/${arch}/shots-founder-hub.deb`,
     );
     assert.equal(route.status, 302);
     assert.equal(
       route.destination,
-      `https://github.com/PlaybookMediaLLC/shots-founder-hub/releases/download/desktop_v1.4.22/shots-founder-hub-linux-${asset}.deb`,
+      `https://github.com/PlaybookMediaLLC/shots/releases/download/founder-hub-v1.6.0/shots-founder-hub-linux-${asset}.deb`,
+    );
+    // Packages published before the move stay in the archived repository.
+    assert.equal(
+      routeFor(
+        `https://anarlog.so/apt/pool/desktop_v1.4.22/${arch}/shots-founder-hub.deb`,
+      ).destination,
+      `https://github.com/PlaybookMediaLLC/dante-founder-hub/releases/download/desktop_v1.4.22/shots-founder-hub-linux-${asset}.deb`,
     );
   }
 });
@@ -45,7 +52,7 @@ test("desktop updater redirects are restricted to the desktop hostname", () => {
     routeFor(
       "https://desktop.shots.playbookmedia.io/update/darwin/aarch64/1.4.22",
     )?.destination,
-    "https://github.com/PlaybookMediaLLC/shots-founder-hub/releases/latest/download/latest.json",
+    "https://github.com/PlaybookMediaLLC/shots/releases/download/founder-hub-desktop-latest/latest.json",
   );
   for (const url of [
     "https://desktop.shots.playbookmedia.io/download/latest/platform/dmg-aarch64?channel=stable",
@@ -54,7 +61,7 @@ test("desktop updater redirects are restricted to the desktop hostname", () => {
   ]) {
     assert.equal(
       routeFor(url)?.destination,
-      "https://github.com/PlaybookMediaLLC/shots-founder-hub/releases/latest",
+      "https://github.com/PlaybookMediaLLC/shots/releases/tag/founder-hub-desktop-latest",
       url,
     );
   }

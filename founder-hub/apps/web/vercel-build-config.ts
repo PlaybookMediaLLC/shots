@@ -32,12 +32,30 @@ const routes = [
       Location: "https://static.shots.playbookmedia.io/$1",
     },
   },
+  // Packages published before the move to the Shots repository are release
+  // assets of the archived PlaybookMediaLLC/dante-founder-hub.
+  {
+    src: "^/apt/pool/(desktop_v[^/]+)/amd64/shots\\-founder\\-hub\\.deb$",
+    status: 302,
+    headers: {
+      Location:
+        "https://github.com/PlaybookMediaLLC/dante-founder-hub/releases/download/$1/shots-founder-hub-linux-x86_64.deb",
+    },
+  },
+  {
+    src: "^/apt/pool/(desktop_v[^/]+)/arm64/shots\\-founder\\-hub\\.deb$",
+    status: 302,
+    headers: {
+      Location:
+        "https://github.com/PlaybookMediaLLC/dante-founder-hub/releases/download/$1/shots-founder-hub-linux-aarch64.deb",
+    },
+  },
   {
     src: "^/apt/pool/([^/]+)/amd64/shots\\-founder\\-hub\\.deb$",
     status: 302,
     headers: {
       Location:
-        "https://github.com/PlaybookMediaLLC/shots-founder-hub/releases/download/$1/shots-founder-hub-linux-x86_64.deb",
+        "https://github.com/PlaybookMediaLLC/shots/releases/download/$1/shots-founder-hub-linux-x86_64.deb",
     },
   },
   {
@@ -45,7 +63,7 @@ const routes = [
     status: 302,
     headers: {
       Location:
-        "https://github.com/PlaybookMediaLLC/shots-founder-hub/releases/download/$1/shots-founder-hub-linux-aarch64.deb",
+        "https://github.com/PlaybookMediaLLC/shots/releases/download/$1/shots-founder-hub-linux-aarch64.deb",
     },
   },
   {
@@ -59,7 +77,7 @@ const routes = [
     status: 302,
     headers: {
       Location:
-        "https://github.com/PlaybookMediaLLC/shots-founder-hub/releases/latest/download/latest.json",
+        "https://github.com/PlaybookMediaLLC/shots/releases/download/founder-hub-desktop-latest/latest.json",
     },
   },
   {
@@ -73,7 +91,7 @@ const routes = [
     status: 302,
     headers: {
       Location:
-        "https://github.com/PlaybookMediaLLC/shots-founder-hub/releases/latest",
+        "https://github.com/PlaybookMediaLLC/shots/releases/tag/founder-hub-desktop-latest",
     },
   },
   {
@@ -87,7 +105,7 @@ const routes = [
     status: 302,
     headers: {
       Location:
-        "https://github.com/PlaybookMediaLLC/shots-founder-hub/releases/latest",
+        "https://github.com/PlaybookMediaLLC/shots/releases/tag/founder-hub-desktop-latest",
     },
   },
   {
@@ -101,7 +119,7 @@ const routes = [
     status: 302,
     headers: {
       Location:
-        "https://github.com/PlaybookMediaLLC/shots-founder-hub/releases/latest",
+        "https://github.com/PlaybookMediaLLC/shots/releases/tag/founder-hub-desktop-latest",
     },
   },
   {

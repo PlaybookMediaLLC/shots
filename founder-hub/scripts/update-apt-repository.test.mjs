@@ -52,7 +52,7 @@ test("builds package indexes that redirect through immutable release paths", () 
   assert.match(index, /^Architecture: amd64$/m);
   assert.match(
     index,
-    /^Filename: pool\/desktop_v1\.4\.9\/amd64\/shots-founder-hub\.deb$/m,
+    /^Filename: pool\/founder-hub-v1\.4\.9\/amd64\/shots-founder-hub\.deb$/m,
   );
   assert.match(index, /^Size: 318551982$/m);
   assert.match(index, new RegExp(`^SHA256: ${"a".repeat(64)}$`, "m"));

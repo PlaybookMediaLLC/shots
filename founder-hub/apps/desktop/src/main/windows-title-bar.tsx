@@ -192,7 +192,7 @@ export function WindowsTitleBar({
             <DropdownMenuItem
               onSelect={() =>
                 void openerCommands.openUrl(
-                  "https://github.com/PlaybookMediaLLC/shots-founder-hub/issues",
+                  "https://github.com/PlaybookMediaLLC/shots/issues",
                   null,
                 )
               }
@@ -202,7 +202,7 @@ export function WindowsTitleBar({
             <DropdownMenuItem
               onSelect={() =>
                 void openerCommands.openUrl(
-                  "https://github.com/PlaybookMediaLLC/shots-founder-hub/issues",
+                  "https://github.com/PlaybookMediaLLC/shots/issues",
                   null,
                 )
               }

@@ -23,7 +23,7 @@ The repository package is named **Shots Founder Hub**. Its optional hosted conne
 ### Claude Code
 
 ```bash
-claude plugin marketplace add PlaybookMediaLLC/shots-founder-hub
+claude plugin marketplace add PlaybookMediaLLC/shots
 claude plugin install sfh@playbook
 ```
 
@@ -36,14 +36,14 @@ claude mcp add --transport http sfh https://hub.usedante.app/mcp
 ### GitHub Copilot CLI
 
 ```bash
-copilot plugin marketplace add PlaybookMediaLLC/shots-founder-hub
+copilot plugin marketplace add PlaybookMediaLLC/shots
 copilot plugin install sfh@playbook
 ```
 
 ### ChatGPT and Codex
 
 ```bash
-codex plugin marketplace add PlaybookMediaLLC/shots-founder-hub \
+codex plugin marketplace add PlaybookMediaLLC/shots \
   --sparse .agents/plugins \
   --sparse agent-plugins/sfh
 ```
@@ -54,7 +54,7 @@ The plugin includes an optional **Shots Founder Hub Cloud** App connection. Conn
 
 ### Cursor
 
-Import `https://github.com/PlaybookMediaLLC/shots-founder-hub` as a team marketplace, then install **Shots Founder Hub**. You can also load `agent-plugins/sfh` as a local plugin while testing.
+Import `https://github.com/PlaybookMediaLLC/shots` as a team marketplace, then install **Shots Founder Hub**. You can also load `agent-plugins/sfh` as a local plugin while testing.
 
 ## Configure MCP directly
 

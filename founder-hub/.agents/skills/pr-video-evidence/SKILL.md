@@ -123,7 +123,7 @@ Reviewers must inspect the actual source code and tests — never rely solely on
 
 ### 3. Mandatory core review team
 
-#### In Shots Founder Hub (`PlaybookMediaLLC/shots-founder-hub`)
+#### In Shots Founder Hub (`PlaybookMediaLLC/shots` (`founder-hub/`))
 
 Follow `AGENTS.md#mandatory-implementation-review` and `.codex/agents/reviewer.toml`. Dispatch separate read-only `reviewer` instances across all five core perspectives:
 
@@ -405,7 +405,7 @@ Preserve prior recordings as historical evidence; never reuse an outdated record
 
 ## 18. Repository integration
 
-### Shots Founder Hub (`PlaybookMediaLLC/shots-founder-hub`)
+### Shots Founder Hub (`PlaybookMediaLLC/shots` (`founder-hub/`))
 
 Use the repository-native pipeline:
 

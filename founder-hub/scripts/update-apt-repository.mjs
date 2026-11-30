@@ -58,7 +58,8 @@ export function buildPackageIndex({
   version,
 }) {
   validatePackage(control, version, architecture);
-  const release = `desktop_v${version}`;
+  // Releases are tagged founder-hub-v<version> in the Shots repository.
+  const release = `founder-hub-v${version}`;
 
   return `${control.trimEnd()}
 Filename: pool/${release}/${architecture}/shots-founder-hub.deb

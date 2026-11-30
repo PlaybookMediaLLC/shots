@@ -98,7 +98,7 @@ The metadata points the host to the Shots authorization server. That server uses
 Install the **Shots Founder Hub** plugin:
 
 ```bash
-claude plugin marketplace add PlaybookMediaLLC/shots-founder-hub
+claude plugin marketplace add PlaybookMediaLLC/shots
 claude plugin install sfh@playbook
 ```
 
@@ -110,7 +110,7 @@ claude mcp add --transport http sfh https://hub.usedante.app/mcp
 
 ### Cursor
 
-Import `https://github.com/PlaybookMediaLLC/shots-founder-hub` as a team marketplace and install **Shots Founder Hub**, or add this MCP server:
+Import `https://github.com/PlaybookMediaLLC/shots` as a team marketplace and install **Shots Founder Hub**, or add this MCP server:
 
 ```json
 {
@@ -125,7 +125,7 @@ Import `https://github.com/PlaybookMediaLLC/shots-founder-hub` as a team marketp
 ### GitHub Copilot CLI
 
 ```bash
-copilot plugin marketplace add PlaybookMediaLLC/shots-founder-hub
+copilot plugin marketplace add PlaybookMediaLLC/shots
 copilot plugin install sfh@playbook
 ```
 
@@ -134,7 +134,7 @@ copilot plugin install sfh@playbook
 Add the Playbook source, restart the ChatGPT desktop app, then install **Shots Founder Hub**:
 
 ```bash
-codex plugin marketplace add PlaybookMediaLLC/shots-founder-hub \
+codex plugin marketplace add PlaybookMediaLLC/shots \
   --sparse .agents/plugins \
   --sparse agent-plugins/sfh
 ```

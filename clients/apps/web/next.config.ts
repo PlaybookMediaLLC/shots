@@ -7,10 +7,15 @@ const withNextIntl = createNextIntlPlugin('./i18n/request.ts')
 
 type Redirect = Awaited<ReturnType<NonNullable<NextConfig['redirects']>>>[number]
 
+// Founder Hub lives at founder-hub/ in this repository. Its APT metadata PRs
+// target develop (only develop may target main), so the metadata is read from
+// develop; every file is GPG-signed and apt checks it against the keyring.
 const FOUNDER_HUB_APT_FILES =
-  'https://raw.githubusercontent.com/PlaybookMediaLLC/shots-founder-hub/main/apps/web/public/apt'
-const FOUNDER_HUB_RELEASES =
-  'https://github.com/PlaybookMediaLLC/shots-founder-hub/releases/download'
+  'https://raw.githubusercontent.com/PlaybookMediaLLC/shots/develop/founder-hub/apps/web/public/apt'
+const FOUNDER_HUB_RELEASES = 'https://github.com/PlaybookMediaLLC/shots/releases/download'
+// Packages released before the move (desktop_v* tags) stay in the archived repository.
+const FOUNDER_HUB_LEGACY_RELEASES =
+  'https://github.com/PlaybookMediaLLC/dante-founder-hub/releases/download'
 
 const configuredR2Url = process.env.NEXT_PUBLIC_R2_PUBLIC_URL?.replace(/\/+$/, '')
 const configuredR2Pattern = (() => {
@@ -193,9 +198,14 @@ const nextConfig: NextConfig = {
   // Permanent redirects for SEO (301)
   async redirects() {
     return [
-      // The Shots Founder Hub APT repository. The signed metadata lives in the
-      // shots-founder-hub repository on main; the packages are its release assets.
-      // Redirects run before the locale proxy, and APT follows HTTPS redirects.
+      // The Shots Founder Hub APT repository and updater feed. The packages
+      // and latest.json are release assets. Redirects run before the locale
+      // proxy; APT and the Tauri updater follow HTTPS redirects.
+      {
+        source: '/founder-hub/updater/latest.json',
+        destination: `${FOUNDER_HUB_RELEASES}/founder-hub-desktop-latest/latest.json`,
+        statusCode: 302,
+      },
       {
         source: '/apt/dists/:path*',
         destination: `${FOUNDER_HUB_APT_FILES}/dists/:path*`,
@@ -204,6 +214,16 @@ const nextConfig: NextConfig = {
       {
         source: '/apt/shots-founder-hub-archive-keyring.asc',
         destination: `${FOUNDER_HUB_APT_FILES}/shots-founder-hub-archive-keyring.asc`,
+        statusCode: 302,
+      },
+      {
+        source: '/apt/pool/:tag(desktop_v[^/]+)/amd64/shots-founder-hub.deb',
+        destination: `${FOUNDER_HUB_LEGACY_RELEASES}/:tag/shots-founder-hub-linux-x86_64.deb`,
+        statusCode: 302,
+      },
+      {
+        source: '/apt/pool/:tag(desktop_v[^/]+)/arm64/shots-founder-hub.deb',
+        destination: `${FOUNDER_HUB_LEGACY_RELEASES}/:tag/shots-founder-hub-linux-aarch64.deb`,
         statusCode: 302,
       },
       {

@@ -23,10 +23,10 @@ const PKGBUILD = `pkgname=shots-founder-hub-bin
 pkgver=1.4.8
 pkgrel=2
 arch=('x86_64' 'aarch64')
-_release="desktop_v\${pkgver}"
-source=("LICENSE-\${pkgver}::https://raw.githubusercontent.com/PlaybookMediaLLC/shots-founder-hub/\${_release}/LICENSE")
-source_x86_64=("shots-founder-hub-\${pkgver}-x86_64.deb::https://github.com/PlaybookMediaLLC/shots-founder-hub/releases/download/\${_release}/shots-founder-hub-linux-x86_64.deb")
-source_aarch64=("shots-founder-hub-\${pkgver}-aarch64.deb::https://github.com/PlaybookMediaLLC/shots-founder-hub/releases/download/\${_release}/shots-founder-hub-linux-aarch64.deb")
+_release="founder-hub-v\${pkgver}"
+source=("LICENSE-\${pkgver}::https://raw.githubusercontent.com/PlaybookMediaLLC/shots/\${_release}/founder-hub/LICENSE")
+source_x86_64=("shots-founder-hub-\${pkgver}-x86_64.deb::https://github.com/PlaybookMediaLLC/shots/releases/download/\${_release}/shots-founder-hub-linux-x86_64.deb")
+source_aarch64=("shots-founder-hub-\${pkgver}-aarch64.deb::https://github.com/PlaybookMediaLLC/shots/releases/download/\${_release}/shots-founder-hub-linux-aarch64.deb")
 sha256sums=('0000000000000000000000000000000000000000000000000000000000000001')
 sha256sums_x86_64=('0000000000000000000000000000000000000000000000000000000000000002')
 sha256sums_aarch64=('0000000000000000000000000000000000000000000000000000000000000003')
@@ -36,11 +36,11 @@ const SRCINFO = `pkgbase = shots-founder-hub-bin
 \tpkgver = 1.4.8
 \tpkgrel = 2
 \tarch = x86_64
-\tsource = LICENSE-1.4.8::https://raw.githubusercontent.com/PlaybookMediaLLC/shots-founder-hub/desktop_v1.4.8/LICENSE
+\tsource = LICENSE-1.4.8::https://raw.githubusercontent.com/PlaybookMediaLLC/shots/founder-hub-v1.4.8/founder-hub/LICENSE
 \tsha256sums = 0000000000000000000000000000000000000000000000000000000000000001
-\tsource_x86_64 = shots-founder-hub-1.4.8-x86_64.deb::https://github.com/PlaybookMediaLLC/shots-founder-hub/releases/download/desktop_v1.4.8/shots-founder-hub-linux-x86_64.deb
+\tsource_x86_64 = shots-founder-hub-1.4.8-x86_64.deb::https://github.com/PlaybookMediaLLC/shots/releases/download/founder-hub-v1.4.8/shots-founder-hub-linux-x86_64.deb
 \tsha256sums_x86_64 = 0000000000000000000000000000000000000000000000000000000000000002
-\tsource_aarch64 = shots-founder-hub-1.4.8-aarch64.deb::https://github.com/PlaybookMediaLLC/shots-founder-hub/releases/download/desktop_v1.4.8/shots-founder-hub-linux-aarch64.deb
+\tsource_aarch64 = shots-founder-hub-1.4.8-aarch64.deb::https://github.com/PlaybookMediaLLC/shots/releases/download/founder-hub-v1.4.8/shots-founder-hub-linux-aarch64.deb
 \tsha256sums_aarch64 = 0000000000000000000000000000000000000000000000000000000000000003
 
 pkgname = shots-founder-hub-bin
@@ -60,7 +60,7 @@ test("bumps the PKGBUILD version and checksums, resets pkgrel, and keeps interpo
     next,
     new RegExp(`^sha256sums_aarch64=\\('${ARM_SHA}'\\)$`, "m"),
   );
-  assert.match(next, /_release="desktop_v\$\{pkgver\}"/);
+  assert.match(next, /_release="founder-hub-v\$\{pkgver\}"/);
   assert.ok(!next.includes("1.4.8"));
 });
 
@@ -73,7 +73,9 @@ test("rewrites expanded .SRCINFO source URLs and checksums", () => {
 
   assert.match(next, /^\tpkgver = 1\.5\.0$/m);
   assert.match(next, /^\tpkgrel = 1$/m);
-  assert.ok(next.includes("desktop_v1.5.0/shots-founder-hub-linux-x86_64.deb"));
+  assert.ok(
+    next.includes("founder-hub-v1.5.0/shots-founder-hub-linux-x86_64.deb"),
+  );
   assert.ok(next.includes("shots-founder-hub-1.5.0-aarch64.deb"));
   assert.ok(next.includes("LICENSE-1.5.0::"));
   assert.ok(!next.includes("1.4.8"));
