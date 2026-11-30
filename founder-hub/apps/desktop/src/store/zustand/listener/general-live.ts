@@ -835,12 +835,12 @@ export const attachLiveSession = <T extends LiveStore>(
     return getCaptureSnapshotWithTimeout()
       .then((result) => {
         if (result.status === "error") {
+          // Unavailable is not stopped: keep the callbacks so the session
+          // can still recover once the snapshot answers.
           console.error(
             "[listener] capture snapshot unavailable:",
             result.error,
           );
-          clearAttachedCallbacks();
-          resetInactiveLoading();
           return "error";
         }
 
@@ -871,8 +871,6 @@ export const attachLiveSession = <T extends LiveStore>(
       })
       .catch((error) => {
         console.error("[listener] capture snapshot unavailable:", error);
-        clearAttachedCallbacks();
-        resetInactiveLoading();
         return "error";
       });
   }
@@ -953,8 +951,9 @@ export const attachLiveSession = <T extends LiveStore>(
         "[listener] capture snapshot unavailable:",
         snapshotResult.error,
       );
+      // Keep listening: segments that arrive after the snapshot timed out
+      // still reach the transcript.
       replayBufferedSegmentDeltas();
-      cleanupRegisteredAttachment();
       return "error" as const;
     }
 

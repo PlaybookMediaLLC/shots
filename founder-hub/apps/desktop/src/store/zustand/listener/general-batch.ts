@@ -54,6 +54,9 @@ export const runBatchSession = async <T extends BatchStore>(
   let abortCleanup: (() => void) | undefined;
   let syntheticProgressTimer: ReturnType<typeof setInterval> | undefined;
   let settled = false;
+  // While the native start is pending, its own result decides whether an
+  // abort must stop the session: a start that fails has nothing to stop.
+  let startInFlight = false;
 
   const stopSyntheticProgress = () => {
     if (syntheticProgressTimer) {
@@ -188,7 +191,11 @@ export const runBatchSession = async <T extends BatchStore>(
     if (options?.signal) {
       const onAbort = () => {
         if (settled) return;
-        void transcriptionCommands.stopTranscription(sessionId).catch(() => {});
+        if (!startInFlight) {
+          void transcriptionCommands
+            .stopTranscription(sessionId)
+            .catch(() => {});
+        }
         rejectStopped(reject);
       };
       if (options.signal.aborted) {
@@ -248,9 +255,13 @@ export const runBatchSession = async <T extends BatchStore>(
           return;
         }
 
-        const startNative = () =>
-          transcriptionCommands
+        const startNative = () => {
+          startInFlight = true;
+          return transcriptionCommands
             .startTranscription(params)
+            .finally(() => {
+              startInFlight = false;
+            })
             .then(async (result) => {
               if (options?.signal?.aborted) {
                 try {
@@ -278,6 +289,7 @@ export const runBatchSession = async <T extends BatchStore>(
                 rejectFailure(result.error, reject);
               }
             });
+        };
 
         const resumeRecovered = async () => {
           const session = await findRunningBatchSession(sessionId);
