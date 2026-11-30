@@ -1,0 +1,31 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "label": "autorelease: founder-hub pending",
+  "release-label": "autorelease: founder-hub tagged",
+  "separate-pull-requests": true,
+  "last-release-sha": "96cc039a7d1d9fc3be4462f7e720c3266b156d70",
+  "packages": {
+    "founder-hub": {
+      "release-type": "simple",
+      "package-name": "founder-hub",
+      "component": "founder-hub",
+      "include-component-in-tag": true,
+      "changelog-path": "CHANGELOG.md",
+      "exclude-paths": [
+        "founder-hub/apps/mobile",
+        "founder-hub/apps/watch"
+      ],
+      "extra-files": [
+        {
+          "type": "json",
+          "path": "release-version.json",
+          "jsonpath": "$.version"
+        },
+        {
+          "type": "generic",
+          "path": "apps/watch/apple/Version.xcconfig"
+        }
+      ]
+    }
+  }
+}

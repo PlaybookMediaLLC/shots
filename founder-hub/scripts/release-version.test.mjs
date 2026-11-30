@@ -47,7 +47,7 @@ test("a version bump updates the desktop product version and native watch config
   assert.equal(checkReleaseVersion("1.5.0", root), "1.5.0");
   assert.match(
     readFileSync(join(root, "apps/watch/apple/Version.xcconfig"), "utf8"),
-    /^MARKETING_VERSION = 1\.5\.0$/m,
+    /^MARKETING_VERSION = 1\.5\.0 \/\/ x-release-please-version$/m,
   );
   assert.equal(readMobileReleaseVersion(root), "0.1.0");
 });
@@ -72,7 +72,7 @@ test("a mobile version bump does not change desktop or watch", (t) => {
   assert.equal(readReleaseVersion(root), "1.4.23");
   assert.match(
     readFileSync(join(root, "apps/watch/apple/Version.xcconfig"), "utf8"),
-    /^MARKETING_VERSION = 1\.4\.23$/m,
+    /^MARKETING_VERSION = 1\.4\.23 \/\/ x-release-please-version$/m,
   );
 });
 
@@ -165,4 +165,13 @@ test("the checked-in watch version matches the desktop release", () => {
 
 test("the checked-in mobile package version matches the mobile release", () => {
   assert.equal(checkMobileReleaseVersion(), readMobileReleaseVersion());
+});
+
+test("CI catches a Release Please version that drifted from the desktop version", (t) => {
+  const root = fixture(t);
+  writeFileSync(join(root, "version.txt"), "1.9.0\n");
+  assert.throws(
+    () => checkReleaseVersion(undefined, root),
+    /version.txt \(1.9.0\) does not match the desktop release version 1.4.23/,
+  );
 });

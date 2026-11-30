@@ -1,4 +1,4 @@
-filter.tag = "^desktop_v"
+filter.tag = "^founder-hub-v"
 
 [output]
 format = "plain"
