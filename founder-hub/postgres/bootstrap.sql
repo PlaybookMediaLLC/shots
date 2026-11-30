@@ -14,10 +14,13 @@ DO $$ BEGIN
 END $$;
 
 GRANT cloud_anonymous, cloud_member, cloud_service TO cloud_api;
-GRANT cloud_member TO shots_hub_authenticated;
+-- PostgreSQL 16 fixes a membership's INHERIT option when it is granted, from
+-- the member's attribute at that moment; these roles are created NOINHERIT, so
+-- the option must be explicit (re-applying this file also corrects older grants).
+GRANT cloud_member TO shots_hub_authenticated WITH INHERIT TRUE;
 ALTER ROLE shots_hub_authenticated INHERIT;
 ALTER ROLE cloud_service BYPASSRLS;
-GRANT cloud_service TO shots_hub_service_role;
+GRANT cloud_service TO shots_hub_service_role WITH INHERIT TRUE;
 ALTER ROLE shots_hub_service_role INHERIT BYPASSRLS;
 CREATE SCHEMA IF NOT EXISTS founder_hub AUTHORIZATION cloud_owner;
 CREATE SCHEMA IF NOT EXISTS founder_hub_identity AUTHORIZATION cloud_owner;
@@ -28,6 +31,15 @@ CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions;
 GRANT USAGE, CREATE ON SCHEMA founder_hub, extensions TO cloud_owner;
 GRANT USAGE ON SCHEMA founder_hub, founder_hub_identity, founder_hub_files, extensions TO cloud_anonymous, cloud_member, cloud_service, cloud_identity_admin;
 GRANT USAGE ON SCHEMA founder_hub_private TO cloud_service, cloud_identity_admin;
+
+-- Sharing the Shots database (local development and the paired CI), the hub's
+-- SECURITY DEFINER functions call Shots' account check as cloud_owner. Shots
+-- revokes it from PUBLIC; grant it, as Shots' own copy grants its hub owner.
+DO $$ BEGIN
+  IF to_regprocedure('public.platform_founder_hub_account_available(uuid)') IS NOT NULL THEN
+    GRANT EXECUTE ON FUNCTION public.platform_founder_hub_account_available(uuid) TO cloud_owner;
+  END IF;
+END $$;
 
 SET LOCAL ROLE cloud_owner;
 ALTER DEFAULT PRIVILEGES IN SCHEMA founder_hub GRANT ALL ON TABLES TO cloud_service;
