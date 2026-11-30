@@ -3,9 +3,7 @@ use std::time::Duration;
 
 use owhisper_client::StreamingBatchStream;
 use owhisper_interface::batch_stream::BatchStreamEvent;
-use ractor::{
-    Actor, ActorProcessingErr, ActorRef, RpcReplyPort, SpawnErr, rpc::CallResult,
-};
+use ractor::{Actor, ActorProcessingErr, ActorRef, RpcReplyPort, SpawnErr, rpc::CallResult};
 use tracing::Instrument;
 
 use super::super::accumulator::StreamBatchAccumulator;

@@ -63,7 +63,9 @@ const RECAP_EMAIL_MAX_TRACKED_USERS: usize = 4096;
 
 #[derive(Default)]
 struct RecapEmailQuota {
-    buckets: std::sync::Mutex<std::collections::HashMap<String, std::collections::VecDeque<std::time::Instant>>>,
+    buckets: std::sync::Mutex<
+        std::collections::HashMap<String, std::collections::VecDeque<std::time::Instant>>,
+    >,
 }
 
 impl RecapEmailQuota {

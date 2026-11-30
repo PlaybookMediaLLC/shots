@@ -516,7 +516,9 @@ export const attachmentTransferJobs = sqliteTable(
       ),
     uniqueIndex("idx_attachment_transfer_jobs_delete_object")
       .on(table.objectKey)
-      .where(sql`${table.direction} = 'delete' AND ${table.phase} <> 'completed'`),
+      .where(
+        sql`${table.direction} = 'delete' AND ${table.phase} <> 'completed'`,
+      ),
     uniqueIndex("idx_attachment_transfer_jobs_upload_object_id")
       .on(table.remoteObjectId)
       .where(

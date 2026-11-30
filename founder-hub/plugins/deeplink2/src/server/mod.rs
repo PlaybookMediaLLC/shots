@@ -284,10 +284,7 @@ async fn serve<R: tauri::Runtime>(
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .remove(&port);
-    let mut active = state
-        .active_port
-        .lock()
-        .unwrap_or_else(|e| e.into_inner());
+    let mut active = state.active_port.lock().unwrap_or_else(|e| e.into_inner());
     if *active == Some(port) {
         *active = None;
     }
@@ -336,10 +333,7 @@ pub async fn start<R: tauri::Runtime>(
                 join_handle,
             },
         );
-    *state
-        .active_port
-        .lock()
-        .unwrap_or_else(|e| e.into_inner()) = Some(port);
+    *state.active_port.lock().unwrap_or_else(|e| e.into_inner()) = Some(port);
 
     Ok(port)
 }

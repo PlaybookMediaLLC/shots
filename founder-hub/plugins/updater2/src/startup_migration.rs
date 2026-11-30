@@ -376,7 +376,8 @@ mod tests {
     }
 
     #[test]
-    fn privileged_osascript_argument_remains_a_single_valid_shell_word_with_spaces_and_metacharacters() {
+    fn privileged_osascript_argument_remains_a_single_valid_shell_word_with_spaces_and_metacharacters()
+     {
         let auth = do_shell_script_with_privileges(&authorization_script(
             Path::new("/tmp/Hyprnote $(touch pwned).app"),
             Path::new("/Applications/Shots Founder Hub.app"),

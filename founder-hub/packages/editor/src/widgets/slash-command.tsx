@@ -160,10 +160,15 @@ const SLASH_COMMANDS: SlashCommandItem[] = [
       );
       const taskList = schema.nodes.taskList.create(null, taskItem);
 
-      if (isEmptyBlock && parent.canReplaceWith(index, index + 1, schema.nodes.taskList)) {
+      if (
+        isEmptyBlock &&
+        parent.canReplaceWith(index, index + 1, schema.nodes.taskList)
+      ) {
         const blockStart = $from.before($from.depth);
         const blockEnd = $from.after($from.depth);
-        view.dispatch(view.state.tr.replaceWith(blockStart, blockEnd, taskList));
+        view.dispatch(
+          view.state.tr.replaceWith(blockStart, blockEnd, taskList),
+        );
         return;
       }
 
@@ -232,7 +237,9 @@ const SLASH_COMMANDS: SlashCommandItem[] = [
         return;
       }
 
-      if (parent.canReplaceWith(index + 1, index + 1, schema.nodes.horizontalRule)) {
+      if (
+        parent.canReplaceWith(index + 1, index + 1, schema.nodes.horizontalRule)
+      ) {
         const insertPos = $from.after($from.depth);
         view.dispatch(view.state.tr.insert(insertPos, [hr, paragraph]));
       }

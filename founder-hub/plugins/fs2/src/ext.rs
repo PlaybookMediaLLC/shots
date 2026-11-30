@@ -105,18 +105,15 @@ impl<'a, R: tauri::Runtime, M: tauri::Manager<R>> Fs2<'a, R, M> {
 
     pub fn write_text_file(&self, path: &Path, content: &str) -> Result<(), crate::Error> {
         let validated_path = self.validate_path(path)?;
-        let parent = validated_path.parent().ok_or_else(|| {
-            crate::Error::Path("invalid path: no parent directory".to_string())
-        })?;
+        let parent = validated_path
+            .parent()
+            .ok_or_else(|| crate::Error::Path("invalid path: no parent directory".to_string()))?;
         std::fs::create_dir_all(parent)?;
         let file_name = validated_path
             .file_name()
             .and_then(|n| n.to_str())
             .unwrap_or("file");
-        let tmp_path = parent.join(format!(
-            ".{file_name}.{}.tmp",
-            std::process::id()
-        ));
+        let tmp_path = parent.join(format!(".{file_name}.{}.tmp", std::process::id()));
         std::fs::write(&tmp_path, content)?;
         if let Err(err) = std::fs::rename(&tmp_path, &validated_path) {
             let _ = std::fs::remove_file(&tmp_path);
@@ -173,7 +170,11 @@ mod tests {
         let vault = root.join("vault");
         std::fs::create_dir_all(&vault).unwrap();
 
-        let escaped = vault.join("nonexistent").join("..").join("..").join("outside.txt");
+        let escaped = vault
+            .join("nonexistent")
+            .join("..")
+            .join("..")
+            .join("outside.txt");
         assert!(normalize_path_inside_base(&vault, &escaped, true).is_err());
 
         let inside = vault.join("nested").join("note.md");

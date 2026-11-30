@@ -16,7 +16,8 @@ fn is_allowed_open_url(url: &str) -> bool {
 }
 
 fn is_safe_open_path(path: &str) -> bool {
-    if path.is_empty() || path.contains('\0') || path.starts_with("\\\\") || path.starts_with("//") {
+    if path.is_empty() || path.contains('\0') || path.starts_with("\\\\") || path.starts_with("//")
+    {
         return false;
     }
     let lower_ext = Path::new(path)

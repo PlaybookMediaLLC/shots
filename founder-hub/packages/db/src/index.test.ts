@@ -169,8 +169,6 @@ describe("@anlg/db createDb", () => {
   });
 
   it("rejects pooled db.transaction() in favor of executeTransaction()", () => {
-    expect(() =>
-      db.transaction(async () => {}),
-    ).toThrow(/executeTransaction/);
+    expect(() => db.transaction(async () => {})).toThrow(/executeTransaction/);
   });
 });

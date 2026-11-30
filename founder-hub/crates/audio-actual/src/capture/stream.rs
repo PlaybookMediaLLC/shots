@@ -138,7 +138,9 @@ pub(crate) fn open_recovering(config: CaptureConfig) -> CaptureStream {
                         Err(error) => {
                             excluded.push(name);
                             attempts += 1;
-                            if crate::mic::startup_pending() || attempts >= MAX_MIC_FALLBACK_ATTEMPTS {
+                            if crate::mic::startup_pending()
+                                || attempts >= MAX_MIC_FALLBACK_ATTEMPTS
+                            {
                                 return Err(error);
                             }
                         }

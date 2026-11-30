@@ -80,7 +80,11 @@ describe("session share URLs", () => {
       buildAccountSessionShareUrl({ appBaseUrl, shareId, workspaceShareSlug }),
     ).toBe(`${appBaseUrl}/share/${shareId}/`);
     expect(
-      buildPublicSessionShareUrl({ appBaseUrl, publicSlug, workspaceShareSlug }),
+      buildPublicSessionShareUrl({
+        appBaseUrl,
+        publicSlug,
+        workspaceShareSlug,
+      }),
     ).toBe(`${appBaseUrl}/share/public/${publicSlug}/`);
   });
 

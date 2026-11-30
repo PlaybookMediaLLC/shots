@@ -271,9 +271,7 @@ fn is_unsafe_proxy_segment(segment: &str) -> bool {
     let decoded = urlencoding::decode(segment).ok();
     match decoded.as_deref() {
         Some(".") | Some("..") => true,
-        Some(value) => {
-            value.contains('/') || value.contains('\\') || value.contains('\0')
-        }
+        Some(value) => value.contains('/') || value.contains('\\') || value.contains('\0'),
         None => true,
     }
 }

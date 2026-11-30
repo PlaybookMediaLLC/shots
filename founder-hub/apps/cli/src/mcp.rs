@@ -397,8 +397,8 @@ impl ServerHandler for AnarlogMcpServer {
                     format!("anarlog://meetings/{}", encode_uri_segment(&meeting.id)),
                     name,
                 )
-                    .with_description("Shots Founder Hub meeting context")
-                    .with_mime_type("text/markdown")
+                .with_description("Shots Founder Hub meeting context")
+                .with_mime_type("text/markdown")
             })
             .collect();
 
@@ -564,12 +564,8 @@ fn decode_uri_segment(segment: &str) -> std::result::Result<String, McpError> {
             i += 1;
         }
     }
-    String::from_utf8(out).map_err(|_| {
-        McpError::invalid_params(
-            "resource URI segment is not valid UTF-8",
-            None,
-        )
-    })
+    String::from_utf8(out)
+        .map_err(|_| McpError::invalid_params("resource URI segment is not valid UTF-8", None))
 }
 
 fn parse_resource_uri(uri: &str) -> std::result::Result<ResourceRequest, McpError> {

@@ -234,8 +234,8 @@ impl ChannelSplitProxy {
                         }
                         SplitEvent::Text { channel, raw } => {
                             let raw_log = proxy_debug_enabled().then(|| raw.clone());
-                            let upstream_error = Provider::detect_any_error(raw.as_bytes())
-                                .map(|error| {
+                            let upstream_error =
+                                Provider::detect_any_error(raw.as_bytes()).map(|error| {
                                     tracing::warn!(
                                         anarlog.stream.channel = channel,
                                         http.response.status_code = error.http_code,

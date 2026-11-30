@@ -333,11 +333,16 @@ const marks: Record<string, MarkSpec> = {
   },
 };
 
-export function isSafeLinkHref(href: string | null | undefined): href is string {
+export function isSafeLinkHref(
+  href: string | null | undefined,
+): href is string {
   if (!href) return false;
   const trimmed = href.trim();
   if (!trimmed) return false;
-  if (trimmed.startsWith("#") || (trimmed.startsWith("/") && !trimmed.startsWith("//"))) {
+  if (
+    trimmed.startsWith("#") ||
+    (trimmed.startsWith("/") && !trimmed.startsWith("//"))
+  ) {
     return true;
   }
   try {

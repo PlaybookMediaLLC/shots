@@ -2,14 +2,13 @@ import { t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { useForm } from "@tanstack/react-form";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useContext } from "react";
 
 import { CircleNotch, Copy, Key } from "@anlg/ui/components/icons";
 import { Button } from "@anlg/ui/components/ui/button";
 import { Input } from "@anlg/ui/components/ui/input";
 import { Switch } from "@anlg/ui/components/ui/switch";
 import { toast } from "@anlg/ui/components/ui/toast";
-
-import { useContext } from "react";
 
 import { ApiKeyRow } from "./api-key-row";
 import { copyText } from "./clipboard";
@@ -220,14 +219,12 @@ function CloudApiKeys() {
   });
   const createMutation = useMutation({
     mutationFn: createCloudApiKey,
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: keysQueryKey }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: keysQueryKey }),
     onError: (error) => toast.error(error.message),
   });
   const revokeMutation = useMutation({
     mutationFn: revokeCloudApiKey,
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: keysQueryKey }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: keysQueryKey }),
     onError: (error) => toast.error(error.message),
   });
   const form = useForm({

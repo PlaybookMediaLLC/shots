@@ -38,11 +38,7 @@ import {
   type BillingInfo,
 } from "@/auth/billing";
 import { refreshBillingEntitlement as retryBillingEntitlement } from "@/auth/billing-handoff";
-import {
-  authStorageKey,
-  cloudClient,
-  secureAuthStorage,
-} from "@/auth/client";
+import { authStorageKey, cloudClient, secureAuthStorage } from "@/auth/client";
 import {
   buildSignInUrl,
   lastSignInMethodStorageKey,
@@ -482,12 +478,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // auth-js can early-return without clearing storage; force local cleanup
       // so the session cannot silently resurrect on next launch.
       cloudClient.auth.stopAutoRefresh();
-      await secureAuthStorage.removeItem(authStorageKey).catch((storageError) => {
-        captureOperationalError(storageError, {
-          operation: "auth_storage_clear",
-          level: "warning",
+      await secureAuthStorage
+        .removeItem(authStorageKey)
+        .catch((storageError) => {
+          captureOperationalError(storageError, {
+            operation: "auth_storage_clear",
+            level: "warning",
+          });
         });
-      });
     }
     setSession(null);
     setErrorReportingUser(null);

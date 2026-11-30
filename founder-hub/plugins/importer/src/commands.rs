@@ -79,7 +79,9 @@ fn validate_import_file_path(path: &std::path::Path) -> Result<std::path::PathBu
     for component in canonical.components() {
         if let std::path::Component::Normal(segment) = component {
             let seg = segment.to_string_lossy().to_ascii_lowercase();
-            if blocked_components.contains(&seg.as_str()) || seg == ".env" || seg.starts_with(".env.")
+            if blocked_components.contains(&seg.as_str())
+                || seg == ".env"
+                || seg.starts_with(".env.")
             {
                 return Err("reading sensitive credential directories is not permitted".to_string());
             }

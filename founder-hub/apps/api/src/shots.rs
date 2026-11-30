@@ -105,9 +105,9 @@ pub fn router(shots: ShotsAuth, database: anlg_cloud_db::Database) -> Router {
         .with_state(Gateway {
             shots,
             database,
-            anonymous: std::sync::Arc::new(tokio::sync::Semaphore::new(
-                anonymous_rpc_concurrency(),
-            )),
+            anonymous: std::sync::Arc::new(
+                tokio::sync::Semaphore::new(anonymous_rpc_concurrency()),
+            ),
             client: reqwest::Client::builder()
                 .redirect(reqwest::redirect::Policy::none())
                 .retry(reqwest::retry::never())

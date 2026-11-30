@@ -69,7 +69,13 @@ pub(crate) fn build_alias_map(
             in_from_list = false;
         } else if let Some(table_idx) = join_table_reference_index(&upper_tokens, i) {
             in_from_list = false;
-            record_table_alias(&tokens, &upper_tokens, table_idx, lower_to_canonical, &mut map);
+            record_table_alias(
+                &tokens,
+                &upper_tokens,
+                table_idx,
+                lower_to_canonical,
+                &mut map,
+            );
         }
         i += 1;
     }

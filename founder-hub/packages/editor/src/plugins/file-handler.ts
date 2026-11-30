@@ -95,7 +95,12 @@ export function fileHandlerPlugin(config: FileHandlerConfig) {
           const result = await config.onFileUpload(file);
           if (view.isDestroyed) return;
           if (isImageFile(file)) {
-            nextPos = insertImage(view, result.url, result.attachmentId, nextPos);
+            nextPos = insertImage(
+              view,
+              result.url,
+              result.attachmentId,
+              nextPos,
+            );
           } else {
             nextPos = insertFileAttachment(
               view,
