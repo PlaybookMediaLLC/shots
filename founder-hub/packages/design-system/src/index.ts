@@ -1,0 +1,128 @@
+export const DesignColors = {
+  light: {
+    background: "#F4F5F7",
+    foreground: "#20242C",
+    card: "#FFFFFF",
+    cardForeground: "#1E1E1E",
+    primary: "#0A0A0A",
+    primaryForeground: "#FFFFFF",
+    secondary: "#F0F0F0",
+    secondaryForeground: "#1E1E1E",
+    muted: "#F5F5F5",
+    mutedForeground: "#646B78",
+    accent: "#F0F0F0",
+    accentForeground: "#1E1E1E",
+    destructive: "#F44336",
+    destructiveForeground: "#FFFFFF",
+    alert: "#FEF2F2",
+    alertForeground: "#B91C1C",
+    alertBorder: "#FECACA",
+    border: "#E1E4E9",
+    input: "#D4D4D4",
+    ring: "#527BC4",
+    floatingChrome: "#F0F0F0",
+    floatingPanel: "#FFFFFF",
+    floatingBorder: "#D4D4D4",
+    scrim: "rgba(28, 25, 23, 0.32)",
+  },
+  dark: {
+    background: "#000000",
+    foreground: "#EDEDED",
+    card: "#090909",
+    cardForeground: "#EDEDED",
+    primary: "#FFFFFF",
+    primaryForeground: "#0A0A0A",
+    secondary: "#141414",
+    secondaryForeground: "#EDEDED",
+    muted: "#141414",
+    mutedForeground: "#A3A3A3",
+    accent: "#1B1B1B",
+    accentForeground: "#FFFFFF",
+    destructive: "#FF453A",
+    destructiveForeground: "#FFFFFF",
+    alert: "#351313",
+    alertForeground: "#FCA5A5",
+    alertBorder: "#592323",
+    border: "#252525",
+    input: "#333333",
+    ring: "#8DAEEA",
+    floatingChrome: "#1B1B1B",
+    floatingPanel: "#111111",
+    floatingBorder: "#333333",
+    scrim: "rgba(0, 0, 0, 0.5)",
+  },
+} as const;
+
+export const DesignSpacing = {
+  none: 0,
+  xs: 4,
+  sm: 8,
+  md: 12,
+  lg: 16,
+  xl: 24,
+  xxl: 32,
+  xxxl: 40,
+} as const;
+
+export const DesignRadius = {
+  sm: 4,
+  md: 6,
+  lg: 8,
+  xl: 12,
+  panel: 20,
+  sheet: 24,
+  pill: 999,
+} as const;
+
+export const DesignTypography = {
+  largeTitle: {
+    fontSize: 34,
+    lineHeight: 40,
+    fontWeight: "700",
+    letterSpacing: -0.7,
+  },
+  title: {
+    fontSize: 24,
+    lineHeight: 30,
+    fontWeight: "700",
+    letterSpacing: -0.35,
+  },
+  section: {
+    fontSize: 16,
+    lineHeight: 22,
+    fontWeight: "700",
+  },
+  body: {
+    fontSize: 15,
+    lineHeight: 22,
+    fontWeight: "400",
+  },
+  bodyStrong: {
+    fontSize: 15,
+    lineHeight: 20,
+    fontWeight: "600",
+  },
+  label: {
+    fontSize: 14,
+    lineHeight: 18,
+    fontWeight: "600",
+  },
+  caption: {
+    fontSize: 12,
+    lineHeight: 16,
+    fontWeight: "400",
+  },
+  captionStrong: {
+    fontSize: 12,
+    lineHeight: 16,
+    fontWeight: "600",
+  },
+} as const;
+
+export const DesignControl = {
+  compact: 36,
+  default: 44,
+  large: 52,
+  listening: 72,
+  editorAccessory: 52,
+} as const;

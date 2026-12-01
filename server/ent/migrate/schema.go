@@ -1033,6 +1033,19 @@ var (
 				Unique:  false,
 				Columns: []*schema.Column{CaptureJobColumns[1], CaptureJobColumns[27]},
 			},
+			{
+				Name:    "capturejob_surfaceId",
+				Unique:  false,
+				Columns: []*schema.Column{CaptureJobColumns[12]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "\"surfaceId\" IS NOT NULL",
+				},
+			},
+			{
+				Name:    "capturejob_recipeId",
+				Unique:  false,
+				Columns: []*schema.Column{CaptureJobColumns[3]},
+			},
 		},
 	}
 	// CaptureRecipeColumns holds the columns for the "capture_recipe" table.
@@ -2851,6 +2864,11 @@ var (
 				Unique:  false,
 				Columns: []*schema.Column{OutboxEventColumns[1], OutboxEventColumns[15]},
 			},
+			{
+				Name:    "outboxevent_organizationId_aggregateId",
+				Unique:  false,
+				Columns: []*schema.Column{OutboxEventColumns[1], OutboxEventColumns[4]},
+			},
 		},
 	}
 	// PageKnowledgeColumns holds the columns for the "page_knowledge" table.
@@ -3141,6 +3159,11 @@ var (
 				Name:    "platformcreativesetversion_creativeSetId_createdAt",
 				Unique:  false,
 				Columns: []*schema.Column{PlatformCreativeSetVersionColumns[1], PlatformCreativeSetVersionColumns[8]},
+			},
+			{
+				Name:    "platformcreativesetversion_organizationId",
+				Unique:  false,
+				Columns: []*schema.Column{PlatformCreativeSetVersionColumns[2]},
 			},
 		},
 	}
@@ -5274,6 +5297,14 @@ var (
 				Name:    "surfacecapture_organizationId_capturedAt",
 				Unique:  false,
 				Columns: []*schema.Column{SurfaceCaptureColumns[1], SurfaceCaptureColumns[6]},
+			},
+			{
+				Name:    "surfacecapture_sourceId",
+				Unique:  false,
+				Columns: []*schema.Column{SurfaceCaptureColumns[5]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "\"sourceId\" IS NOT NULL",
+				},
 			},
 		},
 	}

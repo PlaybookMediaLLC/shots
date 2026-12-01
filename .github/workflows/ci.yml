@@ -68,11 +68,9 @@ jobs:
           # No parent means nothing to compare against, and every selection
           # below then falls back to running everything.
           files="$(git rev-parse --verify --quiet HEAD^1 >/dev/null && git diff --name-only HEAD^1 HEAD || true)"
-          {
-            echo 'files<<CHANGED_FILES_EOF'
-            printf '%s\n' "$files"
-            echo CHANGED_FILES_EOF
-          } >> "$GITHUB_OUTPUT"
+          # A file, not a step output: a large merge lists more paths than an
+          # environment variable can carry ("Argument list too long").
+          printf '%s\n' "$files" > "$RUNNER_TEMP/changed-files.txt"
           count="$(printf '%s\n' "$files" | sed '/^$/d' | wc -l | tr -d ' ')"
           echo "$count changed file(s)." >> "$GITHUB_STEP_SUMMARY"
           # A merge can change thousands of files; the plan below is the point.
@@ -83,10 +81,9 @@ jobs:
       # can observe changed. An unreadable diff runs everything.
       - name: Decide which areas must run
         id: areas
-        env:
-          FILES: ${{ steps.changed.outputs.files }}
         run: |
           set -euo pipefail
+          FILES="$(cat "$RUNNER_TEMP/changed-files.txt")"
           area() {
             if [[ "$GITHUB_EVENT_NAME" == merge_group || -z "${FILES//[[:space:]]/}" ]] || grep -qE "$2" <<< "$FILES"; then
               echo "$1=true" >> "$GITHUB_OUTPUT"
@@ -129,7 +126,7 @@ jobs:
         id: e2e
         env:
           BASE: ${{ github.base_ref }}
-          CHANGED_FILES: ${{ steps.changed.outputs.files }}
+          CHANGED_FILES_FILE: ${{ runner.temp }}/changed-files.txt
           EVENT: ${{ github.event_name }}
           MERGE_QUEUE: ${{ steps.queue.outputs.merge_queue }}
           REF: ${{ github.ref }}

@@ -1,0 +1,166 @@
+# Founder Hub's CI in the Shots monorepo. One workflow decides which Founder
+# Hub areas a revision touches, calls each area's reusable workflow, and ends
+# in `Founder Hub validation`, the single required check. It reports on every
+# pull request (passing when nothing under founder-hub/ changed), so the
+# ruleset can require it without a path filter leaving it pending.
+name: Founder Hub CI
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop, main]
+  merge_group:
+
+permissions:
+  contents: read
+
+concurrency:
+  # Pull request runs supersede each other; push and queue runs never cancel.
+  group: founder-hub-ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    name: Founder Hub changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      checks: ${{ steps.areas.outputs.checks }}
+      lint: ${{ steps.areas.outputs.lint }}
+      fmt: ${{ steps.areas.outputs.fmt }}
+      api: ${{ steps.areas.outputs.api }}
+      db: ${{ steps.areas.outputs.db }}
+      desktop: ${{ steps.areas.outputs.desktop }}
+      cli: ${{ steps.areas.outputs.cli }}
+      enterprise: ${{ steps.areas.outputs.enterprise }}
+      mobile: ${{ steps.areas.outputs.mobile }}
+      web: ${{ steps.areas.outputs.web }}
+    steps:
+      # A pull request's merge commit, a queue's merge group and a push to
+      # develop or main all have the revision's base as their first parent.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - id: areas
+        run: |
+          set -euo pipefail
+          files="$(git rev-parse --verify --quiet HEAD^1 >/dev/null && git diff --name-only HEAD^1 HEAD || true)"
+          # No parent or an empty diff means: run every area.
+          area() {
+            if [[ -z "${files//[[:space:]]/}" ]] || grep -qE "$2" <<< "$files"; then
+              echo "$1=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "$1=false" >> "$GITHUB_OUTPUT"
+            fi
+          }
+          # The patterns are the old repository's per-workflow path filters,
+          # prefixed with founder-hub/.
+          area checks '^(founder-hub/|\.claude-plugin/|\.cursor-plugin/|\.github/plugin/|\.agents/plugins/|\.github/workflows/founder-hub-(ci|checks)\.yml$)'
+          area lint '^(founder-hub/|\.github/workflows/founder-hub-(ci|lint)\.yml$)'
+          area fmt '^(founder-hub/|\.github/workflows/founder-hub-(ci|fmt)\.yml$)'
+          area api '^(\.github/workflows/founder-hub-api-deploy\.yml$|\.github/workflows/founder-hub-api\.yml$|\.github/workflows/founder-hub-ci\.yml$|founder-hub/\.github/scripts/prepare_api_service_secrets\.py$|founder-hub/\.github/scripts/render_cloud_run_spec\.py$|founder-hub/\.github/scripts/test_prepare_api_service_secrets\.py$|founder-hub/\.github/scripts/test_render_cloud_run_spec\.py$|founder-hub/apps/api/.*|founder-hub/crates/agent-access/.*|founder-hub/crates/api-auth/.*|founder-hub/crates/api-calendar/.*|founder-hub/crates/api-cloud/.*|founder-hub/crates/api-nango/.*|founder-hub/crates/api-notion/.*|founder-hub/crates/api-subscription/.*|founder-hub/crates/api-sync/.*|founder-hub/crates/cloud-db/.*|founder-hub/crates/llm-proxy/.*|founder-hub/crates/mcp/.*|founder-hub/crates/r2-storage/.*|founder-hub/crates/session-auth/.*|founder-hub/crates/transcribe-proxy/.*|founder-hub/packages/cloud-client/.*|founder-hub/packages/user-error/.*|founder-hub/postgres/.*)'
+          area db '^(\.github/workflows/founder-hub-ci\.yml$|\.github/workflows/founder-hub-db\.yml$|founder-hub/crates/cloud-db/.*|founder-hub/postgres/.*)'
+          area desktop '^(\.github/workflows/founder-hub-ci\.yml$|\.github/workflows/founder-hub-desktop\.yml$|founder-hub/\.github/actions/install_desktop_deps/.*|founder-hub/Cargo\.lock$|founder-hub/Cargo\.toml$|founder-hub/apps/cli/.*|founder-hub/apps/desktop/.*|founder-hub/crates/.*|founder-hub/packages/.*|founder-hub/plugins/.*|founder-hub/scripts/repack-linux-appimage\.mjs$|founder-hub/scripts/repack-linux-appimage\.test\.mjs$)'
+          area cli '^(\.claude-plugin/|\.cursor-plugin/|\.github/plugin/|\.agents/plugins/|\.github/workflows/founder-hub-ci\.yml$|\.github/workflows/founder-hub-cli\.yml$|founder-hub/\.agents/plugins/.*|founder-hub/\.agents/skills/.*|founder-hub/\.cargo/.*|founder-hub/\.github/actions/rust_install/.*|founder-hub/Cargo\.lock$|founder-hub/Cargo\.toml$|founder-hub/agent-plugins/.*|founder-hub/apps/cli/.*|founder-hub/apps/web/public/llms\.txt$|founder-hub/apps/web/vercel-build-config\.ts$|founder-hub/clippy\.toml$|founder-hub/crates/agent-access/.*|founder-hub/crates/cli-docs/.*|founder-hub/crates/cloudsync/.*|founder-hub/crates/db-app/.*|founder-hub/crates/db-change/.*|founder-hub/crates/db-core/.*|founder-hub/crates/db-migrate/.*|founder-hub/crates/db-reactive/.*|founder-hub/crates/db-sync/.*|founder-hub/crates/e2ee/.*|founder-hub/crates/tiptap/.*|founder-hub/docs/.*|founder-hub/rust-toolchain\.toml$|founder-hub/rustfmt\.toml$|founder-hub/scripts/publish-sfh-skill\.mjs$|founder-hub/scripts/publish-sfh-skill\.test\.mjs$|founder-hub/skills/.*)'
+          area enterprise '^(\.github/workflows/founder-hub-ci\.yml$|\.github/workflows/founder-hub-enterprise\.yml$|founder-hub/Cargo\.toml$|founder-hub/crates/agent-access/.*|founder-hub/crates/db-app/.*|founder-hub/crates/db-core/.*|founder-hub/crates/meeting-capture/.*|founder-hub/crates/session-ingest/.*|founder-hub/enterprise/.*|founder-hub/rust-toolchain\.toml$)'
+          area mobile '^(\.github/workflows/founder-hub-ci\.yml$|\.github/workflows/founder-hub-mobile\.yml$|founder-hub/\.github/actions/pnpm_install/.*|founder-hub/Cargo\.lock$|founder-hub/Cargo\.toml$|founder-hub/apps/mobile/.*|founder-hub/apps/watch/apple/.*|founder-hub/crates/cloudsync/.*|founder-hub/crates/db-app/.*|founder-hub/crates/db-core/.*|founder-hub/crates/db-execute/.*|founder-hub/crates/mobile-bridge/.*|founder-hub/crates/ws-client/.*|founder-hub/crates/xtask/.*|founder-hub/package\.json$|founder-hub/packages/db-react/.*|founder-hub/packages/db-runtime/.*|founder-hub/packages/mobile-bridge-rn/.*|founder-hub/packages/provider-validation/.*|founder-hub/packages/utils/.*|founder-hub/patches/expo-audio[^/]*\.patch$|founder-hub/pnpm-lock\.yaml$|founder-hub/pnpm-workspace\.yaml$|founder-hub/release-version\.json$|founder-hub/rust-toolchain\.toml$|founder-hub/scripts/release-version\.mjs$)'
+          area web '^(\.github/workflows/founder-hub-ci\.yml$|\.github/workflows/founder-hub-web\.yml$|founder-hub/\.github/actions/doxxer_install/.*|founder-hub/\.github/actions/pnpm_install/.*|founder-hub/apps/web/.*|founder-hub/doxxer\.web\.toml$|founder-hub/package\.json$|founder-hub/packages/.*|founder-hub/pnpm-lock\.yaml$|founder-hub/pnpm-workspace\.yaml$|founder-hub/turbo\.json$)'
+          cat "$GITHUB_OUTPUT" >> "$GITHUB_STEP_SUMMARY"
+
+  checks:
+    needs: changes
+    if: needs.changes.outputs.checks == 'true'
+    uses: ./.github/workflows/founder-hub-checks.yml
+
+  lint:
+    needs: changes
+    if: needs.changes.outputs.lint == 'true'
+    uses: ./.github/workflows/founder-hub-lint.yml
+
+  fmt:
+    needs: changes
+    if: needs.changes.outputs.fmt == 'true'
+    uses: ./.github/workflows/founder-hub-fmt.yml
+
+  api:
+    needs: changes
+    if: needs.changes.outputs.api == 'true'
+    uses: ./.github/workflows/founder-hub-api.yml
+
+  db:
+    needs: changes
+    if: needs.changes.outputs.db == 'true'
+    uses: ./.github/workflows/founder-hub-db.yml
+
+  desktop:
+    needs: changes
+    if: needs.changes.outputs.desktop == 'true'
+    uses: ./.github/workflows/founder-hub-desktop.yml
+    secrets: inherit
+
+  cli:
+    needs: changes
+    if: needs.changes.outputs.cli == 'true'
+    uses: ./.github/workflows/founder-hub-cli.yml
+
+  enterprise:
+    needs: changes
+    if: needs.changes.outputs.enterprise == 'true'
+    uses: ./.github/workflows/founder-hub-enterprise.yml
+
+  mobile:
+    needs: changes
+    if: needs.changes.outputs.mobile == 'true'
+    uses: ./.github/workflows/founder-hub-mobile.yml
+
+  web:
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    uses: ./.github/workflows/founder-hub-web.yml
+
+  api-deploy:
+    needs: [changes, api]
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      needs.changes.outputs.api == 'true' && needs.api.result == 'success'
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/founder-hub-api-deploy.yml
+    secrets: inherit
+
+  validate:
+    name: Founder Hub validation
+    if: always()
+    needs: [changes, checks, lint, fmt, api, db, desktop, cli, enterprise, mobile, web]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          set -euo pipefail
+          # Every area either passed, or was skipped because it did not change.
+          jq -e '.changes.result == "success"' <<< "$NEEDS" > /dev/null || { echo "::error::Change detection did not succeed"; exit 1; }
+          # Each area job must have a change output of the same name, or a
+          # renamed job would be skipped without anyone noticing.
+          unmatched=$(jq -r '(to_entries | map(select(.key != "changes")) | map(.key)) - (.changes.outputs | keys) | join(" ")' <<< "$NEEDS")
+          if [[ -n "$unmatched" ]]; then
+            echo "::error::No change output for: $unmatched"
+            exit 1
+          fi
+          failed=$(jq -r '
+            .changes.outputs as $areas
+            | to_entries[]
+            | select(.key != "changes")
+            | select(.value.result != "success" and
+                     (.value.result != "skipped" or $areas[.key] == "true"))
+            | "\(.key): \(.value.result)"' <<< "$NEEDS")
+          if [[ -n "$failed" ]]; then
+            echo "::error::Founder Hub checks did not pass:"
+            echo "$failed"
+            exit 1
+          fi
+          echo "Founder Hub validation passed."

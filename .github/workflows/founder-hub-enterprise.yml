@@ -1,0 +1,34 @@
+# Ported from dante-founder-hub .github/workflows/enterprise_ci.yaml. Called by
+# founder-hub-ci.yml for changes under founder-hub/; runs from founder-hub/.
+name: Founder Hub enterprise
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: founder-hub
+
+jobs:
+  capture_gate:
+    if: ${{ !startsWith(github.head_ref || '', 'blog/') }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: ./founder-hub/.github/actions/rust_install
+        with:
+          platform: linux
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          workspaces: founder-hub/enterprise
+          prefix-key: v0-enterprise-capture-gate
+      - run: cargo test --manifest-path enterprise/Cargo.toml --locked -p anarlog-enterprise-google-meet-worker --test reliability_gate --test fixture_replay
+      - run: cargo test --manifest-path enterprise/Cargo.toml --locked -p anarlog-enterprise-google-meet-worker --lib
+      - run: cargo test --manifest-path enterprise/Cargo.toml --locked -p anarlog-enterprise-control-plane --test upgrade
+      - run: cargo clippy --manifest-path enterprise/Cargo.toml --locked -p anarlog-enterprise-google-meet-worker --tests --lib -- -D warnings

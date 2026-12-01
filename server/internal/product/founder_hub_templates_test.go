@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	template "github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformfounderhubtemplate"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/founderhub"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publishing"
 )
@@ -54,6 +55,19 @@ func TestFounderHubTemplatesPreservePrivateDraftsOrderingAndDeletions(t *testing
 	other, err := w.repo.ListFounderHubTemplates(w.ctx, w.actor("viewer"), "", false, "")
 	if err != nil || len(other.Items) != 17 {
 		t.Fatalf("other user: %+v %v", other, err)
+	}
+	// Seeding that stopped partway fills in only the missing defaults.
+	viewer := w.actor("viewer").UserID
+	kept := w.db.Client.PlatformFounderHubTemplate.Query().Where(template.UserID(viewer), template.TemplateID(founderhub.DefaultTemplates[0].ID)).OnlyX(w.ctx)
+	w.db.Client.PlatformFounderHubTemplate.Delete().Where(template.UserID(viewer), template.IDNEQ(kept.ID)).ExecX(w.ctx)
+	w.db.Client.PlatformFounderHubTemplate.UpdateOne(kept).SetContent(content).ExecX(w.ctx)
+	w.db.Client.PlatformFounderHubUser.UpdateOneID(viewer).SetTemplatesInitialized(false).ExecX(w.ctx)
+	reseeded, err := w.repo.ListFounderHubTemplates(w.ctx, w.actor("viewer"), "", false, "")
+	if err != nil || len(reseeded.Items) != 17 {
+		t.Fatalf("partial seed: %+v %v", reseeded, err)
+	}
+	if row := w.db.Client.PlatformFounderHubTemplate.GetX(w.ctx, kept.ID); !reflect.DeepEqual(row.Content, content) {
+		t.Fatalf("existing template overwritten: %+v", row.Content)
 	}
 	for _, item := range other.Items {
 		if item.ID == saved.ID {

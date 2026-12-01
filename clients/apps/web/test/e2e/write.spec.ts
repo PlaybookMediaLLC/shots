@@ -664,12 +664,16 @@ test(
     await expect(page.getByRole('dialog')).toContainText('Launch')
     await page.keyboard.press('Escape')
     await rowMenu('Pricing')
-    await page.getByRole('menuitem', { name: 'Tag this draft' }).click()
-    await page
-      .getByRole('menuitemcheckbox', { name: 'Launch' })
-      .or(page.getByRole('menuitem', { name: 'Launch' }))
-      .click()
+    // From the keyboard, like `choose`: the submenu re-renders while it opens,
+    // so a pointer click raced its animation and landed on a detached item.
+    await page.getByRole('menuitem', { name: 'Tag this draft' }).focus()
+    await page.keyboard.press('ArrowRight')
+    const launchTag = page.getByRole('menuitemcheckbox', { name: 'Launch' })
+    await expect(launchTag).toBeVisible()
+    await launchTag.focus()
+    await page.keyboard.press('Enter')
     await page.keyboard.press('Escape')
+    await expect(rows().filter({ hasText: 'Pricing' }).first()).toContainText('Launch')
 
     // Pin it; a pinned draft comes first and says so.
     await rowMenu('Pricing')
@@ -731,8 +735,12 @@ test(
     await expect(page.getByText('No drafts in this profile.')).toBeVisible()
     await switchSet(0)
     await rowMenu('Pricing')
-    await page.getByRole('menuitem', { name: 'Copy to profile' }).click()
-    await page.getByRole('menu').last().getByRole('menuitem').first().click()
+    // A submenu, so from the keyboard like the tag submenu above: ArrowRight
+    // opens it with its first set focused.
+    await page.getByRole('menuitem', { name: 'Copy to profile' }).focus()
+    await page.keyboard.press('ArrowRight')
+    await expect(page.getByRole('menu').last().getByRole('menuitem').first()).toBeFocused()
+    await page.keyboard.press('Enter')
     await page.getByRole('button', { name: 'Copy without tags' }).click()
     await expect(page.getByText(/Copied/).first()).toBeVisible()
     // The copy opens in its set.

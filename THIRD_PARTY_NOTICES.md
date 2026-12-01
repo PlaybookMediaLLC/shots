@@ -38,3 +38,11 @@ Code Studio highlights code with [Shiki](https://github.com/shikijs/shiki) and
 animates it with [Shiki Magic Move](https://github.com/shikijs/shiki-magic-move),
 both MIT licensed (Copyright (c) Pine Wu and Anthony Fu). Their licenses ship in
 their npm packages.
+
+## Shots Founder Hub
+
+`founder-hub/` keeps its own path-based licensing, not this repository's
+Apache-2.0 license: the community application is MIT
+(`founder-hub/LICENSE`) and `founder-hub/enterprise/` is commercially licensed
+(`founder-hub/LICENSE.enterprise`). `founder-hub/LICENSING.md` defines the
+boundary, and `founder-hub/.github/scripts/check_license_boundary.py` enforces it.

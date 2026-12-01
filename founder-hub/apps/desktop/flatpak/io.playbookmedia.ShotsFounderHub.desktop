@@ -1,0 +1,14 @@
+[Desktop Entry]
+Name=Shots Founder Hub
+GenericName=AI Meeting Notes
+Comment=The AI notepad for private meetings
+Exec=shots-founder-hub %U
+Icon=io.playbookmedia.ShotsFounderHub
+Terminal=false
+Type=Application
+Categories=Office;
+Keywords=notes;meeting;transcription;ai;audio;recording;
+StartupNotify=true
+StartupWMClass=shots-founder-hub
+MimeType=x-scheme-handler/anarlog;x-scheme-handler/hyprnote;
+X-GNOME-UsesNotifications=true

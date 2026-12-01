@@ -1,0 +1,163 @@
+# Builds the Founder Hub API image, pushes it to Google Artifact Registry, runs
+# the Cloud Run migration job, and deploys to Google Cloud Run
+# (shots-founder-hub-prod, us-west1). Secrets come from Infisical (prod,
+# /founder-hub) through GitHub OIDC and are synced into GCP Secret Manager.
+# founder-hub-ci.yml calls this after the API checks pass on a push to main
+# that changed the API; it can also be dispatched from main. Deploys are off
+# unless the repository variable FOUNDER_HUB_API_DEPLOY_ENABLED is "true".
+name: Founder Hub API deploy
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: founder-hub-api-production
+  cancel-in-progress: false
+
+defaults:
+  run:
+    working-directory: founder-hub
+
+env:
+  GCP_PROJECT_ID: shots-founder-hub-prod
+  GCP_PROJECT_NUMBER: '309614338372'
+  GCP_REGION: us-west1
+  GCP_WIF_PROVIDER: projects/309614338372/locations/global/workloadIdentityPools/github-actions-pool/providers/github-oidc
+  ARTIFACT_REGISTRY: us-west1-docker.pkg.dev
+  IMAGE: us-west1-docker.pkg.dev/shots-founder-hub-prod/shots-founder-hub/founder-hub-api
+  SERVICE_NAME: founder-hub-api
+  MIGRATE_JOB_NAME: founder-hub-api-migrate
+  RUNTIME_SERVICE_ACCOUNT: sa-api-runtime@shots-founder-hub-prod.iam.gserviceaccount.com
+  HEALTH_URL: https://hub.usedante.app/health
+  DEPLOY_SHA: ${{ github.sha }}
+
+jobs:
+  image:
+    if: >-
+      vars.FOUNDER_HUB_API_DEPLOY_ENABLED == 'true' &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ env.DEPLOY_SHA }}
+          persist-credentials: false
+      - id: gcp-auth
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ env.GCP_WIF_PROVIDER }}
+          service_account: sa-ci-runner@shots-founder-hub-prod.iam.gserviceaccount.com
+          token_format: access_token
+      - uses: docker/login-action@184bdaa0721073962dff0199f1fb9940f07167d1 # v3.5.0
+        with:
+          registry: ${{ env.ARTIFACT_REGISTRY }}
+          username: oauth2accesstoken
+          password: ${{ steps.gcp-auth.outputs.access_token }}
+      - uses: docker/setup-buildx-action@e468171a9de216ec08956ac3ada2f0791b6bd435 # v3.11.1
+      - uses: docker/build-push-action@263435318d21b8e681c14492fe198d362a7d2c83 # v6.18.0
+        with:
+          context: founder-hub
+          file: founder-hub/apps/api/Dockerfile
+          target: runtime
+          platforms: linux/amd64
+          push: true
+          tags: ${{ env.IMAGE }}:${{ env.DEPLOY_SHA }}
+          build-args: |
+            APP_VERSION=${{ env.DEPLOY_SHA }}
+            GH_SHA=${{ env.DEPLOY_SHA }}
+          cache-from: type=gha,scope=founder-hub-api
+          cache-to: type=gha,scope=founder-hub-api,mode=max
+
+  deploy:
+    needs: image
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: founder-hub-production
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ env.DEPLOY_SHA }}
+          persist-credentials: false
+      - uses: ./founder-hub/.github/actions/infisical_install
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ env.GCP_WIF_PROVIDER }}
+          service_account: sa-deploy@shots-founder-hub-prod.iam.gserviceaccount.com
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+      - name: Deploy to Google Cloud Run
+        env:
+          INFISICAL_IDENTITY_ID: ${{ vars.FOUNDER_HUB_INFISICAL_IDENTITY_ID }}
+          INFISICAL_PROJECT_ID: ${{ vars.SCREENSHOT_STUDIO_INFISICAL_PROJECT_ID }}
+        run: |
+          set -euo pipefail
+          umask 077
+          secrets="$RUNNER_TEMP/secrets.json"
+          migrate_spec="$RUNNER_TEMP/migrate-job.yaml"
+          service_spec="$RUNNER_TEMP/service.yaml"
+          trap 'rm -f "$secrets" "$migrate_spec" "$service_spec"' EXIT
+          test -n "$INFISICAL_IDENTITY_ID" && test -n "$INFISICAL_PROJECT_ID"
+          jwt=$(curl -sSf -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" \
+            "${ACTIONS_ID_TOKEN_REQUEST_URL}" | jq -r '.value')
+          echo "::add-mask::$jwt"
+          token=$(infisical login --method=oidc-auth --machine-identity-id="$INFISICAL_IDENTITY_ID" \
+            --jwt="$jwt" --silent --plain)
+          echo "::add-mask::$token"
+          infisical export --token="$token" --projectId="$INFISICAL_PROJECT_ID" --env=prod \
+            --path=/founder-hub --format=json --output-file="$secrets"
+          (cd .github/scripts && python3 render_cloud_run_spec.py \
+            --secrets "$secrets" \
+            --image "${IMAGE}:${DEPLOY_SHA}" \
+            --project "$GCP_PROJECT_ID" \
+            --region "$GCP_REGION" \
+            --service-account "$RUNTIME_SERVICE_ACCOUNT" \
+            --sync-secret-manager \
+            --migrate-output "$migrate_spec" \
+            --service-output "$service_spec")
+          rm -f "$secrets"
+          gcloud run jobs replace "$migrate_spec" \
+            --project="$GCP_PROJECT_ID" \
+            --region="$GCP_REGION"
+          gcloud run jobs execute "$MIGRATE_JOB_NAME" \
+            --project="$GCP_PROJECT_ID" \
+            --region="$GCP_REGION" \
+            --wait
+          gcloud run services replace "$service_spec" \
+            --project="$GCP_PROJECT_ID" \
+            --region="$GCP_REGION"
+          gcloud run services add-iam-policy-binding "$SERVICE_NAME" \
+            --project="$GCP_PROJECT_ID" \
+            --region="$GCP_REGION" \
+            --member="allUsers" \
+            --role="roles/run.invoker" \
+            --quiet > /dev/null
+          deployed_image=$(gcloud run services describe "$SERVICE_NAME" \
+            --project="$GCP_PROJECT_ID" \
+            --region="$GCP_REGION" \
+            --format='value(spec.template.spec.containers[0].image)')
+          test "$deployed_image" = "${IMAGE}:${DEPLOY_SHA}"
+          service_url=$(gcloud run services describe "$SERVICE_NAME" \
+            --project="$GCP_PROJECT_ID" \
+            --region="$GCP_REGION" \
+            --format='value(status.url)')
+          test -n "$service_url"
+          curl --fail --silent --show-error --retry 6 --retry-delay 5 "$service_url/health" > /dev/null
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' -X POST "$service_url/llm/chat/completions")" = 401
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' "$service_url/v1/cloud-api/settings")" = 401
+          curl --fail --silent --show-error --retry 6 --retry-delay 5 "$HEALTH_URL" > /dev/null \
+            || echo "::warning::$HEALTH_URL is not reachable yet; check the Cloud Run domain mapping / DNS record"
+          {
+            echo "API active on Google Cloud Run: $service_url"
+            echo "Console: https://console.cloud.google.com/run/detail/$GCP_REGION/$SERVICE_NAME/metrics?project=$GCP_PROJECT_ID"
+          } >> "$GITHUB_STEP_SUMMARY"

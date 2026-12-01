@@ -1,12 +1,20 @@
 {
   "name": "shots",
-  "owner": { "name": "Playbook Media" },
+  "owner": {
+    "name": "Playbook Media"
+  },
   "description": "Shots for Claude Code: its MCP server and a skill for writing, scheduling, and publishing social posts.",
   "plugins": [
     {
       "name": "shots",
       "source": "./clients/integrations/agent-plugin",
       "description": "Write, schedule, and publish social posts from Claude Code with Shots.",
+      "category": "productivity"
+    },
+    {
+      "name": "sfh",
+      "source": "./founder-hub/agent-plugins/sfh",
+      "description": "Search local Shots Founder Hub meetings or connect to Cloud with OAuth.",
       "category": "productivity"
     }
   ]

@@ -1,0 +1,55 @@
+# Founder Hub (founder-hub/) security updates; Shots has no Dependabot config of its own.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /founder-hub
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 0
+    groups:
+      security:
+        applies-to: security-updates
+        patterns:
+          - "*"
+  - package-ecosystem: cargo
+    directory: /founder-hub
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 0
+    groups:
+      security:
+        applies-to: security-updates
+        patterns:
+          - "*"
+    # These families only build when every member moves together, and 0.x minor
+    # bumps are breaking. Advisories in them are handled by hand.
+    ignore:
+      - dependency-name: glib
+        update-types:
+          - version-update:semver-minor
+          - version-update:semver-major
+      - dependency-name: opentelemetry*
+        update-types:
+          - version-update:semver-minor
+          - version-update:semver-major
+      - dependency-name: tracing-opentelemetry
+        update-types:
+          - version-update:semver-minor
+          - version-update:semver-major
+  - package-ecosystem: github-actions
+    # Founder Hub's composite actions only; the root workflows are shared with
+    # Shots, which has no Dependabot version updates.
+    directories:
+      - /founder-hub/.github/actions/*
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      github-actions:
+        patterns:
+          - "*"

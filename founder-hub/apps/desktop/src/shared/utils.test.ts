@@ -1,0 +1,150 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({
+  getIdentifier: vi.fn(),
+  startCallbackServer: vi.fn(),
+  getSession: vi.fn(),
+  env: {
+    VITE_APP_URL: "http://localhost:3000",
+    VITE_SHOTS_URL: undefined as string | undefined,
+  },
+}));
+
+vi.mock("~/env", () => ({ env: mocks.env }));
+vi.mock("~/auth/client", () => ({
+  cloudClient: { auth: { getSession: mocks.getSession } },
+}));
+
+vi.mock("@tauri-apps/api/app", () => ({
+  getIdentifier: mocks.getIdentifier,
+}));
+
+vi.mock("@anlg/plugin-deeplink2", () => ({
+  commands: { startCallbackServer: mocks.startCallbackServer },
+}));
+
+import { buildWebAppUrl, getScheme } from "./utils";
+
+describe("Shots account management", () => {
+  it("binds account, team, billing, CRM, and referral destinations to the native account without leaking credentials", async () => {
+    mocks.env.VITE_SHOTS_URL = "https://shots.example";
+    mocks.getSession.mockResolvedValue({
+      data: {
+        session: {
+          access_token: "private-bearer",
+          user: { app_metadata: { shots_user_id: "shots-user" } },
+        },
+      },
+    });
+    try {
+      for (const [path, section] of [
+        ["/app/account", "account"],
+        ["/app/crm", "crm"],
+        ["/app/referrals", "referrals"],
+        ["/app/team", "members"],
+        ["/app/checkout", "billing"],
+        ["/app/portal", "billing"],
+      ] as const) {
+        const url = new URL(
+          await buildWebAppUrl(path, {
+            workspace_id: "local-uuid",
+            redirect: "https://attacker.example",
+          }),
+        );
+        expect(url.origin + url.pathname).toBe(
+          "https://shots.example/founder-hub/manage",
+        );
+        expect(Object.fromEntries(url.searchParams)).toEqual({
+          user: "shots-user",
+          section,
+        });
+      }
+      mocks.getSession.mockResolvedValue({ data: { session: null } });
+      await expect(buildWebAppUrl("/app/account")).rejects.toThrow(
+        "Sign in to Shots",
+      );
+    } finally {
+      mocks.env.VITE_SHOTS_URL = undefined;
+    }
+  });
+});
+
+describe("getScheme", () => {
+  beforeEach(() => {
+    mocks.getIdentifier.mockReset();
+  });
+
+  it.each([
+    ["com.playbookinteractivemediallc.app", "anarlog"],
+    ["com.playbookinteractivemediallc.app.staging", "anarlog-staging"],
+    ["com.playbookinteractivemediallc.app.nightly", "anarlog-nightly"],
+    ["com.playbookinteractivemediallc.app.dev", "anarlog-dev"],
+    ["com.playbookinteractivemediallc.app.dev.test", "anarlog-dev"],
+    ["com.hyprnote.stable", "anarlog"],
+    ["com.hyprnote.Hyprnote", "anarlog"],
+    ["com.hyprnote.staging", "anarlog-staging"],
+    ["com.hyprnote.nightly", "anarlog-nightly"],
+    ["com.hyprnote.dev", "anarlog-dev"],
+    ["com.hyprnote.dev.test", "anarlog-dev"],
+    ["io.playbookmedia.ShotsFounderHub", "anarlog"],
+    ["unknown", "anarlog"],
+  ])("maps %s to %s", async (identifier, scheme) => {
+    mocks.getIdentifier.mockResolvedValue(identifier);
+
+    await expect(getScheme()).resolves.toBe(scheme);
+  });
+
+  it("falls back when the app identifier is unavailable", async () => {
+    mocks.getIdentifier.mockResolvedValue(null as unknown as string);
+
+    await expect(getScheme()).resolves.toBe("anarlog");
+  });
+});
+
+describe("development integration return", () => {
+  beforeEach(() => {
+    mocks.startCallbackServer.mockReset();
+    mocks.startCallbackServer.mockResolvedValue({ status: "ok", data: 14888 });
+  });
+  it.each(["/app/integration", "/app/google-drive-picker"] as const)(
+    "starts a callback listener for %s",
+    async (path) => {
+      mocks.getIdentifier.mockResolvedValue(
+        "com.playbookinteractivemediallc.app.dev",
+      );
+      const url = new URL(await buildWebAppUrl(path));
+      expect(url.searchParams.get("callback_port")).toBe("14888");
+      expect(mocks.startCallbackServer).toHaveBeenCalledWith(
+        "anarlog-dev",
+        null,
+      );
+    },
+  );
+  it("keeps installed app and auth flows unchanged", async () => {
+    mocks.getIdentifier.mockResolvedValue(
+      "com.playbookinteractivemediallc.app",
+    );
+    expect(
+      new URL(await buildWebAppUrl("/app/integration")).searchParams.has(
+        "callback_port",
+      ),
+    ).toBe(false);
+    mocks.getIdentifier.mockResolvedValue(
+      "com.playbookinteractivemediallc.app.dev",
+    );
+    await buildWebAppUrl("/auth");
+    expect(mocks.startCallbackServer).not.toHaveBeenCalled();
+  });
+  it("reports a listener failure before opening a broken browser flow", async () => {
+    mocks.getIdentifier.mockResolvedValue(
+      "com.playbookinteractivemediallc.app.dev",
+    );
+    mocks.startCallbackServer.mockResolvedValue({
+      status: "error",
+      error: "bind failed",
+    });
+    await expect(buildWebAppUrl("/app/integration")).rejects.toThrow(
+      "bind failed",
+    );
+  });
+});

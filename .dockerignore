@@ -24,3 +24,6 @@ clients/packages/*/test
 **/*.test.ts
 **/*.test.tsx
 **/*.spec.ts
+# Founder Hub has its own image builds (founder-hub/apps/api/Dockerfile uses
+# founder-hub/ as its context); keep its ~1 GB tree out of the Shots contexts.
+founder-hub

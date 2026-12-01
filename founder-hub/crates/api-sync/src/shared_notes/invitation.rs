@@ -1,0 +1,323 @@
+use anlg_api_auth::AuthContext;
+use axum::{
+    Extension, Json,
+    extract::{Path, State},
+    http::StatusCode,
+};
+use utoipa::OpenApi;
+
+use super::gateway::canonical_uuid_v4;
+use super::{
+    ListSessionShareAccessRequest, MAX_ACCESS_LIST_RESPONSE_BYTES, MeetingRecapEmailRequest,
+    SessionShareAccessRow, SharedNoteInvitationEmailRequest, SharedNotesState,
+};
+use crate::error::{Result, SyncError};
+
+#[utoipa::path(
+    post,
+    path = "/shared-notes/invitations/{invitation_id}/email",
+    tag = "shared-notes",
+    params(("invitation_id" = String, Path, description = "Session access invitation ID")),
+    request_body = SharedNoteInvitationEmailRequest,
+    responses(
+        (status = 204, description = "Invitation email sent"),
+        (status = 400, description = "Invalid invitation email request"),
+        (status = 401, description = "Authentication required"),
+        (status = 404, description = "Invitation unavailable"),
+        (status = 502, description = "Invitation email service unavailable")
+    )
+)]
+pub(super) async fn send_shared_note_invitation_email(
+    Extension(auth): Extension<AuthContext>,
+    State(state): State<SharedNotesState>,
+    Path(invitation_id): Path<String>,
+    Json(input): Json<SharedNoteInvitationEmailRequest>,
+) -> Result<StatusCode> {
+    let invitation_id = canonical_uuid_v4(&invitation_id)
+        .ok_or_else(|| SyncError::BadRequest("invalid invitation".to_string()))?;
+    let share_id = canonical_uuid_v4(&input.share_id)
+        .ok_or_else(|| SyncError::BadRequest("invalid share".to_string()))?;
+    if input.invite_token.len() != 43
+        || !input
+            .invite_token
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-'))
+    {
+        return Err(SyncError::BadRequest(
+            "invalid invitation token".to_string(),
+        ));
+    }
+    let note_title = invitation_note_title(&input.note_title)?;
+    let access = list_session_share_access_as_user(&state, &auth, &share_id).await?;
+    let recipient = access
+        .into_iter()
+        .find(|row| {
+            row.entry_type == "invitation"
+                && row.entry_id == invitation_id
+                && row.status == "pending"
+        })
+        .and_then(|row| row.user_email)
+        .filter(|email| is_valid_invitation_email(email))
+        .ok_or(SyncError::SharedNoteNotFound)?;
+    let owner_email = auth
+        .claims
+        .email
+        .as_deref()
+        .filter(|email| is_valid_invitation_email(email))
+        .ok_or(SyncError::InvitationEmailUnavailable)?;
+    let sender_name = verified_sender_name(&auth, owner_email);
+    // The lookup confirms that the caller can see the share. Invitation links
+    // always open on Shots; there are no per-workspace share hosts.
+    get_session_share_workspace_slug_as_user(&state, &auth, &share_id).await?;
+    let invitation_url = format!(
+        "{}/share/invite/{invitation_id}/#token={}",
+        state.config.share_origin, input.invite_token
+    );
+    let email_delivery = state
+        .email_delivery
+        .as_ref()
+        .ok_or(SyncError::InvitationEmailUnavailable)?;
+    email_delivery
+        .send_invitation(
+            &recipient,
+            owner_email,
+            sender_name,
+            &note_title,
+            &invitation_url,
+            &invitation_id,
+        )
+        .await
+        .map_err(|error| {
+            tracing::warn!(%error, invitation_id, "shared-note invitation email failed");
+            SyncError::InvitationEmailUnavailable
+        })?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[utoipa::path(
+    post,
+    path = "/shared-notes/{share_id}/recap/email",
+    tag = "shared-notes",
+    params(("share_id" = String, Path, description = "Session share ID")),
+    request_body = MeetingRecapEmailRequest,
+    responses(
+        (status = 204, description = "Meeting recap email sent"),
+        (status = 400, description = "Invalid recap email request"),
+        (status = 401, description = "Authentication required"),
+        (status = 403, description = "Pro plan required"),
+        (status = 404, description = "Shared note unavailable"),
+        (status = 429, description = "Recap email limit reached"),
+        (status = 502, description = "Recap email service unavailable")
+    )
+)]
+pub(super) async fn send_shared_note_recap_email(
+    Extension(auth): Extension<AuthContext>,
+    State(state): State<SharedNotesState>,
+    Path(share_id): Path<String>,
+    Json(input): Json<MeetingRecapEmailRequest>,
+) -> Result<StatusCode> {
+    if !auth.claims.is_pro() {
+        return Err(SyncError::ProPlanRequired);
+    }
+    let share_id = canonical_uuid_v4(&share_id)
+        .ok_or_else(|| SyncError::BadRequest("invalid share".to_string()))?;
+    let delivery_id = canonical_uuid_v4(&input.delivery_id)
+        .ok_or_else(|| SyncError::BadRequest("invalid delivery".to_string()))?;
+    let recipients = recap_recipients(input.recipients)?;
+    let note_title = invitation_note_title(&input.note_title)?;
+    let note_body = recap_note_body(&input.note_body)?;
+    let owner_email = auth
+        .claims
+        .email
+        .as_deref()
+        .filter(|email| is_valid_invitation_email(email))
+        .ok_or(SyncError::RecapEmailUnavailable)?;
+    let sender_name = verified_sender_name(&auth, owner_email);
+
+    list_session_share_access_as_user(&state, &auth, &share_id)
+        .await
+        .map_err(|error| match error {
+            SyncError::SharedNoteNotFound => error,
+            _ => SyncError::RecapEmailUnavailable,
+        })?;
+    if !state.try_consume_recap_quota(&auth.claims.sub, recipients.len()) {
+        return Err(SyncError::RecapEmailRateLimited);
+    }
+    let email_delivery = state
+        .email_delivery
+        .as_ref()
+        .ok_or(SyncError::RecapEmailUnavailable)?;
+    email_delivery
+        .send_recap(
+            &recipients,
+            owner_email,
+            sender_name,
+            &note_title,
+            note_body,
+            &delivery_id,
+        )
+        .await
+        .map_err(|error| {
+            tracing::warn!(%error, delivery_id, "shared-note recap email failed");
+            SyncError::RecapEmailUnavailable
+        })?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+fn verified_sender_name<'a>(auth: &'a AuthContext, fallback_email: &'a str) -> &'a str {
+    auth.shots
+        .as_ref()
+        .map(|session| session.user.name.as_str())
+        .map(str::trim)
+        .filter(|name| !name.is_empty() && !name.chars().any(char::is_control))
+        .unwrap_or(fallback_email)
+}
+
+#[derive(OpenApi)]
+#[openapi(
+    paths(send_shared_note_recap_email),
+    components(schemas(MeetingRecapEmailRequest))
+)]
+struct RecapApiDoc;
+
+pub(super) fn recap_openapi() -> utoipa::openapi::OpenApi {
+    RecapApiDoc::openapi()
+}
+
+fn invitation_note_title(value: &str) -> Result<String> {
+    if value.chars().any(char::is_control) {
+        return Err(SyncError::BadRequest("invalid note title".to_string()));
+    }
+    let value = value.trim();
+    if value.is_empty() {
+        return Ok("Untitled note".to_string());
+    }
+    let mut title = value.chars().take(160).collect::<String>();
+    if value.chars().count() > 160 {
+        title.push('…');
+    }
+    Ok(title)
+}
+
+fn is_valid_invitation_email(value: &str) -> bool {
+    value.len() <= 320
+        && value.trim() == value
+        && !value.chars().any(char::is_control)
+        && value
+            .split_once('@')
+            .is_some_and(|(local, domain)| !local.is_empty() && domain.contains('.'))
+}
+
+fn recap_recipients(values: Vec<String>) -> Result<Vec<String>> {
+    if values.is_empty() || values.len() > 20 {
+        return Err(SyncError::BadRequest(
+            "provide between 1 and 20 recipients".to_string(),
+        ));
+    }
+    let mut recipients = Vec::with_capacity(values.len());
+    for value in values {
+        let value = value.trim().to_string();
+        if !is_valid_invitation_email(&value) {
+            return Err(SyncError::BadRequest("invalid recipient".to_string()));
+        }
+        if recipients
+            .iter()
+            .any(|recipient: &String| recipient.eq_ignore_ascii_case(&value))
+        {
+            continue;
+        }
+        recipients.push(value);
+    }
+    if recipients.is_empty() {
+        return Err(SyncError::BadRequest("invalid recipients".to_string()));
+    }
+    Ok(recipients)
+}
+
+fn recap_note_body(value: &str) -> Result<&str> {
+    let value = value.trim();
+    if value.is_empty()
+        || value.len() > 100 * 1024
+        || value
+            .chars()
+            .any(|character| character.is_control() && !matches!(character, '\n' | '\r' | '\t'))
+    {
+        return Err(SyncError::BadRequest("invalid recap body".to_string()));
+    }
+    Ok(value)
+}
+
+async fn list_session_share_access_as_user(
+    state: &SharedNotesState,
+    auth: &AuthContext,
+    share_id: &str,
+) -> Result<Vec<SessionShareAccessRow>> {
+    user_rpc(
+        state,
+        auth,
+        "list_session_share_access",
+        &ListSessionShareAccessRequest {
+            p_share_id: share_id,
+        },
+        MAX_ACCESS_LIST_RESPONSE_BYTES,
+    )
+    .await
+}
+
+async fn get_session_share_workspace_slug_as_user(
+    state: &SharedNotesState,
+    auth: &AuthContext,
+    share_id: &str,
+) -> Result<Option<String>> {
+    let mut rows: Vec<SessionShareWorkspaceSlugRow> = user_rpc(
+        state,
+        auth,
+        "get_session_share_workspace_slug",
+        &GetSessionShareWorkspaceSlugRequest {
+            p_share_id: share_id,
+        },
+        1024,
+    )
+    .await?;
+    if rows.len() != 1 {
+        return Err(SyncError::InvitationEmailUnavailable);
+    }
+    Ok(rows.pop().and_then(|row| row.workspace_share_slug))
+}
+
+#[derive(serde::Serialize)]
+struct GetSessionShareWorkspaceSlugRequest<'a> {
+    p_share_id: &'a str,
+}
+
+#[derive(serde::Deserialize)]
+struct SessionShareWorkspaceSlugRow {
+    workspace_share_slug: Option<String>,
+}
+
+async fn user_rpc<T: serde::de::DeserializeOwned>(
+    state: &SharedNotesState,
+    auth: &AuthContext,
+    function: &str,
+    request: &impl serde::Serialize,
+    limit: usize,
+) -> Result<T> {
+    let principal = auth
+        .principal()
+        .map_err(|_| SyncError::SharedNoteNotFound)?;
+    tokio::time::timeout(
+        super::SHARED_NOTE_TIMEOUT,
+        state
+            .config
+            .database
+            .rpc_bounded(&principal, function, request, limit),
+    )
+    .await
+    .map_err(|_| SyncError::InvitationEmailUnavailable)?
+    .map_err(|error| match error {
+        anlg_cloud_db::Error::Database { code, .. } if code == "42501" => {
+            SyncError::SharedNoteNotFound
+        }
+        _ => SyncError::InvitationEmailUnavailable,
+    })
+}

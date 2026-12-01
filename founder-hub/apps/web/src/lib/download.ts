@@ -1,0 +1,188 @@
+// The rolling founder-hub-desktop-latest prerelease carries the newest stable
+// installers (founder-hub-release.yml); the repository's latest release is Shots.
+const latestStableDownloadUrl =
+  "https://github.com/PlaybookMediaLLC/shots/releases/download/founder-hub-desktop-latest";
+
+function getStableDownloadUrl(asset: string) {
+  return `${latestStableDownloadUrl}/shots-founder-hub-${asset}`;
+}
+
+export type DownloadPlatform =
+  | "android"
+  | "ios"
+  | "linux"
+  | "macos"
+  | "windows";
+
+export const appleSiliconDownloadUrl =
+  getStableDownloadUrl("macos-aarch64.dmg");
+export const appleIntelDownloadUrl = getStableDownloadUrl("macos-x86_64.dmg");
+
+export const comingSoonPlatforms = ["Apple Watch", "Galaxy Watch"] as const;
+
+export const platformIcons = {
+  macOS: "simple-icons:apple",
+  Windows: "simple-icons:windows",
+  Linux: "simple-icons:linux",
+  iOS: "simple-icons:apple",
+  Android: "simple-icons:android",
+} as const;
+
+export const mobileLaunchLabel = "Coming soon";
+
+// Set each url when that store listing exists; unavailable sections never render it.
+
+export const mobileDownloadSections = [
+  {
+    platform: "ios",
+    name: "iOS",
+    status: mobileLaunchLabel,
+    available: false,
+    description: "The iPhone and iPad app is coming soon.",
+    downloads: [
+      {
+        name: "App Store",
+        detail: "iPhone and iPad",
+        url: "",
+        actionLabel: "Get the app",
+        showInMenu: true,
+      },
+    ],
+  },
+  {
+    platform: "android",
+    name: "Android",
+    status: mobileLaunchLabel,
+    available: false,
+    description: "The Android app is coming soon to Google Play.",
+    downloads: [
+      {
+        name: "Google Play",
+        detail: "Android",
+        url: "",
+        actionLabel: "Get the app",
+        showInMenu: true,
+      },
+    ],
+  },
+] as const;
+
+export const desktopDownloadSections = [
+  {
+    platform: "macos",
+    name: "macOS",
+    status: null,
+    available: true,
+    description: "Choose the build that matches your Mac.",
+    downloads: [
+      {
+        name: "Apple Silicon",
+        detail: "M-series Mac · DMG",
+        url: appleSiliconDownloadUrl,
+        showInMenu: true,
+      },
+      {
+        name: "Intel",
+        detail: "Intel-based Mac · DMG",
+        url: appleIntelDownloadUrl,
+        showInMenu: true,
+      },
+    ],
+  },
+  {
+    platform: "windows",
+    name: "Windows",
+    status: null,
+    available: true,
+    description: "Download the signed installer for Windows 10 and 11.",
+    downloads: [
+      {
+        name: "Windows x64",
+        detail: "Signed EXE installer",
+        url: getStableDownloadUrl("windows-x86_64-setup.exe"),
+        showInMenu: true,
+      },
+    ],
+  },
+  {
+    platform: "linux",
+    name: "Linux",
+    status: null,
+    available: true,
+    description:
+      "APT, AppImage, and Debian packages for x64 and ARM64, plus a PKGBUILD for Arch.",
+    downloads: [
+      {
+        name: "APT repository",
+        detail: "Debian or Ubuntu · Automatic updates",
+        url: "https://shots.playbookmedia.io/docs",
+        actionLabel: "Install with APT",
+        showInMenu: false,
+      },
+      {
+        name: "AppImage x64",
+        detail: "Intel or AMD 64-bit · AppImage",
+        url: getStableDownloadUrl("linux-x86_64.AppImage"),
+        showInMenu: true,
+      },
+      {
+        name: "Debian x64",
+        detail: "Debian or Ubuntu · DEB",
+        url: getStableDownloadUrl("linux-x86_64.deb"),
+        showInMenu: true,
+      },
+      {
+        name: "AppImage ARM64",
+        detail: "64-bit ARM · AppImage",
+        url: getStableDownloadUrl("linux-aarch64.AppImage"),
+        showInMenu: false,
+      },
+      {
+        name: "Debian ARM64",
+        detail: "Debian or Ubuntu on 64-bit ARM · DEB",
+        url: getStableDownloadUrl("linux-aarch64.deb"),
+        showInMenu: false,
+      },
+      {
+        name: "Arch Linux",
+        detail: "Arch-based distros · PKGBUILD",
+        url: "https://github.com/PlaybookMediaLLC/shots/tree/main/founder-hub/packaging/aur/shots-founder-hub-bin",
+        actionLabel: "View PKGBUILD",
+        showInMenu: false,
+      },
+    ],
+  },
+] as const;
+
+export function detectDownloadPlatform(
+  userAgent: string,
+  maxTouchPoints = 0,
+): DownloadPlatform {
+  if (/Android/i.test(userAgent)) return "android";
+  if (
+    /iPhone|iPad|iPod/i.test(userAgent) ||
+    (/Macintosh/i.test(userAgent) && maxTouchPoints > 1)
+  ) {
+    return "ios";
+  }
+  if (/Windows/i.test(userAgent)) return "windows";
+  if (/Macintosh|Mac OS X/i.test(userAgent)) return "macos";
+  if (!/Android|CrOS/i.test(userAgent) && /Linux|X11/i.test(userAgent)) {
+    return "linux";
+  }
+
+  return "macos";
+}
+
+export function getOrderedDownloadSections(
+  preferredPlatform: DownloadPlatform,
+) {
+  const sections = [...desktopDownloadSections, ...mobileDownloadSections];
+  const preferred = sections.filter(
+    (section) => section.platform === preferredPlatform && section.available,
+  );
+  return [
+    ...preferred,
+    ...sections.filter((section) => !preferred.includes(section)),
+  ];
+}

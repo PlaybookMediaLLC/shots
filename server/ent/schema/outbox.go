@@ -37,5 +37,6 @@ func (OutboxEvent) Fields() []ent.Field {
 	}
 }
 func (OutboxEvent) Indexes() []ent.Index {
-	return []ent.Index{index.Fields("organization_id", "idempotency_key").Unique(), index.Fields("organization_id", "created_at")}
+	return []ent.Index{index.Fields("organization_id", "idempotency_key").Unique(), index.Fields("organization_id", "created_at"),
+		index.Fields("organization_id", "aggregate_id")}
 }
