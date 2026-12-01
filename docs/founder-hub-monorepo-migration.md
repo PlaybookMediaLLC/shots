@@ -50,9 +50,10 @@ so both repos are trusted during the transition):
   project 309614338372): attribute condition and `principalSet` bindings for
   `sa-ci-runner` and `sa-deploy` → add `PlaybookMediaLLC/shots`, restricted to
   `ref:refs/heads/main` and environment `founder-hub-production`.
-- Infisical machine identity `ff0e209b…` OIDC auth: bound subject
-  `repo:PlaybookMediaLLC/dante-founder-hub:environment:production` →
-  add `repo:PlaybookMediaLLC/shots:environment:founder-hub-production`.
+- Infisical machine identity `ff0e209b…` OIDC auth: GitHub issues subjects
+  with immutable owner and repository IDs, so the bound subject is
+  `repo:PlaybookMediaLLC@314172031/{shots-founder-hub@1449096614:environment:production,dante-founder-hub@1449096614:environment:production,shots@1332783646:environment:founder-hub-production}`
+  (audience `https://github.com/PlaybookMediaLLC`, claim `ref=refs/heads/main`).
 - Vercel project for `apps/web` (if still deployed): re-link the Git
   integration to this repo with root directory `founder-hub/apps/web` and an
   ignored-build step limited to `founder-hub/`.
@@ -435,8 +436,10 @@ Deleting them from the old repo in phase 6 closes that window.
 
 | Phase | State | Evidence or remaining action |
 | --- | --- | --- |
-| 0 | Done in GitHub; **GCP and Infisical pending** | Environments `founder-hub-desktop-release` and `founder-hub-production` exist (branch policy `main`). The three signing secrets were piped from Infisical prod `/desktop-release` after checking the Tauri public key and GPG fingerprint against the shipped ones; `KEYCHAIN_PASSWORD` is a new random value (it only protects a temporary runner keychain). Variables `APT_REPOSITORY_GPG_FINGERPRINT`, `FOUNDER_HUB_API_DEPLOY_ENABLED=false` and `FOUNDER_HUB_INFISICAL_IDENTITY_ID` are set. Remaining: run `founder-hub/scripts/gcp/provision-gcp-runner.sh` for prod (adds `PlaybookMediaLLC/shots:founder-hub-production` to `sa-deploy`) after `gcloud auth login`, and add subject `repo:PlaybookMediaLLC/shots:environment:founder-hub-production` to Infisical identity `ff0e209b…`. |
+| 0 | Done | Environments `founder-hub-desktop-release` and `founder-hub-production` exist (branch policy `main`). The three signing secrets were piped from Infisical prod `/desktop-release` after checking the Tauri public key and GPG fingerprint against the shipped ones; `KEYCHAIN_PASSWORD` is a new random value (it only protects a temporary runner keychain). Variables `APT_REPOSITORY_GPG_FINGERPRINT`, `FOUNDER_HUB_API_DEPLOY_ENABLED=false` and `FOUNDER_HUB_INFISICAL_IDENTITY_ID` are set. Infisical identity `ff0e209b…` trusts the Shots subject (immutable-ID form, §2). GCP: the WIF provider already admitted `PlaybookMediaLLC/shots` and `sa-ci-runner` already trusted it; `sa-deploy` gained `attribute.repo_env/PlaybookMediaLLC/shots:founder-hub-production` (the one binding `provision-gcp-runner.sh` would add). |
 | 1 | Done | Import merge on `chore/import-founder-hub`; `HEAD:founder-hub` equals old `main^{tree}` `c5b46343`; 10,141 commits. Tags `founder-hub-v1.5.0`/`1.5.1` are pushed: Release Please's preparation gate needs `founder-hub-v1.5.1` to exist. |
-| 2 | Done | §4. Apply the rulesets (`bash .github/rulesets/apply.sh`) to require `Founder Hub validation` only after the desktop JS tests that already fail on the old repository's `main` are fixed (`general.test.ts` and `general-batch.test.ts` in `apps/desktop/src/store/zustand/listener/`, shards 2 and 3 of `founder-hub-desktop.yml`); until then the check reports them but does not block. The import formats the 27 files the old repository's changed-files-only `fmt` had let drift, since the import diff counts every file as changed. Mobile native builds run on pushes to develop and main, schedule and dispatch, never in the merge queue. The nightly desktop channel is dropped (its endpoint is left as it was; no workflow publishes it). Dependabot covers only `founder-hub/` (npm and Cargo security updates, its composite actions). |
+| 2 | Done | §4. Rulesets applied 2026-12-01: develop requires `Branch policy`, `CI validation` and `Founder Hub validation` behind a merge queue. The import formats the 27 files the old repository's changed-files-only `fmt` had let drift, since the import diff counts every file as changed. Mobile native builds run on pushes to develop and main, schedule and dispatch, never in the merge queue. The nightly desktop channel is dropped (its endpoint is left as it was; no workflow publishes it). Dependabot covers only `founder-hub/` (npm and Cargo security updates, its composite actions). |
 | 3 | Done | §3, §5. Models re-hosted as prerelease `founder-hub-models-v0`. A dry run needs `main` (the environment's branch policy) and so follows the first promotion. |
-| 4–6 | Pending | Need a human promotion to main, the bridge release in the old repository, the API variable flip, and archiving. |
+| 4 | Done | `founder-hub-v1.6.0` published 2026-12-01 (34 signed assets, not latest; `v2.58.0` stays latest); APT metadata #707; bridge release `desktop_v1.6.0` in the old repository, whose `latest.json` 1.5.1 clients reach through the `shots-founder-hub` rename redirect. Not yet checked on a real 1.5.1 install. |
+| 5 | Done | 2026-12-01: old `API_DEPLOY_ENABLED=false`, `FOUNDER_HUB_API_DEPLOY_ENABLED=true`; `founder-hub-api-deploy.yml` run 46652693009 deployed image `d8b29617` (revision `founder-hub-api-00006`), the 401 probes passed and `hub.usedante.app/health` returns 200. The old repository is archived. |
+| 6 | Not started | Not requested yet. |
