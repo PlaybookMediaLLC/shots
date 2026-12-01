@@ -105,6 +105,11 @@ export function isAccessibleVideoUrl(value) {
  * }} input
  * @returns {{ exempt: boolean, reason?: string }}
  */
+// What each Release Please component writes: Shots at the root, Founder Hub
+// under founder-hub/ (founder-hub/release-please-config.json).
+const RELEASE_METADATA_FILES =
+  /^(CHANGELOG\.md|package\.json|\.release-please-manifest\.json|founder-hub\/(CHANGELOG\.md|version\.txt|release-version\.json|\.release-please-manifest\.json|apps\/watch\/apple\/Version\.xcconfig))$/
+
 export function checkAutomatedPrExemption({
   baseRef,
   headRef,
@@ -127,11 +132,7 @@ export function checkAutomatedPrExemption({
   }
   if (typeof headRef === 'string' && headRef.startsWith('release-please--')) {
     const files = (changedFiles ?? []).filter(Boolean)
-    const releaseOnly =
-      files.length > 0 &&
-      files.every((file) =>
-        /^(CHANGELOG\.md|package\.json|\.release-please-manifest\.json)$/.test(file)
-      )
+    const releaseOnly = files.length > 0 && files.every((file) => RELEASE_METADATA_FILES.test(file))
     if (releaseOnly) {
       return {
         exempt: true,
