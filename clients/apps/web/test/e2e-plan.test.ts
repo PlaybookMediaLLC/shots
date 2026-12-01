@@ -117,6 +117,7 @@ for (const file of [
   'clients/apps/web/Dockerfile',
   'server/Dockerfile',
   'clients/package-lock.json',
+  'clients/apps/web/scripts/check-bundle-budget.mjs',
   'server/go.sum',
 ]) {
   test(`with a merge queue, a pull request touching ${file} still runs the full suite`, () => {

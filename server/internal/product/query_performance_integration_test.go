@@ -1,0 +1,476 @@
+package product
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database/dbtest"
+	"github.com/lucsky/cuid"
+)
+
+func openQueryPerfDB(t *testing.T) *database.Database {
+	t.Helper()
+	databaseURL := os.Getenv("PUBLISHING_TEST_DATABASE_URL")
+	if databaseURL == "" {
+		t.Skip("PUBLISHING_TEST_DATABASE_URL is not set")
+	}
+	ctx := context.Background()
+	db, err := database.Open(ctx, databaseURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	var databaseName string
+	if err := db.SQL.QueryRowContext(ctx, `SELECT current_database()`).Scan(&databaseName); err != nil || !strings.Contains(databaseName, "test") {
+		t.Fatalf("refusing database %q: %v", databaseName, err)
+	}
+	return db
+}
+
+func hotBudget(name string, maxQueries int) dbtest.QueryBudget {
+	return dbtest.QueryBudget{
+		Name:             name,
+		MaxQueries:       maxQueries,
+		MaxDuplicates:    2,
+		MaxTotalDuration: 500 * time.Millisecond,
+		MaxSingleQuery:   200 * time.Millisecond,
+	}
+}
+
+// TestHotQueriesEnforceQueryCountNPlusOneAndLatencyBudgets guards the platform's
+// highest-traffic read paths against N+1 query regressions, unbounded fan-out,
+// and slow SQL statements by running each endpoint with 2 seeded records and
+// again with 12 seeded records, asserting strict upper bounds, growing result
+// counts, and O(1) query-count invariance.
+func TestHotQueriesEnforceQueryCountNPlusOneAndLatencyBudgets(t *testing.T) {
+	db := openQueryPerfDB(t)
+	ctx := context.Background()
+
+	id := cuid.New()
+	userID, orgID, sessionID := "qperf_user_"+id, "qperf_org_"+id, "qperf_sess_"+id
+	extraOrgIDs := []string{}
+	for _, fixture := range []struct {
+		query string
+		args  []any
+	}{
+		{`INSERT INTO "user" (id,name,email,"emailVerified","createdAt","updatedAt") VALUES ($1,'Perf Owner',$2,true,now(),now())`, []any{userID, "qperf-" + id + "@example.test"}},
+		{`INSERT INTO organization (id,name,slug,"createdAt") VALUES ($1,'Perf Workspace',$2,now())`, []any{orgID, "qperf-" + id}},
+		{`INSERT INTO session (id,"expiresAt",token,"createdAt","updatedAt","userId","activeOrganizationId") VALUES ($1,now()+interval '1 hour',$2,now(),now(),$3,$4)`, []any{sessionID, "qperf_tok_" + id, userID, orgID}},
+		{`INSERT INTO member (id,"organizationId","userId",role,"createdAt") VALUES ($1,$2,$3,'owner',now())`, []any{"qperf_mem_" + id, orgID, userID}},
+	} {
+		if _, err := db.SQL.ExecContext(ctx, fixture.query, fixture.args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Cleanup(func() {
+		for _, extraOrg := range extraOrgIDs {
+			_, _ = db.SQL.ExecContext(ctx, `DELETE FROM organization WHERE id=$1`, extraOrg)
+		}
+		_, _ = db.SQL.ExecContext(ctx, `DELETE FROM organization WHERE id=$1`, orgID)
+		_, _ = db.SQL.ExecContext(ctx, `DELETE FROM "user" WHERE id=$1`, userID)
+	})
+
+	recordedClient, recorder := dbtest.NewRecordedClient(db)
+	repo := NewConfiguration(recordedClient)
+	subscribe(t, ctx, repo, orgID, "pro")
+	actor := Actor{OrganizationID: orgID, UserID: userID, SessionID: sessionID, RequestID: "qperf_req_" + id}
+
+	seedExtraWorkspaces := func(start, count int) {
+		t.Helper()
+		for i := start; i < start+count; i++ {
+			extraOrg := fmt.Sprintf("qperf_org_%s_%02d", id, i)
+			extraOrgIDs = append(extraOrgIDs, extraOrg)
+			if _, err := db.SQL.ExecContext(ctx,
+				`INSERT INTO organization (id,name,slug,"createdAt") VALUES ($1,$2,$3,now())`,
+				extraOrg, fmt.Sprintf("Perf Workspace %02d", i), fmt.Sprintf("qperf-%s-%02d", id, i),
+			); err != nil {
+				t.Fatalf("seed extra org %d: %v", i, err)
+			}
+			if _, err := db.SQL.ExecContext(ctx,
+				`INSERT INTO member (id,"organizationId","userId",role,"createdAt") VALUES ($1,$2,$3,'member',now())`,
+				fmt.Sprintf("qperf_mem_%s_%02d", id, i), extraOrg, userID,
+			); err != nil {
+				t.Fatalf("seed extra member %d: %v", i, err)
+			}
+		}
+	}
+
+	seedItems := func(start, count int) {
+		t.Helper()
+		for i := start; i < start+count; i++ {
+			if _, err := repo.CreateProject(ctx, actor, fmt.Sprintf("Perf Project %02d", i), projectTestDocument(fmt.Sprintf("perf-%02d", i))); err != nil {
+				t.Fatalf("seed project %d: %v", i, err)
+			}
+			if _, err := repo.CreateRelease(ctx, actor, CreateReleaseInput{
+				Title:            fmt.Sprintf("Perf Release %02d", i),
+				BenefitStatement: "Ships faster with strict query budgets.",
+				IdempotencyKey:   fmt.Sprintf("qperf-rel-%s-%02d", id, i),
+			}); err != nil {
+				t.Fatalf("seed release %d: %v", i, err)
+			}
+			if _, err := repo.CreateCampaign(ctx, actor, CreateCampaignInput{
+				Name:      fmt.Sprintf("Perf Campaign %02d", i),
+				Objective: "Verify O(1) campaign listing query counts.",
+			}); err != nil {
+				t.Fatalf("seed campaign %d: %v", i, err)
+			}
+			if _, err := repo.CreateContentDraft(ctx, actor, ContentDraftInput{
+				Title:     fmt.Sprintf("Perf Draft %02d", i),
+				PlainText: fmt.Sprintf("Draft body %02d for query performance verification.", i),
+				Body:      []any{map[string]any{"type": "p", "children": []any{map[string]any{"text": "Perf draft"}}}},
+			}); err != nil {
+				t.Fatalf("seed content draft %d: %v", i, err)
+			}
+			// Seed real UPLOADED assets so ListAssets executes its secondary
+			// audit-log and poster lookup queries at both dataset sizes.
+			assetID := fmt.Sprintf("qperf_asset_%s_%02d", id, i)
+			objectKey := fmt.Sprintf("org/%s/input/%02d-capture.png", orgID, i)
+			if _, err := db.SQL.ExecContext(ctx,
+				`INSERT INTO "asset" (id,"organizationId","objectKey","mediaType",bytes,width,height,status,"createdAt","updatedAt")
+				 VALUES ($1,$2,$3,'image/png',4096,1200,800,'UPLOADED',now(),now())`,
+				assetID, orgID, objectKey,
+			); err != nil {
+				t.Fatalf("seed asset %d: %v", i, err)
+			}
+		}
+	}
+
+	type hotOperation struct {
+		name      string
+		budget    dbtest.QueryBudget
+		expectInc bool
+		run       func() (int, error)
+	}
+
+	// Budgets are calibrated to +2 queries above measured baselines against
+	// PostgreSQL 16 (Bootstrap=10, PageAccess=7, ListWorkspaces=3,
+	// ListProjects=2, ListReleases=2, ListCampaigns=3, ListContentDrafts=7,
+	// ListAssets=4 with rows, ListAuditLogs=5).
+	operations := []hotOperation{
+		{
+			name:   "Bootstrap",
+			budget: hotBudget("Bootstrap", 12),
+			run: func() (int, error) {
+				snap, err := repo.Bootstrap(ctx, actor)
+				if err != nil {
+					return 0, err
+				}
+				if snap.Organization.ID != orgID {
+					return 0, fmt.Errorf("unexpected org %q", snap.Organization.ID)
+				}
+				return 1, nil
+			},
+		},
+		{
+			name:   "PageAccess",
+			budget: hotBudget("PageAccess", 9),
+			run: func() (int, error) {
+				_, err := repo.PageAccess(ctx, actor)
+				return 1, err
+			},
+		},
+		{
+			name:      "ListWorkspaces",
+			budget:    hotBudget("ListWorkspaces", 5),
+			expectInc: true,
+			run: func() (int, error) {
+				list, err := repo.ListWorkspaces(ctx, actor)
+				if err != nil {
+					return 0, err
+				}
+				return len(list), nil
+			},
+		},
+		{
+			name:      "ListProjects",
+			budget:    hotBudget("ListProjects", 4),
+			expectInc: true,
+			run: func() (int, error) {
+				page, err := repo.ListProjects(ctx, actor, ProjectListQuery{Limit: 24})
+				if err != nil {
+					return 0, err
+				}
+				return len(page.Items), nil
+			},
+		},
+		{
+			name:      "ListReleases",
+			budget:    hotBudget("ListReleases", 4),
+			expectInc: true,
+			run: func() (int, error) {
+				items, err := repo.ListReleases(ctx, actor, 24)
+				if err != nil {
+					return 0, err
+				}
+				return len(items), nil
+			},
+		},
+		{
+			name:      "ListCampaigns",
+			budget:    hotBudget("ListCampaigns", 5),
+			expectInc: true,
+			run: func() (int, error) {
+				items, err := repo.ListCampaigns(ctx, actor, CampaignListFilter{Limit: 24})
+				if err != nil {
+					return 0, err
+				}
+				return len(items), nil
+			},
+		},
+		{
+			name:      "ListContentDrafts",
+			budget:    hotBudget("ListContentDrafts", 9),
+			expectInc: true,
+			run: func() (int, error) {
+				page, err := repo.ListContentDrafts(ctx, actor, ContentDraftListQuery{Limit: 24})
+				if err != nil {
+					return 0, err
+				}
+				return len(page.Items), nil
+			},
+		},
+		{
+			name:      "ListAssets",
+			budget:    hotBudget("ListAssets", 6),
+			expectInc: true,
+			run: func() (int, error) {
+				page, err := repo.ListAssets(ctx, actor, AssetListOptions{Limit: 24})
+				if err != nil {
+					return 0, err
+				}
+				return len(page.Assets), nil
+			},
+		},
+		{
+			name:      "ListAuditLogs",
+			budget:    hotBudget("ListAuditLogs", 7),
+			expectInc: true,
+			run: func() (int, error) {
+				page, err := repo.ListAuditLogs(ctx, actor, AuditLogQuery{Limit: 24})
+				if err != nil {
+					return 0, err
+				}
+				return len(page.Items), nil
+			},
+		},
+	}
+
+	// Phase 1: measure with 2 seeded rows per collection (and 2 workspaces).
+	seedExtraWorkspaces(0, 1)
+	seedItems(0, 2)
+
+	// One unmeasured warmup pass eliminates cold pool-dial latency jitter.
+	for _, op := range operations {
+		if _, err := op.run(); err != nil {
+			t.Fatalf("%s warmup failed: %v", op.name, err)
+		}
+	}
+
+	smallQueryCounts := make(map[string]int, len(operations))
+	smallItemCounts := make(map[string]int, len(operations))
+	for _, op := range operations {
+		recorder.Reset()
+		items, err := op.run()
+		if err != nil {
+			t.Fatalf("%s (N=2) failed: %v", op.name, err)
+		}
+		if items == 0 {
+			t.Fatalf("%s (N=2) returned 0 items; fixture seeding is incomplete", op.name)
+		}
+		recorder.AssertBudget(t, op.budget)
+		smallQueryCounts[op.name] = recorder.Count()
+		smallItemCounts[op.name] = items
+	}
+
+	// Phase 2: grow dataset 6x (total 12 rows per collection, 7 workspaces) and
+	// prove both growing results and O(1) query-count invariance.
+	seedExtraWorkspaces(1, 5)
+	seedItems(2, 10)
+	for _, op := range operations {
+		recorder.Reset()
+		items, err := op.run()
+		if err != nil {
+			t.Fatalf("%s (N=12) failed: %v", op.name, err)
+		}
+		if op.expectInc && items <= smallItemCounts[op.name] {
+			t.Fatalf("%s returned %d items in phase 2 vs %d in phase 1; expected dataset growth to be observed",
+				op.name, items, smallItemCounts[op.name])
+		}
+		recorder.AssertBudget(t, op.budget)
+		largeCount := recorder.Count()
+		if largeCount > smallQueryCounts[op.name] {
+			t.Fatalf("%s exhibits N+1 query growth: executed %d queries at N=2 (%d items) vs %d queries at N=12 (%d items)",
+				op.name, smallQueryCounts[op.name], smallItemCounts[op.name], largeCount, items)
+		}
+		t.Logf("%-18s items=%2d->%2d queries=%2d->%2d total=%s max=%s",
+			op.name, smallItemCounts[op.name], items, smallQueryCounts[op.name], largeCount,
+			recorder.TotalDuration().Round(time.Microsecond),
+			recorder.MaxQueryDuration().Round(time.Microsecond))
+	}
+}
+
+// TestDatabaseIndexesAreValidAndHotQueriesUseIndexes verifies that all critical
+// performance indexes exist and are valid, and that PostgreSQL selects the
+// exact intended secondary index (never a pkey fallback or sequential scan) on
+// hot platform queries.
+func TestDatabaseIndexesAreValidAndHotQueriesUseIndexes(t *testing.T) {
+	db := openQueryPerfDB(t)
+	ctx := context.Background()
+
+	// 1. No invalid or unready indexes (e.g., failed CONCURRENTLY builds).
+	var invalidIndexes int
+	if err := db.SQL.QueryRowContext(ctx, `
+		SELECT COUNT(*)::int
+		FROM pg_index i
+		JOIN pg_class c ON c.oid = i.indexrelid
+		JOIN pg_namespace n ON n.oid = c.relnamespace
+		WHERE n.nspname = 'public' AND NOT (i.indisvalid AND i.indisready)
+	`).Scan(&invalidIndexes); err != nil {
+		t.Fatalf("query invalid indexes: %v", err)
+	}
+	if invalidIndexes != 0 {
+		t.Fatalf("found %d invalid/unready indexes in public schema", invalidIndexes)
+	}
+
+	// 2. Critical performance indexes from 20261127090000_performance_indexes.sql exist.
+	requiredIndexes := []string{
+		"asset_pending_failed_updatedAt_idx",
+		"scheduled_post_due_idx",
+		"scheduled_post_organizationId_scheduledFor_id_idx",
+		"release_organizationId_updatedAt_id_idx",
+		"content_draft_organizationId_pinnedAt_id_idx",
+		"content_draft_organizationId_createdAt_id_idx",
+		"analytics_snapshot_latest_subject_idx",
+		"audit_log_searchText_trgm_idx",
+		"asset_objectKey_trgm_idx",
+	}
+	for _, idxName := range requiredIndexes {
+		var exists bool
+		if err := db.SQL.QueryRowContext(ctx, `
+			SELECT EXISTS (
+				SELECT 1 FROM pg_indexes
+				WHERE schemaname = 'public' AND indexname = $1
+			)
+		`, idxName).Scan(&exists); err != nil {
+			t.Fatalf("check index %s: %v", idxName, err)
+		}
+		if !exists {
+			t.Fatalf("required performance index %q is missing from public schema", idxName)
+		}
+	}
+
+	// 3. EXPLAIN index-viability checks on high-traffic queries.
+	// Using enable_seqscan = off inside a read-only transaction proves that the
+	// exact expected secondary index covers each predicate and ordering without
+	// falling back to a sequential scan or primary-key scan + filter.
+	const probeOrg = "org_explain_probe"
+	const probeUser = "user_explain_probe"
+	hotQueries := []struct {
+		name          string
+		query         string
+		args          []any
+		expectedIndex string
+		maxExecMS     float64
+	}{
+		{
+			name:          "scheduled_post_due_sweep",
+			query:         `SELECT id FROM scheduled_post WHERE "status" = 'SCHEDULED' AND "scheduledFor" <= now() ORDER BY "scheduledFor" ASC LIMIT 50`,
+			expectedIndex: "scheduled_post_due_idx",
+			maxExecMS:     50,
+		},
+		{
+			name:          "scheduled_post_org_keyset",
+			query:         `SELECT id FROM scheduled_post WHERE "organizationId" = $1 ORDER BY "scheduledFor" DESC, id DESC LIMIT 24`,
+			args:          []any{probeOrg},
+			expectedIndex: "scheduled_post_organizationId_scheduledFor_id_idx",
+			maxExecMS:     50,
+		},
+		{
+			name:          "release_org_keyset",
+			query:         `SELECT id FROM release WHERE "organizationId" = $1 ORDER BY "updatedAt" DESC, id DESC LIMIT 24`,
+			args:          []any{probeOrg},
+			expectedIndex: "release_organizationId_updatedAt_id_idx",
+			maxExecMS:     50,
+		},
+		{
+			name:          "content_draft_org_keyset",
+			query:         `SELECT id FROM content_draft WHERE "organizationId" = $1 ORDER BY "createdAt" DESC, id DESC LIMIT 24`,
+			args:          []any{probeOrg},
+			expectedIndex: "content_draft_organizationId_createdAt_id_idx",
+			maxExecMS:     50,
+		},
+		{
+			name:          "content_draft_pinned_partial",
+			query:         `SELECT id FROM content_draft WHERE "organizationId" = $1 AND "pinnedAt" IS NOT NULL ORDER BY "pinnedAt" DESC, id DESC LIMIT 24`,
+			args:          []any{probeOrg},
+			expectedIndex: "content_draft_organizationId_pinnedAt_id_idx",
+			maxExecMS:     50,
+		},
+		{
+			name:          "asset_cleanup_partial",
+			query:         `SELECT id FROM asset WHERE "status" IN ('PENDING', 'FAILED') AND "updatedAt" < now() ORDER BY "updatedAt" ASC LIMIT 50`,
+			expectedIndex: "asset_pending_failed_updatedAt_idx",
+			maxExecMS:     50,
+		},
+		{
+			name:          "audit_log_trgm_search",
+			query:         `SELECT id FROM audit_log WHERE "searchText" ILIKE '%release%' LIMIT 24`,
+			expectedIndex: "audit_log_searchText_trgm_idx",
+			maxExecMS:     50,
+		},
+		{
+			name:          "asset_object_key_trgm_search",
+			query:         `SELECT id FROM asset WHERE "objectKey" ILIKE '%thumbnail%' LIMIT 24`,
+			expectedIndex: "asset_objectKey_trgm_idx",
+			maxExecMS:     50,
+		},
+		{
+			name:          "member_org_user_lookup",
+			query:         `SELECT id, role FROM member WHERE "organizationId" = $1 AND "userId" = $2`,
+			args:          []any{probeOrg, probeUser},
+			expectedIndex: "member_organizationId_userId_key",
+			maxExecMS:     50,
+		},
+	}
+
+	for _, tc := range hotQueries {
+		t.Run(tc.name, func(t *testing.T) {
+			plan, err := dbtest.ExplainIndexPlan(ctx, db.SQL, tc.query, tc.args...)
+			if err != nil {
+				t.Fatalf("EXPLAIN failed for %s: %v", tc.name, err)
+			}
+			if !slices.Contains(plan.IndexNames, tc.expectedIndex) {
+				t.Fatalf("%s did not use expected index %q (used=%v nodes=%v seqScans=%v)\nplan=%s",
+					tc.name, tc.expectedIndex, plan.IndexNames, plan.NodeTypes, plan.SeqScanTables, plan.RawJSON)
+			}
+			if len(plan.SeqScanTables) != 0 {
+				t.Fatalf("%s unexpectedly performed sequential scans on %v (indexes=%v)\nplan=%s",
+					tc.name, plan.SeqScanTables, plan.IndexNames, plan.RawJSON)
+			}
+			if plan.ExecutionMS > tc.maxExecMS {
+				t.Fatalf("%s execution time %.2fms exceeded budget %.2fms (indexes=%v)",
+					tc.name, plan.ExecutionMS, tc.maxExecMS, plan.IndexNames)
+			}
+			t.Logf("%s indexes=%v exec=%.3fms", tc.name, plan.IndexNames, plan.ExecutionMS)
+		})
+	}
+
+	// Negative control: an unindexed substring filter cannot satisfy a named
+	// secondary index and must surface as a sequential scan.
+	t.Run("unindexed_predicate_negative_control", func(t *testing.T) {
+		plan, err := dbtest.ExplainIndexPlan(ctx, db.SQL, `SELECT id FROM project WHERE name ILIKE '%unindexed%' LIMIT 10`)
+		if err != nil {
+			t.Fatalf("negative control EXPLAIN failed: %v", err)
+		}
+		if !slices.Contains(plan.SeqScanTables, "project") {
+			t.Fatalf("expected unindexed project.name ILIKE to produce a Seq Scan on project, got seqScans=%v indexes=%v",
+				plan.SeqScanTables, plan.IndexNames)
+		}
+	})
+}

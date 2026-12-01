@@ -1,4 +1,4 @@
-.PHONY: generate fmt fmt-check test race vet check build
+.PHONY: generate fmt fmt-check test race vet check build ci-check
 
 # The packages whose tests run under the race detector. This list is the one
 # source of truth: CI runs `make race`, so a package added here is covered
@@ -8,6 +8,8 @@
 RACE_PACKAGES := \
 	./internal/agentclients \
 	./internal/authstore \
+	./internal/database \
+	./internal/database/dbtest \
 	./internal/enrichment \
 	./internal/httpapi \
 	./internal/maintenance \
