@@ -906,6 +906,7 @@ export function NewDraftMenu({ compact = false }: { compact?: boolean }) {
     // A secondary split button: Schedule is the page's one primary action.
     <div
       className={cn('flex items-center', compact ? '' : 'mx-3 mt-2')}
+      data-opens-editor
       data-tour-id="write-new-draft"
     >
       <Button

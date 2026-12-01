@@ -5,6 +5,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   statSync,
   writeFileSync,
@@ -505,15 +506,29 @@ test('secret scanner detects all 9 patterns, handles hunk ++ lines and user git 
 
   // CLI git mode: still catches staged secrets when user git config enables
   // diff.mnemonicPrefix and diff.noprefix.
+  // The pre-push hook runs this test, and git exports GIT_DIR to hooks: with it
+  // inherited, these calls would re-initialize, configure and stage into the
+  // real repository instead of repoDir.
+  const env = { ...process.env }
+  for (const key of Object.keys(env)) if (key.startsWith('GIT_')) delete env[key]
   const repoDir = join(tempDir, 'repo')
-  execFileSync('git', ['init', repoDir], { stdio: 'ignore' })
-  execFileSync('git', ['-C', repoDir, 'config', 'diff.mnemonicPrefix', 'true'])
-  execFileSync('git', ['-C', repoDir, 'config', 'diff.noprefix', 'true'])
+  execFileSync('git', ['init', repoDir], { env, stdio: 'ignore' })
+  assert.equal(
+    execFileSync('git', ['-C', repoDir, 'rev-parse', '--show-toplevel'], {
+      encoding: 'utf8',
+      env,
+    }).trim(),
+    realpathSync(repoDir),
+    'git must operate on the temp repository, not one named by an inherited GIT_DIR'
+  )
+  execFileSync('git', ['-C', repoDir, 'config', 'diff.mnemonicPrefix', 'true'], { env })
+  execFileSync('git', ['-C', repoDir, 'config', 'diff.noprefix', 'true'], { env })
   writeFileSync(join(repoDir, 'config.ts'), `export const key = "${samples[1]}"\n`)
-  execFileSync('git', ['-C', repoDir, 'add', 'config.ts'])
+  execFileSync('git', ['-C', repoDir, 'add', 'config.ts'], { env })
   const gitProc = spawnSync(process.execPath, [cliPath, '--staged'], {
     cwd: repoDir,
     encoding: 'utf8',
+    env,
   })
   assert.equal(gitProc.status, 1)
   assert.match(gitProc.stderr, /AWS access key ID/)
