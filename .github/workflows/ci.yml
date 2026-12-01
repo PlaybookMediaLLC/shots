@@ -77,6 +77,12 @@ jobs:
           if [[ "$count" -le 50 ]]; then
             printf '%s\n' "$files" | sed '/^$/d; s/^/- /' >> "$GITHUB_STEP_SUMMARY"
           fi
+      - name: Scan diff for leaked credentials
+        run: |
+          set -euo pipefail
+          if git rev-parse --verify --quiet HEAD^1 >/dev/null; then
+            node dev/secret-scan.mjs --diff HEAD^1
+          fi
       # Area filters, not test selection: a job is skipped only when nothing it
       # can observe changed. An unreadable diff runs everything.
       - name: Decide which areas must run
@@ -193,6 +199,13 @@ jobs:
             sleep 1
           done
           exit 1
+      - name: Enforce production bundle size budgets
+        run: |
+          set -euo pipefail
+          docker run --rm --entrypoint node \
+            --volume "$PWD/clients/apps/web/scripts/check-bundle-budget.mjs:/tmp/check-bundle-budget.mjs:ro" \
+            screenshot-studio:${{ github.sha }} \
+            /tmp/check-bundle-budget.mjs /app/clients/apps/web/.next | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Export the tested image
         run: |
           docker save screenshot-studio:${{ github.sha }} screenshot-studio-web-e2e:latest |
@@ -323,6 +336,7 @@ jobs:
       # packages still come from the cache.
       GOFLAGS: -count=1
       MAINTENANCE_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/maintenance_test?sslmode=disable
+      PLATFORM_MIGRATION_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/platform_migration_test?sslmode=disable
       SOCIAL_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/social_test?sslmode=disable
       PUBLISHING_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/shared_cutover_test?sslmode=disable
       NOTIFICATIONS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/notifications_test?sslmode=disable
@@ -391,9 +405,11 @@ jobs:
       - if: matrix.suite == 'vet'
         run: make vet
       # psql ships with the runner image.
-      - name: Create the social test database
+      - name: Create the social and platform migration test databases
         if: matrix.suite == 'test-1' || matrix.suite == 'test-2' || matrix.suite == 'race'
-        run: psql postgresql://postgres:postgres@127.0.0.1:5432/publishing_acceptance -c 'CREATE DATABASE social_test'
+        run: |
+          psql postgresql://postgres:postgres@127.0.0.1:5432/publishing_acceptance -c 'CREATE DATABASE social_test'
+          psql postgresql://postgres:postgres@127.0.0.1:5432/publishing_acceptance -c 'CREATE DATABASE platform_migration_test'
       - name: Create and migrate Founder Hub test databases
         if: matrix.suite == 'test-1' || matrix.suite == 'test-2' || matrix.suite == 'race'
         run: |

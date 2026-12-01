@@ -303,3 +303,24 @@ test('the Go build cache keeps one entry per leg and dependency set', () => {
     /if: \(matrix\.suite == 'test-1' \|\| matrix\.suite == 'race'\) && steps\.go-cache\.outputs\.cache-hit != 'true'/
   )
 })
+
+test('the web image job enforces production bundle size budgets with pipefail', () => {
+  const rest = workflow.slice(workflow.indexOf('\n  web-image:\n') + 1)
+  const job = rest.slice(0, rest.search(/\n {2}[a-z][a-z0-9-]*:\n/))
+  assert.match(job, /Enforce production bundle size budgets/)
+  assert.match(job, /set -euo pipefail[\s\S]*check-bundle-budget\.mjs/)
+})
+
+test('go-checks provisions PLATFORM_MIGRATION_TEST_DATABASE_URL so migration tests never silently skip', () => {
+  const rest = workflow.slice(workflow.indexOf('\n  go-checks:\n') + 1)
+  const job = rest.slice(0, rest.search(/\n {2}[a-z][a-z0-9-]*:\n/))
+  assert.match(job, /PLATFORM_MIGRATION_TEST_DATABASE_URL: .*\/platform_migration_test\b/)
+  assert.match(job, /CREATE DATABASE platform_migration_test/)
+})
+
+test('the plan job scans every diff for leaked credentials', () => {
+  const rest = workflow.slice(workflow.indexOf('\n  plan:\n') + 1)
+  const job = rest.slice(0, rest.search(/\n {2}[a-z][a-z0-9-]*:\n/))
+  assert.match(job, /Scan diff for leaked credentials/)
+  assert.match(job, /node dev\/secret-scan\.mjs --diff HEAD\^1/)
+})

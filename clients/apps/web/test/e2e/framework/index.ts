@@ -6,6 +6,7 @@ import { createIdentity, type E2EIdentity, waitForHydration } from './flow'
 import { getActiveOrganizationId } from './auth'
 import { createPublishingWorkspace, unbindTestGoOrganization } from './publishing'
 import { closeSharedDatabase } from './services'
+import { attachContextRuntimeGuard } from './runtime-guard'
 import {
   PRODUCT_TOUR_RESOLVED_KEY,
   PRODUCT_TOURS,
@@ -113,6 +114,10 @@ export async function quietProductToursIn(context: BrowserContext): Promise<void
 
 export const test = base.extend<
   {
+    /** Opt out of failing the test on uncaught pageerror or React hydration errors. */
+    allowRuntimeErrors: boolean
+    /** Opt in to failing the test on any unexpected same-origin 5xx response (default: true allows intentional 5xx specs). */
+    allowServerErrors: boolean
     app: App
     budget: void
     failureContext: void
@@ -120,6 +125,7 @@ export const test = base.extend<
     /** Let the first-visit product tour start by itself; off, so it covers no other spec's page. */
     productTour: boolean
     quietProductTours: void
+    runtimeGuard: void
     thirdPartyAssets: boolean
     thirdPartyAssetsRoute: void
     startInWorkspace: void
@@ -197,7 +203,9 @@ export const test = base.extend<
     { auto: true },
   ],
 
-  // A failure names the test's identity, never its password.
+  // A failure names the test's identity, never its password. Declared before
+  // `runtimeGuard` (which depends on it) so teardown still attaches identity if
+  // `runtimeGuard` fails a test.
   failureContext: [
     async ({ identity }, provide, testInfo) => {
       await provide()
@@ -206,6 +214,41 @@ export const test = base.extend<
           body: JSON.stringify({ email: identity.email, workspaceName: identity.workspaceName }),
           contentType: 'application/json',
         })
+      }
+    },
+    { auto: true },
+  ],
+
+  // Guard every spec (including popups/new tabs in the same context) against
+  // uncaught runtime exceptions and React hydration mismatches, plus opt-in
+  // same-origin 5xx detection.
+  allowRuntimeErrors: [false, { option: true }],
+  allowServerErrors: [true, { option: true }],
+  runtimeGuard: [
+    async (
+      {
+        allowRuntimeErrors,
+        allowServerErrors,
+        baseURL,
+        context,
+        failureContext: _failureContext,
+        page: _page,
+      },
+      provide,
+      testInfo
+    ) => {
+      void _failureContext
+      void _page
+      const appOrigin = new URL(baseURL ?? 'http://localhost:3000').origin
+      const issues = attachContextRuntimeGuard(context, appOrigin)
+      await provide()
+      if (testInfo.status !== 'passed') return
+      if (!allowRuntimeErrors) {
+        expect(issues.pageErrors, 'Uncaught pageerror during test').toEqual([])
+        expect(issues.hydrationErrors, 'React hydration error during test').toEqual([])
+      }
+      if (!allowServerErrors) {
+        expect(issues.serverErrors, 'Unexpected same-origin 5xx response during test').toEqual([])
       }
     },
     { auto: true },
@@ -273,7 +316,7 @@ export const test = base.extend<
   ],
 })
 
-export type { Browser, Download, Locator, Page, Request, Route } from '@playwright/test'
+export type { Browser, Download, Locator, Page, Request, Route, TestInfo } from '@playwright/test'
 export type { E2EIdentity }
 export { waitForHydration }
 
