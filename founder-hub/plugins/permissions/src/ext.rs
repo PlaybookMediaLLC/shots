@@ -453,26 +453,27 @@ impl<'a, R: tauri::Runtime, M: tauri::Manager<R>> Permissions<'a, R, M> {
     async fn request_calendar(&self) -> Result<(), crate::Error> {
         #[cfg(target_os = "macos")]
         {
-            use objc2_foundation::NSError;
+            // On a blocking thread: the store and its completion block are not Send,
+            // and must stay alive until macOS answers, without blocking async workers.
+            let _ = tokio::task::spawn_blocking(|| {
+                use objc2_foundation::NSError;
 
-            let event_store = unsafe { EKEventStore::new() };
-            let (tx, rx) = tokio::sync::oneshot::channel::<bool>();
-            let tx = std::sync::Mutex::new(Some(tx));
-            let completion =
-                block2::RcBlock::new(move |granted: objc2::runtime::Bool, _error: *mut NSError| {
-                    if let Ok(mut guard) = tx.lock()
-                        && let Some(sender) = guard.take()
-                    {
-                        let _ = sender.send(granted.as_bool());
-                    }
-                });
+                let event_store = unsafe { EKEventStore::new() };
+                let (tx, rx) = std::sync::mpsc::channel::<bool>();
+                let completion = block2::RcBlock::new(
+                    move |granted: objc2::runtime::Bool, _error: *mut NSError| {
+                        let _ = tx.send(granted.as_bool());
+                    },
+                );
 
-            unsafe {
-                event_store
-                    .requestFullAccessToEventsWithCompletion(&*completion as *const _ as *mut _)
-            };
+                unsafe {
+                    event_store
+                        .requestFullAccessToEventsWithCompletion(&*completion as *const _ as *mut _)
+                };
 
-            let _ = tokio::time::timeout(std::time::Duration::from_secs(60), rx).await;
+                let _ = rx.recv_timeout(std::time::Duration::from_secs(60));
+            })
+            .await;
         }
 
         Ok(())
@@ -481,26 +482,28 @@ impl<'a, R: tauri::Runtime, M: tauri::Manager<R>> Permissions<'a, R, M> {
     async fn request_reminders(&self) -> Result<(), crate::Error> {
         #[cfg(target_os = "macos")]
         {
-            use objc2_foundation::NSError;
+            // On a blocking thread: the store and its completion block are not Send,
+            // and must stay alive until macOS answers, without blocking async workers.
+            let _ = tokio::task::spawn_blocking(|| {
+                use objc2_foundation::NSError;
 
-            let event_store = unsafe { EKEventStore::new() };
-            let (tx, rx) = tokio::sync::oneshot::channel::<bool>();
-            let tx = std::sync::Mutex::new(Some(tx));
-            let completion =
-                block2::RcBlock::new(move |granted: objc2::runtime::Bool, _error: *mut NSError| {
-                    if let Ok(mut guard) = tx.lock()
-                        && let Some(sender) = guard.take()
-                    {
-                        let _ = sender.send(granted.as_bool());
-                    }
-                });
+                let event_store = unsafe { EKEventStore::new() };
+                let (tx, rx) = std::sync::mpsc::channel::<bool>();
+                let completion = block2::RcBlock::new(
+                    move |granted: objc2::runtime::Bool, _error: *mut NSError| {
+                        let _ = tx.send(granted.as_bool());
+                    },
+                );
 
-            unsafe {
-                event_store
-                    .requestFullAccessToRemindersWithCompletion(&*completion as *const _ as *mut _)
-            };
+                unsafe {
+                    event_store.requestFullAccessToRemindersWithCompletion(
+                        &*completion as *const _ as *mut _,
+                    )
+                };
 
-            let _ = tokio::time::timeout(std::time::Duration::from_secs(60), rx).await;
+                let _ = rx.recv_timeout(std::time::Duration::from_secs(60));
+            })
+            .await;
         }
 
         Ok(())
@@ -509,28 +512,29 @@ impl<'a, R: tauri::Runtime, M: tauri::Manager<R>> Permissions<'a, R, M> {
     async fn request_contacts(&self) -> Result<(), crate::Error> {
         #[cfg(target_os = "macos")]
         {
-            use objc2_foundation::NSError;
+            // On a blocking thread: the store and its completion block are not Send,
+            // and must stay alive until macOS answers, without blocking async workers.
+            let _ = tokio::task::spawn_blocking(|| {
+                use objc2_foundation::NSError;
 
-            let contacts_store = unsafe { CNContactStore::new() };
-            let (tx, rx) = tokio::sync::oneshot::channel::<bool>();
-            let tx = std::sync::Mutex::new(Some(tx));
-            let completion =
-                block2::RcBlock::new(move |granted: objc2::runtime::Bool, _error: *mut NSError| {
-                    if let Ok(mut guard) = tx.lock()
-                        && let Some(sender) = guard.take()
-                    {
-                        let _ = sender.send(granted.as_bool());
-                    }
-                });
-
-            unsafe {
-                contacts_store.requestAccessForEntityType_completionHandler(
-                    CNEntityType::Contacts,
-                    &completion,
+                let contacts_store = unsafe { CNContactStore::new() };
+                let (tx, rx) = std::sync::mpsc::channel::<bool>();
+                let completion = block2::RcBlock::new(
+                    move |granted: objc2::runtime::Bool, _error: *mut NSError| {
+                        let _ = tx.send(granted.as_bool());
+                    },
                 );
-            };
 
-            let _ = tokio::time::timeout(std::time::Duration::from_secs(60), rx).await;
+                unsafe {
+                    contacts_store.requestAccessForEntityType_completionHandler(
+                        CNEntityType::Contacts,
+                        &completion,
+                    );
+                };
+
+                let _ = rx.recv_timeout(std::time::Duration::from_secs(60));
+            })
+            .await;
         }
 
         Ok(())
@@ -539,25 +543,25 @@ impl<'a, R: tauri::Runtime, M: tauri::Manager<R>> Permissions<'a, R, M> {
     async fn request_microphone(&self) -> Result<(), crate::Error> {
         #[cfg(target_os = "macos")]
         {
-            let (tx, rx) = tokio::sync::oneshot::channel::<bool>();
-            let tx = std::sync::Mutex::new(Some(tx));
-            let completion = block2::RcBlock::new(move |granted: objc2::runtime::Bool| {
-                if let Ok(mut guard) = tx.lock()
-                    && let Some(sender) = guard.take()
-                {
-                    let _ = sender.send(granted.as_bool());
+            // On a blocking thread: the completion block is not Send and must stay
+            // alive until macOS answers, without blocking async workers.
+            let _ = tokio::task::spawn_blocking(|| {
+                let (tx, rx) = std::sync::mpsc::channel::<bool>();
+                let completion = block2::RcBlock::new(move |granted: objc2::runtime::Bool| {
+                    let _ = tx.send(granted.as_bool());
+                });
+
+                unsafe {
+                    let media_type = AVMediaTypeAudio.unwrap();
+                    AVCaptureDevice::requestAccessForMediaType_completionHandler(
+                        media_type,
+                        &completion,
+                    );
                 }
-            });
 
-            unsafe {
-                let media_type = AVMediaTypeAudio.unwrap();
-                AVCaptureDevice::requestAccessForMediaType_completionHandler(
-                    media_type,
-                    &completion,
-                );
-            }
-
-            let _ = tokio::time::timeout(std::time::Duration::from_secs(60), rx).await;
+                let _ = rx.recv_timeout(std::time::Duration::from_secs(60));
+            })
+            .await;
         }
 
         #[cfg(not(target_os = "macos"))]

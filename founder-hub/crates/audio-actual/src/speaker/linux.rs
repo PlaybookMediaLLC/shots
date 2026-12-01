@@ -611,7 +611,7 @@ fn pulseaudio_capture_loop(
     mainloop.lock();
     let _ = stream.disconnect();
     drop(stream);
-    drop(_context);
+    drop(context);
     mainloop.unlock();
     mainloop.stop();
     alive.store(false, Ordering::Release);
