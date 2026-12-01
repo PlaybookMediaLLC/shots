@@ -16,6 +16,7 @@ tokio = { workspace = true, features = ["macros"] }
 
 [dependencies]
 tauri = { workspace = true, features = ["test"] }
+tokio = { workspace = true, features = ["rt"] }
 tauri-specta = { workspace = true, features = ["derive", "typescript"] }
 
 anlg-export-core = { workspace = true }
