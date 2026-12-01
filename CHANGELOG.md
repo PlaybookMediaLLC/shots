@@ -1,5 +1,32 @@
 # Changelog
 
+## [2.58.0](https://github.com/PlaybookMediaLLC/shots/compare/v2.57.0...v2.58.0) (2026-11-30)
+
+
+### Features
+
+* **founder-hub:** integrate Founder Hub into the monorepo with subpath releases ([807c7d8](https://github.com/PlaybookMediaLLC/shots/commit/807c7d86102768f2687fadd38c8f1470137c60ec))
+* **founder-hub:** serve releases, updates and plugins from the Shots repository ([33740b4](https://github.com/PlaybookMediaLLC/shots/commit/33740b43255577ed3710a46ba1057ee5b7c38b82))
+* **video:** expand destination-aware video studio, captions, and publishing workflow ([74753ad](https://github.com/PlaybookMediaLLC/shots/commit/74753ad5858b74971d6a60d6d51d1bbc443fb738))
+* **video:** expand video studio, captions, and publishing workflow ([8106b50](https://github.com/PlaybookMediaLLC/shots/commit/8106b50e7bcdace92006dc23f6db9a663c88cb8a))
+* **video:** integrate 3-variant Gemini AI video covers into unified Assistant ([#690](https://github.com/PlaybookMediaLLC/shots/issues/690)) ([b9d3df0](https://github.com/PlaybookMediaLLC/shots/commit/b9d3df0a21ee8fa5fef35ad4c0811a44b56808f4))
+
+
+### Bug Fixes
+
+* **ci:** format probe.go and update test expectations for video limits ([85af3d2](https://github.com/PlaybookMediaLLC/shots/commit/85af3d259ed8caee624c9487d005bf8916900b12))
+* **ci:** read the changed-file list from a file in the Plan job ([b83b660](https://github.com/PlaybookMediaLLC/shots/commit/b83b660826f25791f89e0bf054e5092a36339fc1))
+* **founder-hub:** finish interrupted releases from the tagged commit ([8f395da](https://github.com/PlaybookMediaLLC/shots/commit/8f395dabdc9390c5359331b8e2b5586077e9f0a6))
+* **founder-hub:** give the Shots hub roles the access their grants intend ([5021f93](https://github.com/PlaybookMediaLLC/shots/commit/5021f93d3cc424b5d200a692a02914396c49e97a))
+* **founder-hub:** harden the release and CI paths found in review ([27ca1f6](https://github.com/PlaybookMediaLLC/shots/commit/27ca1f646fe9a023d5214e83a27f85592df70073))
+* **founder-hub:** keep Nango connection registration service-only ([d68ff16](https://github.com/PlaybookMediaLLC/shots/commit/d68ff16f027cc873b635ca050a2b84c1ea0d3be7))
+
+
+### Performance Improvements
+
+* **db:** index slow API lookups found by EXPLAIN ANALYZE ([#693](https://github.com/PlaybookMediaLLC/shots/issues/693)) ([84c2b32](https://github.com/PlaybookMediaLLC/shots/commit/84c2b3259834b552b323e336b1016b13f6ba5bbc))
+* **product:** batch three N+1 query patterns ([#694](https://github.com/PlaybookMediaLLC/shots/issues/694)) ([b62e180](https://github.com/PlaybookMediaLLC/shots/commit/b62e1808f9a0234542252cfa2713e1e515ca1481))
+
 ## [2.57.0](https://github.com/PlaybookMediaLLC/shots/compare/v2.56.1...v2.57.0) (2026-11-28)
 
 
