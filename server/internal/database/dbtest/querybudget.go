@@ -346,9 +346,12 @@ func ParseExplainJSON(raw string) (*ExplainSummary, error) {
 }
 
 // ExplainIndexPlan runs EXPLAIN (ANALYZE, FORMAT JSON) inside a rolled-back
-// read-only transaction with `SET LOCAL enable_seqscan = off`, proving that
-// PostgreSQL can satisfy the query with a matching index even when test tables
-// contain only a few rows.
+// read-only transaction with `SET LOCAL enable_seqscan = off` and
+// `enable_sort = off`, proving that PostgreSQL can satisfy the query's predicate
+// and ORDER BY with a matching index even when test tables contain only a few
+// rows. Without enable_sort = off, a probe that matches no rows makes "scan any
+// index on the leading column, then sort nothing" cost the same as the ordered
+// index scan, and table statistics left by other tests decide between them.
 func ExplainIndexPlan(ctx context.Context, db *stdsql.DB, query string, args ...any) (*ExplainSummary, error) {
 	tx, err := db.BeginTx(ctx, &stdsql.TxOptions{ReadOnly: true})
 	if err != nil {
@@ -357,6 +360,9 @@ func ExplainIndexPlan(ctx context.Context, db *stdsql.DB, query string, args ...
 	defer tx.Rollback()
 	if _, err := tx.ExecContext(ctx, `SET LOCAL enable_seqscan = off`); err != nil {
 		return nil, fmt.Errorf("disable seqscan for index viability check: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `SET LOCAL enable_sort = off`); err != nil {
+		return nil, fmt.Errorf("disable explicit sort for index viability check: %w", err)
 	}
 	var raw string
 	if err := tx.QueryRowContext(ctx, "EXPLAIN (ANALYZE, FORMAT JSON) "+query, args...).Scan(&raw); err != nil {

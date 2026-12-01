@@ -302,12 +302,24 @@ function FrameLayout({
     },
   ])
   React.useEffect(() => {
-    const timer = setTimeout(() => {
+    // Loaded ahead, so the palette's input is there for the first keystroke.
+    const timer = setTimeout(() => void import('./CommandPalette'), 0)
+    // The editor is about 1 MB compressed, so it waits for the first pointer move, key or
+    // touch: ready before a draft opens, without weighing on every visit to the post list.
+    const intent = ['pointerover', 'keydown', 'touchstart'] as const
+    const stop = () =>
+      intent.forEach((type) => window.removeEventListener(type, preloadEditor, true))
+    function preloadEditor() {
+      stop()
       void import('@/components/drafts/DraftEditor')
-      // Loaded ahead, so the palette's input is there for the first keystroke.
-      void import('./CommandPalette')
-    }, 0)
-    return () => clearTimeout(timer)
+    }
+    intent.forEach((type) =>
+      window.addEventListener(type, preloadEditor, { capture: true, passive: true })
+    )
+    return () => {
+      clearTimeout(timer)
+      stop()
+    }
   }, [])
   return (
     <DraftsDrawerContext.Provider value={() => setDrawer(true)}>
