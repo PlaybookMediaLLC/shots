@@ -696,6 +696,34 @@ test('automated release exemptions require same-repository head and narrow file 
     }).exempt,
     false
   )
+  // Founder Hub's Release Please writes its own metadata under founder-hub/.
+  const founderHubRelease = [
+    'founder-hub/.release-please-manifest.json',
+    'founder-hub/CHANGELOG.md',
+    'founder-hub/apps/watch/apple/Version.xcconfig',
+    'founder-hub/release-version.json',
+    'founder-hub/version.txt',
+  ]
+  assert.equal(
+    checkAutomatedPrExemption({
+      baseRef: 'develop',
+      headRef: 'release-please--branches--develop--components--founder-hub',
+      headRepo: 'PlaybookMediaLLC/shots',
+      repository: 'PlaybookMediaLLC/shots',
+      changedFiles: founderHubRelease,
+    }).exempt,
+    true
+  )
+  assert.equal(
+    checkAutomatedPrExemption({
+      baseRef: 'develop',
+      headRef: 'release-please--branches--develop--components--founder-hub',
+      headRepo: 'PlaybookMediaLLC/shots',
+      repository: 'PlaybookMediaLLC/shots',
+      changedFiles: [...founderHubRelease, 'founder-hub/apps/desktop/src/main.tsx'],
+    }).exempt,
+    false
+  )
 })
 
 test('caption wrapping, multi-chunk splitting, probe duration parsing, and cue sanitization work cleanly', () => {
