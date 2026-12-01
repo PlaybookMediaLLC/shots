@@ -543,8 +543,8 @@ impl<'a, R: tauri::Runtime, M: tauri::Manager<R>> Permissions<'a, R, M> {
     async fn request_microphone(&self) -> Result<(), crate::Error> {
         #[cfg(target_os = "macos")]
         {
-            // On a blocking thread: the store and its completion block are not Send,
-            // and must stay alive until macOS answers, without blocking async workers.
+            // On a blocking thread: the completion block is not Send and must stay
+            // alive until macOS answers, without blocking async workers.
             let _ = tokio::task::spawn_blocking(|| {
                 let (tx, rx) = std::sync::mpsc::channel::<bool>();
                 let completion = block2::RcBlock::new(move |granted: objc2::runtime::Bool| {
