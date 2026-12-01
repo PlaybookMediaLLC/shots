@@ -38,6 +38,18 @@ import {
 // The palette is not part of reading a draft: it loads after the page, ahead of first use.
 const CommandPalette = dynamic(() => import('./CommandPalette'), { ssr: false })
 
+/** Publish pages that are not drafts: /publish/<one of these> opens no editor. */
+const PUBLISH_SECTIONS = new Set(['analyze', 'batches', 'calendar', 'link-checks'])
+
+/** Whether the element is, or sits inside, a draft link or a control marked as opening the editor. */
+function opensEditor(element: Element): boolean {
+  if (element.closest('[data-opens-editor]')) return true
+  const link = element.closest('a[href]')
+  if (!(link instanceof HTMLAnchorElement)) return false
+  const draft = /\/publish\/([^/]+)\/?$/.exec(new URL(link.href).pathname)?.[1]
+  return draft !== undefined && !PUBLISH_SECTIONS.has(draft)
+}
+
 /** The shortcuts the reference lists, with where each applies. */
 export const SHORTCUT_REFERENCE: {
   group: string
@@ -304,17 +316,18 @@ function FrameLayout({
   React.useEffect(() => {
     // Loaded ahead, so the palette's input is there for the first keystroke.
     const timer = setTimeout(() => void import('./CommandPalette'), 0)
-    // The editor is about 1 MB compressed, so it waits for the first pointer move, key or
-    // touch: ready before a draft opens, without weighing on every visit to the post list.
-    const intent = ['pointerover', 'keydown', 'touchstart'] as const
+    // The editor is about 1 MB compressed, so it loads when the pointer or keyboard focus
+    // reaches something that opens it. A visit that only reads the list never downloads it.
+    const intent = ['pointerover', 'focusin'] as const
     const stop = () =>
-      intent.forEach((type) => window.removeEventListener(type, preloadEditor, true))
-    function preloadEditor() {
+      intent.forEach((type) => document.removeEventListener(type, onIntent, true))
+    function onIntent(event: Event) {
+      if (!(event.target instanceof Element) || !opensEditor(event.target)) return
       stop()
       void import('@/components/drafts/DraftEditor')
     }
     intent.forEach((type) =>
-      window.addEventListener(type, preloadEditor, { capture: true, passive: true })
+      document.addEventListener(type, onIntent, { capture: true, passive: true })
     )
     return () => {
       clearTimeout(timer)
