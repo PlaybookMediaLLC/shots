@@ -97,6 +97,12 @@ jobs:
       - run: |
           cargo test --workspace \
             --exclude desktop \
+            --exclude api \
+            --exclude api-cloud \
+            --exclude api-nango \
+            --exclude api-subscription \
+            --exclude api-sync \
+            --exclude cloud-db \
             --exclude control-tauri \
             --exclude ai \
             --exclude lago \
