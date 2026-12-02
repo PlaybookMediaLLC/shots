@@ -131,8 +131,10 @@ func (c *Cloudflare) Connect(ctx context.Context, sessionID string) (*rod.Browse
 		return nil, &Failure{Code: ProviderUnavailable}
 	}
 	conn.SetReadLimit(maxSocketMessage)
-	browser := rod.New().Context(ctx).Client(cdp.New().Start(&socket{ctx: ctx, conn: conn})).NoDefaultDevice()
+	stopClose := context.AfterFunc(ctx, func() { _ = conn.CloseNow() })
+	browser := rod.New().Context(ctx).Client(cdp.New().Start(&socket{ctx: ctx, conn: conn, stopClose: stopClose})).NoDefaultDevice()
 	if err := browser.Connect(); err != nil {
+		stopClose()
 		_ = conn.CloseNow()
 		return nil, &Failure{Code: ProviderUnavailable}
 	}
@@ -146,8 +148,9 @@ const maxSocketMessage = 64 << 20
 // mishandled what Browser Run sends, and its client panics on any frame that is
 // not JSON, which would take a worker down. Only JSON objects pass through here.
 type socket struct {
-	ctx  context.Context
-	conn *websocket.Conn
+	ctx       context.Context
+	conn      *websocket.Conn
+	stopClose func() bool
 }
 
 func (s *socket) Send(data []byte) error { return s.conn.Write(s.ctx, websocket.MessageText, data) }
@@ -156,6 +159,10 @@ func (s *socket) Read() ([]byte, error) {
 	for {
 		_, data, err := s.conn.Read(s.ctx)
 		if err != nil {
+			if s.stopClose != nil {
+				s.stopClose()
+			}
+			_ = s.conn.CloseNow()
 			return nil, err
 		}
 		if len(data) > 0 && data[0] == '{' && json.Valid(data) {

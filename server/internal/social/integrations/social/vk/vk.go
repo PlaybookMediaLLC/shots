@@ -270,7 +270,9 @@ func (p *Provider) uploadOne(ctx context.Context, userID, accessToken, path stri
 // streamUpload GETs the media and streams it as the multipart `photo` field
 // to the upload server (axios + form-data in TS), returning the JSON answer.
 func streamUpload(ctx context.Context, mediaPath, uploadURL string) (map[string]any, error) {
-	getReq, err := http.NewRequestWithContext(ctx, http.MethodGet, mediaPath, nil)
+	getCtx, cancelGet := context.WithCancel(ctx)
+	defer cancelGet()
+	getReq, err := http.NewRequestWithContext(getCtx, http.MethodGet, mediaPath, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -293,7 +295,9 @@ func streamUpload(ctx context.Context, mediaPath, uploadURL string) (map[string]
 
 	pr, pw := io.Pipe()
 	w := multipart.NewWriter(pw)
+	done := make(chan struct{})
 	go func() {
+		defer close(done)
 		h := textproto.MIMEHeader{}
 		h.Set("Content-Disposition", fmt.Sprintf(`form-data; name="photo"; filename="%s"`, slash))
 		h.Set("Content-Type", contentType)
@@ -306,9 +310,13 @@ func streamUpload(ctx context.Context, mediaPath, uploadURL string) (map[string]
 		}
 		pw.CloseWithError(err)
 	}()
+	defer func() {
+		cancelGet()
+		_ = pr.Close()
+		<-done
+	}()
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, uploadURL, pr)
 	if err != nil {
-		pr.Close()
 		return nil, err
 	}
 	req.Header.Set("Content-Type", w.FormDataContentType())

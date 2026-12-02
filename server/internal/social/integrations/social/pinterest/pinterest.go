@@ -444,7 +444,7 @@ func uploadVideo(ctx context.Context, uploadURL string, params [][2]string, vide
 		return err
 	}
 	defer res.Body.Close()
-	_, _ = io.Copy(io.Discard, res.Body)
+	_, _ = io.Copy(io.Discard, io.LimitReader(res.Body, 4096))
 	if res.StatusCode < 200 || res.StatusCode > 299 {
 		return fmt.Errorf("Request failed with status code %d", res.StatusCode)
 	}

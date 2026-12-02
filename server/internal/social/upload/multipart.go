@@ -62,6 +62,7 @@ func ReceiveFile(ctx context.Context, storage Provider, r *http.Request, field s
 	}
 
 	var file *MulterFile
+	fieldCount := 0
 	fail := func(err error) (*MulterFile, map[string]string, error) {
 		// _removeFile: multer drops a file it already stored when the
 		// request fails afterwards
@@ -81,9 +82,20 @@ func ReceiveFile(ctx context.Context, storage Provider, r *http.Request, field s
 		}
 
 		if part.FileName() == "" {
-			value, err := io.ReadAll(part)
+			const (
+				maxFieldBytes = 64 << 10
+				maxFields     = 64
+			)
+			if fieldCount >= maxFields {
+				return fail(httpx.BadRequest("Too many form fields"))
+			}
+			fieldCount++
+			value, err := io.ReadAll(io.LimitReader(part, maxFieldBytes+1))
 			if err != nil {
 				return fail(httpx.BadRequest(err.Error()))
+			}
+			if len(value) > maxFieldBytes {
+				return fail(httpx.BadRequest("Form field too large"))
 			}
 			fields[part.FormName()] = string(value)
 			continue

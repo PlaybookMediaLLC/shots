@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"mime"
 	"mime/multipart"
 	"net"
@@ -296,7 +297,7 @@ func (p *Provider) Post(ctx context.Context, id, accessToken string, posts []int
 	defer res.Body.Close()
 	if res.StatusCode < 200 || res.StatusCode > 299 {
 		var buf bytes.Buffer
-		buf.ReadFrom(res.Body)
+		_, _ = buf.ReadFrom(io.LimitReader(res.Body, 1<<20))
 		status := res.StatusCode
 		if status >= 400 && status < 500 && status != 429 {
 			var data struct {

@@ -140,17 +140,11 @@ async fn download_transcript(
         urlencoding::encode(transcript_id)
     );
     let response = match proxy.get(&path) {
-        Ok(request) => request.send().await,
+        Ok(request) => request.timeout(super::VTT_DOWNLOAD_TIMEOUT).send().await,
         Err(_) => return Vec::new(),
     };
     let Ok(response) = response else {
         return Vec::new();
     };
-    if !response.status().is_success() {
-        return Vec::new();
-    }
-    let Ok(body) = response.text().await else {
-        return Vec::new();
-    };
-    anlg_meeting_import::parse_vtt(&body)
+    super::read_bounded_vtt(response).await
 }

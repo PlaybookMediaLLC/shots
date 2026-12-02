@@ -130,12 +130,14 @@ pub(super) async fn proxy(
     connection_id: &str,
 ) -> Result<OwnedNangoProxy, DriveError> {
     validate_id(connection_id)?;
-    Ok(NangoConnectionState::from_config(&state.config)
-        .build_http_client(&auth, &auth.claims.sub, GoogleDrive::ID, connection_id)
-        .await?
-        .into_proxy()
-        .base_url_override("https://www.googleapis.com")
-        .retries(0))
+    Ok(
+        NangoConnectionState::new(state.nango.clone(), state.config.database.clone())
+            .build_http_client(&auth, &auth.claims.sub, GoogleDrive::ID, connection_id)
+            .await?
+            .into_proxy()
+            .base_url_override("https://www.googleapis.com")
+            .retries(0),
+    )
 }
 
 async fn response(response: reqwest::Response) -> Result<Value, DriveError> {

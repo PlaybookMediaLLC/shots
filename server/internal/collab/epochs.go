@@ -24,16 +24,22 @@ type Epochs interface {
 	Read(ctx context.Context, organizationIDs []string) (int64, map[string]int64, error)
 }
 
+type memoryOrgEpoch struct {
+	count     int64
+	updatedAt time.Time
+}
+
 // MemoryEpochs keeps the counts in this process: one backend replica only.
 type MemoryEpochs struct {
 	mu            sync.Mutex
 	global        int64
-	organizations map[string]int64
+	organizations map[string]memoryOrgEpoch
+	lastSweep     time.Time
 }
 
 // NewMemoryEpochs returns empty in-process counts.
 func NewMemoryEpochs() *MemoryEpochs {
-	return &MemoryEpochs{organizations: map[string]int64{}}
+	return &MemoryEpochs{organizations: map[string]memoryOrgEpoch{}}
 }
 
 // Bump implements Epochs.
@@ -43,7 +49,29 @@ func (m *MemoryEpochs) Bump(_ context.Context, organizationID string) error {
 	if organizationID == "" {
 		m.global++
 	} else {
-		m.organizations[organizationID]++
+		now := time.Now()
+		const (
+			maxMemoryEpochOrgs = 4096
+			memoryEpochSweep   = time.Minute
+		)
+		if len(m.organizations) >= maxMemoryEpochOrgs && (len(m.organizations) >= maxMemoryEpochOrgs*2 || m.lastSweep.IsZero() || now.Sub(m.lastSweep) >= memoryEpochSweep) {
+			m.lastSweep = now
+			cutoff := now.Add(-epochKeyTTL)
+			for id, entry := range m.organizations {
+				if entry.updatedAt.Before(cutoff) {
+					delete(m.organizations, id)
+				}
+			}
+			if len(m.organizations) >= maxMemoryEpochOrgs {
+				// Incrementing global preserves revocation safety for all evicted orgs.
+				m.global++
+				clear(m.organizations)
+			}
+		}
+		entry := m.organizations[organizationID]
+		entry.count++
+		entry.updatedAt = now
+		m.organizations[organizationID] = entry
 	}
 	return nil
 }
@@ -54,7 +82,7 @@ func (m *MemoryEpochs) Read(_ context.Context, organizationIDs []string) (int64,
 	defer m.mu.Unlock()
 	counts := make(map[string]int64, len(organizationIDs))
 	for _, id := range organizationIDs {
-		counts[id] = m.organizations[id]
+		counts[id] = m.organizations[id].count
 	}
 	return m.global, counts, nil
 }

@@ -23,6 +23,7 @@ pub(super) async fn handle_stream_response(
     let api_key = state.config.api_key.clone();
     let client = state.client.clone();
     let provider = state.config.provider.clone();
+    let analytics_slots = state.analytics_slots.clone();
 
     span.record("http.response.status_code", http_status as i64);
     if status.is_server_error() {
@@ -107,6 +108,7 @@ pub(super) async fn handle_stream_response(
                 client,
                 api_key,
                 event,
+                analytics_slots,
             );
         }
     };

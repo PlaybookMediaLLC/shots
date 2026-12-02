@@ -193,19 +193,44 @@ async fn forward_job_request(
     Ok((status, Json(body)).into_response())
 }
 
+const MAX_UPSTREAM_RESPONSE_BYTES: usize = 16 * 1024 * 1024;
+const MAX_UPSTREAM_ERROR_BYTES: usize = 64 * 1024;
+
 async fn upstream_response(request: reqwest::RequestBuilder) -> Result<(StatusCode, Vec<u8>)> {
-    let response = request
+    let mut response = request
         .send()
         .await
         .map_err(|err| PyannoteError::bad_gateway(err.to_string()))?;
     let status = status_code(response.status());
-    let bytes = response
-        .bytes()
+    let max_bytes = if status.is_success() {
+        MAX_UPSTREAM_RESPONSE_BYTES
+    } else {
+        MAX_UPSTREAM_ERROR_BYTES
+    };
+    if response
+        .content_length()
+        .is_some_and(|len| len > max_bytes as u64)
+    {
+        return Err(PyannoteError::bad_gateway(
+            "Upstream response exceeded maximum allowed size",
+        ));
+    }
+    let mut bytes = Vec::new();
+    while let Some(chunk) = response
+        .chunk()
         .await
-        .map_err(|err| PyannoteError::bad_gateway(err.to_string()))?;
+        .map_err(|err| PyannoteError::bad_gateway(err.to_string()))?
+    {
+        if bytes.len().saturating_add(chunk.len()) > max_bytes {
+            return Err(PyannoteError::bad_gateway(
+                "Upstream response exceeded maximum allowed size",
+            ));
+        }
+        bytes.extend_from_slice(&chunk);
+    }
 
     if status.is_success() {
-        return Ok((status, bytes.to_vec()));
+        return Ok((status, bytes));
     }
 
     let body = String::from_utf8_lossy(&bytes).to_string();

@@ -85,10 +85,14 @@ impl IpRateLimitState {
     }
 }
 
+const USER_RATE_LIMIT_CLEANUP_EVERY: usize = 1024;
+
 #[derive(Clone)]
 pub struct RateLimitState {
     limiter_pro: Arc<KeyedLimiter>,
     limiter_free: Arc<KeyedLimiter>,
+    checks: Arc<AtomicUsize>,
+    cleanup_every: usize,
     enforce_in_debug: bool,
 }
 
@@ -97,7 +101,21 @@ impl RateLimitState {
         RateLimitStateBuilder {
             pro: None,
             free: None,
+            cleanup_every: USER_RATE_LIMIT_CLEANUP_EVERY,
             enforce_in_debug: false,
+        }
+    }
+
+    fn maybe_cleanup(&self) {
+        let previous_checks = self.checks.fetch_add(1, Ordering::Relaxed);
+        if previous_checks % self.cleanup_every == self.cleanup_every - 1 {
+            self.limiter_pro.retain_recent();
+            self.limiter_free.retain_recent();
+            let cleanup_cycle = previous_checks / self.cleanup_every;
+            if cleanup_cycle % 16 == 15 {
+                self.limiter_pro.shrink_to_fit();
+                self.limiter_free.shrink_to_fit();
+            }
         }
     }
 
@@ -107,9 +125,11 @@ impl RateLimitState {
         } else {
             &self.limiter_free
         };
-        limiter
+        let result = limiter
             .check_key(&auth.claims.sub)
-            .map_err(|not_until| not_until.wait_time_from(DefaultClock::default().now()))
+            .map_err(|not_until| not_until.wait_time_from(DefaultClock::default().now()));
+        self.maybe_cleanup();
+        result
     }
 
     async fn wait(&self, auth: &AuthContext) {
@@ -119,12 +139,14 @@ impl RateLimitState {
             &self.limiter_free
         };
         limiter.until_key_ready(&auth.claims.sub).await;
+        self.maybe_cleanup();
     }
 }
 
 pub struct RateLimitStateBuilder {
     pro: Option<Quota>,
     free: Option<Quota>,
+    cleanup_every: usize,
     enforce_in_debug: bool,
 }
 
@@ -140,6 +162,13 @@ impl RateLimitStateBuilder {
     }
 
     #[cfg(test)]
+    pub fn with_cleanup_every(mut self, cleanup_every: usize) -> Self {
+        assert!(cleanup_every > 0);
+        self.cleanup_every = cleanup_every;
+        self
+    }
+
+    #[cfg(test)]
     pub fn enforce_in_debug(mut self) -> Self {
         self.enforce_in_debug = true;
         self
@@ -151,6 +180,8 @@ impl RateLimitStateBuilder {
             limiter_free: Arc::new(RateLimiter::keyed(
                 self.free.expect("free quota is required"),
             )),
+            checks: Arc::new(AtomicUsize::new(0)),
+            cleanup_every: self.cleanup_every,
             enforce_in_debug: self.enforce_in_debug,
         }
     }
@@ -356,5 +387,43 @@ mod tests {
         }
 
         assert!(state.limiter.len() <= IP_RATE_LIMIT_BUCKETS as usize);
+    }
+
+    #[test]
+    fn periodically_discards_stale_user_keys() {
+        let quota = Quota::with_period(std::time::Duration::from_millis(20))
+            .unwrap()
+            .allow_burst(std::num::NonZeroU32::new(1).unwrap());
+        let state = RateLimitState::builder()
+            .pro(quota)
+            .free(quota)
+            .with_cleanup_every(2)
+            .build();
+        let make_auth = |sub: &str, paid: bool| AuthContext {
+            shots: None,
+            token: "token".to_string(),
+            claims: anlg_api_auth::Claims {
+                sub: sub.to_string(),
+                email: None,
+                entitlements: if paid {
+                    vec!["hyprnote_pro".to_string()]
+                } else {
+                    Vec::new()
+                },
+                subscription_status: None,
+                trial_end: None,
+                has_payment_method: None,
+                referral_extension: None,
+            },
+        };
+
+        assert!(state.check(&make_auth("free-1", false)).is_ok());
+        assert!(state.check(&make_auth("pro-1", true)).is_ok());
+        std::thread::sleep(std::time::Duration::from_millis(60));
+        assert!(state.check(&make_auth("free-2", false)).is_ok());
+        assert!(state.check(&make_auth("free-3", false)).is_ok());
+
+        assert!(state.limiter_free.len() <= 2);
+        assert_eq!(state.limiter_pro.len(), 0);
     }
 }

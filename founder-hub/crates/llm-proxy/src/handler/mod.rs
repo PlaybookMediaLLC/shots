@@ -45,16 +45,41 @@ async fn report_with_cost(
     analytics.report_generation(event).await;
 }
 
+const ANALYTICS_REPORT_TIMEOUT: Duration = Duration::from_secs(15);
+const MAX_CONCURRENT_ANALYTICS_REPORTS: usize = 64;
+
+fn build_http_client() -> Client {
+    Client::builder()
+        .connect_timeout(Duration::from_secs(10))
+        .pool_idle_timeout(Duration::from_secs(90))
+        .build()
+        .expect("llm-proxy HTTP client must build")
+}
+
 pub(super) fn spawn_analytics_report(
     analytics: Option<Arc<dyn AnalyticsReporter>>,
     provider: Arc<dyn crate::provider::Provider>,
     client: Client,
     api_key: String,
     event: GenerationEvent,
+    slots: Arc<tokio::sync::Semaphore>,
 ) {
     if let Some(analytics) = analytics {
+        let Ok(permit) = slots.try_acquire_owned() else {
+            tracing::warn!("llm_analytics_report_dropped_at_capacity");
+            return;
+        };
         tokio::spawn(async move {
-            report_with_cost(&*analytics, &*provider, &client, &api_key, event).await;
+            let _permit = permit;
+            if tokio::time::timeout(
+                ANALYTICS_REPORT_TIMEOUT,
+                report_with_cost(&*analytics, &*provider, &client, &api_key, event),
+            )
+            .await
+            .is_err()
+            {
+                tracing::warn!("llm_analytics_report_timed_out");
+            }
         });
     }
 }
@@ -135,12 +160,14 @@ impl IntoResponse for ProxyError {
 pub(crate) struct AppState {
     pub(crate) config: LlmProxyConfig,
     pub(crate) client: Client,
+    pub(crate) analytics_slots: Arc<tokio::sync::Semaphore>,
 }
 
 pub fn router(config: LlmProxyConfig) -> Router {
     let state = AppState {
         config,
-        client: Client::new(),
+        client: build_http_client(),
+        analytics_slots: Arc::new(tokio::sync::Semaphore::new(MAX_CONCURRENT_ANALYTICS_REPORTS)),
     };
 
     Router::new()
@@ -152,7 +179,8 @@ pub fn router(config: LlmProxyConfig) -> Router {
 pub fn chat_completions_router(config: LlmProxyConfig) -> Router {
     let state = AppState {
         config,
-        client: Client::new(),
+        client: build_http_client(),
+        analytics_slots: Arc::new(tokio::sync::Semaphore::new(MAX_CONCURRENT_ANALYTICS_REPORTS)),
     };
 
     Router::new()
