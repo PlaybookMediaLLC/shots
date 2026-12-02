@@ -50,6 +50,9 @@ impl Env {
     }
 }
 
+const WS_UPGRADE_TIMEOUT: Duration = Duration::from_secs(15);
+const WS_MAX_SESSION_DURATION: Duration = Duration::from_secs(4 * 60 * 60);
+
 struct Proxy {
     origin: String,
     client: reqwest::Client,
@@ -75,6 +78,9 @@ pub fn route(
             .redirect(reqwest::redirect::Policy::none())
             .retry(reqwest::retry::never())
             .connect_timeout(Duration::from_secs(10))
+            .read_timeout(Duration::from_secs(310))
+            .tcp_keepalive(Duration::from_secs(30))
+            .pool_idle_timeout(Duration::from_secs(90))
             .http1_only()
             .no_gzip()
             .no_brotli()
@@ -177,23 +183,37 @@ async fn forward(State(proxy): State<Arc<Proxy>>, mut request: Request, _next: N
         headers.insert(header::UPGRADE, HeaderValue::from_static("websocket"));
         tokio::spawn(async move {
             let _permit = permit;
-            match tokio::try_join!(
-                async {
-                    downstream
-                        .await
-                        .map(reqwest::Upgraded::from)
-                        .map_err(|e| e.to_string())
-                },
-                async { response.upgrade().await.map_err(|e| e.to_string()) },
-            ) {
-                Ok((mut downstream, mut upstream)) => {
-                    if let Err(error) =
-                        tokio::io::copy_bidirectional(&mut downstream, &mut upstream).await
+            match tokio::time::timeout(WS_UPGRADE_TIMEOUT, async {
+                tokio::try_join!(
+                    async {
+                        downstream
+                            .await
+                            .map(reqwest::Upgraded::from)
+                            .map_err(|e| e.to_string())
+                    },
+                    async { response.upgrade().await.map_err(|e| e.to_string()) },
+                )
+            })
+            .await
+            {
+                Ok(Ok((mut downstream, mut upstream))) => {
+                    match tokio::time::timeout(
+                        WS_MAX_SESSION_DURATION,
+                        tokio::io::copy_bidirectional(&mut downstream, &mut upstream),
+                    )
+                    .await
                     {
-                        tracing::debug!(%error, "service_proxy_upgrade_closed");
+                        Ok(Err(error)) => {
+                            tracing::debug!(%error, "service_proxy_upgrade_closed");
+                        }
+                        Err(_) => {
+                            tracing::warn!("service_proxy_upgrade_max_duration_exceeded");
+                        }
+                        Ok(Ok(_)) => {}
                     }
                 }
-                Err(error) => tracing::warn!(%error, "service_proxy_upgrade_failed"),
+                Ok(Err(error)) => tracing::warn!(%error, "service_proxy_upgrade_failed"),
+                Err(_) => tracing::warn!("service_proxy_upgrade_timed_out"),
             }
         });
         return (status, headers, Body::empty()).into_response();

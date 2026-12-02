@@ -173,12 +173,16 @@ impl ChannelSplitProxy {
             (&mut spk_tx, &self.initial_messages[1]),
         ] {
             if let Some(message) = message
-                && tx
-                    .send(tokio_tungstenite::tungstenite::Message::Text(
-                        message.as_str().into(),
-                    ))
-                    .await
-                    .is_err()
+                && !matches!(
+                    tokio::time::timeout(
+                        Duration::from_secs(15),
+                        tx.send(tokio_tungstenite::tungstenite::Message::Text(
+                            message.as_str().into(),
+                        )),
+                    )
+                    .await,
+                    Ok(Ok(()))
+                )
             {
                 tracing::error!("channel_split_initial_message_send_failed");
                 return;
@@ -333,7 +337,11 @@ impl ChannelSplitProxy {
                                 }
                             }
                             CoordinatorAction::CloseDownstream { code, reason } => {
-                                let _ = client_tx.send(convert::to_axum_close(code, reason)).await;
+                                let _ = tokio::time::timeout(
+                                    Duration::from_secs(2),
+                                    client_tx.send(convert::to_axum_close(code, reason)),
+                                )
+                                .await;
                             }
                             CoordinatorAction::AbortDownstream => {
                                 should_break = true;

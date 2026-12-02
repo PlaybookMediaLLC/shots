@@ -331,6 +331,8 @@ struct LiveDocInner {
     doc: Doc,
     polled_through: i64,
     updates_since_compaction: u32,
+    estimated_state_bytes: usize,
+    state_bytes_exact: bool,
     peers: HashMap<PeerId, PeerSender>,
     next_peer: PeerId,
     poller_running: bool,
@@ -342,6 +344,7 @@ impl LiveDocInner {
     }
 
     fn apply(&mut self, update: &[u8]) -> Result<bool> {
+        let update_len = update.len();
         let update = Update::decode_v1(update)
             .map_err(|_| SyncError::BadRequest("Live document update is invalid".to_string()))?;
         let before = self.doc.transact().state_vector();
@@ -350,7 +353,12 @@ impl LiveDocInner {
             .map_err(|_| SyncError::BadRequest("Live document update is invalid".to_string()))?;
         let deleted = !txn.delete_set().is_empty();
         drop(txn);
-        Ok(deleted || before != self.doc.transact().state_vector())
+        let changed = deleted || before != self.doc.transact().state_vector();
+        if changed {
+            self.estimated_state_bytes = self.estimated_state_bytes.saturating_add(update_len);
+            self.state_bytes_exact = false;
+        }
+        Ok(changed)
     }
 
     fn broadcast(&mut self, from: Option<PeerId>, frame: &[u8]) {
@@ -434,10 +442,12 @@ impl LiveDocs {
         };
         let doc = Doc::new();
         let mut polled_through = row.compacted_through_seq;
+        let mut estimated_state_bytes = 0usize;
         {
             let mut txn = doc.transact_mut();
             if let Some(state_hex) = row.state_hex.as_deref() {
                 let bytes = decode_hex(state_hex).ok_or(SyncError::SnapshotServiceUnavailable)?;
+                estimated_state_bytes = estimated_state_bytes.saturating_add(bytes.len());
                 let update =
                     Update::decode_v1(&bytes).map_err(|_| SyncError::SnapshotServiceUnavailable)?;
                 txn.apply_update(update)
@@ -446,6 +456,7 @@ impl LiveDocs {
             for update in row.updates {
                 let bytes =
                     decode_hex(&update.update_hex).ok_or(SyncError::SnapshotServiceUnavailable)?;
+                estimated_state_bytes = estimated_state_bytes.saturating_add(bytes.len());
                 let update_value =
                     Update::decode_v1(&bytes).map_err(|_| SyncError::SnapshotServiceUnavailable)?;
                 txn.apply_update(update_value)
@@ -460,16 +471,31 @@ impl LiveDocs {
                 polled_through,
                 updates_since_compaction: u32::try_from(polled_through - row.compacted_through_seq)
                     .unwrap_or(u32::MAX),
+                estimated_state_bytes,
+                state_bytes_exact: false,
                 peers: HashMap::new(),
                 next_peer: 1,
-                poller_running: false,
+                poller_running: true,
             }),
         });
         // The bootstrap RPC returns only the first page of uncompacted updates;
         // page through the rest so long logs never need a single oversized read.
         self.refresh(state, &live).await?;
-        let mut docs = self.docs.lock().await;
-        Ok(Arc::clone(docs.entry(share_id.to_string()).or_insert(live)))
+        let (doc, inserted) = {
+            let mut docs = self.docs.lock().await;
+            match docs.entry(share_id.to_string()) {
+                std::collections::hash_map::Entry::Occupied(entry) => {
+                    (Arc::clone(entry.get()), false)
+                }
+                std::collections::hash_map::Entry::Vacant(entry) => {
+                    (Arc::clone(entry.insert(live)), true)
+                }
+            }
+        };
+        if inserted {
+            tokio::spawn(poll_loop(self.clone(), state.clone(), Arc::clone(&doc)));
+        }
+        Ok(doc)
     }
 
     /// Registers a peer, returning its id, the handshake frames it must receive
@@ -480,9 +506,22 @@ impl LiveDocs {
         share_id: &str,
         sender: PeerSender,
     ) -> Result<(Arc<LiveDoc>, PeerId, Vec<Vec<u8>>, bool)> {
-        let live = self.load(state, share_id).await?;
+        let mut live = self.load(state, share_id).await?;
         let (peer_id, frames, seed_required, start_poller) = {
+            // Preserve `unload_if_idle` lock order (`docs` -> `live.inner`) so a
+            // concurrent idle unload cannot detach `live` before the peer joins.
+            let mut docs = self.docs.lock().await;
+            if let Some(current) = docs.get(share_id) {
+                if !Arc::ptr_eq(current, &live) {
+                    live = Arc::clone(current);
+                }
+            } else {
+                docs.insert(share_id.to_string(), Arc::clone(&live));
+            }
             let mut inner = live.inner.lock().await;
+            // Release the global map lock before CRDT state serialization so
+            // unrelated documents do not stall behind this join.
+            drop(docs);
             let peer_id = inner.next_peer;
             inner.next_peer += 1;
             inner.peers.insert(peer_id, sender);
@@ -569,7 +608,32 @@ impl LiveDocs {
     ) -> Result<Vec<Outbound>> {
         Update::decode_v1(update)
             .map_err(|_| SyncError::BadRequest("Live document update is invalid".to_string()))?;
-        let require_empty = live.inner.lock().await.is_empty();
+        let (require_empty, exceeds_limit) = {
+            let mut inner = live.inner.lock().await;
+            let empty = inner.is_empty();
+            let exceeds = if inner.estimated_state_bytes.saturating_add(update.len())
+                > MAX_LIVE_STATE_BYTES
+            {
+                if !inner.state_bytes_exact {
+                    let exact_len = inner
+                        .doc
+                        .transact()
+                        .encode_state_as_update_v1(&StateVector::default())
+                        .len();
+                    inner.estimated_state_bytes = exact_len;
+                    inner.state_bytes_exact = true;
+                }
+                inner.estimated_state_bytes.saturating_add(update.len()) > MAX_LIVE_STATE_BYTES
+            } else {
+                false
+            };
+            (empty, exceeds)
+        };
+        if exceeds_limit {
+            return Err(SyncError::BadRequest(
+                "Live document has reached its maximum size".to_string(),
+            ));
+        }
         match append_update(state, &live.share_id, user_id, update, require_empty).await? {
             AppendOutcome::Appended(_) => {}
             AppendOutcome::NotEmpty => {
@@ -598,7 +662,8 @@ impl LiveDocs {
     /// Pulls updates appended by any instance (including this one) since the
     /// last poll and fans new content out to local peers.
     pub(crate) async fn refresh(&self, state: &AppState, live: &LiveDoc) -> Result<()> {
-        loop {
+        const MAX_REFRESH_PAGES: usize = 64;
+        for _ in 0..MAX_REFRESH_PAGES {
             let after_seq = live.inner.lock().await.polled_through;
             let rows: Vec<UpdateRow> = rpc(
                 state,
@@ -631,6 +696,7 @@ impl LiveDocs {
                 return Ok(());
             }
         }
+        Ok(())
     }
 
     async fn merge_compacted_state(

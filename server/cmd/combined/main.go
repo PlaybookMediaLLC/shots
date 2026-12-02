@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"os"
@@ -239,6 +240,7 @@ func readinessHandler() http.Handler {
 					results <- false
 					return
 				}
+				_, _ = io.Copy(io.Discard, io.LimitReader(response.Body, 4096))
 				_ = response.Body.Close()
 				results <- response.StatusCode == http.StatusOK
 			}()

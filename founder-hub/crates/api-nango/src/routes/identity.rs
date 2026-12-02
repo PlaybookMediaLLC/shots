@@ -375,9 +375,19 @@ pub(crate) fn spawn_identity_task(
     nango: anlg_nango::NangoClient,
     integration_id: String,
     connection_id: String,
+    slots: std::sync::Arc<tokio::sync::Semaphore>,
 ) {
+    let Ok(permit) = slots.try_acquire_owned() else {
+        tracing::warn!("nango_identity_task_dropped_at_capacity");
+        return;
+    };
     tokio::spawn(async move {
-        let _ = fetch_and_store_account_identity(&nango, &integration_id, &connection_id).await;
+        let _permit = permit;
+        let _ = tokio::time::timeout(
+            std::time::Duration::from_secs(30),
+            fetch_and_store_account_identity(&nango, &integration_id, &connection_id),
+        )
+        .await;
     });
 }
 

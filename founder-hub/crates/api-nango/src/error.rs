@@ -20,6 +20,9 @@ pub enum NangoError {
     #[error("Invalid request: {0}")]
     BadRequest(String),
 
+    #[error("Service unavailable: {0}")]
+    ServiceUnavailable(String),
+
     #[error("Internal error: {0}")]
     #[allow(dead_code)]
     Internal(String),
@@ -37,6 +40,11 @@ impl IntoResponse for NangoError {
             Self::Auth(message) => (StatusCode::UNAUTHORIZED, "unauthorized", message),
             Self::Forbidden(message) => (StatusCode::FORBIDDEN, "forbidden", message),
             Self::BadRequest(message) => (StatusCode::BAD_REQUEST, "bad_request", message),
+            Self::ServiceUnavailable(message) => (
+                StatusCode::SERVICE_UNAVAILABLE,
+                "service_unavailable",
+                message,
+            ),
             Self::Nango(_) => (
                 StatusCode::INTERNAL_SERVER_ERROR,
                 "nango_error",

@@ -203,7 +203,7 @@ func dial(ctx context.Context, url string) (*relayConn, error) {
 	if err != nil {
 		return nil, err
 	}
-	conn.SetReadLimit(-1)
+	conn.SetReadLimit(1 << 20)
 	r := &relayConn{conn: conn, messages: make(chan []json.RawMessage), done: make(chan struct{})}
 	go func() {
 		defer close(r.messages)
@@ -312,8 +312,7 @@ func publishTo(ctx context.Context, url string, event *Event) error {
 func poolGet(ctx context.Context, urls []string, f filter) *Event {
 	var (
 		mu     sync.Mutex
-		events []*Event
-		seen   = map[string]bool{}
+		newest *Event
 		wg     sync.WaitGroup
 	)
 	for _, url := range urls {
@@ -346,9 +345,8 @@ func poolGet(ctx context.Context, urls []string, f filter) *Event {
 					case "EVENT":
 						if e := subscriptionEvent(m, subID, f); e != nil {
 							mu.Lock()
-							if !seen[e.ID] {
-								seen[e.ID] = true
-								events = append(events, e)
+							if newest == nil || e.CreatedAt > newest.CreatedAt {
+								newest = e
 							}
 							mu.Unlock()
 						}
@@ -362,9 +360,5 @@ func poolGet(ctx context.Context, urls []string, f filter) *Event {
 		}()
 	}
 	wg.Wait()
-	slices.SortStableFunc(events, func(a, b *Event) int { return int(b.CreatedAt - a.CreatedAt) })
-	if len(events) == 0 {
-		return nil
-	}
-	return events[0]
+	return newest
 }

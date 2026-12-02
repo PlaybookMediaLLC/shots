@@ -316,7 +316,7 @@ func completeMultipartUpload(ctx context.Context, c *httpx.Ctx) (map[string]any,
 	if err != nil {
 		return nil, fail(c, err)
 	}
-	prefix, err := io.ReadAll(head.Body)
+	prefix, err := io.ReadAll(io.LimitReader(head.Body, 4101))
 	head.Body.Close()
 	if err != nil {
 		return nil, fail(c, err)

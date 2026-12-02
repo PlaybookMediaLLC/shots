@@ -1,5 +1,6 @@
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
+use std::ops::Deref;
+use std::sync::{Arc, Mutex, Weak};
 
 use tokio::sync::Semaphore;
 
@@ -68,23 +69,82 @@ impl Drop for WitnessWritePermit {
 /// the long-poll's periodic storage recheck.
 #[derive(Clone, Default)]
 pub struct WitnessWakes {
-    inner: Arc<Mutex<HashMap<String, Arc<tokio::sync::Notify>>>>,
+    inner: Arc<Mutex<HashMap<String, Weak<tokio::sync::Notify>>>>,
+}
+
+pub(crate) struct WitnessWakeSubscription {
+    inner: Arc<Mutex<HashMap<String, Weak<tokio::sync::Notify>>>>,
+    workspace_id: String,
+    notify: Option<Arc<tokio::sync::Notify>>,
+}
+
+impl Deref for WitnessWakeSubscription {
+    type Target = tokio::sync::Notify;
+
+    fn deref(&self) -> &Self::Target {
+        self.notify
+            .as_deref()
+            .expect("WitnessWakeSubscription notify is live until drop")
+    }
+}
+
+impl Drop for WitnessWakeSubscription {
+    fn drop(&mut self) {
+        let mut map = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        drop(self.notify.take());
+        if map
+            .get(&self.workspace_id)
+            .is_some_and(|existing| existing.strong_count() == 0)
+        {
+            map.remove(&self.workspace_id);
+        }
+    }
 }
 
 impl WitnessWakes {
-    pub(crate) fn subscribe(&self, workspace_id: &str) -> Arc<tokio::sync::Notify> {
-        Arc::clone(
-            self.inner
-                .lock()
-                .unwrap()
-                .entry(workspace_id.to_string())
-                .or_default(),
-        )
+    pub(crate) fn subscribe(&self, workspace_id: &str) -> WitnessWakeSubscription {
+        let mut map = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        let notify = map
+            .get(workspace_id)
+            .and_then(Weak::upgrade)
+            .unwrap_or_else(|| {
+                let fresh = Arc::new(tokio::sync::Notify::new());
+                map.insert(workspace_id.to_string(), Arc::downgrade(&fresh));
+                fresh
+            });
+        WitnessWakeSubscription {
+            inner: Arc::clone(&self.inner),
+            workspace_id: workspace_id.to_string(),
+            notify: Some(notify),
+        }
     }
 
     pub(crate) fn notify(&self, workspace_id: &str) {
-        if let Some(notify) = self.inner.lock().unwrap().get(workspace_id) {
+        let notify = {
+            let mut map = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+            match map.get(workspace_id) {
+                Some(weak) => match weak.upgrade() {
+                    Some(notify) => Some(notify),
+                    None => {
+                        map.remove(workspace_id);
+                        None
+                    }
+                },
+                None => None,
+            }
+        };
+        if let Some(notify) = notify {
             notify.notify_waiters();
+            if Arc::strong_count(&notify) == 1 {
+                let mut map = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+                drop(notify);
+                if map
+                    .get(workspace_id)
+                    .is_some_and(|existing| existing.strong_count() == 0)
+                {
+                    map.remove(workspace_id);
+                }
+            }
         }
     }
 }
@@ -166,5 +226,44 @@ impl AppState {
     pub fn with_shots(mut self, shots: Option<anlg_api_auth::ShotsAuth>) -> Self {
         self.replica.shots = shots;
         self
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn witness_wakes_evicts_workspace_when_last_subscriber_drops() {
+        let wakes = WitnessWakes::default();
+        let sub1 = wakes.subscribe("ws-1");
+        let sub2 = wakes.subscribe("ws-1");
+        assert_eq!(wakes.inner.lock().unwrap().len(), 1);
+
+        {
+            let notified = sub1.notified();
+            tokio::pin!(notified);
+            notified.as_mut().enable();
+            wakes.notify("ws-1");
+            notified.await;
+        }
+
+        drop(sub1);
+        assert_eq!(wakes.inner.lock().unwrap().len(), 1);
+
+        drop(sub2);
+        assert_eq!(wakes.inner.lock().unwrap().len(), 0);
+
+        // Re-subscribing after full eviction works and wakes cleanly.
+        let sub3 = wakes.subscribe("ws-1");
+        {
+            let notified = sub3.notified();
+            tokio::pin!(notified);
+            notified.as_mut().enable();
+            wakes.notify("ws-1");
+            notified.await;
+        }
+        drop(sub3);
+        assert_eq!(wakes.inner.lock().unwrap().len(), 0);
     }
 }

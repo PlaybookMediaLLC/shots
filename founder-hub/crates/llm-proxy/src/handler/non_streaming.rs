@@ -119,6 +119,7 @@ pub(super) async fn handle_non_stream_response(
             state.client.clone(),
             state.config.api_key.clone(),
             event,
+            state.analytics_slots.clone(),
         );
     }
 

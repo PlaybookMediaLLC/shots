@@ -172,7 +172,7 @@ impl Provider for OpenRouterProvider {
         let generation_id = generation_id.to_string();
 
         Box::pin(async move {
-            let openrouter = OpenRouterClient::new(api_key).with_http_client(client);
+            let openrouter = OpenRouterClient::with_client(api_key, client);
 
             match openrouter
                 .generation_total_cost_with_retry(&generation_id, 3)

@@ -147,11 +147,18 @@ fn make_state(config: SttProxyConfig, session_gate: SessionGate) -> AppState {
     let selector = config.provider_selector();
     let router = config.anarlog_router().map(Arc::new);
 
+    let client = reqwest::Client::builder()
+        .connect_timeout(std::time::Duration::from_secs(10))
+        .read_timeout(std::time::Duration::from_secs(60))
+        .pool_idle_timeout(std::time::Duration::from_secs(90))
+        .build()
+        .expect("transcribe-proxy HTTP client must build");
+
     AppState {
         config,
         selector,
         router,
-        client: reqwest::Client::new(),
+        client,
         session_gate,
         batch_requests: BATCH_REQUEST_SLOTS.clone(),
     }

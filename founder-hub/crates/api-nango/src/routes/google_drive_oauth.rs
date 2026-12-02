@@ -247,10 +247,8 @@ async fn complete_with_urls(
         .get_connection(&selection.connection_id, GoogleDrive::ID)
         .await?;
     let (client_id, client_secret) = credentials(&state).await?;
-    let http = reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(30))
-        .build()?;
-    let response = http
+    let response = state
+        .http
         .post(token_url)
         .form(&[
             ("code", req.code.as_str()),
@@ -284,8 +282,8 @@ async fn complete_with_urls(
     let old_token = existing.credentials["access_token"]
         .as_str()
         .ok_or_else(|| invalid("Reconnect Google Drive first"))?;
-    if permission_id(&http, access_token, about_url).await?
-        != permission_id(&http, old_token, about_url).await?
+    if permission_id(&state.http, access_token, about_url).await?
+        != permission_id(&state.http, old_token, about_url).await?
     {
         return Err(invalid(
             "Choose a folder using the same Google account as the connected account.",
