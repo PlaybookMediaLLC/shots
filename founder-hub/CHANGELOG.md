@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.7.0](https://github.com/PlaybookMediaLLC/shots/compare/founder-hub-v1.6.0...founder-hub-v1.7.0) (2026-12-02)
+
+
+### Features
+
+* **founder-hub:** redesign the macOS DMG installer window ([2a53e15](https://github.com/PlaybookMediaLLC/shots/commit/2a53e15c5ea52fada47018974c49e90f759b31d4))
+* **founder-hub:** redesign the macOS DMG installer window ([3bf886c](https://github.com/PlaybookMediaLLC/shots/commit/3bf886c815284fbc7f5829dca88fe8574c2fa0c0))
+
+
+### Bug Fixes
+
+* **api,server:** remediate memory, task, and resource leaks ([9fb3c44](https://github.com/PlaybookMediaLLC/shots/commit/9fb3c44529185c07a4f6b8338d297452f3ad0f20))
+* **api,server:** remediate memory, task, and resource leaks ([1e1f656](https://github.com/PlaybookMediaLLC/shots/commit/1e1f656b828611f9fa2b21ace9ec563b328e865f))
+* **founder-hub:** add reqwest dep to api-meeting-import and format llm-proxy ([aff677f](https://github.com/PlaybookMediaLLC/shots/commit/aff677fd1af22883cbf1b6e33479bdbcfde41685))
+* **founder-hub:** fix test compile errors in api proxy and api-sync ([306f4af](https://github.com/PlaybookMediaLLC/shots/commit/306f4af716294593bc14372586cbcef17e3b736b))
+
 ## [1.6.0](https://github.com/PlaybookMediaLLC/shots/compare/founder-hub-v1.5.1...founder-hub-v1.6.0) (2026-11-30)
 
 
