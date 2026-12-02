@@ -167,7 +167,9 @@ pub fn router(config: LlmProxyConfig) -> Router {
     let state = AppState {
         config,
         client: build_http_client(),
-        analytics_slots: Arc::new(tokio::sync::Semaphore::new(MAX_CONCURRENT_ANALYTICS_REPORTS)),
+        analytics_slots: Arc::new(tokio::sync::Semaphore::new(
+            MAX_CONCURRENT_ANALYTICS_REPORTS,
+        )),
     };
 
     Router::new()
@@ -180,7 +182,9 @@ pub fn chat_completions_router(config: LlmProxyConfig) -> Router {
     let state = AppState {
         config,
         client: build_http_client(),
-        analytics_slots: Arc::new(tokio::sync::Semaphore::new(MAX_CONCURRENT_ANALYTICS_REPORTS)),
+        analytics_slots: Arc::new(tokio::sync::Semaphore::new(
+            MAX_CONCURRENT_ANALYTICS_REPORTS,
+        )),
     };
 
     Router::new()
