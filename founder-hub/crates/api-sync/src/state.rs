@@ -240,11 +240,13 @@ mod tests {
         let sub2 = wakes.subscribe("ws-1");
         assert_eq!(wakes.inner.lock().unwrap().len(), 1);
 
-        let notified = sub1.notified();
-        tokio::pin!(notified);
-        notified.as_mut().enable();
-        wakes.notify("ws-1");
-        notified.await;
+        {
+            let notified = sub1.notified();
+            tokio::pin!(notified);
+            notified.as_mut().enable();
+            wakes.notify("ws-1");
+            notified.await;
+        }
 
         drop(sub1);
         assert_eq!(wakes.inner.lock().unwrap().len(), 1);
@@ -254,11 +256,13 @@ mod tests {
 
         // Re-subscribing after full eviction works and wakes cleanly.
         let sub3 = wakes.subscribe("ws-1");
-        let notified = sub3.notified();
-        tokio::pin!(notified);
-        notified.as_mut().enable();
-        wakes.notify("ws-1");
-        notified.await;
+        {
+            let notified = sub3.notified();
+            tokio::pin!(notified);
+            notified.as_mut().enable();
+            wakes.notify("ws-1");
+            notified.await;
+        }
         drop(sub3);
         assert_eq!(wakes.inner.lock().unwrap().len(), 0);
     }

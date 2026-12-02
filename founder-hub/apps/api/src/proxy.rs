@@ -183,8 +183,7 @@ async fn forward(State(proxy): State<Arc<Proxy>>, mut request: Request, _next: N
         headers.insert(header::UPGRADE, HeaderValue::from_static("websocket"));
         tokio::spawn(async move {
             let _permit = permit;
-            match tokio::time::timeout(
-                WS_UPGRADE_TIMEOUT,
+            match tokio::time::timeout(WS_UPGRADE_TIMEOUT, async {
                 tokio::try_join!(
                     async {
                         downstream
@@ -193,8 +192,8 @@ async fn forward(State(proxy): State<Arc<Proxy>>, mut request: Request, _next: N
                             .map_err(|e| e.to_string())
                     },
                     async { response.upgrade().await.map_err(|e| e.to_string()) },
-                ),
-            )
+                )
+            })
             .await
             {
                 Ok(Ok((mut downstream, mut upstream))) => {
