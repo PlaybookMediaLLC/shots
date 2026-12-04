@@ -2,10 +2,13 @@ package sessionstate
 
 import (
 	"bytes"
+	"context"
 	"encoding/base64"
 	"errors"
 	"strings"
 	"testing"
+
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/crypto/envelope"
 )
 
 func TestSessionStateRefusesEverythingButItsOwnEnvelope(t *testing.T) {
@@ -121,5 +124,66 @@ func TestBootstrapSecretSealingAndIsolation(t *testing.T) {
 	opened, stale, err = rotated.OpenBootstrap(sealed, binding)
 	if err != nil || !stale || !bytes.Equal(opened, secret) {
 		t.Fatalf("rotated open=%q stale=%v err=%v", opened, stale, err)
+	}
+}
+
+func TestEnvelopeMigrationAndPurposeIsolation(t *testing.T) {
+	legacyKey := bytes.Repeat([]byte{9}, 32)
+	envelopeKey := bytes.Repeat([]byte{10}, 32)
+
+	legacyKeys, err := NewKeys(legacyKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	binding := Binding{Organization: "org-1", Connection: "conn-1", Environment: "staging", Generation: 3}
+	payload := []byte(`{"cookies":[{"name":"sid","value":"abc"}]}`)
+	legacySealed, err := legacyKeys.Seal(payload, binding)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	prov, err := envelope.NewLocalProvider(envelopeKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	upgraded, err := NewKeysWithEnvelope(&envelope.Cipher{Primary: prov}, legacyKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !upgraded.UsesEnvelope() {
+		t.Fatal("expected UsesEnvelope to be true")
+	}
+
+	// Opening legacy scs1 record succeeds and signals stale=true for migration.
+	ctx := context.Background()
+	plain, stale, err := upgraded.OpenContext(ctx, legacySealed, binding)
+	if err != nil || !stale || !bytes.Equal(plain, payload) {
+		t.Fatalf("legacy migration failed: plain=%q stale=%v err=%v", plain, stale, err)
+	}
+
+	// New writes use env1. envelope format.
+	envSealed, err := upgraded.SealContext(ctx, payload, binding, "")
+	if err != nil || !envelope.IsEnvelope(envSealed) {
+		t.Fatalf("expected env1 envelope, got %q err=%v", envSealed, err)
+	}
+	plain, stale, err = upgraded.OpenContext(ctx, envSealed, binding)
+	if err != nil || stale || !bytes.Equal(plain, payload) {
+		t.Fatalf("env open failed: plain=%q stale=%v err=%v", plain, stale, err)
+	}
+
+	// Purpose isolation: access headers ciphertext cannot open as vault secret or session.
+	hdrSealed, err := upgraded.SealPurpose(ctx, []byte(`[{"name":"x-bypass","value":"tok"}]`), binding, PurposeAccessHeaders, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := upgraded.OpenPurpose(ctx, hdrSealed, binding, PurposeVaultSecret); !errors.Is(err, ErrRefused) {
+		t.Fatalf("expected cross-purpose refusal, got %v", err)
+	}
+	if _, _, err := upgraded.OpenContext(ctx, hdrSealed, binding); !errors.Is(err, ErrRefused) {
+		t.Fatalf("expected session refusal of access-header envelope, got %v", err)
+	}
+	gotHdr, stale, err := upgraded.OpenPurpose(ctx, hdrSealed, binding, PurposeAccessHeaders)
+	if err != nil || stale || !strings.Contains(string(gotHdr), "x-bypass") {
+		t.Fatalf("OpenPurpose failed: %q stale=%v err=%v", gotHdr, stale, err)
 	}
 }

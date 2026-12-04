@@ -36,7 +36,13 @@ import {
   latestCaptureTest,
   type CaptureRecipeForm,
 } from '@/lib/workflows/capture'
-import { CaptureError, CaptureField, CaptureFrameList, useCaptureAction } from './capture-ui'
+import {
+  CaptureError,
+  CaptureField,
+  CaptureFrameList,
+  EMPTY_OPTION,
+  useCaptureAction,
+} from './capture-ui'
 import { automationSelectClass } from './ConditionEditor'
 import { relativeTime } from './workflow-ui'
 
@@ -51,9 +57,6 @@ type RecipeTextField = Exclude<
   | 'colorScheme'
   | 'maskStyle'
 >
-
-/** Radix selects cannot hold an empty value. */
-const EMPTY_OPTION = '__empty_option__'
 
 const blankRecipe: CaptureRecipeForm = {
   allowSearchFill: false,

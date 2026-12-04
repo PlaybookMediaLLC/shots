@@ -21,16 +21,19 @@ const SchemaVersion = 1
 // Event types a subscription can receive. The names are Screenshot Studio's
 // own, stable wire identifiers.
 const (
-	DraftCreated             = "draft.created"
-	DraftUpdated             = "draft.updated"
-	DraftScheduled           = "draft.scheduled"
-	DraftPlanned             = "draft.planned"
-	DraftStatusChanged       = "draft.status_changed"
-	DraftTagsChanged         = "draft.tags_changed"
-	DraftPublished           = "draft.published"
-	DraftDeleted             = "draft.deleted"
-	PostCompleted            = "post.completed"
-	ConnectionNeedsReconnect = "connection.needs_reconnect"
+	DraftCreated                 = "draft.created"
+	DraftUpdated                 = "draft.updated"
+	DraftScheduled               = "draft.scheduled"
+	DraftPlanned                 = "draft.planned"
+	DraftStatusChanged           = "draft.status_changed"
+	DraftTagsChanged             = "draft.tags_changed"
+	DraftPublished               = "draft.published"
+	DraftDeleted                 = "draft.deleted"
+	PostCompleted                = "post.completed"
+	ConnectionNeedsReconnect     = "connection.needs_reconnect"
+	CaptureInterventionRequested = "capture.intervention_requested"
+	CaptureUpdated               = "capture.updated"
+	ReleaseKitApproved           = "release_kit.approved"
 	// Test is sent only when an admin asks for a test delivery.
 	Test = "webhook.test"
 )
@@ -40,6 +43,7 @@ var EventTypes = []string{
 	DraftCreated, DraftUpdated, DraftPublished, DraftScheduled, DraftPlanned,
 	DraftStatusChanged, DraftTagsChanged, DraftDeleted,
 	PostCompleted, ConnectionNeedsReconnect,
+	CaptureInterventionRequested, CaptureUpdated, ReleaseKitApproved,
 }
 
 // KnownEvent reports whether kind is an event a subscription can choose.

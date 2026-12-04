@@ -198,7 +198,7 @@ func (c *Configuration) CreateWebhook(ctx context.Context, actor Actor, input We
 	if err != nil {
 		return nil, err
 	}
-	sealed, err := webhooks.Seal(c.webhookKey, secret)
+	sealed, err := webhooks.SealForTenant(c.webhookKey, actor.OrganizationID, "webhook_subscription", secret)
 	if err != nil {
 		return nil, err
 	}
@@ -311,7 +311,7 @@ func (c *Configuration) RotateWebhookSecret(ctx context.Context, actor Actor, id
 	if err != nil {
 		return nil, err
 	}
-	sealed, err := webhooks.Seal(c.webhookKey, secret)
+	sealed, err := webhooks.SealForTenant(c.webhookKey, actor.OrganizationID, "webhook_subscription", secret)
 	if err != nil {
 		return nil, err
 	}

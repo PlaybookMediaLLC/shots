@@ -384,6 +384,7 @@ func NewWithOnboarding(store Store, scheduler WorkflowScheduler, verifier Destin
 		s.registerGitHub(mux)
 		s.registerReleaseAutomation(mux)
 		s.registerCapture(mux)
+		s.registerCapturePlatform(mux)
 		s.registerCaptureEmailAuth(mux)
 		s.registerFrontendDeployments(mux)
 		s.registerMetaCallbacks(mux)

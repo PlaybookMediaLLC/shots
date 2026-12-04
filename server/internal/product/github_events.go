@@ -110,6 +110,10 @@ func (c *Configuration) HandleOutboxEvent(ctx context.Context, eventID, organiza
 		return true, c.dispatchCaptureAuth(ctx, organizationID, aggregateID, false)
 	case EventCaptureAuthEmail:
 		return true, c.dispatchCaptureAuth(ctx, organizationID, aggregateID, true)
+	case EventCaptureBootstrapDispatch:
+		return true, c.dispatchCaptureBootstrap(ctx, organizationID, aggregateID)
+	case EventCaptureVaultDispatch:
+		return true, c.dispatchCaptureVaultRecovery(ctx, organizationID, aggregateID)
 	case EventCampaignPostsSubmitted, EventCampaignPostsDecided:
 		// Personal deliveries are claimed independently by the notification dispatcher.
 		return true, nil
@@ -325,8 +329,8 @@ func (c *Configuration) imageHTTP() *http.Client {
 	if allowed == nil {
 		allowed = githubImageHost
 	}
-	client := &http.Client{Timeout: 20 * time.Second}
-	if c.web != nil {
+	client := &http.Client{Timeout: 20 * time.Second, Transport: publicnet.Transport()}
+	if c.web != nil && c.web.Transport != nil {
 		client.Transport = c.web.Transport
 	}
 	// Every redirect hop is checked again: a hop to an internal address is refused.

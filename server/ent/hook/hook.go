@@ -321,6 +321,18 @@ func (f CampaignRevisionFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.V
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.CampaignRevisionMutation", m)
 }
 
+// The CaptureActionCacheFunc type is an adapter to allow the use of ordinary
+// function as CaptureActionCache mutator.
+type CaptureActionCacheFunc func(context.Context, *ent.CaptureActionCacheMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f CaptureActionCacheFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.CaptureActionCacheMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.CaptureActionCacheMutation", m)
+}
+
 // The CaptureAttemptFunc type is an adapter to allow the use of ordinary
 // function as CaptureAttempt mutator.
 type CaptureAttemptFunc func(context.Context, *ent.CaptureAttemptMutation) (ent.Value, error)
@@ -391,6 +403,18 @@ func (f CaptureJobFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, 
 		return f(ctx, mv)
 	}
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.CaptureJobMutation", m)
+}
+
+// The CaptureQualityReportFunc type is an adapter to allow the use of ordinary
+// function as CaptureQualityReport mutator.
+type CaptureQualityReportFunc func(context.Context, *ent.CaptureQualityReportMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f CaptureQualityReportFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.CaptureQualityReportMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.CaptureQualityReportMutation", m)
 }
 
 // The CaptureRecipeFunc type is an adapter to allow the use of ordinary
@@ -775,6 +799,18 @@ func (f EvidenceVersionFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Va
 		return f(ctx, mv)
 	}
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.EvidenceVersionMutation", m)
+}
+
+// The FeatureFlagSourceFunc type is an adapter to allow the use of ordinary
+// function as FeatureFlagSource mutator.
+type FeatureFlagSourceFunc func(context.Context, *ent.FeatureFlagSourceMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f FeatureFlagSourceFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.FeatureFlagSourceMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.FeatureFlagSourceMutation", m)
 }
 
 // The FrontendActivationFunc type is an adapter to allow the use of ordinary
@@ -1197,6 +1233,18 @@ func (f PlatformAutoDMRecipientFunc) Mutate(ctx context.Context, m ent.Mutation)
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.PlatformAutoDMRecipientMutation", m)
 }
 
+// The PlatformCaptureSecretFunc type is an adapter to allow the use of ordinary
+// function as PlatformCaptureSecret mutator.
+type PlatformCaptureSecretFunc func(context.Context, *ent.PlatformCaptureSecretMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f PlatformCaptureSecretFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.PlatformCaptureSecretMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.PlatformCaptureSecretMutation", m)
+}
+
 // The PlatformCreativeSetFunc type is an adapter to allow the use of ordinary
 // function as PlatformCreativeSet mutator.
 type PlatformCreativeSetFunc func(context.Context, *ent.PlatformCreativeSetMutation) (ent.Value, error)
@@ -1231,6 +1279,18 @@ func (f PlatformDraftImportFunc) Mutate(ctx context.Context, m ent.Mutation) (en
 		return f(ctx, mv)
 	}
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.PlatformDraftImportMutation", m)
+}
+
+// The PlatformEnvironmentProfileFunc type is an adapter to allow the use of ordinary
+// function as PlatformEnvironmentProfile mutator.
+type PlatformEnvironmentProfileFunc func(context.Context, *ent.PlatformEnvironmentProfileMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f PlatformEnvironmentProfileFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.PlatformEnvironmentProfileMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.PlatformEnvironmentProfileMutation", m)
 }
 
 // The PlatformFounderHubDeviceFunc type is an adapter to allow the use of ordinary
@@ -1555,6 +1615,18 @@ func (f PostDeletionFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value
 		return f(ctx, mv)
 	}
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.PostDeletionMutation", m)
+}
+
+// The PrivateRunnerNodeFunc type is an adapter to allow the use of ordinary
+// function as PrivateRunnerNode mutator.
+type PrivateRunnerNodeFunc func(context.Context, *ent.PrivateRunnerNodeMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f PrivateRunnerNodeFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.PrivateRunnerNodeMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.PrivateRunnerNodeMutation", m)
 }
 
 // The ProductProfileFunc type is an adapter to allow the use of ordinary

@@ -25,6 +25,10 @@ const (
 	FieldURL = "url"
 	// FieldEnvironment holds the string denoting the environment field in the database.
 	FieldEnvironment = "environment"
+	// FieldEnvironmentProfileID holds the string denoting the environment_profile_id field in the database.
+	FieldEnvironmentProfileID = "environmentProfileId"
+	// FieldCodePathGlobs holds the string denoting the code_path_globs field in the database.
+	FieldCodePathGlobs = "codePathGlobs"
 	// FieldDescription holds the string denoting the description field in the database.
 	FieldDescription = "description"
 	// FieldFeatureTags holds the string denoting the feature_tags field in the database.
@@ -52,6 +56,8 @@ var Columns = []string{
 	FieldSlug,
 	FieldURL,
 	FieldEnvironment,
+	FieldEnvironmentProfileID,
+	FieldCodePathGlobs,
 	FieldDescription,
 	FieldFeatureTags,
 	FieldScreenshotAssetIds,
@@ -118,6 +124,11 @@ func ByURL(opts ...sql.OrderTermOption) OrderOption {
 // ByEnvironment orders the results by the environment field.
 func ByEnvironment(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldEnvironment, opts...).ToFunc()
+}
+
+// ByEnvironmentProfileID orders the results by the environment_profile_id field.
+func ByEnvironmentProfileID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldEnvironmentProfileID, opts...).ToFunc()
 }
 
 // ByDescription orders the results by the description field.

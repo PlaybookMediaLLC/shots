@@ -41,12 +41,14 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaignplan"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaignpost"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaignrevision"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/captureactioncache"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/captureattempt"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/captureauthattempt"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/captureauthrecipeversion"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/captureemailauthconfig"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/captureinboundreceipt"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/capturejob"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/capturequalityreport"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/capturerecipe"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/channelconnection"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/claimpathbinding"
@@ -79,6 +81,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/evidenceclearance"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/evidencesource"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/evidenceversion"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/featureflagsource"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/frontendactivation"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/frontendobservation"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/frontendsource"
@@ -114,9 +117,11 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformautodmdelivery"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformautodmoptout"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformautodmrecipient"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformcapturesecret"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformcreativeset"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformcreativesetversion"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformdraftimport"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformenvironmentprofile"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformfounderhubdevice"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformfounderhubdevicecommand"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformfounderhubrevision"
@@ -144,6 +149,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformworkspacecreation"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/postautomationrun"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/postdeletion"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/privaterunnernode"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/productprofile"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/productsurface"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/project"
@@ -271,6 +277,8 @@ type Client struct {
 	CampaignPost *CampaignPostClient
 	// CampaignRevision is the client for interacting with the CampaignRevision builders.
 	CampaignRevision *CampaignRevisionClient
+	// CaptureActionCache is the client for interacting with the CaptureActionCache builders.
+	CaptureActionCache *CaptureActionCacheClient
 	// CaptureAttempt is the client for interacting with the CaptureAttempt builders.
 	CaptureAttempt *CaptureAttemptClient
 	// CaptureAuthAttempt is the client for interacting with the CaptureAuthAttempt builders.
@@ -283,6 +291,8 @@ type Client struct {
 	CaptureInboundReceipt *CaptureInboundReceiptClient
 	// CaptureJob is the client for interacting with the CaptureJob builders.
 	CaptureJob *CaptureJobClient
+	// CaptureQualityReport is the client for interacting with the CaptureQualityReport builders.
+	CaptureQualityReport *CaptureQualityReportClient
 	// CaptureRecipe is the client for interacting with the CaptureRecipe builders.
 	CaptureRecipe *CaptureRecipeClient
 	// ChannelConnection is the client for interacting with the ChannelConnection builders.
@@ -347,6 +357,8 @@ type Client struct {
 	EvidenceSource *EvidenceSourceClient
 	// EvidenceVersion is the client for interacting with the EvidenceVersion builders.
 	EvidenceVersion *EvidenceVersionClient
+	// FeatureFlagSource is the client for interacting with the FeatureFlagSource builders.
+	FeatureFlagSource *FeatureFlagSourceClient
 	// FrontendActivation is the client for interacting with the FrontendActivation builders.
 	FrontendActivation *FrontendActivationClient
 	// FrontendObservation is the client for interacting with the FrontendObservation builders.
@@ -417,12 +429,16 @@ type Client struct {
 	PlatformAutoDMOptOut *PlatformAutoDMOptOutClient
 	// PlatformAutoDMRecipient is the client for interacting with the PlatformAutoDMRecipient builders.
 	PlatformAutoDMRecipient *PlatformAutoDMRecipientClient
+	// PlatformCaptureSecret is the client for interacting with the PlatformCaptureSecret builders.
+	PlatformCaptureSecret *PlatformCaptureSecretClient
 	// PlatformCreativeSet is the client for interacting with the PlatformCreativeSet builders.
 	PlatformCreativeSet *PlatformCreativeSetClient
 	// PlatformCreativeSetVersion is the client for interacting with the PlatformCreativeSetVersion builders.
 	PlatformCreativeSetVersion *PlatformCreativeSetVersionClient
 	// PlatformDraftImport is the client for interacting with the PlatformDraftImport builders.
 	PlatformDraftImport *PlatformDraftImportClient
+	// PlatformEnvironmentProfile is the client for interacting with the PlatformEnvironmentProfile builders.
+	PlatformEnvironmentProfile *PlatformEnvironmentProfileClient
 	// PlatformFounderHubDevice is the client for interacting with the PlatformFounderHubDevice builders.
 	PlatformFounderHubDevice *PlatformFounderHubDeviceClient
 	// PlatformFounderHubDeviceCommand is the client for interacting with the PlatformFounderHubDeviceCommand builders.
@@ -477,6 +493,8 @@ type Client struct {
 	PostAutomationRun *PostAutomationRunClient
 	// PostDeletion is the client for interacting with the PostDeletion builders.
 	PostDeletion *PostDeletionClient
+	// PrivateRunnerNode is the client for interacting with the PrivateRunnerNode builders.
+	PrivateRunnerNode *PrivateRunnerNodeClient
 	// ProductProfile is the client for interacting with the ProductProfile builders.
 	ProductProfile *ProductProfileClient
 	// ProductSurface is the client for interacting with the ProductSurface builders.
@@ -650,12 +668,14 @@ func (c *Client) init() {
 	c.CampaignPlan = NewCampaignPlanClient(c.config)
 	c.CampaignPost = NewCampaignPostClient(c.config)
 	c.CampaignRevision = NewCampaignRevisionClient(c.config)
+	c.CaptureActionCache = NewCaptureActionCacheClient(c.config)
 	c.CaptureAttempt = NewCaptureAttemptClient(c.config)
 	c.CaptureAuthAttempt = NewCaptureAuthAttemptClient(c.config)
 	c.CaptureAuthRecipeVersion = NewCaptureAuthRecipeVersionClient(c.config)
 	c.CaptureEmailAuthConfig = NewCaptureEmailAuthConfigClient(c.config)
 	c.CaptureInboundReceipt = NewCaptureInboundReceiptClient(c.config)
 	c.CaptureJob = NewCaptureJobClient(c.config)
+	c.CaptureQualityReport = NewCaptureQualityReportClient(c.config)
 	c.CaptureRecipe = NewCaptureRecipeClient(c.config)
 	c.ChannelConnection = NewChannelConnectionClient(c.config)
 	c.ClaimPathBinding = NewClaimPathBindingClient(c.config)
@@ -688,6 +708,7 @@ func (c *Client) init() {
 	c.EvidenceClearance = NewEvidenceClearanceClient(c.config)
 	c.EvidenceSource = NewEvidenceSourceClient(c.config)
 	c.EvidenceVersion = NewEvidenceVersionClient(c.config)
+	c.FeatureFlagSource = NewFeatureFlagSourceClient(c.config)
 	c.FrontendActivation = NewFrontendActivationClient(c.config)
 	c.FrontendObservation = NewFrontendObservationClient(c.config)
 	c.FrontendSource = NewFrontendSourceClient(c.config)
@@ -723,9 +744,11 @@ func (c *Client) init() {
 	c.PlatformAutoDMDelivery = NewPlatformAutoDMDeliveryClient(c.config)
 	c.PlatformAutoDMOptOut = NewPlatformAutoDMOptOutClient(c.config)
 	c.PlatformAutoDMRecipient = NewPlatformAutoDMRecipientClient(c.config)
+	c.PlatformCaptureSecret = NewPlatformCaptureSecretClient(c.config)
 	c.PlatformCreativeSet = NewPlatformCreativeSetClient(c.config)
 	c.PlatformCreativeSetVersion = NewPlatformCreativeSetVersionClient(c.config)
 	c.PlatformDraftImport = NewPlatformDraftImportClient(c.config)
+	c.PlatformEnvironmentProfile = NewPlatformEnvironmentProfileClient(c.config)
 	c.PlatformFounderHubDevice = NewPlatformFounderHubDeviceClient(c.config)
 	c.PlatformFounderHubDeviceCommand = NewPlatformFounderHubDeviceCommandClient(c.config)
 	c.PlatformFounderHubRevision = NewPlatformFounderHubRevisionClient(c.config)
@@ -753,6 +776,7 @@ func (c *Client) init() {
 	c.PlatformWorkspaceCreation = NewPlatformWorkspaceCreationClient(c.config)
 	c.PostAutomationRun = NewPostAutomationRunClient(c.config)
 	c.PostDeletion = NewPostDeletionClient(c.config)
+	c.PrivateRunnerNode = NewPrivateRunnerNodeClient(c.config)
 	c.ProductProfile = NewProductProfileClient(c.config)
 	c.ProductSurface = NewProductSurfaceClient(c.config)
 	c.Project = NewProjectClient(c.config)
@@ -939,12 +963,14 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		CampaignPlan:                    NewCampaignPlanClient(cfg),
 		CampaignPost:                    NewCampaignPostClient(cfg),
 		CampaignRevision:                NewCampaignRevisionClient(cfg),
+		CaptureActionCache:              NewCaptureActionCacheClient(cfg),
 		CaptureAttempt:                  NewCaptureAttemptClient(cfg),
 		CaptureAuthAttempt:              NewCaptureAuthAttemptClient(cfg),
 		CaptureAuthRecipeVersion:        NewCaptureAuthRecipeVersionClient(cfg),
 		CaptureEmailAuthConfig:          NewCaptureEmailAuthConfigClient(cfg),
 		CaptureInboundReceipt:           NewCaptureInboundReceiptClient(cfg),
 		CaptureJob:                      NewCaptureJobClient(cfg),
+		CaptureQualityReport:            NewCaptureQualityReportClient(cfg),
 		CaptureRecipe:                   NewCaptureRecipeClient(cfg),
 		ChannelConnection:               NewChannelConnectionClient(cfg),
 		ClaimPathBinding:                NewClaimPathBindingClient(cfg),
@@ -977,6 +1003,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		EvidenceClearance:               NewEvidenceClearanceClient(cfg),
 		EvidenceSource:                  NewEvidenceSourceClient(cfg),
 		EvidenceVersion:                 NewEvidenceVersionClient(cfg),
+		FeatureFlagSource:               NewFeatureFlagSourceClient(cfg),
 		FrontendActivation:              NewFrontendActivationClient(cfg),
 		FrontendObservation:             NewFrontendObservationClient(cfg),
 		FrontendSource:                  NewFrontendSourceClient(cfg),
@@ -1012,9 +1039,11 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		PlatformAutoDMDelivery:          NewPlatformAutoDMDeliveryClient(cfg),
 		PlatformAutoDMOptOut:            NewPlatformAutoDMOptOutClient(cfg),
 		PlatformAutoDMRecipient:         NewPlatformAutoDMRecipientClient(cfg),
+		PlatformCaptureSecret:           NewPlatformCaptureSecretClient(cfg),
 		PlatformCreativeSet:             NewPlatformCreativeSetClient(cfg),
 		PlatformCreativeSetVersion:      NewPlatformCreativeSetVersionClient(cfg),
 		PlatformDraftImport:             NewPlatformDraftImportClient(cfg),
+		PlatformEnvironmentProfile:      NewPlatformEnvironmentProfileClient(cfg),
 		PlatformFounderHubDevice:        NewPlatformFounderHubDeviceClient(cfg),
 		PlatformFounderHubDeviceCommand: NewPlatformFounderHubDeviceCommandClient(cfg),
 		PlatformFounderHubRevision:      NewPlatformFounderHubRevisionClient(cfg),
@@ -1042,6 +1071,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		PlatformWorkspaceCreation:       NewPlatformWorkspaceCreationClient(cfg),
 		PostAutomationRun:               NewPostAutomationRunClient(cfg),
 		PostDeletion:                    NewPostDeletionClient(cfg),
+		PrivateRunnerNode:               NewPrivateRunnerNodeClient(cfg),
 		ProductProfile:                  NewProductProfileClient(cfg),
 		ProductSurface:                  NewProductSurfaceClient(cfg),
 		Project:                         NewProjectClient(cfg),
@@ -1155,12 +1185,14 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		CampaignPlan:                    NewCampaignPlanClient(cfg),
 		CampaignPost:                    NewCampaignPostClient(cfg),
 		CampaignRevision:                NewCampaignRevisionClient(cfg),
+		CaptureActionCache:              NewCaptureActionCacheClient(cfg),
 		CaptureAttempt:                  NewCaptureAttemptClient(cfg),
 		CaptureAuthAttempt:              NewCaptureAuthAttemptClient(cfg),
 		CaptureAuthRecipeVersion:        NewCaptureAuthRecipeVersionClient(cfg),
 		CaptureEmailAuthConfig:          NewCaptureEmailAuthConfigClient(cfg),
 		CaptureInboundReceipt:           NewCaptureInboundReceiptClient(cfg),
 		CaptureJob:                      NewCaptureJobClient(cfg),
+		CaptureQualityReport:            NewCaptureQualityReportClient(cfg),
 		CaptureRecipe:                   NewCaptureRecipeClient(cfg),
 		ChannelConnection:               NewChannelConnectionClient(cfg),
 		ClaimPathBinding:                NewClaimPathBindingClient(cfg),
@@ -1193,6 +1225,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		EvidenceClearance:               NewEvidenceClearanceClient(cfg),
 		EvidenceSource:                  NewEvidenceSourceClient(cfg),
 		EvidenceVersion:                 NewEvidenceVersionClient(cfg),
+		FeatureFlagSource:               NewFeatureFlagSourceClient(cfg),
 		FrontendActivation:              NewFrontendActivationClient(cfg),
 		FrontendObservation:             NewFrontendObservationClient(cfg),
 		FrontendSource:                  NewFrontendSourceClient(cfg),
@@ -1228,9 +1261,11 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		PlatformAutoDMDelivery:          NewPlatformAutoDMDeliveryClient(cfg),
 		PlatformAutoDMOptOut:            NewPlatformAutoDMOptOutClient(cfg),
 		PlatformAutoDMRecipient:         NewPlatformAutoDMRecipientClient(cfg),
+		PlatformCaptureSecret:           NewPlatformCaptureSecretClient(cfg),
 		PlatformCreativeSet:             NewPlatformCreativeSetClient(cfg),
 		PlatformCreativeSetVersion:      NewPlatformCreativeSetVersionClient(cfg),
 		PlatformDraftImport:             NewPlatformDraftImportClient(cfg),
+		PlatformEnvironmentProfile:      NewPlatformEnvironmentProfileClient(cfg),
 		PlatformFounderHubDevice:        NewPlatformFounderHubDeviceClient(cfg),
 		PlatformFounderHubDeviceCommand: NewPlatformFounderHubDeviceCommandClient(cfg),
 		PlatformFounderHubRevision:      NewPlatformFounderHubRevisionClient(cfg),
@@ -1258,6 +1293,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		PlatformWorkspaceCreation:       NewPlatformWorkspaceCreationClient(cfg),
 		PostAutomationRun:               NewPostAutomationRunClient(cfg),
 		PostDeletion:                    NewPostDeletionClient(cfg),
+		PrivateRunnerNode:               NewPrivateRunnerNodeClient(cfg),
 		ProductProfile:                  NewProductProfileClient(cfg),
 		ProductSurface:                  NewProductSurfaceClient(cfg),
 		Project:                         NewProjectClient(cfg),
@@ -1361,17 +1397,18 @@ func (c *Client) Use(hooks ...Hook) {
 		c.AuditDrainDelivery, c.AuditLog, c.AuditOutbox, c.AuditRetentionPolicy,
 		c.BillingEntitlementEvent, c.BrandKit, c.BrandProfile, c.CalendarMutation,
 		c.CalendarNote, c.Campaign, c.CampaignAsset, c.CampaignPlan, c.CampaignPost,
-		c.CampaignRevision, c.CaptureAttempt, c.CaptureAuthAttempt,
-		c.CaptureAuthRecipeVersion, c.CaptureEmailAuthConfig, c.CaptureInboundReceipt,
-		c.CaptureJob, c.CaptureRecipe, c.ChannelConnection, c.ClaimPathBinding,
-		c.ClaimSupport, c.ClaimSupportSet, c.ClaimVerification, c.CommunicationAttempt,
-		c.CommunicationRecipient, c.ContentAngle, c.ContentBatch, c.ContentBatchItem,
-		c.ContentBatchRun, c.ContentDraft, c.ContentDraftFinisher,
-		c.ContentDraftRevision, c.ContentDraftSettings, c.ContentDraftTag,
-		c.ContentPillar, c.Conversation, c.ConversationMessage, c.CreativeTemplate,
-		c.CreativeVariant, c.CrossAccountQuote, c.CustomerCommunication,
-		c.DeploymentEvent, c.Design, c.EngagementOpportunity, c.EngagementTopic,
-		c.EnrichmentRecord, c.EvidenceClearance, c.EvidenceSource, c.EvidenceVersion,
+		c.CampaignRevision, c.CaptureActionCache, c.CaptureAttempt,
+		c.CaptureAuthAttempt, c.CaptureAuthRecipeVersion, c.CaptureEmailAuthConfig,
+		c.CaptureInboundReceipt, c.CaptureJob, c.CaptureQualityReport, c.CaptureRecipe,
+		c.ChannelConnection, c.ClaimPathBinding, c.ClaimSupport, c.ClaimSupportSet,
+		c.ClaimVerification, c.CommunicationAttempt, c.CommunicationRecipient,
+		c.ContentAngle, c.ContentBatch, c.ContentBatchItem, c.ContentBatchRun,
+		c.ContentDraft, c.ContentDraftFinisher, c.ContentDraftRevision,
+		c.ContentDraftSettings, c.ContentDraftTag, c.ContentPillar, c.Conversation,
+		c.ConversationMessage, c.CreativeTemplate, c.CreativeVariant,
+		c.CrossAccountQuote, c.CustomerCommunication, c.DeploymentEvent, c.Design,
+		c.EngagementOpportunity, c.EngagementTopic, c.EnrichmentRecord,
+		c.EvidenceClearance, c.EvidenceSource, c.EvidenceVersion, c.FeatureFlagSource,
 		c.FrontendActivation, c.FrontendObservation, c.FrontendSource,
 		c.GitHubDeliveryRecovery, c.GitHubInstallStart, c.GitHubInstallation,
 		c.GitHubObservation, c.GitHubProductionPolicy, c.GitHubRecoveryScan,
@@ -1382,8 +1419,9 @@ func (c *Client) Use(hooks ...Hook) {
 		c.OrganizationEnterpriseSettings, c.OutboxEvent, c.PageKnowledge,
 		c.PermissionGroup, c.PermissionGroupMember, c.PlatformAppConnection,
 		c.PlatformAutoDMCampaign, c.PlatformAutoDMDelivery, c.PlatformAutoDMOptOut,
-		c.PlatformAutoDMRecipient, c.PlatformCreativeSet, c.PlatformCreativeSetVersion,
-		c.PlatformDraftImport, c.PlatformFounderHubDevice,
+		c.PlatformAutoDMRecipient, c.PlatformCaptureSecret, c.PlatformCreativeSet,
+		c.PlatformCreativeSetVersion, c.PlatformDraftImport,
+		c.PlatformEnvironmentProfile, c.PlatformFounderHubDevice,
 		c.PlatformFounderHubDeviceCommand, c.PlatformFounderHubRevision,
 		c.PlatformFounderHubSettings, c.PlatformFounderHubTemplate,
 		c.PlatformFounderHubUser, c.PlatformFounderHubWorkspace,
@@ -1395,21 +1433,21 @@ func (c *Client) Use(hooks ...Hook) {
 		c.PlatformSlackInstallation, c.PlatformSlackPacing,
 		c.PlatformSlackPersonalConnection, c.PlatformSocialMention,
 		c.PlatformSocialObservation, c.PlatformWorkspaceCreation, c.PostAutomationRun,
-		c.PostDeletion, c.ProductProfile, c.ProductSurface, c.Project,
-		c.ProjectVersion, c.PublicationAttempt, c.ReadinessCommandReceipt, c.Release,
-		c.ReleaseAutomation, c.ReleaseAutomationExecutor, c.ReleaseAutomationNode,
-		c.ReleaseAutomationRun, c.ReleaseAutomationVersion, c.ReleaseClaim,
-		c.ReleaseClaimVersion, c.ReleaseDocument, c.ReleaseEvidence, c.ReleaseKit,
-		c.ReleaseLineage, c.ReleaseLineageBinding, c.ReleaseQualification,
-		c.ReleaseQualificationAsset, c.ReleaseQualificationDecision,
-		c.ReleaseQualificationSource, c.ReleaseReadiness, c.ReleaseSourceBinding,
-		c.ReleaseSourceEvent, c.ReleaseSourceObservation, c.ReleaseSpec,
-		c.ScheduledPost, c.ScreenshotCache, c.Session, c.ShareLink, c.ShortLink,
-		c.SocialInboxReply, c.SocialOAuthStart, c.SocialSet, c.SocialSetWritingSample,
-		c.SocialTenantBinding, c.SourceApp, c.SourceChange,
-		c.StorePublishingCredential, c.StoreReview, c.StoreReviewComment,
-		c.SupportAccessGrant, c.SurfaceCapture, c.SwipeItem, c.User,
-		c.UserAutomationEmailLog, c.UserPreference, c.VideoTranscodeJob,
+		c.PostDeletion, c.PrivateRunnerNode, c.ProductProfile, c.ProductSurface,
+		c.Project, c.ProjectVersion, c.PublicationAttempt, c.ReadinessCommandReceipt,
+		c.Release, c.ReleaseAutomation, c.ReleaseAutomationExecutor,
+		c.ReleaseAutomationNode, c.ReleaseAutomationRun, c.ReleaseAutomationVersion,
+		c.ReleaseClaim, c.ReleaseClaimVersion, c.ReleaseDocument, c.ReleaseEvidence,
+		c.ReleaseKit, c.ReleaseLineage, c.ReleaseLineageBinding,
+		c.ReleaseQualification, c.ReleaseQualificationAsset,
+		c.ReleaseQualificationDecision, c.ReleaseQualificationSource,
+		c.ReleaseReadiness, c.ReleaseSourceBinding, c.ReleaseSourceEvent,
+		c.ReleaseSourceObservation, c.ReleaseSpec, c.ScheduledPost, c.ScreenshotCache,
+		c.Session, c.ShareLink, c.ShortLink, c.SocialInboxReply, c.SocialOAuthStart,
+		c.SocialSet, c.SocialSetWritingSample, c.SocialTenantBinding, c.SourceApp,
+		c.SourceChange, c.StorePublishingCredential, c.StoreReview,
+		c.StoreReviewComment, c.SupportAccessGrant, c.SurfaceCapture, c.SwipeItem,
+		c.User, c.UserAutomationEmailLog, c.UserPreference, c.VideoTranscodeJob,
 		c.VoiceAudioRun, c.VoiceCommand, c.VoiceMemberSettings, c.VoiceNote,
 		c.VoiceSettings, c.VoiceTranscriptRevision, c.WebhookDelivery,
 		c.WebhookDeliveryAttempt, c.WebhookSubscription, c.WeeklyDigestConfig,
@@ -1431,17 +1469,18 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.AuditDrainDelivery, c.AuditLog, c.AuditOutbox, c.AuditRetentionPolicy,
 		c.BillingEntitlementEvent, c.BrandKit, c.BrandProfile, c.CalendarMutation,
 		c.CalendarNote, c.Campaign, c.CampaignAsset, c.CampaignPlan, c.CampaignPost,
-		c.CampaignRevision, c.CaptureAttempt, c.CaptureAuthAttempt,
-		c.CaptureAuthRecipeVersion, c.CaptureEmailAuthConfig, c.CaptureInboundReceipt,
-		c.CaptureJob, c.CaptureRecipe, c.ChannelConnection, c.ClaimPathBinding,
-		c.ClaimSupport, c.ClaimSupportSet, c.ClaimVerification, c.CommunicationAttempt,
-		c.CommunicationRecipient, c.ContentAngle, c.ContentBatch, c.ContentBatchItem,
-		c.ContentBatchRun, c.ContentDraft, c.ContentDraftFinisher,
-		c.ContentDraftRevision, c.ContentDraftSettings, c.ContentDraftTag,
-		c.ContentPillar, c.Conversation, c.ConversationMessage, c.CreativeTemplate,
-		c.CreativeVariant, c.CrossAccountQuote, c.CustomerCommunication,
-		c.DeploymentEvent, c.Design, c.EngagementOpportunity, c.EngagementTopic,
-		c.EnrichmentRecord, c.EvidenceClearance, c.EvidenceSource, c.EvidenceVersion,
+		c.CampaignRevision, c.CaptureActionCache, c.CaptureAttempt,
+		c.CaptureAuthAttempt, c.CaptureAuthRecipeVersion, c.CaptureEmailAuthConfig,
+		c.CaptureInboundReceipt, c.CaptureJob, c.CaptureQualityReport, c.CaptureRecipe,
+		c.ChannelConnection, c.ClaimPathBinding, c.ClaimSupport, c.ClaimSupportSet,
+		c.ClaimVerification, c.CommunicationAttempt, c.CommunicationRecipient,
+		c.ContentAngle, c.ContentBatch, c.ContentBatchItem, c.ContentBatchRun,
+		c.ContentDraft, c.ContentDraftFinisher, c.ContentDraftRevision,
+		c.ContentDraftSettings, c.ContentDraftTag, c.ContentPillar, c.Conversation,
+		c.ConversationMessage, c.CreativeTemplate, c.CreativeVariant,
+		c.CrossAccountQuote, c.CustomerCommunication, c.DeploymentEvent, c.Design,
+		c.EngagementOpportunity, c.EngagementTopic, c.EnrichmentRecord,
+		c.EvidenceClearance, c.EvidenceSource, c.EvidenceVersion, c.FeatureFlagSource,
 		c.FrontendActivation, c.FrontendObservation, c.FrontendSource,
 		c.GitHubDeliveryRecovery, c.GitHubInstallStart, c.GitHubInstallation,
 		c.GitHubObservation, c.GitHubProductionPolicy, c.GitHubRecoveryScan,
@@ -1452,8 +1491,9 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.OrganizationEnterpriseSettings, c.OutboxEvent, c.PageKnowledge,
 		c.PermissionGroup, c.PermissionGroupMember, c.PlatformAppConnection,
 		c.PlatformAutoDMCampaign, c.PlatformAutoDMDelivery, c.PlatformAutoDMOptOut,
-		c.PlatformAutoDMRecipient, c.PlatformCreativeSet, c.PlatformCreativeSetVersion,
-		c.PlatformDraftImport, c.PlatformFounderHubDevice,
+		c.PlatformAutoDMRecipient, c.PlatformCaptureSecret, c.PlatformCreativeSet,
+		c.PlatformCreativeSetVersion, c.PlatformDraftImport,
+		c.PlatformEnvironmentProfile, c.PlatformFounderHubDevice,
 		c.PlatformFounderHubDeviceCommand, c.PlatformFounderHubRevision,
 		c.PlatformFounderHubSettings, c.PlatformFounderHubTemplate,
 		c.PlatformFounderHubUser, c.PlatformFounderHubWorkspace,
@@ -1465,21 +1505,21 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.PlatformSlackInstallation, c.PlatformSlackPacing,
 		c.PlatformSlackPersonalConnection, c.PlatformSocialMention,
 		c.PlatformSocialObservation, c.PlatformWorkspaceCreation, c.PostAutomationRun,
-		c.PostDeletion, c.ProductProfile, c.ProductSurface, c.Project,
-		c.ProjectVersion, c.PublicationAttempt, c.ReadinessCommandReceipt, c.Release,
-		c.ReleaseAutomation, c.ReleaseAutomationExecutor, c.ReleaseAutomationNode,
-		c.ReleaseAutomationRun, c.ReleaseAutomationVersion, c.ReleaseClaim,
-		c.ReleaseClaimVersion, c.ReleaseDocument, c.ReleaseEvidence, c.ReleaseKit,
-		c.ReleaseLineage, c.ReleaseLineageBinding, c.ReleaseQualification,
-		c.ReleaseQualificationAsset, c.ReleaseQualificationDecision,
-		c.ReleaseQualificationSource, c.ReleaseReadiness, c.ReleaseSourceBinding,
-		c.ReleaseSourceEvent, c.ReleaseSourceObservation, c.ReleaseSpec,
-		c.ScheduledPost, c.ScreenshotCache, c.Session, c.ShareLink, c.ShortLink,
-		c.SocialInboxReply, c.SocialOAuthStart, c.SocialSet, c.SocialSetWritingSample,
-		c.SocialTenantBinding, c.SourceApp, c.SourceChange,
-		c.StorePublishingCredential, c.StoreReview, c.StoreReviewComment,
-		c.SupportAccessGrant, c.SurfaceCapture, c.SwipeItem, c.User,
-		c.UserAutomationEmailLog, c.UserPreference, c.VideoTranscodeJob,
+		c.PostDeletion, c.PrivateRunnerNode, c.ProductProfile, c.ProductSurface,
+		c.Project, c.ProjectVersion, c.PublicationAttempt, c.ReadinessCommandReceipt,
+		c.Release, c.ReleaseAutomation, c.ReleaseAutomationExecutor,
+		c.ReleaseAutomationNode, c.ReleaseAutomationRun, c.ReleaseAutomationVersion,
+		c.ReleaseClaim, c.ReleaseClaimVersion, c.ReleaseDocument, c.ReleaseEvidence,
+		c.ReleaseKit, c.ReleaseLineage, c.ReleaseLineageBinding,
+		c.ReleaseQualification, c.ReleaseQualificationAsset,
+		c.ReleaseQualificationDecision, c.ReleaseQualificationSource,
+		c.ReleaseReadiness, c.ReleaseSourceBinding, c.ReleaseSourceEvent,
+		c.ReleaseSourceObservation, c.ReleaseSpec, c.ScheduledPost, c.ScreenshotCache,
+		c.Session, c.ShareLink, c.ShortLink, c.SocialInboxReply, c.SocialOAuthStart,
+		c.SocialSet, c.SocialSetWritingSample, c.SocialTenantBinding, c.SourceApp,
+		c.SourceChange, c.StorePublishingCredential, c.StoreReview,
+		c.StoreReviewComment, c.SupportAccessGrant, c.SurfaceCapture, c.SwipeItem,
+		c.User, c.UserAutomationEmailLog, c.UserPreference, c.VideoTranscodeJob,
 		c.VoiceAudioRun, c.VoiceCommand, c.VoiceMemberSettings, c.VoiceNote,
 		c.VoiceSettings, c.VoiceTranscriptRevision, c.WebhookDelivery,
 		c.WebhookDeliveryAttempt, c.WebhookSubscription, c.WeeklyDigestConfig,
@@ -1546,6 +1586,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.CampaignPost.mutate(ctx, m)
 	case *CampaignRevisionMutation:
 		return c.CampaignRevision.mutate(ctx, m)
+	case *CaptureActionCacheMutation:
+		return c.CaptureActionCache.mutate(ctx, m)
 	case *CaptureAttemptMutation:
 		return c.CaptureAttempt.mutate(ctx, m)
 	case *CaptureAuthAttemptMutation:
@@ -1558,6 +1600,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.CaptureInboundReceipt.mutate(ctx, m)
 	case *CaptureJobMutation:
 		return c.CaptureJob.mutate(ctx, m)
+	case *CaptureQualityReportMutation:
+		return c.CaptureQualityReport.mutate(ctx, m)
 	case *CaptureRecipeMutation:
 		return c.CaptureRecipe.mutate(ctx, m)
 	case *ChannelConnectionMutation:
@@ -1622,6 +1666,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.EvidenceSource.mutate(ctx, m)
 	case *EvidenceVersionMutation:
 		return c.EvidenceVersion.mutate(ctx, m)
+	case *FeatureFlagSourceMutation:
+		return c.FeatureFlagSource.mutate(ctx, m)
 	case *FrontendActivationMutation:
 		return c.FrontendActivation.mutate(ctx, m)
 	case *FrontendObservationMutation:
@@ -1692,12 +1738,16 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.PlatformAutoDMOptOut.mutate(ctx, m)
 	case *PlatformAutoDMRecipientMutation:
 		return c.PlatformAutoDMRecipient.mutate(ctx, m)
+	case *PlatformCaptureSecretMutation:
+		return c.PlatformCaptureSecret.mutate(ctx, m)
 	case *PlatformCreativeSetMutation:
 		return c.PlatformCreativeSet.mutate(ctx, m)
 	case *PlatformCreativeSetVersionMutation:
 		return c.PlatformCreativeSetVersion.mutate(ctx, m)
 	case *PlatformDraftImportMutation:
 		return c.PlatformDraftImport.mutate(ctx, m)
+	case *PlatformEnvironmentProfileMutation:
+		return c.PlatformEnvironmentProfile.mutate(ctx, m)
 	case *PlatformFounderHubDeviceMutation:
 		return c.PlatformFounderHubDevice.mutate(ctx, m)
 	case *PlatformFounderHubDeviceCommandMutation:
@@ -1752,6 +1802,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.PostAutomationRun.mutate(ctx, m)
 	case *PostDeletionMutation:
 		return c.PostDeletion.mutate(ctx, m)
+	case *PrivateRunnerNodeMutation:
+		return c.PrivateRunnerNode.mutate(ctx, m)
 	case *ProductProfileMutation:
 		return c.ProductProfile.mutate(ctx, m)
 	case *ProductSurfaceMutation:
@@ -5383,6 +5435,139 @@ func (c *CampaignRevisionClient) mutate(ctx context.Context, m *CampaignRevision
 	}
 }
 
+// CaptureActionCacheClient is a client for the CaptureActionCache schema.
+type CaptureActionCacheClient struct {
+	config
+}
+
+// NewCaptureActionCacheClient returns a client for the CaptureActionCache from the given config.
+func NewCaptureActionCacheClient(c config) *CaptureActionCacheClient {
+	return &CaptureActionCacheClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `captureactioncache.Hooks(f(g(h())))`.
+func (c *CaptureActionCacheClient) Use(hooks ...Hook) {
+	c.hooks.CaptureActionCache = append(c.hooks.CaptureActionCache, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `captureactioncache.Intercept(f(g(h())))`.
+func (c *CaptureActionCacheClient) Intercept(interceptors ...Interceptor) {
+	c.inters.CaptureActionCache = append(c.inters.CaptureActionCache, interceptors...)
+}
+
+// Create returns a builder for creating a CaptureActionCache entity.
+func (c *CaptureActionCacheClient) Create() *CaptureActionCacheCreate {
+	mutation := newCaptureActionCacheMutation(c.config, OpCreate)
+	return &CaptureActionCacheCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of CaptureActionCache entities.
+func (c *CaptureActionCacheClient) CreateBulk(builders ...*CaptureActionCacheCreate) *CaptureActionCacheCreateBulk {
+	return &CaptureActionCacheCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *CaptureActionCacheClient) MapCreateBulk(slice any, setFunc func(*CaptureActionCacheCreate, int)) *CaptureActionCacheCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &CaptureActionCacheCreateBulk{err: fmt.Errorf("calling to CaptureActionCacheClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*CaptureActionCacheCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &CaptureActionCacheCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for CaptureActionCache.
+func (c *CaptureActionCacheClient) Update() *CaptureActionCacheUpdate {
+	mutation := newCaptureActionCacheMutation(c.config, OpUpdate)
+	return &CaptureActionCacheUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *CaptureActionCacheClient) UpdateOne(_m *CaptureActionCache) *CaptureActionCacheUpdateOne {
+	mutation := newCaptureActionCacheMutation(c.config, OpUpdateOne, withCaptureActionCache(_m))
+	return &CaptureActionCacheUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *CaptureActionCacheClient) UpdateOneID(id string) *CaptureActionCacheUpdateOne {
+	mutation := newCaptureActionCacheMutation(c.config, OpUpdateOne, withCaptureActionCacheID(id))
+	return &CaptureActionCacheUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for CaptureActionCache.
+func (c *CaptureActionCacheClient) Delete() *CaptureActionCacheDelete {
+	mutation := newCaptureActionCacheMutation(c.config, OpDelete)
+	return &CaptureActionCacheDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *CaptureActionCacheClient) DeleteOne(_m *CaptureActionCache) *CaptureActionCacheDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *CaptureActionCacheClient) DeleteOneID(id string) *CaptureActionCacheDeleteOne {
+	builder := c.Delete().Where(captureactioncache.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &CaptureActionCacheDeleteOne{builder}
+}
+
+// Query returns a query builder for CaptureActionCache.
+func (c *CaptureActionCacheClient) Query() *CaptureActionCacheQuery {
+	return &CaptureActionCacheQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeCaptureActionCache},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a CaptureActionCache entity by its id.
+func (c *CaptureActionCacheClient) Get(ctx context.Context, id string) (*CaptureActionCache, error) {
+	return c.Query().Where(captureactioncache.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *CaptureActionCacheClient) GetX(ctx context.Context, id string) *CaptureActionCache {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *CaptureActionCacheClient) Hooks() []Hook {
+	return c.hooks.CaptureActionCache
+}
+
+// Interceptors returns the client interceptors.
+func (c *CaptureActionCacheClient) Interceptors() []Interceptor {
+	return c.inters.CaptureActionCache
+}
+
+func (c *CaptureActionCacheClient) mutate(ctx context.Context, m *CaptureActionCacheMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&CaptureActionCacheCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&CaptureActionCacheUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&CaptureActionCacheUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&CaptureActionCacheDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown CaptureActionCache mutation op: %q", m.Op())
+	}
+}
+
 // CaptureAttemptClient is a client for the CaptureAttempt schema.
 type CaptureAttemptClient struct {
 	config
@@ -6178,6 +6363,139 @@ func (c *CaptureJobClient) mutate(ctx context.Context, m *CaptureJobMutation) (V
 		return (&CaptureJobDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown CaptureJob mutation op: %q", m.Op())
+	}
+}
+
+// CaptureQualityReportClient is a client for the CaptureQualityReport schema.
+type CaptureQualityReportClient struct {
+	config
+}
+
+// NewCaptureQualityReportClient returns a client for the CaptureQualityReport from the given config.
+func NewCaptureQualityReportClient(c config) *CaptureQualityReportClient {
+	return &CaptureQualityReportClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `capturequalityreport.Hooks(f(g(h())))`.
+func (c *CaptureQualityReportClient) Use(hooks ...Hook) {
+	c.hooks.CaptureQualityReport = append(c.hooks.CaptureQualityReport, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `capturequalityreport.Intercept(f(g(h())))`.
+func (c *CaptureQualityReportClient) Intercept(interceptors ...Interceptor) {
+	c.inters.CaptureQualityReport = append(c.inters.CaptureQualityReport, interceptors...)
+}
+
+// Create returns a builder for creating a CaptureQualityReport entity.
+func (c *CaptureQualityReportClient) Create() *CaptureQualityReportCreate {
+	mutation := newCaptureQualityReportMutation(c.config, OpCreate)
+	return &CaptureQualityReportCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of CaptureQualityReport entities.
+func (c *CaptureQualityReportClient) CreateBulk(builders ...*CaptureQualityReportCreate) *CaptureQualityReportCreateBulk {
+	return &CaptureQualityReportCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *CaptureQualityReportClient) MapCreateBulk(slice any, setFunc func(*CaptureQualityReportCreate, int)) *CaptureQualityReportCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &CaptureQualityReportCreateBulk{err: fmt.Errorf("calling to CaptureQualityReportClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*CaptureQualityReportCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &CaptureQualityReportCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for CaptureQualityReport.
+func (c *CaptureQualityReportClient) Update() *CaptureQualityReportUpdate {
+	mutation := newCaptureQualityReportMutation(c.config, OpUpdate)
+	return &CaptureQualityReportUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *CaptureQualityReportClient) UpdateOne(_m *CaptureQualityReport) *CaptureQualityReportUpdateOne {
+	mutation := newCaptureQualityReportMutation(c.config, OpUpdateOne, withCaptureQualityReport(_m))
+	return &CaptureQualityReportUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *CaptureQualityReportClient) UpdateOneID(id string) *CaptureQualityReportUpdateOne {
+	mutation := newCaptureQualityReportMutation(c.config, OpUpdateOne, withCaptureQualityReportID(id))
+	return &CaptureQualityReportUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for CaptureQualityReport.
+func (c *CaptureQualityReportClient) Delete() *CaptureQualityReportDelete {
+	mutation := newCaptureQualityReportMutation(c.config, OpDelete)
+	return &CaptureQualityReportDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *CaptureQualityReportClient) DeleteOne(_m *CaptureQualityReport) *CaptureQualityReportDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *CaptureQualityReportClient) DeleteOneID(id string) *CaptureQualityReportDeleteOne {
+	builder := c.Delete().Where(capturequalityreport.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &CaptureQualityReportDeleteOne{builder}
+}
+
+// Query returns a query builder for CaptureQualityReport.
+func (c *CaptureQualityReportClient) Query() *CaptureQualityReportQuery {
+	return &CaptureQualityReportQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeCaptureQualityReport},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a CaptureQualityReport entity by its id.
+func (c *CaptureQualityReportClient) Get(ctx context.Context, id string) (*CaptureQualityReport, error) {
+	return c.Query().Where(capturequalityreport.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *CaptureQualityReportClient) GetX(ctx context.Context, id string) *CaptureQualityReport {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *CaptureQualityReportClient) Hooks() []Hook {
+	return c.hooks.CaptureQualityReport
+}
+
+// Interceptors returns the client interceptors.
+func (c *CaptureQualityReportClient) Interceptors() []Interceptor {
+	return c.inters.CaptureQualityReport
+}
+
+func (c *CaptureQualityReportClient) mutate(ctx context.Context, m *CaptureQualityReportMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&CaptureQualityReportCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&CaptureQualityReportUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&CaptureQualityReportUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&CaptureQualityReportDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown CaptureQualityReport mutation op: %q", m.Op())
 	}
 }
 
@@ -10482,6 +10800,139 @@ func (c *EvidenceVersionClient) mutate(ctx context.Context, m *EvidenceVersionMu
 		return (&EvidenceVersionDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown EvidenceVersion mutation op: %q", m.Op())
+	}
+}
+
+// FeatureFlagSourceClient is a client for the FeatureFlagSource schema.
+type FeatureFlagSourceClient struct {
+	config
+}
+
+// NewFeatureFlagSourceClient returns a client for the FeatureFlagSource from the given config.
+func NewFeatureFlagSourceClient(c config) *FeatureFlagSourceClient {
+	return &FeatureFlagSourceClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `featureflagsource.Hooks(f(g(h())))`.
+func (c *FeatureFlagSourceClient) Use(hooks ...Hook) {
+	c.hooks.FeatureFlagSource = append(c.hooks.FeatureFlagSource, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `featureflagsource.Intercept(f(g(h())))`.
+func (c *FeatureFlagSourceClient) Intercept(interceptors ...Interceptor) {
+	c.inters.FeatureFlagSource = append(c.inters.FeatureFlagSource, interceptors...)
+}
+
+// Create returns a builder for creating a FeatureFlagSource entity.
+func (c *FeatureFlagSourceClient) Create() *FeatureFlagSourceCreate {
+	mutation := newFeatureFlagSourceMutation(c.config, OpCreate)
+	return &FeatureFlagSourceCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of FeatureFlagSource entities.
+func (c *FeatureFlagSourceClient) CreateBulk(builders ...*FeatureFlagSourceCreate) *FeatureFlagSourceCreateBulk {
+	return &FeatureFlagSourceCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *FeatureFlagSourceClient) MapCreateBulk(slice any, setFunc func(*FeatureFlagSourceCreate, int)) *FeatureFlagSourceCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &FeatureFlagSourceCreateBulk{err: fmt.Errorf("calling to FeatureFlagSourceClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*FeatureFlagSourceCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &FeatureFlagSourceCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for FeatureFlagSource.
+func (c *FeatureFlagSourceClient) Update() *FeatureFlagSourceUpdate {
+	mutation := newFeatureFlagSourceMutation(c.config, OpUpdate)
+	return &FeatureFlagSourceUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *FeatureFlagSourceClient) UpdateOne(_m *FeatureFlagSource) *FeatureFlagSourceUpdateOne {
+	mutation := newFeatureFlagSourceMutation(c.config, OpUpdateOne, withFeatureFlagSource(_m))
+	return &FeatureFlagSourceUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *FeatureFlagSourceClient) UpdateOneID(id string) *FeatureFlagSourceUpdateOne {
+	mutation := newFeatureFlagSourceMutation(c.config, OpUpdateOne, withFeatureFlagSourceID(id))
+	return &FeatureFlagSourceUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for FeatureFlagSource.
+func (c *FeatureFlagSourceClient) Delete() *FeatureFlagSourceDelete {
+	mutation := newFeatureFlagSourceMutation(c.config, OpDelete)
+	return &FeatureFlagSourceDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *FeatureFlagSourceClient) DeleteOne(_m *FeatureFlagSource) *FeatureFlagSourceDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *FeatureFlagSourceClient) DeleteOneID(id string) *FeatureFlagSourceDeleteOne {
+	builder := c.Delete().Where(featureflagsource.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &FeatureFlagSourceDeleteOne{builder}
+}
+
+// Query returns a query builder for FeatureFlagSource.
+func (c *FeatureFlagSourceClient) Query() *FeatureFlagSourceQuery {
+	return &FeatureFlagSourceQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeFeatureFlagSource},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a FeatureFlagSource entity by its id.
+func (c *FeatureFlagSourceClient) Get(ctx context.Context, id string) (*FeatureFlagSource, error) {
+	return c.Query().Where(featureflagsource.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *FeatureFlagSourceClient) GetX(ctx context.Context, id string) *FeatureFlagSource {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *FeatureFlagSourceClient) Hooks() []Hook {
+	return c.hooks.FeatureFlagSource
+}
+
+// Interceptors returns the client interceptors.
+func (c *FeatureFlagSourceClient) Interceptors() []Interceptor {
+	return c.inters.FeatureFlagSource
+}
+
+func (c *FeatureFlagSourceClient) mutate(ctx context.Context, m *FeatureFlagSourceMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&FeatureFlagSourceCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&FeatureFlagSourceUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&FeatureFlagSourceUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&FeatureFlagSourceDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown FeatureFlagSource mutation op: %q", m.Op())
 	}
 }
 
@@ -15140,6 +15591,139 @@ func (c *PlatformAutoDMRecipientClient) mutate(ctx context.Context, m *PlatformA
 	}
 }
 
+// PlatformCaptureSecretClient is a client for the PlatformCaptureSecret schema.
+type PlatformCaptureSecretClient struct {
+	config
+}
+
+// NewPlatformCaptureSecretClient returns a client for the PlatformCaptureSecret from the given config.
+func NewPlatformCaptureSecretClient(c config) *PlatformCaptureSecretClient {
+	return &PlatformCaptureSecretClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `platformcapturesecret.Hooks(f(g(h())))`.
+func (c *PlatformCaptureSecretClient) Use(hooks ...Hook) {
+	c.hooks.PlatformCaptureSecret = append(c.hooks.PlatformCaptureSecret, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `platformcapturesecret.Intercept(f(g(h())))`.
+func (c *PlatformCaptureSecretClient) Intercept(interceptors ...Interceptor) {
+	c.inters.PlatformCaptureSecret = append(c.inters.PlatformCaptureSecret, interceptors...)
+}
+
+// Create returns a builder for creating a PlatformCaptureSecret entity.
+func (c *PlatformCaptureSecretClient) Create() *PlatformCaptureSecretCreate {
+	mutation := newPlatformCaptureSecretMutation(c.config, OpCreate)
+	return &PlatformCaptureSecretCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of PlatformCaptureSecret entities.
+func (c *PlatformCaptureSecretClient) CreateBulk(builders ...*PlatformCaptureSecretCreate) *PlatformCaptureSecretCreateBulk {
+	return &PlatformCaptureSecretCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *PlatformCaptureSecretClient) MapCreateBulk(slice any, setFunc func(*PlatformCaptureSecretCreate, int)) *PlatformCaptureSecretCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &PlatformCaptureSecretCreateBulk{err: fmt.Errorf("calling to PlatformCaptureSecretClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*PlatformCaptureSecretCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &PlatformCaptureSecretCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for PlatformCaptureSecret.
+func (c *PlatformCaptureSecretClient) Update() *PlatformCaptureSecretUpdate {
+	mutation := newPlatformCaptureSecretMutation(c.config, OpUpdate)
+	return &PlatformCaptureSecretUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *PlatformCaptureSecretClient) UpdateOne(_m *PlatformCaptureSecret) *PlatformCaptureSecretUpdateOne {
+	mutation := newPlatformCaptureSecretMutation(c.config, OpUpdateOne, withPlatformCaptureSecret(_m))
+	return &PlatformCaptureSecretUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *PlatformCaptureSecretClient) UpdateOneID(id string) *PlatformCaptureSecretUpdateOne {
+	mutation := newPlatformCaptureSecretMutation(c.config, OpUpdateOne, withPlatformCaptureSecretID(id))
+	return &PlatformCaptureSecretUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for PlatformCaptureSecret.
+func (c *PlatformCaptureSecretClient) Delete() *PlatformCaptureSecretDelete {
+	mutation := newPlatformCaptureSecretMutation(c.config, OpDelete)
+	return &PlatformCaptureSecretDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *PlatformCaptureSecretClient) DeleteOne(_m *PlatformCaptureSecret) *PlatformCaptureSecretDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *PlatformCaptureSecretClient) DeleteOneID(id string) *PlatformCaptureSecretDeleteOne {
+	builder := c.Delete().Where(platformcapturesecret.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &PlatformCaptureSecretDeleteOne{builder}
+}
+
+// Query returns a query builder for PlatformCaptureSecret.
+func (c *PlatformCaptureSecretClient) Query() *PlatformCaptureSecretQuery {
+	return &PlatformCaptureSecretQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypePlatformCaptureSecret},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a PlatformCaptureSecret entity by its id.
+func (c *PlatformCaptureSecretClient) Get(ctx context.Context, id string) (*PlatformCaptureSecret, error) {
+	return c.Query().Where(platformcapturesecret.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *PlatformCaptureSecretClient) GetX(ctx context.Context, id string) *PlatformCaptureSecret {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *PlatformCaptureSecretClient) Hooks() []Hook {
+	return c.hooks.PlatformCaptureSecret
+}
+
+// Interceptors returns the client interceptors.
+func (c *PlatformCaptureSecretClient) Interceptors() []Interceptor {
+	return c.inters.PlatformCaptureSecret
+}
+
+func (c *PlatformCaptureSecretClient) mutate(ctx context.Context, m *PlatformCaptureSecretMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&PlatformCaptureSecretCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&PlatformCaptureSecretUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&PlatformCaptureSecretUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&PlatformCaptureSecretDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown PlatformCaptureSecret mutation op: %q", m.Op())
+	}
+}
+
 // PlatformCreativeSetClient is a client for the PlatformCreativeSet schema.
 type PlatformCreativeSetClient struct {
 	config
@@ -15536,6 +16120,139 @@ func (c *PlatformDraftImportClient) mutate(ctx context.Context, m *PlatformDraft
 		return (&PlatformDraftImportDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown PlatformDraftImport mutation op: %q", m.Op())
+	}
+}
+
+// PlatformEnvironmentProfileClient is a client for the PlatformEnvironmentProfile schema.
+type PlatformEnvironmentProfileClient struct {
+	config
+}
+
+// NewPlatformEnvironmentProfileClient returns a client for the PlatformEnvironmentProfile from the given config.
+func NewPlatformEnvironmentProfileClient(c config) *PlatformEnvironmentProfileClient {
+	return &PlatformEnvironmentProfileClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `platformenvironmentprofile.Hooks(f(g(h())))`.
+func (c *PlatformEnvironmentProfileClient) Use(hooks ...Hook) {
+	c.hooks.PlatformEnvironmentProfile = append(c.hooks.PlatformEnvironmentProfile, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `platformenvironmentprofile.Intercept(f(g(h())))`.
+func (c *PlatformEnvironmentProfileClient) Intercept(interceptors ...Interceptor) {
+	c.inters.PlatformEnvironmentProfile = append(c.inters.PlatformEnvironmentProfile, interceptors...)
+}
+
+// Create returns a builder for creating a PlatformEnvironmentProfile entity.
+func (c *PlatformEnvironmentProfileClient) Create() *PlatformEnvironmentProfileCreate {
+	mutation := newPlatformEnvironmentProfileMutation(c.config, OpCreate)
+	return &PlatformEnvironmentProfileCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of PlatformEnvironmentProfile entities.
+func (c *PlatformEnvironmentProfileClient) CreateBulk(builders ...*PlatformEnvironmentProfileCreate) *PlatformEnvironmentProfileCreateBulk {
+	return &PlatformEnvironmentProfileCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *PlatformEnvironmentProfileClient) MapCreateBulk(slice any, setFunc func(*PlatformEnvironmentProfileCreate, int)) *PlatformEnvironmentProfileCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &PlatformEnvironmentProfileCreateBulk{err: fmt.Errorf("calling to PlatformEnvironmentProfileClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*PlatformEnvironmentProfileCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &PlatformEnvironmentProfileCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for PlatformEnvironmentProfile.
+func (c *PlatformEnvironmentProfileClient) Update() *PlatformEnvironmentProfileUpdate {
+	mutation := newPlatformEnvironmentProfileMutation(c.config, OpUpdate)
+	return &PlatformEnvironmentProfileUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *PlatformEnvironmentProfileClient) UpdateOne(_m *PlatformEnvironmentProfile) *PlatformEnvironmentProfileUpdateOne {
+	mutation := newPlatformEnvironmentProfileMutation(c.config, OpUpdateOne, withPlatformEnvironmentProfile(_m))
+	return &PlatformEnvironmentProfileUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *PlatformEnvironmentProfileClient) UpdateOneID(id string) *PlatformEnvironmentProfileUpdateOne {
+	mutation := newPlatformEnvironmentProfileMutation(c.config, OpUpdateOne, withPlatformEnvironmentProfileID(id))
+	return &PlatformEnvironmentProfileUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for PlatformEnvironmentProfile.
+func (c *PlatformEnvironmentProfileClient) Delete() *PlatformEnvironmentProfileDelete {
+	mutation := newPlatformEnvironmentProfileMutation(c.config, OpDelete)
+	return &PlatformEnvironmentProfileDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *PlatformEnvironmentProfileClient) DeleteOne(_m *PlatformEnvironmentProfile) *PlatformEnvironmentProfileDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *PlatformEnvironmentProfileClient) DeleteOneID(id string) *PlatformEnvironmentProfileDeleteOne {
+	builder := c.Delete().Where(platformenvironmentprofile.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &PlatformEnvironmentProfileDeleteOne{builder}
+}
+
+// Query returns a query builder for PlatformEnvironmentProfile.
+func (c *PlatformEnvironmentProfileClient) Query() *PlatformEnvironmentProfileQuery {
+	return &PlatformEnvironmentProfileQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypePlatformEnvironmentProfile},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a PlatformEnvironmentProfile entity by its id.
+func (c *PlatformEnvironmentProfileClient) Get(ctx context.Context, id string) (*PlatformEnvironmentProfile, error) {
+	return c.Query().Where(platformenvironmentprofile.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *PlatformEnvironmentProfileClient) GetX(ctx context.Context, id string) *PlatformEnvironmentProfile {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *PlatformEnvironmentProfileClient) Hooks() []Hook {
+	return c.hooks.PlatformEnvironmentProfile
+}
+
+// Interceptors returns the client interceptors.
+func (c *PlatformEnvironmentProfileClient) Interceptors() []Interceptor {
+	return c.inters.PlatformEnvironmentProfile
+}
+
+func (c *PlatformEnvironmentProfileClient) mutate(ctx context.Context, m *PlatformEnvironmentProfileMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&PlatformEnvironmentProfileCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&PlatformEnvironmentProfileUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&PlatformEnvironmentProfileUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&PlatformEnvironmentProfileDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown PlatformEnvironmentProfile mutation op: %q", m.Op())
 	}
 }
 
@@ -19127,6 +19844,139 @@ func (c *PostDeletionClient) mutate(ctx context.Context, m *PostDeletionMutation
 		return (&PostDeletionDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown PostDeletion mutation op: %q", m.Op())
+	}
+}
+
+// PrivateRunnerNodeClient is a client for the PrivateRunnerNode schema.
+type PrivateRunnerNodeClient struct {
+	config
+}
+
+// NewPrivateRunnerNodeClient returns a client for the PrivateRunnerNode from the given config.
+func NewPrivateRunnerNodeClient(c config) *PrivateRunnerNodeClient {
+	return &PrivateRunnerNodeClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `privaterunnernode.Hooks(f(g(h())))`.
+func (c *PrivateRunnerNodeClient) Use(hooks ...Hook) {
+	c.hooks.PrivateRunnerNode = append(c.hooks.PrivateRunnerNode, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `privaterunnernode.Intercept(f(g(h())))`.
+func (c *PrivateRunnerNodeClient) Intercept(interceptors ...Interceptor) {
+	c.inters.PrivateRunnerNode = append(c.inters.PrivateRunnerNode, interceptors...)
+}
+
+// Create returns a builder for creating a PrivateRunnerNode entity.
+func (c *PrivateRunnerNodeClient) Create() *PrivateRunnerNodeCreate {
+	mutation := newPrivateRunnerNodeMutation(c.config, OpCreate)
+	return &PrivateRunnerNodeCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of PrivateRunnerNode entities.
+func (c *PrivateRunnerNodeClient) CreateBulk(builders ...*PrivateRunnerNodeCreate) *PrivateRunnerNodeCreateBulk {
+	return &PrivateRunnerNodeCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *PrivateRunnerNodeClient) MapCreateBulk(slice any, setFunc func(*PrivateRunnerNodeCreate, int)) *PrivateRunnerNodeCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &PrivateRunnerNodeCreateBulk{err: fmt.Errorf("calling to PrivateRunnerNodeClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*PrivateRunnerNodeCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &PrivateRunnerNodeCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for PrivateRunnerNode.
+func (c *PrivateRunnerNodeClient) Update() *PrivateRunnerNodeUpdate {
+	mutation := newPrivateRunnerNodeMutation(c.config, OpUpdate)
+	return &PrivateRunnerNodeUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *PrivateRunnerNodeClient) UpdateOne(_m *PrivateRunnerNode) *PrivateRunnerNodeUpdateOne {
+	mutation := newPrivateRunnerNodeMutation(c.config, OpUpdateOne, withPrivateRunnerNode(_m))
+	return &PrivateRunnerNodeUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *PrivateRunnerNodeClient) UpdateOneID(id string) *PrivateRunnerNodeUpdateOne {
+	mutation := newPrivateRunnerNodeMutation(c.config, OpUpdateOne, withPrivateRunnerNodeID(id))
+	return &PrivateRunnerNodeUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for PrivateRunnerNode.
+func (c *PrivateRunnerNodeClient) Delete() *PrivateRunnerNodeDelete {
+	mutation := newPrivateRunnerNodeMutation(c.config, OpDelete)
+	return &PrivateRunnerNodeDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *PrivateRunnerNodeClient) DeleteOne(_m *PrivateRunnerNode) *PrivateRunnerNodeDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *PrivateRunnerNodeClient) DeleteOneID(id string) *PrivateRunnerNodeDeleteOne {
+	builder := c.Delete().Where(privaterunnernode.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &PrivateRunnerNodeDeleteOne{builder}
+}
+
+// Query returns a query builder for PrivateRunnerNode.
+func (c *PrivateRunnerNodeClient) Query() *PrivateRunnerNodeQuery {
+	return &PrivateRunnerNodeQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypePrivateRunnerNode},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a PrivateRunnerNode entity by its id.
+func (c *PrivateRunnerNodeClient) Get(ctx context.Context, id string) (*PrivateRunnerNode, error) {
+	return c.Query().Where(privaterunnernode.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *PrivateRunnerNodeClient) GetX(ctx context.Context, id string) *PrivateRunnerNode {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *PrivateRunnerNodeClient) Hooks() []Hook {
+	return c.hooks.PrivateRunnerNode
+}
+
+// Interceptors returns the client interceptors.
+func (c *PrivateRunnerNodeClient) Interceptors() []Interceptor {
+	return c.inters.PrivateRunnerNode
+}
+
+func (c *PrivateRunnerNodeClient) mutate(ctx context.Context, m *PrivateRunnerNodeMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&PrivateRunnerNodeCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&PrivateRunnerNodeUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&PrivateRunnerNodeUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&PrivateRunnerNodeDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown PrivateRunnerNode mutation op: %q", m.Op())
 	}
 }
 
@@ -28230,17 +29080,18 @@ type (
 		AudienceSubscriber, AuditDrain, AuditDrainDelivery, AuditLog, AuditOutbox,
 		AuditRetentionPolicy, BillingEntitlementEvent, BrandKit, BrandProfile,
 		CalendarMutation, CalendarNote, Campaign, CampaignAsset, CampaignPlan,
-		CampaignPost, CampaignRevision, CaptureAttempt, CaptureAuthAttempt,
-		CaptureAuthRecipeVersion, CaptureEmailAuthConfig, CaptureInboundReceipt,
-		CaptureJob, CaptureRecipe, ChannelConnection, ClaimPathBinding, ClaimSupport,
-		ClaimSupportSet, ClaimVerification, CommunicationAttempt,
-		CommunicationRecipient, ContentAngle, ContentBatch, ContentBatchItem,
-		ContentBatchRun, ContentDraft, ContentDraftFinisher, ContentDraftRevision,
-		ContentDraftSettings, ContentDraftTag, ContentPillar, Conversation,
-		ConversationMessage, CreativeTemplate, CreativeVariant, CrossAccountQuote,
-		CustomerCommunication, DeploymentEvent, Design, EngagementOpportunity,
-		EngagementTopic, EnrichmentRecord, EvidenceClearance, EvidenceSource,
-		EvidenceVersion, FrontendActivation, FrontendObservation, FrontendSource,
+		CampaignPost, CampaignRevision, CaptureActionCache, CaptureAttempt,
+		CaptureAuthAttempt, CaptureAuthRecipeVersion, CaptureEmailAuthConfig,
+		CaptureInboundReceipt, CaptureJob, CaptureQualityReport, CaptureRecipe,
+		ChannelConnection, ClaimPathBinding, ClaimSupport, ClaimSupportSet,
+		ClaimVerification, CommunicationAttempt, CommunicationRecipient, ContentAngle,
+		ContentBatch, ContentBatchItem, ContentBatchRun, ContentDraft,
+		ContentDraftFinisher, ContentDraftRevision, ContentDraftSettings,
+		ContentDraftTag, ContentPillar, Conversation, ConversationMessage,
+		CreativeTemplate, CreativeVariant, CrossAccountQuote, CustomerCommunication,
+		DeploymentEvent, Design, EngagementOpportunity, EngagementTopic,
+		EnrichmentRecord, EvidenceClearance, EvidenceSource, EvidenceVersion,
+		FeatureFlagSource, FrontendActivation, FrontendObservation, FrontendSource,
 		GitHubDeliveryRecovery, GitHubInstallStart, GitHubInstallation,
 		GitHubObservation, GitHubProductionPolicy, GitHubRecoveryScan, GrowthBrief,
 		IdealCustomerProfile, IntegrationConnection, Invitation, KitArtifactClaim,
@@ -28249,10 +29100,10 @@ type (
 		OrganizationEnterpriseSettings, OutboxEvent, PageKnowledge, PermissionGroup,
 		PermissionGroupMember, PlatformAppConnection, PlatformAutoDMCampaign,
 		PlatformAutoDMDelivery, PlatformAutoDMOptOut, PlatformAutoDMRecipient,
-		PlatformCreativeSet, PlatformCreativeSetVersion, PlatformDraftImport,
-		PlatformFounderHubDevice, PlatformFounderHubDeviceCommand,
-		PlatformFounderHubRevision, PlatformFounderHubSettings,
-		PlatformFounderHubTemplate, PlatformFounderHubUser,
+		PlatformCaptureSecret, PlatformCreativeSet, PlatformCreativeSetVersion,
+		PlatformDraftImport, PlatformEnvironmentProfile, PlatformFounderHubDevice,
+		PlatformFounderHubDeviceCommand, PlatformFounderHubRevision,
+		PlatformFounderHubSettings, PlatformFounderHubTemplate, PlatformFounderHubUser,
 		PlatformFounderHubWorkspace, PlatformNotificationDelivery,
 		PlatformNotificationInbox, PlatformNotificationPolicy,
 		PlatformNotificationPreference, PlatformNotificationSeenAction,
@@ -28261,12 +29112,13 @@ type (
 		PlatformSlackConnection, PlatformSlackInstallation, PlatformSlackPacing,
 		PlatformSlackPersonalConnection, PlatformSocialMention,
 		PlatformSocialObservation, PlatformWorkspaceCreation, PostAutomationRun,
-		PostDeletion, ProductProfile, ProductSurface, Project, ProjectVersion,
-		PublicationAttempt, ReadinessCommandReceipt, Release, ReleaseAutomation,
-		ReleaseAutomationExecutor, ReleaseAutomationNode, ReleaseAutomationRun,
-		ReleaseAutomationVersion, ReleaseClaim, ReleaseClaimVersion, ReleaseDocument,
-		ReleaseEvidence, ReleaseKit, ReleaseLineage, ReleaseLineageBinding,
-		ReleaseQualification, ReleaseQualificationAsset, ReleaseQualificationDecision,
+		PostDeletion, PrivateRunnerNode, ProductProfile, ProductSurface, Project,
+		ProjectVersion, PublicationAttempt, ReadinessCommandReceipt, Release,
+		ReleaseAutomation, ReleaseAutomationExecutor, ReleaseAutomationNode,
+		ReleaseAutomationRun, ReleaseAutomationVersion, ReleaseClaim,
+		ReleaseClaimVersion, ReleaseDocument, ReleaseEvidence, ReleaseKit,
+		ReleaseLineage, ReleaseLineageBinding, ReleaseQualification,
+		ReleaseQualificationAsset, ReleaseQualificationDecision,
 		ReleaseQualificationSource, ReleaseReadiness, ReleaseSourceBinding,
 		ReleaseSourceEvent, ReleaseSourceObservation, ReleaseSpec, ScheduledPost,
 		ScreenshotCache, Session, ShareLink, ShortLink, SocialInboxReply,
@@ -28286,17 +29138,18 @@ type (
 		AudienceSubscriber, AuditDrain, AuditDrainDelivery, AuditLog, AuditOutbox,
 		AuditRetentionPolicy, BillingEntitlementEvent, BrandKit, BrandProfile,
 		CalendarMutation, CalendarNote, Campaign, CampaignAsset, CampaignPlan,
-		CampaignPost, CampaignRevision, CaptureAttempt, CaptureAuthAttempt,
-		CaptureAuthRecipeVersion, CaptureEmailAuthConfig, CaptureInboundReceipt,
-		CaptureJob, CaptureRecipe, ChannelConnection, ClaimPathBinding, ClaimSupport,
-		ClaimSupportSet, ClaimVerification, CommunicationAttempt,
-		CommunicationRecipient, ContentAngle, ContentBatch, ContentBatchItem,
-		ContentBatchRun, ContentDraft, ContentDraftFinisher, ContentDraftRevision,
-		ContentDraftSettings, ContentDraftTag, ContentPillar, Conversation,
-		ConversationMessage, CreativeTemplate, CreativeVariant, CrossAccountQuote,
-		CustomerCommunication, DeploymentEvent, Design, EngagementOpportunity,
-		EngagementTopic, EnrichmentRecord, EvidenceClearance, EvidenceSource,
-		EvidenceVersion, FrontendActivation, FrontendObservation, FrontendSource,
+		CampaignPost, CampaignRevision, CaptureActionCache, CaptureAttempt,
+		CaptureAuthAttempt, CaptureAuthRecipeVersion, CaptureEmailAuthConfig,
+		CaptureInboundReceipt, CaptureJob, CaptureQualityReport, CaptureRecipe,
+		ChannelConnection, ClaimPathBinding, ClaimSupport, ClaimSupportSet,
+		ClaimVerification, CommunicationAttempt, CommunicationRecipient, ContentAngle,
+		ContentBatch, ContentBatchItem, ContentBatchRun, ContentDraft,
+		ContentDraftFinisher, ContentDraftRevision, ContentDraftSettings,
+		ContentDraftTag, ContentPillar, Conversation, ConversationMessage,
+		CreativeTemplate, CreativeVariant, CrossAccountQuote, CustomerCommunication,
+		DeploymentEvent, Design, EngagementOpportunity, EngagementTopic,
+		EnrichmentRecord, EvidenceClearance, EvidenceSource, EvidenceVersion,
+		FeatureFlagSource, FrontendActivation, FrontendObservation, FrontendSource,
 		GitHubDeliveryRecovery, GitHubInstallStart, GitHubInstallation,
 		GitHubObservation, GitHubProductionPolicy, GitHubRecoveryScan, GrowthBrief,
 		IdealCustomerProfile, IntegrationConnection, Invitation, KitArtifactClaim,
@@ -28305,10 +29158,10 @@ type (
 		OrganizationEnterpriseSettings, OutboxEvent, PageKnowledge, PermissionGroup,
 		PermissionGroupMember, PlatformAppConnection, PlatformAutoDMCampaign,
 		PlatformAutoDMDelivery, PlatformAutoDMOptOut, PlatformAutoDMRecipient,
-		PlatformCreativeSet, PlatformCreativeSetVersion, PlatformDraftImport,
-		PlatformFounderHubDevice, PlatformFounderHubDeviceCommand,
-		PlatformFounderHubRevision, PlatformFounderHubSettings,
-		PlatformFounderHubTemplate, PlatformFounderHubUser,
+		PlatformCaptureSecret, PlatformCreativeSet, PlatformCreativeSetVersion,
+		PlatformDraftImport, PlatformEnvironmentProfile, PlatformFounderHubDevice,
+		PlatformFounderHubDeviceCommand, PlatformFounderHubRevision,
+		PlatformFounderHubSettings, PlatformFounderHubTemplate, PlatformFounderHubUser,
 		PlatformFounderHubWorkspace, PlatformNotificationDelivery,
 		PlatformNotificationInbox, PlatformNotificationPolicy,
 		PlatformNotificationPreference, PlatformNotificationSeenAction,
@@ -28317,12 +29170,13 @@ type (
 		PlatformSlackConnection, PlatformSlackInstallation, PlatformSlackPacing,
 		PlatformSlackPersonalConnection, PlatformSocialMention,
 		PlatformSocialObservation, PlatformWorkspaceCreation, PostAutomationRun,
-		PostDeletion, ProductProfile, ProductSurface, Project, ProjectVersion,
-		PublicationAttempt, ReadinessCommandReceipt, Release, ReleaseAutomation,
-		ReleaseAutomationExecutor, ReleaseAutomationNode, ReleaseAutomationRun,
-		ReleaseAutomationVersion, ReleaseClaim, ReleaseClaimVersion, ReleaseDocument,
-		ReleaseEvidence, ReleaseKit, ReleaseLineage, ReleaseLineageBinding,
-		ReleaseQualification, ReleaseQualificationAsset, ReleaseQualificationDecision,
+		PostDeletion, PrivateRunnerNode, ProductProfile, ProductSurface, Project,
+		ProjectVersion, PublicationAttempt, ReadinessCommandReceipt, Release,
+		ReleaseAutomation, ReleaseAutomationExecutor, ReleaseAutomationNode,
+		ReleaseAutomationRun, ReleaseAutomationVersion, ReleaseClaim,
+		ReleaseClaimVersion, ReleaseDocument, ReleaseEvidence, ReleaseKit,
+		ReleaseLineage, ReleaseLineageBinding, ReleaseQualification,
+		ReleaseQualificationAsset, ReleaseQualificationDecision,
 		ReleaseQualificationSource, ReleaseReadiness, ReleaseSourceBinding,
 		ReleaseSourceEvent, ReleaseSourceObservation, ReleaseSpec, ScheduledPost,
 		ScreenshotCache, Session, ShareLink, ShortLink, SocialInboxReply,

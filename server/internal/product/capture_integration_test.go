@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"image/color"
 	"image/png"
 	"slices"
 	"strconv"
@@ -38,6 +39,32 @@ import (
 
 const captureSecret = "dummy-session-secret"
 
+// makeTestCapturePNG generates a crisp non-monochrome UI-like PNG that passes
+// the Stage-1 blank-screen quality gate.
+func makeTestCapturePNG(t *testing.T) []byte {
+	t.Helper()
+	img := image.NewRGBA(image.Rect(0, 0, 800, 600))
+	for y := 0; y < 600; y++ {
+		for x := 0; x < 800; x++ {
+			switch {
+			case y < 70:
+				img.SetRGBA(x, y, color.RGBA{R: 18, G: 24, B: 38, A: 255})
+			case x < 180:
+				img.SetRGBA(x, y, color.RGBA{R: 30, G: 41, B: 59, A: 255})
+			case (x/40+y/40)%2 == 0:
+				img.SetRGBA(x, y, color.RGBA{R: 248, G: 250, B: 252, A: 255})
+			default:
+				img.SetRGBA(x, y, color.RGBA{R: 226, G: 232, B: 240, A: 255})
+			}
+		}
+	}
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, img); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
+}
+
 // scriptedBrowser stands in for the provider. The real runner is proven against
 // Chrome in the browser package; this one scripts what each attempt finds.
 type scriptedBrowser struct {
@@ -59,13 +86,10 @@ type scriptedBrowser struct {
 }
 
 func newScriptedBrowser(t *testing.T) *scriptedBrowser {
-	var shot bytes.Buffer
-	if err := png.Encode(&shot, image.NewRGBA(image.Rect(0, 0, 800, 600))); err != nil {
-		t.Fatal(err)
-	}
+	shot := makeTestCapturePNG(t)
 	s := &scriptedBrowser{sessions: map[string]bool{}}
 	s.run = func(input browser.RunInput) (*browser.RunResult, error) {
-		return &browser.RunResult{Image: shot.Bytes(), Width: 800, Height: 600, ObservedRevision: input.ExpectedRevision}, nil
+		return &browser.RunResult{Image: shot, Width: 800, Height: 600, ObservedRevision: input.ExpectedRevision}, nil
 	}
 	return s
 }
@@ -854,9 +878,7 @@ func TestCaptureReleaseBeforeDeploymentWaitsAndNeverRecordsOldUI(t *testing.T) {
 		if _, err := input.NextNavigation(w.ctx, browser.NavigationObservation{Path: "/reports", Ready: true}); err != nil {
 			return nil, err
 		}
-		var shot bytes.Buffer
-		_ = png.Encode(&shot, image.NewRGBA(image.Rect(0, 0, 800, 600)))
-		return &browser.RunResult{Image: shot.Bytes(), Width: 800, Height: 600, ObservedRevision: input.ExpectedRevision}, nil
+		return &browser.RunResult{Image: makeTestCapturePNG(t), Width: 800, Height: 600, ObservedRevision: input.ExpectedRevision}, nil
 	}
 	outcome := w.run(t, job.ID)
 	if outcome.Done || outcome.RetryAfterSeconds <= 0 {
@@ -1154,7 +1176,7 @@ func TestCaptureFencingRefusesAnOlderAttemptWhileANewerOneRuns(t *testing.T) {
 	if row.LeaseJobID == nil || row.LeaseToken != newer.token {
 		t.Fatalf("the older attempt touched the newer lease: %+v", row)
 	}
-	if outcome, err := w.repo.commitCapture(w.ctx, newer, nil, *attempts[0].AssetID, nil, attempts[0].ObservedRevision, false); err != nil || !outcome.Done {
+	if outcome, err := w.repo.commitCapture(w.ctx, newer, nil, *attempts[0].AssetID, nil, attempts[0].ObservedRevision, false, nil); err != nil || !outcome.Done {
 		t.Fatalf("newer commit: %+v %v", outcome, err)
 	}
 	if w.job(t, job.ID).Phase != "SUCCEEDED" {
@@ -1851,6 +1873,7 @@ func TestCaptureReleaseWaitsForItsTagsDeployment(t *testing.T) {
 // One active capture per workspace holds across connections, where no shared
 // lease would stop the second job.
 func TestCaptureLimitsAWorkspaceAcrossConnections(t *testing.T) {
+	t.Setenv("PLATFORM_CAPTURE_TENANT_CONCURRENCY", "1")
 	w := newCaptureWorld(t)
 	first, recipe := w.ready(t)
 	source := w.source.ID
@@ -1902,7 +1925,7 @@ func TestCaptureActionRefusesWhatItCannotProve(t *testing.T) {
 	event := &ent.ReleaseSourceEvent{SourceAppID: w.source.ID, Snapshot: automation.Event{Family: automation.Deployed, ObjectID: "action"}}
 	input := automation.Outputs{CampaignID: "campaign"}
 	attempt := func(action automation.Action) (automation.Outputs, error) {
-		return w.repo.automationAuthenticatedCapture(w.ctx, w.org, event, input, &action)
+		return w.repo.automationAuthenticatedCapture(w.ctx, w.org, "", event, input, &action)
 	}
 	if _, err := attempt(automation.Action{RecipeID: recipe.ID}); !errors.Is(err, ErrCapturePending) {
 		t.Fatalf("pending: %v", err)
@@ -1914,7 +1937,7 @@ func TestCaptureActionRefusesWhatItCannotProve(t *testing.T) {
 		t.Fatal(err)
 	}
 	foreign := &ent.ReleaseSourceEvent{SourceAppID: other.ID, Snapshot: automation.Event{Family: automation.Deployed, ObjectID: "foreign"}}
-	if _, err := w.repo.automationAuthenticatedCapture(w.ctx, w.org, foreign, input, &automation.Action{RecipeID: recipe.ID}); !errors.Is(err, ErrCaptureRefused) {
+	if _, err := w.repo.automationAuthenticatedCapture(w.ctx, w.org, "", foreign, input, &automation.Action{RecipeID: recipe.ID}); !errors.Is(err, ErrCaptureRefused) {
 		t.Fatalf("foreign source: %v", err)
 	}
 	if n := w.db.Client.CaptureJob.Query().Where(capturejob.OrganizationID(w.org), capturejob.KindEQ(capturejob.KindDeployment)).CountX(w.ctx); n != 1 {
@@ -1922,7 +1945,7 @@ func TestCaptureActionRefusesWhatItCannotProve(t *testing.T) {
 	}
 	// A deployment that was never recorded has nothing to bind to.
 	missing := &ent.ReleaseSourceEvent{SourceAppID: w.source.ID, Snapshot: automation.Event{Family: automation.Deployed, ObjectID: "never"}}
-	if _, err := w.repo.automationAuthenticatedCapture(w.ctx, w.org, missing, input, &automation.Action{RecipeID: recipe.ID}); !errors.Is(err, ErrCaptureRefused) {
+	if _, err := w.repo.automationAuthenticatedCapture(w.ctx, w.org, "", missing, input, &automation.Action{RecipeID: recipe.ID}); !errors.Is(err, ErrCaptureRefused) {
 		t.Fatalf("no deployment: %v", err)
 	}
 	// An owner activating a newer tested version moves the workflow onto it, while
@@ -2291,7 +2314,7 @@ func TestCaptureActionEndsWhenItsDeploymentIsSuperseded(t *testing.T) {
 	input := automation.Outputs{CampaignID: "campaign"}
 	attempt := func(object string) error {
 		event := &ent.ReleaseSourceEvent{ID: "event-" + object, SourceAppID: w.source.ID, Snapshot: automation.Event{Family: automation.Deployed, ObjectID: object}}
-		_, err := w.repo.automationAuthenticatedCapture(w.ctx, w.org, event, input, &automation.Action{RecipeID: recipe.ID})
+		_, err := w.repo.automationAuthenticatedCapture(w.ctx, w.org, "", event, input, &automation.Action{RecipeID: recipe.ID})
 		return err
 	}
 	if err := attempt("run-1"); !errors.Is(err, ErrCapturePending) {
@@ -2350,7 +2373,7 @@ func TestCaptureActionUsesOnlyItsEnvironmentsConnection(t *testing.T) {
 	input := automation.Outputs{CampaignID: "campaign"}
 	attempt := func(snapshot automation.Event, recipeID string) error {
 		event := &ent.ReleaseSourceEvent{ID: "event" + w.id, SourceAppID: w.source.ID, Snapshot: snapshot}
-		_, err := w.repo.automationAuthenticatedCapture(w.ctx, w.org, event, input, &automation.Action{RecipeID: recipeID})
+		_, err := w.repo.automationAuthenticatedCapture(w.ctx, w.org, "", event, input, &automation.Action{RecipeID: recipeID})
 		return err
 	}
 	deployed := automation.Event{Family: automation.Deployed, ObjectID: "env-prod"}
@@ -2384,6 +2407,7 @@ func TestCaptureActionUsesOnlyItsEnvironmentsConnection(t *testing.T) {
 // However they interleave, one proceeds and the other waits; neither
 // connection's lease could stop that alone.
 func TestCaptureConcurrentClaimsTakeOneWorkspaceSlot(t *testing.T) {
+	t.Setenv("PLATFORM_CAPTURE_TENANT_CONCURRENCY", "1")
 	w := newCaptureWorld(t)
 	_, recipe := w.ready(t)
 	source := w.source.ID
@@ -2520,27 +2544,24 @@ func TestCapturePhase3ProposeAutoAndMultiShotPersistence(t *testing.T) {
 	}
 
 	// 3. Running a 3-shot sequence job with vision verification persists SequenceAssetIds,
-	// applies AI-detected FocusBox for generic markers, and scopes captureFocusBox to the primary asset only.
-	var frameBuf bytes.Buffer
-	if err := png.Encode(&frameBuf, image.NewRGBA(image.Rect(0, 0, 800, 600))); err != nil {
-		t.Fatal(err)
-	}
+	// applies AI-detected FocusBox for generic markers, and scopes captureRenderContext to the primary asset only.
+	frameBytes := makeTestCapturePNG(t)
 	w.browser.run = func(input browser.RunInput) (*browser.RunResult, error) {
 		return &browser.RunResult{
-			Image:            frameBuf.Bytes(),
+			Image:            frameBytes,
 			Width:            800,
 			Height:           600,
 			ObservedRevision: input.ExpectedRevision,
 			SourcePath:       "/analytics",
 			Focus:            &browser.Focus{X: 0, Y: 0, W: 0.98, H: 0.98},
 			Sequence: []browser.SequenceShot{
-				{Image: frameBuf.Bytes(), Width: 800, Height: 600},
-				{Image: frameBuf.Bytes(), Width: 800, Height: 600},
+				{Image: frameBytes, Width: 800, Height: 600},
+				{Image: frameBytes, Width: 800, Height: 600},
 			},
 		}, nil
 	}
 	w.repo.WithAutomationModel(fakeVisionModel{fn: func(_ context.Context, _ platformai.Request, out any) (platformai.Usage, error) {
-		_ = json.Unmarshal([]byte(`{"verified":true,"reason":"clean chart","focus":{"x":0.12,"y":0.18,"w":0.6,"h":0.45}}`), out)
+		_ = json.Unmarshal([]byte(`{"verified":true,"reason":"clean chart","focus":{"x":0.12,"y":0.18,"w":0.6,"h":0.45},"rubric":{"authenticated_app_visible":true,"no_error_or_bot_challenge":true,"no_loading_spinner_or_skeleton":true,"shows_target_release_change":true,"clean_unclipped_layout":true,"no_exposed_secrets_or_pii":true}}`), out)
 		return platformai.Usage{InputTokens: 40, OutputTokens: 12}, nil
 	}}).WithMonthlyMeter(&recordingMonthlyMeter{})
 
@@ -2555,10 +2576,10 @@ func TestCapturePhase3ProposeAutoAndMultiShotPersistence(t *testing.T) {
 		t.Fatalf("expected AI-detected focusBox w=0.6, got %+v", done.FocusBox)
 	}
 	// Primary asset receives the AI FocusBox; intermediate sequence assets must NOT inherit it.
-	if primaryBox := w.repo.captureFocusBox(w.ctx, w.org, *done.AssetID); len(primaryBox) == 0 || primaryBox["w"] != 0.6 {
+	if primaryBox, _, _ := w.repo.captureRenderContext(w.ctx, w.org, *done.AssetID); len(primaryBox) == 0 || primaryBox["w"] != 0.6 {
 		t.Fatalf("primary asset focusBox=%+v", primaryBox)
 	}
-	if interBox := w.repo.captureFocusBox(w.ctx, w.org, done.SequenceAssetIDs[0]); interBox != nil {
+	if interBox, _, _ := w.repo.captureRenderContext(w.ctx, w.org, done.SequenceAssetIDs[0]); interBox != nil {
 		t.Fatalf("intermediate sequence asset should not inherit final FocusBox, got %+v", interBox)
 	}
 

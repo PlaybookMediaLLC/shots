@@ -259,6 +259,26 @@ func (_u *CaptureJobUpdate) ClearSequenceAssetIds() *CaptureJobUpdate {
 	return _u
 }
 
+// SetMotionClipAssetID sets the "motion_clip_asset_id" field.
+func (_u *CaptureJobUpdate) SetMotionClipAssetID(v string) *CaptureJobUpdate {
+	_u.mutation.SetMotionClipAssetID(v)
+	return _u
+}
+
+// SetNillableMotionClipAssetID sets the "motion_clip_asset_id" field if the given value is not nil.
+func (_u *CaptureJobUpdate) SetNillableMotionClipAssetID(v *string) *CaptureJobUpdate {
+	if v != nil {
+		_u.SetMotionClipAssetID(*v)
+	}
+	return _u
+}
+
+// ClearMotionClipAssetID clears the value of the "motion_clip_asset_id" field.
+func (_u *CaptureJobUpdate) ClearMotionClipAssetID() *CaptureJobUpdate {
+	_u.mutation.ClearMotionClipAssetID()
+	return _u
+}
+
 // SetResumeCount sets the "resume_count" field.
 func (_u *CaptureJobUpdate) SetResumeCount(v int) *CaptureJobUpdate {
 	_u.mutation.ResetResumeCount()
@@ -448,6 +468,15 @@ func (_u *CaptureJobUpdate) sqlSave(ctx context.Context) (_node int, err error) 
 	}
 	if _u.mutation.SequenceAssetIdsCleared() {
 		_spec.ClearField(capturejob.FieldSequenceAssetIds, field.TypeJSON)
+	}
+	if _u.mutation.TargetOriginOverrideCleared() {
+		_spec.ClearField(capturejob.FieldTargetOriginOverride, field.TypeString)
+	}
+	if value, ok := _u.mutation.MotionClipAssetID(); ok {
+		_spec.SetField(capturejob.FieldMotionClipAssetID, field.TypeString, value)
+	}
+	if _u.mutation.MotionClipAssetIDCleared() {
+		_spec.ClearField(capturejob.FieldMotionClipAssetID, field.TypeString)
 	}
 	if value, ok := _u.mutation.ResumeCount(); ok {
 		_spec.SetField(capturejob.FieldResumeCount, field.TypeInt, value)
@@ -708,6 +737,26 @@ func (_u *CaptureJobUpdateOne) ClearSequenceAssetIds() *CaptureJobUpdateOne {
 	return _u
 }
 
+// SetMotionClipAssetID sets the "motion_clip_asset_id" field.
+func (_u *CaptureJobUpdateOne) SetMotionClipAssetID(v string) *CaptureJobUpdateOne {
+	_u.mutation.SetMotionClipAssetID(v)
+	return _u
+}
+
+// SetNillableMotionClipAssetID sets the "motion_clip_asset_id" field if the given value is not nil.
+func (_u *CaptureJobUpdateOne) SetNillableMotionClipAssetID(v *string) *CaptureJobUpdateOne {
+	if v != nil {
+		_u.SetMotionClipAssetID(*v)
+	}
+	return _u
+}
+
+// ClearMotionClipAssetID clears the value of the "motion_clip_asset_id" field.
+func (_u *CaptureJobUpdateOne) ClearMotionClipAssetID() *CaptureJobUpdateOne {
+	_u.mutation.ClearMotionClipAssetID()
+	return _u
+}
+
 // SetResumeCount sets the "resume_count" field.
 func (_u *CaptureJobUpdateOne) SetResumeCount(v int) *CaptureJobUpdateOne {
 	_u.mutation.ResetResumeCount()
@@ -927,6 +976,15 @@ func (_u *CaptureJobUpdateOne) sqlSave(ctx context.Context) (_node *CaptureJob, 
 	}
 	if _u.mutation.SequenceAssetIdsCleared() {
 		_spec.ClearField(capturejob.FieldSequenceAssetIds, field.TypeJSON)
+	}
+	if _u.mutation.TargetOriginOverrideCleared() {
+		_spec.ClearField(capturejob.FieldTargetOriginOverride, field.TypeString)
+	}
+	if value, ok := _u.mutation.MotionClipAssetID(); ok {
+		_spec.SetField(capturejob.FieldMotionClipAssetID, field.TypeString, value)
+	}
+	if _u.mutation.MotionClipAssetIDCleared() {
+		_spec.ClearField(capturejob.FieldMotionClipAssetID, field.TypeString)
 	}
 	if value, ok := _u.mutation.ResumeCount(); ok {
 		_spec.SetField(capturejob.FieldResumeCount, field.TypeInt, value)

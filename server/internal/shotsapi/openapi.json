@@ -2389,6 +2389,1438 @@
         ]
       }
     },
+    "/api/v1/capture/connections": {
+      "post": {
+        "x-shots-entitlement": {
+          "feature": "workspace:use",
+          "minimumPlan": "free",
+          "quota": "api:write:minute"
+        },
+        "description": "Creates an authenticated app capture connection bound to an environment, host allowlist, and browser runtime. Requires a signed-in workspace admin session.",
+        "operationId": "createCaptureConnection",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCaptureConnectionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Capture connection created.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaptureConnectionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The connection definition is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key lacks the required workspace scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A connection with that name already exists.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A required dependency is unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "workspaceSession": []
+          }
+        ],
+        "summary": "Create an authenticated capture connection",
+        "tags": [
+          "Workspace"
+        ]
+      },
+      "get": {
+        "x-shots-entitlement": {
+          "feature": "workspace:use",
+          "minimumPlan": "free"
+        },
+        "description": "Lists authenticated app capture connections without exposing stored sessions, access headers, or vault secrets. Requires `artifact:read`.",
+        "operationId": "listCaptureConnections",
+        "responses": {
+          "200": {
+            "description": "Capture connections returned.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaptureConnectionListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key lacks the required workspace scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A required dependency is unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "workspaceApiKey": [
+              "artifact:read"
+            ]
+          },
+          {
+            "workspaceSession": []
+          }
+        ],
+        "summary": "List authenticated capture connections",
+        "tags": [
+          "Workspace"
+        ]
+      }
+    },
+    "/api/v1/capture/jobs": {
+      "post": {
+        "x-shots-entitlement": {
+          "feature": "workspace:use",
+          "minimumPlan": "free",
+          "quota": "api:write:minute"
+        },
+        "description": "Queues an authenticated screenshot capture job for an active recipe version (requires `source:write` or a workspace session). Setting `test: true` to validate a draft recipe requires a signed-in workspace admin session.",
+        "operationId": "createCaptureJob",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCaptureJobRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Capture job queued.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaptureJobResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The capture job request is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Test captures require a signed-in workspace admin session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The recipe is archived or its connection was revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A required dependency is unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "workspaceApiKey": [
+              "source:write"
+            ]
+          },
+          {
+            "workspaceSession": []
+          }
+        ],
+        "summary": "Queue an authenticated capture job",
+        "tags": [
+          "Workspace"
+        ]
+      },
+      "get": {
+        "x-shots-entitlement": {
+          "feature": "workspace:use",
+          "minimumPlan": "free"
+        },
+        "description": "Lists recent authenticated capture jobs with safe status phases, focus boxes, and linked asset IDs. Requires `artifact:read`.",
+        "operationId": "listCaptureJobs",
+        "responses": {
+          "200": {
+            "description": "Capture jobs returned.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaptureJobListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key lacks the required workspace scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A required dependency is unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "workspaceApiKey": [
+              "artifact:read"
+            ]
+          },
+          {
+            "workspaceSession": []
+          }
+        ],
+        "summary": "List authenticated capture jobs",
+        "tags": [
+          "Workspace"
+        ]
+      }
+    },
+    "/api/v1/capture/recipes": {
+      "post": {
+        "x-shots-entitlement": {
+          "feature": "workspace:use",
+          "minimumPlan": "free",
+          "quota": "api:write:minute"
+        },
+        "description": "Creates a new draft capture recipe version bound to a product surface and authenticated connection. Requires a signed-in workspace admin session.",
+        "operationId": "createCaptureRecipe",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCaptureRecipeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Capture recipe version created.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaptureRecipeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The recipe definition is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key lacks the required workspace scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The connection was revoked or the recipe version conflicted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A required dependency is unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "workspaceSession": []
+          }
+        ],
+        "summary": "Create a capture recipe version",
+        "tags": [
+          "Workspace"
+        ]
+      },
+      "get": {
+        "x-shots-entitlement": {
+          "feature": "workspace:use",
+          "minimumPlan": "free"
+        },
+        "description": "Lists immutable authenticated capture recipe versions in the workspace. Requires `artifact:read`.",
+        "operationId": "listCaptureRecipes",
+        "responses": {
+          "200": {
+            "description": "Capture recipes returned.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaptureRecipeListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key lacks the required workspace scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A required dependency is unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "workspaceApiKey": [
+              "artifact:read"
+            ]
+          },
+          {
+            "workspaceSession": []
+          }
+        ],
+        "summary": "List authenticated capture recipes",
+        "tags": [
+          "Workspace"
+        ]
+      }
+    },
+    "/api/v1/environments": {
+      "post": {
+        "x-shots-entitlement": {
+          "feature": "workspace:use",
+          "minimumPlan": "free",
+          "quota": "api:write:minute"
+        },
+        "description": "Creates a reusable staging, production, or ephemeral preview environment profile with optional AWS KMS encrypted access headers. Requires a signed-in workspace admin session.",
+        "operationId": "createEnvironment",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateEnvironmentProfileRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Environment profile created.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvironmentProfileResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The environment profile input is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key lacks the required workspace scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "An environment profile with that slug already exists.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A required dependency is unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "workspaceSession": []
+          }
+        ],
+        "summary": "Create a workspace environment profile",
+        "tags": [
+          "Workspace"
+        ]
+      },
+      "get": {
+        "x-shots-entitlement": {
+          "feature": "workspace:use",
+          "minimumPlan": "free"
+        },
+        "description": "Lists reusable staging, production, and preview environment profiles without exposing write-only access headers. Requires `artifact:read`.",
+        "operationId": "listEnvironments",
+        "responses": {
+          "200": {
+            "description": "Environment profiles returned.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvironmentProfileListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key lacks the required workspace scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A required dependency is unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "workspaceApiKey": [
+              "artifact:read"
+            ]
+          },
+          {
+            "workspaceSession": []
+          }
+        ],
+        "summary": "List workspace environment profiles",
+        "tags": [
+          "Workspace"
+        ]
+      }
+    },
+    "/api/v1/environments/{id}": {
+      "delete": {
+        "x-shots-entitlement": {
+          "feature": "workspace:use",
+          "minimumPlan": "free",
+          "quota": "api:write:minute"
+        },
+        "description": "Deletes a workspace environment profile and clears its encrypted access headers. Requires a signed-in workspace admin session.",
+        "operationId": "deleteEnvironment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Environment profile deleted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeleteEnvironmentProfileResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key lacks the required workspace scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No environment profile with that ID exists in the workspace.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A required dependency is unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "workspaceSession": []
+          }
+        ],
+        "summary": "Delete a workspace environment profile",
+        "tags": [
+          "Workspace"
+        ]
+      },
+      "patch": {
+        "x-shots-entitlement": {
+          "feature": "workspace:use",
+          "minimumPlan": "free",
+          "quota": "api:write:minute"
+        },
+        "description": "Updates an environment profile in place, including its runtime provider, PR preview patterns, and write-only access headers. Requires a signed-in workspace admin session.",
+        "operationId": "updateEnvironment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateEnvironmentProfileRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Environment profile updated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvironmentProfileResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The update input is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key lacks the required workspace scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No environment profile with that ID exists in the workspace.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A required dependency is unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "workspaceSession": []
+          }
+        ],
+        "summary": "Update a workspace environment profile",
+        "tags": [
+          "Workspace"
+        ]
+      }
+    },
+    "/api/v1/capture/connections/{id}": {
+      "patch": {
+        "x-shots-entitlement": {
+          "feature": "workspace:use",
+          "minimumPlan": "free",
+          "quota": "api:write:minute"
+        },
+        "description": "Updates mutable settings on an authenticated capture connection (hosts, protected path, runtime, auth strategy, BYOK KMS key, or access headers). Origin and expected account stay immutable. Requires a signed-in workspace admin session.",
+        "operationId": "updateCaptureConnection",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateCaptureConnectionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Capture connection updated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaptureConnectionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The update input is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key lacks the required workspace scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No capture connection with that ID exists in the workspace.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A required dependency is unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "workspaceSession": []
+          }
+        ],
+        "summary": "Update an authenticated capture connection",
+        "tags": [
+          "Workspace"
+        ]
+      }
+    },
+    "/api/v1/surfaces": {
+      "post": {
+        "x-shots-entitlement": {
+          "feature": "workspace:use",
+          "minimumPlan": "free",
+          "quota": "api:write:minute"
+        },
+        "description": "Creates a tracked product surface with environment binding, feature tags, and optional code-path globs for diff-to-surface routing. Requires a signed-in workspace admin session.",
+        "operationId": "createProductSurface",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateProductSurfaceRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Product surface created.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductSurfaceResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The product surface definition is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key lacks the required workspace scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A required dependency is unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "workspaceSession": []
+          }
+        ],
+        "summary": "Create a workspace product surface",
+        "tags": [
+          "Workspace"
+        ]
+      },
+      "get": {
+        "x-shots-entitlement": {
+          "feature": "workspace:use",
+          "minimumPlan": "free"
+        },
+        "description": "Lists tracked product surfaces with their target URLs, environment bindings, feature tags, and repository code-path globs. Requires `artifact:read`.",
+        "operationId": "listProductSurfaces",
+        "responses": {
+          "200": {
+            "description": "Product surfaces returned.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductSurfaceListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key lacks the required workspace scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A required dependency is unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "workspaceApiKey": [
+              "artifact:read"
+            ]
+          },
+          {
+            "workspaceSession": []
+          }
+        ],
+        "summary": "List workspace product surfaces",
+        "tags": [
+          "Workspace"
+        ]
+      }
+    },
+    "/api/v1/surfaces/{id}": {
+      "delete": {
+        "x-shots-entitlement": {
+          "feature": "workspace:use",
+          "minimumPlan": "free",
+          "quota": "api:write:minute"
+        },
+        "description": "Deletes a workspace product surface. Requires a signed-in workspace admin session.",
+        "operationId": "deleteProductSurface",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Product surface deleted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeleteProductSurfaceResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key lacks the required workspace scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No product surface with that ID exists in the workspace.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A required dependency is unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "workspaceSession": []
+          }
+        ],
+        "summary": "Delete a workspace product surface",
+        "tags": [
+          "Workspace"
+        ]
+      },
+      "patch": {
+        "x-shots-entitlement": {
+          "feature": "workspace:use",
+          "minimumPlan": "free",
+          "quota": "api:write:minute"
+        },
+        "description": "Updates a workspace product surface, including its environment, feature tags, and code-path globs. Requires a signed-in workspace admin session.",
+        "operationId": "updateProductSurface",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateProductSurfaceRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Product surface updated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductSurfaceResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The update input is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key lacks the required workspace scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No product surface with that ID exists in the workspace.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A required dependency is unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "workspaceSession": []
+          }
+        ],
+        "summary": "Update a workspace product surface",
+        "tags": [
+          "Workspace"
+        ]
+      }
+    },
+    "/api/v1/capture/probe-url": {
+      "post": {
+        "x-shots-entitlement": {
+          "feature": "workspace:use",
+          "minimumPlan": "free",
+          "quota": "api:write:minute"
+        },
+        "description": "Safely probes a staging or production URL to detect Vercel Deployment Protection, Cloudflare Access, WAF challenges, or private VPC networks and pre-fill onboarding settings. Requires a signed-in workspace admin session.",
+        "operationId": "probeCaptureUrl",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProbeCaptureUrlRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "URL probe result returned.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaptureProbeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The URL is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key lacks the required workspace scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A required dependency is unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "workspaceSession": []
+          }
+        ],
+        "summary": "Probe a staging or app URL for protection and runtime",
+        "tags": [
+          "Workspace"
+        ]
+      }
+    },
+    "/api/v1/capture/jobs/{id}/motion-clip": {
+      "post": {
+        "x-shots-entitlement": {
+          "feature": "workspace:use",
+          "minimumPlan": "free",
+          "quota": "api:write:minute"
+        },
+        "description": "Queues server-side branded MP4 launch clip rendering on the isolated video worker from a completed capture job. Requires `source:write` or a workspace session.",
+        "operationId": "requestCaptureMotionClip",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Motion clip workflow queued.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MotionClipRequestResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Capture job is not completed or has no verified frames.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key lacks the required workspace scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No capture job with that ID exists in the workspace.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A required dependency is unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "workspaceApiKey": [
+              "source:write"
+            ]
+          },
+          {
+            "workspaceSession": []
+          }
+        ],
+        "summary": "Render a branded MP4 launch clip from a capture job",
+        "tags": [
+          "Workspace"
+        ]
+      }
+    },
     "/api/v1/github/sources/{sourceId}/production": {
       "get": {
         "x-shots-entitlement": {
@@ -30022,6 +31454,2864 @@
           "audienceIds"
         ],
         "additionalProperties": false
+      },
+      "CreateCaptureConnectionRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "sourceAppId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "environment": {
+            "type": "string",
+            "enum": [
+              "production",
+              "staging",
+              "demo",
+              "development"
+            ]
+          },
+          "origin": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048
+          },
+          "hosts": {
+            "minItems": 1,
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 253
+            }
+          },
+          "loginHosts": {
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 253
+            }
+          },
+          "protectedPath": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "identitySelector": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": ""
+              },
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              }
+            ]
+          },
+          "expectedAccount": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "bootstrapUrl": {
+            "type": "string",
+            "maxLength": 2048
+          },
+          "bootstrapSecret": {
+            "type": "string",
+            "maxLength": 512
+          },
+          "environmentProfileId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "runtimeProvider": {
+            "type": "string",
+            "enum": [
+              "cloudflare",
+              "browserbase",
+              "private_runner"
+            ]
+          },
+          "authStrategy": {
+            "type": "string",
+            "enum": [
+              "live_view",
+              "bootstrap_hmac",
+              "password_totp",
+              "email_otp",
+              "clerk_token",
+              "supabase_admin",
+              "browserbase_context"
+            ]
+          },
+          "kmsKeyId": {
+            "type": "string",
+            "maxLength": 256
+          },
+          "accessHeaders": {
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 2,
+                  "maxLength": 64
+                },
+                "value": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2048
+                },
+                "targetHosts": {
+                  "minItems": 1,
+                  "maxItems": 10,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 253
+                  }
+                }
+              },
+              "required": [
+                "name",
+                "value",
+                "targetHosts"
+              ]
+            }
+          },
+          "assignTestEmail": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "environment",
+          "origin",
+          "hosts",
+          "loginHosts",
+          "protectedPath",
+          "identitySelector",
+          "expectedAccount"
+        ]
+      },
+      "CaptureConnectionResponse": {
+        "type": "object",
+        "properties": {
+          "connection": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              "sourceAppId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "environment": {
+                "type": "string",
+                "enum": [
+                  "production",
+                  "staging",
+                  "demo",
+                  "development"
+                ]
+              },
+              "origin": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2048
+              },
+              "hosts": {
+                "minItems": 1,
+                "maxItems": 10,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 253
+                }
+              },
+              "loginHosts": {
+                "maxItems": 10,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 253
+                }
+              },
+              "protectedPath": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              },
+              "identitySelector": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": ""
+                  },
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  }
+                ]
+              },
+              "expectedAccount": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "bootstrapUrl": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "environmentProfileId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "runtimeProvider": {
+                "type": "string",
+                "enum": [
+                  "cloudflare",
+                  "browserbase",
+                  "private_runner"
+                ]
+              },
+              "authStrategy": {
+                "type": "string",
+                "enum": [
+                  "live_view",
+                  "bootstrap_hmac",
+                  "password_totp",
+                  "email_otp",
+                  "clerk_token",
+                  "supabase_admin",
+                  "browserbase_context"
+                ]
+              },
+              "kmsKeyId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "CONNECTING",
+                  "READY",
+                  "NEEDS_AUTH",
+                  "REVOKED"
+                ]
+              },
+              "generation": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "validatedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "stateExpiresAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "connectPhase": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "failureCode": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "discoveredRoutes": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "path": {
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "path",
+                    "label"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "hasBootstrap": {
+                "type": "boolean"
+              },
+              "hasBrowserbaseContext": {
+                "type": "boolean"
+              },
+              "hasAccessHeaders": {
+                "type": "boolean"
+              },
+              "revokedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "createdAt": {
+                "type": "string"
+              },
+              "updatedAt": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "sourceAppId",
+              "environment",
+              "origin",
+              "hosts",
+              "loginHosts",
+              "protectedPath",
+              "identitySelector",
+              "expectedAccount",
+              "id",
+              "status",
+              "generation",
+              "validatedAt",
+              "stateExpiresAt",
+              "connectPhase",
+              "failureCode",
+              "revokedAt",
+              "createdAt",
+              "updatedAt"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "connection"
+        ],
+        "additionalProperties": false
+      },
+      "CreateCaptureJobRequest": {
+        "type": "object",
+        "properties": {
+          "recipeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "test": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "recipeId"
+        ]
+      },
+      "CaptureJobResponse": {
+        "type": "object",
+        "properties": {
+          "job": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "recipeId": {
+                "type": "string"
+              },
+              "recipeVersion": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "test",
+                  "manual",
+                  "agent",
+                  "deployment"
+                ]
+              },
+              "phase": {
+                "type": "string",
+                "enum": [
+                  "QUEUED",
+                  "WAITING_DEPLOYMENT",
+                  "RUNNING",
+                  "NEEDS_AUTH",
+                  "SUCCEEDED",
+                  "FAILED",
+                  "CANCELLED"
+                ]
+              },
+              "surfaceId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "connectionId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "deploymentEventId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "expectedRevision": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "surfaceCaptureId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "assetId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "failureCode": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "attempts": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "createdAt": {
+                "type": "string"
+              },
+              "updatedAt": {
+                "type": "string"
+              },
+              "releaseChange": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "navigationActions": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string"
+                    },
+                    "path": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "path"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "focusBox": {
+                "type": "object",
+                "properties": {
+                  "x": {
+                    "type": "number"
+                  },
+                  "y": {
+                    "type": "number"
+                  },
+                  "w": {
+                    "type": "number"
+                  },
+                  "h": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "x",
+                  "y",
+                  "w",
+                  "h"
+                ],
+                "additionalProperties": false
+              },
+              "sequenceAssetIds": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                }
+              },
+              "targetOriginOverride": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "motionClipAssetId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "recipeId",
+              "recipeVersion",
+              "kind",
+              "phase",
+              "surfaceId",
+              "connectionId",
+              "deploymentEventId",
+              "expectedRevision",
+              "surfaceCaptureId",
+              "assetId",
+              "failureCode",
+              "attempts",
+              "createdAt",
+              "updatedAt"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "job"
+        ],
+        "additionalProperties": false
+      },
+      "CreateCaptureRecipeRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "surfaceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "connectionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "definition": {
+            "type": "object",
+            "properties": {
+              "schemaVersion": {
+                "type": "number",
+                "const": 1
+              },
+              "viewport": {
+                "type": "object",
+                "properties": {
+                  "width": {
+                    "type": "integer",
+                    "minimum": 320,
+                    "maximum": 1920
+                  },
+                  "height": {
+                    "type": "integer",
+                    "minimum": 320,
+                    "maximum": 1080
+                  },
+                  "scale": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "const": 1
+                      },
+                      {
+                        "type": "number",
+                        "const": 2
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "width",
+                  "height"
+                ]
+              },
+              "steps": {
+                "minItems": 1,
+                "maxItems": 10,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "NAVIGATE",
+                        "WAIT_FOR",
+                        "SELECT_TAB"
+                      ]
+                    },
+                    "path": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256
+                    },
+                    "selector": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    "timeoutMs": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 30000
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                }
+              },
+              "markers": {
+                "minItems": 1,
+                "maxItems": 20,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                }
+              },
+              "forbidden": {
+                "maxItems": 20,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                }
+              },
+              "masks": {
+                "maxItems": 20,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                }
+              },
+              "optionalMasks": {
+                "maxItems": 20,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                }
+              },
+              "maskStyle": {
+                "type": "string",
+                "enum": [
+                  "solid",
+                  "blur"
+                ]
+              },
+              "colorScheme": {
+                "type": "string",
+                "enum": [
+                  "light",
+                  "dark"
+                ]
+              },
+              "verifyWithVision": {
+                "type": "boolean"
+              },
+              "suppressOverlays": {
+                "type": "boolean"
+              },
+              "freezeAnimations": {
+                "type": "boolean"
+              },
+              "failIfContains": {
+                "maxItems": 10,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                }
+              },
+              "hygieneRules": {
+                "maxItems": 12,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "selector": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    "replaceText": {
+                      "type": "string",
+                      "maxLength": 160
+                    },
+                    "hide": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "selector"
+                  ]
+                }
+              },
+              "sequenceShots": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 4
+              },
+              "version": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "selector": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  }
+                }
+              },
+              "allowedPostPaths": {
+                "maxItems": 5,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                }
+              },
+              "crop": {
+                "type": "string",
+                "enum": [
+                  "marker"
+                ]
+              },
+              "navigation": {
+                "type": "object",
+                "properties": {
+                  "objective": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  },
+                  "maxSteps": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 6
+                  },
+                  "creditLimit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 20
+                  },
+                  "useVision": {
+                    "type": "boolean"
+                  },
+                  "allowSearchFill": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "objective",
+                  "maxSteps",
+                  "creditLimit"
+                ]
+              }
+            },
+            "required": [
+              "schemaVersion",
+              "viewport",
+              "steps",
+              "markers"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "surfaceId",
+          "connectionId",
+          "definition"
+        ]
+      },
+      "CaptureRecipeResponse": {
+        "type": "object",
+        "properties": {
+          "recipe": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "name": {
+                "type": "string"
+              },
+              "version": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "DRAFT",
+                  "ACTIVE",
+                  "ARCHIVED"
+                ]
+              },
+              "surfaceId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "connectionId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "hash": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "definition": {
+                "type": "object",
+                "properties": {
+                  "schemaVersion": {
+                    "type": "number",
+                    "const": 1
+                  },
+                  "viewport": {
+                    "type": "object",
+                    "properties": {
+                      "width": {
+                        "type": "integer",
+                        "minimum": 320,
+                        "maximum": 1920
+                      },
+                      "height": {
+                        "type": "integer",
+                        "minimum": 320,
+                        "maximum": 1080
+                      },
+                      "scale": {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "const": 1
+                          },
+                          {
+                            "type": "number",
+                            "const": 2
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "width",
+                      "height"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "steps": {
+                    "minItems": 1,
+                    "maxItems": 10,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "NAVIGATE",
+                            "WAIT_FOR",
+                            "SELECT_TAB"
+                          ]
+                        },
+                        "path": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 256
+                        },
+                        "selector": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "timeoutMs": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 30000
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "markers": {
+                    "minItems": 1,
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    }
+                  },
+                  "forbidden": {
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    }
+                  },
+                  "masks": {
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    }
+                  },
+                  "optionalMasks": {
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    }
+                  },
+                  "maskStyle": {
+                    "type": "string",
+                    "enum": [
+                      "solid",
+                      "blur"
+                    ]
+                  },
+                  "colorScheme": {
+                    "type": "string",
+                    "enum": [
+                      "light",
+                      "dark"
+                    ]
+                  },
+                  "verifyWithVision": {
+                    "type": "boolean"
+                  },
+                  "suppressOverlays": {
+                    "type": "boolean"
+                  },
+                  "freezeAnimations": {
+                    "type": "boolean"
+                  },
+                  "failIfContains": {
+                    "maxItems": 10,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120
+                    }
+                  },
+                  "hygieneRules": {
+                    "maxItems": 12,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "selector": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "replaceText": {
+                          "type": "string",
+                          "maxLength": 160
+                        },
+                        "hide": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "selector"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "sequenceShots": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 4
+                  },
+                  "version": {
+                    "type": "object",
+                    "properties": {
+                      "path": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 256
+                      },
+                      "selector": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "allowedPostPaths": {
+                    "maxItems": 5,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256
+                    }
+                  },
+                  "crop": {
+                    "type": "string",
+                    "enum": [
+                      "marker"
+                    ]
+                  },
+                  "navigation": {
+                    "type": "object",
+                    "properties": {
+                      "objective": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 1000
+                      },
+                      "maxSteps": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 6
+                      },
+                      "creditLimit": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 20
+                      },
+                      "useVision": {
+                        "type": "boolean"
+                      },
+                      "allowSearchFill": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "objective",
+                      "maxSteps",
+                      "creditLimit"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "schemaVersion",
+                  "viewport",
+                  "steps",
+                  "markers"
+                ],
+                "additionalProperties": false
+              },
+              "testedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "createdAt": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "version",
+              "status",
+              "surfaceId",
+              "connectionId",
+              "hash",
+              "definition",
+              "testedAt",
+              "createdAt"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "recipe"
+        ],
+        "additionalProperties": false
+      },
+      "CreateEnvironmentProfileRequest": {
+        "type": "object",
+        "properties": {
+          "sourceAppId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "slug": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 48,
+            "pattern": "^[a-z0-9]([a-z0-9-]{0,46}[a-z0-9])?$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "runtimeProvider": {
+            "type": "string",
+            "enum": [
+              "cloudflare",
+              "browserbase",
+              "private_runner"
+            ]
+          },
+          "allowEphemeralPreviews": {
+            "type": "boolean"
+          },
+          "previewHostPatterns": {
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 253
+            }
+          },
+          "accessHeaders": {
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 2,
+                  "maxLength": 64
+                },
+                "value": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2048
+                },
+                "targetHosts": {
+                  "minItems": 1,
+                  "maxItems": 10,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 253
+                  }
+                }
+              },
+              "required": [
+                "name",
+                "value",
+                "targetHosts"
+              ]
+            }
+          },
+          "wafBypassHeaderName": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "privateRunnerId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "slug",
+          "name"
+        ]
+      },
+      "EnvironmentProfileResponse": {
+        "type": "object",
+        "properties": {
+          "environment": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "sourceAppId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "slug": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 48
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "runtimeProvider": {
+                "type": "string",
+                "enum": [
+                  "cloudflare",
+                  "browserbase",
+                  "private_runner"
+                ]
+              },
+              "allowEphemeralPreviews": {
+                "type": "boolean"
+              },
+              "previewHostPatterns": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "headerHostScopes": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "hasAccessHeaders": {
+                "type": "boolean"
+              },
+              "wafBypassHeaderName": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "privateRunnerId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "createdAt": {
+                "type": "string"
+              },
+              "updatedAt": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "slug",
+              "name",
+              "runtimeProvider",
+              "allowEphemeralPreviews",
+              "previewHostPatterns",
+              "headerHostScopes",
+              "hasAccessHeaders",
+              "createdAt",
+              "updatedAt"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "environment"
+        ],
+        "additionalProperties": false
+      },
+      "DeleteEnvironmentProfileResponse": {
+        "type": "object",
+        "properties": {
+          "deleted": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "deleted"
+        ],
+        "additionalProperties": false
+      },
+      "CaptureConnectionListResponse": {
+        "type": "object",
+        "properties": {
+          "available": {
+            "type": "boolean"
+          },
+          "connections": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                },
+                "sourceAppId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "environment": {
+                  "type": "string",
+                  "enum": [
+                    "production",
+                    "staging",
+                    "demo",
+                    "development"
+                  ]
+                },
+                "origin": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2048
+                },
+                "hosts": {
+                  "minItems": 1,
+                  "maxItems": 10,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 253
+                  }
+                },
+                "loginHosts": {
+                  "maxItems": 10,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 253
+                  }
+                },
+                "protectedPath": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                "identitySelector": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "const": ""
+                    },
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    }
+                  ]
+                },
+                "expectedAccount": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "bootstrapUrl": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "environmentProfileId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "runtimeProvider": {
+                  "type": "string",
+                  "enum": [
+                    "cloudflare",
+                    "browserbase",
+                    "private_runner"
+                  ]
+                },
+                "authStrategy": {
+                  "type": "string",
+                  "enum": [
+                    "live_view",
+                    "bootstrap_hmac",
+                    "password_totp",
+                    "email_otp",
+                    "clerk_token",
+                    "supabase_admin",
+                    "browserbase_context"
+                  ]
+                },
+                "kmsKeyId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "CONNECTING",
+                    "READY",
+                    "NEEDS_AUTH",
+                    "REVOKED"
+                  ]
+                },
+                "generation": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "validatedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "stateExpiresAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "connectPhase": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "failureCode": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "discoveredRoutes": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "path": {
+                        "type": "string"
+                      },
+                      "label": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "path",
+                      "label"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "hasBootstrap": {
+                  "type": "boolean"
+                },
+                "hasBrowserbaseContext": {
+                  "type": "boolean"
+                },
+                "hasAccessHeaders": {
+                  "type": "boolean"
+                },
+                "revokedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "createdAt": {
+                  "type": "string"
+                },
+                "updatedAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name",
+                "sourceAppId",
+                "environment",
+                "origin",
+                "hosts",
+                "loginHosts",
+                "protectedPath",
+                "identitySelector",
+                "expectedAccount",
+                "id",
+                "status",
+                "generation",
+                "validatedAt",
+                "stateExpiresAt",
+                "connectPhase",
+                "failureCode",
+                "revokedAt",
+                "createdAt",
+                "updatedAt"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "available",
+          "connections"
+        ],
+        "additionalProperties": false
+      },
+      "CaptureJobListResponse": {
+        "type": "object",
+        "properties": {
+          "jobs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "recipeId": {
+                  "type": "string"
+                },
+                "recipeVersion": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "test",
+                    "manual",
+                    "agent",
+                    "deployment"
+                  ]
+                },
+                "phase": {
+                  "type": "string",
+                  "enum": [
+                    "QUEUED",
+                    "WAITING_DEPLOYMENT",
+                    "RUNNING",
+                    "NEEDS_AUTH",
+                    "SUCCEEDED",
+                    "FAILED",
+                    "CANCELLED"
+                  ]
+                },
+                "surfaceId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "connectionId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "deploymentEventId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "expectedRevision": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "surfaceCaptureId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "assetId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "failureCode": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "attempts": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "createdAt": {
+                  "type": "string"
+                },
+                "updatedAt": {
+                  "type": "string"
+                },
+                "releaseChange": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "navigationActions": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string"
+                      },
+                      "path": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "path"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "focusBox": {
+                  "type": "object",
+                  "properties": {
+                    "x": {
+                      "type": "number"
+                    },
+                    "y": {
+                      "type": "number"
+                    },
+                    "w": {
+                      "type": "number"
+                    },
+                    "h": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "x",
+                    "y",
+                    "w",
+                    "h"
+                  ],
+                  "additionalProperties": false
+                },
+                "sequenceAssetIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  }
+                },
+                "targetOriginOverride": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "motionClipAssetId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "recipeId",
+                "recipeVersion",
+                "kind",
+                "phase",
+                "surfaceId",
+                "connectionId",
+                "deploymentEventId",
+                "expectedRevision",
+                "surfaceCaptureId",
+                "assetId",
+                "failureCode",
+                "attempts",
+                "createdAt",
+                "updatedAt"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "jobs"
+        ],
+        "additionalProperties": false
+      },
+      "CaptureRecipeListResponse": {
+        "type": "object",
+        "properties": {
+          "recipes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "name": {
+                  "type": "string"
+                },
+                "version": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "DRAFT",
+                    "ACTIVE",
+                    "ARCHIVED"
+                  ]
+                },
+                "surfaceId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "connectionId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "hash": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "definition": {
+                  "type": "object",
+                  "properties": {
+                    "schemaVersion": {
+                      "type": "number",
+                      "const": 1
+                    },
+                    "viewport": {
+                      "type": "object",
+                      "properties": {
+                        "width": {
+                          "type": "integer",
+                          "minimum": 320,
+                          "maximum": 1920
+                        },
+                        "height": {
+                          "type": "integer",
+                          "minimum": 320,
+                          "maximum": 1080
+                        },
+                        "scale": {
+                          "anyOf": [
+                            {
+                              "type": "number",
+                              "const": 1
+                            },
+                            {
+                              "type": "number",
+                              "const": 2
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "width",
+                        "height"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "steps": {
+                      "minItems": 1,
+                      "maxItems": 10,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "NAVIGATE",
+                              "WAIT_FOR",
+                              "SELECT_TAB"
+                            ]
+                          },
+                          "path": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 256
+                          },
+                          "selector": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          },
+                          "timeoutMs": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 30000
+                          }
+                        },
+                        "required": [
+                          "kind"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "markers": {
+                      "minItems": 1,
+                      "maxItems": 20,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      }
+                    },
+                    "forbidden": {
+                      "maxItems": 20,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      }
+                    },
+                    "masks": {
+                      "maxItems": 20,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      }
+                    },
+                    "optionalMasks": {
+                      "maxItems": 20,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      }
+                    },
+                    "maskStyle": {
+                      "type": "string",
+                      "enum": [
+                        "solid",
+                        "blur"
+                      ]
+                    },
+                    "colorScheme": {
+                      "type": "string",
+                      "enum": [
+                        "light",
+                        "dark"
+                      ]
+                    },
+                    "verifyWithVision": {
+                      "type": "boolean"
+                    },
+                    "suppressOverlays": {
+                      "type": "boolean"
+                    },
+                    "freezeAnimations": {
+                      "type": "boolean"
+                    },
+                    "failIfContains": {
+                      "maxItems": 10,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      }
+                    },
+                    "hygieneRules": {
+                      "maxItems": 12,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "selector": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          },
+                          "replaceText": {
+                            "type": "string",
+                            "maxLength": 160
+                          },
+                          "hide": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "selector"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "sequenceShots": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 4
+                    },
+                    "version": {
+                      "type": "object",
+                      "properties": {
+                        "path": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 256
+                        },
+                        "selector": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    "allowedPostPaths": {
+                      "maxItems": 5,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 256
+                      }
+                    },
+                    "crop": {
+                      "type": "string",
+                      "enum": [
+                        "marker"
+                      ]
+                    },
+                    "navigation": {
+                      "type": "object",
+                      "properties": {
+                        "objective": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 1000
+                        },
+                        "maxSteps": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 6
+                        },
+                        "creditLimit": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 20
+                        },
+                        "useVision": {
+                          "type": "boolean"
+                        },
+                        "allowSearchFill": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "objective",
+                        "maxSteps",
+                        "creditLimit"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "schemaVersion",
+                    "viewport",
+                    "steps",
+                    "markers"
+                  ],
+                  "additionalProperties": false
+                },
+                "testedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "createdAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "version",
+                "status",
+                "surfaceId",
+                "connectionId",
+                "hash",
+                "definition",
+                "testedAt",
+                "createdAt"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "recipes"
+        ],
+        "additionalProperties": false
+      },
+      "EnvironmentProfileListResponse": {
+        "type": "object",
+        "properties": {
+          "environments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "sourceAppId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "slug": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 48
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                "runtimeProvider": {
+                  "type": "string",
+                  "enum": [
+                    "cloudflare",
+                    "browserbase",
+                    "private_runner"
+                  ]
+                },
+                "allowEphemeralPreviews": {
+                  "type": "boolean"
+                },
+                "previewHostPatterns": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "headerHostScopes": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "hasAccessHeaders": {
+                  "type": "boolean"
+                },
+                "wafBypassHeaderName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "privateRunnerId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "createdAt": {
+                  "type": "string"
+                },
+                "updatedAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "slug",
+                "name",
+                "runtimeProvider",
+                "allowEphemeralPreviews",
+                "previewHostPatterns",
+                "headerHostScopes",
+                "hasAccessHeaders",
+                "createdAt",
+                "updatedAt"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "environments"
+        ],
+        "additionalProperties": false
+      },
+      "UpdateCaptureConnectionRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "hosts": {
+            "minItems": 1,
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 253
+            }
+          },
+          "loginHosts": {
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 253
+            }
+          },
+          "protectedPath": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "identitySelector": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": ""
+              },
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              }
+            ]
+          },
+          "bootstrapUrl": {
+            "type": "string",
+            "maxLength": 2048
+          },
+          "bootstrapSecret": {
+            "type": "string",
+            "maxLength": 512
+          },
+          "clearBootstrap": {
+            "type": "boolean"
+          },
+          "environmentProfileId": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "runtimeProvider": {
+            "type": "string",
+            "enum": [
+              "cloudflare",
+              "browserbase",
+              "private_runner"
+            ]
+          },
+          "authStrategy": {
+            "type": "string",
+            "enum": [
+              "live_view",
+              "bootstrap_hmac",
+              "password_totp",
+              "email_otp",
+              "clerk_token",
+              "supabase_admin",
+              "browserbase_context"
+            ]
+          },
+          "kmsKeyId": {
+            "type": "string",
+            "maxLength": 256
+          },
+          "accessHeaders": {
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 2,
+                  "maxLength": 64
+                },
+                "value": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2048
+                },
+                "targetHosts": {
+                  "minItems": 1,
+                  "maxItems": 10,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 253
+                  }
+                }
+              },
+              "required": [
+                "name",
+                "value",
+                "targetHosts"
+              ]
+            }
+          },
+          "clearAccessHeaders": {
+            "type": "boolean"
+          }
+        }
+      },
+      "UpdateEnvironmentProfileRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "runtimeProvider": {
+            "type": "string",
+            "enum": [
+              "cloudflare",
+              "browserbase",
+              "private_runner"
+            ]
+          },
+          "allowEphemeralPreviews": {
+            "type": "boolean"
+          },
+          "previewHostPatterns": {
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 253
+            }
+          },
+          "accessHeaders": {
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 2,
+                  "maxLength": 64
+                },
+                "value": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2048
+                },
+                "targetHosts": {
+                  "minItems": 1,
+                  "maxItems": 10,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 253
+                  }
+                }
+              },
+              "required": [
+                "name",
+                "value",
+                "targetHosts"
+              ]
+            }
+          },
+          "clearAccessHeaders": {
+            "type": "boolean"
+          },
+          "wafBypassHeaderName": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "privateRunnerId": {
+            "type": "string",
+            "maxLength": 64
+          }
+        }
+      },
+      "CreateProductSurfaceRequest": {
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": "string",
+            "maxLength": 1000
+          },
+          "environment": {
+            "default": "production",
+            "type": "string",
+            "enum": [
+              "production",
+              "staging",
+              "demo",
+              "development"
+            ]
+          },
+          "featureTags": {
+            "default": [],
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "screenshotAssetIds": {
+            "default": [],
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          "codePathGlobs": {
+            "default": [],
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          },
+          "url": {
+            "type": "string",
+            "maxLength": 2000,
+            "format": "uri"
+          }
+        },
+        "required": [
+          "name",
+          "url"
+        ]
+      },
+      "ProductSurfaceResponse": {
+        "type": "object",
+        "properties": {
+          "productSurface": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "organizationId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "name": {
+                "type": "string"
+              },
+              "slug": {
+                "type": "string"
+              },
+              "url": {
+                "type": "string"
+              },
+              "environment": {
+                "type": "string",
+                "enum": [
+                  "production",
+                  "staging",
+                  "demo",
+                  "development"
+                ]
+              },
+              "environmentProfileId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "description": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "featureTags": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "codePathGlobs": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "screenshotAssetIds": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "lastCapturedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "lastCaptureFailureCode": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "createdAt": {
+                "type": "string"
+              },
+              "updatedAt": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "organizationId",
+              "name",
+              "slug",
+              "url",
+              "environment",
+              "description",
+              "featureTags",
+              "screenshotAssetIds",
+              "lastCapturedAt",
+              "lastCaptureFailureCode",
+              "createdAt",
+              "updatedAt"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "productSurface"
+        ],
+        "additionalProperties": false
+      },
+      "DeleteProductSurfaceResponse": {
+        "type": "object",
+        "properties": {
+          "deleted": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "deleted"
+        ],
+        "additionalProperties": false
+      },
+      "ProductSurfaceListResponse": {
+        "type": "object",
+        "properties": {
+          "productSurfaces": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "organizationId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "name": {
+                  "type": "string"
+                },
+                "slug": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                },
+                "environment": {
+                  "type": "string",
+                  "enum": [
+                    "production",
+                    "staging",
+                    "demo",
+                    "development"
+                  ]
+                },
+                "environmentProfileId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "description": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "featureTags": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "codePathGlobs": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "screenshotAssetIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "lastCapturedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "lastCaptureFailureCode": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "createdAt": {
+                  "type": "string"
+                },
+                "updatedAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "organizationId",
+                "name",
+                "slug",
+                "url",
+                "environment",
+                "description",
+                "featureTags",
+                "screenshotAssetIds",
+                "lastCapturedAt",
+                "lastCaptureFailureCode",
+                "createdAt",
+                "updatedAt"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "productSurfaces"
+        ],
+        "additionalProperties": false
+      },
+      "ProbeCaptureUrlRequest": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048
+          }
+        },
+        "required": [
+          "url"
+        ]
+      },
+      "CaptureProbeResponse": {
+        "type": "object",
+        "properties": {
+          "probe": {
+            "type": "object",
+            "properties": {
+              "url": {
+                "type": "string"
+              },
+              "reachable": {
+                "type": "boolean"
+              },
+              "statusCode": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "detectedProtection": {
+                "type": "string",
+                "enum": [
+                  "none",
+                  "vercel_protection",
+                  "cloudflare_access",
+                  "waf_challenge",
+                  "private_network",
+                  "unreachable"
+                ]
+              },
+              "recommendedRuntime": {
+                "type": "string",
+                "enum": [
+                  "cloudflare",
+                  "browserbase",
+                  "private_runner"
+                ]
+              },
+              "recommendedHeaderType": {
+                "type": "string"
+              },
+              "recommendedHeaderName": {
+                "type": "string"
+              },
+              "summary": {
+                "type": "string"
+              },
+              "setupSnippet": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "url",
+              "reachable",
+              "statusCode",
+              "detectedProtection",
+              "recommendedRuntime",
+              "summary"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "probe"
+        ],
+        "additionalProperties": false
+      },
+      "MotionClipRequestResponse": {
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "workflowId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "assetId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "status": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "jobId",
+          "workflowId",
+          "assetId",
+          "status"
+        ],
+        "additionalProperties": false
+      },
+      "UpdateProductSurfaceRequest": {
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": "string",
+            "maxLength": 1000
+          },
+          "environment": {
+            "type": "string",
+            "enum": [
+              "production",
+              "staging",
+              "demo",
+              "development"
+            ]
+          },
+          "featureTags": {
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "screenshotAssetIds": {
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          "codePathGlobs": {
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          },
+          "url": {
+            "type": "string",
+            "maxLength": 2000,
+            "format": "uri"
+          }
+        }
       },
       "CalendarResult": {
         "type": "object",

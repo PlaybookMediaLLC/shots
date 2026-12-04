@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"strings"
 	"testing"
 	"time"
 )
@@ -218,4 +219,38 @@ func TestDrainLoop(t *testing.T) {
 			t.Fatalf("got n=%d err=%v, want 0, boom", n, err)
 		}
 	})
+}
+
+func TestTenantScopedSealingAndLegacyFallback(t *testing.T) {
+	key := make([]byte, 32)
+	for i := range key {
+		key[i] = byte(i + 1)
+	}
+	sealedV2, err := SealForTenant(key, "org_alpha", "webhook_subscription", "whsec_tenant_alpha_123")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(sealedV2, "v2.") {
+		t.Fatalf("expected v2 prefix, got %q", sealedV2)
+	}
+	got, err := OpenForTenant(key, "org_alpha", "webhook_subscription", sealedV2)
+	if err != nil || got != "whsec_tenant_alpha_123" {
+		t.Fatalf("OpenForTenant round-trip failed: got=%q err=%v", got, err)
+	}
+	// Cross-tenant or cross-purpose decryption MUST fail.
+	if _, err := OpenForTenant(key, "org_beta", "webhook_subscription", sealedV2); err == nil {
+		t.Fatal("cross-tenant AAD tamper was accepted")
+	}
+	if _, err := OpenForTenant(key, "org_alpha", "frontend_token", sealedV2); err == nil {
+		t.Fatal("cross-purpose AAD tamper was accepted")
+	}
+	// Legacy v1 ciphertext opens seamlessly via OpenForTenant for zero-downtime migration.
+	sealedV1, err := Seal(key, "whsec_legacy_v1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	legacy, err := OpenForTenant(key, "org_alpha", "webhook_subscription", sealedV1)
+	if err != nil || legacy != "whsec_legacy_v1" {
+		t.Fatalf("legacy v1 fallback failed: got=%q err=%v", legacy, err)
+	}
 }

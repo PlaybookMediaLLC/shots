@@ -9,12 +9,23 @@ import {
   captureAuthAttemptSchema,
   captureConnectionCreateSchema,
   captureConnectionInputSchema,
+  captureConnectionSchema,
   captureLoginRecipeSchema,
   captureConnectStartSchema,
   captureOverviewSchema,
+  captureQualityReportSchema,
   captureRecipeInputSchema,
+  captureSecretSchema,
+  createEnvironmentProfileSchema,
+  createFeatureFlagSourceSchema,
+  discoveredLoginRecipeSchema,
+  environmentProfileSchema,
+  featureFlagSourceSchema,
+  privateRunnerSchema,
   proposeCaptureRecipeInputSchema,
   proposedCaptureRecipeSchema,
+  registerPrivateRunnerSchema,
+  upsertCaptureSecretSchema,
   type CaptureOverview,
 } from '@/lib/api/contracts/capture'
 import {
@@ -574,4 +585,149 @@ test('the SDK forwards Resend deliveries to the service route only', async () =>
   assert.equal(result.outcome, 'matched')
   assert.match(calls[0]!.url, /v1\/internal\/capture-auth\/resend$/)
   assert.equal(JSON.parse(String(calls[0]!.init?.body)).payload, '{"type":"email.received"}')
+})
+
+test('Phase 0-3 capture platform schemas enforce Go JSON parity and input bounds', () => {
+  const conn = captureConnectionSchema.parse({
+    ...connection,
+    authStrategy: 'password_totp',
+    environmentProfileId: 'env_1',
+    hasAccessHeaders: true,
+    hasBrowserbaseContext: true,
+    kmsKeyId: 'arn:aws:kms:us-east-1:123456789012:key/1234abcd-12ab-34cd-56ef-1234567890ab',
+    runtimeProvider: 'browserbase',
+  })
+  assert.equal(conn.hasBrowserbaseContext, true)
+
+  const env = environmentProfileSchema.parse({
+    allowEphemeralPreviews: true,
+    createdAt: '2026-12-03T12:00:00Z',
+    hasAccessHeaders: true,
+    headerHostScopes: ['*.vercel.app'],
+    id: 'env_1',
+    name: 'Staging',
+    previewHostPatterns: ['*.vercel.app'],
+    privateRunnerId: null,
+    runtimeProvider: 'browserbase',
+    slug: 'staging',
+    sourceAppId: null,
+    updatedAt: '2026-12-03T12:00:00Z',
+    wafBypassHeaderName: null,
+  })
+  assert.equal(env.runtimeProvider, 'browserbase')
+
+  // Bounds aligned with Go validators.
+  assert.equal(
+    createEnvironmentProfileSchema.safeParse({
+      name: 'Staging',
+      previewHostPatterns: Array.from({ length: 11 }, (_, i) => `p${i}.example.com`),
+      slug: 'staging',
+    }).success,
+    false
+  )
+  assert.equal(
+    registerPrivateRunnerSchema.safeParse({
+      allowedHosts: Array.from({ length: 21 }, (_, i) => `h${i}.internal`),
+      name: 'vpc-runner',
+    }).success,
+    false
+  )
+  assert.equal(
+    createFeatureFlagSourceSchema.safeParse({
+      name: 'LD Prod',
+      provider: 'launchdarkly',
+      signingSecret: 'too-short',
+    }).success,
+    false
+  )
+
+  // Vault secrets accept only wired strategies; unwired kinds are rejected.
+  assert.equal(
+    upsertCaptureSecretSchema.safeParse({
+      connectionId: 'conn_1',
+      kind: 'password_totp',
+      label: 'Staging Demo',
+      password: 'pw',
+      username: 'demo@example.com',
+    }).success,
+    true
+  )
+  assert.equal(
+    upsertCaptureSecretSchema.safeParse({
+      connectionId: 'conn_1',
+      kind: 'onepassword_ref',
+      label: 'Legacy',
+    }).success,
+    false
+  )
+
+  // Partial 2-step discovered login recipes parse cleanly (empty selectors allowed).
+  const discovered = discoveredLoginRecipeSchema.parse({
+    loginPath: '/signin',
+    passwordSelector: '',
+    submitSelector: 'button[type="submit"]',
+    usernameSelector: 'input[type="email"]',
+  })
+  assert.equal(discovered.passwordSelector, '')
+
+  // Quality report, private runner, vault secret, and feature flag source records parse Go shapes.
+  assert.ok(
+    captureSecretSchema.safeParse({
+      connectionId: 'conn_1',
+      createdAt: '2026-12-03T12:00:00Z',
+      id: 'sec_1',
+      kind: 'clerk_token',
+      kmsKeyId: null,
+      label: 'Clerk Demo',
+      loginRecipe: null,
+      revision: 2,
+      revokedAt: null,
+      rotatedAt: '2026-12-03T12:05:00Z',
+      updatedAt: '2026-12-03T12:05:00Z',
+    }).success
+  )
+  assert.ok(
+    captureQualityReportSchema.safeParse({
+      baselineDiffRatio: 0.14,
+      baselineSurfaceCaptureId: 'cap_0',
+      brokenImagesPass: true,
+      captureAttemptId: 'att_1',
+      createdAt: '2026-12-03T12:00:00Z',
+      failureReasons: [],
+      httpErrorCount: 0,
+      id: 'qr_1',
+      passed: true,
+      phashHex: '0123456789abcdef',
+      piiFindings: [],
+      pixelBlankPass: true,
+      vlmRubric: { cleanUnclippedLayout: true },
+    }).success
+  )
+  assert.ok(
+    privateRunnerSchema.safeParse({
+      allowedCidrs: ['10.20.0.0/16'],
+      allowedHosts: ['staging.internal'],
+      createdAt: '2026-12-03T12:00:00Z',
+      id: 'run_1',
+      lastHeartbeatAt: '2026-12-03T12:01:00Z',
+      name: 'vpc-us-east',
+      revokedAt: null,
+      status: 'ONLINE',
+      taskQueue: 'platform-capture-private:org_1:run_1',
+      version: '0.1.0',
+    }).success
+  )
+  assert.ok(
+    featureFlagSourceSchema.safeParse({
+      createdAt: '2026-12-03T12:00:00Z',
+      enabled: true,
+      environment: 'production',
+      flagTagFilter: ['marketing'],
+      id: 'ff_1',
+      name: 'LaunchDarkly Prod',
+      provider: 'launchdarkly',
+      sourceAppId: 'src_1',
+      webhookPath: '/api/webhooks/feature-flags/ff_1',
+    }).success
+  )
 })

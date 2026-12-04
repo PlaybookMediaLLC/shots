@@ -77,7 +77,7 @@ func NewFetcher() *Fetcher {
 			}
 		}
 	}
-	guarded := *ssrfguard.Client()
+	guarded := *ssrfguard.PublicClient()
 	guarded.CheckRedirect = f.checkRedirect(false)
 	f.guarded = &guarded
 	f.plain = &http.Client{Transport: &http.Transport{Proxy: nil, DialContext: (&net.Dialer{Timeout: 10 * time.Second}).DialContext}, CheckRedirect: f.checkRedirect(true)}

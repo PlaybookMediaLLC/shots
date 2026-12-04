@@ -241,12 +241,12 @@ func (d *Dispatcher) deliverOne(ctx context.Context, id string) (bool, error) {
 	}
 	if !visible {
 		class = ErrorResourcePrivate
-	} else if secret, err := Open(d.Key, current); err != nil {
+	} else if secret, err := OpenForTenant(d.Key, c.org, "webhook_subscription", current); err != nil {
 		class = ErrorSecret
 	} else {
 		c.secrets = []string{secret}
 		if previous.Valid && previousExpires.Valid && previousExpires.Time.After(time.Now()) {
-			if old, err := Open(d.Key, previous.String); err == nil {
+			if old, err := OpenForTenant(d.Key, c.org, "webhook_subscription", previous.String); err == nil {
 				c.secrets = append(c.secrets, old)
 			}
 		}

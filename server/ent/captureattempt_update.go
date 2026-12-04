@@ -303,6 +303,38 @@ func (_u *CaptureAttemptUpdate) ClearFocusBox() *CaptureAttemptUpdate {
 	return _u
 }
 
+// SetClickPoints sets the "click_points" field.
+func (_u *CaptureAttemptUpdate) SetClickPoints(v []map[string]float64) *CaptureAttemptUpdate {
+	_u.mutation.SetClickPoints(v)
+	return _u
+}
+
+// AppendClickPoints appends value to the "click_points" field.
+func (_u *CaptureAttemptUpdate) AppendClickPoints(v []map[string]float64) *CaptureAttemptUpdate {
+	_u.mutation.AppendClickPoints(v)
+	return _u
+}
+
+// ClearClickPoints clears the value of the "click_points" field.
+func (_u *CaptureAttemptUpdate) ClearClickPoints() *CaptureAttemptUpdate {
+	_u.mutation.ClearClickPoints()
+	return _u
+}
+
+// SetCacheHit sets the "cache_hit" field.
+func (_u *CaptureAttemptUpdate) SetCacheHit(v bool) *CaptureAttemptUpdate {
+	_u.mutation.SetCacheHit(v)
+	return _u
+}
+
+// SetNillableCacheHit sets the "cache_hit" field if the given value is not nil.
+func (_u *CaptureAttemptUpdate) SetNillableCacheHit(v *bool) *CaptureAttemptUpdate {
+	if v != nil {
+		_u.SetCacheHit(*v)
+	}
+	return _u
+}
+
 // SetUpdatedAt sets the "updated_at" field.
 func (_u *CaptureAttemptUpdate) SetUpdatedAt(v time.Time) *CaptureAttemptUpdate {
 	_u.mutation.SetUpdatedAt(v)
@@ -457,6 +489,20 @@ func (_u *CaptureAttemptUpdate) sqlSave(ctx context.Context) (_node int, err err
 	}
 	if _u.mutation.FocusBoxCleared() {
 		_spec.ClearField(captureattempt.FieldFocusBox, field.TypeJSON)
+	}
+	if value, ok := _u.mutation.ClickPoints(); ok {
+		_spec.SetField(captureattempt.FieldClickPoints, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedClickPoints(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, captureattempt.FieldClickPoints, value)
+		})
+	}
+	if _u.mutation.ClickPointsCleared() {
+		_spec.ClearField(captureattempt.FieldClickPoints, field.TypeJSON)
+	}
+	if value, ok := _u.mutation.CacheHit(); ok {
+		_spec.SetField(captureattempt.FieldCacheHit, field.TypeBool, value)
 	}
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(captureattempt.FieldUpdatedAt, field.TypeTime, value)
@@ -755,6 +801,38 @@ func (_u *CaptureAttemptUpdateOne) ClearFocusBox() *CaptureAttemptUpdateOne {
 	return _u
 }
 
+// SetClickPoints sets the "click_points" field.
+func (_u *CaptureAttemptUpdateOne) SetClickPoints(v []map[string]float64) *CaptureAttemptUpdateOne {
+	_u.mutation.SetClickPoints(v)
+	return _u
+}
+
+// AppendClickPoints appends value to the "click_points" field.
+func (_u *CaptureAttemptUpdateOne) AppendClickPoints(v []map[string]float64) *CaptureAttemptUpdateOne {
+	_u.mutation.AppendClickPoints(v)
+	return _u
+}
+
+// ClearClickPoints clears the value of the "click_points" field.
+func (_u *CaptureAttemptUpdateOne) ClearClickPoints() *CaptureAttemptUpdateOne {
+	_u.mutation.ClearClickPoints()
+	return _u
+}
+
+// SetCacheHit sets the "cache_hit" field.
+func (_u *CaptureAttemptUpdateOne) SetCacheHit(v bool) *CaptureAttemptUpdateOne {
+	_u.mutation.SetCacheHit(v)
+	return _u
+}
+
+// SetNillableCacheHit sets the "cache_hit" field if the given value is not nil.
+func (_u *CaptureAttemptUpdateOne) SetNillableCacheHit(v *bool) *CaptureAttemptUpdateOne {
+	if v != nil {
+		_u.SetCacheHit(*v)
+	}
+	return _u
+}
+
 // SetUpdatedAt sets the "updated_at" field.
 func (_u *CaptureAttemptUpdateOne) SetUpdatedAt(v time.Time) *CaptureAttemptUpdateOne {
 	_u.mutation.SetUpdatedAt(v)
@@ -939,6 +1017,20 @@ func (_u *CaptureAttemptUpdateOne) sqlSave(ctx context.Context) (_node *CaptureA
 	}
 	if _u.mutation.FocusBoxCleared() {
 		_spec.ClearField(captureattempt.FieldFocusBox, field.TypeJSON)
+	}
+	if value, ok := _u.mutation.ClickPoints(); ok {
+		_spec.SetField(captureattempt.FieldClickPoints, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedClickPoints(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, captureattempt.FieldClickPoints, value)
+		})
+	}
+	if _u.mutation.ClickPointsCleared() {
+		_spec.ClearField(captureattempt.FieldClickPoints, field.TypeJSON)
+	}
+	if value, ok := _u.mutation.CacheHit(); ok {
+		_spec.SetField(captureattempt.FieldCacheHit, field.TypeBool, value)
 	}
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(captureattempt.FieldUpdatedAt, field.TypeTime, value)

@@ -10,7 +10,11 @@ import {
   queueSignedInCaptureAt,
   resolveSignedInCaptureAt,
 } from '../lib/tenant/product-surfaces'
-import { buildFocusAnnotation } from '../lib/workflows/render'
+import {
+  buildFocusAnnotation,
+  buildFocusElements,
+  workflowRenderRequestSchema,
+} from '../lib/workflows/render'
 
 const input = {
   colorScheme: 'light',
@@ -365,4 +369,89 @@ test('getCachedScreenshotBytes streams raw PNG when backend returns image/png an
   const jsonResult = await getCachedScreenshotBytes('https://example.com:desktop:light')
   assert.ok(jsonResult)
   assert.deepEqual(jsonResult, pngBytes)
+})
+
+test('buildFocusElements composes spotlight, 2x callout magnifier, cursor click-ring, and step badge', () => {
+  const screenshot = 'asset:11111111-1111-4111-8111-111111111111'
+  const spotlight = getDesignTemplate('layout-headline-spotlight')!
+  const flatDoc = spotlight.build({ headline: 'New Analytics', screenshot })
+
+  // Compact focus (< 0.22 area) + clickPoint produces spotlight, 2x callout, cursor, and step badge.
+  const compactElements = buildFocusElements(
+    flatDoc,
+    { h: 0.18, w: 0.25, x: 0.12, y: 0.2 },
+    16 / 9,
+    '#10b981',
+    { stepNumber: 2, x: 0.24, y: 0.29 }
+  )
+  assert.deepEqual(
+    compactElements.map((el) => el.type),
+    ['spotlight', 'callout', 'cursor', 'badge']
+  )
+
+  // Medium focus (>= 0.22 area) skips the 2x magnifier callout and keeps spotlight only.
+  const mediumElements = buildFocusElements(
+    flatDoc,
+    { h: 0.5, w: 0.6, x: 0.15, y: 0.15 },
+    16 / 9,
+    '#10b981'
+  )
+  assert.deepEqual(
+    mediumElements.map((el) => el.type),
+    ['spotlight']
+  )
+
+  // Device mockup templates return no flat overlay elements.
+  const laptop = getDesignTemplate('layout-laptop-launch')!
+  const deviceDoc = laptop.build({ headline: 'New Analytics', screenshot })
+  assert.deepEqual(
+    buildFocusElements(deviceDoc, { h: 0.18, w: 0.25, x: 0.12, y: 0.2 }, 16 / 9, '#10b981'),
+    []
+  )
+})
+
+test('layout-before-after template and workflowRenderRequestSchema support multi-shot sequences and comparisons', () => {
+  const beforeAfter = getDesignTemplate('layout-before-after')
+  assert.ok(beforeAfter)
+  const doc = beforeAfter.build({
+    baselineScreenshot: 'asset:00000000-0000-4000-8000-000000000001',
+    headline: 'Before & After Redesign',
+    screenshot: 'asset:00000000-0000-4000-8000-000000000002',
+  })
+  assert.equal(doc.image.src, 'asset:00000000-0000-4000-8000-000000000002')
+  assert.ok(
+    doc.overlays.some(
+      (overlay) =>
+        overlay.id === 'before-baseline-inset' &&
+        overlay.src === 'asset:00000000-0000-4000-8000-000000000001'
+    ),
+    'before-after template includes baseline comparison image overlay'
+  )
+
+  const parsed = workflowRenderRequestSchema.parse({
+    baselineAssetId: 'asset_prev',
+    campaignId: 'cmp_1',
+    captureAssetId: 'asset_curr',
+    clickPoint: { stepNumber: 3, x: 0.42, y: 0.55 },
+    headline: 'Redesigned Billing',
+    nodeId: 'render_1',
+    organizationId: 'org_1',
+    part: 5,
+    runId: 'run_1',
+    templateIds: ['layout-before-after'],
+  })
+  assert.equal(parsed.part, 5)
+  assert.equal(parsed.baselineAssetId, 'asset_prev')
+  assert.throws(() =>
+    workflowRenderRequestSchema.parse({
+      campaignId: 'cmp_1',
+      captureAssetId: 'asset_curr',
+      headline: 'Overflow',
+      nodeId: 'render_1',
+      organizationId: 'org_1',
+      part: 12,
+      runId: 'run_1',
+      templateIds: ['layout-before-after'],
+    })
+  )
 })

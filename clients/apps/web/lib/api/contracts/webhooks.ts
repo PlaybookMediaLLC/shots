@@ -106,3 +106,20 @@ export const frontendWebhookContract = defineContract({
   output: z.object({ accepted: z.literal(true) }),
   summary: 'Durably accept a provider-signed frontend deployment observation',
 })
+
+/**
+ * `POST /api/webhooks/feature-flags/{id}`: LaunchDarkly or PostHog rollout webhook,
+ * read as exact raw text for HMAC verification in Go.
+ */
+export const featureFlagWebhookContract = defineContract({
+  body: z.string(),
+  bodyFormat: 'text',
+  maxBodyBytes: 256 * 1024,
+  method: 'POST',
+  name: 'webhooks.feature-flag',
+  path: '/api/webhooks/feature-flags/{id}',
+  status: 200,
+  params: z.object({ id: z.string().min(1).max(100) }),
+  output: z.object({ accepted: z.boolean() }),
+  summary: 'Ingest a signed LaunchDarkly or PostHog feature-flag rollout webhook',
+})

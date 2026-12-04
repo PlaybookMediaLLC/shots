@@ -107,7 +107,7 @@ func (c *Configuration) ListAuditDrains(ctx context.Context, actor Actor) ([]Aud
 func validDrainInput(input CreateAuditDrainInput) bool {
 	endpoint, err := url.Parse(input.Endpoint)
 	name := strings.TrimSpace(input.Name)
-	return err == nil && (endpoint.Scheme == "https" || endpoint.Scheme == "http") && endpoint.Host != "" &&
+	return err == nil && endpoint.Scheme == "https" && endpoint.Host != "" && endpoint.User == nil &&
 		len(input.Endpoint) <= 2000 && name != "" && utf8.RuneCountInString(name) <= 100 &&
 		auditdrain.ProviderValidator(auditdrain.Provider(input.Provider)) == nil &&
 		input.EncryptedSigningSecret != "" && len(input.EncryptedSigningSecret) <= 4096

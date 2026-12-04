@@ -172,11 +172,13 @@ const productSurfaceFields = {
   featureTags: z.array(z.string().trim().min(1).max(100)).max(50),
   name: z.string().trim().min(1).max(160),
   screenshotAssetIds: z.array(z.string().uuid()).max(50),
+  codePathGlobs: z.array(z.string().trim().min(1).max(160)).max(20),
   url: webUrlSchema,
 }
 
 export const productSurfaceCreateSchema = z.object({
   ...productSurfaceFields,
+  codePathGlobs: productSurfaceFields.codePathGlobs.default([]),
   description: productSurfaceFields.description.optional(),
   environment: productSurfaceFields.environment.default('production'),
   featureTags: productSurfaceFields.featureTags.default([]),

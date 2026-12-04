@@ -80,6 +80,18 @@ type PlatformAppConnection struct {
 	RevokedAt *time.Time `json:"revoked_at,omitempty"`
 	// LastAutoAuthenticatedAt holds the value of the "last_auto_authenticated_at" field.
 	LastAutoAuthenticatedAt *time.Time `json:"last_auto_authenticated_at,omitempty"`
+	// EnvironmentProfileID holds the value of the "environment_profile_id" field.
+	EnvironmentProfileID *string `json:"environment_profile_id,omitempty"`
+	// RuntimeProvider holds the value of the "runtime_provider" field.
+	RuntimeProvider string `json:"runtime_provider,omitempty"`
+	// BrowserbaseContextID holds the value of the "browserbase_context_id" field.
+	BrowserbaseContextID *string `json:"browserbase_context_id,omitempty"`
+	// AccessHeadersCiphertext holds the value of the "access_headers_ciphertext" field.
+	AccessHeadersCiphertext *string `json:"-"`
+	// AuthStrategy holds the value of the "auth_strategy" field.
+	AuthStrategy string `json:"auth_strategy,omitempty"`
+	// KmsKeyID holds the value of the "kms_key_id" field.
+	KmsKeyID *string `json:"kms_key_id,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
 	CreatedAt time.Time `json:"created_at,omitempty"`
 	// UpdatedAt holds the value of the "updated_at" field.
@@ -96,7 +108,7 @@ func (*PlatformAppConnection) scanValues(columns []string) ([]any, error) {
 			values[i] = new([]byte)
 		case platformappconnection.FieldGeneration, platformappconnection.FieldStateRevision, platformappconnection.FieldLeaseToken:
 			values[i] = new(sql.NullInt64)
-		case platformappconnection.FieldID, platformappconnection.FieldOrganizationID, platformappconnection.FieldSourceAppID, platformappconnection.FieldName, platformappconnection.FieldEnvironment, platformappconnection.FieldOrigin, platformappconnection.FieldProtectedPath, platformappconnection.FieldIdentitySelector, platformappconnection.FieldExpectedAccount, platformappconnection.FieldStatus, platformappconnection.FieldStateCiphertext, platformappconnection.FieldConnectIntentID, platformappconnection.FieldConnectUserID, platformappconnection.FieldConnectSessionID, platformappconnection.FieldConnectPhase, platformappconnection.FieldFailureCode, platformappconnection.FieldLeaseJobID, platformappconnection.FieldCreatedByUserID, platformappconnection.FieldBootstrapURL, platformappconnection.FieldBootstrapSecretCiphertext:
+		case platformappconnection.FieldID, platformappconnection.FieldOrganizationID, platformappconnection.FieldSourceAppID, platformappconnection.FieldName, platformappconnection.FieldEnvironment, platformappconnection.FieldOrigin, platformappconnection.FieldProtectedPath, platformappconnection.FieldIdentitySelector, platformappconnection.FieldExpectedAccount, platformappconnection.FieldStatus, platformappconnection.FieldStateCiphertext, platformappconnection.FieldConnectIntentID, platformappconnection.FieldConnectUserID, platformappconnection.FieldConnectSessionID, platformappconnection.FieldConnectPhase, platformappconnection.FieldFailureCode, platformappconnection.FieldLeaseJobID, platformappconnection.FieldCreatedByUserID, platformappconnection.FieldBootstrapURL, platformappconnection.FieldBootstrapSecretCiphertext, platformappconnection.FieldEnvironmentProfileID, platformappconnection.FieldRuntimeProvider, platformappconnection.FieldBrowserbaseContextID, platformappconnection.FieldAccessHeadersCiphertext, platformappconnection.FieldAuthStrategy, platformappconnection.FieldKmsKeyID:
 			values[i] = new(sql.NullString)
 		case platformappconnection.FieldValidatedAt, platformappconnection.FieldStateExpiresAt, platformappconnection.FieldConnectExpiresAt, platformappconnection.FieldLeaseExpiresAt, platformappconnection.FieldRevokedAt, platformappconnection.FieldLastAutoAuthenticatedAt, platformappconnection.FieldCreatedAt, platformappconnection.FieldUpdatedAt:
 			values[i] = new(sql.NullTime)
@@ -329,6 +341,46 @@ func (_m *PlatformAppConnection) assignValues(columns []string, values []any) er
 				_m.LastAutoAuthenticatedAt = new(time.Time)
 				*_m.LastAutoAuthenticatedAt = value.Time
 			}
+		case platformappconnection.FieldEnvironmentProfileID:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field environment_profile_id", values[i])
+			} else if value.Valid {
+				_m.EnvironmentProfileID = new(string)
+				*_m.EnvironmentProfileID = value.String
+			}
+		case platformappconnection.FieldRuntimeProvider:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field runtime_provider", values[i])
+			} else if value.Valid {
+				_m.RuntimeProvider = value.String
+			}
+		case platformappconnection.FieldBrowserbaseContextID:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field browserbase_context_id", values[i])
+			} else if value.Valid {
+				_m.BrowserbaseContextID = new(string)
+				*_m.BrowserbaseContextID = value.String
+			}
+		case platformappconnection.FieldAccessHeadersCiphertext:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field access_headers_ciphertext", values[i])
+			} else if value.Valid {
+				_m.AccessHeadersCiphertext = new(string)
+				*_m.AccessHeadersCiphertext = value.String
+			}
+		case platformappconnection.FieldAuthStrategy:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field auth_strategy", values[i])
+			} else if value.Valid {
+				_m.AuthStrategy = value.String
+			}
+		case platformappconnection.FieldKmsKeyID:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field kms_key_id", values[i])
+			} else if value.Valid {
+				_m.KmsKeyID = new(string)
+				*_m.KmsKeyID = value.String
+			}
 		case platformappconnection.FieldCreatedAt:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field created_at", values[i])
@@ -491,6 +543,29 @@ func (_m *PlatformAppConnection) String() string {
 	if v := _m.LastAutoAuthenticatedAt; v != nil {
 		builder.WriteString("last_auto_authenticated_at=")
 		builder.WriteString(v.Format(time.ANSIC))
+	}
+	builder.WriteString(", ")
+	if v := _m.EnvironmentProfileID; v != nil {
+		builder.WriteString("environment_profile_id=")
+		builder.WriteString(*v)
+	}
+	builder.WriteString(", ")
+	builder.WriteString("runtime_provider=")
+	builder.WriteString(_m.RuntimeProvider)
+	builder.WriteString(", ")
+	if v := _m.BrowserbaseContextID; v != nil {
+		builder.WriteString("browserbase_context_id=")
+		builder.WriteString(*v)
+	}
+	builder.WriteString(", ")
+	builder.WriteString("access_headers_ciphertext=<sensitive>")
+	builder.WriteString(", ")
+	builder.WriteString("auth_strategy=")
+	builder.WriteString(_m.AuthStrategy)
+	builder.WriteString(", ")
+	if v := _m.KmsKeyID; v != nil {
+		builder.WriteString("kms_key_id=")
+		builder.WriteString(*v)
 	}
 	builder.WriteString(", ")
 	builder.WriteString("created_at=")

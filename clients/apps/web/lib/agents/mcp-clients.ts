@@ -795,6 +795,26 @@ export const MCP_TOOLS: { name: string; scope: string; summary: string }[] = [
     summary: 'Comment as the key, reply, edit your own comments, resolve or delete authorized discussions.',
   },
   {
+    name: 'listEnvironments',
+    scope: 'artifact:read',
+    summary: 'List staging, production, and preview environment profiles',
+  },
+  {
+    name: 'listProductSurfaces',
+    scope: 'artifact:read',
+    summary: 'List product surfaces, URLs, tags, and code-path globs',
+  },
+  {
+    name: 'listCaptureRecipes',
+    scope: 'artifact:read',
+    summary: 'List versioned authenticated capture recipes',
+  },
+  {
+    name: 'createCaptureJob',
+    scope: 'source:write',
+    summary: 'Queue an authenticated screenshot capture job for an active recipe',
+  },
+  {
     name: 'getAccountAnalytics',
     scope: 'artifact:read',
     summary: 'Read account analytics report and freshness snapshots',

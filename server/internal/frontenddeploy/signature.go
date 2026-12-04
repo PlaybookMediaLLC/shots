@@ -50,6 +50,21 @@ func VerifyWebhook(provider, secret, signature string, body []byte) bool {
 		digest := sha256.Sum256(body)
 		want, e := hex.DecodeString(claims.SHA256)
 		return e == nil && hmac.Equal(digest[:], want)
+	case "gitlab":
+		// GitLab delivers the shared secret in X-Gitlab-Token.
+		return hmac.Equal([]byte(strings.TrimSpace(signature)), []byte(secret))
+	case "railway", "render", "fly", "linear":
+		// HMAC-SHA256 hex digest (optionally prefixed with "sha256=").
+		sig := strings.TrimSpace(signature)
+		sig = strings.TrimPrefix(sig, "sha256=")
+		sig = strings.TrimPrefix(sig, "SHA256=")
+		got, e := hex.DecodeString(sig)
+		if e != nil || len(got) == 0 {
+			return false
+		}
+		mac := hmac.New(sha256.New, []byte(secret))
+		mac.Write(body)
+		return hmac.Equal(mac.Sum(nil), got)
 	}
 	return false
 }

@@ -6,8 +6,11 @@ package agentclients
 
 import (
 	"context"
+	"crypto/rand"
+	"crypto/sha256"
 	"crypto/subtle"
 	"database/sql"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"net/url"
@@ -146,9 +149,49 @@ func checkRedirectURI(uri string, verified []string) error {
 	return invalidRedirect(fmt.Sprintf(`redirect_uri host "%s" is not a verified domain`, host))
 }
 
+const clientSecretHashPrefix = "s256."
+
+// sealClientSecret hashes a high-entropy generated OAuth client secret with a
+// random 16-byte salt using SHA-256. Unlike legacy static-IV AES-CBC
+// FixedEncryption, client secrets are never decrypted and each secret gets a
+// unique salt.
+func sealClientSecret(secret string) (string, error) {
+	salt := make([]byte, 16)
+	if _, err := rand.Read(salt); err != nil {
+		return "", err
+	}
+	sum := sha256.Sum256(append(salt, []byte(secret)...))
+	return clientSecretHashPrefix + hex.EncodeToString(salt) + "." + hex.EncodeToString(sum[:]), nil
+}
+
+func verifyClientSecret(stored, secret string) (bool, error) {
+	if rest, ok := strings.CutPrefix(stored, clientSecretHashPrefix); ok {
+		saltHex, digestHex, hasDot := strings.Cut(rest, ".")
+		if !hasDot {
+			return false, nil
+		}
+		salt, err := hex.DecodeString(saltHex)
+		if err != nil || len(salt) != 16 {
+			return false, nil
+		}
+		want, err := hex.DecodeString(digestHex)
+		if err != nil || len(want) != sha256.Size {
+			return false, nil
+		}
+		got := sha256.Sum256(append(salt, []byte(secret)...))
+		return subtle.ConstantTimeCompare(want, got[:]) == 1, nil
+	}
+	// Legacy rows registered before salted SHA-256 used FixedEncryption.
+	encrypted, err := helpers.FixedEncryption(secret)
+	if err != nil {
+		return false, err
+	}
+	return subtle.ConstantTimeCompare([]byte(stored), []byte(encrypted)) == 1, nil
+}
+
 // RegisterAgentClient registers a dynamic client in the OAuthApp table. A
-// confidential client gets a secret, stored with the social backend's fixed
-// encryption so clients registered before the move keep authenticating.
+// confidential client gets a secret hashed with salted SHA-256; clients
+// registered before this upgrade continue authenticating via legacy fallback.
 func (r *Registry) RegisterAgentClient(ctx context.Context, request Registration) (*RegisteredClient, error) {
 	if len(request.RedirectURIs) == 0 {
 		return nil, &RegistrationError{Code: "invalid_client_metadata", Description: "redirect_uris is required"}
@@ -188,11 +231,11 @@ func (r *Registry) RegisterAgentClient(ctx context.Context, request Registration
 	var sealed *string
 	if method != "none" {
 		out.ClientSecret, out.ClientSecretExpiresAt = "pcs_"+ids.Secure(48), new(int)
-		encrypted, err := helpers.FixedEncryption(out.ClientSecret)
+		hashed, err := sealClientSecret(out.ClientSecret)
 		if err != nil {
 			return nil, err
 		}
-		sealed = &encrypted
+		sealed = &hashed
 	}
 	redirects, err := json.Marshal(redirectURIs)
 	if err != nil {
@@ -262,9 +305,5 @@ func (r *Registry) AuthenticateAgentClient(ctx context.Context, clientID, secret
 	if secret == "" || app.ClientSecret == nil || *app.ClientSecret == "" {
 		return false, nil
 	}
-	encrypted, err := helpers.FixedEncryption(secret)
-	if err != nil {
-		return false, err
-	}
-	return subtle.ConstantTimeCompare([]byte(*app.ClientSecret), []byte(encrypted)) == 1, nil
+	return verifyClientSecret(*app.ClientSecret, secret)
 }

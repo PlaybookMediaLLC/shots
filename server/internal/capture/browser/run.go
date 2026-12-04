@@ -65,8 +65,15 @@ const (
 type Target struct {
 	// Origin is the app's scheme and host, such as https://staging.example.com.
 	Origin string
+	// PreviewOrigin optionally overrides Origin for one ephemeral PR preview run
+	// when its host matches an approved preview pattern in Hosts.
+	PreviewOrigin string
 	// Hosts are the approved hosts: the app and its API and CDN.
 	Hosts []string
+	// AccessHeaders are optional origin-scoped headers (Vercel Protection Bypass,
+	// Cloudflare Access service tokens, WAF tokens) injected strictly on requests
+	// matching each header's TargetHosts and stripped on all other hosts.
+	AccessHeaders []AccessHeader
 	// Identity proves the signed-in account: the element's text must contain
 	// ExpectedAccount. An app-owned signal, not a generic "dashboard" label.
 	// Without a selector the account must appear in the page's header,
@@ -78,22 +85,66 @@ type Target struct {
 	ProtectedPath string
 }
 
+// EffectiveOrigin returns PreviewOrigin when configured, else Origin.
+func (t Target) EffectiveOrigin() string {
+	if trimmed := strings.TrimSpace(t.PreviewOrigin); trimmed != "" {
+		return trimmed
+	}
+	return t.Origin
+}
+
 // Validate refuses a target that would let a browser leave its approved hosts.
 func (t Target) Validate() error {
+	return t.validateWithMode(false)
+}
+
+// ValidateWithPrivateMode validates a capture target, permitting private/RFC-1918
+// origins strictly when allowPrivate is true (for outbound-only VPC runners) while
+// unconditionally blocking cloud instance metadata IP addresses.
+func (t Target) ValidateWithPrivateMode(allowPrivate bool) error {
+	return t.validateWithMode(allowPrivate)
+}
+
+func (t Target) validateWithMode(allowPrivate bool) error {
 	origin, err := url.Parse(t.Origin)
-	if err != nil || origin.Scheme != "https" || origin.Host == "" || origin.Path != "" || origin.RawQuery != "" || origin.User != nil || !capture.PublicPageURL(t.Origin) {
+	validScheme := origin != nil && (origin.Scheme == "https" || (allowPrivate && origin.Scheme == "http"))
+	if err != nil || !validScheme || origin.Host == "" || origin.Path != "" || origin.RawQuery != "" || origin.User != nil {
 		return errors.New("Use the app's https origin, such as https://app.example.com.")
+	}
+	if !allowPrivate && !capture.PublicPageURL(t.Origin) {
+		return errors.New("Use the app's https origin, such as https://app.example.com.")
+	}
+	if addr, aErr := netip.ParseAddr(origin.Hostname()); aErr == nil && isCloudMetadataIP(addr) {
+		return errors.New("Cloud metadata IP addresses are never allowed.")
 	}
 	if len(t.Hosts) == 0 || len(t.Hosts) > MaxHosts {
 		return errors.New("Approve 1–10 hosts.")
 	}
 	for _, host := range t.Hosts {
+		if allowPrivate {
+			if strings.TrimSpace(host) == "" || strings.TrimSpace(host) == "*" {
+				return errors.New("Approved hosts must be explicit hostnames or *.domain patterns.")
+			}
+			continue
+		}
 		if !ValidHost(host) {
 			return errors.New("Approved hosts must be public host names, such as app.example.com or *.example.com.")
 		}
 	}
 	if !HostApproved(origin.Hostname(), t.Hosts) {
 		return errors.New("The app's own host must be approved.")
+	}
+	if preview := strings.TrimSpace(t.PreviewOrigin); preview != "" {
+		pu, err := url.Parse(preview)
+		pScheme := pu != nil && (pu.Scheme == "https" || (allowPrivate && pu.Scheme == "http"))
+		if err != nil || !pScheme || pu.Host == "" || pu.Path != "" || pu.RawQuery != "" || pu.User != nil || (!allowPrivate && !capture.PublicPageURL(preview)) || !HostApproved(pu.Hostname(), t.Hosts) {
+			return errors.New("Preview origin must be an https origin matching an approved host pattern.")
+		}
+	}
+	for _, h := range t.AccessHeaders {
+		if !ValidAccessHeader(h) {
+			return errors.New("Access headers require a valid header name, value, and approved target hosts.")
+		}
 	}
 	if !ValidPath(t.ProtectedPath) {
 		return errors.New("Set a page only a signed-in user can reach.")
@@ -109,12 +160,27 @@ func (t Target) Validate() error {
 	return nil
 }
 
+var (
+	cloudMetadataV4Prefix = netip.MustParsePrefix("169.254.0.0/16")
+	cloudMetadataV6Prefix = netip.MustParsePrefix("fd00:ec2::/32")
+	signOutReplacer       = strings.NewReplacer("-", "", "_", "", ".", "")
+)
+
+func isCloudMetadataIP(addr netip.Addr) bool {
+	u := addr.Unmap()
+	return cloudMetadataV4Prefix.Contains(u) || cloudMetadataV6Prefix.Contains(u)
+}
+
 // HostApproved matches a host against exact names and *.example.com patterns.
 func HostApproved(host string, approved []string) bool {
-	host = strings.ToLower(strings.TrimSuffix(host, "."))
-	for _, pattern := range approved {
-		if suffix, ok := strings.CutPrefix(pattern, "*"); ok {
-			if strings.HasSuffix(host, suffix) && len(host) > len(suffix) {
+	host = strings.ToLower(strings.TrimSuffix(strings.TrimSpace(host), "."))
+	for _, rawPattern := range approved {
+		pattern := strings.ToLower(strings.TrimSuffix(strings.TrimSpace(rawPattern), "."))
+		if pattern == "" || pattern == "*" {
+			continue
+		}
+		if suffix, ok := strings.CutPrefix(pattern, "*."); ok {
+			if suffix != "" && strings.HasSuffix(host, "."+suffix) && len(host) > len(suffix)+1 {
 				return true
 			}
 		} else if host == pattern {
@@ -128,7 +194,7 @@ func HostApproved(host string, approved []string) bool {
 // /auth/sign-out: a GET there would destroy the saved state.
 func signsOut(path string) bool {
 	for _, segment := range strings.Split(strings.ToLower(path), "/") {
-		switch strings.NewReplacer("-", "", "_", "", ".", "").Replace(segment) {
+		switch signOutReplacer.Replace(segment) {
 		case "logout", "logoff", "signout", "signoff":
 			return true
 		}
@@ -140,6 +206,10 @@ func signsOut(path string) bool {
 // outer boundary; this one adds methods, refuses literal private addresses,
 // and refuses any request that would sign the session out.
 func requestAllowed(method, raw string, hosts, postPaths []string) bool {
+	return requestAllowedWithMode(method, raw, hosts, postPaths, false)
+}
+
+func requestAllowedWithMode(method, raw string, hosts, postPaths []string, allowPrivate bool) bool {
 	target, err := url.Parse(raw)
 	if err != nil {
 		return false
@@ -148,14 +218,20 @@ func requestAllowed(method, raw string, hosts, postPaths []string) bool {
 	case "data", "blob":
 		return true
 	case "https":
+	case "http":
+		if !allowPrivate {
+			return false
+		}
 	default:
 		return false
 	}
 	if target.User != nil {
 		return false
 	}
-	if address, err := netip.ParseAddr(target.Hostname()); err == nil && !publicnet.IsPublic(address) {
-		return false
+	if address, err := netip.ParseAddr(target.Hostname()); err == nil {
+		if isCloudMetadataIP(address) || (!allowPrivate && !publicnet.IsPublic(address)) {
+			return false
+		}
 	}
 	if !HostApproved(target.Hostname(), hosts) || signsOut(target.Path) {
 		return false
@@ -195,26 +271,117 @@ const lockdown = `(function(){
 // A variable so a test can apply the strict rule to its loopback server.
 var addressAllowed = func(address netip.Addr) bool { return address.IsLoopback() || publicnet.IsPublic(address) }
 
+// scopeOptions configures optional per-run browser guardrails and headers.
+type scopeOptions struct {
+	AccessHeaders       []AccessHeader
+	SuppressOverlays    bool
+	AllowPrivateNetwork bool
+}
+
+// overlayBlockedHosts lists common CMP/cookie/chat/dev-toolbar hosts suppressed
+// when Recipe.SuppressOverlays is enabled so captures are marketing-clean.
+var overlayBlockedHosts = []string{
+	"cdn.cookielaw.org",
+	"geolocation.onetrust.com",
+	"consent.cookiebot.com",
+	"consentcdn.cookiebot.com",
+	"widget.intercom.io",
+	"api-iam.intercom.io",
+	"client.crisp.chat",
+	"js.driftt.com",
+	"js.hs-scripts.com",
+	"js.usemessages.com",
+	"static.zdassets.com",
+	"ekr.zdassets.com",
+	"vercel.live",
+}
+
+func overlayBlockedRequest(rawURL string) bool {
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		return false
+	}
+	host := strings.ToLower(strings.TrimSuffix(u.Hostname(), "."))
+	if strings.Contains(u.Path, "/_next-live/") {
+		return true
+	}
+	for _, blocked := range overlayBlockedHosts {
+		if host == blocked || strings.HasSuffix(host, "."+blocked) {
+			return true
+		}
+	}
+	return false
+}
+
+// applyOriginScopedHeaders returns a FetchContinueRequest header list that
+// injects each AccessHeader ONLY when the request host matches its TargetHosts,
+// and strips any configured access header on non-matching hosts (such as
+// cross-origin redirects) so secret tokens never leak off-origin.
+func applyOriginScopedHeaders(reqHeaders proto.NetworkHeaders, reqHost string, accessHeaders []AccessHeader) []*proto.FetchHeaderEntry {
+	if len(accessHeaders) == 0 {
+		return nil
+	}
+	managed := make(map[string]AccessHeader, len(accessHeaders))
+	for _, h := range accessHeaders {
+		managed[strings.ToLower(strings.TrimSpace(h.Name))] = h
+	}
+	out := make([]*proto.FetchHeaderEntry, 0, len(reqHeaders)+len(accessHeaders))
+	for k, v := range reqHeaders {
+		if _, isManaged := managed[strings.ToLower(k)]; isManaged {
+			continue
+		}
+		out = append(out, &proto.FetchHeaderEntry{Name: k, Value: v.Str()})
+	}
+	for _, h := range accessHeaders {
+		if HostApproved(reqHost, h.TargetHosts) {
+			out = append(out, &proto.FetchHeaderEntry{Name: strings.TrimSpace(h.Name), Value: h.Value})
+		}
+	}
+	return out
+}
+
 // Scope is an isolated browser context under the run's network policy.
 type scope struct {
 	page    *rod.Page
 	context *rod.Browser
 	refused atomic.Int32
+	// httpErrors counts HTTP 4xx/5xx responses observed on document/fetch/xhr requests.
+	httpErrors atomic.Int32
 	// refusedDocument means a page itself was refused, not just something on it.
 	refusedDocument atomic.Bool
 	// privateResponse catches DNS rebinding: an approved name that answered from
 	// a private address. Names pass the request policy, so this is seen on the
 	// response, and a result is then refused rather than prevented in advance.
 	privateResponse atomic.Bool
+	// seedPathEnabled fulfills /__shots_seed_storage locally during IndexedDB hydration.
+	seedPathEnabled atomic.Bool
 	close           func()
 }
 
 const pollInterval = 350 * time.Millisecond
 
+const syntheticSeedPath = "/__shots_seed_storage"
+
+func mergeScopeOptions(opts []scopeOptions) scopeOptions {
+	var merged scopeOptions
+	for _, o := range opts {
+		if len(o.AccessHeaders) > 0 {
+			merged.AccessHeaders = append(merged.AccessHeaders, o.AccessHeaders...)
+		}
+		if o.SuppressOverlays {
+			merged.SuppressOverlays = true
+		}
+		if o.AllowPrivateNetwork {
+			merged.AllowPrivateNetwork = true
+		}
+	}
+	return merged
+}
+
 // open builds a fresh isolated context: no service workers, WebSockets, or
 // workers, no downloads, and every HTTP request held against the host and
 // method policy.
-func open(ctx context.Context, browser *rod.Browser, hosts, postPaths []string) (*scope, error) {
+func open(ctx context.Context, browser *rod.Browser, hosts, postPaths []string, opts ...scopeOptions) (*scope, error) {
 	isolated, err := browser.Context(ctx).Incognito()
 	if err != nil {
 		return nil, &Failure{Code: ProviderUnavailable}
@@ -224,7 +391,7 @@ func open(ctx context.Context, browser *rod.Browser, hosts, postPaths []string) 
 		defer cancel()
 		_ = proto.TargetDisposeBrowserContext{BrowserContextID: isolated.BrowserContextID}.Call(browser.Context(closeCtx))
 	}
-	s, err := openPage(ctx, isolated, hosts, postPaths)
+	s, err := openPage(ctx, isolated, hosts, postPaths, opts...)
 	if err != nil {
 		dispose()
 		return nil, err
@@ -238,7 +405,7 @@ func open(ctx context.Context, browser *rod.Browser, hosts, postPaths []string) 
 }
 
 // openPage applies the capture policy to a new tab in an existing context.
-func openPage(ctx context.Context, browser *rod.Browser, hosts, postPaths []string) (*scope, error) {
+func openPage(ctx context.Context, browser *rod.Browser, hosts, postPaths []string, opts ...scopeOptions) (*scope, error) {
 	page, err := browser.Context(ctx).Page(proto.TargetCreateTarget{URL: "about:blank"})
 	if err != nil {
 		return nil, &Failure{Code: ProviderUnavailable}
@@ -248,7 +415,7 @@ func openPage(ctx context.Context, browser *rod.Browser, hosts, postPaths []stri
 		defer cancel()
 		_ = page.Context(closeCtx).Close()
 	}
-	s, stop, err := guard(ctx, browser, page, hosts, postPaths)
+	s, stop, err := guard(ctx, browser, page, hosts, postPaths, opts...)
 	if err != nil {
 		closeTab()
 		return nil, err
@@ -262,7 +429,8 @@ func openPage(ctx context.Context, browser *rod.Browser, hosts, postPaths []stri
 
 // guard applies the capture policy to a tab, new or already open. stop ends
 // the policy's request handling and leaves the tab open.
-func guard(ctx context.Context, browser *rod.Browser, page *rod.Page, hosts, postPaths []string) (*scope, func(), error) {
+func guard(ctx context.Context, browser *rod.Browser, page *rod.Page, hosts, postPaths []string, opts ...scopeOptions) (*scope, func(), error) {
+	cfg := mergeScopeOptions(opts)
 	s := &scope{page: page, context: browser}
 	for _, setup := range []func() error{
 		func() error { return proto.NetworkEnable{}.Call(page) },
@@ -278,8 +446,26 @@ func guard(ctx context.Context, browser *rod.Browser, page *rod.Page, hosts, pos
 	}
 	router := page.HijackRequests()
 	enforce := func(hijack *rod.Hijack) {
-		if requestAllowed(hijack.Request.Method(), hijack.Request.URL().String(), hosts, postPaths) {
-			hijack.ContinueRequest(&proto.FetchContinueRequest{})
+		rawURL := hijack.Request.URL().String()
+		parsedURL := hijack.Request.URL()
+		if s.seedPathEnabled.Load() && parsedURL.Path == syntheticSeedPath && HostApproved(parsedURL.Hostname(), hosts) {
+			hijack.Response.SetBody("<!doctype html><html><head></head><body></body></html>")
+			hijack.Response.Payload().ResponseCode = 200
+			hijack.Response.Payload().ResponsePhrase = "OK"
+			hijack.Response.SetHeader("Content-Type", "text/html; charset=utf-8")
+			return
+		}
+		if cfg.SuppressOverlays && overlayBlockedRequest(rawURL) {
+			s.refused.Add(1)
+			hijack.Response.Fail(proto.NetworkErrorReasonBlockedByClient)
+			return
+		}
+		if requestAllowedWithMode(hijack.Request.Method(), rawURL, hosts, postPaths, cfg.AllowPrivateNetwork) {
+			req := &proto.FetchContinueRequest{}
+			if hdrs := applyOriginScopedHeaders(hijack.Request.Headers(), parsedURL.Hostname(), cfg.AccessHeaders); len(hdrs) > 0 {
+				req.Headers = hdrs
+			}
+			hijack.ContinueRequest(req)
 			return
 		}
 		s.refused.Add(1)
@@ -295,18 +481,27 @@ func guard(ctx context.Context, browser *rod.Browser, page *rod.Page, hosts, pos
 		}
 	}
 	go router.Run()
+	eventCtx, cancelEvents := context.WithCancel(ctx)
 	// A dialog would stall the page until its deadline; nothing here answers yes.
-	go page.Context(ctx).EachEvent(func(e *proto.NetworkResponseReceived) {
-		if address, err := netip.ParseAddr(strings.Trim(e.Response.RemoteIPAddress, "[]")); err == nil && !addressAllowed(address) {
-			s.privateResponse.Store(true)
+	go page.Context(eventCtx).EachEvent(func(e *proto.NetworkResponseReceived) {
+		if address, err := netip.ParseAddr(strings.Trim(e.Response.RemoteIPAddress, "[]")); err == nil {
+			if isCloudMetadataIP(address) || (!cfg.AllowPrivateNetwork && !addressAllowed(address)) {
+				s.privateResponse.Store(true)
+			}
+		}
+		if e.Response.Status >= 400 && (e.Type == proto.NetworkResourceTypeDocument || e.Type == proto.NetworkResourceTypeXHR || e.Type == proto.NetworkResourceTypeFetch) {
+			s.httpErrors.Add(1)
 		}
 	}, func(*proto.PageJavascriptDialogOpening) {
 		_ = proto.PageHandleJavaScriptDialog{Accept: false}.Call(page)
 	})()
-	return s, func() { _ = router.Stop() }, nil
+	return s, func() {
+		cancelEvents()
+		_ = router.Stop()
+	}, nil
 }
 
-func (s *scope) restore(state *State) error {
+func (s *scope) restore(ctx context.Context, target Target, state *State) error {
 	if state == nil {
 		return nil
 	}
@@ -315,15 +510,99 @@ func (s *scope) restore(state *State) error {
 			return &Failure{Code: ProviderUnavailable}
 		}
 	}
-	if len(state.LocalStorage) > 0 {
-		encoded, err := json.Marshal(state.LocalStorage)
+	if len(state.LocalStorage) > 0 || len(state.SessionStorage) > 0 {
+		encoded, err := json.Marshal(struct {
+			Local   map[string]map[string]string `json:"local,omitempty"`
+			Session map[string]map[string]string `json:"session,omitempty"`
+		}{Local: state.LocalStorage, Session: state.SessionStorage})
 		if err != nil {
 			return err
 		}
 		// Runs before the app's scripts, once per tab, so the app's own rotated
 		// tokens are not overwritten on the next navigation.
-		if _, err := s.page.EvalOnNewDocument(`(function(s){try{var v=s[location.origin];if(!v||sessionStorage.getItem('__shots_restored'))return;for(var k in v)localStorage.setItem(k,v[k]);sessionStorage.setItem('__shots_restored','1')}catch(e){}})(` + string(encoded) + `)`); err != nil {
+		if _, err := s.page.EvalOnNewDocument(`(function(s){try{if(sessionStorage.getItem('__shots_restored'))return;var l=s.local&&s.local[location.origin];if(l){for(var k in l)localStorage.setItem(k,l[k])}var ss=s.session&&s.session[location.origin];if(ss){for(var j in ss)sessionStorage.setItem(j,ss[j])}if(l||ss)sessionStorage.setItem('__shots_restored','1')}catch(e){}})(` + string(encoded) + `)`); err != nil {
 			return &Failure{Code: ProviderUnavailable}
+		}
+	}
+	if len(state.IndexedDB) > 0 {
+		if err := s.restoreIndexedDB(ctx, target, state.IndexedDB); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *scope) restoreIndexedDB(ctx context.Context, target Target, byOrigin map[string][]IndexedDBDatabase) error {
+	s.seedPathEnabled.Store(true)
+	defer s.seedPathEnabled.Store(false)
+	seedCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	for origin, dbs := range byOrigin {
+		if len(dbs) == 0 {
+			continue
+		}
+		u, err := url.Parse(origin)
+		if err != nil || (u.Scheme != "https" && u.Scheme != "http") || !HostApproved(u.Hostname(), target.Hosts) {
+			continue
+		}
+		canonicalOrigin := u.Scheme + "://" + u.Host
+		page := s.page.Context(seedCtx)
+		if err := page.Navigate(canonicalOrigin + syntheticSeedPath); err != nil {
+			return &Failure{Code: PageFailed}
+		}
+		if err := page.WaitLoad(); err != nil {
+			return &Failure{Code: PageFailed}
+		}
+		encoded, err := json.Marshal(dbs)
+		if err != nil {
+			return &Failure{Code: SessionRestoreFailed}
+		}
+		res, evalErr := page.Eval(`(expectedOrigin, raw) => new Promise((done) => {
+			if (location.origin !== expectedOrigin) { done(false); return; }
+			const dbs = JSON.parse(raw);
+			(async () => {
+				for (const spec of dbs) {
+					if (!spec || !spec.name) continue;
+					const ok = await new Promise((resolve) => {
+						const req = indexedDB.open(spec.name, spec.version || 1);
+						req.onupgradeneeded = () => {
+							const db = req.result;
+							for (const st of (spec.stores || [])) {
+								if (!db.objectStoreNames.contains(st.name)) {
+									if (st.keyPath) db.createObjectStore(st.name, { keyPath: st.keyPath });
+									else db.createObjectStore(st.name);
+								}
+							}
+						};
+						req.onsuccess = () => {
+							const db = req.result;
+							const storeNames = (spec.stores || []).map(st => st.name).filter(n => db.objectStoreNames.contains(n));
+							if (storeNames.length === 0) { db.close(); resolve(true); return; }
+							const tx = db.transaction(storeNames, 'readwrite');
+							for (const st of (spec.stores || [])) {
+								if (!db.objectStoreNames.contains(st.name)) continue;
+								const os = tx.objectStore(st.name);
+								for (const rec of (st.records || [])) {
+									try {
+										if (st.keyPath || rec.key === undefined || rec.key === null) os.put(rec.value);
+										else os.put(rec.value, rec.key);
+									} catch (e) {}
+								}
+							}
+							tx.oncomplete = () => { db.close(); resolve(true); };
+							tx.onerror = () => { db.close(); resolve(false); };
+							tx.onabort = () => { db.close(); resolve(false); };
+						};
+						req.onerror = () => resolve(false);
+						req.onblocked = () => resolve(false);
+					});
+					if (!ok) { done(false); return; }
+				}
+				done(true);
+			})().catch(() => done(false));
+		})`, canonicalOrigin, string(encoded))
+		if evalErr != nil || !res.Value.Bool() {
+			return &Failure{Code: SessionRestoreFailed}
 		}
 	}
 	return nil
@@ -401,7 +680,7 @@ func (s *scope) navigate(ctx context.Context, target Target, path string, timeou
 		}
 		return &Failure{Code: PageFailed}
 	}
-	if err := page.Navigate(target.Origin + path); err != nil {
+	if err := page.Navigate(target.EffectiveOrigin() + path); err != nil {
 		return failed()
 	}
 	if err := page.WaitLoad(); err != nil {
@@ -513,12 +792,172 @@ func (s *scope) proveRevision(ctx context.Context, check *VersionCheck, sha stri
 	return "", &Failure{Code: DeploymentUnverified}
 }
 
-// settle waits for fonts and images, bounded, rather than one fixed sleep.
+// settle waits for fonts (with a second check after dynamic font swap),
+// visible/non-lazy images (bounded to 2.5s), and busy/progressbar indicators.
 func (s *scope) settle(ctx context.Context) {
-	settleCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	settleCtx, cancel := context.WithTimeout(ctx, 6*time.Second)
 	defer cancel()
-	_, _ = s.page.Context(settleCtx).Eval(`() => Promise.all([document.fonts ? document.fonts.ready : null,
-		...Array.from(document.images).filter((i) => !i.complete).map((i) => new Promise((done) => { i.onload = i.onerror = done }))]).then(() => true)`)
+	_, _ = s.page.Context(settleCtx).Eval(`async () => {
+		const waitFonts = async () => {
+			if (!document.fonts) return;
+			await document.fonts.ready;
+			await new Promise((r) => setTimeout(r, 120));
+			await document.fonts.ready;
+		};
+		const pendingImgs = Array.from(document.images).filter((i) => {
+			if (i.complete) return false;
+			if (i.loading === 'lazy') {
+				const r = i.getBoundingClientRect();
+				if (r.top > window.innerHeight * 1.5 || r.bottom < -window.innerHeight * 0.5) return false;
+			}
+			return true;
+		});
+		const waitImages = Promise.race([
+			Promise.all(pendingImgs.map((i) => new Promise((done) => {
+				i.addEventListener('load', done, { once: true });
+				i.addEventListener('error', done, { once: true });
+			}))),
+			new Promise((r) => setTimeout(r, 2500))
+		]);
+		await Promise.all([waitFonts(), waitImages]);
+		const deadline = Date.now() + 2500;
+		while (Date.now() < deadline) {
+			const busy = Array.from(document.querySelectorAll('[aria-busy="true"],[role="progressbar"]'))
+				.some((e) => e.checkVisibility({checkOpacity:true,checkVisibilityCSS:true}));
+			if (!busy) break;
+			await new Promise((r) => setTimeout(r, 120));
+		}
+		return true;
+	}`)
+}
+
+// injectStabilization injects deterministic CSS to freeze animations/carets/videos
+// and/or hide marketing-unfriendly overlays (cookie banners, chat widgets, dev toolbars).
+func (s *scope) injectStabilization(ctx context.Context, freezeAnimations, suppressOverlays bool) {
+	if !freezeAnimations && !suppressOverlays {
+		return
+	}
+	var css strings.Builder
+	if freezeAnimations {
+		css.WriteString(`*, *::before, *::after {
+			animation-duration: 0s !important;
+			animation-delay: 0s !important;
+			transition-duration: 0s !important;
+			transition-delay: 0s !important;
+			caret-color: transparent !important;
+			scroll-behavior: auto !important;
+		}`)
+	}
+	if suppressOverlays {
+		css.WriteString(`
+		#onetrust-consent-sdk, #CybotCookiebotDialog, #CybotCookiebotDialogBodyUnderlay,
+		.intercom-lightweight-app, #intercom-container, .crisp-client, #drift-frame-controller,
+		#hubspot-messages-iframe-container, #launcher, iframe[title*="chat" i],
+		vercel-live-feedback, nextjs-portal, [data-vercel-toolbar], [id*="cookie-banner" i],
+		[class*="cookie-consent" i], [aria-label*="cookie consent" i] {
+			display: none !important;
+			visibility: hidden !important;
+			opacity: 0 !important;
+		}`)
+	}
+	_, _ = s.page.Context(ctx).Eval(`(cssText, pauseMedia) => {
+		let style = document.querySelector('style[data-shots-stabilize]');
+		if (!style) {
+			style = document.createElement('style');
+			style.setAttribute('data-shots-stabilize', '1');
+			document.head.appendChild(style);
+		}
+		style.textContent = cssText;
+		if (pauseMedia) {
+			document.querySelectorAll('video').forEach((v) => { try { v.pause(); } catch (e) {} });
+		}
+	}`, css.String(), freezeAnimations)
+}
+
+// applyHygieneRules applies deterministic cosmetic marketing polish immediately
+// before screenshot capture (text replacement or hiding on matched non-input elements).
+func (s *scope) applyHygieneRules(ctx context.Context, rules []HygieneRule) {
+	if len(rules) == 0 {
+		return
+	}
+	for _, rule := range rules {
+		if !ValidSelector(rule.Selector) {
+			continue
+		}
+		_, _ = s.page.Context(ctx).Eval(`(selector, hide, replaceText) => {
+			for (const e of document.querySelectorAll(selector)) {
+				if (e.matches('input,textarea,select')) continue;
+				if (hide) {
+					e.style.setProperty('display', 'none', 'important');
+				} else if (replaceText) {
+					e.textContent = replaceText;
+				}
+			}
+		}`, rule.Selector, rule.Hide, rule.ReplaceText)
+	}
+}
+
+type pageDiagnostics struct {
+	BrokenImages      int    `json:"brokenImages"`
+	FailIfContainsHit string `json:"failIfContainsHit"`
+	VisibleTextSample string `json:"visibleTextSample"`
+}
+
+// collectDiagnostics checks for broken visible images, FailIfContains phrases,
+// and samples unmasked visible text (excluding recipe Masks, OptionalMasks, and
+// IdentitySelector so properly masked secrets never false-positive fail PII checks).
+func (s *scope) collectDiagnostics(ctx context.Context, failIfContains, excludeSelectors []string) pageDiagnostics {
+	var out pageDiagnostics
+	res, err := s.page.Context(ctx).Eval(`(forbiddenPhrases, maskedSelectors) => {
+		let broken = 0;
+		for (const img of Array.from(document.images)) {
+			if (img.checkVisibility({checkOpacity:true,checkVisibilityCSS:true}) && (!img.complete || img.naturalWidth === 0)) {
+				broken++;
+			}
+		}
+		const masked = (maskedSelectors || []).filter(Boolean).join(',');
+		let text = '';
+		if (document.body) {
+			if (!masked) {
+				text = (document.body.innerText || '').replace(/\s+/g, ' ').trim();
+			} else {
+				const parts = [];
+				let total = 0;
+				const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+				let node;
+				while ((node = walker.nextNode()) && total < 16000) {
+					const el = node.parentElement;
+					if (!el || el.matches('script,style,noscript')) continue;
+					if (!el.checkVisibility({checkOpacity:true,checkVisibilityCSS:true})) continue;
+					try { if (el.closest(masked)) continue; } catch (e) {}
+					const chunk = (node.nodeValue || '').replace(/\s+/g, ' ').trim();
+					if (!chunk) continue;
+					parts.push(chunk);
+					total += chunk.length + 1;
+				}
+				text = parts.join(' ');
+			}
+		}
+		const lower = text.toLowerCase();
+		let hit = '';
+		for (const phrase of (forbiddenPhrases || [])) {
+			const needle = String(phrase || '').trim().toLowerCase();
+			if (needle && lower.includes(needle)) {
+				hit = phrase;
+				break;
+			}
+		}
+		return JSON.stringify({
+			brokenImages: broken,
+			failIfContainsHit: hit,
+			visibleTextSample: text.slice(0, 16000)
+		});
+	}`, failIfContains, excludeSelectors)
+	if err != nil {
+		return out
+	}
+	_ = json.Unmarshal([]byte(res.Value.Str()), &out)
+	return out
 }
 
 func (s *scope) applyMasks(ctx context.Context, masks []string, style string, required bool) error {
@@ -555,6 +994,13 @@ type RunInput struct {
 	ExpectedRevision   string
 	NextNavigation     NextNavigationAction
 	ReserveExternalRun func(context.Context) error
+	// CachedSteps optionally holds compiled semantic navigation steps from a
+	// prior successful run so AI navigation replays at 0 LLM tokens unless healed.
+	CachedSteps []CompiledStep
+	// AllowPrivateNetwork permits RFC-1918/internal VPC targets ONLY when invoked
+	// by shots-runner behind its local dial-time air-gap egress proxy (cloud
+	// metadata IPs 169.254.0.0/16 and fd00:ec2::/32 remain unconditionally blocked).
+	AllowPrivateNetwork bool
 }
 
 // SequenceShot is one intermediate masked frame captured during a multi-shot AI
@@ -577,6 +1023,16 @@ type RunResult struct {
 	Focus *Focus
 	// Sequence holds optional intermediate frames when Recipe.SequenceShots > 1.
 	Sequence []SequenceShot
+	// ClickPoints capture normalized (0..1) coordinates of executed navigation clicks.
+	ClickPoints []ClickPoint
+	// CompiledSteps record semantic navigation steps for zero-LLM Action Cache replay.
+	CompiledSteps []CompiledStep
+	// CacheHit reports whether CachedSteps replayed cleanly without invoking an LLM.
+	CacheHit bool
+	// Deterministic Stage-1 diagnostics collected right before screenshotting.
+	BrokenImages      int
+	HTTPErrors        int
+	VisibleTextSample string
 }
 
 // Focus is a box in fractions of the viewport, from its top left corner.
@@ -591,7 +1047,7 @@ type Focus struct {
 // sign-in pages, the wrong account, an unproven version, missing markers and
 // missing masks. No browser is left open between steps of a person's waiting.
 func Run(ctx context.Context, browser *rod.Browser, input RunInput) (*RunResult, error) {
-	if err := input.Target.Validate(); err != nil {
+	if err := input.Target.validateWithMode(input.AllowPrivateNetwork); err != nil {
 		return nil, &Failure{Code: RecipeInvalid}
 	}
 	if err := input.Recipe.Validate(); err != nil {
@@ -602,7 +1058,11 @@ func Run(ctx context.Context, browser *rod.Browser, input RunInput) (*RunResult,
 	}
 	ctx, cancel := context.WithTimeout(ctx, RunDeadline)
 	defer cancel()
-	s, err := open(ctx, browser, input.Target.Hosts, input.Recipe.AllowedPostPaths)
+	s, err := open(ctx, browser, input.Target.Hosts, input.Recipe.AllowedPostPaths, scopeOptions{
+		AccessHeaders:       input.Target.AccessHeaders,
+		SuppressOverlays:    input.Recipe.SuppressOverlays,
+		AllowPrivateNetwork: input.AllowPrivateNetwork,
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -618,7 +1078,7 @@ func Run(ctx context.Context, browser *rod.Browser, input RunInput) (*RunResult,
 			return nil, &Failure{Code: ProviderUnavailable}
 		}
 	}
-	if err := s.restore(input.State); err != nil {
+	if err := s.restore(ctx, input.Target, input.State); err != nil {
 		return nil, err
 	}
 	requested := ""
@@ -654,8 +1114,36 @@ func Run(ctx context.Context, browser *rod.Browser, input RunInput) (*RunResult,
 				return nil, err
 			}
 		}
-		if result.NavigationActions, result.Sequence, err = s.navigateFeature(ctx, input); err != nil {
-			return nil, err
+		var partialActions []NavigationAction
+		var partialSeq []SequenceShot
+		var partialClicks []ClickPoint
+		var partialCompiled []CompiledStep
+		if len(input.CachedSteps) > 0 {
+			cActions, cSeq, cClicks, cCompiled, hit := s.replayCachedNavigation(ctx, input)
+			if hit {
+				result.NavigationActions = cActions
+				result.Sequence = cSeq
+				result.ClickPoints = cClicks
+				result.CompiledSteps = cCompiled
+				result.CacheHit = true
+			} else {
+				partialActions = cActions
+				partialSeq = cSeq
+				partialClicks = cClicks
+				partialCompiled = cCompiled
+			}
+		}
+		if !result.CacheHit {
+			hActions, hSeq, hClicks, hCompiled, err := s.navigateFeature(ctx, input)
+			if err != nil {
+				return nil, err
+			}
+			// Preserve steps already executed by partial cache replay so healed
+			// entries always replay cleanly from the starting page.
+			result.NavigationActions = append(partialActions, hActions...)
+			result.Sequence = append(partialSeq, hSeq...)
+			result.ClickPoints = append(partialClicks, hClicks...)
+			result.CompiledSteps = append(partialCompiled, hCompiled...)
 		}
 		if err := s.checkIdentity(ctx, input.Target, requested); err != nil {
 			return nil, err
@@ -684,6 +1172,7 @@ func Run(ctx context.Context, browser *rod.Browser, input RunInput) (*RunResult,
 			return nil, &Failure{Code: ForbiddenView}
 		}
 	}
+	s.injectStabilization(ctx, input.Recipe.FreezeAnimations, input.Recipe.SuppressOverlays)
 	s.settle(ctx)
 	if s.privateResponse.Load() {
 		return nil, &Failure{Code: OriginRefused}
@@ -696,8 +1185,25 @@ func Run(ctx context.Context, browser *rod.Browser, input RunInput) (*RunResult,
 			return nil, err
 		}
 	}
+	if len(input.Recipe.HygieneRules) > 0 {
+		s.applyHygieneRules(ctx, input.Recipe.HygieneRules)
+	}
+	diagExcludes := make([]string, 0, len(input.Recipe.Masks)+len(input.Recipe.OptionalMasks)+1)
+	diagExcludes = append(diagExcludes, input.Recipe.Masks...)
+	diagExcludes = append(diagExcludes, input.Recipe.OptionalMasks...)
+	if input.Target.IdentitySelector != "" {
+		diagExcludes = append(diagExcludes, input.Target.IdentitySelector)
+	}
+	diag := s.collectDiagnostics(ctx, input.Recipe.FailIfContains, diagExcludes)
+	if diag.FailIfContainsHit != "" {
+		return nil, &Failure{Code: ForbiddenView}
+	}
+	result.BrokenImages = diag.BrokenImages
+	result.HTTPErrors = int(s.httpErrors.Load())
+	result.VisibleTextSample = diag.VisibleTextSample
+
 	here, err := s.location()
-	if err != nil || here.Scheme+"://"+here.Host != input.Target.Origin {
+	if err != nil || here.Scheme+"://"+here.Host != input.Target.EffectiveOrigin() {
 		return nil, &Failure{Code: OriginRefused}
 	}
 	result.SourcePath = here.EscapedPath()
@@ -823,12 +1329,12 @@ func Verify(ctx context.Context, browser *rod.Browser, target Target, state *Sta
 	}
 	ctx, cancel := context.WithTimeout(ctx, RunDeadline)
 	defer cancel()
-	s, err := open(ctx, browser, target.Hosts, nil)
+	s, err := open(ctx, browser, target.Hosts, nil, scopeOptions{AccessHeaders: target.AccessHeaders})
 	if err != nil {
 		return err
 	}
 	defer s.close()
-	if err := s.restore(state); err != nil {
+	if err := s.restore(ctx, target, state); err != nil {
 		return err
 	}
 	if err := s.navigate(ctx, target, target.ProtectedPath, defaultStepTimeout*2); err != nil {

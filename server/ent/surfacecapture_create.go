@@ -100,6 +100,48 @@ func (_c *SurfaceCaptureCreate) SetNillableObservedRevision(v *string) *SurfaceC
 	return _c
 }
 
+// SetPhash sets the "phash" field.
+func (_c *SurfaceCaptureCreate) SetPhash(v string) *SurfaceCaptureCreate {
+	_c.mutation.SetPhash(v)
+	return _c
+}
+
+// SetNillablePhash sets the "phash" field if the given value is not nil.
+func (_c *SurfaceCaptureCreate) SetNillablePhash(v *string) *SurfaceCaptureCreate {
+	if v != nil {
+		_c.SetPhash(*v)
+	}
+	return _c
+}
+
+// SetBaselineDiffRatio sets the "baseline_diff_ratio" field.
+func (_c *SurfaceCaptureCreate) SetBaselineDiffRatio(v float64) *SurfaceCaptureCreate {
+	_c.mutation.SetBaselineDiffRatio(v)
+	return _c
+}
+
+// SetNillableBaselineDiffRatio sets the "baseline_diff_ratio" field if the given value is not nil.
+func (_c *SurfaceCaptureCreate) SetNillableBaselineDiffRatio(v *float64) *SurfaceCaptureCreate {
+	if v != nil {
+		_c.SetBaselineDiffRatio(*v)
+	}
+	return _c
+}
+
+// SetBaselineCaptureID sets the "baseline_capture_id" field.
+func (_c *SurfaceCaptureCreate) SetBaselineCaptureID(v string) *SurfaceCaptureCreate {
+	_c.mutation.SetBaselineCaptureID(v)
+	return _c
+}
+
+// SetNillableBaselineCaptureID sets the "baseline_capture_id" field if the given value is not nil.
+func (_c *SurfaceCaptureCreate) SetNillableBaselineCaptureID(v *string) *SurfaceCaptureCreate {
+	if v != nil {
+		_c.SetBaselineCaptureID(*v)
+	}
+	return _c
+}
+
 // SetID sets the "id" field.
 func (_c *SurfaceCaptureCreate) SetID(v string) *SurfaceCaptureCreate {
 	_c.mutation.SetID(v)
@@ -235,6 +277,18 @@ func (_c *SurfaceCaptureCreate) createSpec() (*SurfaceCapture, *sqlgraph.CreateS
 	if value, ok := _c.mutation.ObservedRevision(); ok {
 		_spec.SetField(surfacecapture.FieldObservedRevision, field.TypeString, value)
 		_node.ObservedRevision = &value
+	}
+	if value, ok := _c.mutation.Phash(); ok {
+		_spec.SetField(surfacecapture.FieldPhash, field.TypeString, value)
+		_node.Phash = &value
+	}
+	if value, ok := _c.mutation.BaselineDiffRatio(); ok {
+		_spec.SetField(surfacecapture.FieldBaselineDiffRatio, field.TypeFloat64, value)
+		_node.BaselineDiffRatio = &value
+	}
+	if value, ok := _c.mutation.BaselineCaptureID(); ok {
+		_spec.SetField(surfacecapture.FieldBaselineCaptureID, field.TypeString, value)
+		_node.BaselineCaptureID = &value
 	}
 	return _node, _spec
 }

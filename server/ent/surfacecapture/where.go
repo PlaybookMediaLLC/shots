@@ -99,6 +99,21 @@ func ObservedRevision(v string) predicate.SurfaceCapture {
 	return predicate.SurfaceCapture(sql.FieldEQ(FieldObservedRevision, v))
 }
 
+// Phash applies equality check predicate on the "phash" field. It's identical to PhashEQ.
+func Phash(v string) predicate.SurfaceCapture {
+	return predicate.SurfaceCapture(sql.FieldEQ(FieldPhash, v))
+}
+
+// BaselineDiffRatio applies equality check predicate on the "baseline_diff_ratio" field. It's identical to BaselineDiffRatioEQ.
+func BaselineDiffRatio(v float64) predicate.SurfaceCapture {
+	return predicate.SurfaceCapture(sql.FieldEQ(FieldBaselineDiffRatio, v))
+}
+
+// BaselineCaptureID applies equality check predicate on the "baseline_capture_id" field. It's identical to BaselineCaptureIDEQ.
+func BaselineCaptureID(v string) predicate.SurfaceCapture {
+	return predicate.SurfaceCapture(sql.FieldEQ(FieldBaselineCaptureID, v))
+}
+
 // OrganizationIDEQ applies the EQ predicate on the "organization_id" field.
 func OrganizationIDEQ(v string) predicate.SurfaceCapture {
 	return predicate.SurfaceCapture(sql.FieldEQ(FieldOrganizationID, v))
@@ -552,6 +567,206 @@ func ObservedRevisionEqualFold(v string) predicate.SurfaceCapture {
 // ObservedRevisionContainsFold applies the ContainsFold predicate on the "observed_revision" field.
 func ObservedRevisionContainsFold(v string) predicate.SurfaceCapture {
 	return predicate.SurfaceCapture(sql.FieldContainsFold(FieldObservedRevision, v))
+}
+
+// PhashEQ applies the EQ predicate on the "phash" field.
+func PhashEQ(v string) predicate.SurfaceCapture {
+	return predicate.SurfaceCapture(sql.FieldEQ(FieldPhash, v))
+}
+
+// PhashNEQ applies the NEQ predicate on the "phash" field.
+func PhashNEQ(v string) predicate.SurfaceCapture {
+	return predicate.SurfaceCapture(sql.FieldNEQ(FieldPhash, v))
+}
+
+// PhashIn applies the In predicate on the "phash" field.
+func PhashIn(vs ...string) predicate.SurfaceCapture {
+	return predicate.SurfaceCapture(sql.FieldIn(FieldPhash, vs...))
+}
+
+// PhashNotIn applies the NotIn predicate on the "phash" field.
+func PhashNotIn(vs ...string) predicate.SurfaceCapture {
+	return predicate.SurfaceCapture(sql.FieldNotIn(FieldPhash, vs...))
+}
+
+// PhashGT applies the GT predicate on the "phash" field.
+func PhashGT(v string) predicate.SurfaceCapture {
+	return predicate.SurfaceCapture(sql.FieldGT(FieldPhash, v))
+}
+
+// PhashGTE applies the GTE predicate on the "phash" field.
+func PhashGTE(v string) predicate.SurfaceCapture {
+	return predicate.SurfaceCapture(sql.FieldGTE(FieldPhash, v))
+}
+
+// PhashLT applies the LT predicate on the "phash" field.
+func PhashLT(v string) predicate.SurfaceCapture {
+	return predicate.SurfaceCapture(sql.FieldLT(FieldPhash, v))
+}
+
+// PhashLTE applies the LTE predicate on the "phash" field.
+func PhashLTE(v string) predicate.SurfaceCapture {
+	return predicate.SurfaceCapture(sql.FieldLTE(FieldPhash, v))
+}
+
+// PhashContains applies the Contains predicate on the "phash" field.
+func PhashContains(v string) predicate.SurfaceCapture {
+	return predicate.SurfaceCapture(sql.FieldContains(FieldPhash, v))
+}
+
+// PhashHasPrefix applies the HasPrefix predicate on the "phash" field.
+func PhashHasPrefix(v string) predicate.SurfaceCapture {
+	return predicate.SurfaceCapture(sql.FieldHasPrefix(FieldPhash, v))
+}
+
+// PhashHasSuffix applies the HasSuffix predicate on the "phash" field.
+func PhashHasSuffix(v string) predicate.SurfaceCapture {
+	return predicate.SurfaceCapture(sql.FieldHasSuffix(FieldPhash, v))
+}
+
+// PhashIsNil applies the IsNil predicate on the "phash" field.
+func PhashIsNil() predicate.SurfaceCapture {
+	return predicate.SurfaceCapture(sql.FieldIsNull(FieldPhash))
+}
+
+// PhashNotNil applies the NotNil predicate on the "phash" field.
+func PhashNotNil() predicate.SurfaceCapture {
+	return predicate.SurfaceCapture(sql.FieldNotNull(FieldPhash))
+}
+
+// PhashEqualFold applies the EqualFold predicate on the "phash" field.
+func PhashEqualFold(v string) predicate.SurfaceCapture {
+	return predicate.SurfaceCapture(sql.FieldEqualFold(FieldPhash, v))
+}
+
+// PhashContainsFold applies the ContainsFold predicate on the "phash" field.
+func PhashContainsFold(v string) predicate.SurfaceCapture {
+	return predicate.SurfaceCapture(sql.FieldContainsFold(FieldPhash, v))
+}
+
+// BaselineDiffRatioEQ applies the EQ predicate on the "baseline_diff_ratio" field.
+func BaselineDiffRatioEQ(v float64) predicate.SurfaceCapture {
+	return predicate.SurfaceCapture(sql.FieldEQ(FieldBaselineDiffRatio, v))
+}
+
+// BaselineDiffRatioNEQ applies the NEQ predicate on the "baseline_diff_ratio" field.
+func BaselineDiffRatioNEQ(v float64) predicate.SurfaceCapture {
+	return predicate.SurfaceCapture(sql.FieldNEQ(FieldBaselineDiffRatio, v))
+}
+
+// BaselineDiffRatioIn applies the In predicate on the "baseline_diff_ratio" field.
+func BaselineDiffRatioIn(vs ...float64) predicate.SurfaceCapture {
+	return predicate.SurfaceCapture(sql.FieldIn(FieldBaselineDiffRatio, vs...))
+}
+
+// BaselineDiffRatioNotIn applies the NotIn predicate on the "baseline_diff_ratio" field.
+func BaselineDiffRatioNotIn(vs ...float64) predicate.SurfaceCapture {
+	return predicate.SurfaceCapture(sql.FieldNotIn(FieldBaselineDiffRatio, vs...))
+}
+
+// BaselineDiffRatioGT applies the GT predicate on the "baseline_diff_ratio" field.
+func BaselineDiffRatioGT(v float64) predicate.SurfaceCapture {
+	return predicate.SurfaceCapture(sql.FieldGT(FieldBaselineDiffRatio, v))
+}
+
+// BaselineDiffRatioGTE applies the GTE predicate on the "baseline_diff_ratio" field.
+func BaselineDiffRatioGTE(v float64) predicate.SurfaceCapture {
+	return predicate.SurfaceCapture(sql.FieldGTE(FieldBaselineDiffRatio, v))
+}
+
+// BaselineDiffRatioLT applies the LT predicate on the "baseline_diff_ratio" field.
+func BaselineDiffRatioLT(v float64) predicate.SurfaceCapture {
+	return predicate.SurfaceCapture(sql.FieldLT(FieldBaselineDiffRatio, v))
+}
+
+// BaselineDiffRatioLTE applies the LTE predicate on the "baseline_diff_ratio" field.
+func BaselineDiffRatioLTE(v float64) predicate.SurfaceCapture {
+	return predicate.SurfaceCapture(sql.FieldLTE(FieldBaselineDiffRatio, v))
+}
+
+// BaselineDiffRatioIsNil applies the IsNil predicate on the "baseline_diff_ratio" field.
+func BaselineDiffRatioIsNil() predicate.SurfaceCapture {
+	return predicate.SurfaceCapture(sql.FieldIsNull(FieldBaselineDiffRatio))
+}
+
+// BaselineDiffRatioNotNil applies the NotNil predicate on the "baseline_diff_ratio" field.
+func BaselineDiffRatioNotNil() predicate.SurfaceCapture {
+	return predicate.SurfaceCapture(sql.FieldNotNull(FieldBaselineDiffRatio))
+}
+
+// BaselineCaptureIDEQ applies the EQ predicate on the "baseline_capture_id" field.
+func BaselineCaptureIDEQ(v string) predicate.SurfaceCapture {
+	return predicate.SurfaceCapture(sql.FieldEQ(FieldBaselineCaptureID, v))
+}
+
+// BaselineCaptureIDNEQ applies the NEQ predicate on the "baseline_capture_id" field.
+func BaselineCaptureIDNEQ(v string) predicate.SurfaceCapture {
+	return predicate.SurfaceCapture(sql.FieldNEQ(FieldBaselineCaptureID, v))
+}
+
+// BaselineCaptureIDIn applies the In predicate on the "baseline_capture_id" field.
+func BaselineCaptureIDIn(vs ...string) predicate.SurfaceCapture {
+	return predicate.SurfaceCapture(sql.FieldIn(FieldBaselineCaptureID, vs...))
+}
+
+// BaselineCaptureIDNotIn applies the NotIn predicate on the "baseline_capture_id" field.
+func BaselineCaptureIDNotIn(vs ...string) predicate.SurfaceCapture {
+	return predicate.SurfaceCapture(sql.FieldNotIn(FieldBaselineCaptureID, vs...))
+}
+
+// BaselineCaptureIDGT applies the GT predicate on the "baseline_capture_id" field.
+func BaselineCaptureIDGT(v string) predicate.SurfaceCapture {
+	return predicate.SurfaceCapture(sql.FieldGT(FieldBaselineCaptureID, v))
+}
+
+// BaselineCaptureIDGTE applies the GTE predicate on the "baseline_capture_id" field.
+func BaselineCaptureIDGTE(v string) predicate.SurfaceCapture {
+	return predicate.SurfaceCapture(sql.FieldGTE(FieldBaselineCaptureID, v))
+}
+
+// BaselineCaptureIDLT applies the LT predicate on the "baseline_capture_id" field.
+func BaselineCaptureIDLT(v string) predicate.SurfaceCapture {
+	return predicate.SurfaceCapture(sql.FieldLT(FieldBaselineCaptureID, v))
+}
+
+// BaselineCaptureIDLTE applies the LTE predicate on the "baseline_capture_id" field.
+func BaselineCaptureIDLTE(v string) predicate.SurfaceCapture {
+	return predicate.SurfaceCapture(sql.FieldLTE(FieldBaselineCaptureID, v))
+}
+
+// BaselineCaptureIDContains applies the Contains predicate on the "baseline_capture_id" field.
+func BaselineCaptureIDContains(v string) predicate.SurfaceCapture {
+	return predicate.SurfaceCapture(sql.FieldContains(FieldBaselineCaptureID, v))
+}
+
+// BaselineCaptureIDHasPrefix applies the HasPrefix predicate on the "baseline_capture_id" field.
+func BaselineCaptureIDHasPrefix(v string) predicate.SurfaceCapture {
+	return predicate.SurfaceCapture(sql.FieldHasPrefix(FieldBaselineCaptureID, v))
+}
+
+// BaselineCaptureIDHasSuffix applies the HasSuffix predicate on the "baseline_capture_id" field.
+func BaselineCaptureIDHasSuffix(v string) predicate.SurfaceCapture {
+	return predicate.SurfaceCapture(sql.FieldHasSuffix(FieldBaselineCaptureID, v))
+}
+
+// BaselineCaptureIDIsNil applies the IsNil predicate on the "baseline_capture_id" field.
+func BaselineCaptureIDIsNil() predicate.SurfaceCapture {
+	return predicate.SurfaceCapture(sql.FieldIsNull(FieldBaselineCaptureID))
+}
+
+// BaselineCaptureIDNotNil applies the NotNil predicate on the "baseline_capture_id" field.
+func BaselineCaptureIDNotNil() predicate.SurfaceCapture {
+	return predicate.SurfaceCapture(sql.FieldNotNull(FieldBaselineCaptureID))
+}
+
+// BaselineCaptureIDEqualFold applies the EqualFold predicate on the "baseline_capture_id" field.
+func BaselineCaptureIDEqualFold(v string) predicate.SurfaceCapture {
+	return predicate.SurfaceCapture(sql.FieldEqualFold(FieldBaselineCaptureID, v))
+}
+
+// BaselineCaptureIDContainsFold applies the ContainsFold predicate on the "baseline_capture_id" field.
+func BaselineCaptureIDContainsFold(v string) predicate.SurfaceCapture {
+	return predicate.SurfaceCapture(sql.FieldContainsFold(FieldBaselineCaptureID, v))
 }
 
 // And groups predicates with the AND operator between them.

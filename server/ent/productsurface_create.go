@@ -72,6 +72,26 @@ func (_c *ProductSurfaceCreate) SetNillableEnvironment(v *string) *ProductSurfac
 	return _c
 }
 
+// SetEnvironmentProfileID sets the "environment_profile_id" field.
+func (_c *ProductSurfaceCreate) SetEnvironmentProfileID(v string) *ProductSurfaceCreate {
+	_c.mutation.SetEnvironmentProfileID(v)
+	return _c
+}
+
+// SetNillableEnvironmentProfileID sets the "environment_profile_id" field if the given value is not nil.
+func (_c *ProductSurfaceCreate) SetNillableEnvironmentProfileID(v *string) *ProductSurfaceCreate {
+	if v != nil {
+		_c.SetEnvironmentProfileID(*v)
+	}
+	return _c
+}
+
+// SetCodePathGlobs sets the "code_path_globs" field.
+func (_c *ProductSurfaceCreate) SetCodePathGlobs(v []string) *ProductSurfaceCreate {
+	_c.mutation.SetCodePathGlobs(v)
+	return _c
+}
+
 // SetDescription sets the "description" field.
 func (_c *ProductSurfaceCreate) SetDescription(v string) *ProductSurfaceCreate {
 	_c.mutation.SetDescription(v)
@@ -296,6 +316,14 @@ func (_c *ProductSurfaceCreate) createSpec() (*ProductSurface, *sqlgraph.CreateS
 	if value, ok := _c.mutation.Environment(); ok {
 		_spec.SetField(productsurface.FieldEnvironment, field.TypeString, value)
 		_node.Environment = value
+	}
+	if value, ok := _c.mutation.EnvironmentProfileID(); ok {
+		_spec.SetField(productsurface.FieldEnvironmentProfileID, field.TypeString, value)
+		_node.EnvironmentProfileID = &value
+	}
+	if value, ok := _c.mutation.CodePathGlobs(); ok {
+		_spec.SetField(productsurface.FieldCodePathGlobs, field.TypeJSON, value)
+		_node.CodePathGlobs = value
 	}
 	if value, ok := _c.mutation.Description(); ok {
 		_spec.SetField(productsurface.FieldDescription, field.TypeString, value)

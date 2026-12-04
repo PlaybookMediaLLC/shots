@@ -513,10 +513,14 @@ func validSurfaceAssets(values []string) bool {
 }
 
 func productSurfaceResponse(v *ent.ProductSurface) map[string]any {
+	globs := v.CodePathGlobs
+	if globs == nil {
+		globs = []string{}
+	}
 	return map[string]any{
 		"id": v.ID, "organizationId": v.OrganizationID, "name": v.Name, "slug": v.Slug, "url": v.URL,
-		"environment": v.Environment, "description": v.Description,
-		"featureTags": v.FeatureTags, "screenshotAssetIds": v.ScreenshotAssetIds,
+		"environment": v.Environment, "environmentProfileId": v.EnvironmentProfileID, "description": v.Description,
+		"featureTags": v.FeatureTags, "codePathGlobs": globs, "screenshotAssetIds": v.ScreenshotAssetIds,
 		"lastCapturedAt": v.LastCapturedAt, "lastCaptureFailureCode": v.LastCaptureFailureCode,
 		"createdAt": v.CreatedAt, "updatedAt": v.UpdatedAt,
 	}
