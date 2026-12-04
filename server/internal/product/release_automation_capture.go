@@ -63,7 +63,11 @@ func (c *Configuration) automationCaptureProduct(ctx context.Context, org string
 		return c.linkAutomationCapture(ctx, org, event.ID, outputs)
 	}
 	if action.RecipeID != "" {
-		outputs, err := c.automationAuthenticatedCapture(ctx, org, node.RunID, event, input, action)
+		runID := ""
+		if node != nil {
+			runID = node.RunID
+		}
+		outputs, err := c.automationAuthenticatedCapture(ctx, org, runID, event, input, action)
 		if err != nil {
 			return automation.Outputs{}, err
 		}
@@ -216,8 +220,12 @@ func (c *Configuration) automationReleaseCaptures(ctx context.Context, org strin
 	outputs.CaptureAssetIDs, outputs.CaptureFeatures = []string{}, []string{}
 	proven, waiting, needsAuth, superseded := true, false, false, 0
 	deploymentsByEnv := map[string]*ent.DeploymentEvent{}
+	runID := ""
+	if receipt != nil {
+		runID = receipt.RunID
+	}
 	for idx, planned := range plan {
-		job, err := c.automationRecipeJob(ctx, org, receipt.RunID, event, planned.RecipeID, action.CurrentState, planned.Feature, deploymentsByEnv)
+		job, err := c.automationRecipeJob(ctx, org, runID, event, planned.RecipeID, action.CurrentState, planned.Feature, deploymentsByEnv)
 		if errors.Is(err, ErrCaptureRefused) {
 			continue // archived or rebound since it was chosen: that page is missing
 		}
