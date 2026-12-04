@@ -1,0 +1,32 @@
+Shots Capture & Clipper — Permission Justification (Chrome Web Store / Firefox AMO)
+
+Single Purpose:
+User-triggered clipping of visible web/social content to Markdown, Obsidian, or a user's Shots Swipe File / Voice DNA tray, plus user-triggered authenticated screenshot capture with client-side redaction into Shots Studio or Release Evidence.
+
+Permission Breakdown:
+1. activeTab
+   - Used strictly when the user clicks the extension toolbar icon or selects a right-click context menu item to extract visible text/metadata from the active tab or capture its visible viewport via captureVisibleTab.
+   - No background access to other tabs or browsing history.
+
+2. scripting
+   - Used strictly on explicit user gesture (toolbar click, context menu click, or "Pick UI Element" button) to inject either `/page-extractor.js` (reads visible DOM/selection once and cleans up) or `/element-picker.js` (temporary hover highlight box removed before capture).
+   - No persistent content_scripts are registered in the manifest.
+
+3. contextMenus
+   - Registers four user-triggered right-click menu entries: "Save to Shots Swipe File", "Copy clean Markdown (Shots)", "Add to Shots Voice DNA Tray", and "Capture screenshot to Shots".
+
+4. downloads
+   - Used strictly when the user clicks "Download .md", "Download PNG", or "Export .md/.json" to save locally generated files to disk.
+
+5. storage
+   - Stores user settings (Shots origin, optional workspace API key, Obsidian vault/folder preferences) and the local Voice DNA sample tray (max 20 items). Transient pending screenshot previews are stored locally as binary Blobs in IndexedDB with a 30-minute TTL and cleared on upload or discard.
+
+6. host_permissions: ["https://shots.playbookmedia.io/*", "https://*.r2.cloudflarestorage.com/*"]
+   - https://shots.playbookmedia.io/* allows user-triggered extension actions to call the Shots v1 REST API (/api/v1/auth/me, /api/v1/social-sets, /api/v1/swipe-items, /api/v1/releases, /api/v1/assets/*) when the user connects a workspace API key.
+   - https://*.r2.cloudflarestorage.com/* allows direct browser-to-Cloudflare-R2 write-once presigned PUT uploads of redacted PNG screenshots requested by the user. Zero cookies are sent (credentials: 'omit').
+
+7. optional_host_permissions: ["https://*/*", "http://localhost/*", "http://127.0.0.1/*"]
+   - Requested only at runtime if a user configures a self-hosted Shots deployment or local development server in Settings. Never requested on install and never used to scrape third-party sites.
+
+Remote Code:
+- None. All extension code is bundled locally at build time by WXT.

@@ -218,6 +218,18 @@ export function IntegrationCatalog({ canManage }: { canManage: boolean }) {
       status: 'available',
     },
     {
+      action: { href: '/settings/developers', label: 'Create API key' },
+      authorization:
+        'Optional workspace API key stored locally in Chrome/Firefox storage (local Markdown & Obsidian export work without an account).',
+      name: 'Browser Capture & Clipper',
+      purpose:
+        'Clip visible X posts/threads, LinkedIn, Bluesky, HN, Reddit, and web pages to Markdown, Obsidian, Swipe File, or Voice DNA, and capture authenticated product screenshots with client-side redaction into Studio or Release Evidence (clients/integrations/browser-clipper).',
+      scopes: 'draft:write, artifact:read, upload:sign, asset:write (zero background scraping or session replay).',
+      setup:
+        'Load the Chrome or Firefox MV3 extension from clients/integrations/browser-clipper and verify your workspace API key in Settings.',
+      status: 'available',
+    },
+    {
       action: { href: '/publish', label: 'Open Publish' },
       authorization: 'Browser session sign-in via deep link (`/?new=...`).',
       name: 'Apple Shortcuts',

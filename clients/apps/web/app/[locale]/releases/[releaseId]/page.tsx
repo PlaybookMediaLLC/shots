@@ -46,17 +46,28 @@ export default async function ReleasePage({
   searchParams,
 }: {
   params: Promise<{ locale: string; releaseId: string }>
-  searchParams: Promise<{ campaignCursor?: string }>
+  searchParams: Promise<{
+    campaignCursor?: string
+    attachAssetId?: string
+    attachSourceUrl?: string
+  }>
 }) {
-  const [{ locale, releaseId }, { campaignCursor }, requestHeaders] = await Promise.all([
+  const [{ locale, releaseId }, query, requestHeaders] = await Promise.all([
     params,
     searchParams,
     headers(),
   ])
+  const { campaignCursor } = query
   if (!z.uuid().safeParse(releaseId).success) notFound()
   if (campaignCursor !== undefined && !z.string().cuid().safeParse(campaignCursor).success)
     notFound()
-  const access = await requirePaidPageAccess(requestHeaders, locale, `/releases/${releaseId}`)
+  const returnParams = new URLSearchParams()
+  if (query.attachAssetId) returnParams.set('attachAssetId', query.attachAssetId)
+  if (query.attachSourceUrl) returnParams.set('attachSourceUrl', query.attachSourceUrl)
+  const returnPath = returnParams.size
+    ? `/releases/${releaseId}?${returnParams.toString()}`
+    : `/releases/${releaseId}`
+  const access = await requirePaidPageAccess(requestHeaders, locale, returnPath)
   if (!access.organization || !accessAllows(access, 'artifact:read')) notFound()
   const tenant = sessionTenant(access, access.organization.id, requestHeaders)
   // Each screenshot opens in the editor with the workspace's active brand kit,

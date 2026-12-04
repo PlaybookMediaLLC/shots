@@ -603,11 +603,17 @@ jobs:
           cache: npm
           cache-dependency-path: |
             clients/package-lock.json
+            clients/integrations/browser-clipper/package-lock.json
             clients/integrations/raycast/package-lock.json
             clients/integrations/zapier/package-lock.json
       - run: npm ci --prefer-offline --no-audit
         working-directory: clients
       # Native host dependencies belong to each client's own TypeScript project.
+      - run: npm ci --prefix clients/integrations/browser-clipper
+      - run: npm run typecheck --prefix clients/integrations/browser-clipper
+      - run: npm test --prefix clients/integrations/browser-clipper
+      - run: npm run build --prefix clients/integrations/browser-clipper
+      - run: npm run build:firefox --prefix clients/integrations/browser-clipper
       - run: npm ci --prefix clients/integrations/raycast
       - run: npm run typecheck --prefix clients/integrations/raycast
       - run: npm test --prefix clients/integrations/raycast

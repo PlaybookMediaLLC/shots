@@ -196,6 +196,10 @@ test('the native clients run when a module their code or tests import changes', 
     files.filter((path) => !native.test(path)),
     []
   )
+  assert.match(workflow, /npm run typecheck --prefix clients\/integrations\/browser-clipper/)
+  assert.match(workflow, /npm test --prefix clients\/integrations\/browser-clipper/)
+  assert.match(workflow, /npm run build --prefix clients\/integrations\/browser-clipper/)
+  assert.match(workflow, /npm run build:firefox --prefix clients\/integrations\/browser-clipper/)
 })
 
 test('the content-keyed ESLint cache only serves single-file rules', () => {

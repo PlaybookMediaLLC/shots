@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { importedBody, importedPosts, splitThread } from '@/lib/write/import-text'
+import { isSafeRepurposeUrl } from '@/components/write/import-repurpose'
 import { xLength } from '@/lib/content-drafts/x-length'
 
 test('URL text preserves literal markup and percent values as ordinary text', () => {
@@ -59,4 +60,12 @@ test('imports enforce the thread and input size limits', () => {
   )
   assert.throws(() => splitThread('a'.repeat(1000), 'x', 23), /25 posts/)
   assert.deepEqual(importedPosts('one\n\nparagraph\n\n\n\ntwo'), ['one\n\nparagraph', 'two'])
+})
+
+test('repurpose deep-link URL guard allows only http(s) URLs', () => {
+  assert.equal(isSafeRepurposeUrl('https://shots.playbookmedia.io/changelog'), true)
+  assert.equal(isSafeRepurposeUrl('http://example.com/post'), true)
+  assert.equal(isSafeRepurposeUrl('javascript:alert(1)'), false)
+  assert.equal(isSafeRepurposeUrl('data:text/html,<h1>x</h1>'), false)
+  assert.equal(isSafeRepurposeUrl('not-a-url'), false)
 })

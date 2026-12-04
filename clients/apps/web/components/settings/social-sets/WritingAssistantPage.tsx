@@ -420,6 +420,19 @@ function WritingSamples({ canWrite, set }: { canWrite: boolean; set: SocialSetRe
     queryKey: [...socialSetKey(scope, set.id), 'drafts'],
   })
   const [text, setText] = useState('')
+  const prefilledSampleRef = useRef(false)
+  useEffect(() => {
+    if (prefilledSampleRef.current || !canWrite) return
+    const params = new URLSearchParams(window.location.search)
+    const incoming = params.get('sample')?.trim()
+    if (!incoming) return
+    prefilledSampleRef.current = true
+    setText(incoming.slice(0, 5000))
+    params.delete('sample')
+    const nextUrl = new URL(window.location.href)
+    nextUrl.search = params.toString()
+    window.history.replaceState(null, '', nextUrl)
+  }, [canWrite])
   const refresh = async () => {
     await queryClient.invalidateQueries({ queryKey: key })
     await store(
