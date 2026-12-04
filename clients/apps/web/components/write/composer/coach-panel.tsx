@@ -11,6 +11,7 @@ import { LinkSimpleIcon } from '@phosphor-icons/react/dist/ssr/LinkSimple'
 import { MagicWandIcon } from '@phosphor-icons/react/dist/ssr/MagicWand'
 import { SparkleIcon } from '@phosphor-icons/react/dist/ssr/Sparkle'
 import { WarningCircleIcon } from '@phosphor-icons/react/dist/ssr/WarningCircle'
+import { Group } from '@/components/platform-ui'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -362,73 +363,88 @@ export const CoachAndGrowthBar = React.memo(function CoachAndGrowthBar({
 
   const scoreTone =
     warnings.length > 0
-      ? 'border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-200'
+      ? 'border-amber-500/35 bg-amber-500/10 text-amber-700 dark:text-amber-300'
       : tips.length > 0
-        ? 'border-border bg-muted/50 text-foreground'
-        : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200'
+        ? 'border-border bg-muted/60 text-foreground'
+        : 'border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+
+  const scoreBarColor =
+    warnings.length > 0
+      ? 'bg-amber-500'
+      : tips.length > 0
+        ? 'bg-sky-500'
+        : 'bg-emerald-500'
 
   return (
-    <div
-      className={cn(
-        'mb-4 rounded-xl border border-border bg-card/60 px-3 py-2 text-xs',
-        POST_COLUMN
-      )}
-      data-testid="audience-coach-bar"
-    >
-      <div className="flex flex-wrap items-center gap-2">
-        {firstPost.trim() ? (
-          <Button
-            className={cn('h-7 gap-1.5 rounded-full border px-2.5 text-xs font-medium', scoreTone)}
-            onClick={() => setExpanded((prev) => !prev)}
-            size={null}
-            type="button"
-            variant="custom"
-          >
-            {warnings.length > 0 ? (
-              <WarningCircleIcon aria-hidden className="size-3.5" />
-            ) : (
-              <CheckCircleIcon aria-hidden className="size-3.5" />
-            )}
-            <span>Coach {report.score}/100</span>
-            {warnings.length + tips.length > 0 ? (
-              <span className="opacity-75">
-                · {warnings.length + tips.length} note{warnings.length + tips.length === 1 ? '' : 's'}
-              </span>
-            ) : null}
-          </Button>
-        ) : (
-          <span className="text-muted-foreground">Audience tools</span>
-        )}
+    <div className={cn('mb-4', POST_COLUMN)}>
+      <div
+        className="rounded-xl border border-border bg-[var(--platform-group,var(--card))] px-3 py-2 text-xs"
+        data-testid="audience-coach-bar"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          {firstPost.trim() ? (
+            <Button
+              aria-expanded={expanded}
+              className={cn(
+                'inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition-colors',
+                scoreTone
+              )}
+              onClick={() => setExpanded((prev) => !prev)}
+              size={null}
+              type="button"
+              variant="custom"
+            >
+              {warnings.length > 0 ? (
+                <WarningCircleIcon aria-hidden className="size-3.5 shrink-0" />
+              ) : (
+                <CheckCircleIcon aria-hidden className="size-3.5 shrink-0" />
+              )}
+              <span>Coach {report.score}/100</span>
+              {warnings.length + tips.length > 0 ? (
+                <span className="opacity-75">
+                  · {warnings.length + tips.length} note
+                  {warnings.length + tips.length === 1 ? '' : 's'}
+                </span>
+              ) : null}
+            </Button>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 px-1 text-caption font-medium text-muted-foreground">
+              <SparkleIcon aria-hidden className="size-3.5" />
+              Audience coach
+            </span>
+          )}
+        </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 sm:ms-auto">
+        <div className="flex flex-wrap items-center gap-1">
           {aiEnabled && canEditText ? (
             <>
               <Button
-                className="h-7 gap-1 px-2 text-xs"
+                className="h-7 gap-1.5 rounded-md px-2.5 text-xs text-muted-foreground hover:text-foreground"
                 onClick={openHooksModal}
                 size={null}
                 type="button"
-                variant="outline"
+                variant="ghost"
               >
                 <SparkleIcon aria-hidden className="size-3.5" />
                 4-Angle Hooks
               </Button>
               <Button
-                className="h-7 gap-1 px-2 text-xs"
+                className="h-7 gap-1.5 rounded-md px-2.5 text-xs text-muted-foreground hover:text-foreground"
                 onClick={() => setModal('repurpose')}
                 size={null}
                 type="button"
-                variant="outline"
+                variant="ghost"
               >
                 <LinkSimpleIcon aria-hidden className="size-3.5" />
                 Repurpose URL
               </Button>
               <Button
-                className="h-7 gap-1 px-2 text-xs"
+                className="h-7 gap-1.5 rounded-md px-2.5 text-xs text-muted-foreground hover:text-foreground"
                 onClick={() => setModal('coach')}
                 size={null}
                 type="button"
-                variant="outline"
+                variant="ghost"
               >
                 <MagicWandIcon aria-hidden className="size-3.5" />
                 Voice Coach
@@ -436,7 +452,7 @@ export const CoachAndGrowthBar = React.memo(function CoachAndGrowthBar({
             </>
           ) : null}
           <Button
-            className="h-7 gap-1 px-2 text-xs"
+            className="h-7 gap-1.5 rounded-md px-2.5 text-xs text-muted-foreground hover:text-foreground"
             onClick={openSwipeModal}
             size={null}
             type="button"
@@ -448,65 +464,113 @@ export const CoachAndGrowthBar = React.memo(function CoachAndGrowthBar({
         </div>
       </div>
 
-      {expanded && report.findings.length > 0 ? (
-        <ul className="mt-2.5 grid gap-1.5 border-t border-border pt-2.5">
-          {report.findings.map((finding) => (
-            <li
-              className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-background/70 px-2.5 py-1.5"
-              key={finding.id}
-            >
-              <div className="min-w-0 flex-1">
-                <p
-                  className={cn(
-                    'font-medium',
-                    finding.severity === 'warn'
-                      ? 'text-amber-700 dark:text-amber-300'
-                      : finding.severity === 'good'
-                        ? 'text-emerald-700 dark:text-emerald-300'
-                        : 'text-foreground'
-                  )}
+      {expanded && firstPost.trim() ? (
+        <div className="mt-2.5 flex flex-col gap-2.5 border-t border-[var(--divider,var(--border))] pt-2.5">
+          <div className="flex items-center gap-3">
+            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
+              <div
+                className={cn(
+                  'h-full w-full origin-left rounded-full transition-[transform,background-color] duration-300 motion-reduce:transition-none',
+                  scoreBarColor
+                )}
+                style={{
+                  transform: `scaleX(${Math.max(4, Math.min(100, report.score)) / 100})`,
+                }}
+              />
+            </div>
+            <span className="text-caption font-medium text-muted-foreground">
+              {report.score >= 85
+                ? 'Sharp & authentic'
+                : report.score >= 65
+                  ? 'Good — minor polish'
+                  : 'Needs de-slopping'}
+            </span>
+          </div>
+
+          {report.findings.length === 0 ? (
+            <div className="flex items-center gap-2 rounded-lg border border-border bg-background/60 px-3 py-2.5 text-emerald-700 dark:text-emerald-300">
+              <CheckCircleIcon aria-hidden className="size-3.5 shrink-0" />
+              <span>All pre-flight checks passed — no clichés or formatting risks detected.</span>
+            </div>
+          ) : (
+            <ul className="divide-y divide-[var(--divider,var(--border))] overflow-hidden rounded-lg border border-border bg-background/60">
+              {report.findings.map((finding) => (
+                <li
+                  className="flex flex-wrap items-center justify-between gap-2.5 px-3 py-2.5"
+                  key={finding.id}
                 >
-                  {finding.label}
-                </p>
-                <p className="text-muted-foreground">{finding.detail}</p>
-              </div>
-              {finding.action === 'move-link-to-reply' && onMoveLinkToReply ? (
-                <Button
-                  className="h-6 px-2 text-xs"
-                  onClick={onMoveLinkToReply}
-                  size={null}
-                  type="button"
-                  variant="outline"
-                >
-                  Move link to Auto-Plug
-                </Button>
-              ) : null}
-              {finding.action === 'open-hooks' && aiEnabled && canEditText ? (
-                <Button
-                  className="h-6 px-2 text-xs"
-                  onClick={openHooksModal}
-                  size={null}
-                  type="button"
-                  variant="outline"
-                >
-                  Try 4 hooks
-                </Button>
-              ) : null}
-              {finding.action === 'add-visual' && onAddMedia ? (
-                <Button
-                  className="h-6 px-2 text-xs"
-                  onClick={onAddMedia}
-                  size={null}
-                  type="button"
-                  variant="outline"
-                >
-                  Add visual
-                </Button>
-              ) : null}
-            </li>
-          ))}
-        </ul>
+                  <div className="flex min-w-0 flex-1 items-start gap-2">
+                    {finding.severity === 'warn' ? (
+                      <WarningCircleIcon
+                        aria-hidden
+                        className="mt-0.5 size-3.5 shrink-0 text-amber-500"
+                      />
+                    ) : finding.severity === 'good' ? (
+                      <CheckCircleIcon
+                        aria-hidden
+                        className="mt-0.5 size-3.5 shrink-0 text-emerald-500"
+                      />
+                    ) : (
+                      <SparkleIcon aria-hidden className="mt-0.5 size-3.5 shrink-0 text-sky-500" />
+                    )}
+                    <div className="min-w-0">
+                      <p
+                        className={cn(
+                          'font-medium [overflow-wrap:anywhere]',
+                          finding.severity === 'warn'
+                            ? 'text-amber-700 dark:text-amber-300'
+                            : finding.severity === 'good'
+                              ? 'text-emerald-700 dark:text-emerald-300'
+                              : 'text-foreground'
+                        )}
+                      >
+                        {finding.label}
+                      </p>
+                      <p className="mt-0.5 text-muted-foreground [overflow-wrap:anywhere]">
+                        {finding.detail}
+                      </p>
+                    </div>
+                  </div>
+                  {finding.action === 'move-link-to-reply' && onMoveLinkToReply ? (
+                    <Button
+                      className="h-7 px-2.5 text-xs"
+                      onClick={onMoveLinkToReply}
+                      size={null}
+                      type="button"
+                      variant="outline"
+                    >
+                      Move link to Auto-Plug
+                    </Button>
+                  ) : null}
+                  {finding.action === 'open-hooks' && aiEnabled && canEditText ? (
+                    <Button
+                      className="h-7 px-2.5 text-xs"
+                      onClick={openHooksModal}
+                      size={null}
+                      type="button"
+                      variant="outline"
+                    >
+                      Try 4 hooks
+                    </Button>
+                  ) : null}
+                  {finding.action === 'add-visual' && onAddMedia ? (
+                    <Button
+                      className="h-7 px-2.5 text-xs"
+                      onClick={onAddMedia}
+                      size={null}
+                      type="button"
+                      variant="outline"
+                    >
+                      Add visual
+                    </Button>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       ) : null}
+      </div>
 
       {modal === 'hooks' ? (
         <Dialog onOpenChange={(open) => !open && setModal(null)} open>
@@ -529,12 +593,9 @@ export const CoachAndGrowthBar = React.memo(function CoachAndGrowthBar({
               />
             </div>
             {hooks.length > 0 ? (
-              <div className="grid gap-2.5">
-                {hooks.map((item) => (
-                  <div
-                    className="grid gap-1.5 rounded-lg border border-border bg-muted/20 p-3"
-                    key={item.angle}
-                  >
+              <Group>
+                {hooks.map((item, idx) => (
+                  <div className="grid gap-2 p-3.5" key={`${item.angle}-${idx}`}>
                     <div className="flex items-center justify-between gap-2">
                       <Badge variant="secondary">{ANGLE_LABELS[item.angle]}</Badge>
                       <Button
@@ -546,13 +607,15 @@ export const CoachAndGrowthBar = React.memo(function CoachAndGrowthBar({
                         Use as post #1
                       </Button>
                     </div>
-                    <p className="whitespace-pre-wrap text-sm text-foreground">{item.hook}</p>
-                    <p className="text-xs text-muted-foreground">
+                    <p className="whitespace-pre-wrap text-sm leading-relaxed text-foreground [overflow-wrap:anywhere]">
+                      {item.hook}
+                    </p>
+                    <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
                       Suggested visual: {item.suggestedVisual}
                     </p>
                   </div>
                 ))}
-              </div>
+              </Group>
             ) : null}
             <DialogFooter>
               <Button onClick={() => setModal(null)} type="button" variant="outline">

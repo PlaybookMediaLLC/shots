@@ -9,11 +9,89 @@ import type {
   SocialSet,
 } from 'screenshot-studio-backend-sdk'
 import { WorkspaceNav } from '@/components/plan/WorkspaceNav'
+import {
+  AddIcon,
+  AiModelsIcon,
+  CheckIcon,
+  CopyIcon,
+  DeleteIcon,
+  OutwardIcon,
+  PublishIcon,
+  RefreshIcon,
+  SearchIcon,
+  VerifiedIcon,
+} from '@/components/platform-shell/icons'
+import { EmptyState, Group, Page, Pill, type PillTone, Section } from '@/components/platform-ui'
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
+import { Segmented } from '@/components/write/batch/Segmented'
+import { platformLabel } from '@/lib/content-drafts/serialize'
+import { cn } from '@/lib/utils'
+
+const STARTER_TOPICS = ['postgres migrations', 'app store screenshots', 'social scheduler']
+
+function sourceTone(source: string): PillTone {
+  switch (source.toLowerCase()) {
+    case 'hn':
+      return 'yellow'
+    case 'bluesky':
+      return 'blue'
+    case 'reddit':
+      return 'red'
+    case 'mastodon':
+    case 'mastodon-custom':
+      return 'purple'
+    default:
+      return 'gray'
+  }
+}
+
+function sourceLabel(source: string): string {
+  switch (source.toLowerCase()) {
+    case 'hn':
+      return 'Hacker News'
+    case 'reddit':
+      return 'Reddit'
+    default:
+      return platformLabel(source)
+  }
+}
+
+function statusTone(status: string): PillTone {
+  switch (status) {
+    case 'REPLIED':
+      return 'green'
+    case 'SAVED':
+      return 'blue'
+    case 'UNREAD':
+    case 'NEW':
+      return 'yellow'
+    default:
+      return 'gray'
+  }
+}
+
+function initialFor(primary?: string | null, fallback?: string | null): string {
+  const source = primary?.trim() || fallback?.trim() || '?'
+  return Array.from(source)[0]?.toUpperCase() ?? '?'
+}
+
+async function copyText(text: string, successMessage: string) {
+  try {
+    if (!navigator.clipboard?.writeText) throw new Error('Clipboard API unavailable')
+    await navigator.clipboard.writeText(text)
+    toast.success(successMessage)
+  } catch {
+    toast.error('Could not copy to clipboard.')
+  }
+}
+
+type InboxFilter = 'ACTIVE' | 'UNREAD' | 'REPLIED' | 'ARCHIVED'
 
 type EngageWorkspaceProps = {
   canEdit: boolean
@@ -27,20 +105,25 @@ type EngageWorkspaceProps = {
  */
 export function EngageWorkspace({ canEdit, sets }: EngageWorkspaceProps) {
   const [tab, setTab] = useState<'radar' | 'inbox'>('radar')
+  const [inboxFilter, setInboxFilter] = useState<InboxFilter>('ACTIVE')
   const [topics, setTopics] = useState<EngagementTopic[]>([])
   const [opportunities, setOpportunities] = useState<EngagementOpportunity[]>([])
   const [inbox, setInbox] = useState<SocialInboxReply[]>([])
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [srcHN, setSrcHN] = useState(true)
   const [srcBsky, setSrcBsky] = useState(true)
   const [srcReddit, setSrcReddit] = useState(true)
+  const [addingTopic, setAddingTopic] = useState(false)
   const [scanning, setScanning] = useState(false)
-  const [draftingId, setDraftingId] = useState<string | null>(null)
+  const [draftingIds, setDraftingIds] = useState<ReadonlySet<string>>(() => new Set())
   const [editedReplies, setEditedReplies] = useState<Record<string, string>>({})
 
   const activeSetId = sets[0]?.id
 
   const loadAll = useCallback(async (signal?: AbortSignal) => {
+    setLoadError(null)
     try {
       const [topicsRes, oppRes, inboxRes] = await Promise.all([
         fetch('/api/v1/engage/topics', { signal }),
@@ -48,20 +131,24 @@ export function EngageWorkspace({ canEdit, sets }: EngageWorkspaceProps) {
         fetch('/api/v1/engage/inbox', { signal }),
       ])
       if (signal?.aborted) return
-      if (topicsRes.ok) {
-        const data = (await topicsRes.json()) as { items: EngagementTopic[] }
-        setTopics(data.items ?? [])
+      if (!topicsRes.ok || !oppRes.ok || !inboxRes.ok) {
+        setLoadError('Could not load engagement radar data.')
+        return
       }
-      if (oppRes.ok) {
-        const data = (await oppRes.json()) as { items: EngagementOpportunity[] }
-        setOpportunities(data.items ?? [])
-      }
-      if (inboxRes.ok) {
-        const data = (await inboxRes.json()) as { items: SocialInboxReply[] }
-        setInbox(data.items ?? [])
-      }
+      const [topicsData, oppData, inboxData] = await Promise.all([
+        topicsRes.json() as Promise<{ items: EngagementTopic[] }>,
+        oppRes.json() as Promise<{ items: EngagementOpportunity[] }>,
+        inboxRes.json() as Promise<{ items: SocialInboxReply[] }>,
+      ])
+      if (signal?.aborted) return
+      setTopics(topicsData.items ?? [])
+      setOpportunities(oppData.items ?? [])
+      setInbox(inboxData.items ?? [])
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') return
+      setLoadError('Could not load engagement radar data.')
+    } finally {
+      if (!signal?.aborted) setLoading(false)
     }
   }, [])
 
@@ -73,39 +160,55 @@ export function EngageWorkspace({ canEdit, sets }: EngageWorkspaceProps) {
 
   const addTopic = async (event: React.FormEvent) => {
     event.preventDefault()
-    if (!query.trim()) return
-    const sources: Array<'hn' | 'bluesky' | 'reddit'> = []
-    if (srcHN) sources.push('hn')
-    if (srcBsky) sources.push('bluesky')
-    if (srcReddit) sources.push('reddit')
-    const res = await fetch('/api/v1/engage/topics', {
-      body: JSON.stringify({
-        query: query.trim(),
-        socialSetId: activeSetId ?? null,
-        sources: sources.length ? sources : ['hn', 'bluesky', 'reddit'],
-      }),
-      headers: { 'Content-Type': 'application/json' },
-      method: 'POST',
-    })
-    if (!res.ok) {
-      toast.error('Could not add radar topic.')
-      return
+    const trimmed = query.trim()
+    if (trimmed.length < 2 || addingTopic) return
+    setAddingTopic(true)
+    try {
+      const sources: Array<'hn' | 'bluesky' | 'reddit'> = []
+      if (srcHN) sources.push('hn')
+      if (srcBsky) sources.push('bluesky')
+      if (srcReddit) sources.push('reddit')
+      const res = await fetch('/api/v1/engage/topics', {
+        body: JSON.stringify({
+          query: trimmed,
+          socialSetId: activeSetId ?? null,
+          sources: sources.length ? sources : ['hn', 'bluesky', 'reddit'],
+        }),
+        headers: { 'Content-Type': 'application/json' },
+        method: 'POST',
+      })
+      if (!res.ok) {
+        toast.error('Could not add radar topic.')
+        return
+      }
+      const created = (await res.json()) as EngagementTopic
+      setTopics((prev) => [created, ...prev])
+      setQuery('')
+      toast.success(`Watching "${created.query}".`)
+    } catch {
+      toast.error('Network error while adding radar topic.')
+    } finally {
+      setAddingTopic(false)
     }
-    const created = (await res.json()) as EngagementTopic
-    setTopics((prev) => [created, ...prev])
-    setQuery('')
-    toast.success(`Watching "${created.query}".`)
   }
 
   const removeTopic = async (topicId: string) => {
-    const res = await fetch(`/api/v1/engage/topics/${encodeURIComponent(topicId)}`, {
-      method: 'DELETE',
-    })
-    if (!res.ok) return
-    setTopics((prev) => prev.filter((t) => t.id !== topicId))
+    try {
+      const res = await fetch(`/api/v1/engage/topics/${encodeURIComponent(topicId)}`, {
+        method: 'DELETE',
+      })
+      if (!res.ok) {
+        toast.error('Could not remove radar topic.')
+        return
+      }
+      setTopics((prev) => prev.filter((t) => t.id !== topicId))
+    } catch {
+      toast.error('Network error while removing radar topic.')
+    }
   }
 
   const scanNow = async () => {
+    if (scanning) return
     setScanning(true)
     try {
       const res = await fetch('/api/v1/engage/scan', {
@@ -124,13 +227,20 @@ export function EngageWorkspace({ canEdit, sets }: EngageWorkspaceProps) {
           ? `Found ${data.items.length} fresh discussions.`
           : 'Scan complete — no new matches yet.'
       )
+    } catch {
+      toast.error('Network error while scanning public feeds.')
     } finally {
       setScanning(false)
     }
   }
 
   const draftReply = async (item: EngagementOpportunity) => {
-    setDraftingId(item.id)
+    if (draftingIds.has(item.id)) return
+    setDraftingIds((prev) => {
+      const next = new Set(prev)
+      next.add(item.id)
+      return next
+    })
     try {
       const res = await fetch('/api/v1/engage/draft-reply', {
         body: JSON.stringify({
@@ -164,8 +274,14 @@ export function EngageWorkspace({ canEdit, sets }: EngageWorkspaceProps) {
         )
       )
       toast.success('Helpful reply drafted — edit and post manually in the thread.')
+    } catch {
+      toast.error('Network error while drafting reply.')
     } finally {
-      setDraftingId(null)
+      setDraftingIds((prev) => {
+        const next = new Set(prev)
+        next.delete(item.id)
+        return next
+      })
     }
   }
 
@@ -173,303 +289,530 @@ export function EngageWorkspace({ canEdit, sets }: EngageWorkspaceProps) {
     itemId: string,
     status: EngagementOpportunity['status']
   ) => {
-    const res = await fetch(`/api/v1/engage/opportunities/${encodeURIComponent(itemId)}`, {
-      body: JSON.stringify({ status }),
-      headers: { 'Content-Type': 'application/json' },
-      method: 'PATCH',
-    })
-    if (!res.ok) return
-    setOpportunities((prev) =>
-      status === 'DISMISSED'
-        ? prev.filter((item) => item.id !== itemId)
-        : prev.map((item) => (item.id === itemId ? { ...item, status } : item))
-    )
+    try {
+      const res = await fetch(`/api/v1/engage/opportunities/${encodeURIComponent(itemId)}`, {
+        body: JSON.stringify({ status }),
+        headers: { 'Content-Type': 'application/json' },
+        method: 'PATCH',
+      })
+      if (!res.ok) {
+        toast.error('Could not update opportunity status.')
+        return
+      }
+      setOpportunities((prev) =>
+        status === 'DISMISSED'
+          ? prev.filter((item) => item.id !== itemId)
+          : prev.map((item) => (item.id === itemId ? { ...item, status } : item))
+      )
+    } catch {
+      toast.error('Network error while updating opportunity.')
+    }
   }
 
   const updateInboxStatus = async (itemId: string, status: SocialInboxReply['status']) => {
-    const res = await fetch(`/api/v1/engage/inbox/${encodeURIComponent(itemId)}`, {
-      body: JSON.stringify({ status }),
-      headers: { 'Content-Type': 'application/json' },
-      method: 'PATCH',
-    })
-    if (!res.ok) return
-    setInbox((prev) => prev.map((item) => (item.id === itemId ? { ...item, status } : item)))
+    try {
+      const res = await fetch(`/api/v1/engage/inbox/${encodeURIComponent(itemId)}`, {
+        body: JSON.stringify({ status }),
+        headers: { 'Content-Type': 'application/json' },
+        method: 'PATCH',
+      })
+      if (!res.ok) {
+        toast.error('Could not update reply status.')
+        return
+      }
+      setInbox((prev) => prev.map((item) => (item.id === itemId ? { ...item, status } : item)))
+    } catch {
+      toast.error('Network error while updating reply status.')
+    }
   }
 
+  const unreadCount = inbox.filter((r) => r.status === 'UNREAD').length
+  const visibleInbox =
+    inboxFilter === 'ACTIVE'
+      ? inbox.filter((item) => item.status !== 'ARCHIVED')
+      : inbox.filter((item) => item.status === inboxFilter)
+
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-6 py-6">
+    <div className="flex min-h-full flex-col">
       <WorkspaceNav active="engage" />
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-            Engagement Radar &amp; Reply Inbox
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Solve cold-start distribution by answering real developer questions on Hacker News,
-            Bluesky, and Reddit. Strictly human-posted — Shots never auto-replies or scrapes private
-            accounts.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button
-            onClick={() => setTab('radar')}
-            size="sm"
-            type="button"
-            variant={tab === 'radar' ? 'default' : 'outline'}
-          >
-            ICP Radar ({opportunities.length})
-          </Button>
-          <Button
-            onClick={() => setTab('inbox')}
-            size="sm"
-            type="button"
-            variant={tab === 'inbox' ? 'default' : 'outline'}
-          >
-            Reply Inbox ({inbox.filter((r) => r.status === 'UNREAD').length})
-          </Button>
-        </div>
-      </header>
-
-      {tab === 'radar' ? (
-        <div className="grid gap-6 lg:grid-cols-3">
-          <aside className="grid content-start gap-4 rounded-xl border border-border bg-card p-5">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold text-foreground">Watched ICP Topics</h2>
-              {canEdit ? (
-                <Button
-                  disabled={scanning || topics.length === 0}
-                  onClick={() => void scanNow()}
-                  size="sm"
-                  type="button"
-                >
-                  {scanning ? 'Scanning…' : 'Scan public feeds'}
-                </Button>
-              ) : null}
-            </div>
-
+      <Page
+        actions={
+          <>
+            <Segmented
+              label="Engage view"
+              onChange={setTab}
+              options={[
+                ['radar', `ICP Radar (${opportunities.length})`],
+                ['inbox', `Reply Inbox (${unreadCount})`],
+              ]}
+              value={tab}
+            />
             {canEdit ? (
-              <form className="grid gap-3" onSubmit={addTopic}>
-                <div className="grid gap-1">
-                  <Label htmlFor="engage-topic">Pain point or keyword</Label>
-                  <Input
-                    id="engage-topic"
-                    maxLength={120}
-                    onChange={(e) => setQuery(e.target.value)}
-                    placeholder="e.g. app store screenshots, social scheduler"
-                    value={query}
-                  />
-                </div>
-                <div className="flex flex-wrap gap-3 text-xs">
-                  <Label className="flex items-center gap-1.5">
-                    <Checkbox checked={srcHN} onCheckedChange={(v) => setSrcHN(v === true)} />
-                    Hacker News
-                  </Label>
-                  <Label className="flex items-center gap-1.5">
-                    <Checkbox checked={srcBsky} onCheckedChange={(v) => setSrcBsky(v === true)} />
-                    Bluesky
-                  </Label>
-                  <Label className="flex items-center gap-1.5">
-                    <Checkbox
-                      checked={srcReddit}
-                      onCheckedChange={(v) => setSrcReddit(v === true)}
-                    />
-                    Reddit
-                  </Label>
-                </div>
-                <Button disabled={query.trim().length < 2} size="sm" type="submit" variant="outline">
-                  Add watch
-                </Button>
-              </form>
+              <Button
+                disabled={scanning || topics.length === 0}
+                onClick={() => void scanNow()}
+                type="button"
+              >
+                <RefreshIcon
+                  aria-hidden="true"
+                  className={cn('size-4', scanning && 'animate-spin')}
+                />
+                {scanning ? 'Scanning…' : 'Scan public feeds'}
+              </Button>
             ) : null}
-
-            <ul className="grid gap-2">
-              {topics.map((topic) => (
-                <li
-                  className="flex items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-xs"
-                  key={topic.id}
-                >
-                  <div>
-                    <p className="font-medium text-foreground">{topic.query}</p>
-                    <p className="text-muted-foreground">{topic.sources.join(', ')}</p>
-                  </div>
+          </>
+        }
+        description="Find real developer questions on Hacker News, Bluesky, and Reddit and answer early commenters on your published posts. Strictly human-posted — never auto-replied."
+        title="Engagement Radar & Reply Inbox"
+      >
+        {loading ? (
+          <div aria-label="Loading Engage" className="grid gap-6 xl:grid-cols-12" role="status">
+            <Skeleton className="h-80 w-full rounded-[14.4px] xl:col-span-4" />
+            <Skeleton className="h-80 w-full rounded-[14.4px] xl:col-span-8" />
+          </div>
+        ) : loadError ? (
+          <Alert variant="destructive">
+            <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
+              <span>{loadError}</span>
+              <Button onClick={() => void loadAll()} size="sm" type="button" variant="outline">
+                Retry
+              </Button>
+            </AlertDescription>
+          </Alert>
+        ) : tab === 'radar' ? (
+          <div className="grid items-start gap-8 xl:grid-cols-12">
+            {/* Left rail: Watched ICP Topics */}
+            <aside className="flex min-w-0 flex-col gap-5 xl:col-span-4">
+              <Section
+                description="Track 2–5 concrete buyer pain points across public feeds."
+                title="Watched ICP topics"
+              >
+                <Group>
                   {canEdit ? (
-                    <Button
-                      onClick={() => void removeTopic(topic.id)}
-                      size="sm"
-                      type="button"
-                      variant="ghost"
-                    >
-                      Remove
-                    </Button>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-          </aside>
-
-          <section className="grid content-start gap-3 lg:col-span-2">
-            {opportunities.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-border bg-card p-8 text-center">
-                <p className="text-sm font-medium text-foreground">No opportunities surfaced yet</p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Add 2–3 problem keywords on the left and click &ldquo;Scan public feeds&rdquo; to
-                  find live developer conversations you can genuinely help with.
-                </p>
-              </div>
-            ) : (
-              opportunities.map((item) => {
-                const draftText = editedReplies[item.id] ?? item.draftedReply ?? ''
-                return (
-                  <article
-                    className="grid gap-3 rounded-xl border border-border bg-card p-4"
-                    key={item.id}
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                      <div className="flex items-center gap-2">
-                        <span className="rounded-full bg-primary/10 px-2 py-0.5 font-medium uppercase text-primary">
-                          {item.source}
-                        </span>
-                        <span className="text-muted-foreground">{item.authorHandle}</span>
-                        <span className="rounded-full bg-muted px-2 py-0.5 text-muted-foreground">
-                          Match {item.relevanceScore}%
-                        </span>
+                    <form className="flex flex-col gap-3.5 px-4 py-4" onSubmit={addTopic}>
+                      <div className="grid gap-1.5">
+                        <Label
+                          className="text-caption text-muted-foreground"
+                          htmlFor="engage-topic"
+                        >
+                          Pain point or keyword
+                        </Label>
+                        <Input
+                          id="engage-topic"
+                          maxLength={120}
+                          onChange={(e) => setQuery(e.target.value)}
+                          placeholder="e.g. postgres migrations, app screenshots"
+                          value={query}
+                        />
                       </div>
-                      <span className="text-muted-foreground">{item.status}</span>
-                    </div>
-                    <div>
-                      <h3 className="text-sm font-semibold text-foreground">{item.title}</h3>
-                      {item.excerpt ? (
-                        <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                          {item.excerpt}
-                        </p>
+
+                      <div className="flex flex-wrap gap-2">
+                        <Label
+                          className={cn(
+                            'flex cursor-pointer items-center gap-2 rounded-full border px-2.5 py-1 text-caption transition-colors',
+                            srcHN
+                              ? 'border-amber-500/40 bg-amber-500/10 text-foreground'
+                              : 'border-border text-muted-foreground hover:text-foreground'
+                          )}
+                        >
+                          <Checkbox
+                            checked={srcHN}
+                            onCheckedChange={(v) => setSrcHN(v === true)}
+                          />
+                          Hacker News
+                        </Label>
+                        <Label
+                          className={cn(
+                            'flex cursor-pointer items-center gap-2 rounded-full border px-2.5 py-1 text-caption transition-colors',
+                            srcBsky
+                              ? 'border-sky-500/40 bg-sky-500/10 text-foreground'
+                              : 'border-border text-muted-foreground hover:text-foreground'
+                          )}
+                        >
+                          <Checkbox
+                            checked={srcBsky}
+                            onCheckedChange={(v) => setSrcBsky(v === true)}
+                          />
+                          Bluesky
+                        </Label>
+                        <Label
+                          className={cn(
+                            'flex cursor-pointer items-center gap-2 rounded-full border px-2.5 py-1 text-caption transition-colors',
+                            srcReddit
+                              ? 'border-rose-500/40 bg-rose-500/10 text-foreground'
+                              : 'border-border text-muted-foreground hover:text-foreground'
+                          )}
+                        >
+                          <Checkbox
+                            checked={srcReddit}
+                            onCheckedChange={(v) => setSrcReddit(v === true)}
+                          />
+                          Reddit
+                        </Label>
+                      </div>
+
+                      <Button
+                        disabled={addingTopic || query.trim().length < 2}
+                        size="sm"
+                        type="submit"
+                        variant="outline"
+                      >
+                        <AddIcon aria-hidden="true" className="size-3.5" />
+                        {addingTopic ? 'Adding…' : 'Add watch'}
+                      </Button>
+                    </form>
+                  ) : null}
+
+                  {topics.length === 0 ? (
+                    <div className="flex flex-col gap-2.5 px-4 py-4">
+                      <p className="text-caption text-muted-foreground">
+                        {canEdit
+                          ? 'Try watching a developer problem you can genuinely answer:'
+                          : 'No ICP topics are being watched yet.'}
+                      </p>
+                      {canEdit ? (
+                        <div className="flex flex-wrap gap-1.5">
+                          {STARTER_TOPICS.map((suggestion) => (
+                            <Button
+                              disabled={addingTopic}
+                              key={suggestion}
+                              onClick={() => setQuery(suggestion)}
+                              size="sm"
+                              type="button"
+                              variant="ghost"
+                            >
+                              + {suggestion}
+                            </Button>
+                          ))}
+                        </div>
                       ) : null}
                     </div>
-                    {draftText ? (
-                      <div className="grid gap-2 rounded-lg border border-border bg-background/60 p-3">
-                        <Label className="text-xs text-muted-foreground">
-                          Drafted helpful reply (review &amp; post manually)
-                        </Label>
-                        <Textarea
-                          onChange={(e) =>
-                            setEditedReplies((prev) => ({ ...prev, [item.id]: e.target.value }))
-                          }
-                          rows={3}
-                          value={draftText}
-                        />
-                        <div className="flex flex-wrap gap-2">
-                          <Button
-                            onClick={async () => {
-                              await navigator.clipboard.writeText(draftText)
-                              toast.success('Reply copied to clipboard.')
-                            }}
-                            size="sm"
-                            type="button"
-                            variant="outline"
+                  ) : (
+                    <ul className="divide-y divide-[var(--divider,var(--border))]">
+                      {topics.map((topic) => (
+                        <li
+                          className="group flex items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-muted/30"
+                          key={topic.id}
+                        >
+                          <div className="min-w-0">
+                            <p className="truncate text-ui-lg font-medium text-foreground">
+                              {topic.query}
+                            </p>
+                            <div className="mt-1.5 flex flex-wrap gap-1.5">
+                              {topic.sources.map((src) => (
+                                <Pill key={src} tone={sourceTone(src)}>
+                                  {sourceLabel(src)}
+                                </Pill>
+                              ))}
+                            </div>
+                          </div>
+                          {canEdit ? (
+                            <Button
+                              aria-label={`Remove ${topic.query}`}
+                              className="shrink-0 text-muted-foreground opacity-70 transition-opacity hover:text-destructive focus-visible:opacity-100 group-hover:opacity-100"
+                              onClick={() => void removeTopic(topic.id)}
+                              size="icon"
+                              type="button"
+                              variant="ghost"
+                            >
+                              <DeleteIcon aria-hidden="true" className="size-4" />
+                            </Button>
+                          ) : null}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+
+                  <div className="flex items-start gap-2.5 bg-muted/20 px-4 py-3 text-caption text-muted-foreground">
+                    <VerifiedIcon
+                      aria-hidden="true"
+                      className="mt-0.5 size-4 shrink-0 text-[var(--success)]"
+                    />
+                    <span>
+                      Strictly human-in-the-loop. Shots reads only public APIs and never posts
+                      automated replies or scrapes private accounts.
+                    </span>
+                  </div>
+                </Group>
+              </Section>
+            </aside>
+
+            {/* Right main feed: Surfaced Conversations */}
+            <div className="flex min-w-0 flex-col gap-5 xl:col-span-8">
+              <Section
+                description="High-signal threads where builders are asking for help right now."
+                title={`Surfaced conversations (${opportunities.length})`}
+              >
+                {opportunities.length === 0 ? (
+                  <EmptyState
+                    action={
+                      canEdit && topics.length > 0 ? (
+                        <Button disabled={scanning} onClick={() => void scanNow()} type="button">
+                          <RefreshIcon
+                            aria-hidden="true"
+                            className={cn('size-4', scanning && 'animate-spin')}
+                          />
+                          {scanning ? 'Scanning public feeds…' : 'Scan public feeds now'}
+                        </Button>
+                      ) : null
+                    }
+                    description="Add 2–3 concrete problem keywords on the left, then scan Hacker News, Bluesky, and Reddit to surface conversations worth a real human reply."
+                    icon={SearchIcon}
+                    title="No opportunities surfaced yet"
+                  />
+                ) : (
+                  <div className="flex flex-col gap-3">
+                    {opportunities.map((item) => {
+                      const hasScratchpad = item.id in editedReplies || Boolean(item.draftedReply)
+                      const draftText = editedReplies[item.id] ?? item.draftedReply ?? ''
+                      const isDrafting = draftingIds.has(item.id)
+                      return (
+                        <article
+                          className="flex min-w-0 flex-col gap-3.5 rounded-[14.4px] border border-border bg-[var(--platform-group,var(--card))] p-5 transition-colors hover:border-foreground/20"
+                          key={item.id}
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <Pill tone={sourceTone(item.source)}>
+                                {sourceLabel(item.source)}
+                              </Pill>
+                              <span className="text-caption font-medium text-foreground">
+                                {item.authorHandle}
+                              </span>
+                              <Pill tone="gray">Match {item.relevanceScore}%</Pill>
+                            </div>
+                            <Pill tone={statusTone(item.status)}>{item.status}</Pill>
+                          </div>
+
+                          <div className="flex min-w-0 flex-col gap-1.5">
+                            <h3 className="text-body font-medium text-foreground [overflow-wrap:anywhere]">
+                              {item.title}
+                            </h3>
+                            {item.excerpt ? (
+                              <p className="text-ui leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">
+                                {item.excerpt}
+                              </p>
+                            ) : null}
+                          </div>
+
+                          {hasScratchpad ? (
+                            <div className="flex flex-col gap-2.5 rounded-xl border border-border bg-background/60 p-3.5">
+                              <div className="flex items-center justify-between gap-2">
+                                <Label
+                                  className="text-caption font-medium text-muted-foreground"
+                                  htmlFor={`reply-${item.id}`}
+                                >
+                                  Helpful human reply scratchpad (edit &amp; post manually)
+                                </Label>
+                                <span className="text-caption text-muted-foreground">
+                                  {draftText.length} chars
+                                </span>
+                              </div>
+                              <Textarea
+                                id={`reply-${item.id}`}
+                                onChange={(e) =>
+                                  setEditedReplies((prev) => ({
+                                    ...prev,
+                                    [item.id]: e.target.value,
+                                  }))
+                                }
+                                readOnly={!canEdit}
+                                rows={3}
+                                value={draftText}
+                              />
+                              <div className="flex flex-wrap items-center gap-2">
+                                <Button
+                                  disabled={!draftText.trim()}
+                                  onClick={() =>
+                                    void copyText(
+                                      draftText,
+                                      'Reply copied — open the thread to post it yourself.'
+                                    )
+                                  }
+                                  size="sm"
+                                  type="button"
+                                  variant="outline"
+                                >
+                                  <CopyIcon aria-hidden="true" className="size-3.5" />
+                                  Copy reply
+                                </Button>
+                                {canEdit && item.status !== 'REPLIED' ? (
+                                  <Button
+                                    onClick={() => void updateOpportunity(item.id, 'REPLIED')}
+                                    size="sm"
+                                    type="button"
+                                  >
+                                    <CheckIcon aria-hidden="true" className="size-3.5" />
+                                    Mark as replied
+                                  </Button>
+                                ) : null}
+                              </div>
+                            </div>
+                          ) : null}
+
+                          <div className="flex flex-wrap items-center gap-2 border-t border-[var(--divider,var(--border))] pt-3">
+                            {canEdit ? (
+                              <Button
+                                disabled={isDrafting}
+                                onClick={() => void draftReply(item)}
+                                size="sm"
+                                type="button"
+                                variant="outline"
+                              >
+                                <AiModelsIcon aria-hidden="true" className="size-3.5" />
+                                {isDrafting ? 'Drafting helpful reply…' : 'Draft helpful reply'}
+                              </Button>
+                            ) : null}
+                            <Button asChild size="sm" variant="ghost">
+                              <a href={item.url} rel="noopener noreferrer" target="_blank">
+                                Open thread
+                                <OutwardIcon aria-hidden="true" className="size-3.5" />
+                              </a>
+                            </Button>
+                            {canEdit && !hasScratchpad && item.status !== 'REPLIED' ? (
+                              <Button
+                                onClick={() => void updateOpportunity(item.id, 'REPLIED')}
+                                size="sm"
+                                type="button"
+                                variant="ghost"
+                              >
+                                <CheckIcon aria-hidden="true" className="size-3.5" />
+                                Mark replied
+                              </Button>
+                            ) : null}
+                            {canEdit ? (
+                              <Button
+                                className="ms-auto text-muted-foreground hover:text-foreground"
+                                onClick={() => void updateOpportunity(item.id, 'DISMISSED')}
+                                size="sm"
+                                type="button"
+                                variant="ghost"
+                              >
+                                Dismiss
+                              </Button>
+                            ) : null}
+                          </div>
+                        </article>
+                      )
+                    })}
+                  </div>
+                )}
+              </Section>
+            </div>
+          </div>
+        ) : (
+          <Section
+            actions={
+              <Segmented
+                label="Filter replies"
+                onChange={setInboxFilter}
+                options={[
+                  ['ACTIVE', 'Active'],
+                  ['UNREAD', 'Unread'],
+                  ['REPLIED', 'Replied'],
+                  ['ARCHIVED', 'Archived'],
+                ]}
+                value={inboxFilter}
+              />
+            }
+            description="Respond to early commenters within the first hour — one of the strongest organic reach signals across social feeds."
+            title="First-hour reply inbox"
+          >
+            {visibleInbox.length === 0 ? (
+              <EmptyState
+                description="Public replies on your published Bluesky and Mastodon posts sync here when you run Scan public feeds, and any channel can also ingest replies via API."
+                icon={PublishIcon}
+                title={
+                  inboxFilter === 'ACTIVE'
+                    ? 'No incoming replies synced yet'
+                    : `No ${inboxFilter.toLowerCase()} replies`
+                }
+              />
+            ) : (
+              <Group>
+                {visibleInbox.map((reply) => {
+                  const initial = initialFor(reply.authorName, reply.authorHandle)
+                  return (
+                    <div className="flex flex-col gap-3 px-4 py-4" key={reply.id}>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2.5">
+                          <span
+                            aria-hidden="true"
+                            className="grid size-7 shrink-0 place-items-center rounded-full border border-border bg-muted text-caption font-medium text-foreground"
                           >
-                            Copy reply
-                          </Button>
-                          <Button asChild size="sm" variant="default">
-                            <a href={item.url} rel="noreferrer" target="_blank">
-                              Open thread to reply
+                            {initial}
+                          </span>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-ui-lg font-medium text-foreground">
+                              {reply.authorName || reply.authorHandle}
+                            </span>
+                            {reply.authorHandle ? (
+                              <span className="text-caption text-muted-foreground">
+                                @{reply.authorHandle.replace(/^@/, '')}
+                              </span>
+                            ) : null}
+                            <Pill tone={sourceTone(reply.platform)}>
+                              {sourceLabel(reply.platform)}
+                            </Pill>
+                          </div>
+                        </div>
+                        <Pill tone={statusTone(reply.status)}>{reply.status}</Pill>
+                      </div>
+
+                      <p className="ps-9 text-ui leading-relaxed text-foreground/90 [overflow-wrap:anywhere]">
+                        {reply.body}
+                      </p>
+
+                      <div className="flex flex-wrap items-center gap-2 ps-9">
+                        {reply.remoteUrl ? (
+                          <Button asChild size="sm" variant="outline">
+                            <a href={reply.remoteUrl} rel="noopener noreferrer" target="_blank">
+                              Reply in thread
+                              <OutwardIcon aria-hidden="true" className="size-3.5" />
                             </a>
                           </Button>
-                        </div>
-                      </div>
-                    ) : null}
-                    <div className="flex flex-wrap items-center gap-2">
-                      {canEdit ? (
-                        <Button
-                          disabled={draftingId === item.id}
-                          onClick={() => void draftReply(item)}
-                          size="sm"
-                          type="button"
-                          variant="outline"
-                        >
-                          {draftingId === item.id
-                            ? 'Drafting helpful reply…'
-                            : 'Draft helpful reply'}
-                        </Button>
-                      ) : null}
-                      <Button asChild size="sm" variant="ghost">
-                        <a href={item.url} rel="noreferrer" target="_blank">
-                          Open source thread
-                        </a>
-                      </Button>
-                      {canEdit ? (
-                        <>
+                        ) : null}
+                        {canEdit && reply.status !== 'REPLIED' ? (
                           <Button
-                            onClick={() => void updateOpportunity(item.id, 'REPLIED')}
+                            onClick={() => void updateInboxStatus(reply.id, 'REPLIED')}
                             size="sm"
                             type="button"
                             variant="ghost"
                           >
+                            <CheckIcon aria-hidden="true" className="size-3.5" />
                             Mark replied
                           </Button>
+                        ) : null}
+                        {canEdit && reply.status !== 'ARCHIVED' ? (
                           <Button
-                            onClick={() => void updateOpportunity(item.id, 'DISMISSED')}
+                            className="text-muted-foreground hover:text-foreground"
+                            onClick={() => void updateInboxStatus(reply.id, 'ARCHIVED')}
                             size="sm"
                             type="button"
                             variant="ghost"
                           >
-                            Dismiss
+                            Archive
                           </Button>
-                        </>
-                      ) : null}
+                        ) : canEdit && reply.status === 'ARCHIVED' ? (
+                          <Button
+                            className="text-muted-foreground hover:text-foreground"
+                            onClick={() => void updateInboxStatus(reply.id, 'UNREAD')}
+                            size="sm"
+                            type="button"
+                            variant="ghost"
+                          >
+                            Restore
+                          </Button>
+                        ) : null}
+                      </div>
                     </div>
-                  </article>
-                )
-              })
+                  )
+                })}
+              </Group>
             )}
-          </section>
-        </div>
-      ) : (
-        <section className="grid gap-3">
-          {inbox.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-border bg-card p-8 text-center">
-              <p className="text-sm font-medium text-foreground">Reply inbox is caught up</p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Replies to your recent published Bluesky and Mastodon posts appear here when you run
-                Scan now so you can respond inside the golden first hour.
-              </p>
-            </div>
-          ) : (
-            inbox.map((reply) => (
-              <article
-                className="flex flex-wrap items-start justify-between gap-4 rounded-xl border border-border bg-card p-4"
-                key={reply.id}
-              >
-                <div className="grid gap-1">
-                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                    <span className="font-medium uppercase text-foreground">{reply.platform}</span>
-                    <span>@{reply.authorHandle || reply.authorName}</span>
-                    <span>· {reply.status}</span>
-                  </div>
-                  <p className="text-sm text-foreground">{reply.body}</p>
-                </div>
-                <div className="flex items-center gap-2">
-                  {reply.remoteUrl ? (
-                    <Button asChild size="sm" variant="outline">
-                      <a href={reply.remoteUrl} rel="noreferrer" target="_blank">
-                        Reply on {reply.platform}
-                      </a>
-                    </Button>
-                  ) : null}
-                  {canEdit && reply.status !== 'REPLIED' ? (
-                    <Button
-                      onClick={() => void updateInboxStatus(reply.id, 'REPLIED')}
-                      size="sm"
-                      type="button"
-                      variant="ghost"
-                    >
-                      Mark replied
-                    </Button>
-                  ) : null}
-                </div>
-              </article>
-            ))
-          )}
-        </section>
-      )}
+          </Section>
+        )}
+      </Page>
     </div>
   )
 }

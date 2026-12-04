@@ -1,21 +1,22 @@
 'use client'
 
 import { useState } from 'react'
+import { CheckIcon, PublishIcon } from '@/components/platform-shell/icons'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 
-/** Public email subscribe form on a social set's /p/[slug] creator hub. */
+/** Public email subscribe card on a social set's /p/[slug] creator hub. */
 export function PublicSubscribeForm({ name, slug }: { name: string; slug: string }) {
   const [email, setEmail] = useState('')
   const [subscriberName, setSubscriberName] = useState('')
   const [busy, setBusy] = useState(false)
-  const [status, setStatus] = useState<'idle' | 'done' | 'error'>('idle')
+  const [subscribed, setSubscribed] = useState(false)
   const [errorMessage, setErrorMessage] = useState('')
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault()
-    if (!email.trim()) return
+    if (busy || !email.trim()) return
     setBusy(true)
     setErrorMessage('')
     try {
@@ -30,40 +31,48 @@ export function PublicSubscribeForm({ name, slug }: { name: string; slug: string
       if (!res.ok) {
         const data = (await res.json().catch(() => null)) as { error?: string } | null
         setErrorMessage(data?.error ?? 'Could not subscribe right now.')
-        setStatus('error')
         return
       }
-      setStatus('done')
+      setSubscribed(true)
       setEmail('')
       setSubscriberName('')
     } catch {
       setErrorMessage('Network error while subscribing.')
-      setStatus('error')
     } finally {
       setBusy(false)
     }
   }
 
-  if (status === 'done') {
+  if (subscribed) {
     return (
-      <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm text-emerald-800 dark:text-emerald-200">
-        You&apos;re subscribed to updates from {name}.
+      <div
+        aria-live="polite"
+        className="flex items-center gap-3 rounded-[14.4px] border border-emerald-500/30 bg-emerald-500/10 px-5 py-4 text-sm text-emerald-800 dark:text-emerald-200"
+        role="status"
+      >
+        <CheckIcon aria-hidden="true" className="size-4 shrink-0" />
+        <span>You&apos;re subscribed to release updates from {name}.</span>
       </div>
     )
   }
 
   return (
-    <form className="grid gap-3 rounded-xl border border-border bg-card p-5" onSubmit={submit}>
+    <form
+      className="flex flex-col gap-4 rounded-[14.4px] border border-border bg-card p-5"
+      onSubmit={submit}
+    >
       <div>
         <h2 className="text-base font-semibold text-foreground">Get release updates by email</h2>
-        <p className="text-xs text-muted-foreground">
-          Follow {name}&apos;s changelog and shipping notes directly in your inbox. Unsubscribe
-          anytime.
+        <p className="mt-1 text-sm text-muted-foreground">
+          Follow {name}&apos;s changelog and shipping notes straight in your inbox. One-click
+          unsubscribe anytime.
         </p>
       </div>
-      <div className="grid gap-2 sm:grid-cols-2">
-        <div className="grid gap-1">
-          <Label htmlFor="public-sub-email">Email</Label>
+      <div className="grid gap-3 sm:grid-cols-12 sm:items-end">
+        <div className="grid gap-1.5 sm:col-span-5">
+          <Label className="text-xs text-muted-foreground" htmlFor="public-sub-email">
+            Email
+          </Label>
           <Input
             id="public-sub-email"
             onChange={(e) => setEmail(e.target.value)}
@@ -73,8 +82,10 @@ export function PublicSubscribeForm({ name, slug }: { name: string; slug: string
             value={email}
           />
         </div>
-        <div className="grid gap-1">
-          <Label htmlFor="public-sub-name">Name (optional)</Label>
+        <div className="grid gap-1.5 sm:col-span-4">
+          <Label className="text-xs text-muted-foreground" htmlFor="public-sub-name">
+            Name (optional)
+          </Label>
           <Input
             id="public-sub-name"
             onChange={(e) => setSubscriberName(e.target.value)}
@@ -82,17 +93,18 @@ export function PublicSubscribeForm({ name, slug }: { name: string; slug: string
             value={subscriberName}
           />
         </div>
+        <div className="sm:col-span-3">
+          <Button className="w-full" disabled={busy || !email.trim()} type="submit">
+            <PublishIcon aria-hidden="true" className="size-4" />
+            {busy ? 'Joining…' : 'Subscribe'}
+          </Button>
+        </div>
       </div>
       {errorMessage ? (
         <p className="text-xs text-destructive" role="alert">
           {errorMessage}
         </p>
       ) : null}
-      <div>
-        <Button disabled={busy || !email.trim()} type="submit">
-          {busy ? 'Subscribing…' : 'Subscribe'}
-        </Button>
-      </div>
     </form>
   )
 }

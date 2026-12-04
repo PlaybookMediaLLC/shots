@@ -23,6 +23,7 @@ export default async function WeeklyDigestPage({
       organizationName={access.organization.name}
     >
       <WeeklyDigestWorkspace
+        canCreateProfile={accessAllows(access, 'connection:manage')}
         canEdit={accessAllows(access, 'artifact:edit')}
         sets={sets.map((s) => socialSetSchema.parse(s))}
       />
