@@ -309,11 +309,11 @@ test('closing a dialog opened from a dialog returns focus to each launcher in tu
   await expect(review).toBeVisible()
   await holdsFocus(review)
 
-  // Auto-DM opens from inside the review and takes focus.
+  // Auto-DM notice opens from inside the review and takes focus.
   await review.getByText('More options', { exact: true }).click()
-  const launcher = review.getByRole('button', { name: 'Auto-DM settings', exact: true })
+  const launcher = review.getByRole('button', { name: 'Auto-DM · unavailable', exact: true })
   await launcher.click()
-  const nested = page.getByRole('dialog', { name: 'Prepare Auto-DM campaign', exact: true })
+  const nested = page.getByRole('dialog', { name: 'Auto-DM delivery is not active', exact: true })
   await expect(nested).toBeVisible()
   await holdsFocus(nested)
 

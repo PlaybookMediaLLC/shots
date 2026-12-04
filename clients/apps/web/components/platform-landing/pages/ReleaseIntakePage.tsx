@@ -12,6 +12,7 @@ import { formatQuota } from '../pricing'
 import { ReleaseIntakeFlow } from '../diagrams/ReleaseIntakeFlow'
 
 const SCOPE_NOTES: Record<ApiKeyScope, string> = {
+  'analytics:read': 'Read social analytics reports, attribution clicks, and weekly growth briefs.',
   'release:create': 'Create releases, the input to every launch.',
   'source:write': 'Register source apps that send signed webhooks.',
   'asset:write': 'Create and complete workspace assets.',

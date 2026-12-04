@@ -293,7 +293,15 @@ function RetweetDialog({
   )
   const parsed = rules.map((rule) => fromDraft(rule, timeZone))
   const removal = removeAfter ? Math.round(Number(removeAfter) * 60) : 0
-  const valid = parsed.length > 0 && parsed.every(Boolean) && removal >= 0 && removal <= 10_080
+  const valid =
+    parsed.length > 0 &&
+    parsed.every((rule) => {
+      if (!rule) return false
+      const at = retweetAt(rule, publishAt)
+      return at !== null && at.getTime() > publishAt.getTime()
+    }) &&
+    removal >= 0 &&
+    removal <= 10_080
   const next: Automation = {
     ...automation,
     retweets: parsed.filter((rule): rule is RetweetRule => rule !== null),
@@ -401,11 +409,15 @@ function RetweetDialog({
                   </Button>
                 </div>
                 <p className="text-xs text-muted-foreground" data-testid="retweet-projection">
-                  {at ? (
+                  {at && at.getTime() > publishAt.getTime() ? (
                     <>
                       If published <LocalTime options={WHEN_STYLE} value={publishAt} zone={timeZone} />:
                       reposts <LocalTime options={WHEN_STYLE} value={at} zone={timeZone} />
                     </>
+                  ) : at ? (
+                    <span className="text-amber-700 dark:text-amber-300">
+                      This time is before the post publishes — choose a later time or at least 1 day later.
+                    </span>
                   ) : (
                     'Set a time between one minute and 30 days after publishing.'
                   )}
@@ -494,10 +506,64 @@ function PlugDialog({
     count <= 1_000_000 &&
     text.trim() !== '' &&
     length <= 280
+  const savedPresets = set?.engagementDefaults?.plugPresets ?? []
+  const starterPresets = [
+    {
+      atLikes: 25,
+      id: 'starter-newsletter',
+      metric: 'likes' as const,
+      name: 'Newsletter CTA',
+      text: 'I share weekly build logs & architecture notes like this in our changelog newsletter — subscribe here: https://',
+    },
+    {
+      atLikes: 15,
+      id: 'starter-changelog',
+      metric: 'likes' as const,
+      name: 'Changelog link',
+      text: 'Full release notes, benchmarks, and migration guide: https://',
+    },
+    {
+      atLikes: 10,
+      id: 'starter-try',
+      metric: 'likes' as const,
+      name: 'Try it free',
+      text: 'You can try this in the free sandbox in 2 minutes (no credit card): https://',
+    },
+  ]
+  const [presetName, setPresetName] = React.useState('')
+  const [savingPreset, setSavingPreset] = React.useState(false)
+  const saveAsPreset = async () => {
+    if (!set || !valid) return
+    const label = presetName.trim() || `Plug ${savedPresets.length + 1}`
+    setSavingPreset(true)
+    try {
+      const nextPresets = [
+        ...savedPresets.filter((p) => p.name.toLowerCase() !== label.toLowerCase()),
+        {
+          atLikes: count,
+          id: `plug-${Date.now()}`,
+          metric,
+          name: label.slice(0, 60),
+          text: text.trim(),
+        },
+      ].slice(0, 10)
+      await writeApi.updateSetEngagement(set.id, set.version, {
+        ...set.engagementDefaults,
+        plugPresets: nextPresets,
+      })
+      setPresetName('')
+      toast.success(`Saved "${label}" to Auto-Plug presets.`)
+      router.refresh()
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not save Auto-Plug preset.')
+    } finally {
+      setSavingPreset(false)
+    }
+  }
   const plug = { plugAtLikes: count, plugMetric: metric, plugText: text.trim() }
   return (
     <Dialog onOpenChange={(open) => !open && onClose()} open>
-      <DialogContent className="max-w-lg" data-testid="auto-plug-dialog">
+      <DialogContent className="max-h-[90dvh] max-w-lg overflow-y-auto" data-testid="auto-plug-dialog">
         <DialogHeader>
           <DialogTitle>Auto-Plug</DialogTitle>
           <DialogDescription>
@@ -505,6 +571,43 @@ function PlugDialog({
             six hours, then hourly, for {PLUG_WINDOW_HOURS} hours; it never replies twice.
           </DialogDescription>
         </DialogHeader>
+        <div className="grid gap-1.5">
+          <p className="text-xs font-medium text-muted-foreground">Reusable presets</p>
+          <div className="flex flex-wrap gap-1.5">
+            {savedPresets.map((preset) => (
+              <Button
+                className="h-7 px-2 text-xs"
+                key={preset.id}
+                onClick={() => {
+                  setThreshold(String(preset.atLikes))
+                  setMetric(preset.metric === 'reposts' ? 'reposts' : 'likes')
+                  setText(preset.text)
+                }}
+                size={null}
+                type="button"
+                variant="secondary"
+              >
+                {preset.name}
+              </Button>
+            ))}
+            {starterPresets.map((preset) => (
+              <Button
+                className="h-7 px-2 text-xs"
+                key={preset.id}
+                onClick={() => {
+                  setThreshold(String(preset.atLikes))
+                  setMetric(preset.metric)
+                  setText(preset.text)
+                }}
+                size={null}
+                type="button"
+                variant="outline"
+              >
+                {preset.name}
+              </Button>
+            ))}
+          </div>
+        </div>
         <div className="flex items-center gap-2 text-sm">
           At
           <Input
@@ -544,6 +647,27 @@ function PlugDialog({
             {length} / 280
           </span>
         </Label>
+        {canManageSets && set ? (
+          <div className="flex items-center gap-2">
+            <Input
+              aria-label="Preset name"
+              className="h-8 flex-1 text-xs"
+              maxLength={60}
+              onChange={(event) => setPresetName(event.target.value)}
+              placeholder="Optional preset name (e.g. Product Hunt CTA)"
+              value={presetName}
+            />
+            <Button
+              disabled={!valid || savingPreset}
+              onClick={() => void saveAsPreset()}
+              size="sm"
+              type="button"
+              variant="outline"
+            >
+              {savingPreset ? 'Saving…' : 'Save preset'}
+            </Button>
+          </div>
+        ) : null}
         {text.trim() ? (
           <div className="rounded-lg border border-border p-3 text-sm" data-testid="plug-preview">
             <p className="text-xs text-muted-foreground">Reply preview — not published</p>

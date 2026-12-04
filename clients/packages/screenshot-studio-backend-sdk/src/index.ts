@@ -12,6 +12,29 @@ import {
   type RequestKitExportInput,
 } from './release-kits.ts'
 export * from './release-kits.ts'
+import type {
+  AttributionEventInput,
+  AttributionSummary,
+  ContentPillar,
+  ContentPillarInput,
+  CreateShortLinkInput,
+  CrossAccountQuote,
+  CrossAccountQuoteInput,
+  EngagementOpportunity,
+  EngagementTopic,
+  EngagementTopicInput,
+  EvergreenWinner,
+  GrowthBrief,
+  ShortLink,
+  SocialInboxReply,
+  SwipeItem,
+  SwipeItemInput,
+  VoiceDNAExtractionResult,
+  WeeklyDigestConfig,
+  WeeklyDigestConfigInput,
+  WeeklyDigestRun,
+} from './audience-growth.ts'
+export * from './audience-growth.ts'
 import {
   readinessMutationSchema,
   releaseEvidencePageSchema,
@@ -1934,7 +1957,7 @@ export type BackendXLinksAddonSummary = {
   nextSlotAt: string | null
   priceMonthlyUsd: number
   remaining: number | null
-  status: 'active' | 'canceling' | 'off' | 'past_due' | 'paused'
+  status: 'active' | 'canceling' | 'included' | 'off' | 'past_due' | 'paused'
   used: number
   windowDays: number
 }
@@ -5632,6 +5655,19 @@ export class ScreenshotStudioBackendSDK {
     )
   }
 
+  async scheduleEmailBroadcast(input: {
+    bodyMarkdown: string
+    ctaUrl?: string
+    idempotencyKey: string
+    scheduledFor?: Date | string
+    subject: string
+  }) {
+    return this.request<{ announcement: BackendAnnouncement; created: boolean }>(
+      'v1/announcements/broadcast',
+      { body: input, method: 'POST' }
+    )
+  }
+
   async cancelAnnouncement(id: string) {
     return this.request<{ cancelled: boolean }>(
       `v1/announcements/${encodeURIComponent(id)}/cancel`,
@@ -7037,6 +7073,226 @@ export class ScreenshotStudioBackendSDK {
     return this.request<{ deleted: boolean }>(
       `v1/store-publishing/credentials/${encodeURIComponent(id)}`,
       { method: 'DELETE' }
+    )
+  }
+
+  // --- Phase 1-3 Audience Growth Engine ---
+
+  async listContentPillars(socialSetId: string) {
+    return this.request<{ items: ContentPillar[] }>(
+      `v1/social-sets/${encodeURIComponent(socialSetId)}/pillars`
+    )
+  }
+
+  async seedContentPillars(socialSetId: string) {
+    return this.request<{ items: ContentPillar[] }>(
+      `v1/social-sets/${encodeURIComponent(socialSetId)}/pillars/seed`,
+      { method: 'POST' }
+    )
+  }
+
+  async createContentPillar(socialSetId: string, input: ContentPillarInput) {
+    return this.request<ContentPillar>(
+      `v1/social-sets/${encodeURIComponent(socialSetId)}/pillars`,
+      { body: input, method: 'POST' }
+    )
+  }
+
+  async updateContentPillar(
+    socialSetId: string,
+    pillarId: string,
+    input: Partial<ContentPillarInput>
+  ) {
+    return this.request<ContentPillar>(
+      `v1/social-sets/${encodeURIComponent(socialSetId)}/pillars/${encodeURIComponent(pillarId)}`,
+      { body: input, method: 'PATCH' }
+    )
+  }
+
+  async deleteContentPillar(socialSetId: string, pillarId: string) {
+    return this.request<{ deleted: boolean }>(
+      `v1/social-sets/${encodeURIComponent(socialSetId)}/pillars/${encodeURIComponent(pillarId)}`,
+      { method: 'DELETE' }
+    )
+  }
+
+  async getWeeklyDigestConfig(socialSetId: string) {
+    return this.request<WeeklyDigestConfig>(
+      `v1/social-sets/${encodeURIComponent(socialSetId)}/weekly-digest`
+    )
+  }
+
+  async upsertWeeklyDigestConfig(socialSetId: string, input: WeeklyDigestConfigInput) {
+    return this.request<WeeklyDigestConfig>(
+      `v1/social-sets/${encodeURIComponent(socialSetId)}/weekly-digest`,
+      { body: input, method: 'PUT' }
+    )
+  }
+
+  async listWeeklyDigestRuns(socialSetId: string, limit = 10) {
+    return this.request<{ items: WeeklyDigestRun[] }>(
+      `v1/social-sets/${encodeURIComponent(socialSetId)}/weekly-digest/runs?limit=${limit}`
+    )
+  }
+
+  async runWeeklyProofDigest(socialSetId: string, force = true) {
+    return this.request<WeeklyDigestRun>(
+      `v1/social-sets/${encodeURIComponent(socialSetId)}/weekly-digest/run-now`,
+      { body: { force }, method: 'POST' }
+    )
+  }
+
+  async extractVoiceDNA(socialSetId: string, apply = false) {
+    return this.request<VoiceDNAExtractionResult>(
+      `v1/social-sets/${encodeURIComponent(socialSetId)}/writing-assistant/extract-voice`,
+      { body: { apply }, method: 'POST' }
+    )
+  }
+
+  async listSwipeItems(socialSetId?: string, limit = 50) {
+    const query = new URLSearchParams({ limit: String(limit) })
+    if (socialSetId) query.set('socialSetId', socialSetId)
+    return this.request<{ items: SwipeItem[] }>(`v1/swipe-items?${query.toString()}`)
+  }
+
+  async createSwipeItem(input: SwipeItemInput) {
+    return this.request<SwipeItem>('v1/swipe-items', { body: input, method: 'POST' })
+  }
+
+  async deleteSwipeItem(itemId: string) {
+    return this.request<{ deleted: boolean }>(`v1/swipe-items/${encodeURIComponent(itemId)}`, {
+      method: 'DELETE',
+    })
+  }
+
+  async listEngagementTopics() {
+    return this.request<{ items: EngagementTopic[] }>('v1/engage/topics')
+  }
+
+  async createEngagementTopic(input: EngagementTopicInput) {
+    return this.request<EngagementTopic>('v1/engage/topics', { body: input, method: 'POST' })
+  }
+
+  async deleteEngagementTopic(topicId: string) {
+    return this.request<{ deleted: boolean }>(`v1/engage/topics/${encodeURIComponent(topicId)}`, {
+      method: 'DELETE',
+    })
+  }
+
+  async listEngagementOpportunities(status = '', limit = 40) {
+    const query = new URLSearchParams({ limit: String(limit) })
+    if (status) query.set('status', status)
+    return this.request<{ items: EngagementOpportunity[] }>(
+      `v1/engage/opportunities?${query.toString()}`
+    )
+  }
+
+  async updateEngagementOpportunity(
+    itemId: string,
+    input: { draftedReply?: string | null; status?: EngagementOpportunity['status'] }
+  ) {
+    return this.request<EngagementOpportunity>(
+      `v1/engage/opportunities/${encodeURIComponent(itemId)}`,
+      { body: input, method: 'PATCH' }
+    )
+  }
+
+  async scanEngagementTopics(topicId?: string) {
+    return this.request<{ items: EngagementOpportunity[] }>('v1/engage/scan', {
+      body: topicId ? { topicId } : {},
+      method: 'POST',
+    })
+  }
+
+  async listSocialInboxReplies(status = '', limit = 50) {
+    const query = new URLSearchParams({ limit: String(limit) })
+    if (status) query.set('status', status)
+    return this.request<{ items: SocialInboxReply[] }>(`v1/engage/inbox?${query.toString()}`)
+  }
+
+  async updateSocialInboxReply(itemId: string, status: SocialInboxReply['status']) {
+    return this.request<SocialInboxReply>(`v1/engage/inbox/${encodeURIComponent(itemId)}`, {
+      body: { status },
+      method: 'PATCH',
+    })
+  }
+
+  async listCrossAccountQuotes(rootScheduledPostId: string) {
+    return this.request<{ items: CrossAccountQuote[] }>(
+      `v1/scheduled-posts/${encodeURIComponent(rootScheduledPostId)}/cross-quotes`
+    )
+  }
+
+  async createCrossAccountQuote(rootScheduledPostId: string, input: CrossAccountQuoteInput) {
+    return this.request<CrossAccountQuote>(
+      `v1/scheduled-posts/${encodeURIComponent(rootScheduledPostId)}/cross-quotes`,
+      { body: input, method: 'POST' }
+    )
+  }
+
+  async deleteCrossAccountQuote(rootScheduledPostId: string, quoteId: string) {
+    return this.request<{ deleted: boolean }>(
+      `v1/scheduled-posts/${encodeURIComponent(rootScheduledPostId)}/cross-quotes/${encodeURIComponent(quoteId)}`,
+      { method: 'DELETE' }
+    )
+  }
+
+  async listEvergreenWinners(socialSetId: string, minAgeDays = 30, limit = 10) {
+    return this.request<{ items: EvergreenWinner[] }>(
+      `v1/social-sets/${encodeURIComponent(socialSetId)}/evergreen-winners?minAgeDays=${minAgeDays}&limit=${limit}`
+    )
+  }
+
+  async subscribePublicProfile(slug: string, input: { email: string; name?: string | null }) {
+    return this.request<{ added: number; skipped: number }>(
+      `v1/internal/public-profiles/${encodeURIComponent(slug)}/subscribe`,
+      { body: input, method: 'POST' }
+    )
+  }
+
+  async listShortLinks(limit = 50) {
+    return this.request<{ items: ShortLink[] }>(`v1/short-links?limit=${limit}`)
+  }
+
+  async createShortLink(input: CreateShortLinkInput) {
+    return this.request<ShortLink>('v1/short-links', { body: input, method: 'POST' })
+  }
+
+  async resolveShortLinkClick(code: string) {
+    return this.request<{ destinationUrl: string }>(
+      `v1/internal/short-links/${encodeURIComponent(code)}/click`,
+      { method: 'POST' }
+    )
+  }
+
+  async recordAttributionEvent(orgId: string, input: AttributionEventInput) {
+    return this.request<{ recorded: boolean }>(
+      `v1/internal/attribution/${encodeURIComponent(orgId)}`,
+      { body: input, method: 'POST' }
+    )
+  }
+
+  async getAttributionSummary(days = 30) {
+    return this.request<AttributionSummary>(`v1/attribution/summary?days=${days}`)
+  }
+
+  async listGrowthBriefs(socialSetId: string, limit = 8) {
+    return this.request<{ items: GrowthBrief[] }>(
+      `v1/social-sets/${encodeURIComponent(socialSetId)}/growth-briefs?limit=${limit}`
+    )
+  }
+
+  async generateGrowthBrief(socialSetId: string, days = 30) {
+    return this.request<GrowthBrief>(
+      `v1/social-sets/${encodeURIComponent(socialSetId)}/growth-briefs/generate`,
+      { body: { days }, method: 'POST' }
+    )
+  }
+
+  async applyGrowthInsight(socialSetId: string, briefId: string, insightId: string) {
+    return this.request<GrowthBrief>(
+      `v1/social-sets/${encodeURIComponent(socialSetId)}/growth-briefs/${encodeURIComponent(briefId)}/insights/${encodeURIComponent(insightId)}/apply`,
+      { method: 'POST' }
     )
   }
 }

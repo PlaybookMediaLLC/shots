@@ -362,7 +362,7 @@ func TestEveryToolIsTenantIsolated(t *testing.T) {
 	session := f.session("a")
 
 	listed, err := session.ListTools(f.ctx, nil)
-	if err != nil || len(listed.Tools) != 27 {
+	if err != nil || len(listed.Tools) != 31 {
 		t.Fatalf("tools/list: %d %v", len(listed.Tools), err)
 	}
 
@@ -599,7 +599,7 @@ func TestEntitlementRefusalMatchesREST(t *testing.T) {
 	f := newFixture(t)
 	body, isError := f.call(f.session("free"), "listReleases", map[string]any{})
 	refusedWith(t, "listReleases", body, isError, "workspace_feature_not_entitled")
-	if body["status"] != float64(403) || body["feature"] != "workspace:use" || body["currentPlan"] != "free" ||
+	if body["status"] != float64(403) || body["feature"] != "workspace:paid" || body["currentPlan"] != "free" ||
 		body["requiredPlan"] != "pro" {
 		t.Fatalf("free workspace: %v", body)
 	}
@@ -635,7 +635,7 @@ func TestScopesLimitTheToolList(t *testing.T) {
 		names = append(names, tool.Name)
 	}
 	// The SDK lists tools by name.
-	want := []string{"bestPostingTimes", "captureScreenshot", "createAssetDownloadUrl", "getCampaign", "getContentDraft", "getSocialSet", "listApprovals", "listCalendarPosts", "listCampaigns", "listCaptureRecipes", "listContentDraftActivity", "listContentDraftPosts", "listContentDrafts", "listDraftComments", "listEnvironments", "listProductSurfaces", "listReleases", "listScheduledPosts", "listSocialSets", "lookupSocialSetMentions"}
+	want := []string{"bestPostingTimes", "captureScreenshot", "createAssetDownloadUrl", "getAccountAnalytics", "getCampaign", "getContentDraft", "getSocialSet", "listApprovals", "listCalendarPosts", "listCampaigns", "listCaptureRecipes", "listContentDraftActivity", "listContentDraftPosts", "listContentDrafts", "listContentPillars", "listDraftComments", "listEngagementOpportunities", "listEnvironments", "listProductSurfaces", "listReleases", "listScheduledPosts", "listSocialSets", "listSwipeItems", "lookupSocialSetMentions"}
 	if !slices.Equal(names, want) {
 		t.Fatalf("read-only key tools=%v", names)
 	}

@@ -21,10 +21,17 @@ func TestMonthlyQuotaPeriods(t *testing.T) {
 }
 
 func TestPlanQuotasCoverEveryPlan(t *testing.T) {
-	// There is no free plan: a workspace without a subscription has no allowance.
+	// Starter Free Sandbox grants bounded drafting, asset, and AI allowances.
+	freeWant := map[string]int{
+		QuotaAPIWriteMinute: 60,
+		QuotaJobsConcurrent: 2,
+		QuotaAICredits:      50,
+		QuotaPosts:          10,
+		QuotaEmails:         0,
+	}
 	for name, limit := range planQuotas["free"] {
-		if limit != 0 {
-			t.Fatalf("free %s=%d want 0", name, limit)
+		if limit != freeWant[name] {
+			t.Fatalf("free %s=%d want %d", name, limit, freeWant[name])
 		}
 	}
 	for _, plan := range []string{"pro", "business", "enterprise"} {
@@ -34,8 +41,7 @@ func TestPlanQuotasCoverEveryPlan(t *testing.T) {
 			}
 		}
 	}
-	// docs/rfcs/023: AI credits sized for a 50% gross margin at 30% use.
-	want := map[string]int{"free": 0, "pro": 600, "business": 3_000, "enterprise": 15_000}
+	want := map[string]int{"free": 50, "pro": 600, "business": 3_000, "enterprise": 15_000}
 	for plan, credits := range want {
 		if planQuotas[plan][QuotaAICredits] != credits {
 			t.Fatalf("%s AI credits=%d want %d", plan, planQuotas[plan][QuotaAICredits], credits)

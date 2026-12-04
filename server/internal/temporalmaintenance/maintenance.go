@@ -39,7 +39,7 @@ var Jobs = []string{
 	"workspace-cleanup", "audit-retention", "scheduled-posts", "notifications",
 	"notifications-maintain", "account-deletions", "automation-reminders", "webhooks", "social-analytics",
 	"social-token-refresh", "asset-cleanup", "outbox-retention", "voice-cleanup",
-	"voice-commands", "notification-retention",
+	"voice-commands", "notification-retention", "weekly-digest",
 }
 
 // ScheduledJobs are the hourly and daily destructive, cleanup, and retention

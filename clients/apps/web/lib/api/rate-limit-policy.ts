@@ -139,3 +139,17 @@ export const STORE_REVIEW_COMMENT_RATE_LIMIT: RateLimitPolicy = {
   name: 'store-review-comment',
   windowMs: 10 * 60_000,
 }
+
+/** Public signup attribution submissions per client and workspace. */
+export const PUBLIC_ATTRIBUTION_RATE_LIMIT: RateLimitPolicy = {
+  maxRequests: 30,
+  name: 'public-attribution',
+  windowMs: 10 * 60_000,
+}
+
+/** Public profile email captures per client and profile slug. */
+export const PUBLIC_PROFILE_SUBSCRIBE_RATE_LIMIT: RateLimitPolicy = {
+  maxRequests: 10,
+  name: 'public-profile-subscribe',
+  windowMs: 10 * 60_000,
+}

@@ -217,17 +217,26 @@ var (
 	ErrCreatorPermissions = errors.New("TikTok publishing permissions are unavailable; refresh the account before scheduling")
 )
 
-// Check refuses unavailable account controls and media outside the creator's allowance.
+// Check refuses unavailable account controls and video media outside the creator's allowance.
 func (c *TikTokCreator) Check(o *TikTokOptions, durationMs int) error {
-	if c == nil || o == nil || c.MaxDurationSeconds <= 0 {
-		return ErrCreatorPermissions
-	}
-	// An app draft's privacy is chosen in TikTok; its length still counts.
-	if !o.SendToApp && !slices.Contains(c.PrivacyLevels, o.Privacy) {
-		return fmt.Errorf("the TikTok account no longer offers the chosen privacy")
+	if err := c.CheckPhoto(o); err != nil {
+		return err
 	}
 	if durationMs <= 0 || durationMs > c.MaxDurationSeconds*1000 {
 		return ErrVideoTooLong
+	}
+	return nil
+}
+
+// CheckPhoto validates TikTok creator permissions, privacy, and interaction
+// controls for photo carousel posts (which have no video duration).
+func (c *TikTokCreator) CheckPhoto(o *TikTokOptions) error {
+	if c == nil || o == nil || c.MaxDurationSeconds <= 0 {
+		return ErrCreatorPermissions
+	}
+	// An app draft's privacy is chosen in TikTok.
+	if !o.SendToApp && !slices.Contains(c.PrivacyLevels, o.Privacy) {
+		return fmt.Errorf("the TikTok account no longer offers the chosen privacy")
 	}
 	if o.AllowComments && c.CommentDisabled || o.AllowDuet && c.DuetDisabled || o.AllowStitch && c.StitchDisabled {
 		return fmt.Errorf("TikTok account settings do not permit the selected interactions")

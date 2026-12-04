@@ -23,10 +23,39 @@ type EngagementRule struct {
 	Text    string `json:"text,omitempty"`
 }
 
-// Engagement is the X follow-ups a set's new drafts start with.
+// PlugPreset is a reusable Auto-Plug CTA saved on a SocialSet for 1-click reuse.
+type PlugPreset struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Text    string `json:"text"`
+	AtLikes int    `json:"atLikes"`
+	Metric  string `json:"metric,omitempty"`
+}
+
+// Engagement is the X follow-ups and growth defaults a set's new drafts start with.
 type Engagement struct {
-	AutoRepost EngagementRule `json:"autoRepost"`
-	AutoPlug   EngagementRule `json:"autoPlug"`
+	AutoRepost         EngagementRule `json:"autoRepost"`
+	AutoPlug           EngagementRule `json:"autoPlug"`
+	PlugPresets        []PlugPreset   `json:"plugPresets,omitempty"`
+	AutoUTM            bool           `json:"autoUtm,omitempty"`
+	UTMCampaignDefault string         `json:"utmCampaignDefault,omitempty"`
+}
+
+// VoiceDNA captures measurable structural traits extracted from real posts
+// (cadence, punctuation, perspective, rhetorical frames, and negative constraints).
+type VoiceDNA struct {
+	MedianWords      int      `json:"medianWords,omitempty"`
+	PunctuationStyle string   `json:"punctuationStyle,omitempty"`
+	PerspectiveRatio string   `json:"perspectiveRatio,omitempty"`
+	RhetoricalFrames []string `json:"rhetoricalFrames,omitempty"`
+	NeverSays        []string `json:"neverSays,omitempty"`
+}
+
+// CustomPrompt is a reusable slash-command writing transform saved on a SocialSet.
+type CustomPrompt struct {
+	ID          string `json:"id"`
+	Label       string `json:"label"`
+	Instruction string `json:"instruction"`
 }
 
 // StyleGuide is how a set writes; it refines the workspace brand voice.
@@ -39,6 +68,9 @@ type StyleGuide struct {
 	Openings          []string          `json:"openings"`
 	Endings           []string          `json:"endings"`
 	PlatformGuidance  map[string]string `json:"platformGuidance"`
+	VoiceDNA          *VoiceDNA         `json:"voiceDna,omitempty"`
+	MemoryRules       []string          `json:"memoryRules,omitempty"`
+	CustomPrompts     []CustomPrompt    `json:"customPrompts,omitempty"`
 }
 
 // WritingAssistant is a set's assistant: created or not, turned off or not,
@@ -73,6 +105,10 @@ func (SocialSet) Fields() []ent.Field {
 		field.JSON("engagement_defaults", Engagement{}).StorageKey("engagementDefaults").Default(Engagement{}),
 		field.Bool("public_profile").StorageKey("publicProfile").Default(false),
 		field.String("public_slug").StorageKey("publicSlug").Immutable(),
+		field.String("public_bio").StorageKey("publicBio").Optional().Nillable(),
+		field.String("public_website_url").StorageKey("publicWebsiteUrl").Optional().Nillable(),
+		field.Bool("public_email_capture").StorageKey("publicEmailCapture").Default(false),
+		field.Bool("public_indexable").StorageKey("publicIndexable").Default(false),
 		field.JSON("writing_assistant", WritingAssistant{}).StorageKey("writingAssistant").Default(WritingAssistant{}),
 		field.Int("version").StorageKey("version").Default(1),
 		field.String("created_by_user_id").StorageKey("createdByUserId").Optional().Nillable(),

@@ -167,7 +167,22 @@ function logFailure(route: string, requestId: string, detail: unknown): Response
 async function readBody(contract: RouteContract, request: NextRequest): Promise<unknown> {
   if (contract.body === noInputSchema) return undefined
   const text = await readBoundedText(request, contract.maxBodyBytes)
-  return contract.bodyFormat === bodyFormatSchema.enum.text ? text : JSON.parse(text)
+  if (contract.bodyFormat === bodyFormatSchema.enum.text) return text
+  if (text.trim() === '') return undefined
+  if (
+    contract.cookieFree &&
+    request.headers
+      .get('content-type')
+      ?.toLowerCase()
+      .startsWith('application/x-www-form-urlencoded')
+  ) {
+    const form: Record<string, string> = {}
+    for (const [key, value] of new URLSearchParams(text).entries()) {
+      if (value.trim() !== '') form[key] = value
+    }
+    return form
+  }
+  return JSON.parse(text)
 }
 
 async function readRaw(
@@ -236,6 +251,33 @@ async function renderOutput(
     : NextResponse.json(parsed.data, { status })
 }
 
+function withCors(contract: RouteContract, response: Response): Response {
+  if (!contract.allowCors) return response
+  const headers = new Headers(response.headers)
+  if (!headers.has('Access-Control-Allow-Origin')) {
+    headers.set('Access-Control-Allow-Origin', '*')
+  }
+  return new Response(response.body, {
+    headers,
+    status: response.status,
+    statusText: response.statusText,
+  })
+}
+
+function checkPreflight(contract: RouteContract, request: NextRequest): Response | null {
+  if (!contract.cookieFree && isCrossOriginCookieMutation(request)) {
+    return failureResponse(
+      failureForStatus(403, 'Cross-origin cookie-authenticated writes are not allowed.')
+    )
+  }
+  if (contract.shell && request.headers.has(platformHeaders['x-api-key'])) {
+    return failureResponse(
+      failureForStatus(403, 'Shell endpoints require a signed-in user session, not an API key.')
+    )
+  }
+  return null
+}
+
 async function runRoute(
   contract: RouteContract,
   binding: ErasedBinding,
@@ -243,31 +285,24 @@ async function runRoute(
   params: RouteParams
 ): Promise<Outcome> {
   const requestId = getRequestId(request.headers)
-  if (isCrossOriginCookieMutation(request)) {
-    return {
-      access: undefined,
-      response: failureResponse(
-        failureForStatus(403, 'Cross-origin cookie-authenticated writes are not allowed.')
-      ),
-    }
-  }
-  if (contract.shell && request.headers.has(platformHeaders['x-api-key'])) {
-    const message = 'Shell endpoints require a signed-in user session, not an API key.'
-    return { access: undefined, response: failureResponse(failureForStatus(403, message)) }
-  }
+  const blocked = checkPreflight(contract, request)
+  if (blocked) return { access: undefined, response: withCors(contract, blocked) }
   let access: unknown
   try {
     const raw = readRawOnce(contract, request, params)
     access = await binding.auth({ raw, request })
     const input = await parseInput(contract, await raw())
     const output = await binding.handler({ ...input, access, request, requestId })
-    return { access, response: await renderOutput(contract, binding, output, requestId) }
+    return {
+      access,
+      response: withCors(contract, await renderOutput(contract, binding, output, requestId)),
+    }
   } catch (error) {
     const failure = toApiFailure(error)
     const response = failure
       ? failureResponse(failure)
       : logFailure(contract.name, requestId, error)
-    return { access, response }
+    return { access, response: withCors(contract, response) }
   }
 }
 

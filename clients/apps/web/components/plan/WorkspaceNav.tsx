@@ -7,7 +7,11 @@ import { cn } from '@/lib/utils'
 
 const ACTIVE = {
   drafts: 'Posts',
+  digest: 'Weekly digest',
   plan: 'Calendar',
+  engage: 'Engage',
+  email: 'Email',
+  batches: 'Bulk tools',
   analyze: 'Analyze',
   links: 'Link checks',
 }

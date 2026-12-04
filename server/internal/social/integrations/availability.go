@@ -71,7 +71,7 @@ func (m *Manager) ConnectionStatus(id string, showHidden bool) (string, bool) {
 		if os.Getenv("PLATFORM_SOCIAL_BLUESKY_ENABLED") != "true" {
 			return "disabled", true
 		}
-	case "substack":
+	case "devto", "hashnode", "substack":
 		return "unsupported", true
 	default:
 		return "", false

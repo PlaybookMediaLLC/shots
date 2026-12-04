@@ -101,12 +101,16 @@ export function getE2EObjectStoreBucket(): string {
  * itself become a bypass. The Go backend reads `workspace_entitlement` on
  * every check, so the grant applies to the next request.
  */
-export async function grantWorkspacePlan(organizationId: string, plan: string): Promise<void> {
+export async function grantWorkspacePlan(
+  organizationId: string,
+  plan: string,
+  status: string = 'active'
+): Promise<void> {
   await db.query(
     `INSERT INTO workspace_entitlement ("organizationId", plan, status, "updatedAt")
-     VALUES ($1, $2, 'active', now())
+     VALUES ($1, $2, $3, now())
      ON CONFLICT ("organizationId")
-     DO UPDATE SET plan = EXCLUDED.plan, status = 'active', "updatedAt" = now()`,
-    [organizationId, plan]
+     DO UPDATE SET plan = EXCLUDED.plan, status = EXCLUDED.status, "updatedAt" = now()`,
+    [organizationId, plan, status]
   )
 }

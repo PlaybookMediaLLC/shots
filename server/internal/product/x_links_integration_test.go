@@ -9,9 +9,7 @@ import (
 
 func TestXLinksAddonSyncAndRollingQuota(t *testing.T) {
 	w := newTestWorkspace(t)
-	subscribe(t, w.ctx, w.repo, w.org, "pro")
-
-	// Default: add-on is off, so outbound X links must be stripped.
+	// Starter Free includes 0 X link posts; without the add-on outbound X links must be stripped.
 	decision, err := w.repo.PrepareXLinkSend(w.ctx, w.org, nil, "root", "post-off:root", 1)
 	if err != nil {
 		t.Fatalf("PrepareXLinkSend(off) error = %v", err)
@@ -193,5 +191,20 @@ func TestXLinksAddonSyncAndRollingQuota(t *testing.T) {
 	sBasePaused, err := w.repo.GetXLinksSummary(w.ctx, w.org, false, time.Now().UTC())
 	if err != nil || sBasePaused.Enabled {
 		t.Fatalf("expected disabled when base plan is inactive, got %+v, %v", sBasePaused, err)
+	}
+
+	// Upgrading to Pro stacks 15 included X link slots on top of the active add-on (15 + 5 = 20).
+	subscribe(t, w.ctx, w.repo, w.org, "pro")
+	sProCombined, err := w.repo.GetXLinksSummary(w.ctx, w.org, true, time.Now().UTC())
+	if err != nil || !sProCombined.Enabled || sProCombined.Limit == nil || *sProCombined.Limit != 20 {
+		t.Fatalf("expected Pro + add-on limit 20, got %+v, %v", sProCombined, err)
+	}
+
+	// A Pro workspace without any add-on row gets status="included" and limit=15 out of the box.
+	wPro := newTestWorkspace(t)
+	subscribe(t, wPro.ctx, wPro.repo, wPro.org, "pro")
+	sProIncluded, err := wPro.repo.GetXLinksSummary(wPro.ctx, wPro.org, true, time.Now().UTC())
+	if err != nil || !sProIncluded.Enabled || sProIncluded.Status != "included" || sProIncluded.Limit == nil || *sProIncluded.Limit != 15 {
+		t.Fatalf("expected Pro included summary limit 15, got %+v, %v", sProIncluded, err)
 	}
 }

@@ -4,6 +4,7 @@ import * as React from 'react'
 import Link from 'next/link'
 import { domToPng } from 'modern-screenshot'
 import { DAY_STYLE, LocalTime, useWhen } from '@/components/drafts/local-time'
+import { Group, Page, Row } from '@/components/platform-ui'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Combobox } from '@/components/ui/combobox'
@@ -68,6 +69,7 @@ import { downloadBlob } from '@/lib/export/export-design'
 import { isTimeZone } from '@/lib/write/zoned-time'
 import { ChartBoundary, MetricChart } from './MetricChart'
 import { BrandSummary } from './BrandSummary'
+import { GrowthBriefAndAttributionPanel } from './GrowthBriefAndAttributionPanel'
 import { Hourly } from './Hourly'
 import { ChartShare } from './ChartShare'
 import { InfoTip } from './InfoTip'
@@ -273,18 +275,36 @@ export function AnalyzeWorkspace({
     })
   if (!publicToken && !accounts.length)
     return (
-      <div>
+      <div className="flex h-full min-h-0 flex-col overflow-y-auto">
         <WorkspaceNav active="analyze" />
         <AnalyzeNav active="Overview" />
-        <main className="mx-auto max-w-7xl space-y-2 p-4 sm:p-6">
-          <h1 className="text-2xl font-semibold">Analyze</h1>
-          <p className="text-sm text-muted-foreground">
-            Connect a social account to collect analytics.
-          </p>
-          <Button asChild variant="outline">
-            <Link href="/settings/publishing-brands">Connect a social account</Link>
-          </Button>
-        </main>
+        <Page
+          actions={
+            canManage ? (
+              <Button asChild>
+                <Link href="/settings/publishing-brands">Connect a social account</Link>
+              </Button>
+            ) : null
+          }
+          description="Measure channel engagement, turn 30-day performance into Voice Memory rules, and track clicks and signups with /r/ short links."
+          title="Analyze"
+        >
+          <Group>
+            <Row
+              description="Follower trends, hourly posting windows, and post performance populate once an account is connected. Tracked /r/ short links and Growth Briefs work right away."
+              label="Connect a social account to collect channel metrics"
+              layout="inline"
+            />
+          </Group>
+          {sets[0] ? (
+            <GrowthBriefAndAttributionPanel
+              canManage={canManage}
+              key={sets[0].id}
+              socialSetId={sets[0].id}
+              socialSetName={sets[0].name}
+            />
+          ) : null}
+        </Page>
       </div>
     )
   return (
@@ -729,6 +749,20 @@ export function AnalyzeWorkspace({
             )}
           </>
         )}
+        {!publicToken
+          ? (() => {
+              const activeSet =
+                brand ?? sets.find((s) => s.id === selectedAccount?.socialSetId) ?? sets[0]
+              return activeSet ? (
+                <GrowthBriefAndAttributionPanel
+                  canManage={canManage}
+                  key={activeSet.id}
+                  socialSetId={activeSet.id}
+                  socialSetName={activeSet.name}
+                />
+              ) : null
+            })()
+          : null}
         {row ? (
           <Dialog
             open

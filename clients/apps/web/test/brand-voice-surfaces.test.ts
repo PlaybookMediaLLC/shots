@@ -28,6 +28,7 @@ const VOICED_SURFACES: Record<string, string> = {
   'lib/ai/agents/grid-lines.ts': 'grid video headlines',
   'lib/ai/store-screenshots/copy.ts': 'store screenshot and Story Set headlines',
   'lib/write/refine.ts': 'Refine and the writing assistant',
+  'lib/write/audience-ai.ts': '4-angle hooks, URL repurposing, and helpful engagement replies',
   'lib/write/code-caption.ts': 'code image captions',
   'lib/link-preview/suggest.ts': 'share titles and descriptions',
   'lib/ai/agents/editor-assist.ts': 'design versions, which may add a subheadline',

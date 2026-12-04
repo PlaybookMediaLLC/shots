@@ -181,10 +181,15 @@ func TestStartNeedsTheOnboardingFeature(t *testing.T) {
 	if _, err := service.Start(context.Background(), w.owner, StartInput{URL: "https://acme.test"}); !errors.As(err, &notEntitled) {
 		t.Fatalf("disabled flag: %v", err)
 	}
-	free := newTestWorkspace(t, "free")
+	withheld := newTestWorkspace(t, "free")
+	if _, err := withheld.db.SQL.ExecContext(context.Background(),
+		`UPDATE workspace_entitlement SET "featureOverrides"='{"onboarding:agent":false}'::jsonb WHERE "organizationId"=$1`,
+		withheld.org); err != nil {
+		t.Fatal(err)
+	}
 	t.Setenv("PLATFORM_ONBOARDING_AGENT", "")
-	if _, err := service.Start(context.Background(), free.owner, StartInput{URL: "https://acme.test"}); !errors.As(err, &notEntitled) {
-		t.Fatalf("free workspace: %v", err)
+	if _, err := service.Start(context.Background(), withheld.owner, StartInput{URL: "https://acme.test"}); !errors.As(err, &notEntitled) {
+		t.Fatalf("withheld workspace: %v", err)
 	}
 }
 

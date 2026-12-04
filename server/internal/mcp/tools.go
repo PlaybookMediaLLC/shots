@@ -112,6 +112,17 @@ var toolTable = []struct {
 	{"listProductSurfaces", readOnly, 0, listProductSurfaces, ""},
 	{"listCaptureRecipes", readOnly, 0, listCaptureRecipes, ""},
 	{"createCaptureJob", write, 0, createCaptureJob, ""},
+	{"getAccountAnalytics", readOnly, 0, getAccountAnalytics, ""},
+	{"listContentPillars", readOnly, 0, listContentPillars, ""},
+	{"runWeeklyProofDigest", write, 0, runWeeklyProofDigest,
+		"Generates a weekly proof-of-work digest from recent shipped releases and creates editable drafts in the social set for human review. Never approves or publishes automatically."},
+	{"listEngagementOpportunities", readOnly, 0, listEngagementOpportunities, ""},
+	{"listShortLinks", readOnly, 0, listShortLinks, ""},
+	{"createShortLink", write, 0, createShortLink, ""},
+	{"getAttributionSummary", readOnly, 0, getAttributionSummary, ""},
+	{"listGrowthBriefs", readOnly, 0, listGrowthBriefs, ""},
+	{"listSwipeItems", readOnly, 0, listSwipeItems, ""},
+	{"createSwipeItem", write, 0, createSwipeItem, ""},
 }
 
 func buildTools() ([]*shotsTool, error) {

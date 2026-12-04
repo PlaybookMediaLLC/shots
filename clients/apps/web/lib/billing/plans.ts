@@ -1,8 +1,9 @@
 import { z } from 'zod'
 
 /**
- * Workspace plans. There is no free plan: `free` is the state of a workspace
- * without a subscription, which keeps its owner's seat and grants nothing else.
+ * Workspace plans. `free` is the Starter Free Sandbox (1 seat, 2 social
+ * channels, 10 posts/mo, 50 AI credits/mo) so developers and solo founders can
+ * experience real drafting, voice, and scheduling before upgrading.
  */
 export const workspacePlanSchema = z.enum(['free', 'pro', 'business', 'enterprise'])
 export type WorkspacePlan = z.infer<typeof workspacePlanSchema>
@@ -45,6 +46,17 @@ export const WORKSPACE_ADDONS = {
   WorkspaceAddonKey,
   { limit: number; priceMonthlyUsd: number; windowDays: number }
 >
+
+/**
+ * Rolling 30-day X link posts included with each base plan before any add-on
+ * (mirrors `IncludedXLinksLimit` in server/internal/product/x_links.go).
+ */
+export const INCLUDED_X_LINKS_LIMIT: Record<WorkspacePlan, number | null> = {
+  free: 0,
+  pro: 15,
+  business: 50,
+  enterprise: null,
+}
 
 /**
  * Credits a launch uses on the default models: an estimate in
@@ -109,8 +121,8 @@ export const workspaceFeatureSchema = z.enum([
   'campaign:workflow',
   // Hand-written content drafts scheduled to channels (RFC 013).
   'content:drafts',
-  // The onboarding agent (docs/rfcs/032). Every paid plan includes it;
-  // PLATFORM_ONBOARDING_AGENT in the backend can limit or disable it.
+  // The onboarding agent (docs/rfcs/032). Starter Free Sandbox and paid plans
+  // include it; PLATFORM_ONBOARDING_AGENT in the backend can limit or disable it.
   'onboarding:agent',
 ])
 export type WorkspaceFeature = z.infer<typeof workspaceFeatureSchema>
@@ -139,13 +151,13 @@ export const featureOverrideSchema = z
   .default({})
 
 const minimumPlanByFeature: Record<WorkspaceFeature, WorkspacePlan> = {
-  'asset:create': 'pro',
-  'asset:read': 'pro',
-  'asset:update': 'pro',
-  'asset:delete': 'pro',
-  'release:create': 'pro',
-  'source-app:create': 'pro',
-  'workspace:use': 'pro',
+  'asset:create': 'free',
+  'asset:read': 'free',
+  'asset:update': 'free',
+  'asset:delete': 'free',
+  'release:create': 'free',
+  'source-app:create': 'free',
+  'workspace:use': 'free',
   'workspace:paid': 'pro',
   'content:scheduling-advanced': 'pro',
   'enterprise:audit-drain': 'enterprise',
@@ -154,19 +166,19 @@ const minimumPlanByFeature: Record<WorkspaceFeature, WorkspacePlan> = {
   'enterprise:white-label': 'enterprise',
   'enterprise:permission-groups': 'enterprise',
   'campaign:workflow': 'pro',
-  'content:drafts': 'pro',
-  'onboarding:agent': 'pro',
+  'content:drafts': 'free',
+  'onboarding:agent': 'free',
 }
 
 /** Mirrors `planQuotas` in server/internal/product/quota.go. */
 const planQuotas = {
   free: {
-    'ai:credits:monthly': 0,
-    'api:write:minute': 0,
+    'ai:credits:monthly': 50,
+    'api:write:minute': 60,
     'emails:monthly': 0,
-    'jobs:concurrent': 0,
-    'posts:monthly': 0,
-    'storage:bytes': 0,
+    'jobs:concurrent': 2,
+    'posts:monthly': 10,
+    'storage:bytes': 2 * 1024 * 1024 * 1024,
   },
   pro: {
     'ai:credits:monthly': 600,
@@ -199,16 +211,16 @@ const planQuotas = {
  * unlimited. A pending invitation holds a seat; only active social channels count.
  */
 const planLimits = {
-  free: { channels: 0, seats: 1 },
+  free: { channels: 2, seats: 1 },
   pro: { channels: 15, seats: 10 },
   business: { channels: 100, seats: null },
   enterprise: { channels: null, seats: null },
 } as const satisfies Record<WorkspacePlan, Record<WorkspaceLimit, number | null>>
 
-/** Whether a plan includes a feature: every paid plan at or above its minimum plan, as in Go. */
+/** Whether a plan includes a feature: every plan at or above its minimum plan, as in Go. */
 export function hasWorkspaceFeature(plan: WorkspacePlan, feature: WorkspaceFeature): boolean {
   const rank = workspacePlanSchema.options
-  return plan !== 'free' && rank.indexOf(plan) >= rank.indexOf(minimumPlanByFeature[feature])
+  return rank.indexOf(plan) >= rank.indexOf(minimumPlanByFeature[feature])
 }
 
 export function getMinimumPlan(feature: WorkspaceFeature): WorkspacePlan {

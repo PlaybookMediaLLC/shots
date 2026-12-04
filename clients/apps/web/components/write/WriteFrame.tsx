@@ -39,7 +39,15 @@ import {
 const CommandPalette = dynamic(() => import('./CommandPalette'), { ssr: false })
 
 /** Publish pages that are not drafts: /publish/<one of these> opens no editor. */
-const PUBLISH_SECTIONS = new Set(['analyze', 'batches', 'calendar', 'link-checks'])
+const PUBLISH_SECTIONS = new Set([
+  'analyze',
+  'batches',
+  'calendar',
+  'digest',
+  'email',
+  'engage',
+  'link-checks',
+])
 
 /** Whether the element is, or sits inside, a draft link or a control marked as opening the editor. */
 function opensEditor(element: Element): boolean {

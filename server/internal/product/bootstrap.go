@@ -162,13 +162,13 @@ func (c *Configuration) Bootstrap(ctx context.Context, actor Actor) (*BootstrapS
 	}
 	now := time.Now().UTC()
 	result.Entitlements.Plan, result.Entitlements.Status, result.Entitlements.Features = evaluateBootstrapEntitlement(entitlement, now)
-	if xLinks, err := c.summarizeXLinksRow(ctx, actor.OrganizationID, xLinksRow, result.Entitlements.Features["workspace:use"], now); err == nil {
+	if xLinks, err := c.summarizeXLinksRow(ctx, actor.OrganizationID, result.Entitlements.Plan, xLinksRow, result.Entitlements.Features["workspace:use"], now); err == nil {
 		result.Entitlements.Addons.XLinks = xLinks
 	} else {
 		return nil, err
 	}
 	result.Capabilities.Publishing = hasChannels
-	result.Capabilities.AIAgent = result.Entitlements.Features["workspace:paid"] && (org.WorkspaceSettings == nil || org.WorkspaceSettings.AiAgentEnabled)
+	result.Capabilities.AIAgent = result.Entitlements.Features["workspace:use"] && (org.WorkspaceSettings == nil || org.WorkspaceSettings.AiAgentEnabled)
 	result.Counters.Approvals, result.Counters.Attention = approvals, attention
 	return result, nil
 }
@@ -183,9 +183,11 @@ func evaluateBootstrapEntitlement(entitlement *ent.WorkspaceEntitlement, now tim
 	for _, feature := range bootstrapFeatures {
 		allowed := false
 		switch feature {
-		// There is no free plan: a workspace without a subscription has no features.
+		// Starter Free Sandbox grants core drafting, assets, and onboarding.
 		case "workspace:use", "content:drafts", "asset:create", "asset:read", "asset:update", "asset:delete",
-			"release:create", "source-app:create", "workspace:paid", "campaign:workflow", "content:scheduling-advanced":
+			"release:create", "source-app:create":
+			allowed = true
+		case "workspace:paid", "campaign:workflow", "content:scheduling-advanced":
 			allowed = plan != "free"
 		case "enterprise:audit-drain", "enterprise:sso", "enterprise:scim", WhitelabelFeature, PermissionGroupsFeature:
 			allowed = plan == "enterprise"
@@ -193,7 +195,7 @@ func evaluateBootstrapEntitlement(entitlement *ent.WorkspaceEntitlement, now tim
 			allowed = plan != "free" && os.Getenv("PLATFORM_CREATIVE_SETS") == "enabled"
 		case OnboardingFeature:
 			// PLATFORM_ONBOARDING_AGENT=internal limits it to workspaces an override grants.
-			allowed = plan != "free" && os.Getenv("PLATFORM_ONBOARDING_AGENT") != "internal"
+			allowed = os.Getenv("PLATFORM_ONBOARDING_AGENT") != "internal"
 		}
 		if override, ok := overrides[feature].(bool); ok {
 			allowed = override

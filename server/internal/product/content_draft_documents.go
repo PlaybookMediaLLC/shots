@@ -36,11 +36,11 @@ var (
 	linkedInSharePath = regexp.MustCompile(`^/posts/[A-Za-z0-9_-]+-activity-([0-9]{1,30})(?:-[A-Za-z0-9_-]+)?/?$`)
 	// The kinds of draft and the channels each can be written for.
 	draftKindChannels = map[string][]string{
-		"standard": {"x", "linkedin", "instagram", "threads", "bluesky", "mastodon", "tiktok", "youtube", "facebook", "pinterest", "gmb"},
+		"standard": {"x", "linkedin", "instagram", "threads", "bluesky", "mastodon", "tiktok", "youtube", "facebook", "pinterest", "gmb", "devto", "hashnode"},
 		"reply":    {"x"},
 		"quote":    {"x", "linkedin", "bluesky", "mastodon"},
 		// A repurposed draft is a new post made from a published one.
-		"repurpose": {"x", "linkedin", "instagram", "threads", "bluesky", "mastodon"},
+		"repurpose": {"x", "linkedin", "instagram", "threads", "bluesky", "mastodon", "devto", "hashnode"},
 		"article":   {"x"},
 	}
 )

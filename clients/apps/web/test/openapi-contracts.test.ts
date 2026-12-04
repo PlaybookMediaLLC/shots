@@ -8,6 +8,7 @@ import { documentedContracts } from '@/lib/api/contracts'
 import * as ai from '@/lib/api/contracts/ai'
 import * as approvals from '@/lib/api/contracts/approvals'
 import * as assets from '@/lib/api/contracts/assets'
+import * as audienceGrowth from '@/lib/api/contracts/audience-growth'
 import * as audit from '@/lib/api/contracts/audit'
 import * as authKey from '@/lib/api/contracts/auth-key'
 import * as billing from '@/lib/api/contracts/billing'
@@ -143,6 +144,7 @@ const contracts = new Map<string, RouteContract>(
     voice,
     voiceActions,
     videoStudio,
+    audienceGrowth,
   ]
     .flatMap((module) => Object.entries(module))
     .filter(([, value]) => routeContractSchema.safeParse(value).success)

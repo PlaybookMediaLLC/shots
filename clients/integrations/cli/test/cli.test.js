@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { parseArgs, selectLines } from '../lib/args.js'
+import { parseArgs, parseCommand, selectLines } from '../lib/args.js'
 import { ShotsClient } from '../lib/client.js'
 
 test('arguments become a request, and mistakes explain themselves', () => {
@@ -179,4 +179,39 @@ test('ShotsClient validates JSON/whoami responses, forwards headers, and support
   await assert.rejects(() => badShapeClient.whoami(), /unexpected authentication payload/)
 
   assert.throws(() => new ShotsClient('   ', 'ss_secret'), /SHOTS_ORIGIN/)
+})
+
+test('parseCommand supports share, analytics, engage, and swipe subcommands', () => {
+  const share = parseCommand(['share', '--from-diff', 'HEAD~1', '--set', 'set_1', '--json'])
+  assert.equal(share.command, 'share')
+  assert.equal(share.options.fromDiff, true)
+  assert.equal(share.options.diffRef, 'HEAD~1')
+  assert.equal(share.options.socialSetId, 'set_1')
+  assert.equal(share.options.json, true)
+  assert.throws(() => parseCommand(['share']), /share requires/)
+  // Single-dash flags after --from-diff must not be treated as a git ref.
+  assert.throws(() => parseCommand(['share', '--from-diff', '-p']), /Unknown option -p/)
+
+  const analytics = parseCommand(['analytics', '--days', '14'])
+  assert.equal(analytics.command, 'analytics')
+  assert.equal(analytics.options.days, 14)
+
+  const engageDefault = parseCommand(['engage'])
+  assert.equal(engageDefault.options.status, 'NEW')
+
+  const engageOpen = parseCommand(['engage', '--status', 'open'])
+  assert.equal(engageOpen.options.status, 'NEW')
+
+  const engage = parseCommand(['engage', '--status', 'saved'])
+  assert.equal(engage.command, 'engage')
+  assert.equal(engage.options.status, 'SAVED')
+
+  const swipeList = parseCommand(['swipe', 'list', '--json'])
+  assert.equal(swipeList.command, 'swipe:list')
+  assert.equal(swipeList.options.json, true)
+
+  const swipeAdd = parseCommand(['swipe', 'add', 'Great hook', '--url', 'https://example.com'])
+  assert.equal(swipeAdd.command, 'swipe:add')
+  assert.equal(swipeAdd.options.content, 'Great hook')
+  assert.equal(swipeAdd.options.sourceUrl, 'https://example.com')
 })

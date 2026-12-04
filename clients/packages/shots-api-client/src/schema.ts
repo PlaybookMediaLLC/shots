@@ -2692,6 +2692,154 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/social-sets/{id}/pillars": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List content pillars for a social set
+         * @description Lists structured audience-growth content pillars for a visible social set.
+         */
+        get: operations["listContentPillars"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/social-sets/{id}/weekly-digest/run-now": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run weekly proof digest now
+         * @description Gathers the past 7 days of real shipping signals and generates 3-5 review-ready draft posts aligned with active content pillars. Never auto-approves or auto-publishes.
+         */
+        post: operations["runWeeklyProofDigest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/swipe-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List workspace swipe file items
+         * @description Lists saved inspiration snippets, hooks, and bookmarked posts in the workspace Swipe File.
+         */
+        get: operations["listSwipeItems"];
+        put?: never;
+        /**
+         * Save a swipe file item
+         * @description Saves an inspiration quote, hook, or bookmarked post into the workspace Swipe File.
+         */
+        post: operations["createSwipeItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/engage/opportunities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List engagement opportunities
+         * @description Lists compliant public conversations surfaced across Hacker News, Bluesky, and Reddit for human-reviewed helpful replies. Never posts automated replies.
+         */
+        get: operations["listEngagementOpportunities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/short-links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List tracked short links
+         * @description Lists workspace-scoped tracked short links and click counts.
+         */
+        get: operations["listShortLinks"];
+        put?: never;
+        /**
+         * Create a tracked short link
+         * @description Creates a tracked redirect link with automatic UTM query parameters.
+         */
+        post: operations["createShortLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/attribution/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get social attribution summary
+         * @description Returns short-link clicks by platform and attributed signups by source.
+         */
+        get: operations["getAttributionSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/social-sets/{id}/growth-briefs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List inspectable weekly growth briefs
+         * @description Lists inspectable weekly growth briefs with evidence-backed format, cadence, and attribution insights (RFC 040).
+         */
+        get: operations["listGrowthBriefs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/openapi.json": {
         parameters: {
             query?: never;
@@ -3812,7 +3960,7 @@ export interface components {
                             [key: string]: unknown;
                         }[];
                         /** @enum {string} */
-                        channel: "x" | "linkedin" | "instagram" | "threads" | "bluesky" | "mastodon" | "tiktok" | "youtube" | "facebook" | "pinterest" | "gmb";
+                        channel: "x" | "linkedin" | "instagram" | "threads" | "bluesky" | "mastodon" | "tiktok" | "youtube" | "facebook" | "pinterest" | "gmb" | "devto" | "hashnode";
                         forkedFromVersion?: number;
                         /** @enum {string} */
                         mode: "synced" | "manual";
@@ -5430,7 +5578,7 @@ export interface components {
                             [key: string]: unknown;
                         }[];
                         /** @enum {string} */
-                        channel: "x" | "linkedin" | "instagram" | "threads" | "bluesky" | "mastodon" | "tiktok" | "youtube" | "facebook" | "pinterest" | "gmb";
+                        channel: "x" | "linkedin" | "instagram" | "threads" | "bluesky" | "mastodon" | "tiktok" | "youtube" | "facebook" | "pinterest" | "gmb" | "devto" | "hashnode";
                         forkedFromVersion?: number;
                         /** @enum {string} */
                         mode: "synced" | "manual";
@@ -5682,7 +5830,7 @@ export interface components {
                             [key: string]: unknown;
                         }[];
                         /** @enum {string} */
-                        channel: "x" | "linkedin" | "instagram" | "threads" | "bluesky" | "mastodon" | "tiktok" | "youtube" | "facebook" | "pinterest" | "gmb";
+                        channel: "x" | "linkedin" | "instagram" | "threads" | "bluesky" | "mastodon" | "tiktok" | "youtube" | "facebook" | "pinterest" | "gmb" | "devto" | "hashnode";
                         forkedFromVersion?: number;
                         /** @enum {string} */
                         mode: "synced" | "manual";
@@ -5840,7 +5988,7 @@ export interface components {
                         [key: string]: unknown;
                     }[];
                     /** @enum {string} */
-                    channel: "x" | "linkedin" | "instagram" | "threads" | "bluesky" | "mastodon" | "tiktok" | "youtube" | "facebook" | "pinterest" | "gmb";
+                    channel: "x" | "linkedin" | "instagram" | "threads" | "bluesky" | "mastodon" | "tiktok" | "youtube" | "facebook" | "pinterest" | "gmb" | "devto" | "hashnode";
                     forkedFromVersion?: number;
                     /** @enum {string} */
                     mode: "synced" | "manual";
@@ -5995,7 +6143,7 @@ export interface components {
             /** @enum {string} */
             kind?: "standard" | "reply" | "quote" | "repurpose" | "article";
             /** @enum {string} */
-            primaryPlatform?: "x" | "linkedin" | "instagram" | "threads" | "bluesky" | "mastodon" | "tiktok" | "youtube" | "facebook" | "pinterest" | "gmb";
+            primaryPlatform?: "x" | "linkedin" | "instagram" | "threads" | "bluesky" | "mastodon" | "tiktok" | "youtube" | "facebook" | "pinterest" | "gmb" | "devto" | "hashnode";
             /** Format: uuid */
             releaseId?: string;
             scratchpad?: string;
@@ -6109,7 +6257,7 @@ export interface components {
                         [key: string]: unknown;
                     }[];
                     /** @enum {string} */
-                    channel: "x" | "linkedin" | "instagram" | "threads" | "bluesky" | "mastodon" | "tiktok" | "youtube" | "facebook" | "pinterest" | "gmb";
+                    channel: "x" | "linkedin" | "instagram" | "threads" | "bluesky" | "mastodon" | "tiktok" | "youtube" | "facebook" | "pinterest" | "gmb" | "devto" | "hashnode";
                     forkedFromVersion?: number;
                     /** @enum {string} */
                     mode: "synced" | "manual";
@@ -6266,7 +6414,7 @@ export interface components {
                         [key: string]: unknown;
                     }[];
                     /** @enum {string} */
-                    channel: "x" | "linkedin" | "instagram" | "threads" | "bluesky" | "mastodon" | "tiktok" | "youtube" | "facebook" | "pinterest" | "gmb";
+                    channel: "x" | "linkedin" | "instagram" | "threads" | "bluesky" | "mastodon" | "tiktok" | "youtube" | "facebook" | "pinterest" | "gmb" | "devto" | "hashnode";
                     forkedFromVersion?: number;
                     /** @enum {string} */
                     mode: "synced" | "manual";
@@ -6422,7 +6570,7 @@ export interface components {
             /** @enum {string} */
             status?: "draft" | "archived";
             naturalPostingTime?: boolean;
-            primaryPlatform?: ("x" | "linkedin" | "instagram" | "threads" | "bluesky" | "mastodon" | "tiktok" | "youtube" | "facebook" | "pinterest" | "gmb") | "";
+            primaryPlatform?: ("x" | "linkedin" | "instagram" | "threads" | "bluesky" | "mastodon" | "tiktok" | "youtube" | "facebook" | "pinterest" | "gmb" | "devto" | "hashnode") | "";
             plannedFor?: string | "";
         };
         ContentDraftPostList: {
@@ -6688,7 +6836,7 @@ export interface components {
                             [key: string]: unknown;
                         }[];
                         /** @enum {string} */
-                        channel: "x" | "linkedin" | "instagram" | "threads" | "bluesky" | "mastodon" | "tiktok" | "youtube" | "facebook" | "pinterest" | "gmb";
+                        channel: "x" | "linkedin" | "instagram" | "threads" | "bluesky" | "mastodon" | "tiktok" | "youtube" | "facebook" | "pinterest" | "gmb" | "devto" | "hashnode";
                         forkedFromVersion?: number;
                         /** @enum {string} */
                         mode: "synced" | "manual";
@@ -7223,6 +7371,157 @@ export interface components {
                 failureReason: string | null;
                 expiresAt: string | null;
             } | null;
+        };
+        ContentPillarList: {
+            items: {
+                active: boolean;
+                createdAt: string;
+                description: string;
+                exampleAngles: string[];
+                id: string;
+                name: string;
+                requiresProof: boolean;
+                socialSetId: string | null;
+                sortOrder: number;
+                targetSharePct: number;
+                updatedAt: string;
+            }[];
+        };
+        WeeklyDigestRun: {
+            createdAt: string;
+            draftIds: string[];
+            errorMessage?: string | null;
+            id: string;
+            isoWeek: number;
+            isoYear: number;
+            pillarBreakdown: {
+                [key: string]: number;
+            };
+            signalCount: number;
+            socialSetId: string;
+            /** @enum {string} */
+            status: "RUNNING" | "READY_FOR_REVIEW" | "SKIPPED" | "FAILED";
+            summary: string;
+        };
+        SwipeItemList: {
+            items: {
+                authorHandle?: string | null;
+                content: string;
+                createdAt: string;
+                id: string;
+                platform?: string | null;
+                socialSetId?: string | null;
+                sourceUrl?: string | null;
+                tags: string[];
+                title: string;
+            }[];
+        };
+        SwipeItem: {
+            authorHandle?: string | null;
+            content: string;
+            createdAt: string;
+            id: string;
+            platform?: string | null;
+            socialSetId?: string | null;
+            sourceUrl?: string | null;
+            tags: string[];
+            title: string;
+        };
+        EngagementOpportunityList: {
+            items: {
+                authorHandle: string;
+                discoveredAt: string;
+                draftedReply?: string | null;
+                excerpt: string;
+                externalId: string;
+                id: string;
+                relevanceScore: number;
+                socialSetId?: string | null;
+                source: string;
+                /** @enum {string} */
+                status: "NEW" | "SAVED" | "REPLIED" | "DISMISSED";
+                title: string;
+                topicId?: string | null;
+                url: string;
+            }[];
+        };
+        ShortLinkList: {
+            items: {
+                clickCount: number;
+                code: string;
+                createdAt: string;
+                destinationUrl: string;
+                draftId?: string | null;
+                id: string;
+                lastClickedAt?: string | null;
+                platform?: string | null;
+                scheduledPostId?: string | null;
+                utmCampaign?: string | null;
+                utmMedium?: string | null;
+                utmSource?: string | null;
+            }[];
+        };
+        ShortLink: {
+            clickCount: number;
+            code: string;
+            createdAt: string;
+            destinationUrl: string;
+            draftId?: string | null;
+            id: string;
+            lastClickedAt?: string | null;
+            platform?: string | null;
+            scheduledPostId?: string | null;
+            utmCampaign?: string | null;
+            utmMedium?: string | null;
+            utmSource?: string | null;
+        };
+        AttributionSummary: {
+            attributedSignups: number;
+            clicksByPlatform: {
+                [key: string]: number;
+            };
+            organizationId: string;
+            signupsBySource: {
+                [key: string]: number;
+            };
+            topLinks: {
+                clickCount: number;
+                code: string;
+                createdAt: string;
+                destinationUrl: string;
+                draftId?: string | null;
+                id: string;
+                lastClickedAt?: string | null;
+                platform?: string | null;
+                scheduledPostId?: string | null;
+                utmCampaign?: string | null;
+                utmMedium?: string | null;
+                utmSource?: string | null;
+            }[];
+            totalClicks: number;
+            totalShortLinks: number;
+        };
+        GrowthBriefList: {
+            items: {
+                attributedSignups: number;
+                createdAt: string;
+                id: string;
+                insights: {
+                    applied: boolean;
+                    evidence: string;
+                    id: string;
+                    suggestedRule?: string;
+                    title: string;
+                }[];
+                periodEnd: string;
+                periodStart: string;
+                postsAnalyzed: number;
+                socialSetId: string;
+                topFormat: string;
+                topPillar: string;
+                totalClicks: number;
+                totalEngagements: number;
+            }[];
         };
         /** @description Every failing request returns this envelope. `code` is stable and safe to branch on; `error` and `message` carry the same human-readable text. */
         Error: {
@@ -10693,6 +10992,15 @@ export interface operations {
                                     enabled: boolean;
                                     text?: string;
                                 };
+                                autoUtm?: boolean;
+                                plugPresets?: {
+                                    atLikes: number;
+                                    id: string;
+                                    metric?: string;
+                                    name: string;
+                                    text: string;
+                                }[];
+                                utmCampaignDefault?: string;
                             };
                             id: string;
                             isOwner: boolean;
@@ -10706,8 +11014,12 @@ export interface operations {
                                 weekday: number;
                             }[];
                             primaryPlatform: string | null;
+                            publicBio?: string | null;
+                            publicEmailCapture?: boolean;
+                            publicIndexable?: boolean;
                             publicProfile: boolean;
                             publicSlug: string;
+                            publicWebsiteUrl?: string | null;
                             timeZone: string;
                             updatedAt: string;
                             version: number;
@@ -10721,8 +11033,14 @@ export interface operations {
                                 status: "not_configured" | "in_progress" | "configured" | "disabled" | "attention";
                                 styleGuide: {
                                     audience: string;
+                                    customPrompts?: {
+                                        id: string;
+                                        instruction: string;
+                                        label: string;
+                                    }[];
                                     endings: string[];
                                     formatting: string;
+                                    memoryRules?: string[];
                                     openings: string[];
                                     platformGuidance: {
                                         [key: string]: string;
@@ -10730,6 +11048,13 @@ export interface operations {
                                     prohibitedPhrases: string[];
                                     terminology: string[];
                                     tone: string;
+                                    voiceDna?: {
+                                        medianWords?: number;
+                                        neverSays?: string[];
+                                        perspectiveRatio?: string;
+                                        punctuationStyle?: string;
+                                        rhetoricalFrames?: string[];
+                                    } | null;
                                 };
                             };
                         }[];
@@ -10898,6 +11223,15 @@ export interface operations {
                                 enabled: boolean;
                                 text?: string;
                             };
+                            autoUtm?: boolean;
+                            plugPresets?: {
+                                atLikes: number;
+                                id: string;
+                                metric?: string;
+                                name: string;
+                                text: string;
+                            }[];
+                            utmCampaignDefault?: string;
                         };
                         id: string;
                         isOwner: boolean;
@@ -10911,8 +11245,12 @@ export interface operations {
                             weekday: number;
                         }[];
                         primaryPlatform: string | null;
+                        publicBio?: string | null;
+                        publicEmailCapture?: boolean;
+                        publicIndexable?: boolean;
                         publicProfile: boolean;
                         publicSlug: string;
+                        publicWebsiteUrl?: string | null;
                         timeZone: string;
                         updatedAt: string;
                         version: number;
@@ -10926,8 +11264,14 @@ export interface operations {
                             status: "not_configured" | "in_progress" | "configured" | "disabled" | "attention";
                             styleGuide: {
                                 audience: string;
+                                customPrompts?: {
+                                    id: string;
+                                    instruction: string;
+                                    label: string;
+                                }[];
                                 endings: string[];
                                 formatting: string;
+                                memoryRules?: string[];
                                 openings: string[];
                                 platformGuidance: {
                                     [key: string]: string;
@@ -10935,6 +11279,13 @@ export interface operations {
                                 prohibitedPhrases: string[];
                                 terminology: string[];
                                 tone: string;
+                                voiceDna?: {
+                                    medianWords?: number;
+                                    neverSays?: string[];
+                                    perspectiveRatio?: string;
+                                    punctuationStyle?: string;
+                                    rhetoricalFrames?: string[];
+                                } | null;
                             };
                         };
                     };
@@ -11136,6 +11487,15 @@ export interface operations {
                                 enabled: boolean;
                                 text?: string;
                             };
+                            autoUtm?: boolean;
+                            plugPresets?: {
+                                atLikes: number;
+                                id: string;
+                                metric?: string;
+                                name: string;
+                                text: string;
+                            }[];
+                            utmCampaignDefault?: string;
                         };
                         id: string;
                         isOwner: boolean;
@@ -11149,8 +11509,12 @@ export interface operations {
                             weekday: number;
                         }[];
                         primaryPlatform: string | null;
+                        publicBio?: string | null;
+                        publicEmailCapture?: boolean;
+                        publicIndexable?: boolean;
                         publicProfile: boolean;
                         publicSlug: string;
+                        publicWebsiteUrl?: string | null;
                         timeZone: string;
                         updatedAt: string;
                         version: number;
@@ -11164,8 +11528,14 @@ export interface operations {
                             status: "not_configured" | "in_progress" | "configured" | "disabled" | "attention";
                             styleGuide: {
                                 audience: string;
+                                customPrompts?: {
+                                    id: string;
+                                    instruction: string;
+                                    label: string;
+                                }[];
                                 endings: string[];
                                 formatting: string;
+                                memoryRules?: string[];
                                 openings: string[];
                                 platformGuidance: {
                                     [key: string]: string;
@@ -11173,6 +11543,13 @@ export interface operations {
                                 prohibitedPhrases: string[];
                                 terminology: string[];
                                 tone: string;
+                                voiceDna?: {
+                                    medianWords?: number;
+                                    neverSays?: string[];
+                                    perspectiveRatio?: string;
+                                    punctuationStyle?: string;
+                                    rhetoricalFrames?: string[];
+                                } | null;
                             };
                         };
                     };
@@ -16351,7 +16728,7 @@ export interface operations {
                                         [key: string]: unknown;
                                     }[];
                                     /** @enum {string} */
-                                    channel: "x" | "linkedin" | "instagram" | "threads" | "bluesky" | "mastodon" | "tiktok" | "youtube" | "facebook" | "pinterest" | "gmb";
+                                    channel: "x" | "linkedin" | "instagram" | "threads" | "bluesky" | "mastodon" | "tiktok" | "youtube" | "facebook" | "pinterest" | "gmb" | "devto" | "hashnode";
                                     forkedFromVersion?: number;
                                     /** @enum {string} */
                                     mode: "synced" | "manual";
@@ -16689,7 +17066,7 @@ export interface operations {
                                         [key: string]: unknown;
                                     }[];
                                     /** @enum {string} */
-                                    channel: "x" | "linkedin" | "instagram" | "threads" | "bluesky" | "mastodon" | "tiktok" | "youtube" | "facebook" | "pinterest" | "gmb";
+                                    channel: "x" | "linkedin" | "instagram" | "threads" | "bluesky" | "mastodon" | "tiktok" | "youtube" | "facebook" | "pinterest" | "gmb" | "devto" | "hashnode";
                                     forkedFromVersion?: number;
                                     /** @enum {string} */
                                     mode: "synced" | "manual";
@@ -20325,6 +20702,477 @@ export interface operations {
             };
             /** @description The proposal can no longer be confirmed. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description A required dependency is unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listContentPillars: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Content pillars. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContentPillarList"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The API key lacks the required workspace scope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description A required dependency is unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    runWeeklyProofDigest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    force?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Generated digest batch ready for review. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeeklyDigestRun"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The API key lacks the required workspace scope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description A required dependency is unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listSwipeItems: {
+        parameters: {
+            query?: {
+                limit?: number;
+                socialSetId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Swipe items. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SwipeItemList"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The API key lacks the required workspace scope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description A required dependency is unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createSwipeItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    authorHandle?: string | null;
+                    content: string;
+                    platform?: string | null;
+                    socialSetId?: string | null;
+                    sourceUrl?: string | null;
+                    tags?: string[];
+                    title?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved swipe item. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SwipeItem"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The API key lacks the required workspace scope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description A required dependency is unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listEngagementOpportunities: {
+        parameters: {
+            query?: {
+                limit?: number;
+                status?: "ALL" | "NEW" | "SAVED" | "REPLIED" | "DISMISSED";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Surfaced engagement opportunities. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EngagementOpportunityList"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The API key lacks the required workspace scope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description A required dependency is unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listShortLinks: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Short links. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShortLinkList"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The API key lacks the required workspace scope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description A required dependency is unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createShortLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    destinationUrl: string;
+                    draftId?: string | null;
+                    platform?: string | null;
+                    scheduledPostId?: string | null;
+                    utmCampaign?: string | null;
+                    utmMedium?: string | null;
+                    utmSource?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Created short link. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShortLink"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The API key lacks the required workspace scope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description A required dependency is unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getAttributionSummary: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Attribution summary. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttributionSummary"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The API key lacks the required workspace scope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description A required dependency is unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listGrowthBriefs: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Growth briefs. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GrowthBriefList"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The API key lacks the required workspace scope. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

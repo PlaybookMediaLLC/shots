@@ -40,6 +40,7 @@ export function XLinksAddonCard({
       ? 'unlimited link posts'
       : `${xLinks.limit} link posts every ${xLinks.windowDays} days`
 
+  const isIncluded = xLinks.status === 'included'
   const pill: { label: string; tone: PillTone } =
     xLinks.status === 'canceling'
       ? { label: 'Cancels soon', tone: 'yellow' }
@@ -49,9 +50,11 @@ export function XLinksAddonCard({
           ? { label: 'Past due', tone: 'yellow' }
           : exhausted
             ? { label: 'Limit reached', tone: 'yellow' }
-            : xLinks.enabled
-              ? { label: 'On', tone: 'green' }
-              : { label: 'Off', tone: 'gray' }
+            : isIncluded
+              ? { label: 'Included', tone: 'green' }
+              : xLinks.enabled
+                ? { label: 'On', tone: 'green' }
+                : { label: 'Off', tone: 'gray' }
 
   const handleEnable = async (): Promise<string | null> => {
     try {
@@ -87,7 +90,8 @@ export function XLinksAddonCard({
     }
   }
 
-  const canTurnOff = xLinks.enabled || xLinks.status === 'active' || xLinks.status === 'past_due'
+  const canTurnOff = xLinks.status === 'active' || xLinks.status === 'past_due'
+  const canAddMore = paid && !canTurnOff && xLinks.limit !== null
 
   return (
     <div
@@ -100,12 +104,15 @@ export function XLinksAddonCard({
           <span>Links in X posts</span>
         </div>
         <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
-          X charges extra for posts with a link, so we remove links from X posts by default. Turn
-          this on to keep them in.
+          {isIncluded
+            ? xLinks.limit === null
+              ? 'Your plan includes unlimited outbound links in X posts.'
+              : `Your plan includes ${xLinks.limit} outbound X link posts every ${xLinks.windowDays} days. Add +40 more for ${priceLabel} anytime.`
+            : 'X charges extra for posts with a link, so we remove links from X posts on the Free sandbox. Turn this on to keep them in.'}
         </p>
         <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
           <span className="tabular-nums">
-            {priceLabel} &bull;{' '}
+            {isIncluded ? 'Included in plan' : priceLabel} &bull;{' '}
             {xLinks.limit === null
               ? 'Unlimited link posts'
               : xLinks.enabled
@@ -122,8 +129,8 @@ export function XLinksAddonCard({
         </div>
         {xLinks.cancelsAt ? (
           <p className="mt-1.5 text-xs text-amber-700 dark:text-amber-300">
-            Active until {formatBillingDate(xLinks.cancelsAt)}, then links will be removed from X
-            posts again.
+            Active until {formatBillingDate(xLinks.cancelsAt)}, then links will revert to your plan
+            allowance.
           </p>
         ) : null}
         {exhausted && xLinks.nextSlotAt ? (
@@ -160,14 +167,14 @@ export function XLinksAddonCard({
             >
               Turn off
             </Button>
-          ) : paid ? (
+          ) : canAddMore ? (
             <Button
               className="rounded-lg bg-emerald-600 text-white hover:bg-emerald-700"
               onClick={() => setEnableOpen(true)}
               size="sm"
               type="button"
             >
-              Turn on
+              {isIncluded ? 'Add +40/mo' : 'Turn on'}
             </Button>
           ) : null
         ) : null}

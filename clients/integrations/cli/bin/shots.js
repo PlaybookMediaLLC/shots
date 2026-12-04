@@ -2,12 +2,42 @@
 import { randomUUID } from 'node:crypto'
 import { readFile, writeFile } from 'node:fs/promises'
 import { basename } from 'node:path'
-import { spawn } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { parseCommand, selectLines, USAGE } from '../lib/args.js'
 import { ShotsClient } from '../lib/client.js'
 import { DEFAULT_ORIGIN, resolveCredentials, saveConfig } from '../lib/config.js'
 
 const CODE_LIMIT = 100_000
+
+/** Read a bounded, safe summary of the current git diff for `shots share --from-diff`. */
+function readGitDiffSummary(ref) {
+  if (ref && ref.startsWith('-')) {
+    throw new Error('Invalid git ref for --from-diff.')
+  }
+  const args = ref ? ['diff', '--stat', ref, '--'] : ['diff', '--stat', 'HEAD', '--']
+  let stat = ''
+  try {
+    stat = execFileSync('git', args, { encoding: 'utf8', maxBuffer: 256 * 1024 }).trim()
+  } catch {
+    stat = ''
+  }
+  let log = ''
+  try {
+    log = execFileSync('git', ['log', '-n', '3', '--pretty=format:- %s'], {
+      encoding: 'utf8',
+      maxBuffer: 64 * 1024,
+    }).trim()
+  } catch {
+    log = ''
+  }
+  const parts = []
+  if (log) parts.push(`Recent shipped changes:\n${log}`)
+  if (stat) parts.push(`Diff summary:\n${stat.slice(0, 1200)}`)
+  if (parts.length === 0) {
+    throw new Error('No git diff or commits found in the current directory. Pass --text instead.')
+  }
+  return parts.join('\n\n')
+}
 
 async function main() {
   const parsed = parseCommand(process.argv.slice(2))
@@ -92,6 +122,86 @@ async function main() {
     case 'releases:list': {
       const result = await client.listReleases()
       process.stdout.write(`${JSON.stringify(result, null, 2)}\n`)
+      return
+    }
+    case 'share': {
+      const textParts = []
+      if (parsed.options.text?.trim()) textParts.push(parsed.options.text.trim())
+      if (parsed.options.fromDiff) textParts.push(readGitDiffSummary(parsed.options.diffRef))
+      const combined = textParts.join('\n\n')
+      const body = combined.split(/\n{2,}/).map((p) => ({ children: [{ text: p }], type: 'p' }))
+      const created = await client.createDraft({
+        body,
+        importKey: `cli_share_${randomUUID()}`,
+        plainText: combined.slice(0, 4000),
+        ...(parsed.options.socialSetId ? { socialSetId: parsed.options.socialSetId } : {}),
+        title: (combined.split('\n')[0] || 'Shipped update').slice(0, 120),
+      })
+      const reviewUrl = `${client.origin}/publish/${created.id}`
+      if (parsed.options.json) {
+        process.stdout.write(`${JSON.stringify({ ...created, reviewUrl }, null, 2)}\n`)
+      } else {
+        process.stdout.write(`Draft created (not published). Review & edit in Shots:\n${reviewUrl}\n`)
+      }
+      return
+    }
+    case 'analytics': {
+      const summary = await client.getAttributionSummary(parsed.options.days)
+      const topLinks = summary.topLinks ?? []
+      if (parsed.options.json) {
+        process.stdout.write(`${JSON.stringify({ links: topLinks, summary }, null, 2)}\n`)
+        return
+      }
+      process.stdout.write(
+        `Attribution (last ${parsed.options.days} days): ${summary.totalClicks} clicks · ${summary.attributedSignups} signups\n`
+      )
+      for (const link of topLinks) {
+        process.stdout.write(
+          `  - ${client.origin}/r/${link.code} -> ${link.destinationUrl} (${link.clickCount} clicks)\n`
+        )
+      }
+      return
+    }
+    case 'engage': {
+      const res = await client.listEngagementOpportunities(parsed.options.status, 25)
+      if (parsed.options.json) {
+        process.stdout.write(`${JSON.stringify(res, null, 2)}\n`)
+        return
+      }
+      const items = res.items ?? []
+      if (items.length === 0) {
+        process.stdout.write(`No ${parsed.options.status} engagement opportunities.\n`)
+        return
+      }
+      for (const item of items) {
+        process.stdout.write(
+          `[${item.source}] (${item.relevanceScore}%) ${item.title}\n  ${item.url}\n`
+        )
+      }
+      return
+    }
+    case 'swipe:list': {
+      const res = await client.listSwipeItems(25)
+      if (parsed.options.json) {
+        process.stdout.write(`${JSON.stringify(res, null, 2)}\n`)
+        return
+      }
+      for (const item of res.items ?? []) {
+        process.stdout.write(`- ${item.content.replace(/\s+/g, ' ').slice(0, 140)}\n`)
+      }
+      return
+    }
+    case 'swipe:add': {
+      const created = await client.createSwipeItem({
+        content: parsed.options.content,
+        ...(parsed.options.sourceUrl ? { sourceUrl: parsed.options.sourceUrl } : {}),
+        tags: ['cli'],
+      })
+      if (parsed.options.json) {
+        process.stdout.write(`${JSON.stringify(created, null, 2)}\n`)
+      } else {
+        process.stdout.write(`Saved swipe item (${created.id}).\n`)
+      }
       return
     }
     case 'code': {

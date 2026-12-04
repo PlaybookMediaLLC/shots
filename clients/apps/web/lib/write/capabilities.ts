@@ -189,6 +189,7 @@ export const CAPABILITIES: Record<DraftChannel, PlatformCapabilities> = {
       questionLimit: 500,
       withMedia: false,
     },
+    settings: { ...simple('Threads', 500, true).settings, firstComment: true },
   },
   tiktok: { ...simple('TikTok', 2000, false), kinds: ['standard'], mentions: 'none' },
   youtube: { ...simple('YouTube', 5000, false), kinds: ['standard'], mentions: 'none' },
@@ -201,6 +202,16 @@ export const CAPABILITIES: Record<DraftChannel, PlatformCapabilities> = {
   },
   pinterest: { ...simple('Pinterest', 500, false), kinds: ['standard'], mentions: 'none' },
   gmb: { ...simple('Google Business', 1500, false), kinds: ['standard'], mentions: 'none' },
+  devto: {
+    ...simple('Dev.to', 100_000, false),
+    kinds: ['standard', 'repurpose'],
+    mentions: 'none',
+  },
+  hashnode: {
+    ...simple('Hashnode', 10_000, false),
+    kinds: ['standard', 'repurpose'],
+    mentions: 'none',
+  },
 }
 
 /** Publishing capabilities verified for the connected account. */

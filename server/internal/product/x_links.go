@@ -113,6 +113,24 @@ func addonStandingActive(row *ent.WorkspaceAddon, now time.Time) bool {
 	}
 }
 
+// IncludedXLinksLimit returns the rolling 30-day X link posts included with a
+// workspace's base plan before any paid add-on. Returns nil for unlimited (enterprise).
+func IncludedXLinksLimit(plan string) *int {
+	switch plan {
+	case "enterprise":
+		return nil
+	case "business":
+		n := 50
+		return &n
+	case "pro":
+		n := 15
+		return &n
+	default:
+		n := 0
+		return &n
+	}
+}
+
 func effectiveXLinksLimit(row *ent.WorkspaceAddon) *int {
 	if row == nil {
 		limit := DefaultXLinksLimit
@@ -128,6 +146,29 @@ func effectiveXLinksLimit(row *ent.WorkspaceAddon) *int {
 	}
 	limit := DefaultXLinksLimit
 	return &limit
+}
+
+// combinedXLinksAllowance returns whether links are enabled and the effective
+// rolling 30-day limit combining base plan allowance and any active add-on.
+func combinedXLinksAllowance(plan string, baseActive bool, row *ent.WorkspaceAddon, now time.Time) (enabled bool, limit *int, addonActive bool) {
+	if !baseActive {
+		zero := 0
+		return false, &zero, false
+	}
+	addonActive = addonStandingActive(row, now)
+	baseLimit := IncludedXLinksLimit(plan)
+	if baseLimit == nil {
+		return true, nil, addonActive
+	}
+	if !addonActive {
+		return *baseLimit > 0, baseLimit, false
+	}
+	addonLimit := effectiveXLinksLimit(row)
+	if addonLimit == nil {
+		return true, nil, true
+	}
+	total := *baseLimit + *addonLimit
+	return total > 0, &total, true
 }
 
 // SyncWorkspaceAddon applies a verified billing event for a workspace add-on
@@ -302,37 +343,35 @@ func (c *Configuration) GetXLinksSummary(ctx context.Context, orgID string, base
 	if err != nil && !ent.IsNotFound(err) {
 		return XLinksAddonSummary{}, err
 	}
-	return c.summarizeXLinksRow(ctx, orgID, row, baseActive, now)
+	entitlement, err := c.client.WorkspaceEntitlement.Query().Where(workspaceentitlement.ID(orgID)).Only(ctx)
+	if err != nil && !ent.IsNotFound(err) {
+		return XLinksAddonSummary{}, err
+	}
+	plan, _, _ := workspaceplan.Resolve(entitlement, now)
+	return c.summarizeXLinksRow(ctx, orgID, plan, row, baseActive, now)
 }
 
-func (c *Configuration) summarizeXLinksRow(ctx context.Context, orgID string, row *ent.WorkspaceAddon, baseActive bool, now time.Time) (XLinksAddonSummary, error) {
+func (c *Configuration) summarizeXLinksRow(ctx context.Context, orgID, plan string, row *ent.WorkspaceAddon, baseActive bool, now time.Time) (XLinksAddonSummary, error) {
 	now = now.UTC()
-	defaultLimit := DefaultXLinksLimit
+	enabled, limit, addonActive := combinedXLinksAllowance(plan, baseActive, row, now)
 	summary := XLinksAddonSummary{
-		Limit:           &defaultLimit,
+		Enabled:         enabled,
+		Limit:           limit,
 		PriceMonthlyUSD: XLinksMonthlyPriceUSD,
 		Status:          "off",
 		WindowDays:      XLinksWindowDays,
 	}
-	if row == nil {
-		rem := defaultLimit
-		summary.Remaining = &rem
-		return summary, nil
-	}
-	limit := effectiveXLinksLimit(row)
-	summary.Limit = limit
-
-	addonActive := baseActive && addonStandingActive(row, now)
-	summary.Enabled = addonActive
 	switch {
-	case addonActive && row.CancelAtPeriodEnd:
+	case addonActive && row != nil && row.CancelAtPeriodEnd:
 		summary.Status = "canceling"
 		summary.CancelsAt = row.CurrentPeriodEnd
-	case addonActive && row.Status == "past_due":
+	case addonActive && row != nil && row.Status == "past_due":
 		summary.Status = "past_due"
 	case addonActive:
 		summary.Status = "active"
-	case row.Status == "paused":
+	case enabled:
+		summary.Status = "included"
+	case row != nil && row.Status == "paused":
 		summary.Status = "paused"
 	default:
 		summary.Status = "off"
@@ -408,7 +447,7 @@ func (c *Configuration) PrepareXLinkSend(ctx context.Context, orgID string, sche
 	if err != nil && !ent.IsNotFound(err) {
 		return XLinkSendDecision{}, err
 	}
-	_, _, features := evaluateBootstrapEntitlement(entitlement, now)
+	plan, _, features := evaluateBootstrapEntitlement(entitlement, now)
 	baseActive := features["workspace:use"]
 
 	addon, err := tx.WorkspaceAddon.Query().Where(
@@ -418,7 +457,8 @@ func (c *Configuration) PrepareXLinkSend(ctx context.Context, orgID string, sche
 	if err != nil && !ent.IsNotFound(err) {
 		return XLinkSendDecision{}, err
 	}
-	if !baseActive || !addonStandingActive(addon, now) {
+	enabled, limit, _ := combinedXLinksAllowance(plan, baseActive, addon, now)
+	if !enabled {
 		if mode == "shadow" {
 			slog.InfoContext(ctx, "x_links shadow: would strip links (add-on off)",
 				"organizationId", orgID, "partKey", partKey, "linkCount", linkCount)
@@ -446,7 +486,6 @@ func (c *Configuration) PrepareXLinkSend(ctx context.Context, orgID string, sche
 		return XLinkSendDecision{}, err
 	}
 
-	limit := effectiveXLinksLimit(addon)
 	if limit != nil {
 		since := now.Add(-XLinksWindow)
 		var used int

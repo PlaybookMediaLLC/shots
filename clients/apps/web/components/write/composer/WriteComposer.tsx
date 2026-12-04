@@ -87,6 +87,7 @@ import {
   renderableBlockCount,
 } from '@/lib/content-drafts/serialize'
 import { platformEditorServices } from '@/lib/editor/services'
+import { extractLinksForReply } from '@/lib/content-drafts/x-links'
 import { useTRPCClient } from '@/lib/trpc/react'
 import { engagementAutomation } from '@/lib/write/automation'
 import { CAPABILITIES } from '@/lib/write/capabilities'
@@ -122,6 +123,7 @@ import { PLACEHOLDERS, PostAuthor, PostCount } from './post-identity'
 import { startBlankDraft } from '../pending-draft'
 import { draftHref, useWrite, type WriteSet } from '../write-context'
 import { CommentsPanel } from './comments'
+import { CoachAndGrowthBar } from './coach-panel'
 import { ThreadTools } from './thread-tools'
 import { ArticleTools } from './article-tools'
 import { MemberComments } from './member-comments'
@@ -166,7 +168,7 @@ import { CopyPollDialog } from './copy-poll'
 import { PasteThreadDialog } from './paste-thread'
 import type { PostPoll } from '@/lib/write/document'
 import type { GoogleDriveConfig } from '@/lib/write/google-drive'
-import { type RefineApi, RefineProvider } from './refine'
+import { type RefineApi, RefineProvider, replacePost } from './refine'
 import { EditorAIHostPlugin } from './ai-review'
 import { REFINE_LABELS } from '@/lib/write/refine-actions'
 import { ComposerCommandsContext, type ComposerTool, type Snippet } from './commands'
@@ -779,8 +781,11 @@ export function WriteComposer({
     // Only a change in the post or its destinations can change the answer.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mediaState])
-  const setOptions = (channel: DraftChannel, options: VersionOptions) =>
-    update((current) => ({ versions: withOptions(current.versions, channel, options) }))
+  const setOptions = React.useCallback(
+    (channel: DraftChannel, options: VersionOptions) =>
+      update((current) => ({ versions: withOptions(current.versions, channel, options) })),
+    [update]
+  )
   // A destination that is live, or sent to its app to finish, is done: scheduling
   // again would post it twice (Go's liveDraftChannels refuses it too).
   const live = new Set(
@@ -1452,10 +1457,48 @@ export function WriteComposer({
       : null
   // Shown options take a paste's split; otherwise its tools show above the text.
   const optionsShown = panel === 'options' && !focus && !settingsOpen(params)
+  const moveXLinkToReply = React.useCallback(() => {
+    const xItem = items.find((entry) => entry.account.channel === 'x')
+    const firstCaption =
+      xItem?.publication.serialized.posts[0]?.caption ??
+      activePublication.serialized.posts[0]?.caption ??
+      ''
+    const moved = extractLinksForReply(firstCaption)
+    if (!moved) return
+    const current = editor.current
+    const xVersion = versionFor(document.versions, 'x')
+    const editingXBody = active === 'x' || (active === primary && xVersion.mode !== 'manual')
+    if (!current || !editingXBody) {
+      setTab('x')
+      toast.info('Switched to the X tab — click Move link again to strip the link from post #1.')
+      return
+    }
+    replacePost(current, 1, moved.cleanedCaption || 'More details in the reply below.')
+    const existingOptions = versionFor(document.versions, 'x').options ?? {}
+    setOptions('x', {
+      ...existingOptions,
+      automation: {
+        ...existingOptions.automation,
+        plugAtLikes: existingOptions.automation?.plugAtLikes ?? 1,
+        plugMetric: existingOptions.automation?.plugMetric ?? 'likes',
+        plugText: moved.replyText,
+      },
+    })
+    toast.success('Moved link from post #1 into Auto-Plug reply for better X reach.')
+  }, [active, activePublication, document.versions, editor, items, primary, setOptions, setTab])
+  const coachOpenComments = React.useMemo(
+    () => openReviewComments(server.discussions),
+    [server.discussions]
+  )
+  const coachPosts = React.useMemo(
+    () => activePublication.serialized.posts.map((post) => post.caption),
+    [activePublication]
+  )
   const previewPanel = (
     <PreviewPanel
       initialChannel={active}
       onDescribe={canEdit ? (media) => setDescription(media) : undefined}
+      onMoveXLinkToReply={canEditText ? moveXLinkToReply : undefined}
       onSelect={(next) => {
         // The platform shown is the tab being edited, whichever side changes it.
         if (next.channel) setTab(next.channel)
@@ -2383,6 +2426,27 @@ export function WriteComposer({
                     )
                   })}
               </div>
+              {server.kind !== 'article' ? (
+                <CoachAndGrowthBar
+                  aiEnabled={aiEnabled}
+                  canEditText={canEditText && ownEditor}
+                  canManageSets={canManageSets}
+                  channel={active}
+                  channels={channels}
+                  draftId={initial.id}
+                  editor={editor}
+                  hasAutoPlug={Boolean(
+                    versionFor(document.versions, 'x').options?.automation?.plugText?.trim()
+                  )}
+                  hasMedia={document.value.some((node) => attachmentsIn(node).length > 0)}
+                  hasPoll={activePublication.settings.some((entry) => Boolean(entry.poll))}
+                  onAddMedia={canEditText ? addMedia : undefined}
+                  onMoveLinkToReply={canEditText ? moveXLinkToReply : undefined}
+                  openComments={coachOpenComments}
+                  posts={coachPosts}
+                  set={set ?? undefined}
+                />
+              ) : null}
               <DraftPosts
                 canSchedule={canPublish}
                 edited={edited}
@@ -2933,6 +2997,42 @@ function readDiscussionsOnce(draft: DraftWire) {
     threads: (discussions.threads ?? []) as never[],
     users: discussions.users ?? {},
   }
+}
+
+/** Extract unresolved review comments as concise strings for Voice Coach. */
+function openReviewComments(discussions: unknown): string[] {
+  if (!discussions || typeof discussions !== 'object') return []
+  const threads = (discussions as { threads?: unknown }).threads
+  if (!Array.isArray(threads)) return []
+  const out: string[] = []
+  for (const thread of threads) {
+    if (!thread || typeof thread !== 'object') continue
+    const rec = thread as {
+      comments?: Array<{ contentRich?: unknown; text?: string }>
+      isResolved?: boolean
+    }
+    if (rec.isResolved) continue
+    for (const comment of rec.comments ?? []) {
+      const text =
+        typeof comment.text === 'string' && comment.text.trim()
+          ? comment.text.trim()
+          : extractCommentPlainText(comment.contentRich)
+      if (text) out.push(text.slice(0, 1_000))
+      if (out.length >= 20) return out
+    }
+  }
+  return out
+}
+
+function extractCommentPlainText(node: unknown): string {
+  if (typeof node === 'string') return node
+  if (Array.isArray(node)) return node.map(extractCommentPlainText).filter(Boolean).join(' ').trim()
+  if (node && typeof node === 'object') {
+    const rec = node as { children?: unknown; text?: unknown }
+    if (typeof rec.text === 'string') return rec.text
+    if (rec.children) return extractCommentPlainText(rec.children)
+  }
+  return ''
 }
 
 function PanelButton({

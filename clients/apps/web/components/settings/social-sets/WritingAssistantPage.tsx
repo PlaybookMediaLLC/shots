@@ -303,50 +303,84 @@ function StyleGuideForm({ canWrite, set }: { canWrite: boolean; set: SocialSetRe
           {area('openings', 'Example openings', 'One per line.')}
           {area('endings', 'Example endings', 'One per line.')}
         </div>
+        <div className="grid gap-1 text-sm">
+          <Label htmlFor={`style-${set.id}-memory-rules`}>
+            Saved voice memory rules
+          </Label>
+          <Textarea
+            disabled={!canWrite}
+            id={`style-${set.id}-memory-rules`}
+            onChange={(event) =>
+              setGuide({ ...guide, memoryRules: list(event.target.value) })
+            }
+            placeholder="One reusable rule per line (e.g. Never use exclamation marks; keep hooks under 12 words)."
+            rows={3}
+            value={lines(guide.memoryRules ?? [])}
+          />
+          <span className="text-xs text-muted-foreground">
+            Applied automatically on every AI rewrite, 4-angle hook, and weekly digest batch.
+          </span>
+        </div>
         <fieldset className="grid gap-2" disabled={!canWrite || state === 'saving'}>
-          <legend className="text-ui-lg font-medium text-foreground">Platform guidance</legend>
-          {(['x', 'linkedin', 'threads', 'bluesky', 'mastodon', 'instagram'] as const).map(
-            (platform) => (
-              <div className="grid gap-1 text-sm" key={platform}>
-                <Label
-                  htmlFor={`style-${set.id}-${platform}`}
-                  className="text-xs text-muted-foreground"
-                >
-                  {platform}
-                </Label>
-                <Input
-                  id={`style-${set.id}-${platform}`}
-                  disabled={!canWrite}
-                  onChange={(event) =>
-                    setGuide({
-                      ...guide,
-                      platformGuidance: {
-                        ...guide.platformGuidance,
-                        [platform]: event.target.value,
-                      },
-                    })
-                  }
-                  value={guide.platformGuidance[platform] ?? ''}
-                />
-                <span className="text-xs text-muted-foreground">
-                  Workspace default: no platform-specific instructions.
-                </span>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  onClick={() =>
-                    setGuide({
-                      ...guide,
-                      platformGuidance: { ...guide.platformGuidance, [platform]: '' },
-                    })
-                  }
-                >
-                  Reset to workspace default
-                </Button>
-              </div>
-            )
-          )}
+          <legend className="text-ui-lg font-medium text-foreground">
+            Platform guidance (all channels)
+          </legend>
+          {(
+            [
+              'x',
+              'linkedin',
+              'threads',
+              'bluesky',
+              'mastodon',
+              'instagram',
+              'tiktok',
+              'youtube',
+              'facebook',
+              'pinterest',
+              'gmb',
+              'devto',
+              'hashnode',
+            ] as const
+          ).map((platform) => (
+            <div className="grid gap-1 text-sm" key={platform}>
+              <Label
+                htmlFor={`style-${set.id}-${platform}`}
+                className="text-xs text-muted-foreground"
+              >
+                {platform}
+              </Label>
+              <Input
+                id={`style-${set.id}-${platform}`}
+                disabled={!canWrite}
+                onChange={(event) =>
+                  setGuide({
+                    ...guide,
+                    platformGuidance: {
+                      ...guide.platformGuidance,
+                      [platform]: event.target.value,
+                    },
+                  })
+                }
+                value={guide.platformGuidance[platform] ?? ''}
+              />
+              <span className="text-xs text-muted-foreground">
+                Workspace default: no platform-specific instructions.
+              </span>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={() =>
+                  setGuide({
+                    ...guide,
+                    platformGuidance: { ...guide.platformGuidance, [platform]: '' },
+                  })
+                }
+              >
+                Reset to workspace default
+              </Button>
+            </div>
+          ))}
         </fieldset>
         <SettingsSaveBar
           dirty={dirty}
@@ -516,6 +550,111 @@ function WritingSamples({ canWrite, set }: { canWrite: boolean; set: SocialSetRe
   )
 }
 
+function VoiceDNAExtractor({ canWrite, set }: { canWrite: boolean; set: SocialSetRecord }) {
+  const scope = useSocialSetScope()
+  const store = useStoreSocialSet()
+  const [busy, setBusy] = useState(false)
+  const [result, setResult] = useState<{
+    sampleCount: number
+    samplesAdded: number
+    savedToSet: boolean
+    voiceDna: {
+      medianWords?: number
+      perspectiveRatio?: string
+      punctuationStyle?: string
+      rhetoricalFrames?: string[]
+    }
+  } | null>(null)
+
+  const extract = async (apply: boolean) => {
+    setBusy(true)
+    try {
+      const res = await fetch(
+        `/api/v1/social-sets/${encodeURIComponent(set.id)}/writing-assistant/extract-voice`,
+        {
+          body: JSON.stringify({ apply }),
+          headers: { 'Content-Type': 'application/json' },
+          method: 'POST',
+        }
+      )
+      if (!res.ok) {
+        toast.error('Could not extract Voice DNA.')
+        return
+      }
+      const data = (await res.json()) as NonNullable<typeof result>
+      setResult(data)
+      if (apply) {
+        const refreshed = await scope.request(
+          `/api/v1/social-sets/${encodeURIComponent(set.id)}`,
+          socialSetSchema
+        )
+        await store(refreshed)
+        toast.success(
+          `Saved Voice DNA from ${data.sampleCount} posts${data.samplesAdded > 0 ? ` and imported ${data.samplesAdded} top samples` : ''}.`
+        )
+      } else {
+        toast.success(`Analyzed ${data.sampleCount} posts for Voice DNA traits.`)
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const dna = result?.voiceDna ?? set.writingAssistant.styleGuide.voiceDna
+  return (
+    <Row
+      description="Analyze your highest-performing past posts and samples to extract measurable Voice DNA (sentence cadence, punctuation habits, perspective ratio, and rhetorical frames)."
+      label="Voice DNA from top posts"
+      layout="stacked"
+    >
+      {dna ? (
+        <dl className="grid gap-2 rounded-lg border border-border bg-background/60 p-3 text-xs sm:grid-cols-3">
+          <div>
+            <dt className="text-muted-foreground">Typical length</dt>
+            <dd className="font-medium text-foreground">
+              {dna.medianWords ? `~${dna.medianWords} words` : '—'}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-muted-foreground">Perspective</dt>
+            <dd className="font-medium text-foreground">{dna.perspectiveRatio || '—'}</dd>
+          </div>
+          <div>
+            <dt className="text-muted-foreground">Punctuation</dt>
+            <dd className="font-medium text-foreground">{dna.punctuationStyle || '—'}</dd>
+          </div>
+          {dna.rhetoricalFrames?.length ? (
+            <div className="sm:col-span-3">
+              <dt className="text-muted-foreground">Rhetorical frames</dt>
+              <dd className="font-medium text-foreground">{dna.rhetoricalFrames.join(' · ')}</dd>
+            </div>
+          ) : null}
+        </dl>
+      ) : (
+        <p className="text-xs text-muted-foreground">
+          No Voice DNA extracted yet. Run an analysis over your published posts and writing samples.
+        </p>
+      )}
+      {canWrite ? (
+        <div className="flex flex-wrap gap-2">
+          <Button
+            disabled={busy}
+            onClick={() => void extract(false)}
+            size="sm"
+            type="button"
+            variant="outline"
+          >
+            {busy ? 'Analyzing…' : 'Preview Voice DNA'}
+          </Button>
+          <Button disabled={busy} onClick={() => void extract(true)} size="sm" type="button">
+            {busy ? 'Applying…' : 'Extract & apply to profile'}
+          </Button>
+        </div>
+      ) : null}
+    </Row>
+  )
+}
+
 /** A set's Writing Assistant: its state, style guide and samples. */
 export function WritingAssistantPage({
   canWrite,
@@ -529,6 +668,9 @@ export function WritingAssistantPage({
       <WritingInheritance />
       <Group>
         <Lifecycle canWrite={canWrite} set={set} />
+      </Group>
+      <Group>
+        <VoiceDNAExtractor canWrite={canWrite} set={set} />
       </Group>
       <Group>
         <StyleGuideForm canWrite={canWrite} set={set} />

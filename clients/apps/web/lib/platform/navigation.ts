@@ -31,9 +31,7 @@ export type PlatformAccess = z.infer<typeof platformAccessSchema>
 
 /** Areas that need a paid plan; a workspace without one sees them marked Pro. */
 const PAID_AREAS: ReadonlySet<PlatformArea> = new Set([
-  'create',
   'campaigns',
-  'library',
   'automate',
   'activity',
 ])
@@ -285,7 +283,10 @@ export function activeLink<T extends { href: string }>(
 export function publishLinks(scope = '') {
   return [
     { href: `/publish${scope}`, label: 'Posts' },
+    { href: `/publish/digest${scope}`, label: 'Weekly digest' },
     { href: `/publish/calendar${scope}`, label: 'Calendar' },
+    { href: `/publish/engage${scope}`, label: 'Engage' },
+    { href: `/publish/email${scope}`, label: 'Email' },
     { href: `/publish/batches${scope}`, label: 'Bulk tools' },
     { href: `/publish/analyze${scope}`, label: 'Analyze' },
     { href: `/publish/link-checks${scope}`, label: 'Link checks' },

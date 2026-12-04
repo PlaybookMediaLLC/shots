@@ -81,7 +81,8 @@ func TestToolsMirrorTheirOpenAPIOperations(t *testing.T) {
 	want := []string{"listReleases", "createRelease", "createAssetUploadUrl", "completeAssetUpload", "createAssetDownloadUrl",
 		"deleteAsset", "captureScreenshot", "listCampaigns", "getCampaign", "createCampaign", "listApprovals", "requestCampaignReview",
 		"scheduleCampaignPost", "listScheduledPosts", "createScheduledPost", "cancelScheduledPost", "listSocialSets", "getSocialSet", "updateSocialSetQueue", "lookupSocialSetMentions", "listCalendarPosts", "bestPostingTimes", "listContentDrafts", "getContentDraft", "createContentDraft", "createPost", "updateContentDraft", "deleteContentDraft", "listContentDraftPosts", "deleteContentDraftPost", "planContentDraft", "duplicateContentDraft", "updateContentDraftProperties", "listContentDraftActivity", "listDraftComments", "mutateDraftComment",
-		"listEnvironments", "listProductSurfaces", "listCaptureRecipes", "createCaptureJob"}
+		"listEnvironments", "listProductSurfaces", "listCaptureRecipes", "createCaptureJob",
+		"getAccountAnalytics", "listContentPillars", "runWeeklyProofDigest", "listEngagementOpportunities", "listShortLinks", "createShortLink", "getAttributionSummary", "listGrowthBriefs", "listSwipeItems", "createSwipeItem"}
 	if !slices.Equal(names, want) {
 		t.Fatalf("tools=%v", names)
 	}

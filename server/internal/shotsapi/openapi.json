@@ -4,7 +4,7 @@
     "title": "Shots API",
     "version": "1.0.0",
     "summary": "Public HTTP API for Shots.",
-    "description": "Shots turns a software release into a reviewed launch: a cited brief, on-brand visuals, and channel posts that a person approves before anything is scheduled. This API exposes the same workspace operations the app uses.\n\n## Quickstart\n\n1. Create a workspace API key in **Settings → Developer API** (`https://shots.playbookmedia.io/settings/developers`). Give it only the scopes it needs. The key is shown once.\n2. Send it in the `X-API-Key` header:\n\n```bash\nexport SHOTS_API_KEY=\"ss_...\"\ncurl https://shots.playbookmedia.io/api/v1/releases -H \"X-API-Key: $SHOTS_API_KEY\"\n```\n\n3. Create a draft campaign. Every post starts as a draft; nothing is scheduled until a person approves it:\n\n```bash\ncurl -X POST https://shots.playbookmedia.io/api/v1/campaigns \\\n  -H \"X-API-Key: $SHOTS_API_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  -H \"Idempotency-Key: recurring-invoices-launch\" \\\n  -d '{\"name\":\"Recurring invoices\",\"objective\":\"Announce recurring invoices\",\"posts\":[{\"channel\":\"linkedin\",\"copy\":\"Recurring invoices are here.\"}]}'\n```\n\n4. Submit the drafts for review with `POST /api/v1/campaigns/{campaignId}/review-requests`. Approvers decide in the app.\n\n### Publish a post\n\nWith a key that holds `post:publish`, one call writes a post and schedules or publishes it. No key has that scope unless someone chose it.\n\n1. Find the accounts with `GET /api/v1/social-sets`. Each account's `id` is what you post to. A key sees shared social sets only.\n2. To attach media, call `POST /api/v1/assets/upload-url`, `PUT` the bytes to the returned URL with `If-None-Match: *`, then call `POST /api/v1/assets/{assetId}/complete`.\n3. Publish:\n\n```bash\ncurl -X POST https://shots.playbookmedia.io/api/v1/posts \\\n  -H \"X-API-Key: $SHOTS_API_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  -H \"Idempotency-Key: launch-post-recurring-invoices\" \\\n  -d '{\"channelConnectionIds\":[\"cl...\"],\"posts\":[{\"text\":\"Recurring invoices are here.\"}],\"publishNow\":true}'\n```\n\nSay when with exactly one of `publishNow`, `scheduledFor`, `localTime` with `timeZone`, and `queue`. Two or more `posts` make a thread. `platforms` sets one platform's own text and settings, such as a LinkedIn `firstComment`. Read each account's outcome with `GET /api/v1/content-drafts/{id}/posts`.\n\nA workspace that requires approval keeps that rule: the draft is created, nothing is queued, and `status` is `awaiting_approval`.\n\n### Typed TypeScript client\n\nThe document is OpenAPI 3.1. Generate types from it and call the API with full request and response typing:\n\n```bash\nnpx openapi-typescript https://shots.playbookmedia.io/openapi.json -o shots.d.ts\nnpm install openapi-fetch\n```\n\n```ts\nimport createClient from 'openapi-fetch'\nimport type { paths } from './shots'\n\nconst shots = createClient<paths>({\n  baseUrl: 'https://shots.playbookmedia.io',\n  headers: { 'X-API-Key': process.env.SHOTS_API_KEY! },\n})\nconst { data, error } = await shots.GET('/api/v1/campaigns/{campaignId}', {\n  params: { path: { campaignId: 'c...' } },\n})\n```\n\n## Authentication\n\n| Credential | How to send it | For |\n| --- | --- | --- |\n| Workspace API key | `X-API-Key: ss_...` | Scripts, CI, and agents. A key belongs to one workspace and carries scopes. |\n| Signed-in session | The `better-auth.session_token` cookie | Same-origin browser calls, checked against the member's role. |\n\nEach operation lists the scope it needs in its security requirement. A key can never choose another workspace: the workspace is the key's own.\n\n| Scope | Allows |\n| --- | --- |\n| `artifact:read` | Read releases, campaigns, the review queue, the publishing schedule, and link previews; sign asset downloads; use the editor utilities. |\n| `asset:write` | Complete and delete asset uploads. |\n| `draft:comment` | Add, reply, edit your own comments, and resolve discussions on workspace drafts. Never approves or publishes. |\n| `draft:write` | Create, update, and delete content drafts. Posting to your accounts takes its own scope. |\n| `onboarding:run` | Read a product site into its profile and follow the run. |\n| `post:delete` | Delete posts that Shots published from their platforms, with their thread parts, replies and reposts. Each delete is audited. |\n| `post:publish` | Write and publish new posts to the accounts of your shared social sets, right away or at a time, with no review by a person unless the workspace requires approval. Cancelling them takes the scheduling scope too. |\n| `post:schedule` | Schedule campaign posts and visuals a person approved, and cancel scheduled posts. It never approves anything. |\n| `queue:write` | Change future posting-slot suggestions and time zones. Does not approve, schedule, or move existing posts. |\n| `release:create` | Create releases and draft campaigns, and submit drafts for review. |\n| `source:write` | Register and update release-intake sources. |\n| `upload:sign` | Sign asset uploads. |\n\nApproving, rejecting, or requesting changes on posts is a person's decision and takes a session only. Those operations refuse API keys with `403`, whatever the key's scopes.\n\nA key with `post:schedule` may schedule campaign posts and visuals a person approved, and cancel scheduled posts. A key with the separate `post:publish` scope may write and publish new posts with `POST /api/v1/posts`, with no review unless the workspace requires approval. A stored content draft is scheduled by a person, whatever the key's scopes. A session that schedules a variant or cancels a post needs a sign-in under 15 minutes old with two-factor enabled.\n\nShell operations (`/api/v1/me`, `/api/v1/bootstrap`, `/api/v1/organizations`) describe the signed-in user and refuse API keys.\n\n## Plans and limits\n\nThere is no free plan: every operation here needs a Pro, Business or Enterprise subscription, and a workspace without one can only sign in and choose a plan. Each gated operation publishes its gate in `x-shots-entitlement`: the `feature` it needs, the `minimumPlan` that includes it, and the `quota` it consumes.\n\n- A workspace without the feature gets `403` with code `workspace_feature_not_entitled`, plus `feature`, `currentPlan`, and `requiredPlan`.\n- A metered write past its quota gets `429` with code `workspace_quota_exceeded`, plus `Retry-After` and `X-RateLimit-*` headers.\n- Each API key is also limited to 60 requests per minute.\n\n## Idempotency\n\nCreating a release, campaign, or scheduled post accepts an `Idempotency-Key` header of up to 128 characters. `POST /api/v1/posts` requires one of 16 to 128. A retry with the same key returns the original result with `200` instead of creating a duplicate. Status changes (campaign transitions, review requests, approvals, cancellations) apply only from the current status, so a repeated request returns `409` and changes nothing.\n\n## Errors\n\nEvery failure returns one JSON envelope with a stable `code`, a human-readable `message`, and a `hint`. Branch on `code`; it is stable within `v1`. Every response carries `X-Request-Id`; send your own to correlate logs.",
+    "description": "Shots turns a software release into a reviewed launch: a cited brief, on-brand visuals, and channel posts that a person approves before anything is scheduled. This API exposes the same workspace operations the app uses.\n\n## Quickstart\n\n1. Create a workspace API key in **Settings → Developer API** (`https://shots.playbookmedia.io/settings/developers`). Give it only the scopes it needs. The key is shown once.\n2. Send it in the `X-API-Key` header:\n\n```bash\nexport SHOTS_API_KEY=\"ss_...\"\ncurl https://shots.playbookmedia.io/api/v1/releases -H \"X-API-Key: $SHOTS_API_KEY\"\n```\n\n3. Create a draft campaign. Every post starts as a draft; nothing is scheduled until a person approves it:\n\n```bash\ncurl -X POST https://shots.playbookmedia.io/api/v1/campaigns \\\n  -H \"X-API-Key: $SHOTS_API_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  -H \"Idempotency-Key: recurring-invoices-launch\" \\\n  -d '{\"name\":\"Recurring invoices\",\"objective\":\"Announce recurring invoices\",\"posts\":[{\"channel\":\"linkedin\",\"copy\":\"Recurring invoices are here.\"}]}'\n```\n\n4. Submit the drafts for review with `POST /api/v1/campaigns/{campaignId}/review-requests`. Approvers decide in the app.\n\n### Publish a post\n\nWith a key that holds `post:publish`, one call writes a post and schedules or publishes it. No key has that scope unless someone chose it.\n\n1. Find the accounts with `GET /api/v1/social-sets`. Each account's `id` is what you post to. A key sees shared social sets only.\n2. To attach media, call `POST /api/v1/assets/upload-url`, `PUT` the bytes to the returned URL with `If-None-Match: *`, then call `POST /api/v1/assets/{assetId}/complete`.\n3. Publish:\n\n```bash\ncurl -X POST https://shots.playbookmedia.io/api/v1/posts \\\n  -H \"X-API-Key: $SHOTS_API_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  -H \"Idempotency-Key: launch-post-recurring-invoices\" \\\n  -d '{\"channelConnectionIds\":[\"cl...\"],\"posts\":[{\"text\":\"Recurring invoices are here.\"}],\"publishNow\":true}'\n```\n\nSay when with exactly one of `publishNow`, `scheduledFor`, `localTime` with `timeZone`, and `queue`. Two or more `posts` make a thread. `platforms` sets one platform's own text and settings, such as a LinkedIn `firstComment`. Read each account's outcome with `GET /api/v1/content-drafts/{id}/posts`.\n\nA workspace that requires approval keeps that rule: the draft is created, nothing is queued, and `status` is `awaiting_approval`.\n\n### Typed TypeScript client\n\nThe document is OpenAPI 3.1. Generate types from it and call the API with full request and response typing:\n\n```bash\nnpx openapi-typescript https://shots.playbookmedia.io/openapi.json -o shots.d.ts\nnpm install openapi-fetch\n```\n\n```ts\nimport createClient from 'openapi-fetch'\nimport type { paths } from './shots'\n\nconst shots = createClient<paths>({\n  baseUrl: 'https://shots.playbookmedia.io',\n  headers: { 'X-API-Key': process.env.SHOTS_API_KEY! },\n})\nconst { data, error } = await shots.GET('/api/v1/campaigns/{campaignId}', {\n  params: { path: { campaignId: 'c...' } },\n})\n```\n\n## Authentication\n\n| Credential | How to send it | For |\n| --- | --- | --- |\n| Workspace API key | `X-API-Key: ss_...` | Scripts, CI, and agents. A key belongs to one workspace and carries scopes. |\n| Signed-in session | The `better-auth.session_token` cookie | Same-origin browser calls, checked against the member's role. |\n\nEach operation lists the scope it needs in its security requirement. A key can never choose another workspace: the workspace is the key's own.\n\n| Scope | Allows |\n| --- | --- |\n| `analytics:read` | Read social analytics reports, attribution clicks, and weekly growth briefs. Read-only. |\n| `artifact:read` | Read releases, campaigns, the review queue, the publishing schedule, and link previews; sign asset downloads; use the editor utilities. |\n| `asset:write` | Complete and delete asset uploads. |\n| `draft:comment` | Add, reply, edit your own comments, and resolve discussions on workspace drafts. Never approves or publishes. |\n| `draft:write` | Create, update, and delete content drafts. Posting to your accounts takes its own scope. |\n| `onboarding:run` | Read a product site into its profile and follow the run. |\n| `post:delete` | Delete posts that Shots published from their platforms, with their thread parts, replies and reposts. Each delete is audited. |\n| `post:publish` | Write and publish new posts to the accounts of your shared social sets, right away or at a time, with no review by a person unless the workspace requires approval. Cancelling them takes the scheduling scope too. |\n| `post:schedule` | Schedule campaign posts and visuals a person approved, and cancel scheduled posts. It never approves anything. |\n| `queue:write` | Change future posting-slot suggestions and time zones. Does not approve, schedule, or move existing posts. |\n| `release:create` | Create releases and draft campaigns, and submit drafts for review. |\n| `source:write` | Register and update release-intake sources. |\n| `upload:sign` | Sign asset uploads. |\n\nApproving, rejecting, or requesting changes on posts is a person's decision and takes a session only. Those operations refuse API keys with `403`, whatever the key's scopes.\n\nA key with `post:schedule` may schedule campaign posts and visuals a person approved, and cancel scheduled posts. A key with the separate `post:publish` scope may write and publish new posts with `POST /api/v1/posts`, with no review unless the workspace requires approval. A stored content draft is scheduled by a person, whatever the key's scopes. A session that schedules a variant or cancels a post needs a sign-in under 15 minutes old with two-factor enabled.\n\nShell operations (`/api/v1/me`, `/api/v1/bootstrap`, `/api/v1/organizations`) describe the signed-in user and refuse API keys.\n\n## Plans and limits\n\nThere is no free plan: every operation here needs a Pro, Business or Enterprise subscription, and a workspace without one can only sign in and choose a plan. Each gated operation publishes its gate in `x-shots-entitlement`: the `feature` it needs, the `minimumPlan` that includes it, and the `quota` it consumes.\n\n- A workspace without the feature gets `403` with code `workspace_feature_not_entitled`, plus `feature`, `currentPlan`, and `requiredPlan`.\n- A metered write past its quota gets `429` with code `workspace_quota_exceeded`, plus `Retry-After` and `X-RateLimit-*` headers.\n- Each API key is also limited to 60 requests per minute.\n\n## Idempotency\n\nCreating a release, campaign, or scheduled post accepts an `Idempotency-Key` header of up to 128 characters. `POST /api/v1/posts` requires one of 16 to 128. A retry with the same key returns the original result with `200` instead of creating a duplicate. Status changes (campaign transitions, review requests, approvals, cancellations) apply only from the current status, so a repeated request returns `409` and changes nothing.\n\n## Errors\n\nEvery failure returns one JSON envelope with a stable `code`, a human-readable `message`, and a `hint`. Branch on `code`; it is stable within `v1`. Every response carries `X-Request-Id`; send your own to correlate logs.",
     "contact": {
       "name": "Shots",
       "url": "https://shots.playbookmedia.io/contact"
@@ -77,7 +77,7 @@
         ],
         "x-shots-entitlement": {
           "feature": "workspace:use",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "requestBody": {
           "required": true,
@@ -249,7 +249,7 @@
         ],
         "x-shots-entitlement": {
           "feature": "workspace:use",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "requestBody": {
           "required": true,
@@ -383,7 +383,7 @@
         ],
         "x-shots-entitlement": {
           "feature": "workspace:use",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "parameters": [
           {
@@ -471,7 +471,7 @@
         ],
         "x-shots-entitlement": {
           "feature": "workspace:use",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "parameters": [
           {
@@ -554,7 +554,7 @@
       "post": {
         "x-shots-entitlement": {
           "feature": "release:create",
-          "minimumPlan": "pro",
+          "minimumPlan": "free",
           "quota": "api:write:minute"
         },
         "description": "Go checks action-specific authority: assigned approvers clear audiences; editors withdraw or erase retained text. Image deletion uses the existing asset endpoint.",
@@ -677,7 +677,7 @@
       "post": {
         "x-shots-entitlement": {
           "feature": "release:create",
-          "minimumPlan": "pro",
+          "minimumPlan": "free",
           "quota": "api:write:minute"
         },
         "description": "Save bounded text, an accountable attestation, an owned image, or a retained provider snapshot.",
@@ -798,7 +798,7 @@
       "get": {
         "x-shots-entitlement": {
           "feature": "workspace:use",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "description": "Read bounded retained snapshots. Unavailable and erased sources return metadata; machine reads omit private excerpts.",
         "operationId": "listReleaseEvidence",
@@ -894,7 +894,7 @@
       "post": {
         "x-shots-entitlement": {
           "feature": "release:create",
-          "minimumPlan": "pro",
+          "minimumPlan": "free",
           "quota": "api:write:minute"
         },
         "description": "Preserve historical spec approvals and create unverified stable claim mappings. Source labels remain scoped to their original spec.",
@@ -1017,7 +1017,7 @@
       "post": {
         "x-shots-entitlement": {
           "feature": "release:create",
-          "minimumPlan": "pro",
+          "minimumPlan": "free",
           "quota": "api:write:minute"
         },
         "description": "Bind an exact workspace snapshot to a release without copying its bytes.",
@@ -1140,7 +1140,7 @@
       "get": {
         "x-shots-entitlement": {
           "feature": "workspace:use",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "description": "Read current claim versions, exact decisions, permitted supporting excerpts and reasons that require review.",
         "operationId": "listReleaseClaims",
@@ -1234,7 +1234,7 @@
       "post": {
         "x-shots-entitlement": {
           "feature": "release:create",
-          "minimumPlan": "pro",
+          "minimumPlan": "free",
           "quota": "api:write:minute"
         },
         "description": "Append exact claim text and qualifiers as an unresolved version. Unrelated claims retain their decisions.",
@@ -1357,7 +1357,7 @@
       "post": {
         "x-shots-entitlement": {
           "feature": "release:create",
-          "minimumPlan": "pro",
+          "minimumPlan": "free",
           "quota": "api:write:minute"
         },
         "description": "Pin exact evidence versions and byte or pixel selectors, retaining contradictory passages or explicit exclusions.",
@@ -1489,7 +1489,7 @@
       "post": {
         "x-shots-entitlement": {
           "feature": "release:create",
-          "minimumPlan": "pro",
+          "minimumPlan": "free",
           "quota": "api:write:minute"
         },
         "description": "Require the assigned human reviewer, exact current claim and support hashes, live evidence and a rationale.",
@@ -1621,7 +1621,7 @@
       "post": {
         "x-shots-entitlement": {
           "feature": "release:create",
-          "minimumPlan": "pro",
+          "minimumPlan": "free",
           "quota": "api:write:minute"
         },
         "description": "Assemble or replace a release kit. The Go domain checks the aggregate revision, exact dependencies and current authority.",
@@ -1732,7 +1732,7 @@
       "get": {
         "x-shots-entitlement": {
           "feature": "workspace:use",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "description": "Read a kit revision, human review history and deterministic current blockers. Machine responses omit native content and private lineage.",
         "operationId": "getReleaseKit",
@@ -1828,7 +1828,7 @@
       "post": {
         "x-shots-entitlement": {
           "feature": "release:create",
-          "minimumPlan": "pro",
+          "minimumPlan": "free",
           "quota": "api:write:minute"
         },
         "description": "Record a human kit review. The Go domain checks the aggregate revision, exact dependencies and current authority.",
@@ -1950,7 +1950,7 @@
       "get": {
         "x-shots-entitlement": {
           "feature": "workspace:use",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "description": "A private watermarked preview grants no export or distribution authority.",
         "operationId": "getKitArtifactPreview",
@@ -2040,7 +2040,7 @@
       "get": {
         "x-shots-entitlement": {
           "feature": "workspace:use",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "description": "Read persisted export metadata. A download URL requires a new live readiness and authority check; downloaded files cannot be recalled.",
         "operationId": "getKitExport",
@@ -2149,7 +2149,7 @@
       "post": {
         "x-shots-entitlement": {
           "feature": "release:create",
-          "minimumPlan": "pro",
+          "minimumPlan": "free",
           "quota": "api:write:minute"
         },
         "description": "Prepare immutable kit outputs. The Go domain checks the aggregate revision, exact dependencies and current authority.",
@@ -2271,7 +2271,7 @@
       "post": {
         "x-shots-entitlement": {
           "feature": "release:create",
-          "minimumPlan": "pro",
+          "minimumPlan": "free",
           "quota": "api:write:minute"
         },
         "description": "Request an approved ZIP export. The Go domain checks the aggregate revision, exact dependencies and current authority.",
@@ -2393,7 +2393,7 @@
       "post": {
         "x-shots-entitlement": {
           "feature": "workspace:use",
-          "minimumPlan": "pro",
+          "minimumPlan": "free",
           "quota": "api:write:minute"
         },
         "description": "Creates an authenticated app capture connection bound to an environment, host allowlist, and browser runtime. Requires a signed-in workspace admin session.",
@@ -2483,7 +2483,7 @@
       "get": {
         "x-shots-entitlement": {
           "feature": "workspace:use",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "description": "Lists authenticated app capture connections without exposing stored sessions, access headers, or vault secrets. Requires `artifact:read`.",
         "operationId": "listCaptureConnections",
@@ -2549,7 +2549,7 @@
       "post": {
         "x-shots-entitlement": {
           "feature": "workspace:use",
-          "minimumPlan": "pro",
+          "minimumPlan": "free",
           "quota": "api:write:minute"
         },
         "description": "Queues an authenticated screenshot capture job for an active recipe version (requires `source:write` or a workspace session). Setting `test: true` to validate a draft recipe requires a signed-in workspace admin session.",
@@ -2644,7 +2644,7 @@
       "get": {
         "x-shots-entitlement": {
           "feature": "workspace:use",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "description": "Lists recent authenticated capture jobs with safe status phases, focus boxes, and linked asset IDs. Requires `artifact:read`.",
         "operationId": "listCaptureJobs",
@@ -2710,7 +2710,7 @@
       "post": {
         "x-shots-entitlement": {
           "feature": "workspace:use",
-          "minimumPlan": "pro",
+          "minimumPlan": "free",
           "quota": "api:write:minute"
         },
         "description": "Creates a new draft capture recipe version bound to a product surface and authenticated connection. Requires a signed-in workspace admin session.",
@@ -2800,7 +2800,7 @@
       "get": {
         "x-shots-entitlement": {
           "feature": "workspace:use",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "description": "Lists immutable authenticated capture recipe versions in the workspace. Requires `artifact:read`.",
         "operationId": "listCaptureRecipes",
@@ -2866,7 +2866,7 @@
       "post": {
         "x-shots-entitlement": {
           "feature": "workspace:use",
-          "minimumPlan": "pro",
+          "minimumPlan": "free",
           "quota": "api:write:minute"
         },
         "description": "Creates a reusable staging, production, or ephemeral preview environment profile with optional AWS KMS encrypted access headers. Requires a signed-in workspace admin session.",
@@ -2956,7 +2956,7 @@
       "get": {
         "x-shots-entitlement": {
           "feature": "workspace:use",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "description": "Lists reusable staging, production, and preview environment profiles without exposing write-only access headers. Requires `artifact:read`.",
         "operationId": "listEnvironments",
@@ -3022,7 +3022,7 @@
       "delete": {
         "x-shots-entitlement": {
           "feature": "workspace:use",
-          "minimumPlan": "pro",
+          "minimumPlan": "free",
           "quota": "api:write:minute"
         },
         "description": "Deletes a workspace environment profile and clears its encrypted access headers. Requires a signed-in workspace admin session.",
@@ -3104,7 +3104,7 @@
       "patch": {
         "x-shots-entitlement": {
           "feature": "workspace:use",
-          "minimumPlan": "pro",
+          "minimumPlan": "free",
           "quota": "api:write:minute"
         },
         "description": "Updates an environment profile in place, including its runtime provider, PR preview patterns, and write-only access headers. Requires a signed-in workspace admin session.",
@@ -3208,7 +3208,7 @@
       "patch": {
         "x-shots-entitlement": {
           "feature": "workspace:use",
-          "minimumPlan": "pro",
+          "minimumPlan": "free",
           "quota": "api:write:minute"
         },
         "description": "Updates mutable settings on an authenticated capture connection (hosts, protected path, runtime, auth strategy, BYOK KMS key, or access headers). Origin and expected account stay immutable. Requires a signed-in workspace admin session.",
@@ -3312,7 +3312,7 @@
       "post": {
         "x-shots-entitlement": {
           "feature": "workspace:use",
-          "minimumPlan": "pro",
+          "minimumPlan": "free",
           "quota": "api:write:minute"
         },
         "description": "Creates a tracked product surface with environment binding, feature tags, and optional code-path globs for diff-to-surface routing. Requires a signed-in workspace admin session.",
@@ -3392,7 +3392,7 @@
       "get": {
         "x-shots-entitlement": {
           "feature": "workspace:use",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "description": "Lists tracked product surfaces with their target URLs, environment bindings, feature tags, and repository code-path globs. Requires `artifact:read`.",
         "operationId": "listProductSurfaces",
@@ -3458,7 +3458,7 @@
       "delete": {
         "x-shots-entitlement": {
           "feature": "workspace:use",
-          "minimumPlan": "pro",
+          "minimumPlan": "free",
           "quota": "api:write:minute"
         },
         "description": "Deletes a workspace product surface. Requires a signed-in workspace admin session.",
@@ -3540,7 +3540,7 @@
       "patch": {
         "x-shots-entitlement": {
           "feature": "workspace:use",
-          "minimumPlan": "pro",
+          "minimumPlan": "free",
           "quota": "api:write:minute"
         },
         "description": "Updates a workspace product surface, including its environment, feature tags, and code-path globs. Requires a signed-in workspace admin session.",
@@ -3644,7 +3644,7 @@
       "post": {
         "x-shots-entitlement": {
           "feature": "workspace:use",
-          "minimumPlan": "pro",
+          "minimumPlan": "free",
           "quota": "api:write:minute"
         },
         "description": "Safely probes a staging or production URL to detect Vercel Deployment Protection, Cloudflare Access, WAF challenges, or private VPC networks and pre-fill onboarding settings. Requires a signed-in workspace admin session.",
@@ -3726,7 +3726,7 @@
       "post": {
         "x-shots-entitlement": {
           "feature": "workspace:use",
-          "minimumPlan": "pro",
+          "minimumPlan": "free",
           "quota": "api:write:minute"
         },
         "description": "Queues server-side branded MP4 launch clip rendering on the isolated video worker from a completed capture job. Requires `source:write` or a workspace session.",
@@ -3825,7 +3825,7 @@
       "get": {
         "x-shots-entitlement": {
           "feature": "workspace:use",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "description": "Session-only, tenant-scoped production evidence and policy history.",
         "operationId": "getGitHubProduction",
@@ -4303,7 +4303,7 @@
       "put": {
         "x-shots-entitlement": {
           "feature": "workspace:use",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "description": "Owners and administrators select GitHub evidence and a Shots workflow. Uses an expected revision; does not replay history.",
         "operationId": "saveGitHubProduction",
@@ -4639,7 +4639,7 @@
       "post": {
         "x-shots-entitlement": {
           "feature": "workspace:use",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "description": "Evaluates a saved observation or example with no writes, enrichment, credits, or execution.",
         "operationId": "previewGitHubProduction",
@@ -5110,7 +5110,7 @@
       "get": {
         "x-shots-entitlement": {
           "feature": "workspace:use",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "description": "Reports missing permissions or subscriptions without blocking existing event types.",
         "operationId": "getGitHubProductionCatalog",
@@ -5275,7 +5275,7 @@
       "get": {
         "x-shots-entitlement": {
           "feature": "workspace:use",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "description": "Tenant-scoped provider-delivery status and history gaps.",
         "operationId": "getGitHubRecovery",
@@ -5443,7 +5443,7 @@
       "post": {
         "x-shots-entitlement": {
           "feature": "workspace:use",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "description": "Owners/admins inspect a provider page; optional redelivery is bounded to five requests and three attempts. Recovered events cannot run live workflows.",
         "operationId": "inspectGitHubRecovery",
@@ -5622,7 +5622,7 @@
       "get": {
         "x-shots-entitlement": {
           "feature": "content:drafts",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "description": "Lists workspace-visible social sets and their connected identities, posting schedule, and defaults. Private member sets are excluded for API keys.",
         "operationId": "listSocialSets",
@@ -5959,6 +5959,52 @@
                                   "enabled"
                                 ],
                                 "additionalProperties": false
+                              },
+                              "autoUtm": {
+                                "type": "boolean"
+                              },
+                              "plugPresets": {
+                                "maxItems": 10,
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "atLikes": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 1000000
+                                    },
+                                    "id": {
+                                      "type": "string",
+                                      "maxLength": 64
+                                    },
+                                    "metric": {
+                                      "type": "string",
+                                      "maxLength": 20
+                                    },
+                                    "name": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 60
+                                    },
+                                    "text": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 1000
+                                    }
+                                  },
+                                  "required": [
+                                    "atLikes",
+                                    "id",
+                                    "name",
+                                    "text"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "utmCampaignDefault": {
+                                "type": "string",
+                                "maxLength": 80
                               }
                             },
                             "required": [
@@ -6021,11 +6067,29 @@
                               "null"
                             ]
                           },
+                          "publicBio": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "publicEmailCapture": {
+                            "type": "boolean"
+                          },
+                          "publicIndexable": {
+                            "type": "boolean"
+                          },
                           "publicProfile": {
                             "type": "boolean"
                           },
                           "publicSlug": {
                             "type": "string"
+                          },
+                          "publicWebsiteUrl": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           },
                           "timeZone": {
                             "type": "string"
@@ -6081,6 +6145,35 @@
                                     "type": "string",
                                     "maxLength": 300
                                   },
+                                  "customPrompts": {
+                                    "maxItems": 15,
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "id": {
+                                          "type": "string",
+                                          "maxLength": 64
+                                        },
+                                        "instruction": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 500
+                                        },
+                                        "label": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 60
+                                        }
+                                      },
+                                      "required": [
+                                        "id",
+                                        "instruction",
+                                        "label"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  },
                                   "endings": {
                                     "maxItems": 10,
                                     "type": "array",
@@ -6092,6 +6185,14 @@
                                   "formatting": {
                                     "type": "string",
                                     "maxLength": 600
+                                  },
+                                  "memoryRules": {
+                                    "maxItems": 30,
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "maxLength": 240
+                                    }
                                   },
                                   "openings": {
                                     "maxItems": 10,
@@ -6130,6 +6231,48 @@
                                   "tone": {
                                     "type": "string",
                                     "maxLength": 300
+                                  },
+                                  "voiceDna": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "medianWords": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 5000
+                                          },
+                                          "neverSays": {
+                                            "maxItems": 20,
+                                            "type": "array",
+                                            "items": {
+                                              "type": "string",
+                                              "maxLength": 80
+                                            }
+                                          },
+                                          "perspectiveRatio": {
+                                            "type": "string",
+                                            "maxLength": 100
+                                          },
+                                          "punctuationStyle": {
+                                            "type": "string",
+                                            "maxLength": 200
+                                          },
+                                          "rhetoricalFrames": {
+                                            "maxItems": 10,
+                                            "type": "array",
+                                            "items": {
+                                              "type": "string",
+                                              "maxLength": 120
+                                            }
+                                          }
+                                        },
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
                                   }
                                 },
                                 "required": [
@@ -6540,7 +6683,7 @@
       "patch": {
         "x-shots-entitlement": {
           "feature": "content:drafts",
-          "minimumPlan": "pro",
+          "minimumPlan": "free",
           "quota": "api:write:minute"
         },
         "description": "Changes weekly posting slots, time zone, or natural-time variation for a workspace-visible social set. Requires its current baseVersion; concurrent or repeated writes return 409. Only future slot suggestions change. Existing scheduled and planned times, approval requirements, and connected identities remain unchanged. API keys require the separate queue:write scope; draft:write does not imply it. Private social sets remain unavailable to keys.",
@@ -6939,6 +7082,52 @@
                             "enabled"
                           ],
                           "additionalProperties": false
+                        },
+                        "autoUtm": {
+                          "type": "boolean"
+                        },
+                        "plugPresets": {
+                          "maxItems": 10,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "atLikes": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 1000000
+                              },
+                              "id": {
+                                "type": "string",
+                                "maxLength": 64
+                              },
+                              "metric": {
+                                "type": "string",
+                                "maxLength": 20
+                              },
+                              "name": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 60
+                              },
+                              "text": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 1000
+                              }
+                            },
+                            "required": [
+                              "atLikes",
+                              "id",
+                              "name",
+                              "text"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "utmCampaignDefault": {
+                          "type": "string",
+                          "maxLength": 80
                         }
                       },
                       "required": [
@@ -7001,11 +7190,29 @@
                         "null"
                       ]
                     },
+                    "publicBio": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "publicEmailCapture": {
+                      "type": "boolean"
+                    },
+                    "publicIndexable": {
+                      "type": "boolean"
+                    },
                     "publicProfile": {
                       "type": "boolean"
                     },
                     "publicSlug": {
                       "type": "string"
+                    },
+                    "publicWebsiteUrl": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "timeZone": {
                       "type": "string"
@@ -7061,6 +7268,35 @@
                               "type": "string",
                               "maxLength": 300
                             },
+                            "customPrompts": {
+                              "maxItems": 15,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "maxLength": 64
+                                  },
+                                  "instruction": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 500
+                                  },
+                                  "label": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 60
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "instruction",
+                                  "label"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
                             "endings": {
                               "maxItems": 10,
                               "type": "array",
@@ -7072,6 +7308,14 @@
                             "formatting": {
                               "type": "string",
                               "maxLength": 600
+                            },
+                            "memoryRules": {
+                              "maxItems": 30,
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "maxLength": 240
+                              }
                             },
                             "openings": {
                               "maxItems": 10,
@@ -7110,6 +7354,48 @@
                             "tone": {
                               "type": "string",
                               "maxLength": 300
+                            },
+                            "voiceDna": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "medianWords": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 5000
+                                    },
+                                    "neverSays": {
+                                      "maxItems": 20,
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string",
+                                        "maxLength": 80
+                                      }
+                                    },
+                                    "perspectiveRatio": {
+                                      "type": "string",
+                                      "maxLength": 100
+                                    },
+                                    "punctuationStyle": {
+                                      "type": "string",
+                                      "maxLength": 200
+                                    },
+                                    "rhetoricalFrames": {
+                                      "maxItems": 10,
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string",
+                                        "maxLength": 120
+                                      }
+                                    }
+                                  },
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
                             }
                           },
                           "required": [
@@ -7234,7 +7520,7 @@
       "get": {
         "x-shots-entitlement": {
           "feature": "content:drafts",
-          "minimumPlan": "pro",
+          "minimumPlan": "free",
           "quota": "api:write:minute"
         },
         "description": "Looks up an exact X username or LinkedIn company vanity name/URL using the selected social set’s connected account. Returns provider-authoritative identifiers for structured mentions. Does not search LinkedIn people or publish anything. API keys cannot access private sets. Provider permission failures and rate limits are returned without inventing results.",
@@ -7404,7 +7690,7 @@
       "get": {
         "x-shots-entitlement": {
           "feature": "content:drafts",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "description": "Reads one visible social set including its posting schedule. Reading never changes approval or publishing permissions.",
         "operationId": "getSocialSet",
@@ -7747,6 +8033,52 @@
                             "enabled"
                           ],
                           "additionalProperties": false
+                        },
+                        "autoUtm": {
+                          "type": "boolean"
+                        },
+                        "plugPresets": {
+                          "maxItems": 10,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "atLikes": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 1000000
+                              },
+                              "id": {
+                                "type": "string",
+                                "maxLength": 64
+                              },
+                              "metric": {
+                                "type": "string",
+                                "maxLength": 20
+                              },
+                              "name": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 60
+                              },
+                              "text": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 1000
+                              }
+                            },
+                            "required": [
+                              "atLikes",
+                              "id",
+                              "name",
+                              "text"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "utmCampaignDefault": {
+                          "type": "string",
+                          "maxLength": 80
                         }
                       },
                       "required": [
@@ -7809,11 +8141,29 @@
                         "null"
                       ]
                     },
+                    "publicBio": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "publicEmailCapture": {
+                      "type": "boolean"
+                    },
+                    "publicIndexable": {
+                      "type": "boolean"
+                    },
                     "publicProfile": {
                       "type": "boolean"
                     },
                     "publicSlug": {
                       "type": "string"
+                    },
+                    "publicWebsiteUrl": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "timeZone": {
                       "type": "string"
@@ -7869,6 +8219,35 @@
                               "type": "string",
                               "maxLength": 300
                             },
+                            "customPrompts": {
+                              "maxItems": 15,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "maxLength": 64
+                                  },
+                                  "instruction": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 500
+                                  },
+                                  "label": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 60
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "instruction",
+                                  "label"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
                             "endings": {
                               "maxItems": 10,
                               "type": "array",
@@ -7880,6 +8259,14 @@
                             "formatting": {
                               "type": "string",
                               "maxLength": 600
+                            },
+                            "memoryRules": {
+                              "maxItems": 30,
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "maxLength": 240
+                              }
                             },
                             "openings": {
                               "maxItems": 10,
@@ -7918,6 +8305,48 @@
                             "tone": {
                               "type": "string",
                               "maxLength": 300
+                            },
+                            "voiceDna": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "medianWords": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 5000
+                                    },
+                                    "neverSays": {
+                                      "maxItems": 20,
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string",
+                                        "maxLength": 80
+                                      }
+                                    },
+                                    "perspectiveRatio": {
+                                      "type": "string",
+                                      "maxLength": 100
+                                    },
+                                    "punctuationStyle": {
+                                      "type": "string",
+                                      "maxLength": 200
+                                    },
+                                    "rhetoricalFrames": {
+                                      "maxItems": 10,
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string",
+                                        "maxLength": 120
+                                      }
+                                    }
+                                  },
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
                             }
                           },
                           "required": [
@@ -8032,7 +8461,7 @@
       "get": {
         "x-shots-entitlement": {
           "feature": "content:drafts",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "description": "Suggests times from this social set's stored engagement, or explicitly labelled default times when there is insufficient history.",
         "operationId": "bestPostingTimes",
@@ -8155,7 +8584,7 @@
       "get": {
         "x-shots-entitlement": {
           "feature": "content:drafts",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "description": "Lists visible draft deliveries in a window of at most 100 days (maximum 500 rows). Includes scheduled, publishing, published, failed and unknown outcomes; private sets remain hidden from API keys.",
         "operationId": "listCalendarPosts",
@@ -9435,7 +9864,7 @@
       "post": {
         "x-shots-entitlement": {
           "feature": "content:drafts",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "description": "Conditional calendar mutation. Scheduled changes also require publish:manage. Retries replay the committed result.",
         "operationId": "mutateCalendar",
@@ -9589,7 +10018,7 @@
       "get": {
         "x-shots-entitlement": {
           "feature": "content:drafts",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "description": "Date-only notes visible to everyone in the workspace, at most 100 days at a time.",
         "operationId": "listCalendarNotes",
@@ -9670,7 +10099,7 @@
       "post": {
         "x-shots-entitlement": {
           "feature": "content:drafts",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "description": "Adds a note to a date. A note is not a post and never publishes.",
         "operationId": "createCalendarNote",
@@ -9770,7 +10199,7 @@
       "patch": {
         "x-shots-entitlement": {
           "feature": "content:drafts",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "description": "Changes a note's title and color. Its date stays.",
         "operationId": "updateCalendarNote",
@@ -9883,7 +10312,7 @@
       "delete": {
         "x-shots-entitlement": {
           "feature": "content:drafts",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "description": "Deletes a note from this workspace.",
         "operationId": "deleteCalendarNote",
@@ -9974,7 +10403,7 @@
       "get": {
         "x-shots-entitlement": {
           "feature": "content:drafts",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "description": "One account/date snapshot with explicit metric availability and freshness.",
         "operationId": "getAccountAnalytics",
@@ -10174,7 +10603,7 @@
       "post": {
         "x-shots-entitlement": {
           "feature": "content:drafts",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "description": "Authenticated publisher requests a bounded provider refresh. Collection state and existing observations survive failure; no publication is created.",
         "operationId": "refreshAccountAnalytics",
@@ -10256,7 +10685,7 @@
       "put": {
         "x-shots-entitlement": {
           "feature": "content:drafts",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "description": "Versioned, audited publisher operation. Public sharing is disabled by default; revoke makes subsequent reads return 404 with no-store.",
         "operationId": "updateAnalyticsSettings",
@@ -10395,7 +10824,7 @@
       "get": {
         "x-shots-entitlement": {
           "feature": "content:drafts",
-          "minimumPlan": "pro",
+          "minimumPlan": "free",
           "quota": "api:write:minute"
         },
         "description": "Reads the selected public Mastodon server’s v2 instance metadata. Accepts a hostname or HTTPS origin with no path, port or credentials. The backend blocks private addresses, refuses redirects, limits the response size and bounds network time. This preview does not authorize an account or prove publishing capability. activeUsers is the reported number of active users in the past four weeks, when available.",
@@ -10489,7 +10918,7 @@
       "post": {
         "x-shots-entitlement": {
           "feature": "content:drafts",
-          "minimumPlan": "pro",
+          "minimumPlan": "free",
           "quota": "api:write:minute"
         },
         "description": "Starts a provider authorization for the signed-in owner or admin in the active workspace. CREATE_SET requires PRIVATE or WORKSPACE visibility; no set exists until the verified first account commits. ADD_ACCOUNT targets an existing social set, and RECONNECT also binds the existing connection. The attempt retains its original user, session, workspace, and target across workspace switches. Each call starts a new authorization; do not automatically retry a lost begin response. Provider callbacks recover their persisted result instead of exchanging the code twice. API keys cannot connect accounts.",
@@ -10601,7 +11030,7 @@
       "get": {
         "x-shots-entitlement": {
           "feature": "content:drafts",
-          "minimumPlan": "pro",
+          "minimumPlan": "free",
           "quota": "api:write:minute"
         },
         "description": "Reads the current adapter configuration and product rollout gates for the active workspace. Only signed-in owners/admins may inspect it; API keys cannot connect accounts. No app IDs, secrets or credentials are returned. Available means a connection can be attempted, not that provider approval, account grants or publishing capabilities have been verified. Subscription capacity, target ownership and occupied slots are rechecked when an attempt starts and commits. The response is not cached.",
@@ -10693,7 +11122,7 @@
       "get": {
         "x-shots-entitlement": {
           "feature": "workspace:use",
-          "minimumPlan": "pro",
+          "minimumPlan": "free",
           "quota": "api:write:minute"
         },
         "description": "Counts active accounts across the workspace. A workspace whose plan does not stand may hold none. Capacity is rechecked when an account connects.",
@@ -10755,7 +11184,7 @@
       "post": {
         "x-shots-entitlement": {
           "feature": "content:drafts",
-          "minimumPlan": "pro",
+          "minimumPlan": "free",
           "quota": "api:write:minute"
         },
         "description": "Creates a single-use, session-bound Bluesky connection attempt for an owner or admin. No social set is created yet. Reconnect retains the original account identity. Each call creates a new attempt; do not retry a lost begin response automatically. API keys cannot connect accounts.",
@@ -10867,7 +11296,7 @@
       "post": {
         "x-shots-entitlement": {
           "feature": "content:drafts",
-          "minimumPlan": "pro",
+          "minimumPlan": "free",
           "quota": "api:write:minute"
         },
         "description": "Verifies a dedicated app password and commits the account to the original authorized social set. Credentials belong only in this POST body and must never be logged or persisted by clients. Omit credentials to recover a saved result after interruption. An uncertain external exchange returns a conflict and is not automatically retried. The backend rechecks the original session, workspace and target before committing.",
@@ -11075,7 +11504,7 @@
       "post": {
         "x-shots-entitlement": {
           "feature": "release:create",
-          "minimumPlan": "pro",
+          "minimumPlan": "free",
           "quota": "api:write:minute"
         },
         "description": "Creates a release in the API key workspace. Accepts `Idempotency-Key` and requires the `release:create` scope.",
@@ -11269,7 +11698,7 @@
       "post": {
         "x-shots-entitlement": {
           "feature": "release:create",
-          "minimumPlan": "pro",
+          "minimumPlan": "free",
           "quota": "api:write:minute"
         },
         "description": "Append a factual revision using an expected revision and required idempotency key. Incomplete facts remain unqualified.",
@@ -11397,7 +11826,7 @@
       "post": {
         "x-shots-entitlement": {
           "feature": "release:create",
-          "minimumPlan": "pro",
+          "minimumPlan": "free",
           "quota": "api:write:minute"
         },
         "description": "Record a decision by the assigned reviewer with live workspace authority, or REOPEN a withdrawn release as a new unqualified facts revision with unknown rollout. Reopening preserves the saved facts and does not grant edit permission. API keys and service principals cannot decide or reopen.",
@@ -11520,7 +11949,7 @@
       "get": {
         "x-shots-entitlement": {
           "feature": "workspace:use",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "description": "Read human qualification separately from campaign status, including facts that need repair.",
         "operationId": "getReleaseQualification",
@@ -11607,7 +12036,7 @@
       "get": {
         "x-shots-entitlement": {
           "feature": "workspace:use",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "description": "Read immutable release facts and their recorded human decision, including when qualification is disabled.",
         "operationId": "getQualificationRevision",
@@ -11703,7 +12132,7 @@
       "get": {
         "x-shots-entitlement": {
           "feature": "workspace:use",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "description": "Read the human merge and split history for this release, preserving original release and source identities.",
         "operationId": "getReleaseLineage",
@@ -11799,7 +12228,7 @@
       "post": {
         "x-shots-entitlement": {
           "feature": "release:create",
-          "minimumPlan": "pro",
+          "minimumPlan": "free",
           "quota": "api:write:minute"
         },
         "description": "Merge active, never-qualified releases using expected revisions and the complete explicit source selection. Preserve old URLs, facts, work and receipts; require facts review afterward. No generation or delivery is dispatched.",
@@ -11922,7 +12351,7 @@
       "post": {
         "x-shots-entitlement": {
           "feature": "release:create",
-          "minimumPlan": "pro",
+          "minimumPlan": "free",
           "quota": "api:write:minute"
         },
         "description": "Move disjoint, explicit source groups from an active, never-qualified release into new releases with human briefs. Keep existing work and historical evidence on their original release. Every result requires facts review; no generation or delivery is dispatched.",
@@ -12045,7 +12474,7 @@
       "post": {
         "x-shots-entitlement": {
           "feature": "source-app:create",
-          "minimumPlan": "pro",
+          "minimumPlan": "free",
           "quota": "api:write:minute"
         },
         "description": "Registers a release-intake source in the API key workspace and returns its webhook URL. Without a `secretReference`, the response also carries the webhook secret, shown only this once. Requires the `source:write` scope.",
@@ -12243,7 +12672,7 @@
       "get": {
         "x-shots-entitlement": {
           "feature": "workspace:use",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "description": "Read at most 50 retained source objects per page. A source observation is evidence, not a human qualification decision. Retained history remains readable when the source is disconnected.",
         "operationId": "listReleaseSources",
@@ -12339,7 +12768,7 @@
       "get": {
         "x-shots-entitlement": {
           "feature": "workspace:use",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "description": "Read at most 50 observations of one source object. Sequence orders receipt history, while provider timestamps express known source order.",
         "operationId": "getReleaseSourceHistory",
@@ -12445,7 +12874,7 @@
       "post": {
         "x-shots-entitlement": {
           "feature": "release:create",
-          "minimumPlan": "pro",
+          "minimumPlan": "free",
           "quota": "api:write:minute"
         },
         "description": "Select up to 200 exact observations for one existing release or atomically create a release with a human-written brief. Requires workspace readiness opt-in, expected source sequences, expected release revision and an idempotency key. Existing associations are reused explicitly; different releases are never merged by this command. Selection does not qualify, generate or publish content.",
@@ -12574,7 +13003,7 @@
       "patch": {
         "x-shots-entitlement": {
           "feature": "workspace:use",
-          "minimumPlan": "pro",
+          "minimumPlan": "free",
           "quota": "api:write:minute"
         },
         "description": "Changes which webhook deliveries a source turns into releases: the watched branch, the bot and author filters, and pre-release handling. Requires the `source:write` scope.",
@@ -12772,7 +13201,7 @@
       "get": {
         "x-shots-entitlement": {
           "feature": "workspace:use",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "description": "Reads a public page as the chosen crawler and reports how its links preview: every meta tag, the measured preview images, robots.txt access for each platform crawler, the redirect chain, a 0 to 100 score, and each issue with its fix. Run it in CI to fail a deploy whose links would preview badly. Requires the `artifact:read` scope.",
         "operationId": "getLinkPreview",
@@ -12900,7 +13329,7 @@
       "post": {
         "x-shots-entitlement": {
           "feature": "asset:create",
-          "minimumPlan": "pro",
+          "minimumPlan": "free",
           "quota": "api:write:minute"
         },
         "description": "Creates an asset record and a short-lived signed upload URL. Upload the bytes with `PUT`, the declared `Content-Type`, and `If-None-Match: *`: the URL is write-once and both headers are part of its signature. Requires the `upload:sign` scope.",
@@ -13023,7 +13452,7 @@
       "post": {
         "x-shots-entitlement": {
           "feature": "workspace:use",
-          "minimumPlan": "pro",
+          "minimumPlan": "free",
           "quota": "api:write:minute"
         },
         "description": "Marks a signed upload as complete after storage verification. Requires the `asset:write` scope.",
@@ -13164,7 +13593,7 @@
       "get": {
         "x-shots-entitlement": {
           "feature": "workspace:use",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "description": "Returns a download URL valid for up to two minutes. Each download rechecks the issuing session or credential and current asset access; revocation invalidates outstanding links. Requires the `artifact:read` scope.",
         "operationId": "createAssetDownloadUrl",
@@ -13262,7 +13691,7 @@
       "delete": {
         "x-shots-entitlement": {
           "feature": "asset:delete",
-          "minimumPlan": "pro",
+          "minimumPlan": "free",
           "quota": "api:write:minute"
         },
         "description": "Queues deletion of an uploaded asset that is not in use. Requires the `asset:write` scope and the asset deletion workspace entitlement (Pro or higher by default).",
@@ -13391,7 +13820,7 @@
       "put": {
         "x-shots-entitlement": {
           "feature": "content:drafts",
-          "minimumPlan": "pro",
+          "minimumPlan": "free",
           "quota": "api:write:minute"
         },
         "description": "Describes an uploaded image for people who cannot see it. The description is posted with the image wherever it goes (X takes up to 1,000 characters, LinkedIn more); an empty string clears it.",
@@ -16166,7 +16595,7 @@
       "get": {
         "x-shots-entitlement": {
           "feature": "workspace:use",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "description": "Lists the workspace publishing schedule, newest first, up to `limit` posts. `pagination.hasMore` is true when the page is full. Requires the `artifact:read` scope, or a member who manages publishing.",
         "operationId": "listScheduledPosts",
@@ -16571,7 +17000,7 @@
       "post": {
         "x-shots-entitlement": {
           "feature": "workspace:use",
-          "minimumPlan": "pro",
+          "minimumPlan": "free",
           "quota": "api:write:minute"
         },
         "description": "Cancels a post that has not started publishing. Cancelling a cancelled post returns it unchanged. A post that is processing or published cannot be cancelled; remove a published post on the social network. Requires the `post:schedule` scope, or a member who manages publishing, signed in within 15 minutes with two-factor.",
@@ -16776,7 +17205,7 @@
       "get": {
         "x-shots-entitlement": {
           "feature": "content:drafts",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "description": "Lists the workspace content drafts, newest first. Requires the `artifact:read` scope and the content drafts entitlement (Pro or higher).",
         "operationId": "listContentDrafts",
@@ -16986,7 +17415,7 @@
       "post": {
         "x-shots-entitlement": {
           "feature": "content:drafts",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "description": "Creates a content draft: a post written in the document editor, kept until it is scheduled. Every attached asset and channel, and the release it is made from, must belong to the workspace. Requires the `draft:write` scope and the content drafts entitlement.",
         "operationId": "createContentDraft",
@@ -17082,7 +17511,7 @@
       "get": {
         "x-shots-entitlement": {
           "feature": "content:drafts",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "description": "Returns one content draft with its Plate JSON body. Requires the `artifact:read` scope and the content drafts entitlement.",
         "operationId": "getContentDraft",
@@ -17177,7 +17606,7 @@
       "patch": {
         "x-shots-entitlement": {
           "feature": "content:drafts",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "description": "Updates the fields it sets, based on `baseVersion`. A write based on an older version is refused with 409, so concurrent editors never overwrite each other; reload the draft and retry. Requires the `draft:write` scope.",
         "operationId": "updateContentDraft",
@@ -17292,7 +17721,7 @@
       "delete": {
         "x-shots-entitlement": {
           "feature": "content:drafts",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "description": "Deletes a content draft. Posts already scheduled from it are not changed. Requires the `draft:write` scope.",
         "operationId": "deleteContentDraft",
@@ -17419,7 +17848,7 @@
       "get": {
         "x-shots-entitlement": {
           "feature": "content:drafts",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "description": "Lists the posts scheduled from a content draft, newest first, with each post status. Requires the `artifact:read` scope.",
         "operationId": "listContentDraftPosts",
@@ -17516,7 +17945,7 @@
       "post": {
         "x-shots-entitlement": {
           "feature": "content:drafts",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "description": "Deletes a post that Shots published from its platform, with its thread parts, the replies Shots posted and its reposts. Each part gets a receipt; a part the platform already removed counts as deleted. Platforms without a delete call record the part as unsupported. Requires the `post:delete` scope.",
         "operationId": "deleteContentDraftPost",
@@ -17613,7 +18042,7 @@
       "post": {
         "x-shots-entitlement": {
           "feature": "content:drafts",
-          "minimumPlan": "pro",
+          "minimumPlan": "free",
           "quota": "api:write:minute"
         },
         "description": "Writes a post or thread and schedules or publishes it to accounts of one shared social set, with no review by a person. Say when with exactly one of `publishNow`, `scheduledFor`, `localTime`, and `queue`. A workspace that requires approval keeps that rule: the draft is created, nothing is queued, and `status` is `awaiting_approval` with a `reviewPath`. Every check runs first, so a refused post leaves no draft. Each account's post counts against the monthly posts allowance. Requires `Idempotency-Key`: a retry with the same key and content returns the first result with `200` and never posts twice. A published post can't be recalled by retrying, so read the post's status with `GET /api/v1/content-drafts/{id}/posts` rather than posting again. Requires the `post:publish` scope, which no key has unless someone chose it.",
@@ -18027,7 +18456,7 @@
                               "const": 1
                             },
                             "versions": {
-                              "maxItems": 11,
+                              "maxItems": 13,
                               "type": "array",
                               "items": {
                                 "type": "object",
@@ -18056,7 +18485,9 @@
                                       "youtube",
                                       "facebook",
                                       "pinterest",
-                                      "gmb"
+                                      "gmb",
+                                      "devto",
+                                      "hashnode"
                                     ]
                                   },
                                   "forkedFromVersion": {
@@ -19501,7 +19932,7 @@
                               "const": 1
                             },
                             "versions": {
-                              "maxItems": 11,
+                              "maxItems": 13,
                               "type": "array",
                               "items": {
                                 "type": "object",
@@ -19530,7 +19961,9 @@
                                       "youtube",
                                       "facebook",
                                       "pinterest",
-                                      "gmb"
+                                      "gmb",
+                                      "devto",
+                                      "hashnode"
                                     ]
                                   },
                                   "forkedFromVersion": {
@@ -20680,7 +21113,7 @@
       "patch": {
         "x-shots-entitlement": {
           "feature": "content:drafts",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "description": "Pins, tags, or annotates a draft. Properties are not content: the draft's version, and any approval of it, stay. Tags are added and removed by id, so concurrent taggers both count.",
         "operationId": "updateContentDraftProperties",
@@ -20816,7 +21249,7 @@
       "post": {
         "x-shots-entitlement": {
           "feature": "content:drafts",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "description": "Puts a draft on the calendar at a time, or takes it off. A plan creates no scheduled post: a planned draft never publishes when its time passes.",
         "operationId": "planContentDraft",
@@ -20950,7 +21383,7 @@
       "post": {
         "x-shots-entitlement": {
           "feature": "content:drafts",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "description": "Duplicates a draft in its social set: a new draft at version 1 with the same writing, destinations and tags, and no share link, comments, review, plan or scheduled posts.",
         "operationId": "duplicateContentDraft",
@@ -21057,7 +21490,7 @@
       "post": {
         "x-shots-entitlement": {
           "feature": "content:drafts",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "description": "Copies a draft into another social set. Destinations become that set's accounts on the same platforms; platforms it lacks, and unmatched tags, are reported in `dropped`.",
         "operationId": "copyContentDraft",
@@ -21172,7 +21605,7 @@
       "post": {
         "x-shots-entitlement": {
           "feature": "content:drafts",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "description": "Creates a new draft from an automatic backup. The source draft is left exactly as it is, and the new draft has no publication state.",
         "operationId": "recoverContentDraftRevision",
@@ -21268,7 +21701,7 @@
       "get": {
         "x-shots-entitlement": {
           "feature": "content:drafts",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "description": "Lists a draft's history, newest first (by time, then id), 50 events a page: creation, edits, renames, destinations, tags, review, sharing, planning, scheduling, publication and recovery, with who, through what, and when. Viewing a draft is never recorded. Pass `nextCursor` as `cursor` for the next page.",
         "operationId": "listContentDraftActivity",
@@ -21364,7 +21797,7 @@
       "get": {
         "x-shots-entitlement": {
           "feature": "content:drafts",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "description": "Lists a social set's tags. Each set has its own.",
         "operationId": "listDraftTags",
@@ -21449,7 +21882,7 @@
       "post": {
         "x-shots-entitlement": {
           "feature": "content:drafts",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "description": "Adds a tag to a social set. Names are unique within a set, ignoring case.",
         "operationId": "createDraftTag",
@@ -21582,7 +22015,7 @@
       "patch": {
         "x-shots-entitlement": {
           "feature": "content:drafts",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "description": "Renames or recolours a tag.",
         "operationId": "updateDraftTag",
@@ -21719,7 +22152,7 @@
       "delete": {
         "x-shots-entitlement": {
           "feature": "content:drafts",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "description": "Deletes a tag and takes it off the set's drafts, without changing their versions.",
         "operationId": "deleteDraftTag",
@@ -21825,7 +22258,7 @@
       "post": {
         "x-shots-entitlement": {
           "feature": "workspace:use",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "description": "Reads the product's site and returns a product profile and ideal customer profile draft within ten seconds, then starts the background run that deepens them. A second request while a run is active, or a replayed `Idempotency-Key`, returns the existing run with 200. Requires the `onboarding:run` scope.",
         "operationId": "createOnboardingRun",
@@ -22828,7 +23261,7 @@
       "get": {
         "x-shots-entitlement": {
           "feature": "workspace:use",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "description": "Returns a run's status, stage, and progress (0 to 100, never decreasing). While the run is active the progress is live. Requires the `onboarding:run` scope.",
         "operationId": "getOnboardingRun",
@@ -22916,7 +23349,7 @@
       "post": {
         "x-shots-entitlement": {
           "feature": "workspace:use",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "description": "Stops an active run within seconds. Everything it already read is kept; cancelling a finished run changes nothing. Requires the `onboarding:run` scope.",
         "operationId": "cancelOnboardingRun",
@@ -23004,7 +23437,7 @@
       "post": {
         "x-shots-entitlement": {
           "feature": "workspace:use",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "description": "Starts a new run for a run's URL. Pages read within the hour are reused and unchanged pages skip the model, so re-running an unchanged site costs nothing. Accepts `Idempotency-Key`. Requires the `onboarding:run` scope.",
         "operationId": "rerunOnboardingRun",
@@ -24007,7 +24440,7 @@
       "get": {
         "x-shots-entitlement": {
           "feature": "workspace:use",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "description": "Lists what enrichment found for the run's site: brand assets, firmographics, social reach, app store listings, competitors, and mentions, each with its provider, confidence, source, and cost. Requires the `onboarding:run` scope.",
         "operationId": "listOnboardingEnrichment",
@@ -25240,7 +25673,7 @@
       "post": {
         "x-shots-entitlement": {
           "feature": "content:drafts",
-          "minimumPlan": "pro",
+          "minimumPlan": "free",
           "quota": "api:write:minute"
         },
         "description": "Adds, replies, edits, deletes or resolves a comment on a visible draft. Every active member may comment; only its author may edit a comment, while owners/admins may also delete comments. Author identities and timestamps are server-owned. A new thread may include anchor {platform, postId, quote?}; quote must match exactly once in the selected post. Omit quote to discuss the whole post. delete_thread removes a discussion; a key may only delete its own thread if all replies also belong to that key. All changes require baseVersion. A repeated or stale action returns 409 without another mutation: read the draft to reconcile an uncertain outcome before submitting a new action. Comment-only changes preserve current approval and never change publication content. API keys need the separate draft:comment scope and are attributed to their key, never a human. Private social sets remain unavailable to keys.",
@@ -25356,7 +25789,7 @@
       "get": {
         "x-shots-entitlement": {
           "feature": "content:drafts",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "description": "Lists existing discussion threads and authoritative author names. Filter by open/resolved status and platform. Whole-draft discussions apply to every platform. Private social sets remain unavailable to API keys.",
         "operationId": "listDraftComments",
@@ -25472,7 +25905,7 @@
       "get": {
         "x-shots-entitlement": {
           "feature": "workspace:use",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "description": "The workspace's voice switches, the member's choices, limits and server-side switches.",
         "operationId": "getVoiceSettings",
@@ -25533,7 +25966,7 @@
       "put": {
         "x-shots-entitlement": {
           "feature": "workspace:use",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "description": "Turns voice features on or off for the workspace.",
         "operationId": "updateVoiceWorkspaceSettings",
@@ -25629,7 +26062,7 @@
       "put": {
         "x-shots-entitlement": {
           "feature": "workspace:use",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "description": "Records consent to send transcript text to a model provider, and voice commands, which need it.",
         "operationId": "updateVoiceMemberSettings",
@@ -25719,7 +26152,7 @@
       "get": {
         "x-shots-entitlement": {
           "feature": "workspace:use",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "description": "Every one of the member's notes in this workspace, deleted ones included, with its revision.",
         "operationId": "listVoiceNoteIndex",
@@ -25815,7 +26248,7 @@
       "get": {
         "x-shots-entitlement": {
           "feature": "workspace:use",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "description": "The member's live notes, newest received first.",
         "operationId": "listVoiceNotes",
@@ -26028,7 +26461,7 @@
       "post": {
         "x-shots-entitlement": {
           "feature": "workspace:use",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "description": "Creates a note once per client note id; a replay returns it.",
         "operationId": "createVoiceNote",
@@ -26194,7 +26627,7 @@
       "get": {
         "x-shots-entitlement": {
           "feature": "workspace:use",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "description": "A note with its transcripts, audio runs and proposal.",
         "operationId": "getVoiceNote",
@@ -26274,7 +26707,7 @@
       "patch": {
         "x-shots-entitlement": {
           "feature": "workspace:use",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "description": "Changes a note's title or project; the last writer wins.",
         "operationId": "updateVoiceNote",
@@ -26410,7 +26843,7 @@
       "delete": {
         "x-shots-entitlement": {
           "feature": "workspace:use",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "description": "Deletes the audio, redacts the transcripts and keeps a tombstone; a replay succeeds.",
         "operationId": "deleteVoiceNote",
@@ -26485,7 +26918,7 @@
       "post": {
         "x-shots-entitlement": {
           "feature": "workspace:use",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "description": "Adds an insert-only revision once per client revision id; a user edit becomes current.",
         "operationId": "addVoiceTranscript",
@@ -26700,7 +27133,7 @@
       "post": {
         "x-shots-entitlement": {
           "feature": "workspace:use",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "description": "Clears a revision's text and segments, and audits it.",
         "operationId": "redactVoiceTranscript",
@@ -26884,7 +27317,7 @@
       "post": {
         "x-shots-entitlement": {
           "feature": "workspace:use",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "description": "A signed URL for one run's file, with its length and checksum signed in.",
         "operationId": "createVoiceRunUpload",
@@ -27088,7 +27521,7 @@
       "post": {
         "x-shots-entitlement": {
           "feature": "workspace:use",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "description": "Checks the stored file's size, checksum and audio before the run becomes available.",
         "operationId": "completeVoiceRun",
@@ -27257,7 +27690,7 @@
       "get": {
         "x-shots-entitlement": {
           "feature": "workspace:use",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "description": "A short-lived signed URL to play an available run.",
         "operationId": "getVoiceRunAudio",
@@ -27365,7 +27798,7 @@
       "delete": {
         "x-shots-entitlement": {
           "feature": "workspace:use",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "description": "Deletes every run's file; the transcripts stay.",
         "operationId": "deleteVoiceAudio",
@@ -27440,7 +27873,7 @@
       "post": {
         "x-shots-entitlement": {
           "feature": "content:drafts",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "description": "Sends one transcript revision to the model provider, with the member's consent, and saves a draft.",
         "operationId": "createVoiceDraft",
@@ -27579,7 +28012,7 @@
       "post": {
         "x-shots-entitlement": {
           "feature": "content:drafts",
-          "minimumPlan": "pro"
+          "minimumPlan": "free"
         },
         "description": "Re-runs every check, then schedules the confirmed text as the member, or saves it as a draft when the account and time are left out; a replay returns the outcome.",
         "operationId": "confirmVoiceCommand",
@@ -27928,6 +28361,891 @@
           }
         ],
         "summary": "Confirm a spoken scheduling command",
+        "tags": [
+          "Workspace"
+        ]
+      }
+    },
+    "/api/v1/social-sets/{id}/pillars": {
+      "get": {
+        "x-shots-entitlement": {
+          "feature": "content:drafts",
+          "minimumPlan": "free"
+        },
+        "description": "Lists structured audience-growth content pillars for a visible social set.",
+        "operationId": "listContentPillars",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^(?:[a-z0-9]{10,32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Content pillars.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentPillarList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key lacks the required workspace scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A required dependency is unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "workspaceApiKey": [
+              "artifact:read"
+            ]
+          },
+          {
+            "workspaceSession": []
+          }
+        ],
+        "summary": "List content pillars for a social set",
+        "tags": [
+          "Workspace"
+        ]
+      }
+    },
+    "/api/v1/social-sets/{id}/weekly-digest/run-now": {
+      "post": {
+        "x-shots-entitlement": {
+          "feature": "content:drafts",
+          "minimumPlan": "free"
+        },
+        "description": "Gathers the past 7 days of real shipping signals and generates 3-5 review-ready draft posts aligned with active content pillars. Never auto-approves or auto-publishes.",
+        "operationId": "runWeeklyProofDigest",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^(?:[a-z0-9]{10,32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "force": {
+                    "type": "boolean"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Generated digest batch ready for review.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeeklyDigestRun"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key lacks the required workspace scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A required dependency is unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "workspaceApiKey": [
+              "draft:write"
+            ]
+          },
+          {
+            "workspaceSession": []
+          }
+        ],
+        "summary": "Run weekly proof digest now",
+        "tags": [
+          "Workspace"
+        ]
+      }
+    },
+    "/api/v1/swipe-items": {
+      "get": {
+        "x-shots-entitlement": {
+          "feature": "content:drafts",
+          "minimumPlan": "free"
+        },
+        "description": "Lists saved inspiration snippets, hooks, and bookmarked posts in the workspace Swipe File.",
+        "operationId": "listSwipeItems",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "in": "query",
+            "name": "socialSetId",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(?:[a-z0-9]{10,32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Swipe items.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SwipeItemList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key lacks the required workspace scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A required dependency is unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "workspaceApiKey": [
+              "artifact:read"
+            ]
+          },
+          {
+            "workspaceSession": []
+          }
+        ],
+        "summary": "List workspace swipe file items",
+        "tags": [
+          "Workspace"
+        ]
+      },
+      "post": {
+        "x-shots-entitlement": {
+          "feature": "content:drafts",
+          "minimumPlan": "free"
+        },
+        "description": "Saves an inspiration quote, hook, or bookmarked post into the workspace Swipe File.",
+        "operationId": "createSwipeItem",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "authorHandle": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 80
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "content": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 5000
+                  },
+                  "platform": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 40
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "socialSetId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^(?:[a-z0-9]{10,32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "sourceUrl": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 500
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "tags": {
+                    "maxItems": 10,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 40
+                    }
+                  },
+                  "title": {
+                    "type": "string",
+                    "maxLength": 140
+                  }
+                },
+                "required": [
+                  "content"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Saved swipe item.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SwipeItem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key lacks the required workspace scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A required dependency is unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "workspaceApiKey": [
+              "draft:write"
+            ]
+          },
+          {
+            "workspaceSession": []
+          }
+        ],
+        "summary": "Save a swipe file item",
+        "tags": [
+          "Workspace"
+        ]
+      }
+    },
+    "/api/v1/engage/opportunities": {
+      "get": {
+        "x-shots-entitlement": {
+          "feature": "content:drafts",
+          "minimumPlan": "free"
+        },
+        "description": "Lists compliant public conversations surfaced across Hacker News, Bluesky, and Reddit for human-reviewed helpful replies. Never posts automated replies.",
+        "operationId": "listEngagementOpportunities",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ALL",
+                "NEW",
+                "SAVED",
+                "REPLIED",
+                "DISMISSED"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Surfaced engagement opportunities.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EngagementOpportunityList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key lacks the required workspace scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A required dependency is unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "workspaceApiKey": [
+              "artifact:read"
+            ]
+          },
+          {
+            "workspaceSession": []
+          }
+        ],
+        "summary": "List engagement opportunities",
+        "tags": [
+          "Workspace"
+        ]
+      }
+    },
+    "/api/v1/short-links": {
+      "get": {
+        "x-shots-entitlement": {
+          "feature": "content:drafts",
+          "minimumPlan": "free"
+        },
+        "description": "Lists workspace-scoped tracked short links and click counts.",
+        "operationId": "listShortLinks",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Short links.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShortLinkList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key lacks the required workspace scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A required dependency is unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "workspaceApiKey": [
+              "analytics:read"
+            ]
+          },
+          {
+            "workspaceSession": []
+          }
+        ],
+        "summary": "List tracked short links",
+        "tags": [
+          "Workspace"
+        ]
+      },
+      "post": {
+        "x-shots-entitlement": {
+          "feature": "content:drafts",
+          "minimumPlan": "free"
+        },
+        "description": "Creates a tracked redirect link with automatic UTM query parameters.",
+        "operationId": "createShortLink",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "destinationUrl": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 2000
+                  },
+                  "draftId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^(?:[a-z0-9]{10,32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "platform": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 40
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "scheduledPostId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^(?:[a-z0-9]{10,32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "utmCampaign": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 120
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "utmMedium": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 80
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "utmSource": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 80
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "destinationUrl"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created short link.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShortLink"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key lacks the required workspace scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A required dependency is unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "workspaceApiKey": [
+              "draft:write"
+            ]
+          },
+          {
+            "workspaceSession": []
+          }
+        ],
+        "summary": "Create a tracked short link",
+        "tags": [
+          "Workspace"
+        ]
+      }
+    },
+    "/api/v1/attribution/summary": {
+      "get": {
+        "x-shots-entitlement": {
+          "feature": "content:drafts",
+          "minimumPlan": "free"
+        },
+        "description": "Returns short-link clicks by platform and attributed signups by source.",
+        "operationId": "getAttributionSummary",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 366
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Attribution summary.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttributionSummary"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key lacks the required workspace scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A required dependency is unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "workspaceApiKey": [
+              "analytics:read"
+            ]
+          },
+          {
+            "workspaceSession": []
+          }
+        ],
+        "summary": "Get social attribution summary",
+        "tags": [
+          "Workspace"
+        ]
+      }
+    },
+    "/api/v1/social-sets/{id}/growth-briefs": {
+      "get": {
+        "x-shots-entitlement": {
+          "feature": "content:drafts",
+          "minimumPlan": "free"
+        },
+        "description": "Lists inspectable weekly growth briefs with evidence-backed format, cadence, and attribution insights (RFC 040).",
+        "operationId": "listGrowthBriefs",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^(?:[a-z0-9]{10,32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Growth briefs.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GrowthBriefList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key lacks the required workspace scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A required dependency is unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "workspaceApiKey": [
+              "analytics:read"
+            ]
+          },
+          {
+            "workspaceSession": []
+          }
+        ],
+        "summary": "List inspectable weekly growth briefs",
         "tags": [
           "Workspace"
         ]
@@ -33376,7 +34694,7 @@
                       "const": 1
                     },
                     "versions": {
-                      "maxItems": 11,
+                      "maxItems": 13,
                       "type": "array",
                       "items": {
                         "type": "object",
@@ -33405,7 +34723,9 @@
                               "youtube",
                               "facebook",
                               "pinterest",
-                              "gmb"
+                              "gmb",
+                              "devto",
+                              "hashnode"
                             ]
                           },
                           "forkedFromVersion": {
@@ -41443,7 +42763,7 @@
                       "const": 1
                     },
                     "versions": {
-                      "maxItems": 11,
+                      "maxItems": 13,
                       "type": "array",
                       "items": {
                         "type": "object",
@@ -41472,7 +42792,9 @@
                               "youtube",
                               "facebook",
                               "pinterest",
-                              "gmb"
+                              "gmb",
+                              "devto",
+                              "hashnode"
                             ]
                           },
                           "forkedFromVersion": {
@@ -42537,7 +43859,7 @@
                       "const": 1
                     },
                     "versions": {
-                      "maxItems": 11,
+                      "maxItems": 13,
                       "type": "array",
                       "items": {
                         "type": "object",
@@ -42566,7 +43888,9 @@
                               "youtube",
                               "facebook",
                               "pinterest",
-                              "gmb"
+                              "gmb",
+                              "devto",
+                              "hashnode"
                             ]
                           },
                           "forkedFromVersion": {
@@ -43283,7 +44607,7 @@
                 "const": 1
               },
               "versions": {
-                "maxItems": 11,
+                "maxItems": 13,
                 "type": "array",
                 "items": {
                   "type": "object",
@@ -43312,7 +44636,9 @@
                         "youtube",
                         "facebook",
                         "pinterest",
-                        "gmb"
+                        "gmb",
+                        "devto",
+                        "hashnode"
                       ]
                     },
                     "forkedFromVersion": {
@@ -43945,7 +45271,9 @@
                 "youtube",
                 "facebook",
                 "pinterest",
-                "gmb"
+                "gmb",
+                "devto",
+                "hashnode"
               ]
             },
             "additionalProperties": {
@@ -44000,7 +45328,9 @@
               "youtube",
               "facebook",
               "pinterest",
-              "gmb"
+              "gmb",
+              "devto",
+              "hashnode"
             ]
           },
           "releaseId": {
@@ -44402,7 +45732,7 @@
                 "const": 1
               },
               "versions": {
-                "maxItems": 11,
+                "maxItems": 13,
                 "type": "array",
                 "items": {
                   "type": "object",
@@ -44431,7 +45761,9 @@
                         "youtube",
                         "facebook",
                         "pinterest",
-                        "gmb"
+                        "gmb",
+                        "devto",
+                        "hashnode"
                       ]
                     },
                     "forkedFromVersion": {
@@ -45139,7 +46471,7 @@
                 "const": 1
               },
               "versions": {
-                "maxItems": 11,
+                "maxItems": 13,
                 "type": "array",
                 "items": {
                   "type": "object",
@@ -45168,7 +46500,9 @@
                         "youtube",
                         "facebook",
                         "pinterest",
-                        "gmb"
+                        "gmb",
+                        "devto",
+                        "hashnode"
                       ]
                     },
                     "forkedFromVersion": {
@@ -45801,7 +47135,9 @@
                 "youtube",
                 "facebook",
                 "pinterest",
-                "gmb"
+                "gmb",
+                "devto",
+                "hashnode"
               ]
             },
             "additionalProperties": {
@@ -45864,7 +47200,9 @@
                   "youtube",
                   "facebook",
                   "pinterest",
-                  "gmb"
+                  "gmb",
+                  "devto",
+                  "hashnode"
                 ]
               },
               {
@@ -46336,7 +47674,9 @@
                 "youtube",
                 "facebook",
                 "pinterest",
-                "gmb"
+                "gmb",
+                "devto",
+                "hashnode"
               ]
             },
             "additionalProperties": {
@@ -46973,7 +48313,7 @@
                     "const": 1
                   },
                   "versions": {
-                    "maxItems": 11,
+                    "maxItems": 13,
                     "type": "array",
                     "items": {
                       "type": "object",
@@ -47002,7 +48342,9 @@
                             "youtube",
                             "facebook",
                             "pinterest",
-                            "gmb"
+                            "gmb",
+                            "devto",
+                            "hashnode"
                           ]
                         },
                         "forkedFromVersion": {
@@ -49719,6 +51061,752 @@
           "revision",
           "note",
           "command"
+        ],
+        "additionalProperties": false
+      },
+      "ContentPillarList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "active": {
+                  "type": "boolean"
+                },
+                "createdAt": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "exampleAngles": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "requiresProof": {
+                  "type": "boolean"
+                },
+                "socialSetId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "sortOrder": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "targetSharePct": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 100
+                },
+                "updatedAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "active",
+                "createdAt",
+                "description",
+                "exampleAngles",
+                "id",
+                "name",
+                "requiresProof",
+                "socialSetId",
+                "sortOrder",
+                "targetSharePct",
+                "updatedAt"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "WeeklyDigestRun": {
+        "type": "object",
+        "properties": {
+          "createdAt": {
+            "type": "string"
+          },
+          "draftIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "errorMessage": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "isoWeek": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "isoYear": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "pillarBreakdown": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "signalCount": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "socialSetId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "RUNNING",
+              "READY_FOR_REVIEW",
+              "SKIPPED",
+              "FAILED"
+            ]
+          },
+          "summary": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "createdAt",
+          "draftIds",
+          "id",
+          "isoWeek",
+          "isoYear",
+          "pillarBreakdown",
+          "signalCount",
+          "socialSetId",
+          "status",
+          "summary"
+        ],
+        "additionalProperties": false
+      },
+      "SwipeItemList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "authorHandle": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "content": {
+                  "type": "string"
+                },
+                "createdAt": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "platform": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "socialSetId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "sourceUrl": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "tags": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "content",
+                "createdAt",
+                "id",
+                "tags",
+                "title"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "SwipeItem": {
+        "type": "object",
+        "properties": {
+          "authorHandle": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "content": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "platform": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "socialSetId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sourceUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "content",
+          "createdAt",
+          "id",
+          "tags",
+          "title"
+        ],
+        "additionalProperties": false
+      },
+      "EngagementOpportunityList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "authorHandle": {
+                  "type": "string"
+                },
+                "discoveredAt": {
+                  "type": "string"
+                },
+                "draftedReply": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "excerpt": {
+                  "type": "string"
+                },
+                "externalId": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "relevanceScore": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "socialSetId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "source": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "NEW",
+                    "SAVED",
+                    "REPLIED",
+                    "DISMISSED"
+                  ]
+                },
+                "title": {
+                  "type": "string"
+                },
+                "topicId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "url": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "authorHandle",
+                "discoveredAt",
+                "excerpt",
+                "externalId",
+                "id",
+                "relevanceScore",
+                "source",
+                "status",
+                "title",
+                "url"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "ShortLinkList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "clickCount": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "code": {
+                  "type": "string"
+                },
+                "createdAt": {
+                  "type": "string"
+                },
+                "destinationUrl": {
+                  "type": "string"
+                },
+                "draftId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "id": {
+                  "type": "string"
+                },
+                "lastClickedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "platform": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "scheduledPostId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "utmCampaign": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "utmMedium": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "utmSource": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "clickCount",
+                "code",
+                "createdAt",
+                "destinationUrl",
+                "id"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "ShortLink": {
+        "type": "object",
+        "properties": {
+          "clickCount": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "code": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "destinationUrl": {
+            "type": "string"
+          },
+          "draftId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "lastClickedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "platform": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "scheduledPostId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "utmCampaign": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "utmMedium": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "utmSource": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "clickCount",
+          "code",
+          "createdAt",
+          "destinationUrl",
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "AttributionSummary": {
+        "type": "object",
+        "properties": {
+          "attributedSignups": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "clicksByPlatform": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "organizationId": {
+            "type": "string"
+          },
+          "signupsBySource": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "topLinks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "clickCount": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "code": {
+                  "type": "string"
+                },
+                "createdAt": {
+                  "type": "string"
+                },
+                "destinationUrl": {
+                  "type": "string"
+                },
+                "draftId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "id": {
+                  "type": "string"
+                },
+                "lastClickedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "platform": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "scheduledPostId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "utmCampaign": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "utmMedium": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "utmSource": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "clickCount",
+                "code",
+                "createdAt",
+                "destinationUrl",
+                "id"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "totalClicks": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "totalShortLinks": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "attributedSignups",
+          "clicksByPlatform",
+          "organizationId",
+          "signupsBySource",
+          "topLinks",
+          "totalClicks",
+          "totalShortLinks"
+        ],
+        "additionalProperties": false
+      },
+      "GrowthBriefList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "attributedSignups": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "createdAt": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "insights": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "applied": {
+                        "type": "boolean"
+                      },
+                      "evidence": {
+                        "type": "string"
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "suggestedRule": {
+                        "type": "string"
+                      },
+                      "title": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "applied",
+                      "evidence",
+                      "id",
+                      "title"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "periodEnd": {
+                  "type": "string"
+                },
+                "periodStart": {
+                  "type": "string"
+                },
+                "postsAnalyzed": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "socialSetId": {
+                  "type": "string"
+                },
+                "topFormat": {
+                  "type": "string"
+                },
+                "topPillar": {
+                  "type": "string"
+                },
+                "totalClicks": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "totalEngagements": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "attributedSignups",
+                "createdAt",
+                "id",
+                "insights",
+                "periodEnd",
+                "periodStart",
+                "postsAnalyzed",
+                "socialSetId",
+                "topFormat",
+                "topPillar",
+                "totalClicks",
+                "totalEngagements"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
         ],
         "additionalProperties": false
       },

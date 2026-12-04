@@ -13,6 +13,7 @@ import {
 // posts, and only when someone chose it (RFC 026).
 test('organization API keys expose only intake, artifact, draft, onboarding, and scheduling scopes', () => {
   assert.deepEqual(apiKeyScopes, [
+    'analytics:read',
     'artifact:read',
     'asset:write',
     'draft:comment',

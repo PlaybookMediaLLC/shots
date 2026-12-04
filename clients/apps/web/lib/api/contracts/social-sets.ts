@@ -1,11 +1,29 @@
 import { z } from 'zod'
-import { draftChannelSchema } from '@/lib/write/document'
 import { workspaceDocs } from '@/lib/api/contracts/workspace-docs'
 import { socialAccountSchema } from 'screenshot-studio-backend-sdk'
 import type { SocialSet, SocialSetList, WritingSample } from 'screenshot-studio-backend-sdk'
 import { defineContract, mirrors } from '@/lib/api/contract'
 import { contentDraftIdSchema } from '@/lib/api/contracts/content-drafts'
 import { isoInstantSchema } from '@/lib/api/contracts/settings-platform'
+import {
+  customPromptSchema,
+  draftPlatformSchema,
+  engagementRuleSchema,
+  engagementSchema,
+  plugPresetSchema,
+  styleGuideSchema,
+  voiceDnaSchema,
+} from '@/lib/api/contracts/social-set-schemas'
+
+export {
+  customPromptSchema,
+  draftPlatformSchema,
+  engagementRuleSchema,
+  engagementSchema,
+  plugPresetSchema,
+  styleGuideSchema,
+  voiceDnaSchema,
+}
 
 /**
  * Social sets (RFC 024): publishing identities with their accounts, schedules,
@@ -15,34 +33,6 @@ import { isoInstantSchema } from '@/lib/api/contracts/settings-platform'
 
 /** The SDK owns the provider-account wire contract. */
 export { socialAccountHealthSchema, socialAccountSchema } from 'screenshot-studio-backend-sdk'
-
-/** One X follow-up a new draft starts with. */
-export const engagementRuleSchema = z.object({
-  atLikes: z.number().int().min(0).max(1_000_000),
-  enabled: z.boolean(),
-  text: z.string().max(1_000).optional(),
-})
-
-/** A set's default X follow-ups. */
-export const engagementSchema = z.object({
-  autoPlug: engagementRuleSchema,
-  autoRepost: engagementRuleSchema,
-})
-
-/** A draft platform a default or guidance can name. */
-export const draftPlatformSchema = draftChannelSchema
-
-/** How a set writes; it refines the workspace brand voice. */
-export const styleGuideSchema = z.object({
-  audience: z.string().max(300),
-  endings: z.array(z.string().max(280)).max(10),
-  formatting: z.string().max(600),
-  openings: z.array(z.string().max(280)).max(10),
-  platformGuidance: z.record(z.string(), z.string().max(600)),
-  prohibitedPhrases: z.array(z.string().max(80)).max(30),
-  terminology: z.array(z.string().max(80)).max(30),
-  tone: z.string().max(300),
-})
 
 /** A Writing Assistant's lifecycle. */
 export const writingAssistantStatusSchema = z.enum([
@@ -82,8 +72,12 @@ export const socialSetSchema = mirrors<SocialSet>()(
     ownerUserId: z.string().nullable(),
     postingSlots: z.array(weeklySlotSchema),
     primaryPlatform: z.string().nullable(),
+    publicBio: z.string().nullish(),
+    publicEmailCapture: z.boolean().optional(),
+    publicIndexable: z.boolean().optional(),
     publicProfile: z.boolean(),
     publicSlug: z.string(),
+    publicWebsiteUrl: z.string().nullish(),
     timeZone: z.string(),
     updatedAt: isoInstantSchema,
     version: z.number().int(),
@@ -191,7 +185,11 @@ export const socialSetUpdateSchema = z
     naturalPostingWindowMinutes: z.number().int().min(1).max(15).optional(),
     postingSlots: z.array(weeklySlotSchema).max(POSTING_SLOT_LIMIT).optional(),
     primaryPlatform: z.union([draftPlatformSchema, z.literal('')]).optional(),
+    publicBio: z.string().max(400).optional(),
+    publicEmailCapture: z.boolean().optional(),
+    publicIndexable: z.boolean().optional(),
     publicProfile: z.boolean().optional(),
+    publicWebsiteUrl: z.string().max(300).optional(),
     timeZone: z.string().max(64).optional(),
   })
   .strict()

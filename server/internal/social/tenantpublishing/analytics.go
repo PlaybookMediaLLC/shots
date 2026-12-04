@@ -12,7 +12,14 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/integrations"
 )
 
+func isCustomMastodonPlatform(platform string) bool {
+	return platform == "mastodon-custom" || platform == "mastodoncustom"
+}
+
 func (p *Publisher) AnalyticsCapabilities(platform string) product.AnalyticsCapabilities {
+	if isCustomMastodonPlatform(platform) {
+		return product.AnalyticsCapabilities{}
+	}
 	provider := p.resolve(platform)
 	_, account := provider.(integrations.CurrentAnalytics)
 	_, posts := provider.(integrations.PostAnalytics)
@@ -20,6 +27,9 @@ func (p *Publisher) AnalyticsCapabilities(platform string) product.AnalyticsCapa
 	return product.AnalyticsCapabilities{Account: account, Posts: posts, Import: imported}
 }
 func (p *Publisher) AccountObservations(ctx context.Context, org, destination, platform, secret string) ([]product.AccountObservation, error) {
+	if isCustomMastodonPlatform(platform) {
+		return nil, nil
+	}
 	account, provider, _, err := p.analyticsAccount(ctx, org, destination, platform, secret)
 	if err != nil {
 		return nil, err
@@ -35,6 +45,9 @@ func (p *Publisher) AccountObservations(ctx context.Context, org, destination, p
 	return []product.AccountObservation{{At: p.currentTime(), Counters: metrics}}, nil
 }
 func (p *Publisher) ImportAnalyticsPosts(ctx context.Context, org, destination, platform, secret string, since time.Time) ([]product.ImportedAnalyticsPost, error) {
+	if isCustomMastodonPlatform(platform) {
+		return nil, nil
+	}
 	account, provider, _, err := p.analyticsAccount(ctx, org, destination, platform, secret)
 	if err != nil {
 		return nil, err

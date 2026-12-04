@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Clip to Shots</title>
+    <style>
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        margin: 0;
+        padding: 14px;
+        width: 340px;
+        background: #0b0c10;
+        color: #f3f4f6;
+      }
+      h1 {
+        font-size: 14px;
+        margin: 0 0 10px;
+      }
+      label {
+        display: block;
+        font-size: 11px;
+        color: #9ca3af;
+        margin: 8px 0 4px;
+      }
+      input, textarea {
+        width: 100%;
+        box-sizing: border-box;
+        border: 1px solid #27272a;
+        border-radius: 6px;
+        background: #18181b;
+        color: #f3f4f6;
+        padding: 7px 9px;
+        font-size: 12px;
+      }
+      .row {
+        display: flex;
+        gap: 8px;
+        margin-top: 10px;
+      }
+      button {
+        flex: 1;
+        border: 0;
+        border-radius: 6px;
+        padding: 8px 10px;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .primary {
+        background: #f3f4f6;
+        color: #0b0c10;
+      }
+      .secondary {
+        background: #27272a;
+        color: #f3f4f6;
+      }
+      #status {
+        margin-top: 8px;
+        font-size: 11px;
+        color: #9ca3af;
+        min-height: 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Clip to Shots Swipe File</h1>
+    <label for="origin">Shots Origin</label>
+    <input id="origin" type="url" placeholder="https://shots.playbookmedia.io" />
+
+    <label for="apiKey">Workspace API Key (draft:write)</label>
+    <input id="apiKey" type="password" placeholder="shots_..." />
+
+    <label for="content">Selected quote or note</label>
+    <textarea id="content" rows="4" placeholder="Highlight text on the page or type a hook/quote..."></textarea>
+
+    <label for="sourceUrl">Source URL</label>
+    <input id="sourceUrl" type="url" readonly />
+
+    <div class="row">
+      <button id="saveSwipe" class="primary" type="button">Save to Swipe File</button>
+      <button id="openStudio" class="secondary" type="button">Capture in Shots</button>
+    </div>
+    <p id="status" role="status"></p>
+    <script src="popup.js"></script>
+  </body>
+</html>

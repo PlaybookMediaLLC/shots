@@ -755,8 +755,8 @@ func (s *Service) prepare(ctx context.Context, d Delivery) (Envelope, Outcome, e
 	}
 	env.Subject = def.Label
 	env.Text = def.Label
-	if d.Kind == "capture.needs_auth" && env.Href == "" {
-		env.Href = appURL("/workflows/connections")
+	if d.Channel == "slack" && d.Kind == "post.published" {
+		env.Text = def.Label + " — live now. Jump in with a quick reply or quote in the first hour to boost team reach."
 	}
 	if resourceType == "frontend_activation" && d.Channel != "slack" {
 		allowed, row, e := s.resource(ctx, d.OrganizationID, d.Destination, resourceType, resourceID)

@@ -510,6 +510,20 @@ export const announcementScheduleSchema = z.object({
     .optional(),
 })
 
+export const announcementBroadcastSchema = z.object({
+  bodyMarkdown: z.string().trim().min(1).max(4_000),
+  ctaUrl: z.string().url().max(2_000).optional(),
+  scheduledFor: z.coerce
+    .date()
+    .refine((value) => value.getTime() > Date.now(), {
+      message: 'Scheduled time must be in the future.',
+    })
+    .optional(),
+  subject: z.string().trim().min(1).max(140),
+})
+
+export type AnnouncementBroadcastInput = z.infer<typeof announcementBroadcastSchema>
+
 export const announcementListQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(50),
 })

@@ -85,14 +85,16 @@ export const assistantInputSchema = z.strictObject({
   /** The draft, whose set's writing context (RFC 024) guides the writing. */
   draftId: z.string().max(40).optional(),
   messages: z.array(assistantMessageSchema).min(1).max(30),
+  /** Open review comments the writer asked the assistant to address. */
+  openComments: z.array(z.string().max(1_000)).max(20).optional(),
 })
 
 /** One of {@link assistantInputSchema}. */
 export type AssistantInput = z.infer<typeof assistantInputSchema>
 
-/** The tags this module fences content with. */
+/** The tags this module and Write AI helpers fence content with. */
 const FENCE_TAGS =
-  /<\/?\s*(?:text|sample|voice|audience|instruction|draft|post|platform|writing_context)\b[^>]*>/gi
+  /<\/?\s*(?:text|sample|voice|audience|instruction|draft|post|platform|writing_context|topic|source_title|source_url|source_text|thread_title|author|post_excerpt|open_comments|comment)\b[^>]*>/gi
 
 /**
  * Content for a fence: any of the fence tags inside it are removed, so text

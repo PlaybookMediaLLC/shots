@@ -3,7 +3,11 @@ import 'server-only'
 import type { BackendAnnouncement } from 'screenshot-studio-backend-sdk'
 import type { TenantContext } from '@/lib/auth/access'
 import { backendSDK, withDates } from '@/lib/backend/sdk'
-import type { AnnouncementScheduleInput, AudienceSubscriberCreateInput } from './schemas'
+import type {
+  AnnouncementBroadcastInput,
+  AnnouncementScheduleInput,
+  AudienceSubscriberCreateInput,
+} from './schemas'
 
 /**
  * Authoring surface for release announcements.
@@ -59,6 +63,18 @@ export async function scheduleAnnouncement(
   input: AnnouncementScheduleInput & { idempotencyKey: string }
 ) {
   const result = await backendSDK(context).scheduleAnnouncement(input)
+  return { announcement: withScheduledFor(result.announcement), created: result.created }
+}
+
+/**
+ * Schedule an owned-audience email broadcast atomically (creating its backing
+ * Release + approved ReleaseDocument + CustomerCommunication in one backend tx).
+ */
+export async function scheduleEmailBroadcast(
+  context: TenantContext,
+  input: AnnouncementBroadcastInput & { idempotencyKey: string }
+) {
+  const result = await backendSDK(context).scheduleEmailBroadcast(input)
   return { announcement: withScheduledFor(result.announcement), created: result.created }
 }
 

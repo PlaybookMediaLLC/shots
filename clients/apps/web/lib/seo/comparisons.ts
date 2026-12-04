@@ -4,7 +4,7 @@ import { PRODUCT_FACTS, atLeast } from "@/lib/seo/product-facts";
 const STUDIO_PRICE = `From ${usd(PLAN_PRICES.pro)}/mo`;
 
 /** The date every competitor pricing and feature claim on /compare/* was last verified. */
-export const CLAIMS_CHECKED = "2026-09-20";
+export const CLAIMS_CHECKED = "2026-12-03";
 
 export const CLAIMS_CHECKED_LABEL = new Date(CLAIMS_CHECKED).toLocaleDateString(
   "en-US",
@@ -602,6 +602,267 @@ export const comparisons: ComparisonData[] = [
       },
     ],
     cta: { href: "/remove-background", label: "Remove a Background" },
+  },
+  {
+    slug: "typefully",
+    competitorName: "Typefully",
+    competitorUrl: "https://typefully.com",
+    tagline:
+      "Typefully focuses on text-first writing for X, LinkedIn, Threads, and Bluesky. Shots combines a distraction-free composer, Voice DNA, built-in visual studios, 13 channels, MCP/CLI, and owned email broadcasts.",
+    metaTitle: "Shots vs Typefully: Typefully Alternative for Builders",
+    metaDescription:
+      "Compare Shots vs Typefully for developer and founder marketing: multi-platform publishing, Voice DNA, built-in screenshot & code studios, weekly proof digests from git, MCP/CLI, and attribution.",
+    keywords: [
+      "typefully alternative",
+      "typefully vs shots",
+      "shots vs typefully",
+      "typefully alternative for developers",
+      "social scheduler with screenshot editor",
+      "typefully free alternative",
+    ],
+    competitorPricing: "Free tier (limited); Starter, Creator, Team, and Agency paid tiers",
+    competitorLimitations: [
+      "No built-in screenshot, code snippet, or motion video studio",
+      "No GitHub release intake or weekly proof-of-work draft digests",
+      "Supports X, LinkedIn, Threads, Bluesky, and Mastodon — lacks YouTube, TikTok, Instagram, Dev.to, Hashnode",
+      "No built-in newsletter / owned email broadcast composer",
+    ],
+    studioAdvantages: [
+      "Free Starter sandbox with real publishing (1 social set, 10 posts/mo) plus all visual studios",
+      "Built-in Screenshot, Code, Video, and Carousel studios wired directly into the composer",
+      "GitHub releases, CLI (`shots share --from-diff`), VS Code, and 45+ MCP tools",
+      "13 social & developer channels including Dev.to, Hashnode, YouTube, TikTok, Instagram, Pinterest",
+      "Pre-flight Anti-Slop Coach, Voice DNA extraction, auto-UTM /r/ short links, and owned email broadcasts",
+      "Open source (Apache 2.0)",
+    ],
+    features: [
+      { name: "Price", studio: `Free sandbox; ${STUDIO_PRICE}`, competitor: "Free tier; paid tiers from ~$12.50/mo+" },
+      { name: "Thread & Multi-Channel Composer", studio: "13 channels (X, LinkedIn, Bluesky, Threads, Mastodon, IG, TikTok, YouTube, Dev.to, Hashnode, etc.)", competitor: "X, LinkedIn, Threads, Bluesky, Mastodon" },
+      { name: "Visual & Code Studios", studio: "Screenshot, Code, Carousel, Video, Motion built in", competitor: "Media upload only" },
+      { name: "GitHub / Release Proof Digests", studio: "Automated weekly proof-of-work drafts from releases & PRs", competitor: "Not available" },
+      { name: "MCP, CLI & IDE Workflows", studio: "Official MCP server, `shots` CLI, VS Code extension", competitor: "API & Zapier" },
+      { name: "X Links & Auto-Plug", studio: "1-click Move Link to Reply + reusable Auto-Plug presets", competitor: "Auto-Plug & Auto-RT" },
+      { name: "Owned Email Broadcasts", studio: "Built-in Creator Hub subscribe + email broadcasts", competitor: "Not available" },
+      { name: "Open Source", studio: "Yes (Apache 2.0)", competitor: "No" },
+    ],
+    verdict:
+      "Typefully has a beloved writing experience and mature X/LinkedIn creator polish. Choose Shots if you ship software and want your screenshots, code snippets, GitHub releases, 13 channels (including Dev.to & Hashnode), MCP/CLI workflows, and attribution in one open-source platform.",
+    faqs: [
+      {
+        q: "How does Shots compare to Typefully for technical founders?",
+        a: "Typefully is great for text-only threads. Shots adds built-in Screenshot, Code, and Video studios, automated Weekly Proof Digests from your shipped releases, a CLI and MCP server for coding agents, and Dev.to/Hashnode cross-posting so builders never start from a blank page.",
+      },
+      {
+        q: "Does Shots have Auto-Plug and Auto-RT like Typefully?",
+        a: "Yes. Shots includes Auto-Plug with reusable CTA presets, Auto-RT scheduling, 1-click Move Link to Reply for X reach, and First-Comment automation on LinkedIn, Instagram, and Threads.",
+      },
+      {
+        q: "Can I try Shots free before upgrading?",
+        a: "Yes. The Starter Free sandbox includes 1 social set, 10 scheduled posts per month, unlimited drafts, and every visual studio without a credit card.",
+      },
+    ],
+    cta: { href: "/publish", label: "Try Shots Publish Free" },
+  },
+  {
+    slug: "postwise",
+    competitorName: "Postwise",
+    competitorUrl: "https://postwise.ai",
+    tagline:
+      "Postwise focuses on AI-generated social ghostwriting for X and LinkedIn. Shots grounds every post in real shipped proof, Voice DNA, and anti-slop guardrails — at a fraction of the price.",
+    metaTitle: "Shots vs Postwise: Grounded AI Social Marketing Alternative",
+    metaDescription:
+      "Compare Shots vs Postwise. Avoid generic AI slop with Shots' Voice DNA, Pre-Flight Anti-Slop Coach, GitHub proof digests, built-in visual studios, and transparent pricing.",
+    keywords: [
+      "postwise alternative",
+      "postwise vs shots",
+      "shots vs postwise",
+      "ai social media writer without slop",
+      "postwise pricing alternative",
+    ],
+    competitorPricing: "Paid plans starting around $37/mo (Basic) and $59/mo+ (Unlimited)",
+    competitorLimitations: [
+      "Higher starting price (~$37/mo+) with no free sandbox tier",
+      "Primarily focused on X and LinkedIn text generation",
+      "No built-in screenshot, code, or video studio",
+      "No GitHub release intake, MCP server, or developer blog channels",
+    ],
+    studioAdvantages: [
+      "Free Starter sandbox + Pro plan starting well below Postwise Basic",
+      "Proof-first drafting from real releases, diffs, and screenshots — never fabricated claims",
+      "Pre-flight Anti-Slop Coach + measurable Voice DNA + editable Voice Memory rules",
+      "13 publishing channels + owned email broadcasts + Creator Hub page",
+      "Human-in-the-loop review gates; never silently publishes unapproved AI copy",
+    ],
+    features: [
+      { name: "Price", studio: `Free sandbox; ${STUDIO_PRICE}`, competitor: "From ~$37/mo" },
+      { name: "Voice Matching", studio: "Measurable Voice DNA + editable Voice Memory + samples", competitor: "GhostWriter AI training" },
+      { name: "Anti-Slop Guardrails", studio: "Live deterministic Anti-Slop Coach + brand prohibited phrases", competitor: "Not listed" },
+      { name: "Proof Grounding", studio: "GitHub releases, git diffs, screenshots, code cards", competitor: "Prompt-driven text" },
+      { name: "Channels", studio: "13 channels including X, LinkedIn, Bluesky, Dev.to, Hashnode, YouTube", competitor: "X and LinkedIn focus" },
+      { name: "Visual Studios", studio: "Screenshot, Code, Video, Carousel studios included", competitor: "Not available" },
+      { name: "Open Source", studio: "Yes (Apache 2.0)", competitor: "No" },
+    ],
+    verdict:
+      "Postwise is built for high-volume AI ghostwriting on X and LinkedIn. Shots is built for technical founders and product teams who refuse generic AI clichés and want grounded, verifiable posts paired with product visuals and measurable attribution.",
+    faqs: [
+      {
+        q: "Why choose Shots over Postwise?",
+        a: "Shots starts with a free sandbox and grounds AI drafts in your real releases, screenshots, and measurable Voice DNA rather than generic templates—plus you get 13 channels, visual studios, and attribution links.",
+      },
+      {
+        q: "Does Shots auto-post AI copy without review?",
+        a: "No. Weekly Proof Digests, CLI share commands, and MCP draft tools create editable drafts for human review and never auto-approve or silently publish.",
+      },
+    ],
+    cta: { href: "/publish", label: "Start Free in Shots" },
+  },
+  {
+    slug: "buffer",
+    competitorName: "Buffer",
+    competitorUrl: "https://buffer.com",
+    tagline:
+      "Buffer charges per connected channel as you scale. Shots offers flat workspace pricing, built-in visual studios, AI Voice DNA, MCP/CLI workflows, and release-to-social automation.",
+    metaTitle: "Shots vs Buffer: Flat-Price Buffer Alternative for Product Teams",
+    metaDescription:
+      "Compare Shots vs Buffer. Skip per-channel pricing penalties and get built-in screenshot/code studios, Voice DNA, GitHub proof digests, MCP/CLI, and tracked attribution.",
+    keywords: [
+      "buffer alternative",
+      "buffer vs shots",
+      "shots vs buffer",
+      "buffer per channel pricing alternative",
+      "developer social media scheduler",
+    ],
+    competitorPricing: "Free up to 3 channels; Essentials $6/channel/mo; Team $12/channel/mo",
+    competitorLimitations: [
+      "Per-channel billing multiplies quickly across 6–13 platforms",
+      "No built-in screenshot, code card, or animated demo studio",
+      "No native MCP server, CLI, or GitHub release-to-draft workflow",
+      "No Dev.to or Hashnode technical blog publishing",
+    ],
+    studioAdvantages: [
+      "Flat workspace pricing instead of per-channel billing surprises",
+      "Built-in Screenshot, Code, Carousel, and Video studios",
+      "13 social & developer channels including Dev.to and Hashnode",
+      "Weekly Proof Digests, MCP server, CLI, and VS Code extension",
+      "Tracked /r/ short links with auto-UTM and signup attribution widget",
+    ],
+    features: [
+      { name: "Pricing Model", studio: `Flat workspace plans (Free sandbox; ${STUDIO_PRICE})`, competitor: "Per-channel ($6–$12/channel/mo)" },
+      { name: "Visual Studios", studio: "Screenshot, Code, Video, Carousel built in", competitor: "Basic image upload / Canva link" },
+      { name: "Developer Channels", studio: "Dev.to & Hashnode + 11 social networks", competitor: "Social networks only" },
+      { name: "AI & Voice Memory", studio: "Voice DNA, 4-Angle Hooks, Anti-Slop Coach", competitor: "General AI assistant" },
+      { name: "MCP & CLI", studio: "Official MCP server + `shots` CLI", competitor: "Not available" },
+      { name: "Attribution Short Links", studio: "Built-in /r/ auto-UTM links & signup widget", competitor: "Basic link shortening" },
+      { name: "Open Source", studio: "Yes (Apache 2.0)", competitor: "No" },
+    ],
+    verdict:
+      "Buffer is a solid generalist scheduler with a well-known free tier for up to 3 channels. Once you publish across 5+ channels—or want visual creation, GitHub proof digests, and developer workflows—Shots delivers flat pricing and a much deeper product-marketing loop.",
+    faqs: [
+      {
+        q: "How does Shots pricing compare to Buffer across 8 channels?",
+        a: "On Buffer Team ($12/channel/mo), 8 channels cost $96/mo before add-ons. Shots uses flat workspace tiers so adding Bluesky, Threads, Mastodon, Dev.to, or Hashnode never multiplies your bill.",
+      },
+      {
+        q: "Does Shots have a free tier like Buffer?",
+        a: "Yes. Shots includes a Free Starter sandbox with 1 social set, 10 scheduled posts per month, and every visual studio unlocked.",
+      },
+    ],
+    cta: { href: "/publish", label: "Explore Shots Publish" },
+  },
+  {
+    slug: "post-bridge",
+    competitorName: "Post Bridge",
+    competitorUrl: "https://post-bridge.com",
+    tagline:
+      "Post Bridge focuses on budget bulk cross-posting. Shots pairs cross-posting with built-in visual studios, channel-specific threads, Voice DNA, attribution, and developer MCP/CLI automation.",
+    metaTitle: "Shots vs Post Bridge: Visual & Growth-Focused Alternative",
+    metaDescription:
+      "Compare Shots vs Post Bridge: go beyond raw cross-posting with Shots' Screenshot/Code/Video studios, Voice DNA, Anti-Slop Coach, MCP/CLI, attribution short links, and owned email.",
+    keywords: [
+      "post bridge alternative",
+      "post-bridge vs shots",
+      "shots vs post bridge",
+      "cross posting tool with analytics",
+    ],
+    competitorPricing: "Paid tiers starting around $9/mo (Starter) and $18–$27/mo (Creator/Pro)",
+    competitorLimitations: [
+      "No built-in screenshot, code, or motion video creation studio",
+      "No Voice DNA, Pre-Flight Anti-Slop Coach, or weekly growth briefs",
+      "No GitHub release intake, VS Code extension, or MCP server",
+      "No Dev.to / Hashnode publishing or owned email broadcasts",
+    ],
+    studioAdvantages: [
+      "Free Starter sandbox to test real publishing before paying",
+      "Full visual creation suite (Screenshot, Code, Carousel, Video) in the same workspace",
+      "Per-channel thread adaptation, Auto-Plug, Auto-RT, and First-Comment automation",
+      "Inspectable weekly Growth Briefs, auto-UTM /r/ links, and signup attribution",
+      "Open source (Apache 2.0) with self-hostable Go + Next.js architecture",
+    ],
+    features: [
+      { name: "Price", studio: `Free sandbox; ${STUDIO_PRICE}`, competitor: "From ~$9/mo (no free publish tier)" },
+      { name: "Visual Creation", studio: "Built-in Screenshot, Code, Carousel & Video studios", competitor: "Upload pre-made media" },
+      { name: "Writing & Voice AI", studio: "Voice DNA, 4-Angle Hooks, URL Repurposer, Anti-Slop Coach", competitor: "Basic caption editing" },
+      { name: "Engagement & Growth", studio: "Auto-Plug presets, First Comment, Compliant Engagement Radar, Weekly Growth Brief", competitor: "Scheduling & basic calendar" },
+      { name: "Developer Workflows", studio: "MCP server, `shots` CLI, VS Code, GitHub proof digests", competitor: "API only" },
+      { name: "Open Source", studio: "Yes (Apache 2.0)", competitor: "No" },
+    ],
+    verdict:
+      "Post Bridge is a great low-cost utility if you already create all your assets elsewhere and only want simple cross-posting. Shots is for builders and teams who want creation, voice-faithful writing, audience engagement, and signup attribution in one place.",
+    faqs: [
+      {
+        q: "Can Shots cross-post one draft to multiple networks like Post Bridge?",
+        a: "Yes. Write once and customize per channel across X, LinkedIn, Bluesky, Threads, Mastodon, Instagram, TikTok, YouTube, Pinterest, Facebook, Reddit, Dev.to, and Hashnode.",
+      },
+    ],
+    cta: { href: "/publish", label: "Try Shots Free" },
+  },
+  {
+    slug: "hypefury",
+    competitorName: "Hypefury",
+    competitorUrl: "https://hypefury.com",
+    tagline:
+      "Hypefury pioneered X growth automations. Shots delivers clean Auto-Plug, Auto-RT, and Evergreen Winner recycling—without spammy engagement pods—plus 13 channels and built-in visual studios.",
+    metaTitle: "Shots vs Hypefury: Modern Hypefury Alternative for Founders",
+    metaDescription:
+      "Compare Shots vs Hypefury: get Auto-Plug presets, Auto-RT, Evergreen Winner recycling, Voice DNA, built-in visual studios, 13 channels, and attribution without spammy pods.",
+    keywords: [
+      "hypefury alternative",
+      "hypefury vs shots",
+      "shots vs hypefury",
+      "x growth tool alternative",
+      "auto plug scheduler alternative",
+    ],
+    competitorPricing: "Paid tiers starting around $29/mo (Starter) and $65/mo+ (Creator/Business)",
+    competitorLimitations: [
+      "Higher entry price (~$29/mo+) centered heavily on X",
+      "No built-in screenshot, code card, or video studio",
+      "No GitHub release intake, MCP server, or developer blog publishing",
+      "No owned email broadcast composer or Creator Hub subscribe page",
+    ],
+    studioAdvantages: [
+      "Free Starter sandbox + lower Pro starting price",
+      "Reusable Auto-Plug presets, Auto-RT, 1-click Move Link to Reply, and Evergreen Winner recycling",
+      "Compliant Engagement Radar (HN, Bluesky, Reddit) with zero spammy auto-replies or cookie scraping",
+      "Built-in Screenshot, Code, Carousel, and Video studios + 13 channels",
+      "Owned Creator Hub subscribe page + Email Broadcasts + /r/ attribution links",
+    ],
+    features: [
+      { name: "Price", studio: `Free sandbox; ${STUDIO_PRICE}`, competitor: "From ~$29/mo" },
+      { name: "X Growth Automations", studio: "Auto-Plug presets, Auto-RT, Move Link to Reply, Evergreen recycling", competitor: "Auto-Plug, Auto-RT, Auto-DM, Evergreen queue" },
+      { name: "Multi-Platform Depth", studio: "13 channels including LinkedIn, Bluesky, Threads, YouTube, TikTok, Dev.to, Hashnode", competitor: "X-first with secondary cross-posting" },
+      { name: "Visual Studios", studio: "Screenshot, Code, Carousel, Video built in", competitor: "Not available" },
+      { name: "Owned Audience & Attribution", studio: "Creator Hub subscribe, email broadcasts, /r/ auto-UTM short links", competitor: "Gumroad / CTA links" },
+      { name: "Open Source", studio: "Yes (Apache 2.0)", competitor: "No" },
+    ],
+    verdict:
+      "Hypefury is tailored for X-centric info-product creators. Shots gives software founders and product teams the clean growth mechanics that work (Auto-Plug presets, Auto-RT, Evergreen recycling, attribution) alongside visual studios, 13 channels, and developer-native workflows.",
+    faqs: [
+      {
+        q: "Does Shots recycle evergreen winning posts like Hypefury?",
+        a: "Yes. Shots surfaces your top-performing evergreen posts in Analyze so you can spin a fresh remix draft in one click without blindly reposting identical duplicates.",
+      },
+    ],
+    cta: { href: "/publish", label: "Try Shots Free" },
   },
 ];
 

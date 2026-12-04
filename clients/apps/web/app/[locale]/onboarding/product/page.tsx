@@ -18,10 +18,9 @@ type OnboardingProductPageProps = {
 }
 
 /**
- * The last onboarding step, after the plan: the product's URL becomes a
- * product profile and an ideal customer profile, a background run deepens
- * both, and the confirmed profile becomes the first campaign. It needs a
- * paid plan, since reading the site spends AI credits.
+ * The product onboarding step: paste a URL to build the product profile and
+ * ideal customer profile, or use the audience-growth track to connect social
+ * accounts and publish immediately on the Starter Free Sandbox.
  */
 export default async function OnboardingProductPage({ params }: OnboardingProductPageProps) {
   const [{ locale }, requestHeaders] = await Promise.all([params, headers()])
@@ -35,7 +34,6 @@ export default async function OnboardingProductPage({ params }: OnboardingProduc
     )
   }
   if (!access.hasOrganization) redirect(getLocalizedPath(locale, '/onboarding'))
-  if (!access.hasPaidPlan) redirect(getLocalizedPath(locale, '/onboarding/plan'))
   const tenant = pageTenant(access, requestHeaders)
   // Only owners and admins edit the product profile; everyone else goes to the app.
   if (!tenant || !accessAllows(access, 'brand:manage')) {

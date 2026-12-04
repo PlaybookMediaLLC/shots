@@ -814,4 +814,54 @@ export const MCP_TOOLS: { name: string; scope: string; summary: string }[] = [
     scope: 'source:write',
     summary: 'Queue an authenticated screenshot capture job for an active recipe',
   },
+  {
+    name: 'getAccountAnalytics',
+    scope: 'artifact:read',
+    summary: 'Read account analytics report and freshness snapshots',
+  },
+  {
+    name: 'listContentPillars',
+    scope: 'artifact:read',
+    summary: 'List content pillars for a social set',
+  },
+  {
+    name: 'runWeeklyProofDigest',
+    scope: 'draft:write',
+    summary: 'Generate review-ready weekly drafts from recent shipped releases (never auto-publishes)',
+  },
+  {
+    name: 'listEngagementOpportunities',
+    scope: 'artifact:read',
+    summary: 'List public ICP discussion opportunities from HN, Bluesky, and Reddit',
+  },
+  {
+    name: 'listShortLinks',
+    scope: 'analytics:read',
+    summary: 'List workspace tracked short links and click counts',
+  },
+  {
+    name: 'createShortLink',
+    scope: 'draft:write',
+    summary: 'Create a tracked /r/ short link with automatic UTM parameters',
+  },
+  {
+    name: 'getAttributionSummary',
+    scope: 'analytics:read',
+    summary: 'Read short-link clicks by platform and attributed signups',
+  },
+  {
+    name: 'listGrowthBriefs',
+    scope: 'analytics:read',
+    summary: 'List inspectable weekly growth briefs and evidence-backed recommendations',
+  },
+  {
+    name: 'listSwipeItems',
+    scope: 'artifact:read',
+    summary: 'List saved Swipe File hooks, quotes, and inspiration snippets',
+  },
+  {
+    name: 'createSwipeItem',
+    scope: 'draft:write',
+    summary: 'Save a hook, quote, or link to the workspace Swipe File',
+  },
 ]

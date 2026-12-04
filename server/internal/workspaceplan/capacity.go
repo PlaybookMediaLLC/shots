@@ -19,10 +19,11 @@ const (
 	Channels = "channels"
 )
 
-// limits mirrors the Packaging table in RFC 023. An unsubscribed workspace
-// keeps its owner's seat and connects no social channel.
+// limits mirrors the Packaging table in RFC 023 and lib/billing/plans.ts.
+// Free provides a Starter Sandbox (1 seat, 2 social channels) so solo builders
+// experience real drafting, voice, and scheduling before upgrading.
 var limits = map[string]map[string]int{
-	"free":       {Seats: 1, Channels: 0},
+	"free":       {Seats: 1, Channels: 2},
 	"pro":        {Seats: 10, Channels: 15},
 	"business":   {Seats: math.MaxInt32, Channels: 100},
 	"enterprise": {Seats: math.MaxInt32, Channels: math.MaxInt32},
@@ -39,7 +40,7 @@ func (e *LimitError) Error() string {
 	if e.Inactive {
 		return fmt.Sprintf("Restore the workspace subscription to add %s.", noun)
 	}
-	if e.Plan == "free" {
+	if e.Plan == "free" && e.Limit == 0 {
 		return fmt.Sprintf("Choose a plan to add %s.", noun)
 	}
 	return fmt.Sprintf("The %s plan includes %d %s. Upgrade the plan to add more.", strings.ToUpper(e.Plan[:1])+e.Plan[1:], e.Limit, noun)
