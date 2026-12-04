@@ -40,6 +40,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/webhooks"
 	"github.com/getsentry/sentry-go"
 	"github.com/lucsky/cuid"
+	goredis "github.com/redis/go-redis/v9"
 	workflowservice "go.temporal.io/api/workflowservice/v1"
 	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/interceptor"
@@ -187,13 +188,15 @@ func main() {
 		slog.Error("invalid capture session key")
 		os.Exit(1)
 	}
-	captureProvider := browser.FromEnvironment()
+	captureProvider := browser.RouterFromEnvironment()
 	if captureKeys != nil && captureProvider != nil {
 		var runner product.CaptureRunner = browser.Runner{Provider: captureProvider}
 		if agentRunner := browser.AgentRunnerFromEnvironment(captureProvider); agentRunner != nil {
 			runner = agentRunner
 		}
 		automationStore.WithAuthenticatedCapture(runner, captureKeys)
+	} else if captureKeys != nil {
+		automationStore.WithAuthenticatedCapture(nil, captureKeys)
 	}
 	// Unattended email sign-in (RFC 007A) runs its attempts on this worker.
 	emailAuth, err := emailauth.SettingsFromEnvironment()
@@ -218,19 +221,27 @@ func main() {
 		automationStore.WithAutomationRenderer(renderer).WithAutomationCanvases(renderer)
 	}
 	if redisURL := os.Getenv("REDIS_URL"); redisURL != "" {
-		counter, err := quota.NewRedisCounter(redisURL)
+		redisOpts, err := goredis.ParseURL(redisURL)
 		if err != nil {
-			slog.Error("invalid quota counter configuration")
+			slog.Error("invalid REDIS_URL configuration")
 			os.Exit(1)
 		}
-		defer counter.Close()
+		redisOpts.DialTimeout = 10 * time.Second
+		workerRedis := goredis.NewClient(redisOpts)
+		telemetry.InstrumentRedis("product-worker", workerRedis)
+		defer workerRedis.Close()
+
+		counter := quota.NewRedisCounterWithClient(workerRedis)
 		meter, err := counter.MonthlyMeter()
 		if err != nil {
 			slog.Error("monthly quota meter unavailable")
 			os.Exit(1)
 		}
 		automationStore.WithMonthlyMeter(meter)
+		automationStore.WithBrowserSemaphore(capture.NewRedisBrowserSemaphore(workerRedis, 0))
 	}
+	automationStore.WithMotionClipDispatcher(&temporalcapture.Client{Temporal: temporalClient})
+	automationStore.WithCaptureCompletedSignaler(&temporalreleaseautomation.Client{Temporal: temporalClient})
 	// A batch submit schedules with the same media, standing and quota as the API.
 	if os.Getenv("PLATFORM_E2E_DRAFT_PLATFORM") == "enabled" {
 		product.EnableE2EDraftPlatform()
@@ -249,13 +260,14 @@ func main() {
 	}
 	deploymentCaptureEnabled := capture.FromEnvironment() != nil || automationStore.CaptureAvailable()
 	if deploymentCaptureEnabled && !slices.Contains(cfg.ExcludedQueues, temporalcapture.TaskQueue) {
+		captureActivities := &temporalcapture.Activities{Store: automationStore}
 		captureWorker := worker.New(temporalClient, temporalcapture.TaskQueue, worker.Options{
 			// Shared with design rendering's provider account: a low ceiling keeps
 			// capacity for renders, and a stalled page holds one slot, not the queue.
 			MaxConcurrentActivityExecutionSize: max(1, 3/cfg.WorkerConcurrencyDivider), MaxHeartbeatThrottleInterval: 5 * time.Second,
 			OnFatalError: func(err error) { slog.Error("Temporal capture worker failed"); stop() },
 		})
-		temporalcapture.Register(captureWorker, &temporalcapture.Activities{Store: automationStore})
+		temporalcapture.Register(captureWorker, captureActivities)
 		if err := captureWorker.Start(); err != nil {
 			slog.Error("capture worker did not start")
 			os.Exit(1)

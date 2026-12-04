@@ -84,6 +84,9 @@ type CampaignPost func(*sql.Selector)
 // CampaignRevision is the predicate function for campaignrevision builders.
 type CampaignRevision func(*sql.Selector)
 
+// CaptureActionCache is the predicate function for captureactioncache builders.
+type CaptureActionCache func(*sql.Selector)
+
 // CaptureAttempt is the predicate function for captureattempt builders.
 type CaptureAttempt func(*sql.Selector)
 
@@ -101,6 +104,9 @@ type CaptureInboundReceipt func(*sql.Selector)
 
 // CaptureJob is the predicate function for capturejob builders.
 type CaptureJob func(*sql.Selector)
+
+// CaptureQualityReport is the predicate function for capturequalityreport builders.
+type CaptureQualityReport func(*sql.Selector)
 
 // CaptureRecipe is the predicate function for capturerecipe builders.
 type CaptureRecipe func(*sql.Selector)
@@ -197,6 +203,9 @@ type EvidenceSource func(*sql.Selector)
 
 // EvidenceVersion is the predicate function for evidenceversion builders.
 type EvidenceVersion func(*sql.Selector)
+
+// FeatureFlagSource is the predicate function for featureflagsource builders.
+type FeatureFlagSource func(*sql.Selector)
 
 // FrontendActivation is the predicate function for frontendactivation builders.
 type FrontendActivation func(*sql.Selector)
@@ -303,6 +312,9 @@ type PlatformAutoDMOptOut func(*sql.Selector)
 // PlatformAutoDMRecipient is the predicate function for platformautodmrecipient builders.
 type PlatformAutoDMRecipient func(*sql.Selector)
 
+// PlatformCaptureSecret is the predicate function for platformcapturesecret builders.
+type PlatformCaptureSecret func(*sql.Selector)
+
 // PlatformCreativeSet is the predicate function for platformcreativeset builders.
 type PlatformCreativeSet func(*sql.Selector)
 
@@ -311,6 +323,9 @@ type PlatformCreativeSetVersion func(*sql.Selector)
 
 // PlatformDraftImport is the predicate function for platformdraftimport builders.
 type PlatformDraftImport func(*sql.Selector)
+
+// PlatformEnvironmentProfile is the predicate function for platformenvironmentprofile builders.
+type PlatformEnvironmentProfile func(*sql.Selector)
 
 // PlatformFounderHubDevice is the predicate function for platformfounderhubdevice builders.
 type PlatformFounderHubDevice func(*sql.Selector)
@@ -392,6 +407,9 @@ type PostAutomationRun func(*sql.Selector)
 
 // PostDeletion is the predicate function for postdeletion builders.
 type PostDeletion func(*sql.Selector)
+
+// PrivateRunnerNode is the predicate function for privaterunnernode builders.
+type PrivateRunnerNode func(*sql.Selector)
 
 // ProductProfile is the predicate function for productprofile builders.
 type ProductProfile func(*sql.Selector)

@@ -585,6 +585,7 @@ func uploadFile(ctx context.Context, client *http.Client, rawURL, src string, si
 	}
 	req.ContentLength = size
 	req.Header.Set("Content-Type", "video/mp4")
+	req.Header.Set("If-None-Match", "*")
 	res, err := client.Do(req)
 	if err != nil {
 		return redactHTTPError("upload derivative", err)

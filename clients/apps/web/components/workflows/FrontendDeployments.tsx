@@ -36,16 +36,37 @@ import { getErrorMessage, requestJson } from '@/components/workspace/settings-cl
 /** The menu's stand-in for an empty value, which a Select item cannot hold. */
 const NONE = '__none'
 
-const providers = {
+type FrontendProvider = z.infer<typeof frontendProviderSchema>
+
+const WEBHOOK_ONLY_PROVIDERS = new Set<FrontendProvider>([
+  'gitlab',
+  'railway',
+  'render',
+  'fly',
+  'linear',
+])
+
+const WEBHOOK_PROVIDERS = new Set<FrontendProvider>([
+  'vercel',
+  'netlify',
+  ...WEBHOOK_ONLY_PROVIDERS,
+])
+
+const providers: Record<FrontendProvider, string> = {
   github: 'GitHub',
   vercel: 'Vercel',
   netlify: 'Netlify',
   cloudflare_pages: 'Cloudflare Pages',
   cloudflare_workers: 'Cloudflare Workers',
+  gitlab: 'GitLab CI',
+  railway: 'Railway',
+  render: 'Render',
+  fly: 'Fly.io',
+  linear: 'Linear',
 }
 /** Where each value comes from, in the words of that host. */
 const hostGuides: Record<
-  keyof typeof providers,
+  FrontendProvider,
   {
     account: string
     evidence: string
@@ -138,6 +159,86 @@ const hostGuides: Record<
       'Save here. Shots checks the Worker on a schedule, with no webhook.',
     ],
   },
+  gitlab: {
+    account: 'Group or namespace',
+    evidence: 'Counts a signed GitLab deployment webhook when the deployment succeeds.',
+    help: [
+      {
+        href: 'https://docs.gitlab.com/ee/user/project/integrations/webhooks.html',
+        label: 'Configure GitLab project webhooks',
+      },
+    ],
+    project: 'Project ID or path',
+    steps: [
+      'Enter your GitLab group and project ID or slug.',
+      'Generate a webhook secret token (at least 16 characters) and save here.',
+      'In GitLab Settings → Webhooks, enable Deployment events and paste the Shots webhook URL and secret token.',
+    ],
+  },
+  railway: {
+    account: 'Workspace or project ID',
+    evidence: 'Counts a signed Railway deployment webhook when the deployment reaches SUCCESS.',
+    help: [
+      {
+        href: 'https://docs.railway.com/guides/webhooks',
+        label: 'Configure Railway webhooks',
+      },
+    ],
+    project: 'Service ID',
+    steps: [
+      'Enter your Railway workspace/project ID and service ID.',
+      'Create a webhook signing secret (at least 16 characters) and save here.',
+      'Point your Railway project webhook to the Shots webhook URL shown after saving.',
+    ],
+  },
+  render: {
+    account: 'Workspace or owner ID',
+    evidence: 'Counts a signed Render webhook when a service deploy goes live.',
+    help: [
+      {
+        href: 'https://render.com/docs/webhooks',
+        label: 'Configure Render webhooks',
+      },
+    ],
+    project: 'Service ID',
+    steps: [
+      'Enter your Render owner ID and service ID.',
+      'Copy the Render webhook signing secret (at least 16 characters) and save here.',
+      'Add the Shots webhook URL in Render Integrations → Webhooks for deploy events.',
+    ],
+  },
+  fly: {
+    account: 'Organization slug',
+    evidence: 'Counts a signed Fly.io deployment webhook when a release succeeds.',
+    help: [
+      {
+        href: 'https://fly.io/docs/',
+        label: 'Fly.io documentation',
+      },
+    ],
+    project: 'App name',
+    steps: [
+      'Enter your Fly.io organization slug and app name.',
+      'Configure a shared HMAC webhook secret (at least 16 characters) and save here.',
+      'Send signed deployment notifications to the Shots webhook URL shown after saving.',
+    ],
+  },
+  linear: {
+    account: 'Workspace or organization ID',
+    evidence: 'Counts a signed Linear webhook when a cycle or release issue completes.',
+    help: [
+      {
+        href: 'https://developers.linear.app/docs/graphql/webhooks',
+        label: 'Configure Linear webhooks',
+      },
+    ],
+    project: 'Team key or project ID',
+    steps: [
+      'Enter your Linear organization ID and team key or project ID.',
+      'Copy the Linear webhook signing secret (at least 16 characters) and save here.',
+      'Register the Shots webhook URL in Linear Settings → API → Webhooks.',
+    ],
+  },
 }
 /** What a decision's `checks` value means; each is set by the backend evaluator. */
 const checkLabels: Record<string, string> = {
@@ -180,6 +281,7 @@ const states = {
 }
 const healthLabels: Record<string, string> = {
   ready: 'Connected, and Shots can read your host.',
+  webhooks_only: 'Connected via signed webhooks. Shots listens for incoming deployment notifications.',
   baseline_pending: 'Waiting for the first poll to establish history without live alerts.',
   promotion_history_requires_webhooks:
     'Vercel promotions require signed webhooks. Its project API cannot reconstruct a missed promotion; check the delivery history in Vercel after an outage.',
@@ -271,6 +373,8 @@ export function FrontendDeployments({ canManage }: { canManage: boolean }) {
     if (source && form.id !== selected) choose(source)
   }, [source, form.id, selected, choose])
   const guide = hostGuides[form.provider]
+  const isWebhookOnly = WEBHOOK_ONLY_PROVIDERS.has(form.provider)
+  const usesWebhook = WEBHOOK_PROVIDERS.has(form.provider)
   const required = (filled: unknown, label: string) => (filled ? [] : [label])
   const missing = [
     ...required(form.name.trim(), 'a name'),
@@ -280,11 +384,11 @@ export function FrontendDeployments({ canManage }: { canManage: boolean }) {
           ...required(form.accountId.trim(), guide.account),
           ...required(form.projectId.trim(), guide.project),
         ]),
-    ...required(form.revision || form.provider === 'github' || form.token, 'a read token'),
     ...required(
-      form.revision || !['vercel', 'netlify'].includes(form.provider) || form.secret,
-      'a webhook signing secret'
+      form.revision || form.provider === 'github' || isWebhookOnly || form.token,
+      'a read token'
     ),
+    ...required(form.revision || !usesWebhook || form.secret, 'a webhook signing secret'),
     ...required(form.policy.environments.join('').trim(), 'a production environment'),
   ]
   const repositoryId = form.githubSourceId || form.id
@@ -368,11 +472,12 @@ export function FrontendDeployments({ canManage }: { canManage: boolean }) {
         <section aria-label="Connection health" className="rounded-lg border p-4 text-sm space-y-2">
           <p>{healthLabels[source.health] ?? `Connection requires review: ${source.health}`}</p>
           <p>
-            Initial baseline: {new Date(source.baselineAt).toLocaleString()}. Last successful poll:{' '}
-            {source.lastPollAt ? new Date(source.lastPollAt).toLocaleString() : 'Not yet completed'}
-            .
+            Initial baseline: {new Date(source.baselineAt).toLocaleString()}.
+            {WEBHOOK_ONLY_PROVIDERS.has(source.provider)
+              ? ''
+              : ` Last successful poll: ${source.lastPollAt ? new Date(source.lastPollAt).toLocaleString() : 'Not yet completed'}.`}
           </p>
-          {(source.provider === 'vercel' || source.provider === 'netlify') && canManage ? (
+          {WEBHOOK_PROVIDERS.has(source.provider) && canManage ? (
             <p>
               Webhook endpoint: <code>/api/webhooks/frontends/{source.id}</code>. Configure this
               path on your Shots domain with the same signing secret.
@@ -533,7 +638,7 @@ export function FrontendDeployments({ canManage }: { canManage: boolean }) {
                 </div>
               </>
             ) : null}
-            {form.provider !== 'github' ? (
+            {form.provider !== 'github' && !isWebhookOnly ? (
               <div className="space-y-1">
                 <Label htmlFor="frontend-token">
                   Read token {form.revision ? '(leave blank to keep it)' : <RequiredMark />}
@@ -548,7 +653,7 @@ export function FrontendDeployments({ canManage }: { canManage: boolean }) {
                 />
               </div>
             ) : null}
-            {['vercel', 'netlify'].includes(form.provider) ? (
+            {usesWebhook ? (
               <div className="space-y-1">
                 <Label htmlFor="frontend-secret">
                   Webhook signing secret{' '}

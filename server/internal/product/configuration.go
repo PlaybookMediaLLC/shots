@@ -15,6 +15,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/sourceapp"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/authstore"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/brand"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/capture"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/capture/emailauth"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/capture/sessionstate"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/collab"
@@ -91,6 +92,9 @@ type Configuration struct {
 	captureRunner     CaptureRunner
 	captureKeys       *sessionstate.Keys
 	captureDispatcher CaptureDispatcher
+	browserSemaphore  capture.BrowserSemaphore
+	motionClips       MotionClipDispatcher
+	captureSignaler   CaptureCompletedSignaler
 	kitDispatcher     KitDispatcher
 	captureStateAge   time.Duration
 	// emailAuth enables unattended email sign-in (RFC 007A); nil keeps it off.
@@ -522,6 +526,7 @@ func nonNilStrings(values []string) []string {
 }
 
 type CreateProductSurfaceInput struct {
+	CodePathGlobs      []string `json:"codePathGlobs"`
 	Description        *string  `json:"description"`
 	Environment        string   `json:"environment"`
 	FeatureTags        []string `json:"featureTags"`
@@ -531,6 +536,7 @@ type CreateProductSurfaceInput struct {
 }
 
 type UpdateProductSurfaceInput struct {
+	CodePathGlobs      *[]string `json:"codePathGlobs"`
 	Description        *string   `json:"description"`
 	Environment        *string   `json:"environment"`
 	FeatureTags        *[]string `json:"featureTags"`
@@ -539,12 +545,41 @@ type UpdateProductSurfaceInput struct {
 	URL                *string   `json:"url"`
 }
 
+func normalizeCodePathGlobs(raw []string) ([]string, error) {
+	if len(raw) == 0 {
+		return []string{}, nil
+	}
+	if len(raw) > 20 {
+		return nil, invalid("Use at most 20 code path globs per surface.")
+	}
+	seen := make(map[string]bool, len(raw))
+	out := make([]string, 0, len(raw))
+	for _, g := range raw {
+		trimmed := strings.TrimSpace(g)
+		if trimmed == "" {
+			continue
+		}
+		if len(trimmed) > 160 || strings.ContainsAny(trimmed, "\r\n\x00") {
+			return nil, invalid("Code path globs must be single-line patterns under 160 characters.")
+		}
+		if !seen[trimmed] {
+			seen[trimmed] = true
+			out = append(out, trimmed)
+		}
+	}
+	return out, nil
+}
+
 func (c *Configuration) ListProductSurfaces(ctx context.Context, organizationID string) ([]*ent.ProductSurface, error) {
 	return c.client.ProductSurface.Query().Where(productsurface.OrganizationID(organizationID)).
 		Order(ent.Asc(productsurface.FieldName)).Limit(500).All(ctx)
 }
 
 func (c *Configuration) CreateProductSurface(ctx context.Context, actor Actor, input CreateProductSurfaceInput) (*ent.ProductSurface, error) {
+	globs, err := normalizeCodePathGlobs(input.CodePathGlobs)
+	if err != nil {
+		return nil, err
+	}
 	tx, err := c.client.Tx(ctx)
 	if err != nil {
 		return nil, err
@@ -557,6 +592,7 @@ func (c *Configuration) CreateProductSurface(ctx context.Context, actor Actor, i
 	created, err := tx.ProductSurface.Create().SetID(cuid.New()).SetOrganizationID(actor.OrganizationID).SetNillablePlatformOwnerUserID(projectActor(actor)).
 		SetName(input.Name).SetSlug(slug).SetURL(input.URL).SetEnvironment(input.Environment).
 		SetNillableDescription(input.Description).SetFeatureTags(input.FeatureTags).
+		SetCodePathGlobs(globs).
 		SetScreenshotAssetIds(input.ScreenshotAssetIDs).Save(ctx)
 	if ent.IsConstraintError(err) {
 		return nil, publishing.ErrConflict
@@ -575,6 +611,14 @@ func (c *Configuration) CreateProductSurface(ctx context.Context, actor Actor, i
 }
 
 func (c *Configuration) UpdateProductSurface(ctx context.Context, actor Actor, surfaceID string, input UpdateProductSurfaceInput) (*ent.ProductSurface, error) {
+	var normalizedGlobs []string
+	if input.CodePathGlobs != nil {
+		var gErr error
+		normalizedGlobs, gErr = normalizeCodePathGlobs(*input.CodePathGlobs)
+		if gErr != nil {
+			return nil, gErr
+		}
+	}
 	tx, err := c.client.Tx(ctx)
 	if err != nil {
 		return nil, err
@@ -588,6 +632,9 @@ func (c *Configuration) UpdateProductSurface(ctx context.Context, actor Actor, s
 		return nil, err
 	}
 	update := tx.ProductSurface.UpdateOneID(current.ID)
+	if input.CodePathGlobs != nil {
+		update.SetCodePathGlobs(normalizedGlobs)
+	}
 	if input.Description != nil {
 		update.SetDescription(*input.Description)
 	}

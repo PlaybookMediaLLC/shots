@@ -123,7 +123,7 @@ func TestVisionVerificationClassifiesAllOutcomes(t *testing.T) {
 
 	t.Run("fails closed when AI unconfigured", func(t *testing.T) {
 		cfg := &Configuration{}
-		_, err := cfg.verifyCaptureWithVision(context.Background(), &captureClaim{
+		_, _, err := cfg.verifyCaptureWithVision(context.Background(), &captureClaim{
 			job:    &ent.CaptureJob{OrganizationID: "org-1"},
 			recipe: &ent.CaptureRecipe{Name: "Dashboard"},
 		}, browser.Recipe{VerifyWithVision: true}, pngBytes)
@@ -136,15 +136,52 @@ func TestVisionVerificationClassifiesAllOutcomes(t *testing.T) {
 		var sawReq platformai.Request
 		model := fakeVisionModel{fn: func(_ context.Context, req platformai.Request, out any) (platformai.Usage, error) {
 			sawReq = req
-			_ = json.Unmarshal([]byte(`{"verified":true,"reason":"ok","focus":{"x":0.1,"y":0.2,"w":0.5,"h":0.4}}`), out)
+			_ = json.Unmarshal([]byte(`{"verified":true,"reason":"ok","focus":{"x":0.1,"y":0.2,"w":0.5,"h":0.4},"rubric":{"authenticated_app_visible":true,"no_error_or_bot_challenge":true,"no_loading_spinner_or_skeleton":true,"shows_target_release_change":true,"clean_unclipped_layout":true,"no_exposed_secrets_or_pii":true}}`), out)
 			return platformai.Usage{InputTokens: 100, OutputTokens: 20, CostUSD: math.NaN()}, nil
 		}}
-		usage, focus, err := runVisionVerification(context.Background(), model, "Dashboard", "Added chart", pngBytes)
+		usage, focus, rubric, err := runVisionVerification(context.Background(), model, "Dashboard", "Added chart", pngBytes)
 		if err != nil || usage.CostUSD != 0 || len(sawReq.Images) != 1 || sawReq.MaxTokens != 1024 {
 			t.Fatalf("err=%v usage=%+v images=%d maxTokens=%d", err, usage, len(sawReq.Images), sawReq.MaxTokens)
 		}
 		if focus == nil || math.Abs(focus.X-0.1) > 1e-6 || math.Abs(focus.W-0.5) > 1e-6 {
 			t.Fatalf("expected AI focus box, got %+v", focus)
+		}
+		if len(rubric) != 6 || !rubric["no_exposed_secrets_or_pii"] {
+			t.Fatalf("expected 6 binary rubric checks, got %+v", rubric)
+		}
+	})
+
+	t.Run("exposed secrets in rubric returns ForbiddenView", func(t *testing.T) {
+		model := fakeVisionModel{fn: func(_ context.Context, _ platformai.Request, out any) (platformai.Usage, error) {
+			_ = json.Unmarshal([]byte(`{"verified":true,"reason":"secret visible","focus":null,"rubric":{"authenticated_app_visible":true,"no_error_or_bot_challenge":true,"no_loading_spinner_or_skeleton":true,"shows_target_release_change":true,"clean_unclipped_layout":true,"no_exposed_secrets_or_pii":false}}`), out)
+			return platformai.Usage{InputTokens: 60, OutputTokens: 15}, nil
+		}}
+		_, _, rubric, err := runVisionVerification(context.Background(), model, "Dashboard", "", pngBytes)
+		if browserCode(err) != browser.ForbiddenView {
+			t.Fatalf("got %v, want %s", err, browser.ForbiddenView)
+		}
+		if rubric["no_exposed_secrets_or_pii"] {
+			t.Fatalf("expected rubric flag false, got %+v", rubric)
+		}
+	})
+
+	t.Run("empty or partial rubric fails closed when verified=true", func(t *testing.T) {
+		emptyRubric := fakeVisionModel{fn: func(_ context.Context, _ platformai.Request, out any) (platformai.Usage, error) {
+			_ = json.Unmarshal([]byte(`{"verified":true,"reason":"ok","focus":null,"rubric":{}}`), out)
+			return platformai.Usage{InputTokens: 50, OutputTokens: 10}, nil
+		}}
+		_, _, _, err := runVisionVerification(context.Background(), emptyRubric, "Dashboard", "", pngBytes)
+		if browserCode(err) != browser.ForbiddenView {
+			t.Fatalf("empty rubric when verified=true: got %v, want %s", err, browser.ForbiddenView)
+		}
+
+		partialRubric := fakeVisionModel{fn: func(_ context.Context, _ platformai.Request, out any) (platformai.Usage, error) {
+			_ = json.Unmarshal([]byte(`{"verified":true,"reason":"ok","focus":null,"rubric":{"authenticated_app_visible":true,"no_error_or_bot_challenge":true,"no_loading_spinner_or_skeleton":true,"shows_target_release_change":true,"no_exposed_secrets_or_pii":true}}`), out)
+			return platformai.Usage{InputTokens: 50, OutputTokens: 10}, nil
+		}}
+		_, _, _, err = runVisionVerification(context.Background(), partialRubric, "Dashboard", "", pngBytes)
+		if browserCode(err) != browser.CaptureUnverified {
+			t.Fatalf("partial rubric missing clean_unclipped_layout: got %v, want %s", err, browser.CaptureUnverified)
 		}
 	})
 
@@ -153,7 +190,7 @@ func TestVisionVerificationClassifiesAllOutcomes(t *testing.T) {
 			_ = json.Unmarshal([]byte(`{"verified":false,"reason":"login screen","focus":null}`), out)
 			return platformai.Usage{InputTokens: 50, OutputTokens: 10}, nil
 		}}
-		_, _, err := runVisionVerification(context.Background(), model, "Dashboard", "", pngBytes)
+		_, _, _, err := runVisionVerification(context.Background(), model, "Dashboard", "", pngBytes)
 		if browserCode(err) != browser.CaptureUnverified {
 			t.Fatalf("got %v, want %s", err, browser.CaptureUnverified)
 		}
@@ -168,7 +205,7 @@ func TestVisionVerificationClassifiesAllOutcomes(t *testing.T) {
 			t.Fatal("model should not be called for corrupt image")
 			return platformai.Usage{}, nil
 		}}
-		_, _, err := runVisionVerification(context.Background(), model, "Dashboard", "", []byte("bad"))
+		_, _, _, err := runVisionVerification(context.Background(), model, "Dashboard", "", []byte("bad"))
 		if browserCode(err) != browser.ImageInvalid {
 			t.Fatalf("got %v, want %s", err, browser.ImageInvalid)
 		}
@@ -182,7 +219,7 @@ func TestVisionVerificationClassifiesAllOutcomes(t *testing.T) {
 			model := fakeVisionModel{fn: func(context.Context, platformai.Request, any) (platformai.Usage, error) {
 				return platformai.Usage{}, modelErr
 			}}
-			_, _, err := runVisionVerification(context.Background(), model, "Dashboard", "", pngBytes)
+			_, _, _, err := runVisionVerification(context.Background(), model, "Dashboard", "", pngBytes)
 			if browserCode(err) != browser.NavigationInvalid {
 				t.Errorf("%s: got %v, want %s", name, err, browser.NavigationInvalid)
 			}
@@ -190,7 +227,7 @@ func TestVisionVerificationClassifiesAllOutcomes(t *testing.T) {
 		model := fakeVisionModel{fn: func(context.Context, platformai.Request, any) (platformai.Usage, error) {
 			return platformai.Usage{}, &platformai.Error{Status: 503, Retryable: true}
 		}}
-		_, _, err := runVisionVerification(context.Background(), model, "Dashboard", "", pngBytes)
+		_, _, _, err := runVisionVerification(context.Background(), model, "Dashboard", "", pngBytes)
 		if browserCode(err) != browser.NavigationUnavailable {
 			t.Fatalf("503: got %v, want %s", err, browser.NavigationUnavailable)
 		}

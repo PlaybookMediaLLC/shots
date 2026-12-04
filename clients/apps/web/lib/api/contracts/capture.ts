@@ -1,13 +1,19 @@
 import { z } from 'zod'
+import {
+  captureAccessHeaderSchema,
+  captureAuthStrategySchema,
+  captureEnvironmentSchema,
+  captureHygieneRuleSchema,
+  captureRuntimeProviderSchema,
+} from './capture-platform-schemas'
+
+export * from './capture-platform-schemas'
 
 const idSchema = z.string().min(1).max(64)
 const hostSchema = z.string().min(1).max(253)
 const pathSchema = z.string().trim().min(1).max(256)
 const selectorSchema = z.string().trim().min(1).max(200)
 const VIEWPORT_LIMITS = 'Use a viewport from 320×320 up to 1920×1080.'
-
-/** Where a connected app runs; deployment captures match on it. */
-export const captureEnvironmentSchema = z.enum(['production', 'staging', 'demo', 'development'])
 
 /** The app to sign in to. The Go validator decides whether the hosts and origin are safe. */
 export const captureConnectionInputSchema = z.object({
@@ -28,6 +34,16 @@ export const captureConnectionInputSchema = z.object({
   bootstrapUrl: z.string().trim().max(2048).optional(),
   /** Optional HMAC signing secret (>=16 chars) paired with `bootstrapUrl`. */
   bootstrapSecret: z.string().trim().max(512).optional(),
+  /** Optional environment profile binding for runtime, preview hosts, and access headers. */
+  environmentProfileId: idSchema.optional(),
+  /** Browser runtime provider (`browserbase`, `cloudflare`, or `private_runner`). */
+  runtimeProvider: captureRuntimeProviderSchema.optional(),
+  /** Automated authentication strategy for unattended session renewal. */
+  authStrategy: captureAuthStrategySchema.optional(),
+  /** Optional tenant BYOK AWS KMS Key ARN, alias, or UUID. */
+  kmsKeyId: z.string().trim().max(256).optional(),
+  /** Optional origin-scoped access headers (write-only). */
+  accessHeaders: z.array(captureAccessHeaderSchema).max(10).optional(),
 })
 
 /**
@@ -59,7 +75,7 @@ export const captureConnectionCreateSchema = captureConnectionInputSchema
 
 /** A connection and whether its stored session can still be used; no session material. */
 export const captureConnectionSchema = captureConnectionInputSchema
-  .omit({ bootstrapSecret: true })
+  .omit({ bootstrapSecret: true, accessHeaders: true })
   .extend({
     id: idSchema,
     sourceAppId: z.string().nullable(),
@@ -72,6 +88,12 @@ export const captureConnectionSchema = captureConnectionInputSchema
     discoveredRoutes: z.array(z.object({ path: z.string(), label: z.string() })).optional(),
     bootstrapUrl: z.string().nullable().optional(),
     hasBootstrap: z.boolean().optional(),
+    environmentProfileId: z.string().nullable().optional(),
+    runtimeProvider: captureRuntimeProviderSchema.optional(),
+    hasBrowserbaseContext: z.boolean().optional(),
+    hasAccessHeaders: z.boolean().optional(),
+    authStrategy: captureAuthStrategySchema.optional(),
+    kmsKeyId: z.string().nullable().optional(),
     revokedAt: z.string().nullable(),
     createdAt: z.string(),
     updatedAt: z.string(),
@@ -124,6 +146,14 @@ export const captureRecipeDefinitionSchema = z.object({
   colorScheme: z.enum(['light', 'dark']).optional(),
   /** Verify the captured screenshot visually before committing it to campaigns. */
   verifyWithVision: z.boolean().optional(),
+  /** Suppress cookie consent banners, chat widgets, and dev toolbars. */
+  suppressOverlays: z.boolean().optional(),
+  /** Freeze CSS animations, carets, and looping media for deterministic shots. */
+  freezeAnimations: z.boolean().optional(),
+  /** Fail the attempt if any forbidden text phrase appears visibly on the page. */
+  failIfContains: z.array(z.string().trim().min(1).max(120)).max(10).optional(),
+  /** Cosmetic polish rules (demo label replacement or element hiding) applied before capture. */
+  hygieneRules: z.array(captureHygieneRuleSchema).max(12).optional(),
   /** Capture 1 to 4 ordered frames (before -> interaction -> final) for walkthrough carousels. */
   sequenceShots: z.number().int().min(1).max(4).optional(),
   version: z
@@ -200,6 +230,10 @@ export const captureJobSchema = z.object({
   focusBox: z.object({ x: z.number(), y: z.number(), w: z.number(), h: z.number() }).optional(),
   /** Ordered asset IDs for multi-shot sequence captures (before -> interaction -> final). */
   sequenceAssetIds: z.array(idSchema).optional(),
+  /** Validated ephemeral PR preview origin used for this capture job when configured. */
+  targetOriginOverride: z.string().nullable().optional(),
+  /** Generated branded MP4 launch clip asset ID linked to this capture job. */
+  motionClipAssetId: z.string().nullable().optional(),
 })
 
 /** Plain-English input for zero-config AI recipe authoring or 1-click auto-capture. */
@@ -234,10 +268,7 @@ export const captureOverviewSchema = z.object({
 /** One connection, recipe or job by its ID; tenant scope always comes from the session. */
 export const captureIdentitySchema = z.object({ id: idSchema })
 
-/**
- * A typed first-factor email sign-in: fixed selectors and paths, never a
- * script. The Go validator is the authority on what may run.
- */
+/** A typed first-factor email sign-in: fixed selectors and paths, never a script. */
 export const captureLoginRecipeSchema = z.object({
   schemaVersion: z.literal(1),
   method: z.enum(['MAGIC_LINK', 'EMAIL_CODE']),

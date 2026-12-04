@@ -25,8 +25,9 @@ func NewSecret() (string, error) {
 	return "whsec_" + base64.RawURLEncoding.EncodeToString(buffer), nil
 }
 
-// Seal encrypts a secret with AES-256-GCM as nonce.ciphertext, base64url.
-func Seal(key []byte, secret string) (string, error) {
+var legacyWebhookAAD = []byte("webhook-secret-v1")
+
+func sealWithAAD(key, aad []byte, secret string) (string, error) {
 	if len(key) != 32 {
 		return "", ErrUnavailable
 	}
@@ -42,12 +43,11 @@ func Seal(key []byte, secret string) (string, error) {
 	if _, err := rand.Read(nonce); err != nil {
 		return "", err
 	}
-	sealed := gcm.Seal(nil, nonce, []byte(secret), []byte("webhook-secret-v1"))
+	sealed := gcm.Seal(nil, nonce, []byte(secret), aad)
 	return base64.RawURLEncoding.EncodeToString(nonce) + "." + base64.RawURLEncoding.EncodeToString(sealed), nil
 }
 
-// Open decrypts a sealed secret.
-func Open(key []byte, sealed string) (string, error) {
+func openWithAAD(key, aad []byte, sealed string) (string, error) {
 	if len(key) != 32 {
 		return "", ErrUnavailable
 	}
@@ -74,11 +74,44 @@ func Open(key []byte, sealed string) (string, error) {
 	if len(nonce) != gcm.NonceSize() {
 		return "", errors.New("invalid sealed secret")
 	}
-	plain, err := gcm.Open(nil, nonce, ciphertext, []byte("webhook-secret-v1"))
+	plain, err := gcm.Open(nil, nonce, ciphertext, aad)
 	if err != nil {
 		return "", errors.New("invalid sealed secret")
 	}
 	return string(plain), nil
+}
+
+// Seal encrypts a secret with AES-256-GCM as nonce.ciphertext, base64url.
+func Seal(key []byte, secret string) (string, error) {
+	return sealWithAAD(key, legacyWebhookAAD, secret)
+}
+
+// Open decrypts a sealed secret.
+func Open(key []byte, sealed string) (string, error) {
+	return openWithAAD(key, legacyWebhookAAD, sealed)
+}
+
+func tenantSecretAAD(orgID, purpose string) []byte {
+	return []byte("shots-tenant-secret-v2:" + strings.TrimSpace(orgID) + ":" + strings.TrimSpace(purpose))
+}
+
+// SealForTenant encrypts a secret with AES-256-GCM bound to organizationID and
+// purpose via AAD so ciphertext cannot be transplanted across workspaces.
+func SealForTenant(key []byte, orgID, purpose, secret string) (string, error) {
+	encoded, err := sealWithAAD(key, tenantSecretAAD(orgID, purpose), secret)
+	if err != nil {
+		return "", err
+	}
+	return "v2." + encoded, nil
+}
+
+// OpenForTenant decrypts a tenant-bound v2 ciphertext, falling back cleanly to
+// legacy v1 ciphertext sealed before per-tenant AAD migration.
+func OpenForTenant(key []byte, orgID, purpose, sealed string) (string, error) {
+	if !strings.HasPrefix(sealed, "v2.") {
+		return Open(key, sealed)
+	}
+	return openWithAAD(key, tenantSecretAAD(orgID, purpose), strings.TrimPrefix(sealed, "v2."))
 }
 
 // Sign is the v1 signature: hex HMAC-SHA256 of "<event id>.<timestamp>.<body>",

@@ -26,6 +26,9 @@ func activityError(err error) error {
 	if errors.Is(err, product.ErrCaptureSuperseded) {
 		return temporal.NewNonRetryableApplicationError("A newer deployment superseded this run", SupersededError, nil)
 	}
+	if errors.Is(err, product.ErrCapturePending) {
+		return temporal.NewApplicationError("Capture job is still running", CapturePendingError)
+	}
 	var github githubapp.StatusError
 	if errors.As(err, &github) && !github.RateLimited && (github.Status == 401 || github.Status == 403 || github.Status == 404) {
 		return temporal.NewNonRetryableApplicationError("Repository access requires attention", PermanentError, nil)

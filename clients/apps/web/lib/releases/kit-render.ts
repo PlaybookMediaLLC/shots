@@ -178,12 +178,13 @@ export async function renderKitSnapshot(
   const output = set.outputs.find((candidate) => candidate.id === input.snapshot.outputId)
   if (!output) throw new Error('The selected creative output is missing.')
   const document = mapDesignSources(materializeOutput(set, output), resolve)
-  if (document.texts.some((text) => text.fontFamily.startsWith('google:')))
-    throw new Error('Choose a bundled font before freezing the creative output.')
+  const usesGoogleFonts = document.texts.some((text) => text.fontFamily.startsWith('google:'))
   if (!isDesignRendererAvailable()) throw new Error('The native renderer is unavailable.')
   const renderer = await createDesignRenderer()
   try {
-    const result = await renderer.renderSnapshot(document, localAssets)
+    const result = await renderer.renderSnapshot(document, localAssets, {
+      externalFonts: usesGoogleFonts,
+    })
     return {
       body: result.bytes.toString('base64'),
       mediaType: 'image/png',

@@ -395,3 +395,122 @@ func TestMalformedWorkerVersionCannotBeDiscardedToClaimFullTraffic(t *testing.T)
 		t.Fatal("malformed traffic allocation accepted")
 	}
 }
+
+func TestExtendedDeployProvidersSignatureAndNormalization(t *testing.T) {
+	secret := "deploy-webhook-secret-123456"
+	hmacHex := func(body []byte) string {
+		mac := hmac.New(sha256.New, []byte(secret))
+		mac.Write(body)
+		return hex.EncodeToString(mac.Sum(nil))
+	}
+
+	cases := []struct {
+		provider    string
+		pendingBody string
+		body        string
+		sig         func([]byte) string
+		wantProj    string
+		wantEnv     string
+		wantURL     string
+		wantRev     string
+		wantStatus  string
+		wantProd    string
+	}{
+		{
+			provider:    "gitlab",
+			pendingBody: `{"object_kind":"deployment","deployment_id":99,"status":"running","environment":"staging","deployable_url":"https://staging.gitlab.example.com","project":{"id":42,"path_with_namespace":"org/app"},"short_sha":"abc1234"}`,
+			body:        `{"object_kind":"deployment","deployment_id":99,"status":"success","environment":"staging","deployable_url":"https://staging.gitlab.example.com","commit_url":"https://gitlab.com/org/app/-/commit/abc1234","project":{"id":42,"path_with_namespace":"org/app"},"short_sha":"abc1234"}`,
+			sig:         func([]byte) string { return secret },
+			wantProj:    "42",
+			wantEnv:     "staging",
+			wantURL:     "https://staging.gitlab.example.com",
+			wantRev:     "abc1234",
+			wantStatus:  "success",
+			wantProd:    "",
+		},
+		{
+			provider:    "railway",
+			pendingBody: `{"type":"DEPLOY","status":"BUILDING","project":{"id":"proj-rw","name":"web"},"environment":{"name":"production"},"deployment":{"id":"dep-rw-1","url":"https://web.up.railway.app","meta":{"commitHash":"deadbeef"}}}`,
+			body:        `{"type":"DEPLOY","status":"SUCCESS","project":{"id":"proj-rw","name":"web"},"environment":{"name":"production"},"deployment":{"id":"dep-rw-1","url":"https://web.up.railway.app","meta":{"commitHash":"deadbeef"}}}`,
+			sig:         hmacHex,
+			wantProj:    "proj-rw",
+			wantEnv:     "production",
+			wantURL:     "https://web.up.railway.app",
+			wantRev:     "deadbeef",
+			wantStatus:  "success",
+			wantProd:    "active",
+		},
+		{
+			provider:    "render",
+			pendingBody: `{"type":"deploy_started","serviceId":"srv-123","data":{"id":"dep-rnd-1","status":"build_in_progress","commitId":"cafebabe","serviceUrl":"https://app.onrender.com"}}`,
+			body:        `{"type":"deploy_ended","serviceId":"srv-123","data":{"id":"dep-rnd-1","status":"live","commitId":"cafebabe","serviceUrl":"https://app.onrender.com"}}`,
+			sig:         func(b []byte) string { return "sha256=" + hmacHex(b) },
+			wantProj:    "srv-123",
+			wantEnv:     "production",
+			wantURL:     "https://app.onrender.com",
+			wantRev:     "cafebabe",
+			wantStatus:  "success",
+			wantProd:    "active",
+		},
+		{
+			provider:    "fly",
+			pendingBody: `{"id":"dep-fly-1","app":"my-fly-app","status":"running","environment":"staging","url":"https://my-fly-app.fly.dev","commit":"1122334"}`,
+			body:        `{"id":"dep-fly-1","app":"my-fly-app","status":"succeeded","environment":"staging","url":"https://my-fly-app.fly.dev","commit":"1122334"}`,
+			sig:         hmacHex,
+			wantProj:    "my-fly-app",
+			wantEnv:     "staging",
+			wantURL:     "https://my-fly-app.fly.dev",
+			wantRev:     "1122334",
+			wantStatus:  "success",
+			wantProd:    "",
+		},
+		{
+			provider:    "linear",
+			pendingBody: `{"action":"update","type":"Cycle","data":{"id":"cyc-1","teamId":"team-eng","name":"Cycle 42","state":"started"}}`,
+			body:        `{"action":"update","type":"Cycle","data":{"id":"cyc-1","teamId":"team-eng","name":"Cycle 42","completedAt":"2026-12-03T12:00:00Z"}}`,
+			sig:         hmacHex,
+			wantProj:    "team-eng",
+			wantEnv:     "production",
+			wantStatus:  "success",
+			wantProd:    "active",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.provider, func(t *testing.T) {
+			raw := []byte(tc.body)
+			if !VerifyWebhook(tc.provider, secret, tc.sig(raw), raw) {
+				t.Fatalf("%s: valid signature rejected", tc.provider)
+			}
+			if VerifyWebhook(tc.provider, secret, "bad-sig", raw) {
+				t.Fatalf("%s: invalid signature accepted", tc.provider)
+			}
+			pendingObs, err := NormalizeWebhook(tc.provider, []byte(tc.pendingBody))
+			if err != nil {
+				t.Fatalf("%s: pending NormalizeWebhook error: %v", tc.provider, err)
+			}
+			if pendingObs.Status != "pending" {
+				t.Fatalf("%s: pending status=%q, want pending", tc.provider, pendingObs.Status)
+			}
+			obs, err := NormalizeWebhook(tc.provider, raw)
+			if err != nil {
+				t.Fatalf("%s: NormalizeWebhook error: %v", tc.provider, err)
+			}
+			if obs.ProjectID != tc.wantProj || obs.Environment != tc.wantEnv {
+				t.Fatalf("%s: got proj=%q env=%q, want proj=%q env=%q", tc.provider, obs.ProjectID, obs.Environment, tc.wantProj, tc.wantEnv)
+			}
+			if obs.Status != tc.wantStatus || obs.Production != tc.wantProd {
+				t.Fatalf("%s: got status=%q prod=%q, want status=%q prod=%q", tc.provider, obs.Status, obs.Production, tc.wantStatus, tc.wantProd)
+			}
+			if tc.wantRev != "" && obs.Revision != tc.wantRev {
+				t.Fatalf("%s: got rev=%q, want %q", tc.provider, obs.Revision, tc.wantRev)
+			}
+			if tc.wantURL != "" && obs.URL != tc.wantURL {
+				t.Fatalf("%s: got url=%q, want %q", tc.provider, obs.URL, tc.wantURL)
+			}
+			if obs.Key == pendingObs.Key {
+				t.Fatalf("%s: pending and success webhooks collided on identical event Key %q", tc.provider, obs.Key)
+			}
+		})
+	}
+}

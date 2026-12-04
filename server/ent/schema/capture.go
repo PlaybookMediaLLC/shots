@@ -63,6 +63,12 @@ func (PlatformAppConnection) Fields() []ent.Field {
 		// moves ValidatedAt, which stays the last human authorization and anchors
 		// the 30-day cap (RFC 007A section 7.5).
 		field.Time("last_auto_authenticated_at").StorageKey("lastAutoAuthenticatedAt").Optional().Nillable(),
+		field.String("environment_profile_id").StorageKey("environmentProfileId").Optional().Nillable(),
+		field.String("runtime_provider").StorageKey("runtimeProvider").Default("cloudflare"),
+		field.String("browserbase_context_id").StorageKey("browserbaseContextId").Optional().Nillable(),
+		field.String("access_headers_ciphertext").StorageKey("accessHeadersCiphertext").Optional().Nillable().Sensitive(),
+		field.String("auth_strategy").StorageKey("authStrategy").Default("live_view"),
+		field.String("kms_key_id").StorageKey("kmsKeyId").Optional().Nillable(),
 		field.Time("created_at").StorageKey("createdAt").Default(time.Now).Immutable(),
 		field.Time("updated_at").StorageKey("updatedAt").Default(time.Now).UpdateDefault(time.Now),
 	}
@@ -145,6 +151,12 @@ func (CaptureJob) Fields() []ent.Field {
 		field.String("surface_capture_id").StorageKey("surfaceCaptureId").Optional().Nillable(),
 		field.String("asset_id").StorageKey("assetId").Optional().Nillable(),
 		field.JSON("sequence_asset_ids", []string{}).StorageKey("sequenceAssetIds").Optional(),
+		// TargetOriginOverride holds a verified ephemeral PR preview origin matched
+		// against PlatformEnvironmentProfile.previewHostPatterns.
+		field.String("target_origin_override").StorageKey("targetOriginOverride").Optional().Nillable().Immutable(),
+		// MotionClipAssetID references an optional branded MP4 launch clip rendered
+		// from this job's verified frames via cmd/video-worker.
+		field.String("motion_clip_asset_id").StorageKey("motionClipAssetId").Optional().Nillable(),
 		field.Int("resume_count").StorageKey("resumeCount").Default(0),
 		field.Time("created_at").StorageKey("createdAt").Default(time.Now).Immutable(),
 		field.Time("updated_at").StorageKey("updatedAt").Default(time.Now).UpdateDefault(time.Now),
@@ -192,11 +204,20 @@ func (CaptureAttempt) Fields() []ent.Field {
 		field.JSON("navigation_actions", []map[string]string{}).StorageKey("navigationActions").Optional(),
 		// FocusBox is where the first visible marker sat in the captured viewport (0-1 fractions).
 		field.JSON("focus_box", map[string]float64{}).StorageKey("focusBox").Optional(),
+		// ClickPoints record normalized (0-1) viewport coordinates clicked during
+		// multi-shot walkthroughs for cursor/zoom marketing studio composition.
+		field.JSON("click_points", []map[string]float64{}).StorageKey("clickPoints").Optional(),
+		field.Bool("cache_hit").StorageKey("cacheHit").Default(false),
 		field.Time("created_at").StorageKey("createdAt").Default(time.Now).Immutable(),
 		field.Time("updated_at").StorageKey("updatedAt").Default(time.Now).UpdateDefault(time.Now),
 	}
 }
 
 func (CaptureAttempt) Indexes() []ent.Index {
-	return []ent.Index{index.Fields("capture_job_id", "attempt_number").Unique()}
+	return []ent.Index{
+		index.Fields("capture_job_id", "attempt_number").Unique(),
+		index.Fields("status", "started_at").Annotations(entsql.IndexWhere(`status = 'RUNNING'`)),
+		index.Fields("organization_id", "status", "started_at").Annotations(entsql.IndexWhere(`status = 'RUNNING'`)),
+		index.Fields("started_at").Annotations(entsql.IndexWhere(`"browserSessionId" IS NOT NULL AND "browserClosedAt" IS NULL`)),
+	}
 }

@@ -22,10 +22,30 @@ import { RENDER_FRAME_PATH, type RenderResponse } from '@/lib/render/protocol'
  * the public app URL), so a remote browser must be able to reach it.
  */
 
+import { randomUUID } from 'node:crypto'
+import { getRedisClient } from '@/lib/redis'
+
 const RENDER_TIMEOUT_MS = 60_000
 const LOCAL_IDLE_TTL_MS = 60_000
 const CDP_IDLE_TTL_MS = 30_000
 export const KIT_ASSET_PREFIX = '/__kit-asset/'
+
+const SHARED_BROWSER_SLOT_KEY = 'shots:browser:slots'
+const SHARED_BROWSER_ACQUIRE_LUA = `
+local key = KEYS[1]
+local now = tonumber(ARGV[1])
+local expires = tonumber(ARGV[2])
+local limit = tonumber(ARGV[3])
+local member = ARGV[4]
+local ttlSec = tonumber(ARGV[5])
+redis.call('ZREMRANGEBYSCORE', key, '-inf', now)
+if redis.call('ZCARD', key) >= limit then
+  return 0
+end
+redis.call('ZADD', key, expires, member)
+redis.call('EXPIRE', key, ttlSec)
+return 1
+`
 
 function maxRenderConcurrency(): number {
   const parsed = Number.parseInt(process.env.PLATFORM_RENDER_CONCURRENCY ?? '', 10)
@@ -33,22 +53,109 @@ function maxRenderConcurrency(): number {
   return Math.min(8, parsed)
 }
 
-/** Bounded semaphore gating concurrent headless render pages across the process. */
+function globalBrowserConcurrency(): number {
+  const parsed = Number.parseInt(process.env.PLATFORM_BROWSER_GLOBAL_CONCURRENCY ?? '', 10)
+  if (!Number.isFinite(parsed) || parsed < 1) return 6
+  return Math.min(64, parsed)
+}
+
+let sharedBrowserScriptSha: string | null = null
+
+async function evalSharedBrowserAcquire(
+  redis: Awaited<ReturnType<typeof getRedisClient>>,
+  args: string[]
+): Promise<number> {
+  if (!sharedBrowserScriptSha) {
+    sharedBrowserScriptSha = await redis.scriptLoad(SHARED_BROWSER_ACQUIRE_LUA)
+  }
+  try {
+    const result = await redis.evalSha(sharedBrowserScriptSha, {
+      arguments: args,
+      keys: [SHARED_BROWSER_SLOT_KEY],
+    })
+    return Number(result)
+  } catch (error: unknown) {
+    if (error instanceof Error && error.message.includes('NOSCRIPT')) {
+      sharedBrowserScriptSha = await redis.scriptLoad(SHARED_BROWSER_ACQUIRE_LUA)
+      const result = await redis.evalSha(sharedBrowserScriptSha, {
+        arguments: args,
+        keys: [SHARED_BROWSER_SLOT_KEY],
+      })
+      return Number(result)
+    }
+    throw error
+  }
+}
+
+async function acquireSharedBrowserSlot(
+  leaseMs: number = RENDER_TIMEOUT_MS + 15_000
+): Promise<(() => Promise<void>) | null> {
+  if (!process.env.PLATFORM_RENDER_CDP_URL || !process.env.REDIS_URL) return null
+  let redis: Awaited<ReturnType<typeof getRedisClient>>
+  try {
+    redis = await getRedisClient()
+  } catch {
+    // Fail open when Redis is unreachable so rendering degrades gracefully.
+    return null
+  }
+  const member = `web:${randomUUID()}`
+  const limit = globalBrowserConcurrency()
+  const ttlSec = String(Math.max(300, Math.ceil(leaseMs / 1000) + 60))
+  const deadline = Date.now() + 30_000
+  let backoffMs = 500
+  while (Date.now() < deadline) {
+    const now = Date.now()
+    const expires = now + leaseMs
+    let acquired: number
+    try {
+      acquired = await evalSharedBrowserAcquire(redis, [
+        String(now),
+        String(expires),
+        String(limit),
+        member,
+        ttlSec,
+      ])
+    } catch {
+      // Fail open on transient Redis error.
+      return null
+    }
+    if (acquired === 1) {
+      return async () => {
+        try {
+          await redis.zRem(SHARED_BROWSER_SLOT_KEY, member)
+        } catch {
+          // Lease expires automatically via ZREMRANGEBYSCORE.
+        }
+      }
+    }
+    const waitMs = Math.min(backoffMs, Math.max(0, deadline - Date.now()))
+    if (waitMs > 0) {
+      await new Promise<void>((resolve) => setTimeout(resolve, waitMs))
+    }
+    backoffMs = Math.min(2_000, backoffMs * 2)
+  }
+  throw new Error('Shared browser render capacity is currently saturated; retry shortly.')
+}
+
+/** Bounded semaphore gating concurrent headless render pages across the process and shared CDP fleet. */
 export class RenderSemaphore {
   private active = 0
   private readonly waiters: Array<() => void> = []
 
   constructor(private readonly getLimit: () => number = maxRenderConcurrency) {}
 
-  async run<T>(task: () => Promise<T>): Promise<T> {
+  async run<T>(task: () => Promise<T>, leaseMs?: number): Promise<T> {
     if (this.active >= this.getLimit()) {
       await new Promise<void>((resolve) => this.waiters.push(resolve))
     } else {
       this.active += 1
     }
+    let releaseShared: (() => Promise<void>) | null = null
     try {
+      releaseShared = await acquireSharedBrowserSlot(leaseMs)
       return await task()
     } finally {
+      if (releaseShared) await releaseShared()
       const next = this.waiters.shift()
       if (next) {
         // Transfer the permit directly to the next queued waiter without dropping active.
@@ -128,7 +235,8 @@ export type DesignRenderer = {
   /** Render an immutable document with owned media already resolved to pinned bytes or local assets. */
   renderSnapshot: (
     document: DesignDocument,
-    localAssets?: ReadonlyMap<string, SnapshotLocalAsset>
+    localAssets?: ReadonlyMap<string, SnapshotLocalAsset>,
+    options?: { externalFonts?: boolean }
   ) => Promise<RenderedDesign>
   render: (
     designId: string,
@@ -290,10 +398,11 @@ export async function createDesignRenderer(): Promise<DesignRenderer> {
     work: (page: Awaited<ReturnType<Browser['newPage']>>) => Promise<T>,
     options: {
       externalFonts?: boolean
+      leaseMs?: number
       localAssets?: ReadonlyMap<string, SnapshotLocalAsset>
     } = {}
   ): Promise<T> {
-    const { externalFonts = true, localAssets } = options
+    const { externalFonts = true, leaseMs, localAssets } = options
     pool.leases += 1
     try {
       return await renderSemaphore.run(async () => {
@@ -351,7 +460,7 @@ export async function createDesignRenderer(): Promise<DesignRenderer> {
         } finally {
           await context.close().catch(() => undefined)
         }
-      })
+      }, leaseMs)
     } finally {
       pool.leases = Math.max(0, pool.leases - 1)
       schedulePoolIdleClose()
@@ -365,7 +474,7 @@ export async function createDesignRenderer(): Promise<DesignRenderer> {
       pool.leases = Math.max(0, pool.leases - 1)
       schedulePoolIdleClose()
     },
-    renderSnapshot: async (document, localAssets) =>
+    renderSnapshot: async (document, localAssets, options) =>
       withPage(
         async (page) => {
           await page.addInitScript(() => {
@@ -434,26 +543,31 @@ export async function createDesignRenderer(): Promise<DesignRenderer> {
           )
           return toRenderedDesign(result, { format: 'png' })
         },
-        { externalFonts: false, localAssets }
+        { externalFonts: options?.externalFonts ?? false, localAssets }
       ),
-    printCanvas: async (canvasId, organizationId, artboardIds) =>
-      withPage(async (page) => {
-        const url = new URL(`/render/canvas/${canvasId}`, getRenderBaseUrl())
-        url.searchParams.set('token', createRenderToken(`canvas:${canvasId}`, organizationId))
-        url.searchParams.set('ids', artboardIds.join(','))
-        const response = await page.goto(url.toString(), { timeout: RENDER_TIMEOUT_MS })
-        if (!response?.ok())
-          throw new Error(`Print page returned ${response?.status() ?? 'no response'}.`)
-        await page.waitForFunction(
-          () => window.__canvasPrintReady === true || Boolean(window.__canvasPrintError),
-          undefined,
-          { timeout: RENDER_TIMEOUT_MS * Math.max(1, Math.ceil(artboardIds.length / 4)) }
-        )
-        const failure = await page.evaluate(() => window.__canvasPrintError)
-        if (failure) throw new CanvasPrintRefusedError(failure)
-        // Each artboard is a named page at its own size; text and shapes stay vector.
-        return await page.pdf({ preferCSSPageSize: true, printBackground: true })
-      }),
+    printCanvas: async (canvasId, organizationId, artboardIds) => {
+      const printTimeoutMs = RENDER_TIMEOUT_MS * Math.max(1, Math.ceil(artboardIds.length / 4))
+      return withPage(
+        async (page) => {
+          const url = new URL(`/render/canvas/${canvasId}`, getRenderBaseUrl())
+          url.searchParams.set('token', createRenderToken(`canvas:${canvasId}`, organizationId))
+          url.searchParams.set('ids', artboardIds.join(','))
+          const response = await page.goto(url.toString(), { timeout: RENDER_TIMEOUT_MS })
+          if (!response?.ok())
+            throw new Error(`Print page returned ${response?.status() ?? 'no response'}.`)
+          await page.waitForFunction(
+            () => window.__canvasPrintReady === true || Boolean(window.__canvasPrintError),
+            undefined,
+            { timeout: printTimeoutMs }
+          )
+          const failure = await page.evaluate(() => window.__canvasPrintError)
+          if (failure) throw new CanvasPrintRefusedError(failure)
+          // Each artboard is a named page at its own size; text and shapes stay vector.
+          return await page.pdf({ preferCSSPageSize: true, printBackground: true })
+        },
+        { leaseMs: printTimeoutMs + RENDER_TIMEOUT_MS + 15_000 }
+      )
+    },
     renderCode: async (projectId, organizationId, { slide, scale }) =>
       withPage(async (page) => {
         const url = new URL(`/render/code/${projectId}`, getRenderBaseUrl())

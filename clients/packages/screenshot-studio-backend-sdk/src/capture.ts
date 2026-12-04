@@ -1,11 +1,34 @@
 /** Where a connected app runs; deployment captures match on it. */
 export type CaptureEnvironment = 'production' | 'staging' | 'demo' | 'development'
+/** Browser runtime powering authenticated capture sessions. */
+export type CaptureRuntimeProvider = 'cloudflare' | 'browserbase' | 'private_runner'
+/** Authentication recovery strategy for a capture connection. */
+export type CaptureAuthStrategy =
+  | 'live_view'
+  | 'bootstrap_hmac'
+  | 'password_totp'
+  | 'email_otp'
+  | 'clerk_token'
+  | 'supabase_admin'
+  | 'browserbase_context'
+/** Origin-scoped secret HTTP header (e.g. Vercel bypass, CF Access, WAF token). */
+export type CaptureAccessHeader = {
+  name: string
+  value: string
+  targetHosts: string[]
+}
 /** A connection and whether its stored session can still be used. Never any session material. */
 export type CaptureConnection = {
   id: string
   name: string
   sourceAppId: string | null
   environment: CaptureEnvironment
+  environmentProfileId?: string | null
+  runtimeProvider?: CaptureRuntimeProvider
+  hasBrowserbaseContext?: boolean
+  authStrategy?: CaptureAuthStrategy
+  kmsKeyId?: string | null
+  hasAccessHeaders?: boolean
   origin: string
   hosts: string[]
   loginHosts: string[]
@@ -30,6 +53,11 @@ export type CaptureConnectionInput = {
   name: string
   sourceAppId?: string
   environment: CaptureEnvironment
+  environmentProfileId?: string
+  runtimeProvider?: CaptureRuntimeProvider
+  authStrategy?: CaptureAuthStrategy
+  kmsKeyId?: string
+  accessHeaders?: CaptureAccessHeader[]
   origin: string
   hosts: string[]
   loginHosts: string[]
@@ -39,10 +67,161 @@ export type CaptureConnectionInput = {
   bootstrapUrl?: string
   bootstrapSecret?: string
 }
+/** Editable fields on an existing capture connection (origin & expectedAccount stay immutable). */
+export type UpdateCaptureConnectionInput = {
+  name?: string
+  hosts?: string[]
+  loginHosts?: string[]
+  protectedPath?: string
+  identitySelector?: string
+  bootstrapUrl?: string
+  bootstrapSecret?: string
+  clearBootstrap?: boolean
+  environmentProfileId?: string
+  runtimeProvider?: CaptureRuntimeProvider
+  authStrategy?: CaptureAuthStrategy
+  kmsKeyId?: string
+  accessHeaders?: CaptureAccessHeader[]
+  clearAccessHeaders?: boolean
+}
 /** A new connection; with assignTestEmail Shots assigns the expected account. */
 export type CaptureConnectionCreate = Omit<CaptureConnectionInput, 'expectedAccount'> & {
   expectedAccount: string
   assignTestEmail?: boolean
+}
+/** Reusable environment connectivity profile shared by surfaces, connections, and deployment watchers. */
+export type EnvironmentProfile = {
+  id: string
+  sourceAppId: string | null
+  slug: string
+  name: string
+  runtimeProvider: CaptureRuntimeProvider
+  allowEphemeralPreviews: boolean
+  previewHostPatterns: string[]
+  headerHostScopes: string[]
+  hasAccessHeaders: boolean
+  wafBypassHeaderName?: string | null
+  privateRunnerId?: string | null
+  createdAt: string
+  updatedAt: string
+}
+export type CreateEnvironmentProfileInput = {
+  sourceAppId?: string
+  slug: string
+  name: string
+  runtimeProvider?: CaptureRuntimeProvider
+  allowEphemeralPreviews?: boolean
+  previewHostPatterns?: string[]
+  accessHeaders?: CaptureAccessHeader[]
+  wafBypassHeaderName?: string
+  privateRunnerId?: string
+}
+export type UpdateEnvironmentProfileInput = {
+  name?: string
+  runtimeProvider?: CaptureRuntimeProvider
+  allowEphemeralPreviews?: boolean
+  previewHostPatterns?: string[]
+  accessHeaders?: CaptureAccessHeader[]
+  clearAccessHeaders?: boolean
+  wafBypassHeaderName?: string
+  privateRunnerId?: string
+}
+/** Deterministic CSS selector recipe for Zero-LLM password + TOTP sign-in. */
+export type VaultLoginRecipe = {
+  loginPath: string
+  usernameSelector: string
+  passwordSelector: string
+  submitSelector: string
+  continueSelector?: string
+  totpSelector?: string
+  totpSubmit?: string
+  submitPaths?: string[]
+}
+/** Safe metadata view of a vaulted staging credential (values are strictly write-only). */
+export type CaptureSecret = {
+  id: string
+  connectionId: string
+  kind: 'password_totp' | 'clerk_token' | 'supabase_admin'
+  label: string
+  kmsKeyId?: string | null
+  loginRecipe?: VaultLoginRecipe | null
+  revision: number
+  rotatedAt?: string | null
+  revokedAt?: string | null
+  createdAt: string
+  updatedAt: string
+}
+export type UpsertCaptureSecretInput = {
+  kind: CaptureSecret['kind']
+  label: string
+  kmsKeyId?: string
+  loginRecipe?: VaultLoginRecipe
+  username?: string
+  password?: string
+  totpUri?: string
+  clerkSecretKey?: string
+  clerkUserId?: string
+  supabaseUrl?: string
+  supabaseServiceRoleKey?: string
+  supabaseEmail?: string
+}
+/** Stage-1 deterministic pixel/DOM/dHash/PII report and Stage-2 VLM rubric for one attempt. */
+export type CaptureQualityReport = {
+  id: string
+  captureAttemptId: string
+  pixelBlankPass: boolean
+  brokenImagesPass: boolean
+  httpErrorCount: number
+  phashHex: string
+  baselineDiffRatio?: number | null
+  baselineSurfaceCaptureId?: string | null
+  vlmRubric?: Record<string, unknown> | null
+  piiFindings: string[]
+  passed: boolean
+  failureReasons: string[]
+  createdAt: string
+}
+/** Registered customer-hosted outbound-only VPC shots-runner node. */
+export type PrivateRunner = {
+  id: string
+  name: string
+  taskQueue: string
+  allowedHosts: string[]
+  allowedCidrs: string[]
+  status: 'ONLINE' | 'OFFLINE' | 'REVOKED'
+  version?: string | null
+  lastHeartbeatAt?: string | null
+  revokedAt?: string | null
+  createdAt: string
+}
+export type RegisterPrivateRunnerInput = {
+  name: string
+  allowedHosts: string[]
+  allowedCidrs?: string[]
+}
+export type RegisterPrivateRunnerResult = {
+  runner: PrivateRunner
+  token: string
+}
+/** LaunchDarkly or PostHog feature-flag rollout intake source. */
+export type FeatureFlagSource = {
+  id: string
+  sourceAppId?: string | null
+  provider: 'launchdarkly' | 'posthog'
+  name: string
+  environment: CaptureEnvironment
+  flagTagFilter: string[]
+  enabled: boolean
+  webhookPath: string
+  createdAt: string
+}
+export type CreateFeatureFlagSourceInput = {
+  sourceAppId?: string
+  provider: 'launchdarkly' | 'posthog'
+  name: string
+  environment?: CaptureEnvironment
+  signingSecret: string
+  flagTagFilter?: string[]
 }
 /** A typed first-factor email sign-in (RFC 007A). */
 export type CaptureLoginRecipe = {
@@ -144,6 +323,10 @@ export type CaptureRecipeDefinition = {
   maskStyle?: 'solid' | 'blur'
   colorScheme?: 'light' | 'dark'
   verifyWithVision?: boolean
+  suppressOverlays?: boolean
+  freezeAnimations?: boolean
+  failIfContains?: string[]
+  hygieneRules?: { selector: string; replaceText?: string; hide?: boolean }[]
   sequenceShots?: number
   crop?: 'marker'
   version?: { path?: string; selector?: string }
@@ -204,6 +387,43 @@ export type CaptureJob = {
   navigationActions?: { kind: string; path: string }[]
   focusBox?: { x: number; y: number; w: number; h: number }
   sequenceAssetIds?: string[]
+  targetOriginOverride?: string | null
+  motionClipAssetId?: string | null
+}
+/** Result of probing a staging/production URL for Vercel Protection, CF Access, WAF, or private VPC. */
+export type CaptureProbeResult = {
+  url: string
+  reachable: boolean
+  statusCode: number
+  detectedProtection:
+    | 'none'
+    | 'vercel_protection'
+    | 'cloudflare_access'
+    | 'waf_challenge'
+    | 'private_network'
+    | 'unreachable'
+  recommendedRuntime: CaptureRuntimeProvider
+  recommendedHeaderType?: string
+  recommendedHeaderName?: string
+  summary: string
+  setupSnippet?: string
+}
+/** One discovered route selected during onboarding to create a ProductSurface + DRAFT CaptureRecipe. */
+export type BatchDiscoveredRouteInput = {
+  path: string
+  label: string
+}
+/** IDs created when batch-converting discovered routes into pages and draft recipes. */
+export type BatchDiscoveredSurfacesResult = {
+  surfaceIds: string[]
+  recipeIds: string[]
+}
+/** Result of queuing a server-rendered branded MP4 launch clip from verified capture frames. */
+export type MotionClipRequestResult = {
+  jobId: string
+  workflowId: string
+  assetId: string
+  status: string
 }
 /** Plain-English input for zero-config AI capture authoring or 1-click auto-capture. */
 export type ProposeCaptureRecipeInput = {

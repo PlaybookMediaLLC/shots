@@ -228,6 +228,26 @@ func (_c *CaptureAttemptCreate) SetFocusBox(v map[string]float64) *CaptureAttemp
 	return _c
 }
 
+// SetClickPoints sets the "click_points" field.
+func (_c *CaptureAttemptCreate) SetClickPoints(v []map[string]float64) *CaptureAttemptCreate {
+	_c.mutation.SetClickPoints(v)
+	return _c
+}
+
+// SetCacheHit sets the "cache_hit" field.
+func (_c *CaptureAttemptCreate) SetCacheHit(v bool) *CaptureAttemptCreate {
+	_c.mutation.SetCacheHit(v)
+	return _c
+}
+
+// SetNillableCacheHit sets the "cache_hit" field if the given value is not nil.
+func (_c *CaptureAttemptCreate) SetNillableCacheHit(v *bool) *CaptureAttemptCreate {
+	if v != nil {
+		_c.SetCacheHit(*v)
+	}
+	return _c
+}
+
 // SetCreatedAt sets the "created_at" field.
 func (_c *CaptureAttemptCreate) SetCreatedAt(v time.Time) *CaptureAttemptCreate {
 	_c.mutation.SetCreatedAt(v)
@@ -309,6 +329,10 @@ func (_c *CaptureAttemptCreate) defaults() {
 		v := captureattempt.DefaultRefusedRequests
 		_c.mutation.SetRefusedRequests(v)
 	}
+	if _, ok := _c.mutation.CacheHit(); !ok {
+		v := captureattempt.DefaultCacheHit
+		_c.mutation.SetCacheHit(v)
+	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
 		v := captureattempt.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
@@ -355,6 +379,9 @@ func (_c *CaptureAttemptCreate) check() error {
 	}
 	if _, ok := _c.mutation.RefusedRequests(); !ok {
 		return &ValidationError{Name: "refused_requests", err: errors.New(`ent: missing required field "CaptureAttempt.refused_requests"`)}
+	}
+	if _, ok := _c.mutation.CacheHit(); !ok {
+		return &ValidationError{Name: "cache_hit", err: errors.New(`ent: missing required field "CaptureAttempt.cache_hit"`)}
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
 		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "CaptureAttempt.created_at"`)}
@@ -476,6 +503,14 @@ func (_c *CaptureAttemptCreate) createSpec() (*CaptureAttempt, *sqlgraph.CreateS
 	if value, ok := _c.mutation.FocusBox(); ok {
 		_spec.SetField(captureattempt.FieldFocusBox, field.TypeJSON, value)
 		_node.FocusBox = value
+	}
+	if value, ok := _c.mutation.ClickPoints(); ok {
+		_spec.SetField(captureattempt.FieldClickPoints, field.TypeJSON, value)
+		_node.ClickPoints = value
+	}
+	if value, ok := _c.mutation.CacheHit(); ok {
+		_spec.SetField(captureattempt.FieldCacheHit, field.TypeBool, value)
+		_node.CacheHit = value
 	}
 	if value, ok := _c.mutation.CreatedAt(); ok {
 		_spec.SetField(captureattempt.FieldCreatedAt, field.TypeTime, value)

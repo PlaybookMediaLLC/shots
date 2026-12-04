@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/capturerecipe"
@@ -17,9 +18,11 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/release"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releaseautomationnode"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/sourcechange"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/capture/browser"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/platformai"
 	automation "github.com/PlaybookMediaLLC/screenshot-studio/services/internal/releaseautomation"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/releasenotes"
+	"github.com/lucsky/cuid"
 )
 
 const capturePlanInstructions = `You choose which screens of a software product best show what one release changed, so the team can capture screenshots of them for its announcement. Return the JSON the schema asks for.
@@ -35,12 +38,14 @@ Choosing:
 
 // captureCandidate is a page a release-matched capture may choose.
 type captureCandidate struct {
-	ID        string   `json:"id"`
-	Name      string   `json:"name"`
-	Page      string   `json:"page"`
-	Path      string   `json:"path"`
-	Tags      []string `json:"tags,omitempty"`
-	Objective string   `json:"objective,omitempty"`
+	ID               string              `json:"id"`
+	Name             string              `json:"name"`
+	Page             string              `json:"page"`
+	Path             string              `json:"path"`
+	Tags             []string            `json:"tags,omitempty"`
+	CodePathGlobs    []string            `json:"codePathGlobs,omitempty"`
+	DiscoveredRoutes []map[string]string `json:"discoveredRoutes,omitempty"`
+	Objective        string              `json:"objective,omitempty"`
 }
 
 // maxCaptureCandidates bounds the screens one choosing call can see.
@@ -108,9 +113,17 @@ func (c *Configuration) releaseCaptureCandidates(ctx context.Context, org string
 			query.Where(platformappconnection.Environment("production"))
 		}
 	}
-	connections, err := query.IDs(ctx)
-	if err != nil || len(connections) == 0 {
+	connRows, err := query.All(ctx)
+	if err != nil || len(connRows) == 0 {
 		return nil, err
+	}
+	connections := make([]string, 0, len(connRows))
+	routesByConn := make(map[string][]map[string]string, len(connRows))
+	for _, conn := range connRows {
+		connections = append(connections, conn.ID)
+		if len(conn.DiscoveredRoutes) > 0 {
+			routesByConn[conn.ID] = conn.DiscoveredRoutes[:min(len(conn.DiscoveredRoutes), 12)]
+		}
 	}
 	recipes, err := c.client.CaptureRecipe.Query().Where(capturerecipe.OrganizationID(org), capturerecipe.AppConnectionIDIn(connections...),
 		capturerecipe.StatusEQ(capturerecipe.StatusACTIVE), capturerecipe.SurfaceIDNotNil()).Order(ent.Asc(capturerecipe.FieldName)).Limit(maxCaptureCandidates).All(ctx)
@@ -133,7 +146,13 @@ func (c *Configuration) releaseCaptureCandidates(ctx context.Context, org string
 			continue
 		}
 		surface := surfaces[i]
-		candidate := captureCandidate{ID: recipe.ID, Name: recipe.Name, Page: surface.Name, Tags: surface.FeatureTags}
+		candidate := captureCandidate{
+			ID:            recipe.ID,
+			Name:          recipe.Name,
+			Page:          surface.Name,
+			Tags:          surface.FeatureTags,
+			CodePathGlobs: surface.CodePathGlobs,
+		}
 		if page, err := url.Parse(surface.URL); err == nil {
 			candidate.Path = page.Path
 		}
@@ -142,11 +161,36 @@ func (c *Configuration) releaseCaptureCandidates(ctx context.Context, org string
 		}
 		candidates = append(candidates, candidate)
 	}
+	// Attach unique discovered routes once on the first candidate to avoid N× prompt duplication.
+	if len(candidates) > 0 && len(routesByConn) > 0 {
+		seenPath := map[string]bool{}
+		merged := make([]map[string]string, 0, 12)
+		for _, routes := range routesByConn {
+			for _, rt := range routes {
+				p := rt["path"]
+				if p == "" || seenPath[p] {
+					continue
+				}
+				seenPath[p] = true
+				merged = append(merged, rt)
+				if len(merged) >= 12 {
+					break
+				}
+			}
+			if len(merged) >= 12 {
+				break
+			}
+		}
+		if len(merged) > 0 {
+			candidates[0].DiscoveredRoutes = merged
+		}
+	}
 	return candidates, nil
 }
 
 // planReleaseCaptures asks the model once which candidates show the release.
 func (c *Configuration) planReleaseCaptures(ctx context.Context, org string, event *ent.ReleaseSourceEvent, input automation.Outputs, action *automation.Action) (*automation.Generation, error) {
+	c.autoDraftUnmatchedRouteRecipes(ctx, org, event)
 	candidates, err := c.releaseCaptureCandidates(ctx, org, event, action.CurrentState)
 	if err != nil {
 		return nil, err
@@ -166,6 +210,192 @@ func (c *Configuration) planReleaseCaptures(ctx context.Context, org string, eve
 		return nil, err
 	}
 	return c.choosePages(ctx, candidates, evidence, action.CreditLimit)
+}
+
+// autoDraftUnmatchedRouteRecipes inspects PR changed file paths against a
+// connection's discovered routes and creates safe DRAFT CaptureRecipe rows
+// (never auto-activated) when a newly touched UI route has no recipe yet.
+func (c *Configuration) autoDraftUnmatchedRouteRecipes(ctx context.Context, org string, event *ent.ReleaseSourceEvent) {
+	if event == nil {
+		return
+	}
+	prFiles := event.Snapshot.Fields["pr.files"].Values
+	if len(prFiles) == 0 && event.Enrichment != nil {
+		prFiles = event.Enrichment["pr.files"].Values
+	}
+	if len(prFiles) == 0 {
+		return
+	}
+	conns, err := c.client.PlatformAppConnection.Query().Where(
+		platformappconnection.OrganizationID(org),
+		platformappconnection.SourceAppID(event.SourceAppID),
+		platformappconnection.StatusNEQ(platformappconnection.StatusREVOKED),
+	).All(ctx)
+	if err != nil || len(conns) == 0 {
+		return
+	}
+	existingRecipes, err := c.client.CaptureRecipe.Query().Where(
+		capturerecipe.OrganizationID(org),
+		capturerecipe.SourceAppID(event.SourceAppID),
+		capturerecipe.StatusNEQ(capturerecipe.StatusARCHIVED),
+	).All(ctx)
+	if err != nil {
+		return
+	}
+	coveredPaths := map[string]bool{}
+	for _, r := range existingRecipes {
+		if def, dErr := decodeCaptureRecipe(r); dErr == nil {
+			for _, st := range def.Steps {
+				if st.Path != "" {
+					coveredPaths[strings.ToLower(strings.TrimRight(st.Path, "/"))] = true
+					break
+				}
+			}
+		}
+	}
+	lowerFiles := make([]string, 0, len(prFiles))
+	for _, p := range prFiles {
+		lowerFiles = append(lowerFiles, strings.ToLower(p))
+	}
+	actor := Actor{OrganizationID: org, Kind: "service", Display: "release-automation"}
+	drafted := 0
+	for _, conn := range conns {
+		for _, rt := range conn.DiscoveredRoutes {
+			if drafted >= 3 {
+				return
+			}
+			routePath := strings.TrimSpace(rt["path"])
+			if !browser.ValidPath(routePath) {
+				continue
+			}
+			norm := strings.ToLower(strings.TrimRight(routePath, "/"))
+			if norm == "" || norm == "/" || coveredPaths[norm] {
+				continue
+			}
+			// Match the last meaningful route segment (e.g. "/settings/billing" -> "billing") against changed code paths.
+			segs := strings.Split(strings.Trim(norm, "/"), "/")
+			leaf := segs[len(segs)-1]
+			if len(leaf) < 4 {
+				continue
+			}
+			matched := false
+			for _, f := range lowerFiles {
+				if strings.Contains(f, "/"+leaf+"/") || strings.Contains(f, "/"+leaf+".") || strings.HasSuffix(f, "/"+leaf) {
+					matched = true
+					break
+				}
+			}
+			if !matched {
+				continue
+			}
+			label := strings.TrimSpace(rt["label"])
+			if label == "" {
+				label = strings.Trim(routePath, "/")
+			}
+			recipeName := "Auto-draft: " + label
+			if utf8.RuneCountInString(recipeName) > 160 {
+				recipeName = strings.TrimSpace(string([]rune(recipeName)[:160]))
+			}
+			surfaceName := label
+			if utf8.RuneCountInString(surfaceName) > 120 {
+				surfaceName = strings.TrimSpace(string([]rune(surfaceName)[:120]))
+			}
+			def := browser.Recipe{
+				SchemaVersion:    browser.RecipeSchemaVersion,
+				Viewport:         browser.Viewport{Width: 1440, Height: 900, Scale: 2},
+				Steps:            []browser.Step{{Kind: browser.StepNavigate, Path: routePath}},
+				Markers:          []string{browser.DefaultZeroConfigMarker},
+				MaskStyle:        browser.MaskStyleBlur,
+				SuppressOverlays: true,
+				VerifyWithVision: true,
+			}
+			if err := def.Validate(); err != nil {
+				continue
+			}
+			defHash, err := def.Hash()
+			if err != nil {
+				continue
+			}
+			defBytes, err := json.Marshal(def)
+			if err != nil {
+				continue
+			}
+			var defMap map[string]any
+			if err := json.Unmarshal(defBytes, &defMap); err != nil {
+				continue
+			}
+			surfaceURL := strings.TrimRight(conn.Origin, "/") + routePath
+
+			tx, txErr := c.client.Tx(ctx)
+			if txErr != nil {
+				continue
+			}
+			surface, sErr := tx.ProductSurface.Query().Where(
+				productsurface.OrganizationID(org),
+				productsurface.URL(surfaceURL),
+				productsurface.Environment(conn.Environment),
+			).First(ctx)
+			if ent.IsNotFound(sErr) {
+				slug, slugErr := freeSurfaceSlug(ctx, tx, org, surfaceName)
+				if slugErr != nil {
+					_ = tx.Rollback()
+					continue
+				}
+				surfaceCreate := tx.ProductSurface.Create().
+					SetID(cuid.New()).
+					SetOrganizationID(org).
+					SetName(surfaceName).
+					SetSlug(slug).
+					SetURL(surfaceURL).
+					SetEnvironment(conn.Environment).
+					SetFeatureTags([]string{strings.ToLower(slug)}).
+					SetScreenshotAssetIds([]string{})
+				if conn.EnvironmentProfileID != nil {
+					surfaceCreate.SetEnvironmentProfileID(*conn.EnvironmentProfileID)
+				}
+				surface, sErr = surfaceCreate.Save(ctx)
+			}
+			if sErr != nil || surface == nil {
+				_ = tx.Rollback()
+				continue
+			}
+			nextVersion := 1
+			if prev, pErr := tx.CaptureRecipe.Query().Where(
+				capturerecipe.OrganizationID(org),
+				capturerecipe.Name(recipeName),
+			).Order(ent.Desc(capturerecipe.FieldVersion)).First(ctx); pErr == nil && prev != nil {
+				nextVersion = prev.Version + 1
+			}
+			created, createErr := tx.CaptureRecipe.Create().
+				SetID(cuid.New()).
+				SetOrganizationID(org).
+				SetName(recipeName).
+				SetVersion(nextVersion).
+				SetStatus(capturerecipe.StatusDRAFT).
+				SetAppConnectionID(conn.ID).
+				SetSourceAppID(event.SourceAppID).
+				SetSurfaceID(surface.ID).
+				SetDefinition(defMap).
+				SetDefinitionHash(defHash).
+				Save(ctx)
+			if createErr != nil {
+				_ = tx.Rollback()
+				continue
+			}
+			if auditErr := appendConfigurationAudit(ctx, tx, actor, "product.capture_recipe_autodrafted", "capture_recipe", created.ID, map[string]any{
+				"connectionId": conn.ID,
+				"surfaceId":    surface.ID,
+				"path":         routePath,
+			}); auditErr != nil {
+				_ = tx.Rollback()
+				continue
+			}
+			if tx.Commit() == nil {
+				coveredPaths[norm] = true
+				drafted++
+			}
+		}
+	}
 }
 
 // choosePages makes the one model call that picks candidates for the release

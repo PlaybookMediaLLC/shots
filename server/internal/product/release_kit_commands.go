@@ -15,6 +15,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releasekit"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publishing"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/releasekits"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/webhooks"
 	"github.com/lucsky/cuid"
 )
 
@@ -263,6 +264,13 @@ func (c *Configuration) DecideReleaseKit(ctx context.Context, actor Actor, relea
 		}
 		if state == kitrevision.StateAPPROVED {
 			if err := tx.ReleaseKit.UpdateOneID(revision.KitID).SetApprovedRevisionID(revisionID).Exec(ctx); err != nil {
+				return nil, err
+			}
+			if err := webhooks.Emit(ctx, tx, webhooks.NewEnvelope(actor.OrganizationID, webhooks.ReleaseKitApproved, nil, webhooks.Resource{ID: revision.KitID, Type: "release_kit"}, map[string]any{
+				"releaseId":  releaseID,
+				"revisionId": revisionID,
+				"decisionId": decision.ID,
+			})); err != nil {
 				return nil, err
 			}
 		}

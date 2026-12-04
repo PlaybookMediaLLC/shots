@@ -38,12 +38,14 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaignplan"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaignpost"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaignrevision"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/captureactioncache"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/captureattempt"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/captureauthattempt"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/captureauthrecipeversion"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/captureemailauthconfig"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/captureinboundreceipt"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/capturejob"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/capturequalityreport"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/capturerecipe"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/channelconnection"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/claimpathbinding"
@@ -76,6 +78,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/evidenceclearance"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/evidencesource"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/evidenceversion"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/featureflagsource"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/frontendactivation"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/frontendobservation"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/frontendsource"
@@ -111,9 +114,11 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformautodmdelivery"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformautodmoptout"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformautodmrecipient"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformcapturesecret"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformcreativeset"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformcreativesetversion"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformdraftimport"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformenvironmentprofile"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformfounderhubdevice"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformfounderhubdevicecommand"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformfounderhubrevision"
@@ -141,6 +146,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformworkspacecreation"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/postautomationrun"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/postdeletion"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/privaterunnernode"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/productprofile"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/productsurface"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/project"
@@ -296,12 +302,14 @@ func checkColumn(t, c string) error {
 			campaignplan.Table:                    campaignplan.ValidColumn,
 			campaignpost.Table:                    campaignpost.ValidColumn,
 			campaignrevision.Table:                campaignrevision.ValidColumn,
+			captureactioncache.Table:              captureactioncache.ValidColumn,
 			captureattempt.Table:                  captureattempt.ValidColumn,
 			captureauthattempt.Table:              captureauthattempt.ValidColumn,
 			captureauthrecipeversion.Table:        captureauthrecipeversion.ValidColumn,
 			captureemailauthconfig.Table:          captureemailauthconfig.ValidColumn,
 			captureinboundreceipt.Table:           captureinboundreceipt.ValidColumn,
 			capturejob.Table:                      capturejob.ValidColumn,
+			capturequalityreport.Table:            capturequalityreport.ValidColumn,
 			capturerecipe.Table:                   capturerecipe.ValidColumn,
 			channelconnection.Table:               channelconnection.ValidColumn,
 			claimpathbinding.Table:                claimpathbinding.ValidColumn,
@@ -334,6 +342,7 @@ func checkColumn(t, c string) error {
 			evidenceclearance.Table:               evidenceclearance.ValidColumn,
 			evidencesource.Table:                  evidencesource.ValidColumn,
 			evidenceversion.Table:                 evidenceversion.ValidColumn,
+			featureflagsource.Table:               featureflagsource.ValidColumn,
 			frontendactivation.Table:              frontendactivation.ValidColumn,
 			frontendobservation.Table:             frontendobservation.ValidColumn,
 			frontendsource.Table:                  frontendsource.ValidColumn,
@@ -369,9 +378,11 @@ func checkColumn(t, c string) error {
 			platformautodmdelivery.Table:          platformautodmdelivery.ValidColumn,
 			platformautodmoptout.Table:            platformautodmoptout.ValidColumn,
 			platformautodmrecipient.Table:         platformautodmrecipient.ValidColumn,
+			platformcapturesecret.Table:           platformcapturesecret.ValidColumn,
 			platformcreativeset.Table:             platformcreativeset.ValidColumn,
 			platformcreativesetversion.Table:      platformcreativesetversion.ValidColumn,
 			platformdraftimport.Table:             platformdraftimport.ValidColumn,
+			platformenvironmentprofile.Table:      platformenvironmentprofile.ValidColumn,
 			platformfounderhubdevice.Table:        platformfounderhubdevice.ValidColumn,
 			platformfounderhubdevicecommand.Table: platformfounderhubdevicecommand.ValidColumn,
 			platformfounderhubrevision.Table:      platformfounderhubrevision.ValidColumn,
@@ -399,6 +410,7 @@ func checkColumn(t, c string) error {
 			platformworkspacecreation.Table:       platformworkspacecreation.ValidColumn,
 			postautomationrun.Table:               postautomationrun.ValidColumn,
 			postdeletion.Table:                    postdeletion.ValidColumn,
+			privaterunnernode.Table:               privaterunnernode.ValidColumn,
 			productprofile.Table:                  productprofile.ValidColumn,
 			productsurface.Table:                  productsurface.ValidColumn,
 			project.Table:                         project.ValidColumn,

@@ -64,6 +64,8 @@ type Tx struct {
 	CampaignPost *CampaignPostClient
 	// CampaignRevision is the client for interacting with the CampaignRevision builders.
 	CampaignRevision *CampaignRevisionClient
+	// CaptureActionCache is the client for interacting with the CaptureActionCache builders.
+	CaptureActionCache *CaptureActionCacheClient
 	// CaptureAttempt is the client for interacting with the CaptureAttempt builders.
 	CaptureAttempt *CaptureAttemptClient
 	// CaptureAuthAttempt is the client for interacting with the CaptureAuthAttempt builders.
@@ -76,6 +78,8 @@ type Tx struct {
 	CaptureInboundReceipt *CaptureInboundReceiptClient
 	// CaptureJob is the client for interacting with the CaptureJob builders.
 	CaptureJob *CaptureJobClient
+	// CaptureQualityReport is the client for interacting with the CaptureQualityReport builders.
+	CaptureQualityReport *CaptureQualityReportClient
 	// CaptureRecipe is the client for interacting with the CaptureRecipe builders.
 	CaptureRecipe *CaptureRecipeClient
 	// ChannelConnection is the client for interacting with the ChannelConnection builders.
@@ -140,6 +144,8 @@ type Tx struct {
 	EvidenceSource *EvidenceSourceClient
 	// EvidenceVersion is the client for interacting with the EvidenceVersion builders.
 	EvidenceVersion *EvidenceVersionClient
+	// FeatureFlagSource is the client for interacting with the FeatureFlagSource builders.
+	FeatureFlagSource *FeatureFlagSourceClient
 	// FrontendActivation is the client for interacting with the FrontendActivation builders.
 	FrontendActivation *FrontendActivationClient
 	// FrontendObservation is the client for interacting with the FrontendObservation builders.
@@ -210,12 +216,16 @@ type Tx struct {
 	PlatformAutoDMOptOut *PlatformAutoDMOptOutClient
 	// PlatformAutoDMRecipient is the client for interacting with the PlatformAutoDMRecipient builders.
 	PlatformAutoDMRecipient *PlatformAutoDMRecipientClient
+	// PlatformCaptureSecret is the client for interacting with the PlatformCaptureSecret builders.
+	PlatformCaptureSecret *PlatformCaptureSecretClient
 	// PlatformCreativeSet is the client for interacting with the PlatformCreativeSet builders.
 	PlatformCreativeSet *PlatformCreativeSetClient
 	// PlatformCreativeSetVersion is the client for interacting with the PlatformCreativeSetVersion builders.
 	PlatformCreativeSetVersion *PlatformCreativeSetVersionClient
 	// PlatformDraftImport is the client for interacting with the PlatformDraftImport builders.
 	PlatformDraftImport *PlatformDraftImportClient
+	// PlatformEnvironmentProfile is the client for interacting with the PlatformEnvironmentProfile builders.
+	PlatformEnvironmentProfile *PlatformEnvironmentProfileClient
 	// PlatformFounderHubDevice is the client for interacting with the PlatformFounderHubDevice builders.
 	PlatformFounderHubDevice *PlatformFounderHubDeviceClient
 	// PlatformFounderHubDeviceCommand is the client for interacting with the PlatformFounderHubDeviceCommand builders.
@@ -270,6 +280,8 @@ type Tx struct {
 	PostAutomationRun *PostAutomationRunClient
 	// PostDeletion is the client for interacting with the PostDeletion builders.
 	PostDeletion *PostDeletionClient
+	// PrivateRunnerNode is the client for interacting with the PrivateRunnerNode builders.
+	PrivateRunnerNode *PrivateRunnerNodeClient
 	// ProductProfile is the client for interacting with the ProductProfile builders.
 	ProductProfile *ProductProfileClient
 	// ProductSurface is the client for interacting with the ProductSurface builders.
@@ -563,12 +575,14 @@ func (tx *Tx) init() {
 	tx.CampaignPlan = NewCampaignPlanClient(tx.config)
 	tx.CampaignPost = NewCampaignPostClient(tx.config)
 	tx.CampaignRevision = NewCampaignRevisionClient(tx.config)
+	tx.CaptureActionCache = NewCaptureActionCacheClient(tx.config)
 	tx.CaptureAttempt = NewCaptureAttemptClient(tx.config)
 	tx.CaptureAuthAttempt = NewCaptureAuthAttemptClient(tx.config)
 	tx.CaptureAuthRecipeVersion = NewCaptureAuthRecipeVersionClient(tx.config)
 	tx.CaptureEmailAuthConfig = NewCaptureEmailAuthConfigClient(tx.config)
 	tx.CaptureInboundReceipt = NewCaptureInboundReceiptClient(tx.config)
 	tx.CaptureJob = NewCaptureJobClient(tx.config)
+	tx.CaptureQualityReport = NewCaptureQualityReportClient(tx.config)
 	tx.CaptureRecipe = NewCaptureRecipeClient(tx.config)
 	tx.ChannelConnection = NewChannelConnectionClient(tx.config)
 	tx.ClaimPathBinding = NewClaimPathBindingClient(tx.config)
@@ -601,6 +615,7 @@ func (tx *Tx) init() {
 	tx.EvidenceClearance = NewEvidenceClearanceClient(tx.config)
 	tx.EvidenceSource = NewEvidenceSourceClient(tx.config)
 	tx.EvidenceVersion = NewEvidenceVersionClient(tx.config)
+	tx.FeatureFlagSource = NewFeatureFlagSourceClient(tx.config)
 	tx.FrontendActivation = NewFrontendActivationClient(tx.config)
 	tx.FrontendObservation = NewFrontendObservationClient(tx.config)
 	tx.FrontendSource = NewFrontendSourceClient(tx.config)
@@ -636,9 +651,11 @@ func (tx *Tx) init() {
 	tx.PlatformAutoDMDelivery = NewPlatformAutoDMDeliveryClient(tx.config)
 	tx.PlatformAutoDMOptOut = NewPlatformAutoDMOptOutClient(tx.config)
 	tx.PlatformAutoDMRecipient = NewPlatformAutoDMRecipientClient(tx.config)
+	tx.PlatformCaptureSecret = NewPlatformCaptureSecretClient(tx.config)
 	tx.PlatformCreativeSet = NewPlatformCreativeSetClient(tx.config)
 	tx.PlatformCreativeSetVersion = NewPlatformCreativeSetVersionClient(tx.config)
 	tx.PlatformDraftImport = NewPlatformDraftImportClient(tx.config)
+	tx.PlatformEnvironmentProfile = NewPlatformEnvironmentProfileClient(tx.config)
 	tx.PlatformFounderHubDevice = NewPlatformFounderHubDeviceClient(tx.config)
 	tx.PlatformFounderHubDeviceCommand = NewPlatformFounderHubDeviceCommandClient(tx.config)
 	tx.PlatformFounderHubRevision = NewPlatformFounderHubRevisionClient(tx.config)
@@ -666,6 +683,7 @@ func (tx *Tx) init() {
 	tx.PlatformWorkspaceCreation = NewPlatformWorkspaceCreationClient(tx.config)
 	tx.PostAutomationRun = NewPostAutomationRunClient(tx.config)
 	tx.PostDeletion = NewPostDeletionClient(tx.config)
+	tx.PrivateRunnerNode = NewPrivateRunnerNodeClient(tx.config)
 	tx.ProductProfile = NewProductProfileClient(tx.config)
 	tx.ProductSurface = NewProductSurfaceClient(tx.config)
 	tx.Project = NewProjectClient(tx.config)

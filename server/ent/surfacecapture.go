@@ -33,7 +33,13 @@ type SurfaceCapture struct {
 	SupersededAt *time.Time `json:"superseded_at,omitempty"`
 	// ObservedRevision holds the value of the "observed_revision" field.
 	ObservedRevision *string `json:"observed_revision,omitempty"`
-	selectValues     sql.SelectValues
+	// Phash holds the value of the "phash" field.
+	Phash *string `json:"phash,omitempty"`
+	// BaselineDiffRatio holds the value of the "baseline_diff_ratio" field.
+	BaselineDiffRatio *float64 `json:"baseline_diff_ratio,omitempty"`
+	// BaselineCaptureID holds the value of the "baseline_capture_id" field.
+	BaselineCaptureID *string `json:"baseline_capture_id,omitempty"`
+	selectValues      sql.SelectValues
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -41,7 +47,9 @@ func (*SurfaceCapture) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case surfacecapture.FieldID, surfacecapture.FieldOrganizationID, surfacecapture.FieldSurfaceID, surfacecapture.FieldAssetID, surfacecapture.FieldSource, surfacecapture.FieldSourceID, surfacecapture.FieldObservedRevision:
+		case surfacecapture.FieldBaselineDiffRatio:
+			values[i] = new(sql.NullFloat64)
+		case surfacecapture.FieldID, surfacecapture.FieldOrganizationID, surfacecapture.FieldSurfaceID, surfacecapture.FieldAssetID, surfacecapture.FieldSource, surfacecapture.FieldSourceID, surfacecapture.FieldObservedRevision, surfacecapture.FieldPhash, surfacecapture.FieldBaselineCaptureID:
 			values[i] = new(sql.NullString)
 		case surfacecapture.FieldCapturedAt, surfacecapture.FieldSupersededAt:
 			values[i] = new(sql.NullTime)
@@ -117,6 +125,27 @@ func (_m *SurfaceCapture) assignValues(columns []string, values []any) error {
 				_m.ObservedRevision = new(string)
 				*_m.ObservedRevision = value.String
 			}
+		case surfacecapture.FieldPhash:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field phash", values[i])
+			} else if value.Valid {
+				_m.Phash = new(string)
+				*_m.Phash = value.String
+			}
+		case surfacecapture.FieldBaselineDiffRatio:
+			if value, ok := values[i].(*sql.NullFloat64); !ok {
+				return fmt.Errorf("unexpected type %T for field baseline_diff_ratio", values[i])
+			} else if value.Valid {
+				_m.BaselineDiffRatio = new(float64)
+				*_m.BaselineDiffRatio = value.Float64
+			}
+		case surfacecapture.FieldBaselineCaptureID:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field baseline_capture_id", values[i])
+			} else if value.Valid {
+				_m.BaselineCaptureID = new(string)
+				*_m.BaselineCaptureID = value.String
+			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
 		}
@@ -180,6 +209,21 @@ func (_m *SurfaceCapture) String() string {
 	builder.WriteString(", ")
 	if v := _m.ObservedRevision; v != nil {
 		builder.WriteString("observed_revision=")
+		builder.WriteString(*v)
+	}
+	builder.WriteString(", ")
+	if v := _m.Phash; v != nil {
+		builder.WriteString("phash=")
+		builder.WriteString(*v)
+	}
+	builder.WriteString(", ")
+	if v := _m.BaselineDiffRatio; v != nil {
+		builder.WriteString("baseline_diff_ratio=")
+		builder.WriteString(fmt.Sprintf("%v", *v))
+	}
+	builder.WriteString(", ")
+	if v := _m.BaselineCaptureID; v != nil {
+		builder.WriteString("baseline_capture_id=")
 		builder.WriteString(*v)
 	}
 	builder.WriteByte(')')

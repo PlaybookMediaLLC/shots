@@ -6,6 +6,17 @@ import { Label } from '@/components/ui/label'
 import { getErrorMessage } from '@/components/workspace/settings-client'
 import { editorHref } from '@/lib/platform/editor-handoff'
 
+/** Sentinel value for Select components representing an empty/unset optional choice. */
+export const EMPTY_OPTION = '__empty_option__'
+
+/** Splits a comma- or whitespace-separated host/CIDR/tag list into trimmed non-empty items. */
+export function splitList(raw: string): string[] {
+  return raw
+    .split(/[\s,]+/)
+    .map((item) => item.trim())
+    .filter(Boolean)
+}
+
 /** Runs one request at a time and keeps its failure for the person to read. */
 export function useCaptureAction() {
   const [busy, setBusy] = useState(false)

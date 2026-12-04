@@ -25,10 +25,29 @@ import {
 import { useTRPCClient } from '@/lib/trpc/react'
 import { getErrorMessage } from './settings-client'
 import { Label } from '@/components/ui/label'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { productEnvironments } from '@/lib/tenant/schemas'
+
+type SurfaceEnvironment = (typeof productEnvironments)[number]
+
+const ENVIRONMENT_LABELS: Record<SurfaceEnvironment, string> = {
+  production: 'Production',
+  staging: 'Staging',
+  demo: 'Demo',
+  development: 'Development',
+}
 
 type Surface = Pick<
   ProductSurface,
+  | 'codePathGlobs'
   | 'description'
+  | 'environment'
   | 'featureTags'
   | 'id'
   | 'lastCaptureFailureCode'
@@ -93,6 +112,9 @@ function SurfaceForm({
   const id = useId()
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [environment, setEnvironment] = useState<SurfaceEnvironment>(
+    (surface?.environment as SurfaceEnvironment | undefined) ?? 'production'
+  )
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -100,7 +122,9 @@ function SurfaceForm({
     const data = new FormData(form)
     const text = (name: string) => String(data.get(name) ?? '').trim()
     const fields = {
+      codePathGlobs: parseTags(text('codePathGlobs')),
       description: text('description'),
+      environment,
       featureTags: parseTags(text('featureTags')),
       name: text('name'),
       url: text('url'),
@@ -116,6 +140,7 @@ function SurfaceForm({
           description: fields.description || undefined,
         })
         form.reset()
+        setEnvironment('production')
       }
       onSaved()
     } catch (requestError) {
@@ -127,7 +152,7 @@ function SurfaceForm({
 
   return (
     <form className="flex w-full flex-col gap-3" onSubmit={handleSubmit}>
-      <div className="grid gap-3 md:grid-cols-2">
+      <div className="grid gap-3 md:grid-cols-3">
         <div className="flex flex-col gap-1.5">
           <Label className="text-xs font-medium text-foreground/65" htmlFor={`${id}-name`}>
             Name
@@ -157,22 +182,60 @@ function SurfaceForm({
             type="url"
           />
         </div>
+        <div className="flex flex-col gap-1.5">
+          <Label className="text-xs font-medium text-foreground/65" htmlFor={`${id}-environment`}>
+            Environment
+          </Label>
+          <Select
+            onValueChange={(value) => setEnvironment(value as SurfaceEnvironment)}
+            value={environment}
+          >
+            <SelectTrigger className="h-10 rounded-lg" id={`${id}-environment`}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {productEnvironments.map((env) => (
+                <SelectItem key={env} value={env}>
+                  {ENVIRONMENT_LABELS[env]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
       </div>
-      <div className="flex flex-col gap-1.5">
-        <Label className="text-xs font-medium text-foreground/65" htmlFor={`${id}-tags`}>
-          Feature tags
-        </Label>
-        <Input
-          aria-describedby={`${id}-tags-hint`}
-          className="h-10 rounded-lg"
-          defaultValue={surface?.featureTags.join(', ')}
-          id={`${id}-tags`}
-          name="featureTags"
-          placeholder="approvals, invoices"
-        />
-        <p className="text-xs text-muted-foreground" id={`${id}-tags-hint`}>
-          Comma-separated. Campaigns about a tagged feature use this page first.
-        </p>
+      <div className="grid gap-3 md:grid-cols-2">
+        <div className="flex flex-col gap-1.5">
+          <Label className="text-xs font-medium text-foreground/65" htmlFor={`${id}-tags`}>
+            Feature tags
+          </Label>
+          <Input
+            aria-describedby={`${id}-tags-hint`}
+            className="h-10 rounded-lg"
+            defaultValue={surface?.featureTags.join(', ')}
+            id={`${id}-tags`}
+            name="featureTags"
+            placeholder="approvals, invoices"
+          />
+          <p className="text-xs text-muted-foreground" id={`${id}-tags-hint`}>
+            Comma-separated. Campaigns about a tagged feature use this page first.
+          </p>
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label className="text-xs font-medium text-foreground/65" htmlFor={`${id}-globs`}>
+            Code path globs
+          </Label>
+          <Input
+            aria-describedby={`${id}-globs-hint`}
+            className="h-10 rounded-lg"
+            defaultValue={surface?.codePathGlobs?.join(', ') ?? ''}
+            id={`${id}-globs`}
+            name="codePathGlobs"
+            placeholder="apps/web/app/invoices/**, packages/billing/**"
+          />
+          <p className="text-xs text-muted-foreground" id={`${id}-globs-hint`}>
+            Comma-separated repository paths that trigger auto-matched captures for this surface.
+          </p>
+        </div>
       </div>
       <div className="flex flex-col gap-1.5">
         <Label className="text-xs font-medium text-foreground/65" htmlFor={`${id}-description`}>
@@ -364,6 +427,9 @@ function SurfaceRow({
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-ui-lg font-medium text-foreground">{surface.name}</h3>
             <code className="font-mono text-xs text-muted-foreground">{surface.slug}</code>
+            <Pill>
+              {ENVIRONMENT_LABELS[surface.environment as SurfaceEnvironment] ?? surface.environment}
+            </Pill>
             <Pill tone={freshness.tone}>{freshness.label}</Pill>
           </div>
           <a
@@ -379,6 +445,15 @@ function SurfaceRow({
               {surface.featureTags.map((tag) => (
                 <li key={tag}>
                   <Pill tone="blue">{tag}</Pill>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {surface.codePathGlobs && surface.codePathGlobs.length > 0 ? (
+            <ul aria-label="Code path globs" className="flex flex-wrap gap-1">
+              {surface.codePathGlobs.map((glob) => (
+                <li key={glob}>
+                  <Pill>{glob}</Pill>
                 </li>
               ))}
             </ul>

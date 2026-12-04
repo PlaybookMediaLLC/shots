@@ -3,6 +3,7 @@ package temporalreleaseautomation
 import (
 	"context"
 	"errors"
+	"fmt"
 	"reflect"
 	"testing"
 	"time"
@@ -419,6 +420,11 @@ type fakeTemporalClient struct {
 		name    any
 		args    []any
 	}
+	signals []struct {
+		workflowID string
+		signalName string
+		arg        any
+	}
 	err error
 }
 
@@ -429,6 +435,15 @@ func (f *fakeTemporalClient) ExecuteWorkflow(_ context.Context, options client.S
 		args    []any
 	}{options: options, name: workflowFn, args: args})
 	return nil, f.err
+}
+
+func (f *fakeTemporalClient) SignalWorkflow(_ context.Context, workflowID, _ string, signalName string, arg any) error {
+	f.signals = append(f.signals, struct {
+		workflowID string
+		signalName string
+		arg        any
+	}{workflowID: workflowID, signalName: signalName, arg: arg})
+	return f.err
 }
 
 func TestClientStartKitWorkflowsDeduplicate(t *testing.T) {
@@ -456,4 +471,177 @@ func TestClientStartKitWorkflowsDeduplicate(t *testing.T) {
 	if err := c.StartKitExport(context.Background(), "org-1", "exp-99"); err != nil {
 		t.Fatalf("duplicate export should be suppressed, got %v", err)
 	}
+}
+
+func TestClientSignalCaptureCompletedIncludesRecoveryAttempt(t *testing.T) {
+	fake := &fakeTemporalClient{}
+	c := &Client{Temporal: fake}
+	if err := c.SignalCaptureCompleted(context.Background(), "org-1", "run-1", 0, "job-a"); err != nil {
+		t.Fatalf("attempt 0: %v", err)
+	}
+	if err := c.SignalCaptureCompleted(context.Background(), "org-1", "run-1", 2, "job-b"); err != nil {
+		t.Fatalf("attempt 2: %v", err)
+	}
+	if len(fake.signals) != 2 || fake.signals[0].workflowID != "release-automation-run-1" || fake.signals[1].workflowID != "release-automation-run-1-recovery-2" {
+		t.Fatalf("unexpected signal targets: %+v", fake.signals)
+	}
+	if fake.signals[0].signalName != CaptureCompletedSignal || fake.signals[1].arg != "job-b" {
+		t.Fatalf("unexpected signal payloads: %+v", fake.signals)
+	}
+}
+
+func TestInterpreterCaptureSignalWaitWakesOnSignalFallbackAndExhaustion(t *testing.T) {
+	var pendingApp *temporal.ApplicationError
+	// ErrCapturePending stays retryable for pre-v1 replay histories; v1 waitCtx puts
+	// CapturePendingError in NonRetryableErrorTypes so the workflow handles signal wait.
+	if !errors.As(activityError(product.ErrCapturePending), &pendingApp) || pendingApp.Type() != CapturePendingError || pendingApp.NonRetryable() {
+		t.Fatalf("ErrCapturePending mapping mismatch: %v", pendingApp)
+	}
+
+	makeCaptureGraph := func(t *testing.T, matchRelease bool) automation.Graph {
+		t.Helper()
+		g := testGraph()
+		g.SchemaVersion = 4
+		action := &automation.Action{
+			Type:  "capture_product",
+			Input: &automation.Reference{NodeID: "campaign", Output: "campaignId"},
+		}
+		if matchRelease {
+			action.MatchRelease = true
+			action.CreditLimit = 5
+		} else {
+			action.RecipeID = "rec-1"
+		}
+		g.Nodes = append(g.Nodes,
+			automation.Node{ID: "campaign", Type: "action", Action: &automation.Action{Type: "create_campaign", Input: &automation.Reference{NodeID: "release", Output: "releaseId"}, BrandKitID: "brand", DestinationIDs: []string{"x"}}},
+			automation.Node{ID: "cap", Type: "action", Action: action},
+		)
+		g.Edges[3] = automation.Edge{From: "release", To: "campaign", Branch: "next"}
+		g.Edges = append(g.Edges,
+			automation.Edge{From: "campaign", To: "cap", Branch: "next"},
+			automation.Edge{From: "cap", To: "end", Branch: "next"},
+		)
+		if issues := automation.Validate(g); len(issues) > 0 {
+			t.Fatalf("invalid graph: %v", issues)
+		}
+		return g
+	}
+
+	t.Run("wakes immediately on CaptureCompletedSignal before 90s timer", func(t *testing.T) {
+		f := fixture()
+		f.loaded.Plans = []product.AutomationPlan{{DefinitionID: "def-1", VersionID: "ver-1", Graph: makeCaptureGraph(t, false)}}
+		capCalls := 0
+		f.node = func(input NodeInput) error {
+			if input.NodeID == "cap" {
+				capCalls++
+				if capCalls == 1 {
+					return activityError(product.ErrCapturePending)
+				}
+			}
+			return nil
+		}
+		env := environment(t, f)
+		started := env.Now()
+		env.RegisterDelayedCallback(func() {
+			env.SignalWorkflow(CaptureCompletedSignal, "job-123")
+		}, 5*time.Second)
+		env.ExecuteWorkflow(WorkflowName, Input{OrganizationID: "org", RunID: "run"})
+		if err := env.GetWorkflowError(); err != nil || capCalls != 2 || f.finish.Status != "succeeded" {
+			t.Fatalf("err=%v capCalls=%d finish=%+v", err, capCalls, f.finish)
+		}
+		if elapsed := env.Now().Sub(started); elapsed >= 30*time.Second {
+			t.Fatalf("expected signal wakeup before 90s fallback timer, elapsed=%s", elapsed)
+		}
+	})
+
+	t.Run("falls back to 90s timer when no signal arrives", func(t *testing.T) {
+		f := fixture()
+		f.loaded.Plans = []product.AutomationPlan{{DefinitionID: "def-1", VersionID: "ver-1", Graph: makeCaptureGraph(t, false)}}
+		capCalls := 0
+		f.node = func(input NodeInput) error {
+			if input.NodeID == "cap" {
+				capCalls++
+				if capCalls == 1 {
+					return activityError(product.ErrCapturePending)
+				}
+			}
+			return nil
+		}
+		env := environment(t, f)
+		started := env.Now()
+		env.ExecuteWorkflow(WorkflowName, Input{OrganizationID: "org", RunID: "run"})
+		if err := env.GetWorkflowError(); err != nil || capCalls != 2 || f.finish.Status != "succeeded" {
+			t.Fatalf("err=%v capCalls=%d finish=%+v", err, capCalls, f.finish)
+		}
+		if elapsed := env.Now().Sub(started); elapsed < 90*time.Second {
+			t.Fatalf("expected >=90s fallback timer wait, elapsed=%s", elapsed)
+		}
+	})
+
+	t.Run("exhausts after 8 pending rounds and fails run", func(t *testing.T) {
+		f := fixture()
+		f.loaded.Plans = []product.AutomationPlan{{DefinitionID: "def-1", VersionID: "ver-1", Graph: makeCaptureGraph(t, false)}}
+		capCalls := 0
+		f.node = func(input NodeInput) error {
+			if input.NodeID == "cap" {
+				capCalls++
+				return activityError(product.ErrCapturePending)
+			}
+			return nil
+		}
+		env := environment(t, f)
+		env.ExecuteWorkflow(WorkflowName, Input{OrganizationID: "org", RunID: "run"})
+		if env.GetWorkflowError() == nil || capCalls != 8 || f.finish.Status != "failed" {
+			t.Fatalf("err=%v capCalls=%d finish=%+v", env.GetWorkflowError(), capCalls, f.finish)
+		}
+	})
+
+	t.Run("MatchRelease capture wakes on signal and completes", func(t *testing.T) {
+		f := fixture()
+		f.loaded.Plans = []product.AutomationPlan{{DefinitionID: "def-1", VersionID: "ver-1", Graph: makeCaptureGraph(t, true)}}
+		capCalls := 0
+		f.node = func(input NodeInput) error {
+			if input.NodeID == "cap" {
+				capCalls++
+				if capCalls <= 2 {
+					return activityError(product.ErrCapturePending)
+				}
+			}
+			return nil
+		}
+		env := environment(t, f)
+		env.RegisterDelayedCallback(func() { env.SignalWorkflow(CaptureCompletedSignal, "job-m1") }, 2*time.Second)
+		env.RegisterDelayedCallback(func() { env.SignalWorkflow(CaptureCompletedSignal, "job-m2") }, 4*time.Second)
+		env.ExecuteWorkflow(WorkflowName, Input{OrganizationID: "org", RunID: "run"})
+		if err := env.GetWorkflowError(); err != nil || capCalls != 3 || f.finish.Status != "succeeded" {
+			t.Fatalf("err=%v capCalls=%d finish=%+v", err, capCalls, f.finish)
+		}
+	})
+
+	t.Run("burst of 10 early unrelated signals does not exhaust 8-round wait budget", func(t *testing.T) {
+		f := fixture()
+		f.loaded.Plans = []product.AutomationPlan{{DefinitionID: "def-1", VersionID: "ver-1", Graph: makeCaptureGraph(t, false)}}
+		capCalls := 0
+		f.node = func(input NodeInput) error {
+			if input.NodeID == "cap" {
+				capCalls++
+				if capCalls <= 11 {
+					return activityError(product.ErrCapturePending)
+				}
+			}
+			return nil
+		}
+		env := environment(t, f)
+		for i := 1; i <= 11; i++ {
+			delay := time.Duration(i*5) * time.Second
+			jobID := fmt.Sprintf("job-burst-%d", i)
+			env.RegisterDelayedCallback(func() {
+				env.SignalWorkflow(CaptureCompletedSignal, jobID)
+			}, delay)
+		}
+		env.ExecuteWorkflow(WorkflowName, Input{OrganizationID: "org", RunID: "run"})
+		if err := env.GetWorkflowError(); err != nil || capCalls != 12 || f.finish.Status != "succeeded" {
+			t.Fatalf("err=%v capCalls=%d finish=%+v", err, capCalls, f.finish)
+		}
+	})
 }

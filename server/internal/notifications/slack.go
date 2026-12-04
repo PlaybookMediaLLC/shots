@@ -701,8 +701,43 @@ func (s *Service) ValidateChannel(ctx context.Context, org, id, channel string) 
 func escapeSlack(text string) string {
 	return strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;").Replace(text)
 }
+func slackMessagePayload(d Delivery, e Envelope) map[string]any {
+	payload := map[string]any{
+		"channel":      d.Destination,
+		"text":         escapeSlack(e.Workspace + ": " + e.Text),
+		"parse":        "none",
+		"link_names":   false,
+		"unfurl_links": false,
+		"unfurl_media": false,
+	}
+	if d.Kind == "capture.needs_auth" && e.Href != "" {
+		payload["blocks"] = []map[string]any{
+			{
+				"type": "section",
+				"text": map[string]any{
+					"type": "mrkdwn",
+					"text": "*" + escapeSlack(e.Workspace) + "* · " + escapeSlack(e.Text) + "\nSigned-in captures are paused until an operator refreshes the test account session.",
+				},
+			},
+			{
+				"type": "actions",
+				"elements": []map[string]any{
+					{
+						"type":  "button",
+						"style": "primary",
+						"text":  map[string]any{"type": "plain_text", "text": "Reconnect test account"},
+						"url":   e.Href,
+					},
+				},
+			},
+		}
+	}
+	return payload
+}
+
 func (s *Service) sendSlack(ctx context.Context, d Delivery, e Envelope) (Outcome, error) {
-	result, err := s.pacedSlackCall(ctx, d.OrganizationID, d.connectionID, d.Destination, "chat.postMessage", map[string]any{"channel": d.Destination, "text": escapeSlack(e.Workspace + ": " + e.Text), "parse": "none", "link_names": false, "unfurl_links": false, "unfurl_media": false})
+	payload := slackMessagePayload(d, e)
+	result, err := s.pacedSlackCall(ctx, d.OrganizationID, d.connectionID, d.Destination, "chat.postMessage", payload)
 	if err != nil {
 		var provider *slackError
 		if errors.As(err, &provider) {
