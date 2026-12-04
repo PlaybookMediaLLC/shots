@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { PlatformShell } from '@/components/platform-shell/PlatformShell'
 import { ImportDraft } from '@/components/write/import-draft'
+import { ImportRepurpose } from '@/components/write/import-repurpose'
 import { PostsWorkspace } from '@/components/write/PostsWorkspace'
 import { WriteFrame } from '@/components/write/WriteFrame'
 import { accessAllows } from '@/lib/auth/permissions'
@@ -43,6 +44,12 @@ export default async function WritePage({ params, searchParams }: WritePageProps
       >
         {canEdit && typeof query.new === 'string' ? (
           <ImportDraft text={query.new} socialSetId={data.activeSet?.id} />
+        ) : canEdit && typeof query.repurpose === 'string' ? (
+          <ImportRepurpose
+            key={query.repurpose}
+            url={query.repurpose}
+            socialSetId={data.activeSet?.id}
+          />
         ) : (
           <PostsWorkspace key={data.activeSet?.id ?? 'none'} />
         )}
