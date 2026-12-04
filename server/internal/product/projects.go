@@ -311,7 +311,9 @@ func advanceProject(ctx context.Context, tx *ent.Tx, actor Actor, id string, bas
 		return nil, err
 	}
 	if count == 0 {
-		current, err := tx.Project.Query().Where(project.ID(id), project.OrganizationID(actor.OrganizationID)).Only(ctx)
+		current, err := tx.Project.Query().
+			Where(project.ID(id), project.OrganizationID(actor.OrganizationID)).
+			Select(project.FieldRevision).Only(ctx)
 		if ent.IsNotFound(err) {
 			return nil, publishing.ErrNotFound
 		}
@@ -320,7 +322,24 @@ func advanceProject(ctx context.Context, tx *ent.Tx, actor Actor, id string, bas
 		}
 		return nil, &ProjectRevisionConflictError{Current: current.Revision}
 	}
-	return tx.Project.Get(ctx, id)
+	row, err := tx.Project.Query().
+		Where(project.ID(id), project.OrganizationID(actor.OrganizationID)).
+		Select(
+			project.FieldID,
+			project.FieldOrganizationID,
+			project.FieldName,
+			project.FieldDocumentVersion,
+			project.FieldRevision,
+			project.FieldCreatedAt,
+			project.FieldUpdatedAt,
+			project.FieldCreatedByUserID,
+			project.FieldUpdatedByUserID,
+		).Only(ctx)
+	if err != nil {
+		return nil, err
+	}
+	row.Document = document
+	return row, nil
 }
 
 func recordProjectVersion(ctx context.Context, tx *ent.Tx, actor Actor, row *ent.Project, kind projectversion.Kind,

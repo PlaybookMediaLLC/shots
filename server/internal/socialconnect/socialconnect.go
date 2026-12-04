@@ -244,9 +244,21 @@ func (c *Connector) authURL(ctx context.Context, organization, name, refresh, in
 	}
 	values = append(values, [2]string{"organization:", organization}, [2]string{"connection-provider:", target},
 		[2]string{"login:", generated.CodeVerifier})
-	for _, value := range values {
-		if err := c.store.Set(ctx, value[0]+generated.State, value[1], time.Hour); err != nil {
+	entries := make([][2]string, len(values))
+	for i, value := range values {
+		entries[i] = [2]string{value[0] + generated.State, value[1]}
+	}
+	if batch, ok := c.store.(interface {
+		SetMany(context.Context, [][2]string, time.Duration) error
+	}); ok {
+		if err := batch.SetMany(ctx, entries, time.Hour); err != nil {
 			return "", err
+		}
+	} else {
+		for _, entry := range entries {
+			if err := c.store.Set(ctx, entry[0], entry[1], time.Hour); err != nil {
+				return "", err
+			}
 		}
 	}
 	return generated.URL, nil
@@ -611,14 +623,12 @@ func (c *Connector) VerifyDestination(ctx context.Context, input socialapi.Verif
 	if err != nil {
 		return err
 	}
-	list, err := c.integrations.GetIntegrationsList(ctx, organization)
+	found, err := c.integrations.HasActiveIntegration(ctx, organization, input.DestinationID, input.Platform)
 	if err != nil {
 		return err
 	}
-	for _, in := range list {
-		if in.ID == input.DestinationID && in.ProviderIdentifier == input.Platform && !in.Disabled {
-			return nil
-		}
+	if found {
+		return nil
 	}
 	return socialapi.NewError(http.StatusNotFound, false, "Social destination was not found")
 }
@@ -629,7 +639,7 @@ func (c *Connector) Profiles(ctx context.Context, secretReference string) (map[s
 	if err != nil || organization == "" {
 		return nil, errMismatch
 	}
-	list, err := c.integrations.GetIntegrationsList(ctx, organization)
+	list, err := c.integrations.GetIntegrationProfiles(ctx, organization)
 	if err != nil {
 		return nil, err
 	}

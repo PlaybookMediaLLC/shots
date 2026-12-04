@@ -21,7 +21,7 @@ func (r *Repository) PrepareOAuth(ctx context.Context, actor Actor, sessionID, p
 		return "", err
 	}
 	defer tx.Rollback()
-	if err := lockOAuthAuthority(ctx, tx, actor, sessionID); err != nil {
+	if err := lockOAuthAuthorityShare(ctx, tx, actor, sessionID); err != nil {
 		return "", err
 	}
 	id, err := validateOAuthIntent(ctx, tx.Client(), actor, provider, options)

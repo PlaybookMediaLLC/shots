@@ -36,23 +36,55 @@ func (c *Configuration) collectObservedPosts(ctx context.Context, connection *en
 		}
 	}
 	if readErr == nil {
+		cutoff := now.AddDate(0, 0, -30)
 		seen := map[string]bool{}
+		filtered := make([]postoptions.ObservedPost, 0, len(posts))
+		remoteIDs := make([]string, 0, len(posts))
 		for _, post := range posts {
-			if seen[post.ID] || post.PublishedAt.Before(now.AddDate(0, 0, -30)) {
+			if seen[post.ID] || post.PublishedAt.Before(cutoff) {
 				continue
 			}
 			seen[post.ID] = true
-			subject := "external:" + connection.ID + ":" + post.ID
-			canonical, err := c.client.ScheduledPost.Query().Where(scheduledpost.OrganizationID(connection.OrganizationID), scheduledpost.ChannelConnectionID(connection.ID), scheduledpost.RemotePostID(post.ID), scheduledpost.StatusEQ(scheduledpost.StatusPUBLISHED)).First(ctx)
-			if err != nil && !ent.IsNotFound(err) {
+			filtered = append(filtered, post)
+			remoteIDs = append(remoteIDs, post.ID)
+		}
+		canonicalByRemote := make(map[string]string, len(remoteIDs))
+		if len(remoteIDs) > 0 {
+			canonicalRows, err := c.client.ScheduledPost.Query().Where(
+				scheduledpost.OrganizationID(connection.OrganizationID),
+				scheduledpost.ChannelConnectionID(connection.ID),
+				scheduledpost.RemotePostIDIn(remoteIDs...),
+				scheduledpost.StatusEQ(scheduledpost.StatusPUBLISHED),
+			).Select(scheduledpost.FieldID, scheduledpost.FieldRemotePostID).All(ctx)
+			if err != nil {
 				return err
 			}
-			if canonical != nil {
-				// A known publication has one identity in reports, even if discovered first.
-				if _, err := c.client.PlatformSocialObservation.Delete().Where(observation.OrganizationID(connection.OrganizationID), observation.ConnectionID(connection.ID), observation.SubjectID(subject)).Exec(ctx); err != nil {
-					return err
+			for _, row := range canonicalRows {
+				if row.RemotePostID != nil {
+					if _, exists := canonicalByRemote[*row.RemotePostID]; !exists {
+						canonicalByRemote[*row.RemotePostID] = row.ID
+					}
 				}
-				subject = canonical.ID
+			}
+		}
+		staleExternalSubjects := make([]string, 0, len(canonicalByRemote))
+		for remoteID := range canonicalByRemote {
+			staleExternalSubjects = append(staleExternalSubjects, "external:"+connection.ID+":"+remoteID)
+		}
+		if len(staleExternalSubjects) > 0 {
+			// A known publication has one identity in reports, even if discovered first.
+			if _, err := c.client.PlatformSocialObservation.Delete().Where(
+				observation.OrganizationID(connection.OrganizationID),
+				observation.ConnectionID(connection.ID),
+				observation.SubjectIDIn(staleExternalSubjects...),
+			).Exec(ctx); err != nil {
+				return err
+			}
+		}
+		for _, post := range filtered {
+			subject := "external:" + connection.ID + ":" + post.ID
+			if canonicalID, ok := canonicalByRemote[post.ID]; ok {
+				subject = canonicalID
 			}
 			detail := &post
 			if !strings.HasPrefix(subject, "external:") {

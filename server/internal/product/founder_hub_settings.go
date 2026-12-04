@@ -53,6 +53,24 @@ func (c *Configuration) GetFounderHubSettingsAccount(ctx context.Context, actor 
 		return nil, err
 	}
 	result := &FounderHubSettingsAccount{Workspaces: []FounderHubSettingsWorkspace{}}
+	activeOrgIDs := make([]string, 0, len(memberships))
+	for _, membership := range memberships {
+		if !membership.IsScheduledForDeletion {
+			activeOrgIDs = append(activeOrgIDs, membership.ID)
+		}
+	}
+	if len(activeOrgIDs) == 0 {
+		return result, nil
+	}
+	entitlementRows, err := c.client.WorkspaceEntitlement.Query().Where(workspaceentitlement.IDIn(activeOrgIDs...)).All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	entitlementByOrg := make(map[string]*ent.WorkspaceEntitlement, len(entitlementRows))
+	for _, row := range entitlementRows {
+		entitlementByOrg[row.ID] = row
+	}
+	now := time.Now()
 	for _, membership := range memberships {
 		if membership.IsScheduledForDeletion {
 			continue
@@ -64,11 +82,7 @@ func (c *Configuration) GetFounderHubSettingsAccount(ctx context.Context, actor 
 		if !slices.Contains(founderHubPermissions(membership.Role, denied), "workspace:read") {
 			continue
 		}
-		entitlement, err := c.client.WorkspaceEntitlement.Query().Where(workspaceentitlement.ID(membership.ID)).Only(ctx)
-		if err != nil && !ent.IsNotFound(err) {
-			return nil, err
-		}
-		_, _, features := evaluateBootstrapEntitlement(entitlement, time.Now())
+		_, _, features := evaluateBootstrapEntitlement(entitlementByOrg[membership.ID], now)
 		result.Workspaces = append(result.Workspaces, FounderHubSettingsWorkspace{Name: membership.Name, Features: features})
 	}
 	return result, nil

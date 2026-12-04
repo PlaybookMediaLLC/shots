@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"net/http"
 	"strconv"
 
@@ -21,6 +22,23 @@ func (s *Server) listCampaigns(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		filters = append(filters, product.CampaignListFilter{Limit: limit, Cursor: query.Get("cursor"), ReleaseID: query.Get("releaseId"), IdempotencyKey: query.Get("idempotencyKey"), Search: query.Get("search"), Sort: query.Get("sort")})
+	}
+	if len(filters) > 0 {
+		if pager, ok := s.configuration.(interface {
+			ListCampaignsPage(context.Context, product.Actor, product.CampaignListFilter) (*product.CampaignListPage, error)
+		}); ok {
+			page, err := pager.ListCampaignsPage(r.Context(), workspaceActor(r), filters[0])
+			if err != nil {
+				writeStoreError(w, err)
+				return
+			}
+			body := map[string]any{"campaigns": page.Campaigns}
+			if page.NextCursor != nil {
+				body["nextCursor"] = *page.NextCursor
+			}
+			writeJSON(w, http.StatusOK, body)
+			return
+		}
 	}
 	items, err := s.configuration.ListCampaigns(r.Context(), workspaceActor(r), filters...)
 	if err != nil {

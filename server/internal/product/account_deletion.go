@@ -9,7 +9,6 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/accountdeletionrequest"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/member"
-	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/workspacedeletion"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publishing"
 	"github.com/lucsky/cuid"
 )
@@ -67,32 +66,30 @@ func accountDeletionRecord(row *ent.AccountDeletionRequest) *AccountDeletionReco
 
 // accountDeletionBlockers lists the live workspaces the person owns.
 func accountDeletionBlockers(ctx context.Context, client *ent.Client, userID string) ([]AccountDeletionBlocker, error) {
-	owned, err := client.Member.Query().Where(member.UserID(userID)).All(ctx)
-	if err != nil {
-		return nil, err
-	}
 	blockers := []AccountDeletionBlocker{}
-	for _, membership := range owned {
-		if !strings.Contains(membership.Role, "owner") {
-			continue
+	if err := client.PlatformQuery(ctx, `SELECT m."organizationId", o.name
+		FROM member m
+		JOIN organization o ON o.id = m."organizationId"
+		WHERE m."userId" = $1
+		  AND position('owner' in m.role) > 0
+		  AND NOT EXISTS (
+			SELECT 1 FROM workspace_deletion d
+			WHERE d."organizationId" = m."organizationId"
+			  AND d.status IN ('PURGED', 'PROCESSING')
+		  )`, []any{userID}, func(row entsql.ColumnScanner) error {
+		var orgID, orgName string
+		if err := row.Scan(&orgID, &orgName); err != nil {
+			return err
 		}
-		workspace, err := client.Organization.Get(ctx, membership.OrganizationID)
-		if ent.IsNotFound(err) {
-			continue
-		}
-		if err != nil {
-			return nil, err
-		}
-		purged, err := client.WorkspaceDeletion.Query().Where(workspacedeletion.OrganizationID(membership.OrganizationID),
-			workspacedeletion.StatusIn(workspacedeletion.StatusPURGED, workspacedeletion.StatusPROCESSING)).Exist(ctx)
-		if err != nil {
-			return nil, err
-		}
-		if purged {
-			continue
-		}
-		blockers = append(blockers, AccountDeletionBlocker{Code: "owns_workspace", WorkspaceID: membership.OrganizationID,
-			WorkspaceName: workspace.Name, Message: "You own " + workspace.Name + ". Delete it or make someone else its owner."})
+		blockers = append(blockers, AccountDeletionBlocker{
+			Code:          "owns_workspace",
+			WorkspaceID:   orgID,
+			WorkspaceName: orgName,
+			Message:       "You own " + orgName + ". Delete it or make someone else its owner.",
+		})
+		return nil
+	}); err != nil {
+		return nil, err
 	}
 	if err := client.PlatformQuery(ctx, `SELECT workspace_id, workspace_name FROM platform_account_attachment_blockers($1)`, []any{userID}, func(row entsql.ColumnScanner) error {
 		blocker := AccountDeletionBlocker{Code: "shared_attachments", Message: "This workspace has shared attachments stored under your account. They must be transferred or removed before your account can be deleted."}

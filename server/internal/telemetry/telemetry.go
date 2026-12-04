@@ -18,6 +18,7 @@ import (
 	"regexp"
 	"runtime/debug"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -324,13 +325,54 @@ func recordPanics(next http.Handler) http.Handler {
 // OpenDB opens a database/sql pool whose queries become spans and whose
 // connections are measured under the pool name.
 func OpenDB(pool string, connector driver.Connector) *sql.DB {
+	db, _ := OpenDBWithMetrics(pool, connector)
+	return db
+}
+
+// OpenDBWithMetrics opens a database/sql pool with query tracing and pool
+// stats metrics, returning an unregister function that stops stats collection
+// when the pool is closed.
+func OpenDBWithMetrics(pool string, connector driver.Connector) (*sql.DB, func() error) {
 	db := otelsql.OpenDB(connector, otelsql.WithAttributes(semconv.DBSystemNamePostgreSQL),
 		otelsql.WithSpanOptions(otelsql.SpanOptions{DisableErrSkip: true, OmitConnResetSession: true, OmitConnPrepare: true, OmitRows: true}))
-	if _, err := otelsql.RegisterDBStatsMetrics(db, otelsql.WithAttributes(semconv.DBSystemNamePostgreSQL,
-		semconv.DBClientConnectionPoolName(uniqueName(pool)))); err != nil {
+	reg, err := otelsql.RegisterDBStatsMetrics(db, otelsql.WithAttributes(semconv.DBSystemNamePostgreSQL,
+		semconv.DBClientConnectionPoolName(uniqueName(pool))))
+	if err != nil {
 		slog.Warn("database pool metrics unavailable", "error", err)
+		return db, func() error { return nil }
 	}
-	return db
+	return db, reg.Unregister
+}
+
+// ApplyRedisDefaults sets bounded timeouts and pool size (honoring
+// REDIS_POOL_SIZE, default 20) on unset go-redis Options fields.
+func ApplyRedisDefaults(options *redis.Options) {
+	if options == nil {
+		return
+	}
+	if options.DialTimeout == 0 {
+		options.DialTimeout = 5 * time.Second
+	}
+	if options.ReadTimeout == 0 {
+		options.ReadTimeout = 3 * time.Second
+	}
+	if options.WriteTimeout == 0 {
+		options.WriteTimeout = 3 * time.Second
+	}
+	if options.PoolTimeout == 0 {
+		options.PoolTimeout = 4 * time.Second
+	}
+	if options.ConnMaxIdleTime == 0 {
+		options.ConnMaxIdleTime = 5 * time.Minute
+	}
+	if options.PoolSize == 0 {
+		options.PoolSize = 20
+		if raw := strings.TrimSpace(os.Getenv("REDIS_POOL_SIZE")); raw != "" {
+			if n, err := strconv.Atoi(raw); err == nil && n > 0 {
+				options.PoolSize = n
+			}
+		}
+	}
 }
 
 // InstrumentRedis traces a client's commands, without their arguments, and

@@ -47,12 +47,16 @@ func (s *Store) AccountDeletions(ctx context.Context) (int, error) {
 			if err != nil {
 				return err
 			}
-			workspaceScope := `EXISTS (SELECT 1 FROM member WHERE "organizationId"=org.id AND "userId"=$1)`
+			workspaceScope := `org.id IN (SELECT "organizationId" FROM member WHERE "userId"=$1)`
 			if hubInstalled {
-				workspaceScope += ` OR EXISTS (SELECT 1 FROM founder_hub_private.shots_workspaces mapped
+				workspaceScope = `org.id IN (
+					SELECT "organizationId" FROM member WHERE "userId"=$1
+					UNION
+					SELECT mapped.shots_organization_id FROM founder_hub_private.shots_workspaces mapped
 					JOIN founder_hub.workspaces workspace ON workspace.id=mapped.workspace_id
 					JOIN platform_founder_hub_user identity ON identity."accountUserId"=workspace.owner_user_id
-					WHERE mapped.shots_organization_id=org.id AND identity."userId"=$1)`
+					WHERE identity."userId"=$1
+				)`
 			}
 			// Match workspace mutations' lock order without blocking audit foreign-key checks.
 			if _, err := tx.ExecContext(ctx, `SELECT org.id FROM organization org WHERE `+workspaceScope+` ORDER BY org.id FOR NO KEY UPDATE`, userID); err != nil {
@@ -75,7 +79,7 @@ func (s *Store) AccountDeletions(ctx context.Context) (int, error) {
 			if _, err := tx.ExecContext(ctx, `DELETE FROM session WHERE "userId"=$1`, userID); err != nil {
 				return err
 			}
-			ready, err := accountHubCleanupReady(ctx, tx, userID, status == "REQUESTED")
+			ready, err := accountHubCleanupReady(ctx, tx, userID, status == "REQUESTED", hubInstalled)
 			if err != nil || !ready {
 				return err
 			}
@@ -99,15 +103,14 @@ func (s *Store) AccountDeletions(ctx context.Context) (int, error) {
 				return err
 			}
 			for _, statement := range []string{
-				`DELETE FROM session WHERE "userId"=$1`,
 				`DELETE FROM account WHERE "userId"=$1`,
 				`DELETE FROM "twoFactor" WHERE "userId"=$1`,
 				`DELETE FROM social_oauth_start WHERE "userId"=$1`,
 				`DELETE FROM user_preference WHERE "userId"=$1`,
 				`DELETE FROM user_automation_email_log WHERE "userId"=$1`,
 				`DELETE FROM platform_founder_hub_settings WHERE "userId"=$1`,
-				`DELETE FROM platform_founder_hub_device_command WHERE "userId"=$1`,
 				`DELETE FROM platform_founder_hub_device WHERE "userId"=$1`,
+				`DELETE FROM platform_founder_hub_device_command WHERE "userId"=$1`,
 				`DELETE FROM platform_founder_hub_template WHERE "userId"=$1`,
 				`DELETE FROM "oauthConsent" WHERE "userId"=$1`,
 				`DELETE FROM apikey WHERE "referenceId"=$1`,
@@ -138,10 +141,9 @@ func (s *Store) AccountDeletions(ctx context.Context) (int, error) {
 	return count, nil
 }
 
-func accountHubCleanupReady(ctx context.Context, tx *sql.Tx, userID string, begin bool) (bool, error) {
-	var installed bool
-	if err := tx.QueryRowContext(ctx, `SELECT to_regclass('founder_hub_identity.users') IS NOT NULL`).Scan(&installed); err != nil || !installed {
-		return !installed, err
+func accountHubCleanupReady(ctx context.Context, tx *sql.Tx, userID string, begin, hubInstalled bool) (bool, error) {
+	if !hubInstalled {
+		return true, nil
 	}
 	// The projection may never have been created for a Shots-only account.
 	var accountID string

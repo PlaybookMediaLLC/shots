@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	entsql "entgo.io/ent/dialect/sql"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/frontendactivation"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/frontendsource"
@@ -208,9 +209,20 @@ func (c *Configuration) pollFrontendChecks(ctx context.Context, s *ent.FrontendS
 	if err != nil {
 		return err
 	}
+	var ghChecked bool
+	var ghSource *ent.SourceApp
+	var ghInstall *ent.GitHubInstallation
 	cursor, count := "", 0
 	for count < 20 {
-		query := c.client.FrontendActivation.Query().Where(frontendactivation.OrganizationID(s.OrganizationID), frontendactivation.SourceID(s.ID), frontendactivation.Historical(false))
+		query := c.client.FrontendActivation.Query().Where(
+			frontendactivation.OrganizationID(s.OrganizationID),
+			frontendactivation.SourceID(s.ID),
+			func(sel *entsql.Selector) {
+				sel.Where(entsql.ExprP(
+					"NOT historical AND COALESCE(decision->>'state', '') NOT IN ('matched', 'not_matched') AND snapshot->>'production' = 'active' AND CASE WHEN jsonb_typeof(policy->'checks') = 'array' THEN jsonb_array_length(policy->'checks') ELSE 0 END > 0",
+				))
+			},
+		)
 		if cursor != "" {
 			query.Where(frontendactivation.IDLT(cursor))
 		}
@@ -240,20 +252,26 @@ func (c *Configuration) pollFrontendChecks(ctx context.Context, s *ent.FrontendS
 				checks = append(checks, got...)
 			}
 			if wantGitHub && a.Snapshot.Revision != "" {
-				src, e := c.client.SourceApp.Query().Where(sourceapp.ID(frontendGitHubSourceID(s)), sourceapp.OrganizationID(s.OrganizationID)).Only(ctx)
-				if e != nil {
-					return e
-				}
-				if src.GithubInstallationID != nil {
-					if e := automationSourceAccess(ctx, c.client, src); e != nil {
-						return e
-					}
-					install, e := c.client.GitHubInstallation.Get(ctx, *src.GithubInstallationID)
+				if !ghChecked {
+					src, e := c.client.SourceApp.Query().Where(sourceapp.ID(frontendGitHubSourceID(s)), sourceapp.OrganizationID(s.OrganizationID)).Only(ctx)
 					if e != nil {
 						return e
 					}
+					if src.GithubInstallationID != nil {
+						if e := automationSourceAccess(ctx, c.client, src); e != nil {
+							return e
+						}
+						install, e := c.client.GitHubInstallation.Get(ctx, *src.GithubInstallationID)
+						if e != nil {
+							return e
+						}
+						ghSource, ghInstall = src, install
+					}
+					ghChecked = true
+				}
+				if ghInstall != nil {
 					if reader, ok := c.github.(frontendGitHubReader); ok {
-						got, e := reader.DeploymentChecks(ctx, install.InstallationID, *src.ExternalID, a.Snapshot.Revision)
+						got, e := reader.DeploymentChecks(ctx, ghInstall.InstallationID, *ghSource.ExternalID, a.Snapshot.Revision)
 						if e != nil {
 							return e
 						}

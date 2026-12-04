@@ -5,9 +5,11 @@ import (
 	"encoding/json"
 	"math"
 	"regexp"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
+	entsql "entgo.io/ent/dialect/sql"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/asset"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/brandkit"
@@ -19,13 +21,7 @@ import (
 const CreativeSetsFeature = "creative-sets:create"
 
 func (c *Configuration) requireCreativeSetCreation(ctx context.Context, actor Actor) error {
-	if err := c.AuthorizeRead(ctx, actor); err != nil {
-		return err
-	}
-	if err := c.requireWorkspaceFeature(ctx, actor.OrganizationID, "workspace:paid"); err != nil {
-		return err
-	}
-	return c.requireWorkspaceFeature(ctx, actor.OrganizationID, CreativeSetsFeature)
+	return c.CheckFeatures(ctx, actor, "workspace:paid", CreativeSetsFeature)
 }
 
 // requireCreativeCreation gates new rows. Story Sets stay behind their rollout
@@ -386,24 +382,48 @@ func requireCreativeSetAssets(ctx context.Context, tx *ent.Tx, organizationID st
 	if err != nil {
 		return err
 	}
-	// Lock referenced rows through a no-op update. DeleteAsset takes the same lock before checking references.
-	count, err := tx.Asset.Update().Where(asset.IDIn(ids...), asset.OrganizationID(organizationID), asset.StatusEQ(asset.StatusUPLOADED)).SetStatus(asset.StatusUPLOADED).Save(ctx)
-	if err != nil {
-		return err
-	}
-	if count != len(ids) {
-		return invalid("Every image must be an uploaded asset of this workspace.")
+	// Acquire FOR KEY SHARE on organization before FOR SHARE on asset so creative
+	// set writes follow the codebase's organization -> asset lock hierarchy and
+	// cannot AB-BA deadlock against DeleteAsset (which locks organization FOR
+	// UPDATE via workspaceplan.LockWorkspace before updating asset). FOR SHARE
+	// (rather than FOR KEY SHARE) on asset still conflicts with DeleteAsset's
+	// soft-delete UPDATE (FOR NO KEY UPDATE) while allowing concurrent saves.
+	if len(ids) > 0 {
+		slices.Sort(ids)
+		ids = slices.Compact(ids)
+		if _, err := tx.PlatformExec(ctx, `SELECT id FROM organization WHERE id=$1 FOR KEY SHARE`, organizationID); err != nil {
+			return err
+		}
+		var locked int
+		if err := tx.PlatformQuery(ctx,
+			`SELECT count(*) FROM (SELECT id FROM asset WHERE "organizationId"=$1 AND id = ANY($2::text[]) AND status='UPLOADED' ORDER BY id FOR SHARE) AS locked`,
+			[]any{organizationID, "{" + strings.Join(ids, ",") + "}"},
+			func(row entsql.ColumnScanner) error {
+				return row.Scan(&locked)
+			},
+		); err != nil {
+			return err
+		}
+		if locked != len(ids) {
+			return invalid("Every image must be an uploaded asset of this workspace.")
+		}
 	}
 	// A code project pins no brand or block versions: its brand theme is a frozen copy.
 	if creativeSetKind(document) == platformcreativeset.KindCode {
 		return nil
 	}
-	var checkBrand func(any) error
-	checkBrand = func(value any) error {
+	type pinnedVersion struct {
+		id      string
+		version int
+	}
+	templatePins := map[pinnedVersion]struct{}{}
+	brandPins := map[pinnedVersion]struct{}{}
+	var collectPins func(any) error
+	collectPins = func(value any) error {
 		switch item := value.(type) {
 		case []any:
 			for _, child := range item {
-				if err := checkBrand(child); err != nil {
+				if err := collectPins(child); err != nil {
 					return err
 				}
 			}
@@ -418,13 +438,7 @@ func requireCreativeSetAssets(ctx context.Context, tx *ent.Tx, organizationID st
 						return ErrInvalidInput
 					}
 					id, _ := pin["id"].(string)
-					owned, err := tx.CreativeTemplate.Query().Where(creativetemplate.ID(id), creativetemplate.OrganizationID(organizationID), creativetemplate.Version(int(number(pin["version"])))).Exist(ctx)
-					if err != nil {
-						return err
-					}
-					if !owned {
-						return invalid("The published block version must belong to this workspace.")
-					}
+					templatePins[pinnedVersion{id: id, version: int(number(pin["version"]))}] = struct{}{}
 				}
 			}
 			if pin, ok := item["brand"].(map[string]any); ok {
@@ -435,23 +449,70 @@ func requireCreativeSetAssets(ctx context.Context, tx *ent.Tx, organizationID st
 				if id == "" {
 					return ErrInvalidInput
 				}
-				owned, err := tx.BrandKit.Query().Where(brandkit.ID(id), brandkit.OrganizationID(organizationID), brandkit.Version(int(number(pin["version"])))).Exist(ctx)
-				if err != nil {
-					return err
-				}
-				if !owned {
-					return invalid("The brand version must belong to this workspace.")
-				}
+				brandPins[pinnedVersion{id: id, version: int(number(pin["version"]))}] = struct{}{}
 			}
 			for _, child := range item {
-				if err := checkBrand(child); err != nil {
+				if err := collectPins(child); err != nil {
 					return err
 				}
 			}
 		}
 		return nil
 	}
-	return checkBrand(document)
+	if err := collectPins(document); err != nil {
+		return err
+	}
+	if len(templatePins) > 0 {
+		templateIDs := make([]string, 0, len(templatePins))
+		seenIDs := make(map[string]struct{}, len(templatePins))
+		for pin := range templatePins {
+			if _, ok := seenIDs[pin.id]; !ok {
+				seenIDs[pin.id] = struct{}{}
+				templateIDs = append(templateIDs, pin.id)
+			}
+		}
+		rows, err := tx.CreativeTemplate.Query().
+			Where(creativetemplate.OrganizationID(organizationID), creativetemplate.IDIn(templateIDs...)).
+			Select(creativetemplate.FieldID, creativetemplate.FieldVersion).All(ctx)
+		if err != nil {
+			return err
+		}
+		found := make(map[pinnedVersion]struct{}, len(rows))
+		for _, row := range rows {
+			found[pinnedVersion{id: row.ID, version: row.Version}] = struct{}{}
+		}
+		for pin := range templatePins {
+			if _, ok := found[pin]; !ok {
+				return invalid("The published block version must belong to this workspace.")
+			}
+		}
+	}
+	if len(brandPins) > 0 {
+		brandIDs := make([]string, 0, len(brandPins))
+		seenIDs := make(map[string]struct{}, len(brandPins))
+		for pin := range brandPins {
+			if _, ok := seenIDs[pin.id]; !ok {
+				seenIDs[pin.id] = struct{}{}
+				brandIDs = append(brandIDs, pin.id)
+			}
+		}
+		rows, err := tx.BrandKit.Query().
+			Where(brandkit.OrganizationID(organizationID), brandkit.IDIn(brandIDs...)).
+			Select(brandkit.FieldID, brandkit.FieldVersion).All(ctx)
+		if err != nil {
+			return err
+		}
+		found := make(map[pinnedVersion]struct{}, len(rows))
+		for _, row := range rows {
+			found[pinnedVersion{id: row.ID, version: row.Version}] = struct{}{}
+		}
+		for pin := range brandPins {
+			if _, ok := found[pin]; !ok {
+				return invalid("The brand version must belong to this workspace.")
+			}
+		}
+	}
+	return nil
 }
 
 // Version and delivery documents retain immutable source/output bytes, including archived sets.

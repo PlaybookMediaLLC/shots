@@ -104,7 +104,12 @@ func NewAgentOAuth(clients AgentClientRegistry, codes AgentCodeExchanger) http.H
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Pragma", "no-cache")
 		var request agentclients.Registration
-		if err := decodeOAuthBody(r, &request); err != nil {
+		if err := decodeOAuthBody(w, r, &request); err != nil {
+			var tooLarge *http.MaxBytesError
+			if errors.As(err, &tooLarge) {
+				writeJSON(w, http.StatusRequestEntityTooLarge, map[string]string{"error": "invalid_client_metadata", "error_description": "The registration request is too large."})
+				return
+			}
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_client_metadata", "error_description": "The registration request is malformed."})
 			return
 		}
@@ -131,7 +136,16 @@ func NewAgentOAuth(clients AgentClientRegistry, codes AgentCodeExchanger) http.H
 			CodeVerifier string `json:"code_verifier"`
 			RedirectURI  string `json:"redirect_uri"`
 		}
-		if err := decodeOAuthBody(r, &body); err != nil || body.GrantType == "" || body.Code == "" {
+		if err := decodeOAuthBody(w, r, &body); err != nil {
+			var tooLarge *http.MaxBytesError
+			if errors.As(err, &tooLarge) {
+				writeJSON(w, http.StatusRequestEntityTooLarge, map[string]string{"error": "invalid_request"})
+				return
+			}
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_request"})
+			return
+		}
+		if body.GrantType == "" || body.Code == "" {
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_request"})
 			return
 		}
@@ -189,8 +203,8 @@ func oauthPreflight(w http.ResponseWriter, _ *http.Request) {
 
 // decodeOAuthBody reads a JSON or form body; OAuth clients post token
 // requests as forms. Unknown fields are ignored, as RFC 7591 requires.
-func decodeOAuthBody(r *http.Request, target any) error {
-	data, err := io.ReadAll(http.MaxBytesReader(nil, r.Body, 1<<20))
+func decodeOAuthBody(w http.ResponseWriter, r *http.Request, target any) error {
+	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1<<20))
 	if err != nil {
 		return err
 	}

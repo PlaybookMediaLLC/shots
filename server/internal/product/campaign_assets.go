@@ -7,7 +7,6 @@ import (
 
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/asset"
-	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaign"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaignasset"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaignpost"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentangle"
@@ -104,13 +103,6 @@ func (c *Configuration) LinkCampaignAsset(ctx context.Context, actor Actor, camp
 	if err := mutableCampaign(ctx, tx, actor, campaignID); err != nil {
 		return nil, err
 	}
-	owned, err := tx.Campaign.Query().Where(campaign.ID(campaignID), campaign.OrganizationID(actor.OrganizationID)).Exist(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if !owned {
-		return nil, publishing.ErrNotFound
-	}
 	media, err := tx.Asset.Query().Where(asset.ID(assetID), asset.OrganizationID(actor.OrganizationID)).Only(ctx)
 	if ent.IsNotFound(err) {
 		return nil, publishing.ErrNotFound
@@ -170,13 +162,6 @@ func (c *Configuration) SaveCampaignCopy(ctx context.Context, actor Actor, campa
 	defer tx.Rollback()
 	if err := mutableCampaign(ctx, tx, actor, campaignID); err != nil {
 		return err
-	}
-	owned, err := tx.Campaign.Query().Where(campaign.ID(campaignID), campaign.OrganizationID(actor.OrganizationID)).Exist(ctx)
-	if err != nil {
-		return err
-	}
-	if !owned {
-		return publishing.ErrNotFound
 	}
 	if err := requireAllowedCopy(ctx, tx.Client(), actor.OrganizationID, nil, campaignPostTexts(input.Posts)...); err != nil {
 		return err

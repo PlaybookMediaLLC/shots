@@ -2,6 +2,7 @@ package publishing
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"slices"
 	"strings"
@@ -11,12 +12,9 @@ import (
 	entsql "entgo.io/ent/dialect/sql"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/apikey"
-	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/member"
-	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/organization"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/session"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/supportaccessgrant"
-	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/user"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/workspacedeletion"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/workspaceroles"
 )
@@ -39,10 +37,16 @@ type replayAuthorizationKey struct{}
 // middleware's check read to later checks on the same ent.Client, avoiding
 // repeated session, user, membership, API-key and workspace-deletion queries.
 type AuthorizationMemo struct {
-	last    atomic.Pointer[authorizedRole]
-	session atomic.Pointer[authorizedSession]
-	apiKey  atomic.Pointer[authorizedAPIKey]
-	support atomic.Pointer[authorizedSupportGrant]
+	last      atomic.Pointer[authorizedRole]
+	session   atomic.Pointer[authorizedSession]
+	apiKey    atomic.Pointer[authorizedAPIKey]
+	support   atomic.Pointer[authorizedSupportGrant]
+	workspace atomic.Pointer[authorizedWorkspace]
+}
+
+type authorizedWorkspace struct {
+	client         *ent.Client
+	organizationID string
 }
 
 // authorizedRole is an actor AuthorizeRole admitted, and the client it read with.
@@ -136,78 +140,112 @@ func (r *Repository) AuthorizedRole(ctx context.Context, organizationID, userID,
 			if !workspaceroles.Allows(last.role, allowedRoles...) {
 				return "", ErrForbidden
 			}
+			r.recordRole(ctx, organizationID, userID, sessionID, last.role)
 			return last.role, nil
 		}
 	}
+	var (
+		role string
+		err  error
+	)
 	if startedRun {
-		if err := r.requireActivePerson(ctx, userID); err != nil {
-			return "", err
-		}
+		role, err = r.evaluateStartedRunRole(ctx, organizationID, userID, allowedRoles...)
 	} else {
-		// One query admits the usual request. A refusal falls through to the
-		// reads below, so it returns the error each check returns on its own.
-		role, admitted, err := r.admittedRole(ctx, organizationID, userID, sessionID)
-		if err != nil {
-			return "", err
-		}
-		if admitted {
-			if !workspaceroles.Allows(role, allowedRoles...) {
-				return "", ErrForbidden
-			}
-			r.recordRole(ctx, organizationID, userID, sessionID, role)
-			return role, nil
-		}
-		current, err := r.authorizeSession(ctx, userID, sessionID)
-		if err != nil {
-			return "", err
-		}
-		if current.ActiveOrganizationID != nil && *current.ActiveOrganizationID != organizationID && !IsDelegatedSession(ctx) {
-			return "", ErrForbidden
-		}
+		role, err = r.evaluateSessionRole(ctx, organizationID, userID, sessionID, allowedRoles...)
 	}
-	participants, err := r.client.Member.Query().Where(
-		member.OrganizationID(organizationID), member.UserID(userID),
-	).All(ctx)
 	if err != nil {
-		return "", err
-	}
-	if len(participants) != 1 {
-		return "", ErrForbidden
-	}
-	role := participants[0].Role
-	if !workspaceroles.Allows(role, allowedRoles...) {
-		return "", ErrForbidden
-	}
-	if err := r.requireOperational(ctx, organizationID); err != nil {
 		return "", err
 	}
 	r.recordRole(ctx, organizationID, userID, sessionID, role)
 	return role, nil
 }
 
-// admittedRole reads in one query what AuthorizedRole checks for a session:
-// a live session of an active account, an active workspace that is this one
-// or none (any, for a delegated session), exactly one membership, and no
-// deletion in progress. It returns the role, or false when any check refuses.
-func (r *Repository) admittedRole(ctx context.Context, organizationID, userID, sessionID string) (string, bool, error) {
-	var roles []string
-	err := r.client.PlatformQuery(ctx, `SELECT m.role FROM session s JOIN "user" u ON u.id=s."userId"
-        JOIN member m ON m."userId"=u.id AND m."organizationId"=$1
-        WHERE s.id=$2 AND s."userId"=$3 AND s."expiresAt">$4 AND coalesce(u.banned,false)=false
-        AND ($5::boolean OR s."activeOrganizationId" IS NULL OR s."activeOrganizationId"=$1)
-        AND NOT EXISTS (SELECT 1 FROM workspace_deletion d WHERE d."organizationId"=$1 AND d.status<>'CANCELLED')`,
-		[]any{organizationID, sessionID, userID, time.Now().UTC(), IsDelegatedSession(ctx)}, func(row entsql.ColumnScanner) error {
-			var role string
-			if err := row.Scan(&role); err != nil {
+// evaluateSessionRole checks a live session, active account, active workspace
+// (unless delegated), unique membership, allowed role, and workspace deletion
+// state in one query on both admission and refusal paths.
+func (r *Repository) evaluateSessionRole(ctx context.Context, organizationID, userID, sessionID string, allowedRoles ...string) (string, error) {
+	type roleCheckRow struct {
+		banned    bool
+		activeOrg sql.NullString
+		role      sql.NullString
+		deleting  bool
+	}
+	var rows []roleCheckRow
+	err := r.client.PlatformQuery(ctx, `SELECT coalesce(u.banned,false), s."activeOrganizationId", m.role,
+		EXISTS (SELECT 1 FROM workspace_deletion d WHERE d."organizationId"=$1 AND d.status<>'CANCELLED')
+		FROM session s
+		JOIN "user" u ON u.id=s."userId"
+		LEFT JOIN member m ON m."userId"=u.id AND m."organizationId"=$1
+		WHERE s.id=$2 AND s."userId"=$3 AND s."expiresAt">$4`,
+		[]any{organizationID, sessionID, userID, time.Now().UTC()}, func(row entsql.ColumnScanner) error {
+			var item roleCheckRow
+			if err := row.Scan(&item.banned, &item.activeOrg, &item.role, &item.deleting); err != nil {
 				return err
 			}
-			roles = append(roles, role)
+			rows = append(rows, item)
 			return nil
 		})
-	if err != nil || len(roles) != 1 {
-		return "", false, err
+	if err != nil {
+		return "", err
 	}
-	return roles[0], true, nil
+	if len(rows) == 0 {
+		return "", ErrUnauthorized
+	}
+	if len(rows) != 1 {
+		return "", ErrForbidden
+	}
+	item := rows[0]
+	if item.banned {
+		return "", ErrForbidden
+	}
+	if item.activeOrg.Valid && item.activeOrg.String != organizationID && !IsDelegatedSession(ctx) {
+		return "", ErrForbidden
+	}
+	if !item.role.Valid || !workspaceroles.Allows(item.role.String, allowedRoles...) {
+		return "", ErrForbidden
+	}
+	if item.deleting {
+		return "", ErrForbidden
+	}
+	return item.role.String, nil
+}
+
+// evaluateStartedRunRole checks an active account, unique membership, allowed
+// role, and workspace deletion state in one query for background runs.
+func (r *Repository) evaluateStartedRunRole(ctx context.Context, organizationID, userID string, allowedRoles ...string) (string, error) {
+	type startedRoleRow struct {
+		banned   bool
+		role     sql.NullString
+		deleting bool
+	}
+	var rows []startedRoleRow
+	err := r.client.PlatformQuery(ctx, `SELECT coalesce(u.banned,false), m.role,
+		EXISTS (SELECT 1 FROM workspace_deletion d WHERE d."organizationId"=$1 AND d.status<>'CANCELLED')
+		FROM "user" u
+		LEFT JOIN member m ON m."userId"=u.id AND m."organizationId"=$1
+		WHERE u.id=$2`,
+		[]any{organizationID, userID}, func(row entsql.ColumnScanner) error {
+			var item startedRoleRow
+			if err := row.Scan(&item.banned, &item.role, &item.deleting); err != nil {
+				return err
+			}
+			rows = append(rows, item)
+			return nil
+		})
+	if err != nil {
+		return "", err
+	}
+	if len(rows) == 0 {
+		return "", ErrUnauthorized
+	}
+	if len(rows) != 1 {
+		return "", ErrForbidden
+	}
+	item := rows[0]
+	if item.banned || !item.role.Valid || !workspaceroles.Allows(item.role.String, allowedRoles...) || item.deleting {
+		return "", ErrForbidden
+	}
+	return item.role.String, nil
 }
 
 // recordRole keeps an admitted role for the handler's first check.
@@ -219,13 +257,14 @@ func (r *Repository) recordRole(ctx context.Context, organizationID, userID, ses
 
 // requireOperational rejects a workspace that is scheduled for deletion.
 func (r *Repository) requireOperational(ctx context.Context, organizationID string) error {
-	deletion, err := r.client.WorkspaceDeletion.Query().Where(
+	deleting, err := r.client.WorkspaceDeletion.Query().Where(
 		workspacedeletion.OrganizationID(organizationID),
-	).Only(ctx)
-	if err != nil && !ent.IsNotFound(err) {
+		workspacedeletion.StatusNEQ(workspacedeletion.StatusCANCELLED),
+	).Exist(ctx)
+	if err != nil {
 		return err
 	}
-	if deletion != nil && deletion.Status != workspacedeletion.StatusCANCELLED {
+	if deleting {
 		return ErrForbidden
 	}
 	return nil
@@ -238,6 +277,9 @@ func (r *Repository) AuthorizeSession(ctx context.Context, userID, sessionID str
 	if memo, _ := ctx.Value(replayAuthorizationKey{}).(*AuthorizationMemo); memo != nil {
 		last := memo.session.Swap(nil)
 		if last != nil && last.client == r.client && last.userID == userID && last.sessionID == sessionID {
+			if rec, _ := ctx.Value(recordAuthorizationKey{}).(*AuthorizationMemo); rec != nil {
+				rec.session.Store(&authorizedSession{r.client, userID, sessionID, last.current})
+			}
 			return last.current, nil
 		}
 	}
@@ -258,8 +300,8 @@ func (r *Repository) authorizeSession(ctx context.Context, userID, sessionID str
 		return nil, ErrUnauthorized
 	}
 	now := time.Now().UTC()
-	// One query admits a live session of an active account. A refusal reads
-	// again step by step below, so it returns the same error as before.
+	// One query admits a live session of an active account. A refusal classifies
+	// expired/missing vs banned in a single lightweight lookup.
 	activeAccount := predicate.Session(func(s *entsql.Selector) {
 		s.Where(entsql.ExprP(`EXISTS (SELECT 1 FROM "user" u WHERE u.id=` + s.C(session.FieldUserID) + ` AND coalesce(u.banned,false)=false)`))
 	})
@@ -269,34 +311,34 @@ func (r *Repository) authorizeSession(ctx context.Context, userID, sessionID str
 	if err == nil || !ent.IsNotFound(err) {
 		return current, err
 	}
+	var (
+		found  bool
+		banned bool
+	)
+	err = r.client.PlatformQuery(ctx, `SELECT coalesce(u.banned,false)
+		FROM session s JOIN "user" u ON u.id=s."userId"
+		WHERE s.id=$1 AND s."userId"=$2 AND s."expiresAt">$3`,
+		[]any{sessionID, userID, now}, func(row entsql.ColumnScanner) error {
+			found = true
+			return row.Scan(&banned)
+		})
+	if err != nil {
+		return nil, err
+	}
+	if !found {
+		return nil, ErrUnauthorized
+	}
+	if banned {
+		return nil, ErrForbidden
+	}
+	// Concurrent unban between queries: re-fetch the live session once.
 	current, err = r.client.Session.Query().Where(
 		session.ID(sessionID), session.UserID(userID), session.ExpiresAtGT(now),
 	).Only(ctx)
 	if ent.IsNotFound(err) {
 		return nil, ErrUnauthorized
 	}
-	if err != nil {
-		return nil, err
-	}
-	if err := r.requireActivePerson(ctx, userID); err != nil {
-		return nil, err
-	}
-	return current, nil
-}
-
-// requireActivePerson rejects an account that is gone or banned.
-func (r *Repository) requireActivePerson(ctx context.Context, userID string) error {
-	person, err := r.client.User.Query().Where(user.ID(userID)).Only(ctx)
-	if ent.IsNotFound(err) {
-		return ErrUnauthorized
-	}
-	if err != nil {
-		return err
-	}
-	if person.Banned != nil && *person.Banned {
-		return ErrForbidden
-	}
-	return nil
+	return current, err
 }
 
 // AuthorizeWorkspace admits a service caller acting for an existing,
@@ -306,14 +348,27 @@ func (r *Repository) AuthorizeWorkspace(ctx context.Context, organizationID stri
 	if organizationID == "" {
 		return ErrUnauthorized
 	}
-	exists, err := r.client.Organization.Query().Where(organization.ID(organizationID)).Exist(ctx)
+	if memo, _ := ctx.Value(replayAuthorizationKey{}).(*AuthorizationMemo); memo != nil {
+		if last := memo.workspace.Swap(nil); last != nil && last.client == r.client && last.organizationID == organizationID {
+			return nil
+		}
+	}
+	operational := false
+	err := r.client.PlatformQuery(ctx,
+		`SELECT EXISTS(SELECT 1 FROM organization o WHERE o.id=$1 AND NOT EXISTS (SELECT 1 FROM workspace_deletion d WHERE d."organizationId"=o.id AND d.status<>'CANCELLED'))`,
+		[]any{organizationID},
+		func(row entsql.ColumnScanner) error { return row.Scan(&operational) },
+	)
 	if err != nil {
 		return err
 	}
-	if !exists {
+	if !operational {
 		return ErrForbidden
 	}
-	return r.requireOperational(ctx, organizationID)
+	if memo, _ := ctx.Value(recordAuthorizationKey{}).(*AuthorizationMemo); memo != nil {
+		memo.workspace.Store(&authorizedWorkspace{client: r.client, organizationID: organizationID})
+	}
+	return nil
 }
 
 // AuthorizeAPIKey rechecks that an organization API key is still enabled,

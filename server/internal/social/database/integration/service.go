@@ -131,6 +131,14 @@ func (s *Service) GetIntegrationsList(ctx context.Context, org string) ([]*ent.I
 	return s.repo.GetIntegrationsList(ctx, org)
 }
 
+func (s *Service) HasActiveIntegration(ctx context.Context, org, id, provider string) (bool, error) {
+	return s.repo.HasActiveIntegration(ctx, org, id, provider)
+}
+
+func (s *Service) GetIntegrationProfiles(ctx context.Context, org string) ([]*ent.Integration, error) {
+	return s.repo.GetIntegrationProfiles(ctx, org)
+}
+
 func (s *Service) GetChannelHealth(ctx context.Context, org string, includeDeleted bool) ([]ChannelHealth, error) {
 	return s.repo.GetChannelHealth(ctx, org, includeDeleted)
 }

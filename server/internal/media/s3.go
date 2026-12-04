@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -21,7 +22,25 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/s3/types"
 	"github.com/aws/smithy-go"
 	smithyhttp "github.com/aws/smithy-go/transport/http"
+	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 )
+
+var sharedS3HTTPClient = &http.Client{
+	Transport: otelhttp.NewTransport(&http.Transport{
+		Proxy: http.ProxyFromEnvironment,
+		DialContext: (&net.Dialer{
+			Timeout:   10 * time.Second,
+			KeepAlive: 30 * time.Second,
+		}).DialContext,
+		ForceAttemptHTTP2:     true,
+		MaxIdleConns:          64,
+		MaxIdleConnsPerHost:   32,
+		IdleConnTimeout:       90 * time.Second,
+		TLSHandshakeTimeout:   10 * time.Second,
+		ResponseHeaderTimeout: 60 * time.Second,
+		ExpectContinueTimeout: 2 * time.Second,
+	}),
+}
 
 // S3Store keeps media bytes outside PostgreSQL while asset authorization and
 // object keys stay in the canonical product database. It works with R2 and
@@ -54,6 +73,7 @@ func NewS3Store(endpoint, browserEndpoint, region, bucket, accessKey, secretKey 
 	client := func(base string) *s3.Client {
 		return s3.New(s3.Options{
 			BaseEndpoint: aws.String(strings.TrimRight(base, "/")),
+			HTTPClient:   sharedS3HTTPClient,
 			Region:       region, UsePathStyle: true,
 			Credentials:                credentials.NewStaticCredentialsProvider(accessKey, secretKey, ""),
 			RequestChecksumCalculation: aws.RequestChecksumCalculationWhenRequired,
@@ -303,6 +323,35 @@ func (s *S3Store) Delete(ctx context.Context, key string) error {
 	return err
 }
 
+// DeleteObjects removes keys in batches of up to 1000 per S3 DeleteObjects API call.
+func (s *S3Store) DeleteObjects(ctx context.Context, keys []string) error {
+	if len(keys) == 0 {
+		return nil
+	}
+	const maxBatch = 1000
+	for start := 0; start < len(keys); start += maxBatch {
+		end := min(start+maxBatch, len(keys))
+		objs := make([]types.ObjectIdentifier, 0, end-start)
+		for _, k := range keys[start:end] {
+			objs = append(objs, types.ObjectIdentifier{Key: aws.String(k)})
+		}
+		out, err := s.client.DeleteObjects(ctx, &s3.DeleteObjectsInput{
+			Bucket: aws.String(s.bucket),
+			Delete: &types.Delete{Objects: objs, Quiet: aws.Bool(true)},
+		})
+		if err != nil {
+			return err
+		}
+		for _, delErr := range out.Errors {
+			if aws.ToString(delErr.Code) == "NoSuchKey" {
+				continue
+			}
+			return fmt.Errorf("batch delete failed for %s: %s", aws.ToString(delErr.Key), aws.ToString(delErr.Code))
+		}
+	}
+	return nil
+}
+
 // ErrInvalidRange is returned when storage rejects a malformed or out-of-bounds Range header.
 var ErrInvalidRange = errors.New("invalid media range")
 
@@ -378,14 +427,22 @@ func (s *S3Store) Read(ctx context.Context, key string) ([]byte, error) {
 	defer response.Body.Close()
 	// Asset intake accepts LinkedIn PDFs up to 100 MiB.
 	const maxMediaBytes = 100 << 20
-	content, err := io.ReadAll(io.LimitReader(response.Body, maxMediaBytes+1))
+	const maxInitialPrealloc = 8 << 20
+	if response.ContentLength != nil && *response.ContentLength > maxMediaBytes {
+		return nil, fmt.Errorf("media object exceeds %d bytes", maxMediaBytes)
+	}
+	var buf bytes.Buffer
+	if response.ContentLength != nil && *response.ContentLength > 0 {
+		buf.Grow(min(int(*response.ContentLength)+bytes.MinRead, maxInitialPrealloc))
+	}
+	n, err := io.Copy(&buf, io.LimitReader(response.Body, maxMediaBytes+1))
 	if err != nil {
 		return nil, err
 	}
-	if len(content) > maxMediaBytes {
+	if n > maxMediaBytes {
 		return nil, fmt.Errorf("media object exceeds %d bytes", maxMediaBytes)
 	}
-	return content, nil
+	return buf.Bytes(), nil
 }
 
 // List returns the keys under a prefix, in key order.

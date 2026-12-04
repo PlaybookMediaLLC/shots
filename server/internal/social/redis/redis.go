@@ -44,6 +44,7 @@ func New() (Store, error) {
 		return nil, err
 	}
 	opts.DialTimeout = 10 * time.Second
+	telemetry.ApplyRedisDefaults(opts)
 	c := goredis.NewClient(opts)
 	telemetry.InstrumentRedis("social", c)
 	return &client{c: c, owned: true}, nil
@@ -78,10 +79,8 @@ func (r *client) Get(ctx context.Context, key string) (string, bool, error) {
 	return value, err == nil, err
 }
 
-var takeScript = goredis.NewScript(`local value = redis.call('GET', KEYS[1]); if value then redis.call('DEL', KEYS[1]) end; return value`)
-
 func (r *client) Take(ctx context.Context, key string) (string, bool, error) {
-	value, err := takeScript.Run(ctx, r.c, []string{key}).Text()
+	value, err := r.c.GetDel(ctx, key).Result()
 	if errors.Is(err, goredis.Nil) {
 		return "", false, nil
 	}
@@ -90,6 +89,19 @@ func (r *client) Take(ctx context.Context, key string) (string, bool, error) {
 
 func (r *client) Set(ctx context.Context, key, value string, ttl time.Duration) error {
 	return r.c.Set(ctx, key, value, ttl).Err()
+}
+
+// SetMany writes multiple key-value pairs with a shared TTL in one pipelined round trip.
+func (r *client) SetMany(ctx context.Context, entries [][2]string, ttl time.Duration) error {
+	if len(entries) == 0 {
+		return nil
+	}
+	pipe := r.c.Pipeline()
+	for _, entry := range entries {
+		pipe.Set(ctx, entry[0], entry[1], ttl)
+	}
+	_, err := pipe.Exec(ctx)
+	return err
 }
 
 func (r *client) SetNX(ctx context.Context, key, value string, ttl time.Duration) (bool, error) {

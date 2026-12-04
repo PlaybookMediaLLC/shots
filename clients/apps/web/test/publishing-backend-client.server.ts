@@ -197,3 +197,91 @@ test('withDates converts *At ISO strings without mutating input or copying uncha
   const secondItem = result.items[1]
   assert.ok('updatedAt' in secondItem && secondItem.updatedAt instanceof Date)
 })
+
+test('requireWorkspaceFeatures batches into one HTTP call, preserves check order, fails closed, and falls back on 404', async (t) => {
+  const oldURL = process.env.PUBLISHING_API_URL
+  const oldToken = process.env.PUBLISHING_SERVICE_TOKEN
+  process.env.PUBLISHING_API_URL = 'http://backend.test:8082'
+  process.env.PUBLISHING_SERVICE_TOKEN = 'private-test-token'
+  t.after(() => {
+    if (oldURL === undefined) delete process.env.PUBLISHING_API_URL
+    else process.env.PUBLISHING_API_URL = oldURL
+    if (oldToken === undefined) delete process.env.PUBLISHING_SERVICE_TOKEN
+    else process.env.PUBLISHING_SERVICE_TOKEN = oldToken
+  })
+
+  const { requireWorkspaceFeatures, WorkspaceEntitlementError } =
+    await import('../lib/tenant/entitlements')
+
+  // 1. Happy path uses a single POST /v1/entitlements/features:batchCheck call.
+  let calls: string[] = []
+  t.mock.method(globalThis, 'fetch', async (input: string | URL | Request) => {
+    const pathname = new URL(String(input)).pathname
+    calls.push(pathname)
+    return Response.json({
+      decisions: {
+        'workspace:use': { allowed: true, currentPlan: 'pro', requiredPlan: 'pro' },
+        'campaign:workflow': { allowed: true, currentPlan: 'pro', requiredPlan: 'pro' },
+      },
+    })
+  })
+  await requireWorkspaceFeatures(access, ['workspace:use', 'campaign:workflow'])
+  assert.deepEqual(calls, ['/v1/entitlements/features:batchCheck'])
+
+  // 2. Preserves order: reports the FIRST disallowed feature in caller order,
+  //    and fails closed when a feature key is missing from backend response.
+  t.mock.method(globalThis, 'fetch', async () =>
+    Response.json({
+      decisions: {
+        'campaign:workflow': { allowed: false, currentPlan: 'free', requiredPlan: 'pro' },
+        'workspace:use': { allowed: false, currentPlan: 'free', requiredPlan: 'pro' },
+      },
+    })
+  )
+  await assert.rejects(
+    requireWorkspaceFeatures(access, ['workspace:use', 'campaign:workflow']),
+    (err) => {
+      assert.ok(err instanceof WorkspaceEntitlementError)
+      assert.equal(err.feature, 'workspace:use')
+      return true
+    }
+  )
+
+  t.mock.method(globalThis, 'fetch', async () =>
+    Response.json({
+      decisions: {
+        'workspace:use': { allowed: true, currentPlan: 'pro', requiredPlan: 'pro' },
+      },
+    })
+  )
+  await assert.rejects(
+    requireWorkspaceFeatures(access, ['workspace:use', 'campaign:workflow']),
+    (err) => {
+      assert.ok(err instanceof WorkspaceEntitlementError)
+      assert.equal(err.feature, 'campaign:workflow')
+      return true
+    }
+  )
+
+  // 3. Falls back to individual GETs on 404 (rolling deploy) and propagates non-404 errors.
+  calls = []
+  t.mock.method(globalThis, 'fetch', async (input: string | URL | Request) => {
+    const pathname = new URL(String(input)).pathname
+    calls.push(pathname)
+    if (pathname === '/v1/entitlements/features:batchCheck') {
+      return Response.json({ error: 'not found' }, { status: 404 })
+    }
+    return Response.json({ allowed: true, currentPlan: 'pro', requiredPlan: 'pro' })
+  })
+  await requireWorkspaceFeatures(access, ['workspace:use', 'campaign:workflow'])
+  assert.equal(calls[0], '/v1/entitlements/features:batchCheck')
+  assert.equal(calls.length, 3)
+
+  calls = []
+  t.mock.method(globalThis, 'fetch', async (input: string | URL | Request) => {
+    calls.push(new URL(String(input)).pathname)
+    return Response.json({ error: 'backend down' }, { status: 503 })
+  })
+  await assert.rejects(requireWorkspaceFeatures(access, ['workspace:use', 'campaign:workflow']))
+  assert.deepEqual(calls, ['/v1/entitlements/features:batchCheck'])
+})

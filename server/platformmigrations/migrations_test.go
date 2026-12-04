@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database"
+	socialmigrations "github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/migrations"
 )
 
 // Migrations apply in file-name order, and a database first migrated by
@@ -46,6 +47,12 @@ func TestNoTransactionMigrationStatementSplitting(t *testing.T) {
 			t.Fatalf("no-transaction migration must not contain SET LOCAL: %s", stmt)
 		}
 	}
+	// Semicolons inside comments and string literals must not split statements.
+	tricky := "-- +migrate no-transaction\n-- note: keep this; safe\nCREATE INDEX CONCURRENTLY IF NOT EXISTS idx_a ON t (c) WHERE kind <> 'a;b';\n/* block ; comment */\nDROP INDEX CONCURRENTLY IF EXISTS idx_old;\n"
+	got := splitStatements(tricky)
+	if len(got) != 2 {
+		t.Fatalf("expected 2 statements from tricky SQL, got %d: %#v", len(got), got)
+	}
 }
 
 // Historical migrations through 20261129120000 have already been reviewed and
@@ -71,64 +78,8 @@ var (
 	allowDestructiveComment      = regexp.MustCompile(`(?i)--\s*allow-destructive:\s*\S+`)
 )
 
-// scanSQLSkip checks whether sqlText[i:] starts a single-quoted literal,
-// dollar-quoted literal, line comment (`--`), or nested block comment (`/* */`).
-// If so, it returns the index immediately after the token and the replacement
-// string to emit when stripping comments/strings.
-func scanSQLSkip(sqlText string, i int) (end int, replacement string, ok bool) {
-	n := len(sqlText)
-	if sqlText[i] == '\'' {
-		j := i + 1
-		for j < n {
-			if sqlText[j] == '\'' {
-				if j+1 < n && sqlText[j+1] == '\'' {
-					j += 2
-					continue
-				}
-				j++
-				break
-			}
-			j++
-		}
-		return j, "''", true
-	}
-	if sqlText[i] == '$' {
-		if tag, matched := matchDollarTag(sqlText[i:]); matched {
-			j := i + len(tag)
-			if closeIdx := strings.Index(sqlText[j:], tag); closeIdx >= 0 {
-				j += closeIdx + len(tag)
-			} else {
-				j = n
-			}
-			return j, "''", true
-		}
-	}
-	if sqlText[i] == '-' && i+1 < n && sqlText[i+1] == '-' {
-		j := i + 2
-		for j < n && sqlText[j] != '\n' {
-			j++
-		}
-		return j, "", true
-	}
-	if sqlText[i] == '/' && i+1 < n && sqlText[i+1] == '*' {
-		depth := 1
-		j := i + 2
-		for j < n && depth > 0 {
-			if sqlText[j] == '/' && j+1 < n && sqlText[j+1] == '*' {
-				depth++
-				j += 2
-				continue
-			}
-			if sqlText[j] == '*' && j+1 < n && sqlText[j+1] == '/' {
-				depth--
-				j += 2
-				continue
-			}
-			j++
-		}
-		return j, " ", true
-	}
-	return i, "", false
+func scanSQLSkip(sqlText string, i int) (int, string, bool) {
+	return socialmigrations.ScanSQLSkip(sqlText, i)
 }
 
 func stripSQLCommentsAndStrings(sqlText string) string {
@@ -144,22 +95,6 @@ func stripSQLCommentsAndStrings(sqlText string) string {
 		i++
 	}
 	return b.String()
-}
-
-func matchDollarTag(s string) (string, bool) {
-	if len(s) < 2 || s[0] != '$' {
-		return "", false
-	}
-	for i := 1; i < len(s); i++ {
-		c := s[i]
-		if c == '$' {
-			return s[:i+1], true
-		}
-		if !((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_') {
-			return "", false
-		}
-	}
-	return "", false
 }
 
 // extractAddColumnClauses returns every parenthesis-balanced `ADD [COLUMN] ...`
@@ -226,6 +161,14 @@ func splitRawStatements(script string) []string {
 }
 
 func lintMigrationSQL(name, script string) []string {
+	timestamp := ""
+	if len(name) >= 14 {
+		timestamp = name[:14]
+	}
+	return lintMigrationSQLStrict(name, script, timestamp > strictMigrationCutoff)
+}
+
+func lintMigrationSQLStrict(name, script string, strict bool) []string {
 	var violations []string
 	noTx := isNoTransaction(script)
 	code := stripSQLCommentsAndStrings(script)
@@ -238,12 +181,7 @@ func lintMigrationSQL(name, script string) []string {
 		violations = append(violations, name+": `-- +migrate no-transaction` migration must not use BEGIN/COMMIT/ROLLBACK/SET LOCAL")
 	}
 
-	// Strict zero-downtime rules apply to all migrations after the cutoff.
-	timestamp := ""
-	if len(name) >= 14 {
-		timestamp = name[:14]
-	}
-	if timestamp <= strictMigrationCutoff {
+	if !strict {
 		return violations
 	}
 
@@ -307,6 +245,22 @@ func TestEmbeddedMigrationsPassSafetyLinter(t *testing.T) {
 			t.Fatal(err)
 		}
 		allViolations = append(allViolations, lintMigrationSQL(entry.Name(), string(raw))...)
+	}
+	socialFS := socialmigrations.Files()
+	socialEntries, err := socialFS.ReadDir(".")
+	if err != nil || len(socialEntries) == 0 {
+		t.Fatalf("embedded social migrations=%d err=%v", len(socialEntries), err)
+	}
+	for _, entry := range socialEntries {
+		if !strings.HasSuffix(entry.Name(), ".sql") {
+			continue
+		}
+		raw, err := socialFS.ReadFile(entry.Name())
+		if err != nil {
+			t.Fatal(err)
+		}
+		strict := len(entry.Name()) >= 4 && entry.Name()[:4] > "0003"
+		allViolations = append(allViolations, lintMigrationSQLStrict("social/"+entry.Name(), string(raw), strict)...)
 	}
 	if len(allViolations) > 0 {
 		t.Fatalf("migration safety violations:\n  - %s", strings.Join(allViolations, "\n  - "))

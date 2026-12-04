@@ -164,22 +164,36 @@ func (a *Activities) modelAllowed(ctx context.Context, actor product.Actor) bool
 	return err == nil && enabled
 }
 
-// sources fences stored pages as untrusted sources S1..Sn, within the batch's characters.
-func (a *Activities) sources(ctx context.Context, actor product.Actor, urls []string) ([]onboarding.Source, error) {
+// sourcesFromPages fences in-memory pages as untrusted sources S1..Sn, within
+// the batch's characters, avoiding redundant per-URL database reads when the
+// caller has already loaded the pages.
+func sourcesFromPages(pages []product.PageKnowledgeRecord) []onboarding.Source {
 	var sources []onboarding.Source
-	share := batchChars / max(len(urls), 1)
-	for _, pageURL := range urls {
-		page, err := a.Store.GetPageKnowledge(ctx, actor, pageURL)
-		if err != nil {
-			return nil, err
-		}
-		if page == nil || page.Text == "" {
+	share := batchChars / max(len(pages), 1)
+	for _, page := range pages {
+		if page.Text == "" {
 			continue
 		}
 		sources = append(sources, onboarding.Source{Flagged: len(onboarding.DetectInjection(page.Text)) > 0, ID: fmt.Sprintf("S%d", len(sources)+1),
 			Kind: page.PageType, Text: onboarding.ClampText(page.Text, share), Title: page.Title, URL: page.URL})
 	}
-	return sources, nil
+	return sources
+}
+
+// sources fences stored pages as untrusted sources S1..Sn, within the batch's characters.
+func (a *Activities) sources(ctx context.Context, actor product.Actor, urls []string) ([]onboarding.Source, error) {
+	var loaded []product.PageKnowledgeRecord
+	for _, pageURL := range urls {
+		page, err := a.Store.GetPageKnowledge(ctx, actor, pageURL)
+		if err != nil {
+			return nil, err
+		}
+		if page == nil {
+			continue
+		}
+		loaded = append(loaded, *page)
+	}
+	return sourcesFromPages(loaded), nil
 }
 
 // draft makes one extraction call over sources and reports what it used.
@@ -282,18 +296,15 @@ func (a *Activities) DeriveICP(ctx context.Context, run Input) (ModelOutcome, er
 	if err != nil {
 		return ModelOutcome{}, err
 	}
-	var urls []string
+	var selected []product.PageKnowledgeRecord
 	for _, kind := range []string{onboarding.PageHomepage, onboarding.PagePricing, onboarding.PageFeatures, onboarding.PageAbout, onboarding.PageDocs, onboarding.PageOther} {
 		for _, page := range pages {
-			if page.PageType == kind && len(urls) < batchPages && sameSite(page.URL, run.URL) {
-				urls = append(urls, page.URL)
+			if page.PageType == kind && len(selected) < batchPages && sameSite(page.URL, run.URL) {
+				selected = append(selected, page)
 			}
 		}
 	}
-	sources, err := a.sources(ctx, actor, urls)
-	if err != nil {
-		return ModelOutcome{}, err
-	}
+	sources := sourcesFromPages(selected)
 	// Competitor results, mentions, and reviews are third-party: fenced like
 	// pages, and values citing them rank below the site's.
 	records, err := a.Store.ListEnrichmentRecords(ctx, actor, enrichment.Domain(run.URL))

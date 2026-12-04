@@ -95,6 +95,7 @@ func (s *Store) run(ctx context.Context, job string, wait bool) (int, error) {
 		"communications": s.Communications, "workspace-cleanup": s.WorkspaceCleanup,
 		"audit-retention":        s.AuditRetention,
 		"notification-retention": s.NotificationRetention,
+		"ephemeral-retention":    s.EphemeralRetention,
 		"notifications":          s.Notifications,
 		"notifications-maintain": s.NotificationsMaintain,
 		"account-deletions":      s.AccountDeletions,
@@ -228,7 +229,7 @@ func audit(ctx context.Context, tx *sql.Tx, org, action, entityType, entityID, o
 	if err != nil {
 		return err
 	}
-	_, err = tx.ExecContext(ctx, `INSERT INTO audit_log (id,"organizationId","requestId","actorType","actorDisplay",action,outcome,"entityType","entityId",metadata,"searchText") VALUES ($1,$2,$3,'SERVICE','temporal-maintenance',$4,$5::"AuditOutcome",$6,$3,$7,$8)`, id, org, entityID, action, outcome, entityType, body, action+" temporal-maintenance "+entityType+" "+entityID)
+	_, err = tx.ExecContext(ctx, `INSERT INTO audit_log (id,"organizationId","requestId","actorType","actorDisplay",action,outcome,"entityType","entityId",metadata,"searchText") VALUES ($1,$2,$3,'SERVICE','temporal-maintenance',$4,$5::"AuditOutcome",$6,$3,$7::jsonb,$8)`, id, org, entityID, action, outcome, entityType, string(body), action+" temporal-maintenance "+entityType+" "+entityID)
 	if err != nil {
 		return err
 	}

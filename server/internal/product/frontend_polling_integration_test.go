@@ -639,3 +639,29 @@ func TestFrontendRecoveredChecksCannotQualifyLiveActivations(t *testing.T) {
 		}
 	}
 }
+
+func TestFrontendPollChecksToleratesNullChecksJSON(t *testing.T) {
+	f := newAutomationFixture(t)
+	frontendFixtureCleanup(t, f.testWorkspace)
+	f.repo.WithWebhooks(make([]byte, 32), nil).WithFrontendHTTP(&http.Client{Transport: frontendTransport(func(r *http.Request) (*http.Response, error) {
+		if strings.HasSuffix(r.URL.Path, "/projects/prj_null") {
+			return frontendResponse(`{"id":"prj_null","accountId":"team1"}`), nil
+		}
+		return frontendResponse(`{"deployments":[]}`), nil
+	})})
+	s, err := f.repo.SaveFrontendSource(f.ctx, f.owner, FrontendSourceInput{
+		Name: "NullChecks", GitHubSourceID: f.source.ID, Provider: "vercel",
+		AccountID: "team1", ProjectID: "prj_null", Token: "fixture",
+		Secret: "test-only-signing-secret", Enabled: true, Policy: frontendPolicy(),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Seed an active non-historical activation whose policy JSON has `"checks": null`.
+	f.exec(t, `INSERT INTO frontend_activation (id,"organizationId","sourceId","activationKey",historical,snapshot,policy,"policyVersion",decision,"createdAt","updatedAt")
+		VALUES ($1,$2,$3,'null-checks',false,'{"production":"active","environment":"production","deploymentId":"dep_null"}'::jsonb,'{"environments":["production"],"checks":null}'::jsonb,1,'{"state":"needs_attention"}'::jsonb,now(),now())`,
+		"fa_null_"+f.id, f.org, s.ID)
+	if _, err := f.repo.PollFrontends(f.ctx); err != nil {
+		t.Fatalf("PollFrontends crashed on policy checks=null: %v", err)
+	}
+}

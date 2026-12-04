@@ -113,7 +113,7 @@ before(async () => {
       return network(input, init)
     }
     assert.equal(url.hostname, 'backend.test', `unexpected request to ${url.origin}`)
-    return backend(url)
+    return backend(url, init)
   }
   turn = await import('@/lib/ai/assistant/turn')
 })
@@ -132,8 +132,21 @@ let stubByokKey: string | null = null
 let quotaConsumeCalls = 0
 
 /** What the Go backend answers for one assistant turn. */
-function backend(url: URL): Response {
+function backend(url: URL, init?: RequestInit): Response {
   const path = decodeURIComponent(url.pathname)
+  if (path === '/v1/entitlements/features:batchCheck') {
+    const parsed = JSON.parse(typeof init?.body === 'string' ? init.body : '{}') as {
+      features?: string[]
+    }
+    return Response.json({
+      decisions: Object.fromEntries(
+        (parsed.features ?? []).map((feature) => [
+          feature,
+          { allowed: true, currentPlan: 'pro', requiredPlan: 'pro' },
+        ])
+      ),
+    })
+  }
   if (path.startsWith('/v1/entitlements/features/'))
     return Response.json({ allowed: true, currentPlan: 'pro', feature: 'x', requiredPlan: 'pro' })
   if (path === '/v1/workspace')

@@ -39,7 +39,7 @@ var Jobs = []string{
 	"workspace-cleanup", "audit-retention", "scheduled-posts", "notifications",
 	"notifications-maintain", "account-deletions", "automation-reminders", "webhooks", "social-analytics",
 	"social-token-refresh", "asset-cleanup", "outbox-retention", "voice-cleanup",
-	"voice-commands", "notification-retention", "weekly-digest",
+	"voice-commands", "notification-retention", "weekly-digest", "ephemeral-retention",
 }
 
 // ScheduledJobs are the hourly and daily destructive, cleanup, and retention
@@ -48,7 +48,7 @@ var Jobs = []string{
 // Temporal Cloud Schedule actions.
 var ScheduledJobs = []string{
 	"workspace-cleanup", "account-deletions", "automation-reminders", "asset-cleanup", "voice-cleanup",
-	"audit-retention", "outbox-retention", "notification-retention",
+	"audit-retention", "outbox-retention", "notification-retention", "ephemeral-retention",
 }
 
 // RetiredScheduleJobs are legacy Temporal Schedules replaced by
@@ -174,6 +174,9 @@ func ScheduleOptions(job string) client.ScheduleOptions {
 		catchup = 24 * time.Hour
 	case "notification-retention":
 		spec = client.ScheduleSpec{CronExpressions: []string{"5 4 * * *"}, TimeZoneName: "UTC"}
+		catchup = 24 * time.Hour
+	case "ephemeral-retention":
+		spec = client.ScheduleSpec{CronExpressions: []string{"35 4 * * *"}, TimeZoneName: "UTC"}
 		catchup = 24 * time.Hour
 	case "automation-reminders":
 		spec = client.ScheduleSpec{CronExpressions: []string{"0 14 * * *"}, TimeZoneName: "UTC"}

@@ -448,7 +448,8 @@ func (c *Configuration) UpdateConversation(ctx context.Context, actor Actor, id 
 	}
 	author := actor.IsSession() && row.CreatedByUserID != nil && *row.CreatedByUserID == actor.UserID
 	if !author {
-		if err := c.Authorize(ctx, actor); err != nil {
+		bound := c.withClient(tx.Client())
+		if err := bound.Authorize(ctx, actor); err != nil {
 			return nil, err
 		}
 	}

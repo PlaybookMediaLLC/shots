@@ -149,13 +149,13 @@ func TestHotQueriesEnforceQueryCountNPlusOneAndLatencyBudgets(t *testing.T) {
 	}
 
 	// Budgets are calibrated to +2 queries above measured baselines against
-	// PostgreSQL 16 (Bootstrap=10, PageAccess=7, ListWorkspaces=3,
+	// PostgreSQL 16 (Bootstrap=4, PageAccess=5, ListWorkspaces=1,
 	// ListProjects=2, ListReleases=2, ListCampaigns=3, ListContentDrafts=7,
 	// ListAssets=4 with rows, ListAuditLogs=5).
 	operations := []hotOperation{
 		{
 			name:   "Bootstrap",
-			budget: hotBudget("Bootstrap", 12),
+			budget: hotBudget("Bootstrap", 6),
 			run: func() (int, error) {
 				snap, err := repo.Bootstrap(ctx, actor)
 				if err != nil {
@@ -169,7 +169,7 @@ func TestHotQueriesEnforceQueryCountNPlusOneAndLatencyBudgets(t *testing.T) {
 		},
 		{
 			name:   "PageAccess",
-			budget: hotBudget("PageAccess", 9),
+			budget: hotBudget("PageAccess", 7),
 			run: func() (int, error) {
 				_, err := repo.PageAccess(ctx, actor)
 				return 1, err
@@ -177,7 +177,7 @@ func TestHotQueriesEnforceQueryCountNPlusOneAndLatencyBudgets(t *testing.T) {
 		},
 		{
 			name:      "ListWorkspaces",
-			budget:    hotBudget("ListWorkspaces", 5),
+			budget:    hotBudget("ListWorkspaces", 3),
 			expectInc: true,
 			run: func() (int, error) {
 				list, err := repo.ListWorkspaces(ctx, actor)
@@ -338,17 +338,39 @@ func TestDatabaseIndexesAreValidAndHotQueriesUseIndexes(t *testing.T) {
 		t.Fatalf("found %d invalid/unready indexes in public schema", invalidIndexes)
 	}
 
-	// 2. Critical performance indexes from 20261127090000_performance_indexes.sql exist.
+	// 2. Critical performance indexes exist (including 20261127090000 and 20261204000001/02).
 	requiredIndexes := []string{
 		"asset_pending_failed_updatedAt_idx",
+		"asset_org_uploaded_bytes_idx",
+		"asset_org_status_createdAt_id_idx",
 		"scheduled_post_due_idx",
+		"scheduled_post_processing_updatedAt_idx",
 		"scheduled_post_organizationId_scheduledFor_id_idx",
 		"release_organizationId_updatedAt_id_idx",
 		"content_draft_organizationId_pinnedAt_id_idx",
+		"content_draft_org_unpinned_updatedAt_id_idx",
 		"content_draft_organizationId_createdAt_id_idx",
 		"analytics_snapshot_latest_subject_idx",
 		"audit_log_searchText_trgm_idx",
 		"asset_objectKey_trgm_idx",
+		"account_deletion_request_active_due_idx",
+		"user_lower_email_idx",
+		"organization_lower_slug_idx",
+		"outbox_event_undelivered_createdAt_id_idx",
+		"webhook_delivery_subscription_sending_idx",
+		"capture_running_startedAt_idx",
+		"capture_job_active_deadline_idx",
+		"platform_notification_delivery_active_due_idx",
+		"workspace_credit_grant_active_fifo_idx",
+		"customer_communication_processing_updatedAt_idx",
+		"frontend_source_enabled_updatedAt_id_idx",
+		"frontend_activation_active_checks_idx",
+		"analytics_post_org_conn_nextCheckAt_active_idx",
+		"content_draft_title_trgm_idx",
+		"content_draft_tagIds_gin_idx",
+		"release_title_trgm_idx",
+		"campaign_name_trgm_idx",
+		"platform_social_mention_label_trgm_idx",
 	}
 	for _, idxName := range requiredIndexes {
 		var exists bool
@@ -413,9 +435,62 @@ func TestDatabaseIndexesAreValidAndHotQueriesUseIndexes(t *testing.T) {
 			maxExecMS:     50,
 		},
 		{
+			name:          "content_draft_unpinned_partial",
+			query:         `SELECT id FROM content_draft WHERE "organizationId" = $1 AND "pinnedAt" IS NULL ORDER BY "updatedAt" DESC, id DESC LIMIT 24`,
+			args:          []any{probeOrg},
+			expectedIndex: "content_draft_org_unpinned_updatedAt_id_idx",
+			maxExecMS:     50,
+		},
+		{
 			name:          "asset_cleanup_partial",
 			query:         `SELECT id FROM asset WHERE "status" IN ('PENDING', 'FAILED') AND "updatedAt" < now() ORDER BY "updatedAt" ASC LIMIT 50`,
 			expectedIndex: "asset_pending_failed_updatedAt_idx",
+			maxExecMS:     50,
+		},
+		{
+			name:          "asset_uploaded_bytes_covering",
+			query:         `SELECT COALESCE(SUM("bytes"), 0) FROM asset WHERE "organizationId" = $1 AND "status" <> 'DELETED'`,
+			args:          []any{probeOrg},
+			expectedIndex: "asset_org_uploaded_bytes_idx",
+			maxExecMS:     50,
+		},
+		{
+			name:          "outbox_undelivered_sweep",
+			query:         `SELECT id FROM outbox_event WHERE "deliveredAt" IS NULL AND "deadLetteredAt" IS NULL ORDER BY "createdAt" ASC, id ASC LIMIT 50`,
+			expectedIndex: "outbox_event_undelivered_createdAt_id_idx",
+			maxExecMS:     50,
+		},
+		{
+			name:          "webhook_delivery_sending_check",
+			query:         `SELECT 1 FROM webhook_delivery WHERE "subscriptionId" = $1 AND status = 'SENDING' LIMIT 1`,
+			args:          []any{probeOrg},
+			expectedIndex: "webhook_delivery_subscription_sending_idx",
+			maxExecMS:     50,
+		},
+		{
+			name:          "webhook_delivery_pending_due",
+			query:         `SELECT id FROM webhook_delivery WHERE status = 'PENDING' AND "nextAttemptAt" <= now() ORDER BY "nextAttemptAt" ASC LIMIT 50`,
+			expectedIndex: "webhook_delivery_active_due_idx",
+			maxExecMS:     50,
+		},
+		{
+			name:          "notification_delivery_active_due",
+			query:         `SELECT id FROM platform_notification_delivery WHERE status = 'PENDING' AND next_attempt_at <= now() ORDER BY next_attempt_at, id LIMIT 1`,
+			expectedIndex: "platform_notification_delivery_active_due_idx",
+			maxExecMS:     50,
+		},
+		{
+			name:          "workspace_credit_grant_fifo",
+			query:         `SELECT id FROM workspace_credit_grant WHERE "organizationId" = $1 AND remaining > 0 ORDER BY "createdAt" ASC, id ASC LIMIT 10`,
+			args:          []any{probeOrg},
+			expectedIndex: "workspace_credit_grant_active_fifo_idx",
+			maxExecMS:     50,
+		},
+		{
+			name:          "user_lower_email_lookup",
+			query:         `SELECT id FROM "user" WHERE lower(email) = $1`,
+			args:          []any{"probe@example.test"},
+			expectedIndex: "user_lower_email_idx",
 			maxExecMS:     50,
 		},
 		{
@@ -435,6 +510,49 @@ func TestDatabaseIndexesAreValidAndHotQueriesUseIndexes(t *testing.T) {
 			query:         `SELECT id, role FROM member WHERE "organizationId" = $1 AND "userId" = $2`,
 			args:          []any{probeOrg, probeUser},
 			expectedIndex: "member_organizationId_userId_key",
+			maxExecMS:     50,
+		},
+		{
+			name:          "customer_communication_processing_recovery",
+			query:         `SELECT id FROM customer_communication WHERE status = 'PROCESSING' AND "updatedAt" < now() - interval '15 minutes'`,
+			expectedIndex: "customer_communication_processing_updatedAt_idx",
+			maxExecMS:     50,
+		},
+		{
+			name:          "frontend_source_enabled_poll",
+			query:         `SELECT id FROM frontend_source WHERE enabled = true AND "updatedAt" <= now() ORDER BY "updatedAt" ASC, id ASC LIMIT 100`,
+			expectedIndex: "frontend_source_enabled_updatedAt_id_idx",
+			maxExecMS:     50,
+		},
+		{
+			name:          "frontend_activation_active_checks",
+			query:         `SELECT id FROM frontend_activation WHERE "organizationId" = $1 AND "sourceId" = $2 AND NOT historical AND COALESCE(decision->>'state', '') NOT IN ('matched', 'not_matched') AND snapshot->>'production' = 'active' ORDER BY id DESC LIMIT 100`,
+			args:          []any{probeOrg, "src_probe"},
+			expectedIndex: "frontend_activation_active_checks_idx",
+			maxExecMS:     50,
+		},
+		{
+			name:          "content_draft_title_trgm_search",
+			query:         `SELECT id FROM content_draft WHERE title ILIKE '%launch%' LIMIT 24`,
+			expectedIndex: "content_draft_title_trgm_idx",
+			maxExecMS:     50,
+		},
+		{
+			name:          "content_draft_tag_ids_gin",
+			query:         `SELECT id FROM content_draft WHERE "tagIds" ? 'tag-probe' LIMIT 24`,
+			expectedIndex: "content_draft_tagIds_gin_idx",
+			maxExecMS:     50,
+		},
+		{
+			name:          "release_title_trgm_search",
+			query:         `SELECT id FROM release WHERE title ILIKE '%release%' LIMIT 24`,
+			expectedIndex: "release_title_trgm_idx",
+			maxExecMS:     50,
+		},
+		{
+			name:          "campaign_name_trgm_search",
+			query:         `SELECT id FROM campaign WHERE name ILIKE '%spring%' LIMIT 24`,
+			expectedIndex: "campaign_name_trgm_idx",
 			maxExecMS:     50,
 		},
 	}

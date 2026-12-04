@@ -17,28 +17,23 @@ import (
 
 // importLegacy verifies the team before replacing the web ciphertext. Unknown app identity stays separate.
 func (s *Service) importLegacy(ctx context.Context, org, id string) error {
-	tx, err := s.DB.BeginTx(ctx, nil)
-	if err != nil {
+	var imported bool
+	if err := s.DB.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM platform_slack_connection WHERE id=$1 AND "organizationId"=$2)`, id, org).Scan(&imported); err != nil {
 		return err
 	}
-	defer tx.Rollback()
+	if imported {
+		return nil
+	}
 	var ciphertext, team, name string
 	var scopes []byte
 	var owner sql.NullString
 	var expires sql.NullTime
-	err = tx.QueryRowContext(ctx, `SELECT "encryptedCredentials","externalId","displayName",scopes,"createdByUserId","tokenExpiresAt" FROM integration_connection WHERE id=$1 AND "organizationId"=$2 AND provider='SLACK' FOR UPDATE`, id, org).Scan(&ciphertext, &team, &name, &scopes, &owner, &expires)
+	err := s.DB.QueryRowContext(ctx, `SELECT "encryptedCredentials","externalId","displayName",scopes,"createdByUserId","tokenExpiresAt" FROM integration_connection WHERE id=$1 AND "organizationId"=$2 AND provider='SLACK'`, id, org).Scan(&ciphertext, &team, &name, &scopes, &owner, &expires)
 	if errors.Is(err, sql.ErrNoRows) {
 		return publishing.ErrNotFound
 	}
 	if err != nil {
 		return err
-	}
-	var imported bool
-	if err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM platform_slack_connection WHERE id=$1 AND "organizationId"=$2)`, id, org).Scan(&imported); err != nil {
-		return err
-	}
-	if imported {
-		return nil
 	}
 	if !strings.HasPrefix(ciphertext, "v1.") {
 		return &slackError{Code: "reconnect_required"}
@@ -67,6 +62,28 @@ func (s *Service) importLegacy(ctx context.Context, org, id string) error {
 	grant.Team.ID, grant.Team.Name = team, name
 	if expires.Valid {
 		grant.ExpiresIn = max(1, int(time.Until(expires.Time).Seconds()))
+	}
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var currentCiphertext, currentTeam string
+	err = tx.QueryRowContext(ctx, `SELECT "encryptedCredentials","externalId" FROM integration_connection WHERE id=$1 AND "organizationId"=$2 AND provider='SLACK' FOR UPDATE`, id, org).Scan(&currentCiphertext, &currentTeam)
+	if errors.Is(err, sql.ErrNoRows) {
+		return publishing.ErrNotFound
+	}
+	if err != nil {
+		return err
+	}
+	if err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM platform_slack_connection WHERE id=$1 AND "organizationId"=$2)`, id, org).Scan(&imported); err != nil {
+		return err
+	}
+	if imported {
+		return nil
+	}
+	if currentCiphertext != ciphertext || currentTeam != team {
+		return &slackError{Code: "reconnect_required"}
 	}
 	_, err = s.saveInstallationTx(ctx, tx, Principal{OrganizationID: org, UserID: owner.String}, grant, id, true)
 	if err != nil {

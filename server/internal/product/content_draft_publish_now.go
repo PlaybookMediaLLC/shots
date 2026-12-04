@@ -10,30 +10,71 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentdraft"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/scheduledpost"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publishing"
 )
 
 // PublishQueuedContentDraftPost consumes one queued commitment and starts an
 // immediate commitment with its exact snapshot. The old id is a concurrency
 // token; a retry returns its successor even if the response was lost.
 func (c *Configuration) PublishQueuedContentDraftPost(ctx context.Context, actor Actor, id string) (*MovedDraftPost, error) {
+	if err := c.authorizeScheduling(ctx, actor); err != nil {
+		return nil, err
+	}
+	if err := c.requireWorkspaceFeature(ctx, actor.OrganizationID, contentDraftFeature); err != nil {
+		return nil, err
+	}
+	hint, err := c.client.ScheduledPost.Query().Where(
+		scheduledpost.ID(id),
+		scheduledpost.OrganizationID(actor.OrganizationID),
+		scheduledpost.ContentDraftIDNotNil(),
+	).Select(
+		scheduledpost.FieldID,
+		scheduledpost.FieldContentDraftID,
+		scheduledpost.FieldChannelConnectionID,
+		scheduledpost.FieldAssetIds,
+		scheduledpost.FieldAssetID,
+	).Only(ctx)
+	if ent.IsNotFound(err) {
+		return nil, publishing.ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	hintDraft, err := visibleContentDraft(ctx, c.client, actor, *hint.ContentDraftID)
+	if err != nil {
+		return nil, err
+	}
+	hintAssets := hint.AssetIds
+	if len(hintAssets) == 0 && hint.AssetID != nil {
+		hintAssets = []string{*hint.AssetID}
+	}
+	standings := c.prefetchAccountStandings(ctx, actor, hintDraft.SocialSetID, []ContentDraftScheduleTarget{{
+		ChannelConnectionID: hint.ChannelConnectionID,
+		AssetIDs:            hintAssets,
+	}}, nil)
 	tx, err := c.client.Tx(ctx)
 	if err != nil {
 		return nil, err
 	}
 	defer tx.Rollback()
-	post, err := c.draftPostForRecovery(ctx, tx, actor, id)
+	// Canonical lock order: content_draft before scheduled_post, preventing AB-BA
+	// deadlocks with ScheduleContentDraft / cancelLiveDraftPosts.
+	if _, err := tx.PlatformExec(ctx, `SELECT id FROM content_draft WHERE id=$1 AND "organizationId"=$2 FOR UPDATE`, *hint.ContentDraftID, actor.OrganizationID); err != nil {
+		return nil, err
+	}
+	if _, err := tx.PlatformExec(ctx, `SELECT id FROM scheduled_post WHERE id=$1 AND "organizationId"=$2 FOR UPDATE`, hint.ID, actor.OrganizationID); err != nil {
+		return nil, err
+	}
+	bound := c.withClient(tx.Client())
+	post, err := bound.draftPostForRecovery(ctx, tx, actor, id)
 	if err != nil {
 		return nil, err
 	}
-	// Serialize replay and worker claims on the original row.
-	if _, err := tx.PlatformExec(ctx, `SELECT id FROM scheduled_post WHERE id=$1 FOR UPDATE`, post.ID); err != nil {
-		return nil, err
-	}
-	post, err = tx.ScheduledPost.Query().Where(scheduledpost.ID(id)).WithChannelConnection().Only(ctx)
-	if err != nil {
-		return nil, err
-	}
-	existing, err := tx.ScheduledPost.Query().Where(scheduledpost.OrganizationID(actor.OrganizationID), scheduledpost.IdempotencyKey("publish-now:"+id)).Only(ctx)
+	existing, err := tx.ScheduledPost.Query().Where(
+		scheduledpost.OrganizationID(actor.OrganizationID),
+		scheduledpost.ChannelConnectionID(post.ChannelConnectionID),
+		scheduledpost.IdempotencyKey("publish-now:"+id),
+	).Only(ctx)
 	if err == nil {
 		return &MovedDraftPost{Cancelled: id, Post: contentDraftPost(existing, post.Edges.ChannelConnection.Platform), Scheduled: existing}, tx.Commit()
 	}
@@ -42,9 +83,6 @@ func (c *Configuration) PublishQueuedContentDraftPost(ctx context.Context, actor
 	}
 	if post.Status != scheduledpost.StatusSCHEDULED {
 		return nil, conflict("Only a queued post can publish now. Refresh to see its current state.")
-	}
-	if _, err := tx.PlatformExec(ctx, `SELECT id FROM content_draft WHERE id=$1 FOR UPDATE`, *post.ContentDraftID); err != nil {
-		return nil, err
 	}
 	draft, err := visibleContentDraft(ctx, tx.Client(), actor, *post.ContentDraftID)
 	if err != nil {
@@ -73,7 +111,7 @@ func (c *Configuration) PublishQueuedContentDraftPost(ctx context.Context, actor
 			approval.Version = *draft.ApprovedVersion
 		}
 	}
-	if err := c.requireDraftApproval(ctx, &approval); err != nil {
+	if err := bound.requireDraftApproval(ctx, &approval); err != nil {
 		return nil, err
 	}
 	target := ContentDraftScheduleTarget{Caption: post.Caption, ChannelConnectionID: post.ChannelConnectionID, AssetIDs: post.AssetIds, Replies: post.Replies, Options: &post.PublishOptions}
@@ -92,7 +130,7 @@ func (c *Configuration) PublishQueuedContentDraftPost(ctx context.Context, actor
 	if !post.AutoActions.Empty() {
 		target.AutoActions = &post.AutoActions
 	}
-	if _, _, err := c.draftTargetConnections(ctx, tx, draft, []ContentDraftScheduleTarget{target}, target.AssetIDs); err != nil {
+	if _, _, err := bound.draftTargetConnections(ctx, tx, draft, []ContentDraftScheduleTarget{target}, target.AssetIDs, standings); err != nil {
 		return nil, err
 	}
 	captions := []string{post.Caption}

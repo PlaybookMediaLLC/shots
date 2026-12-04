@@ -344,7 +344,10 @@ func (c *Configuration) AddStoreReviewComment(ctx context.Context, actor Actor, 
 	if !slideKnown {
 		return nil, ErrInvalidInput
 	}
-	count, err := tx.StoreReviewComment.Query().Where(storereviewcomment.ReviewID(reviewID)).Count(ctx)
+	count, err := tx.StoreReviewComment.Query().Where(
+		storereviewcomment.OrganizationID(actor.OrganizationID),
+		storereviewcomment.ReviewID(reviewID),
+	).Count(ctx)
 	if err != nil {
 		return nil, err
 	}

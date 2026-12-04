@@ -101,6 +101,47 @@ func importSpecClaims(ctx context.Context, tx *ent.Tx, actor Actor, spec, previo
 	}
 	seen := map[string]bool{}
 	ids := []string{}
+	existingClaimIDs := []string{}
+	existingVersionIDs := []string{}
+	for i := range paths {
+		path := &paths[i]
+		if path.ClaimID != "" {
+			if !qualificationID(path.ClaimID) || !qualificationID(path.ClaimVersionID) {
+				return nil, nil, ErrInvalidInput
+			}
+			existingClaimIDs = append(existingClaimIDs, path.ClaimID)
+			existingVersionIDs = append(existingVersionIDs, path.ClaimVersionID)
+		}
+	}
+	claimsByID := make(map[string]*ent.ReleaseClaim, len(existingClaimIDs))
+	if len(existingClaimIDs) > 0 {
+		rows, err := tx.ReleaseClaim.Query().Where(
+			releaseclaim.OrganizationID(actor.OrganizationID),
+			releaseclaim.ReleaseID(spec.ReleaseID),
+			releaseclaim.IDIn(sortedUnique(existingClaimIDs)...),
+		).All(ctx)
+		if err != nil {
+			return nil, nil, err
+		}
+		for _, row := range rows {
+			claimsByID[row.ID] = row
+		}
+	}
+	versionsByID := make(map[string]*ent.ReleaseClaimVersion, len(existingVersionIDs))
+	if len(existingVersionIDs) > 0 {
+		rows, err := tx.ReleaseClaimVersion.Query().Where(
+			releaseclaimversion.OrganizationID(actor.OrganizationID),
+			releaseclaimversion.ReleaseID(spec.ReleaseID),
+			releaseclaimversion.IDIn(sortedUnique(existingVersionIDs)...),
+		).All(ctx)
+		if err != nil {
+			return nil, nil, err
+		}
+		for _, row := range rows {
+			versionsByID[row.ID] = row
+		}
+	}
+	bindingCreates := make([]*ent.ClaimPathBindingCreate, 0, len(paths))
 	for i := range paths {
 		path := &paths[i]
 		var claim *ent.ReleaseClaim
@@ -108,19 +149,19 @@ func importSpecClaims(ctx context.Context, tx *ent.Tx, actor Actor, spec, previo
 		qualifiers := releasefacts.ClaimQualifiers{}
 		number := int64(1)
 		if path.ClaimID != "" {
-			if !qualificationID(path.ClaimID) || !qualificationID(path.ClaimVersionID) || seen[path.ClaimID] {
+			if seen[path.ClaimID] {
 				return nil, nil, ErrInvalidInput
 			}
-			claim, err = releaseClaim(ctx, tx.Client(), actor.OrganizationID, spec.ReleaseID, path.ClaimID)
-			if err != nil {
-				return nil, nil, err
+			claim = claimsByID[path.ClaimID]
+			if claim == nil {
+				return nil, nil, publishing.ErrNotFound
 			}
 			if claim.CurrentVersionID == nil || *claim.CurrentVersionID != path.ClaimVersionID {
 				return nil, nil, publishing.ErrConflict
 			}
-			version, err = tx.ReleaseClaimVersion.Query().Where(releaseclaimversion.OrganizationID(actor.OrganizationID), releaseclaimversion.ReleaseID(spec.ReleaseID), releaseclaimversion.ClaimID(claim.ID), releaseclaimversion.ID(path.ClaimVersionID)).Only(ctx)
-			if err != nil {
-				return nil, nil, err
+			version = versionsByID[path.ClaimVersionID]
+			if version == nil || version.ClaimID != claim.ID {
+				return nil, nil, publishing.ErrNotFound
 			}
 			if version.Text != path.Text {
 				if version.Version == math.MaxInt64 {
@@ -146,21 +187,33 @@ func importSpecClaims(ctx context.Context, tx *ent.Tx, actor Actor, spec, previo
 			}
 		}
 		path.ClaimID, path.ClaimVersionID = claim.ID, version.ID
-		if err := tx.ClaimPathBinding.Create().SetID(cuid.New()).SetOrganizationID(actor.OrganizationID).SetReleaseID(spec.ReleaseID).SetSpecID(spec.ID).SetLegacyPath(path.Path).SetClaimID(claim.ID).SetClaimVersionID(version.ID).Exec(ctx); err != nil {
+		bindingCreates = append(bindingCreates, tx.ClaimPathBinding.Create().SetID(cuid.New()).SetOrganizationID(actor.OrganizationID).SetReleaseID(spec.ReleaseID).SetSpecID(spec.ID).SetLegacyPath(path.Path).SetClaimID(claim.ID).SetClaimVersionID(version.ID))
+		ids = append(ids, version.ID)
+	}
+	if len(bindingCreates) > 0 {
+		if _, err := tx.ClaimPathBinding.CreateBulk(bindingCreates...).Save(ctx); err != nil {
 			return nil, nil, err
 		}
-		ids = append(ids, version.ID)
 	}
 	if previous != nil {
 		bindings, err := tx.ClaimPathBinding.Query().Where(claimpathbinding.OrganizationID(actor.OrganizationID), claimpathbinding.SpecID(previous.ID)).All(ctx)
 		if err != nil {
 			return nil, nil, err
 		}
+		var staleClaimIDs, staleVersionIDs []string
 		for _, binding := range bindings {
 			if !seen[binding.ClaimID] {
-				if _, err := tx.ReleaseClaim.Update().Where(releaseclaim.OrganizationID(actor.OrganizationID), releaseclaim.ReleaseID(spec.ReleaseID), releaseclaim.ID(binding.ClaimID), releaseclaim.CurrentVersionID(binding.ClaimVersionID)).ClearCurrentDecisionID().Save(ctx); err != nil {
-					return nil, nil, err
-				}
+				staleClaimIDs = append(staleClaimIDs, binding.ClaimID)
+				staleVersionIDs = append(staleVersionIDs, binding.ClaimVersionID)
+			}
+		}
+		if len(staleClaimIDs) > 0 {
+			if _, err := tx.PlatformExec(ctx,
+				`UPDATE platform_release_claim AS c SET "currentDecisionId" = NULL
+				FROM unnest($3::text[], $4::text[]) AS v(claim_id, version_id)
+				WHERE c."organizationId" = $1 AND c."releaseId" = $2 AND c.id = v.claim_id AND c."currentVersionId" = v.version_id`,
+				actor.OrganizationID, spec.ReleaseID, staleClaimIDs, staleVersionIDs); err != nil {
+				return nil, nil, err
 			}
 		}
 	}
@@ -187,7 +240,18 @@ func importLegacySpecSources(ctx context.Context, tx *ent.Tx, actor Actor, spec 
 	if json.Unmarshal(spec.Sources, &sources) != nil || len(sources) > 100 {
 		return ErrInvalidInput
 	}
+	type preparedSource struct {
+		itemID    string
+		excerpt   string
+		text      string
+		sourceURL *string
+		identity  string
+		observed  time.Time
+	}
 	seen := map[string]bool{}
+	prepared := make([]preparedSource, 0, len(sources))
+	identities := make([]string, 0, len(sources))
+	now := time.Now()
 	for _, item := range sources {
 		if item.Status != "ok" || item.Excerpt == "" {
 			continue
@@ -202,39 +266,79 @@ func importLegacySpecSources(ctx context.Context, tx *ent.Tx, actor Actor, spec 
 		}
 		var sourceURL *string
 		if item.URL != "" && item.URL != "brief" {
-			sourceURL = &item.URL
+			u := item.URL
+			sourceURL = &u
 			if !evidenceReferenceURL(sourceURL) {
 				return ErrInvalidInput
 			}
 		}
 		identity := releasefacts.ByteHash([]byte("legacy:" + spec.ID + ":" + item.ID))
-		exists, err := tx.EvidenceSource.Query().Where(evidencesource.OrganizationID(actor.OrganizationID), evidencesource.KindEQ(evidencesource.KindTEXT), evidencesource.IdentitySha256(identity)).Exist(ctx)
-		if err != nil {
-			return err
-		}
-		if exists {
-			continue
-		}
-		source, err := tx.EvidenceSource.Create().SetID(cuid.New()).SetOrganizationID(actor.OrganizationID).SetKind(evidencesource.KindTEXT).SetIdentitySha256(identity).SetChangeSequence(0).Save(ctx)
-		if err != nil {
-			return err
-		}
 		observed := spec.CreatedAt
-		if at, err := time.Parse(time.RFC3339, item.FetchedAt); err == nil && !at.After(time.Now().Add(time.Minute)) {
+		if at, err := time.Parse(time.RFC3339, item.FetchedAt); err == nil && !at.After(now.Add(time.Minute)) {
 			observed = at
 		}
-		row, err := tx.EvidenceVersion.Create().SetID(cuid.New()).SetOrganizationID(actor.OrganizationID).SetSourceID(source.ID).SetFormat(evidenceversion.FormatTEXT).SetOrigin(evidenceversion.OriginAI).
-			SetRawSha256(releasefacts.ByteHash([]byte(item.Excerpt))).SetNormalizedSha256(releasefacts.ByteHash([]byte(text))).SetNormalizationVersion("legacy-text-v1").SetNormalizedText(text).SetNillableSourceURL(sourceURL).
-			SetProviderRevision("legacy:" + spec.ID + ":" + item.ID).SetByteLength(int64(len(text))).SetObservedAt(observed).SetAuthorID(actor.UserID).Save(ctx)
-		if err != nil {
-			return err
+		prepared = append(prepared, preparedSource{
+			itemID:    item.ID,
+			excerpt:   item.Excerpt,
+			text:      text,
+			sourceURL: sourceURL,
+			identity:  identity,
+			observed:  observed,
+		})
+		identities = append(identities, identity)
+	}
+	if len(prepared) == 0 {
+		return nil
+	}
+	existingIdentities, err := tx.EvidenceSource.Query().Where(
+		evidencesource.OrganizationID(actor.OrganizationID),
+		evidencesource.KindEQ(evidencesource.KindTEXT),
+		evidencesource.IdentitySha256In(identities...),
+	).Select(evidencesource.FieldIdentitySha256).Strings(ctx)
+	if err != nil {
+		return err
+	}
+	existingSet := make(map[string]bool, len(existingIdentities))
+	for _, id := range existingIdentities {
+		existingSet[id] = true
+	}
+	sourceCreates := make([]*ent.EvidenceSourceCreate, 0, len(prepared))
+	versionCreates := make([]*ent.EvidenceVersionCreate, 0, len(prepared))
+	evidenceCreates := make([]*ent.ReleaseEvidenceCreate, 0, len(prepared))
+	updateSourceIDs := make([]string, 0, len(prepared))
+	updateVersionIDs := make([]string, 0, len(prepared))
+	for _, entry := range prepared {
+		if existingSet[entry.identity] {
+			continue
 		}
-		if err := tx.EvidenceSource.UpdateOneID(source.ID).SetCurrentVersionID(row.ID).SetChangeSequence(1).Exec(ctx); err != nil {
-			return err
-		}
-		if err := tx.ReleaseEvidence.Create().SetID(cuid.New()).SetOrganizationID(actor.OrganizationID).SetReleaseID(spec.ReleaseID).SetEvidenceVersionID(row.ID).SetPurpose("Unverified legacy source " + item.ID + " from spec " + spec.ID).SetAttachedByUserID(actor.UserID).Exec(ctx); err != nil {
-			return err
-		}
+		sourceID := cuid.New()
+		versionID := cuid.New()
+		sourceCreates = append(sourceCreates, tx.EvidenceSource.Create().SetID(sourceID).SetOrganizationID(actor.OrganizationID).SetKind(evidencesource.KindTEXT).SetIdentitySha256(entry.identity).SetChangeSequence(0))
+		versionCreates = append(versionCreates, tx.EvidenceVersion.Create().SetID(versionID).SetOrganizationID(actor.OrganizationID).SetSourceID(sourceID).SetFormat(evidenceversion.FormatTEXT).SetOrigin(evidenceversion.OriginAI).
+			SetRawSha256(releasefacts.ByteHash([]byte(entry.excerpt))).SetNormalizedSha256(releasefacts.ByteHash([]byte(entry.text))).SetNormalizationVersion("legacy-text-v1").SetNormalizedText(entry.text).SetNillableSourceURL(entry.sourceURL).
+			SetProviderRevision("legacy:"+spec.ID+":"+entry.itemID).SetByteLength(int64(len(entry.text))).SetObservedAt(entry.observed).SetAuthorID(actor.UserID))
+		updateSourceIDs = append(updateSourceIDs, sourceID)
+		updateVersionIDs = append(updateVersionIDs, versionID)
+		evidenceCreates = append(evidenceCreates, tx.ReleaseEvidence.Create().SetID(cuid.New()).SetOrganizationID(actor.OrganizationID).SetReleaseID(spec.ReleaseID).SetEvidenceVersionID(versionID).SetPurpose("Unverified legacy source "+entry.itemID+" from spec "+spec.ID).SetAttachedByUserID(actor.UserID))
+	}
+	if len(sourceCreates) == 0 {
+		return nil
+	}
+	if _, err := tx.EvidenceSource.CreateBulk(sourceCreates...).Save(ctx); err != nil {
+		return err
+	}
+	if _, err := tx.EvidenceVersion.CreateBulk(versionCreates...).Save(ctx); err != nil {
+		return err
+	}
+	if _, err := tx.PlatformExec(ctx,
+		`UPDATE platform_evidence_source AS s SET "currentVersionId" = v.version_id, "changeSequence" = 1
+		FROM unnest($2::text[], $3::text[]) AS v(source_id, version_id)
+		WHERE s."organizationId" = $1 AND s.id = v.source_id`,
+		actor.OrganizationID, updateSourceIDs, updateVersionIDs); err != nil {
+		return err
+	}
+	if _, err := tx.ReleaseEvidence.CreateBulk(evidenceCreates...).Save(ctx); err != nil {
+		return err
 	}
 	return nil
 }
@@ -262,13 +366,26 @@ func backfillReleaseSpecClaims(ctx context.Context, tx *ent.Tx, actor Actor, roo
 	if len(specs) > 5 {
 		specs = specs[:5]
 	}
-	progress.InvalidSpecIDs = []string{}
-	for _, spec := range specs {
-		exists, err := tx.ClaimPathBinding.Query().Where(claimpathbinding.OrganizationID(actor.OrganizationID), claimpathbinding.SpecID(spec.ID)).Exist(ctx)
+	boundSpecs := map[string]bool{}
+	if len(specs) > 0 {
+		specIDs := make([]string, len(specs))
+		for i, spec := range specs {
+			specIDs[i] = spec.ID
+		}
+		existingSpecIDs, err := tx.ClaimPathBinding.Query().Where(
+			claimpathbinding.OrganizationID(actor.OrganizationID),
+			claimpathbinding.SpecIDIn(specIDs...),
+		).Select(claimpathbinding.FieldSpecID).Strings(ctx)
 		if err != nil {
 			return nil, err
 		}
-		if exists {
+		for _, specID := range existingSpecIDs {
+			boundSpecs[specID] = true
+		}
+	}
+	progress.InvalidSpecIDs = []string{}
+	for _, spec := range specs {
+		if boundSpecs[spec.ID] {
 			progress.Skipped++
 		} else {
 			if _, err := tx.PlatformExec(ctx, "SAVEPOINT legacy_claim_import"); err != nil {

@@ -176,13 +176,14 @@ test('Founder Hub signs in through Shots and loses access on sign-out', async ({
           })
         ).status()
       ).toBe(200)
-      const share = await request.post(
-        `${process.env.FOUNDER_HUB_API_URL}/cloud/rest/v1/rpc/create_session_share`,
-        {
-          headers: publicHeaders,
-          data: { p_workspace_id: current.accountUserId, p_session_id: randomUUID() },
-        }
-      )
+      const cloudApi = z
+        .url()
+        .parse(process.env.FOUNDER_HUB_API_URL ?? syncApi)
+        .replace(/\/$/, '')
+      const share = await request.post(`${cloudApi}/cloud/data/rpc/create_session_share`, {
+        headers: publicHeaders,
+        data: { p_workspace_id: current.accountUserId, p_session_id: randomUUID() },
+      })
       expect(share.status()).toBe(200)
       const [{ share_id: shareId }] = z
         .array(z.object({ share_id: z.uuid() }))

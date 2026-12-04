@@ -58,10 +58,39 @@ export async function requireWorkspaceFeatures(
   context: TenantContext,
   features: WorkspaceFeature[]
 ): Promise<void> {
-  const results = await Promise.allSettled(
-    features.map((feature) => requireWorkspaceFeature(context, feature))
-  )
-  for (const result of results) if (result.status === 'rejected') throw result.reason
+  if (features.length === 0) return
+  const unique = [...new Set(features)]
+  if (unique.length === 1) {
+    await requireWorkspaceFeature(context, unique[0])
+    return
+  }
+  const sortedKey = [...unique].sort()
+  let decisions: Record<string, { allowed: boolean; currentPlan: string; requiredPlan: string }>
+  try {
+    decisions = await requestRead(
+      JSON.stringify(['features:batch', context.organizationId, context.principal, sortedKey]),
+      () => backendSDK(context).batchFeatureDecisions(unique)
+    )
+  } catch (error) {
+    if (error instanceof BackendSDKError && error.status === 404) {
+      const results = await Promise.allSettled(
+        features.map((feature) => requireWorkspaceFeature(context, feature))
+      )
+      for (const result of results) if (result.status === 'rejected') throw result.reason
+      return
+    }
+    throw error
+  }
+  for (const feature of features) {
+    const decision = decisions[feature]
+    if (!decision || !decision.allowed) {
+      throw new WorkspaceEntitlementError(
+        feature,
+        (decision?.currentPlan ?? 'free') as WorkspacePlan,
+        (decision?.requiredPlan ?? 'pro') as WorkspacePlan
+      )
+    }
+  }
 }
 
 /**

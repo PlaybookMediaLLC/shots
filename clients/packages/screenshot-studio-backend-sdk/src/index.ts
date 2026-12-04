@@ -2559,7 +2559,7 @@ export type WorkspaceDeletion = {
 export class BackendSDKError extends Error {
   constructor(
     message: string,
-    readonly status: 400 | 401 | 403 | 404 | 409 | 429 | 503,
+    readonly status: 400 | 401 | 403 | 404 | 409 | 413 | 422 | 429 | 500 | 502 | 503 | 504,
     /** The backend's error body, e.g. a quota's limit and reset time. */
     readonly details: Record<string, unknown> = {},
     options?: ErrorOptions
@@ -2618,16 +2618,23 @@ export type BackendStorePublishingCredential = {
 
 const DEFAULT_REQUEST_TIMEOUT_MS = 15_000
 const HEAVY_REQUEST_TIMEOUT_MS = 60_000
+const LONG_UPLOAD_OR_AUDIO_TIMEOUT_MS = 310_000
+const CAPTURE_BOOTSTRAP_TIMEOUT_MS = 100_000
 const MAX_GET_RETRIES = 2
 const RETRYABLE_STATUSES = new Set([502, 503, 504])
 const HEAVY_PATH_PREFIXES = [
   'v1/assets/',
-  'v1/release-kits/',
-  'v1/onboarding/',
+  'v1/releases/',
+  'v1/onboarding-runs/',
   'v1/capture',
-  'v1/ai/',
-  'v1/voice-commands',
-  'v1/workflows/',
+  'v1/voice/',
+  'v1/analytics/',
+  'v1/social-analytics/',
+  'v1/design-renders/',
+  'v1/content-batches/',
+  'v1/github/',
+  'v1/launch/',
+  'v1/store-publishing/',
 ]
 
 function defaultTimeoutForRequest(path: string, responseType?: 'bytes' | 'response'): number {
@@ -2781,7 +2788,9 @@ export class ScreenshotStudioBackendSDK {
       const error = (await response.json().catch(() => null)) as
         ({ error?: string } & Record<string, unknown>) | null
       const status =
-        ([400, 401, 403, 404, 409, 429] as const).find((value) => value === response.status) ?? 503
+        ([400, 401, 403, 404, 409, 413, 422, 429, 500, 502, 503, 504] as const).find(
+          (value) => value === response.status
+        ) ?? 503
       throw new BackendSDKError(error?.error ?? 'Publishing request failed.', status, error ?? {})
     }
     return (
@@ -3390,6 +3399,7 @@ export class ScreenshotStudioBackendSDK {
     return this.request<{ asset: BackendAsset }>(`v1/assets/${encodeURIComponent(id)}/complete`, {
       body: { ...(sha256 ? { sha256 } : {}), ...(partSha256 ? { partSha256 } : {}) },
       method: 'POST',
+      timeoutMs: LONG_UPLOAD_OR_AUDIO_TIMEOUT_MS,
     })
   }
 
@@ -4304,7 +4314,7 @@ export class ScreenshotStudioBackendSDK {
   async completeVoiceRun(id: string, runIndex: number) {
     return this.request<unknown>(
       `v1/voice/notes/${encodeURIComponent(id)}/runs/${runIndex}/complete`,
-      { method: 'POST' }
+      { method: 'POST', timeoutMs: LONG_UPLOAD_OR_AUDIO_TIMEOUT_MS }
     )
   }
   async getVoiceRunAudio(id: string, runIndex: number) {
@@ -5523,6 +5533,15 @@ export class ScreenshotStudioBackendSDK {
     )
   }
 
+  /** Evaluates multiple plan feature flags in one backend round trip. */
+  async batchFeatureDecisions(features: string[]) {
+    const result = await this.request<{ decisions: Record<string, BackendFeatureDecision> }>(
+      'v1/entitlements/features:batchCheck',
+      { body: { features }, method: 'POST' }
+    )
+    return result.decisions
+  }
+
   /** Better Auth adapter operations. Service-authenticated; no principal applies. */
   async authStore(request: AuthStoreRequest) {
     return this.request<AuthStoreResult>('v1/internal/auth-store', {
@@ -6069,7 +6088,7 @@ export class ScreenshotStudioBackendSDK {
   async bootstrapCaptureConnection(id: string) {
     return this.request<{ connection: CaptureConnection }>(
       `v1/capture/connections/${encodeURIComponent(id)}/bootstrap`,
-      { method: 'POST' }
+      { method: 'POST', timeoutMs: CAPTURE_BOOTSTRAP_TIMEOUT_MS }
     )
   }
 

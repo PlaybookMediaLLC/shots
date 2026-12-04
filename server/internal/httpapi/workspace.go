@@ -121,6 +121,7 @@ func (s *Server) registerWorkspace(mux *http.ServeMux) {
 	mux.Handle("PUT /v1/designs/{id}/render", s.authenticateProduct(http.HandlerFunc(s.setDesignRender)))
 	mux.Handle("GET /v1/entitlements", s.authenticateProduct(http.HandlerFunc(s.getEntitlements)))
 	mux.Handle("GET /v1/entitlements/features/{feature}", s.authenticateProduct(http.HandlerFunc(s.getFeatureDecision)))
+	mux.Handle("POST /v1/entitlements/features:batchCheck", s.authenticateProduct(http.HandlerFunc(s.batchFeatureDecisions)))
 	mux.Handle("GET /v1/creative-templates", s.authenticateProduct(http.HandlerFunc(s.listCreativeTemplates)))
 	mux.Handle("POST /v1/creative-templates", s.authenticateProduct(http.HandlerFunc(s.createCreativeTemplate)))
 	mux.Handle("POST /v1/creative-variants", s.authenticateProduct(http.HandlerFunc(s.createCreativeVariant)))

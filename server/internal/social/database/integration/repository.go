@@ -668,6 +668,33 @@ func (r *Repository) GetIntegrationsList(ctx context.Context, org string) ([]*en
 		WithCustomer().All(ctx)
 }
 
+// HasActiveIntegration checks whether an enabled integration of provider exists
+// in org without loading encrypted credentials or customer edges.
+func (r *Repository) HasActiveIntegration(ctx context.Context, org, id, provider string) (bool, error) {
+	return r.client.Integration.Query().
+		Where(
+			integration.ID(id),
+			integration.OrganizationID(org),
+			integration.ProviderIdentifier(provider),
+			integration.Disabled(false),
+			integration.DeletedAtIsNil(),
+		).Exist(ctx)
+}
+
+// GetIntegrationProfiles selects only public display fields (excluding encrypted
+// token/refreshToken columns and customer edges) for destination profile lookup.
+func (r *Repository) GetIntegrationProfiles(ctx context.Context, org string) ([]*ent.Integration, error) {
+	return r.client.Integration.Query().
+		Where(integration.OrganizationID(org), integration.DeletedAtIsNil()).
+		Select(
+			integration.FieldID,
+			integration.FieldName,
+			integration.FieldCustomName,
+			integration.FieldPicture,
+			integration.FieldProfile,
+		).All(ctx)
+}
+
 type latestPost struct {
 	id            string
 	integrationID string

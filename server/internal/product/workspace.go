@@ -7,6 +7,7 @@ import (
 	"crypto/cipher"
 	"crypto/rand"
 	"crypto/sha256"
+	"database/sql"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -19,7 +20,6 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/member"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/organization"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/session"
-	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/user"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/workspacedeletion"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/workspacesettings"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publishing"
@@ -78,21 +78,56 @@ func (c *Configuration) GetActiveAccess(ctx context.Context, actor Actor) (*Acti
 }
 
 func (c *Configuration) AuthorizeSensitive(ctx context.Context, actor Actor) error {
-	if err := c.auth.AuthorizeRole(ctx, actor.OrganizationID, actor.UserID, actor.SessionID, "owner"); err != nil {
-		return err
-	}
-	current, err := c.auth.AuthorizeSession(ctx, actor.UserID, actor.SessionID)
-	if err != nil {
-		return err
-	}
-	if time.Since(current.CreatedAt) > 15*time.Minute {
+	if actor.OrganizationID == "" || actor.UserID == "" || actor.SessionID == "" {
 		return publishing.ErrUnauthorized
 	}
-	person, err := c.client.User.Query().Where(user.ID(actor.UserID)).Only(ctx)
+	type sensitiveRow struct {
+		banned           bool
+		twoFactorEnabled bool
+		activeOrg        sql.NullString
+		sessionCreatedAt time.Time
+		role             sql.NullString
+		deleting         bool
+	}
+	var rows []sensitiveRow
+	err := c.client.PlatformQuery(ctx, `SELECT coalesce(u.banned,false), coalesce(u."twoFactorEnabled",false),
+		s."activeOrganizationId", s."createdAt", m.role,
+		EXISTS (SELECT 1 FROM workspace_deletion d WHERE d."organizationId"=$1 AND d.status<>'CANCELLED')
+		FROM session s
+		JOIN "user" u ON u.id=s."userId"
+		LEFT JOIN member m ON m."userId"=u.id AND m."organizationId"=$1
+		WHERE s.id=$2 AND s."userId"=$3 AND s."expiresAt">$4`,
+		[]any{actor.OrganizationID, actor.SessionID, actor.UserID, time.Now().UTC()}, func(row entsql.ColumnScanner) error {
+			var item sensitiveRow
+			if err := row.Scan(&item.banned, &item.twoFactorEnabled, &item.activeOrg, &item.sessionCreatedAt, &item.role, &item.deleting); err != nil {
+				return err
+			}
+			rows = append(rows, item)
+			return nil
+		})
 	if err != nil {
 		return err
 	}
-	if person.TwoFactorEnabled == nil || !*person.TwoFactorEnabled {
+	if len(rows) == 0 {
+		return publishing.ErrUnauthorized
+	}
+	if len(rows) != 1 {
+		return publishing.ErrForbidden
+	}
+	item := rows[0]
+	if item.banned {
+		return publishing.ErrForbidden
+	}
+	if item.activeOrg.Valid && item.activeOrg.String != actor.OrganizationID && !publishing.IsDelegatedSession(ctx) {
+		return publishing.ErrForbidden
+	}
+	if !item.role.Valid || item.role.String != "owner" || item.deleting {
+		return publishing.ErrForbidden
+	}
+	if time.Since(item.sessionCreatedAt) > 15*time.Minute {
+		return publishing.ErrUnauthorized
+	}
+	if !item.twoFactorEnabled {
 		return publishing.ErrForbidden
 	}
 	return nil
@@ -154,56 +189,53 @@ type ListedWorkspace struct {
 }
 
 func (c *Configuration) ListWorkspaces(ctx context.Context, actor Actor) ([]ListedWorkspace, error) {
-	memberships, err := c.client.Member.Query().Where(member.UserID(actor.UserID)).Order(ent.Asc(member.FieldCreatedAt)).All(ctx)
-	if err != nil {
-		return nil, err
-	}
-	// Every page reads this list, so it is three queries however many workspaces there are.
-	ids := make([]string, 0, len(memberships))
-	for _, membership := range memberships {
-		ids = append(ids, membership.OrganizationID)
-	}
-	orgs, err := c.client.Organization.Query().Where(organization.IDIn(ids...)).All(ctx)
-	if err != nil {
-		return nil, err
-	}
-	orgByID := make(map[string]*ent.Organization, len(orgs))
-	for _, org := range orgs {
-		orgByID[org.ID] = org
-	}
-	deletions, err := c.client.WorkspaceDeletion.Query().Where(workspacedeletion.OrganizationIDIn(ids...)).All(ctx)
-	if err != nil {
-		return nil, err
-	}
-	deletionByOrg := make(map[string]*ent.WorkspaceDeletion, len(deletions))
-	for _, deletion := range deletions {
-		deletionByOrg[deletion.OrganizationID] = deletion
-	}
-	items := make([]ListedWorkspace, 0, len(memberships))
-	for _, membership := range memberships {
-		org := orgByID[membership.OrganizationID]
-		if org == nil {
-			continue
-		}
-		deletion := deletionByOrg[org.ID]
-		if deletion != nil && deletion.Status != workspacedeletion.StatusCANCELLED &&
-			(deletion.Status != workspacedeletion.StatusPENDING || deletion.RequestedByUserID != actor.UserID) {
-			continue
-		}
-		role := membership.Role
-		if role == "member" {
-			role = "viewer"
-		}
-		item := ListedWorkspace{ID: org.ID, IsScheduledForDeletion: deletion != nil && deletion.Status == workspacedeletion.StatusPENDING,
-			Name: org.Name, Role: role, Slug: org.Slug}
-		if deletion != nil && deletion.Status == workspacedeletion.StatusPENDING {
-			item.WorkspaceDeletion = &ListedWorkspaceDeletion{
-				RequestedByUserID: deletion.RequestedByUserID,
-				ScheduledFor:      deletion.ScheduledFor,
-				Status:            string(deletion.Status),
+	items := []ListedWorkspace{}
+	err := c.client.PlatformQuery(ctx, `SELECT m."organizationId", m.role, o.name, o.slug,
+		d.status, d."requestedByUserId", d."scheduledFor"
+		FROM member m
+		JOIN organization o ON o.id = m."organizationId"
+		LEFT JOIN workspace_deletion d ON d."organizationId" = o.id
+		WHERE m."userId" = $1
+		ORDER BY m."createdAt" ASC`,
+		[]any{actor.UserID},
+		func(row entsql.ColumnScanner) error {
+			var (
+				orgID, role, name, slug string
+				delStatus               sql.NullString
+				delRequestedBy          sql.NullString
+				delScheduledFor         sql.NullTime
+			)
+			if err := row.Scan(&orgID, &role, &name, &slug, &delStatus, &delRequestedBy, &delScheduledFor); err != nil {
+				return err
 			}
-		}
-		items = append(items, item)
+			if delStatus.Valid && delStatus.String != string(workspacedeletion.StatusCANCELLED) &&
+				(delStatus.String != string(workspacedeletion.StatusPENDING) || delRequestedBy.String != actor.UserID) {
+				return nil
+			}
+			if role == "member" {
+				role = "viewer"
+			}
+			isPending := delStatus.Valid && delStatus.String == string(workspacedeletion.StatusPENDING)
+			item := ListedWorkspace{
+				ID:                     orgID,
+				IsScheduledForDeletion: isPending,
+				Name:                   name,
+				Role:                   role,
+				Slug:                   slug,
+			}
+			if isPending {
+				item.WorkspaceDeletion = &ListedWorkspaceDeletion{
+					RequestedByUserID: delRequestedBy.String,
+					ScheduledFor:      delScheduledFor.Time,
+					Status:            delStatus.String,
+				}
+			}
+			items = append(items, item)
+			return nil
+		},
+	)
+	if err != nil {
+		return nil, err
 	}
 	return items, nil
 }

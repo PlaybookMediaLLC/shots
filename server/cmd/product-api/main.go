@@ -160,6 +160,7 @@ func main() {
 			os.Exit(1)
 		}
 		redisOpts.DialTimeout = 10 * time.Second
+		telemetry.ApplyRedisDefaults(redisOpts)
 		sharedRedis = goredis.NewClient(redisOpts)
 		telemetry.InstrumentRedis("product-api", sharedRedis)
 		defer sharedRedis.Close()
@@ -210,8 +211,10 @@ func main() {
 				FastPath: &onboarding.FastPath{Fetcher: onboarding.NewFetcher(), Model: model}, Store: configuration})), false),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       60 * time.Second,
-		WriteTimeout:      30 * time.Second,
-		IdleTimeout:       60 * time.Second,
+		// Above ReadTimeout so slow bodies or heavy endpoints are bounded by route
+		// context deadlines rather than prematurely severed mid-response.
+		WriteTimeout: 65 * time.Second,
+		IdleTimeout:  60 * time.Second,
 	}
 	servers := []*http.Server{server}
 	if port := os.Getenv("PUBLIC_PORT"); port != "" {
@@ -243,7 +246,7 @@ func main() {
 	go func() {
 		defer close(drained)
 		<-ctx.Done()
-		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		// Both ports stop accepting at once and drain within the same budget.
 		var wait sync.WaitGroup
@@ -257,7 +260,7 @@ func main() {
 		slog.Error("backend stopped", "error", err)
 		os.Exit(1)
 	}
-	// ListenAndServe returns as Shutdown starts: wait up to 10 seconds for
+	// ListenAndServe returns as Shutdown starts: wait up to 30 seconds for
 	// open requests, so their spans are flushed and the database closes after
 	// them. A longer request (an MCP call can take 60 s) is cut off.
 	<-drained

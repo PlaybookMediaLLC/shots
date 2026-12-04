@@ -107,9 +107,21 @@ export function navigationOrganizationAccess(
  * A session member with `requirement.permission`, or an organization API key
  * with `requirement.apiKeyScope`, then the optional plan feature and quota.
  * `sensitive` also requires the session's fresh second factor.
+ * When invoked inside `route()`, quota consumption runs after input validation
+ * so malformed requests never burn workspace quota.
  */
 export function tenantAccess(requirement: TenantAccessRequirement): Authenticate<TenantContext> {
-  return async ({ request }) => requireTenantAccess(request.headers, requirement)
+  return async ({ afterValidate, request }) => {
+    if (!requirement.quota || !afterValidate) {
+      return requireTenantAccess(request.headers, requirement)
+    }
+    const { quota, ...authRequirement } = requirement
+    const access = await requireTenantAccess(request.headers, authRequirement)
+    afterValidate(async () => {
+      await consumeWorkspaceQuota(access, quota)
+    })
+    return access
+  }
 }
 
 /**
@@ -123,7 +135,7 @@ export function memberAccess(
   requirement: MemberAccessRequirement
 ): Authenticate<OrganizationAccess> {
   const { feature, permission, quota, sensitive } = memberAccessRequirementSchema.parse(requirement)
-  return async ({ request }) => {
+  return async ({ afterValidate, request }) => {
     if (request.headers.has(platformHeaders['x-api-key'])) {
       throw new AuthorizationError(
         'A signed-in workspace member must do this; API keys cannot.',
@@ -138,7 +150,15 @@ export function memberAccess(
       (context) =>
         requireWorkspaceFeatures(context, feature ? ['workspace:use', feature] : ['workspace:use'])
     )
-    if (quota) await consumeWorkspaceQuota(access, quota)
+    if (quota) {
+      if (afterValidate) {
+        afterValidate(async () => {
+          await consumeWorkspaceQuota(access, quota)
+        })
+      } else {
+        await consumeWorkspaceQuota(access, quota)
+      }
+    }
     return access
   }
 }
@@ -171,10 +191,18 @@ export function apiKeyOnlyAccess(
   requirement: ApiKeyOnlyAccessRequirement
 ): Authenticate<TenantContext> {
   const { feature, quota } = apiKeyOnlyAccessRequirementSchema.parse(requirement)
-  return async ({ request }) => {
+  return async ({ afterValidate, request }) => {
     const access = await requireOrganizationApiKey(request.headers)
     await requireWorkspaceFeatures(access, feature ? ['workspace:use', feature] : ['workspace:use'])
-    if (quota) await consumeWorkspaceQuota(access, quota)
+    if (quota) {
+      if (afterValidate) {
+        afterValidate(async () => {
+          await consumeWorkspaceQuota(access, quota)
+        })
+      } else {
+        await consumeWorkspaceQuota(access, quota)
+      }
+    }
     return access
   }
 }

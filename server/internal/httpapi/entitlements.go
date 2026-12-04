@@ -19,3 +19,19 @@ func (s *Server) getFeatureDecision(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, decision)
 }
+
+func (s *Server) batchFeatureDecisions(w http.ResponseWriter, r *http.Request) {
+	var input struct {
+		Features []string `json:"features"`
+	}
+	if err := decodeJSON(r, &input); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid feature batch request")
+		return
+	}
+	decisions, err := s.configuration.GetFeatureDecisions(r.Context(), workspaceActor(r), input.Features)
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"decisions": decisions})
+}

@@ -127,7 +127,10 @@ test('Founder Hub PKCE, rotation, identity, and revocation use the real Shots ba
         }),
       })
     )
-  const tokenSchema = z.object({ access_token: z.string(), refresh_token: z.string() })
+  const tokenSchema = z.object({
+    access_token: z.string().min(1),
+    refresh_token: z.string().min(1),
+  })
   const code = await authorize()
   const grant = {
     grant_type: 'authorization_code',
@@ -231,128 +234,239 @@ test('Founder Hub PKCE, rotation, identity, and revocation use the real Shots ba
     (await requireFounderHubAccess(accessHeaders(rotated.access_token))).accountUserId,
     first.accountUserId
   )
-  const gateway = z.url().parse(process.env.FOUNDER_HUB_GATEWAY_URL)
-  let gatewayRefresh: string | undefined
-  {
-    const exchange = await fetch(`${gateway}/auth/v1/token?grant_type=authorization_code`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        code: await authorize(),
-        code_verifier: verifier,
-        redirect_uri: redirectURI,
-      }),
+  const gateway = z.url().parse(process.env.FOUNDER_HUB_GATEWAY_URL).replace(/\/$/, '')
+  const syncFiles = `${gateway.replace(/\/cloud$/, '')}/sync/files`
+  const gatewayTokenSchema = tokenSchema.extend({
+    token_type: z.literal('bearer'),
+    expires_in: z.number().int().positive(),
+    expires_at: z.number().int().positive(),
+    user: z.object({ id: z.uuid() }),
+  })
+  const gatewayExchange = await fetch(`${gateway}/auth/v1/token?grant_type=authorization_code`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      code: await authorize(),
+      code_verifier: verifier,
+      redirect_uri: redirectURI,
+    }),
+  })
+  assert.equal(gatewayExchange.status, 200)
+  const installed = gatewayTokenSchema.parse(await gatewayExchange.json())
+  assert.equal(installed.user.id, first.accountUserId)
+  const gatewayHeaders = { authorization: `Bearer ${installed.access_token}` }
+  const currentUser = await fetch(`${gateway}/auth/v1/user`, { headers: gatewayHeaders })
+  assert.equal(currentUser.status, 200)
+  assert.equal(z.object({ id: z.uuid() }).parse(await currentUser.json()).id, first.accountUserId)
+  const workspaces = await fetch(`${gateway}/data/workspaces`, {
+    headers: gatewayHeaders,
+  })
+  assert.equal(workspaces.status, 200, await workspaces.clone().text())
+  assert.deepEqual(z.array(z.unknown()).parse(await workspaces.json()), [])
+  const profile = await fetch(`${gateway}/data/profile`, {
+    headers: gatewayHeaders,
+  })
+  assert.equal(profile.status, 200, await profile.clone().text())
+  assert.equal(z.object({ id: z.uuid() }).parse(await profile.json()).id, first.accountUserId)
+  const trialOffer = await fetch(`${gateway}/data/rpc/get_pro_trial_offer`, {
+    method: 'POST',
+    headers: { ...gatewayHeaders, 'content-type': 'application/json' },
+    body: '{}',
+  })
+  assert.equal(trialOffer.status, 200, await trialOffer.clone().text())
+  assert.ok(z.enum(['personal_email', 'work_email']).parse(await trialOffer.json()))
+  const foreignAccess = await fetch(`${gateway}/data/rpc/get_workspace_access`, {
+    method: 'POST',
+    headers: { ...gatewayHeaders, 'content-type': 'application/json' },
+    body: JSON.stringify({ p_workspace_id: randomUUID() }),
+  })
+  assert.equal(foreignAccess.status, 403, await foreignAccess.clone().text())
+  assert.equal(z.object({ code: z.string() }).parse(await foreignAccess.json()).code, '42501')
+  const object = `${first.accountUserId}/integration.png`
+  const foreignObject = `${randomUUID()}/integration.png`
+  const png = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aRZ8AAAAASUVORK5CYII=',
+    'base64'
+  )
+  const beginPayload = JSON.stringify({
+    bucket: 'profile-avatars',
+    key: object,
+    contentType: 'image/png',
+    size: png.length,
+  })
+  const began = await fetch(`${syncFiles}/begin`, {
+    method: 'POST',
+    headers: { ...gatewayHeaders, 'content-type': 'application/json' },
+    body: beginPayload,
+  })
+  assert.equal(began.status, 200, await began.clone().text())
+  const { token: uploadToken } = z
+    .object({ token: z.string().regex(/^[a-f0-9]{64}$/), expiresAt: z.string() })
+    .parse(await began.json())
+  const beforeCompleteDownload = await fetch(`${syncFiles}/download`, {
+    method: 'POST',
+    headers: { ...gatewayHeaders, 'content-type': 'application/json' },
+    body: JSON.stringify({ bucket: 'profile-avatars', key: object }),
+  })
+  assert.equal(beforeCompleteDownload.status, 404)
+  const invalidUploadToken = await fetch(`${syncFiles}/uploads/status`, {
+    method: 'POST',
+    headers: { 'x-upload-token': 'not-a-valid-token' },
+  })
+  assert.equal(invalidUploadToken.status, 401)
+  const uploadHeaders = { 'x-upload-token': uploadToken }
+  const initialStatus = await fetch(`${syncFiles}/uploads/status`, {
+    method: 'POST',
+    headers: uploadHeaders,
+  })
+  assert.equal(initialStatus.status, 200, await initialStatus.clone().text())
+  assert.deepEqual(
+    z
+      .object({
+        status: z.string(),
+        size: z.number(),
+        chunkSize: z.literal(6 * 1024 * 1024),
+        parts: z.array(z.unknown()),
+      })
+      .parse(await initialStatus.json()),
+    { status: 'active', size: png.length, chunkSize: 6 * 1024 * 1024, parts: [] }
+  )
+  const partGrant = await fetch(`${syncFiles}/uploads/part`, {
+    method: 'POST',
+    headers: { ...uploadHeaders, 'content-type': 'application/json' },
+    body: JSON.stringify({ number: 1 }),
+  })
+  assert.equal(partGrant.status, 200, await partGrant.clone().text())
+  const part = z.object({ url: z.url(), size: z.literal(png.length) }).parse(await partGrant.json())
+  const putPart = await fetch(part.url, {
+    method: 'PUT',
+    body: png,
+  })
+  assert.equal(putPart.status, 200, await putPart.clone().text())
+  const resumedBegin = await fetch(`${syncFiles}/begin`, {
+    method: 'POST',
+    headers: { ...gatewayHeaders, 'content-type': 'application/json' },
+    body: beginPayload,
+  })
+  assert.equal(resumedBegin.status, 200, await resumedBegin.clone().text())
+  const { token: resumedToken } = z
+    .object({ token: z.string().regex(/^[a-f0-9]{64}$/), expiresAt: z.string() })
+    .parse(await resumedBegin.json())
+  assert.notEqual(resumedToken, uploadToken, 'resuming an active upload rotates the upload token')
+  const staleTokenStatus = await fetch(`${syncFiles}/uploads/status`, {
+    method: 'POST',
+    headers: uploadHeaders,
+  })
+  assert.equal(staleTokenStatus.status, 401)
+  const resumedHeaders = { 'x-upload-token': resumedToken }
+  const resumedStatus = await fetch(`${syncFiles}/uploads/status`, {
+    method: 'POST',
+    headers: resumedHeaders,
+  })
+  assert.equal(resumedStatus.status, 200, await resumedStatus.clone().text())
+  const resumedParts = z
+    .object({
+      status: z.literal('active'),
+      parts: z.array(z.object({ number: z.number(), size: z.number(), etag: z.string().min(1) })),
     })
-    assert.equal(exchange.status, 200)
-    const installed = tokenSchema
-      .extend({ user: z.object({ id: z.uuid() }) })
-      .parse(await exchange.json())
-    assert.equal(installed.user.id, first.accountUserId)
-    const gatewayHeaders = { authorization: `Bearer ${installed.access_token}` }
-    const currentUser = await fetch(`${gateway}/auth/v1/user`, { headers: gatewayHeaders })
-    assert.equal(currentUser.status, 200)
-    assert.equal(z.object({ id: z.uuid() }).parse(await currentUser.json()).id, first.accountUserId)
-    const workspaces = await fetch(`${gateway}/rest/v1/workspaces?select=id,kind`, {
-      headers: gatewayHeaders,
-    })
-    assert.equal(workspaces.status, 200, await workspaces.clone().text())
-    assert.deepEqual(
-      z.array(z.object({ id: z.uuid(), kind: z.string() })).parse(await workspaces.json()),
-      [{ id: first.accountUserId, kind: 'personal' }]
-    )
-    const object = `${first.accountUserId}/integration.png`
-    const png = Buffer.from(
-      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aRZ8AAAAASUVORK5CYII=',
-      'base64'
-    )
-    const uploaded = await fetch(`${gateway}/storage/v1/object/profile-avatars/${object}`, {
-      method: 'POST',
-      headers: { ...gatewayHeaders, 'content-type': 'image/png' },
-      body: png,
-    })
-    assert.equal(uploaded.status, 200, await uploaded.clone().text())
-    const downloaded = await fetch(
-      `${gateway}/storage/v1/object/authenticated/profile-avatars/${object}`,
-      { headers: gatewayHeaders }
-    )
-    assert.equal(downloaded.status, 200)
-    assert.deepEqual(Buffer.from(await downloaded.arrayBuffer()), png)
-    const tusObject = `${first.accountUserId}/resumed.png`
-    const tusHeaders = { ...gatewayHeaders, 'tus-resumable': '1.0.0' }
-    const created = await fetch(`${gateway}/storage/v1/upload/resumable`, {
-      method: 'POST',
-      headers: {
-        ...tusHeaders,
-        'upload-length': String(png.length),
-        'upload-metadata': Object.entries({
-          bucketName: 'profile-avatars',
-          objectName: tusObject,
-          contentType: 'image/png',
-        })
-          .map(([key, value]) => `${key} ${Buffer.from(value).toString('base64')}`)
-          .join(','),
-      },
-    })
-    assert.equal(created.status, 201, await created.clone().text())
-    const location = created.headers.get('location')
-    assert.ok(location && location.startsWith('/cloud/storage/v1/upload/resumable/'))
-    const resumeUrl = new URL(location, gateway).toString()
-    const head = await fetch(resumeUrl, { method: 'HEAD', headers: tusHeaders })
-    assert.equal(head.status, 200)
-    assert.equal(head.headers.get('upload-offset'), '0')
-    const patched = await fetch(resumeUrl, {
-      method: 'PATCH',
-      headers: {
-        ...tusHeaders,
-        'upload-offset': '0',
-        'content-type': 'application/offset+octet-stream',
-      },
-      body: png,
-    })
-    assert.equal(patched.status, 204, await patched.clone().text())
-    const resumed = await fetch(
-      `${gateway}/storage/v1/object/authenticated/profile-avatars/${tusObject}`,
-      { headers: gatewayHeaders }
-    )
-    assert.equal(resumed.status, 200)
-    assert.deepEqual(Buffer.from(await resumed.arrayBuffer()), png)
-    const foreign = await fetch(
-      `${gateway}/storage/v1/object/profile-avatars/${randomUUID()}/integration.png`,
-      {
-        method: 'POST',
-        headers: { ...gatewayHeaders, 'content-type': 'image/png' },
-        body: png,
-      }
-    )
-    assert.ok(!foreign.ok, 'another account cannot receive this upload')
-    assert.equal(
-      (
-        await fetch(`${gateway}/rest/v1/rpc/project_shots_authority`, {
-          method: 'POST',
-          headers: { ...gatewayHeaders, 'content-type': 'application/json' },
-          body: '{}',
-        })
-      ).status,
-      403
-    )
-    assert.equal(
-      (
-        await fetch(`${gateway}/storage/v1/object/profile-avatars`, {
-          method: 'DELETE',
-          headers: { ...gatewayHeaders, 'content-type': 'application/json' },
-          body: JSON.stringify({ prefixes: [object, tusObject] }),
-        })
-      ).status,
-      200
-    )
-    const refreshed = await fetch(`${gateway}/auth/v1/token?grant_type=refresh_token`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ refresh_token: installed.refresh_token }),
-    })
-    assert.equal(refreshed.status, 200)
-    gatewayRefresh = tokenSchema.parse(await refreshed.json()).refresh_token
-  }
+    .parse(await resumedStatus.json()).parts
+  assert.equal(resumedParts.length, 1)
+  assert.equal(resumedParts[0]?.number, 1)
+  assert.equal(resumedParts[0]?.size, png.length)
+  const completed = await fetch(`${syncFiles}/uploads/complete`, {
+    method: 'POST',
+    headers: resumedHeaders,
+  })
+  assert.equal(completed.status, 204, await completed.clone().text())
+  const signedDownload = await fetch(`${syncFiles}/download`, {
+    method: 'POST',
+    headers: { ...gatewayHeaders, 'content-type': 'application/json' },
+    body: JSON.stringify({ bucket: 'profile-avatars', key: object }),
+  })
+  assert.equal(signedDownload.status, 200, await signedDownload.clone().text())
+  const { signedUrl } = z.object({ signedUrl: z.url() }).parse(await signedDownload.json())
+  const downloaded = await fetch(signedUrl)
+  assert.equal(downloaded.status, 200)
+  assert.equal(downloaded.headers.get('content-type'), 'image/png')
+  assert.deepEqual(Buffer.from(await downloaded.arrayBuffer()), png)
+  const foreignBegin = await fetch(`${syncFiles}/begin`, {
+    method: 'POST',
+    headers: { ...gatewayHeaders, 'content-type': 'application/json' },
+    body: JSON.stringify({
+      bucket: 'profile-avatars',
+      key: foreignObject,
+      contentType: 'image/png',
+      size: png.length,
+    }),
+  })
+  assert.equal(foreignBegin.status, 400, 'another account cannot receive this upload')
+  const foreignDownload = await fetch(`${syncFiles}/download`, {
+    method: 'POST',
+    headers: { ...gatewayHeaders, 'content-type': 'application/json' },
+    body: JSON.stringify({ bucket: 'profile-avatars', key: foreignObject }),
+  })
+  assert.equal(
+    foreignDownload.status,
+    400,
+    'another account cannot sign a download for foreign keys'
+  )
+  const foreignRemove = await fetch(`${syncFiles}/remove`, {
+    method: 'POST',
+    headers: { ...gatewayHeaders, 'content-type': 'application/json' },
+    body: JSON.stringify({ bucket: 'profile-avatars', key: foreignObject }),
+  })
+  assert.equal(foreignRemove.status, 400, 'another account cannot delete foreign keys')
+  const disallowedRpc = await fetch(`${gateway}/data/rpc/project_shots_authority`, {
+    method: 'POST',
+    headers: { ...gatewayHeaders, 'content-type': 'application/json' },
+    body: '{}',
+  })
+  assert.equal(disallowedRpc.status, 404)
+  assert.equal(
+    z.object({ code: z.string() }).parse(await disallowedRpc.json()).code,
+    'unknown_operation'
+  )
+  const removed = await fetch(`${syncFiles}/remove`, {
+    method: 'POST',
+    headers: { ...gatewayHeaders, 'content-type': 'application/json' },
+    body: JSON.stringify({ bucket: 'profile-avatars', key: object }),
+  })
+  assert.equal(removed.status, 204, await removed.clone().text())
+  const afterRemoveDownload = await fetch(`${syncFiles}/download`, {
+    method: 'POST',
+    headers: { ...gatewayHeaders, 'content-type': 'application/json' },
+    body: JSON.stringify({ bucket: 'profile-avatars', key: object }),
+  })
+  assert.equal(afterRemoveDownload.status, 404)
+  const afterRemoveObject = await fetch(signedUrl)
+  assert.equal(
+    afterRemoveObject.status,
+    404,
+    'object must be removed from R2, not only the catalog'
+  )
+  const afterRemoveComplete = await fetch(`${syncFiles}/uploads/complete`, {
+    method: 'POST',
+    headers: resumedHeaders,
+  })
+  assert.equal(
+    afterRemoveComplete.status,
+    410,
+    'aborted upload capability cannot resurrect a deleted object'
+  )
+  const gatewayRefreshed = await fetch(`${gateway}/auth/v1/token?grant_type=refresh_token`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ refresh_token: installed.refresh_token }),
+  })
+  assert.equal(gatewayRefreshed.status, 200)
+  const refreshedGateway = gatewayTokenSchema.parse(await gatewayRefreshed.json())
+  assert.notEqual(refreshedGateway.refresh_token, installed.refresh_token)
+  assert.equal(refreshedGateway.user.id, first.accountUserId)
+  const refreshedGatewayHeaders = { authorization: `Bearer ${refreshedGateway.access_token}` }
+  const refreshedWorkspaces = await fetch(`${gateway}/data/workspaces`, {
+    headers: refreshedGatewayHeaders,
+  })
+  assert.equal(refreshedWorkspaces.status, 200, await refreshedWorkspaces.clone().text())
   const otherLogin = await auth.handler(
     new Request(`${origin}/api/auth/sign-in/email`, {
       method: 'POST',
@@ -404,17 +518,28 @@ test('Founder Hub PKCE, rotation, identity, and revocation use the real Shots ba
     (await exchange({ grant_type: 'refresh_token', refresh_token: rotated.refresh_token })).status,
     400
   )
-  {
-    assert.equal((await fetch(`${gateway}/rest/v1/workspaces`, { headers })).status, 401)
-    assert.equal(
-      (
-        await fetch(`${gateway}/auth/v1/token?grant_type=refresh_token`, {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ refresh_token: gatewayRefresh }),
-        })
-      ).status,
-      400
-    )
-  }
+  const revokedWorkspaces = await fetch(`${gateway}/data/workspaces`, {
+    headers: refreshedGatewayHeaders,
+  })
+  assert.equal(revokedWorkspaces.status, 401)
+  assert.equal(
+    z.object({ code: z.string() }).parse(await revokedWorkspaces.json()).code,
+    'invalid_token'
+  )
+  const revokedUpload = await fetch(`${syncFiles}/begin`, {
+    method: 'POST',
+    headers: { ...refreshedGatewayHeaders, 'content-type': 'application/json' },
+    body: beginPayload,
+  })
+  assert.equal(revokedUpload.status, 401)
+  const revokedRefresh = await fetch(`${gateway}/auth/v1/token?grant_type=refresh_token`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ refresh_token: refreshedGateway.refresh_token }),
+  })
+  assert.equal(revokedRefresh.status, 400)
+  assert.equal(
+    z.object({ code: z.string() }).parse(await revokedRefresh.json()).code,
+    'refresh_token_not_found'
+  )
 })

@@ -367,7 +367,9 @@ func advanceCreativeSet(ctx context.Context, tx *ent.Tx, actor Actor, id string,
 		return nil, err
 	}
 	if count == 0 {
-		current, err := tx.PlatformCreativeSet.Query().Where(platformcreativeset.ID(id), platformcreativeset.OrganizationID(actor.OrganizationID)).Only(ctx)
+		current, err := tx.PlatformCreativeSet.Query().
+			Where(platformcreativeset.ID(id), platformcreativeset.OrganizationID(actor.OrganizationID)).
+			Select(platformcreativeset.FieldKind, platformcreativeset.FieldRevision).Only(ctx)
 		if ent.IsNotFound(err) {
 			return nil, publishing.ErrNotFound
 		}
@@ -379,7 +381,26 @@ func advanceCreativeSet(ctx context.Context, tx *ent.Tx, actor Actor, id string,
 		}
 		return nil, &CreativeSetRevisionConflictError{Current: current.Revision}
 	}
-	return tx.PlatformCreativeSet.Get(ctx, id)
+	row, err := tx.PlatformCreativeSet.Query().
+		Where(platformcreativeset.ID(id), platformcreativeset.OrganizationID(actor.OrganizationID)).
+		Select(
+			platformcreativeset.FieldID,
+			platformcreativeset.FieldOrganizationID,
+			platformcreativeset.FieldName,
+			platformcreativeset.FieldKind,
+			platformcreativeset.FieldArchived,
+			platformcreativeset.FieldDocumentVersion,
+			platformcreativeset.FieldRevision,
+			platformcreativeset.FieldCreatedAt,
+			platformcreativeset.FieldUpdatedAt,
+			platformcreativeset.FieldCreatedByUserID,
+			platformcreativeset.FieldUpdatedByUserID,
+		).Only(ctx)
+	if err != nil {
+		return nil, err
+	}
+	row.Document = document
+	return row, nil
 }
 
 func recordCreativeSetVersion(ctx context.Context, tx *ent.Tx, actor Actor, row *ent.PlatformCreativeSet, kind platformcreativesetversion.Kind,
@@ -477,7 +498,8 @@ func (c *Configuration) DuplicateCreativeSet(ctx context.Context, actor Actor, i
 	if err != nil {
 		return nil, err
 	}
-	if err := c.requireCreativeCreation(ctx, actor, source.Kind); err != nil {
+	bound := c.withClient(tx.Client())
+	if err := bound.requireCreativeCreation(ctx, actor, source.Kind); err != nil {
 		return nil, err
 	}
 	copyName := source.Name + " copy"
