@@ -177,3 +177,46 @@ GET /api/v1/scheduled-posts added the new `SENT_TO_APP` enum value to the `data/
 POST /api/v1/scheduled-posts added the new `SENT_TO_APP` enum value to the `scheduledPost/status` response property for the response status `200`
 POST /api/v1/scheduled-posts added the new `SENT_TO_APP` enum value to the `scheduledPost/status` response property for the response status `201`
 POST /api/v1/scheduled-posts/{scheduledPostId}/cancel added the new `SENT_TO_APP` enum value to the `scheduledPost/status` response property for the response status `200`
+
+# Audience Growth Engine (Phase 2): Dev.to and Hashnode as draft channels.
+# Additive: the channel enum gains `devto` and `hashnode`, and a draft can
+# hold thirteen platform versions instead of eleven.
+POST /api/v1/calendar/mutations added the new `devto` enum value to the `drafts/items/platformVersions/versions/items/channel` response property for the response status `200`
+POST /api/v1/calendar/mutations added the new `hashnode` enum value to the `drafts/items/platformVersions/versions/items/channel` response property for the response status `200`
+POST /api/v1/calendar/mutations the `drafts/items/platformVersions/versions` response property's maxItems was increased from `11` to `13` for the response status `200`
+GET /api/v1/content-drafts added the new `devto` enum value to the `items/items/platformVersions/versions/items/channel` response property for the response status `200`
+GET /api/v1/content-drafts added the new `devto` enum value to the `pinned/items/platformVersions/versions/items/channel` response property for the response status `200`
+GET /api/v1/content-drafts added the new `hashnode` enum value to the `items/items/platformVersions/versions/items/channel` response property for the response status `200`
+GET /api/v1/content-drafts added the new `hashnode` enum value to the `pinned/items/platformVersions/versions/items/channel` response property for the response status `200`
+GET /api/v1/content-drafts the `items/items/platformVersions/versions` response property's maxItems was increased from `11` to `13` for the response status `200`
+GET /api/v1/content-drafts the `pinned/items/platformVersions/versions` response property's maxItems was increased from `11` to `13` for the response status `200`
+POST /api/v1/content-drafts added the new `devto` enum value to the `platformVersions/versions/items/channel` response property for the response status `201`
+POST /api/v1/content-drafts added the new `hashnode` enum value to the `platformVersions/versions/items/channel` response property for the response status `201`
+POST /api/v1/content-drafts the `platformVersions/versions` response property's maxItems was increased from `11` to `13` for the response status `201`
+GET /api/v1/content-drafts/{id} added the new `devto` enum value to the `platformVersions/versions/items/channel` response property for the response status `200`
+GET /api/v1/content-drafts/{id} added the new `hashnode` enum value to the `platformVersions/versions/items/channel` response property for the response status `200`
+GET /api/v1/content-drafts/{id} the `platformVersions/versions` response property's maxItems was increased from `11` to `13` for the response status `200`
+PATCH /api/v1/content-drafts/{id} added the new `devto` enum value to the `platformVersions/versions/items/channel` response property for the response status `200`
+PATCH /api/v1/content-drafts/{id} added the new `hashnode` enum value to the `platformVersions/versions/items/channel` response property for the response status `200`
+PATCH /api/v1/content-drafts/{id} the `platformVersions/versions` response property's maxItems was increased from `11` to `13` for the response status `200`
+POST /api/v1/content-drafts/{id}/copy added the new `devto` enum value to the `draft/platformVersions/versions/items/channel` response property for the response status `201`
+POST /api/v1/content-drafts/{id}/copy added the new `hashnode` enum value to the `draft/platformVersions/versions/items/channel` response property for the response status `201`
+POST /api/v1/content-drafts/{id}/copy the `draft/platformVersions/versions` response property's maxItems was increased from `11` to `13` for the response status `201`
+POST /api/v1/content-drafts/{id}/duplicate added the new `devto` enum value to the `draft/platformVersions/versions/items/channel` response property for the response status `201`
+POST /api/v1/content-drafts/{id}/duplicate added the new `hashnode` enum value to the `draft/platformVersions/versions/items/channel` response property for the response status `201`
+POST /api/v1/content-drafts/{id}/duplicate the `draft/platformVersions/versions` response property's maxItems was increased from `11` to `13` for the response status `201`
+POST /api/v1/content-drafts/{id}/plan added the new `devto` enum value to the `platformVersions/versions/items/channel` response property for the response status `200`
+POST /api/v1/content-drafts/{id}/plan added the new `hashnode` enum value to the `platformVersions/versions/items/channel` response property for the response status `200`
+POST /api/v1/content-drafts/{id}/plan the `platformVersions/versions` response property's maxItems was increased from `11` to `13` for the response status `200`
+PATCH /api/v1/content-drafts/{id}/properties added the new `devto` enum value to the `platformVersions/versions/items/channel` response property for the response status `200`
+PATCH /api/v1/content-drafts/{id}/properties added the new `hashnode` enum value to the `platformVersions/versions/items/channel` response property for the response status `200`
+PATCH /api/v1/content-drafts/{id}/properties the `platformVersions/versions` response property's maxItems was increased from `11` to `13` for the response status `200`
+POST /api/v1/content-drafts/{id}/revisions/{revisionId}/recover added the new `devto` enum value to the `draft/platformVersions/versions/items/channel` response property for the response status `201`
+POST /api/v1/content-drafts/{id}/revisions/{revisionId}/recover added the new `hashnode` enum value to the `draft/platformVersions/versions/items/channel` response property for the response status `201`
+POST /api/v1/content-drafts/{id}/revisions/{revisionId}/recover the `draft/platformVersions/versions` response property's maxItems was increased from `11` to `13` for the response status `201`
+POST /api/v1/posts added the new `devto` enum value to the `draft/platformVersions/versions/items/channel` response property for the response status `200`
+POST /api/v1/posts added the new `devto` enum value to the `draft/platformVersions/versions/items/channel` response property for the response status `201`
+POST /api/v1/posts added the new `hashnode` enum value to the `draft/platformVersions/versions/items/channel` response property for the response status `200`
+POST /api/v1/posts added the new `hashnode` enum value to the `draft/platformVersions/versions/items/channel` response property for the response status `201`
+POST /api/v1/posts the `draft/platformVersions/versions` response property's maxItems was increased from `11` to `13` for the response status `200`
+POST /api/v1/posts the `draft/platformVersions/versions` response property's maxItems was increased from `11` to `13` for the response status `201`

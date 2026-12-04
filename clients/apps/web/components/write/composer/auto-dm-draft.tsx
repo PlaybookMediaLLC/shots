@@ -68,7 +68,7 @@ export function AutoDmDraft({
             </Button>
           ) : null}
           <Button type="button" onClick={() => setOpen(false)}>
-            Close
+            Got it
           </Button>
         </DialogFooter>
       </DialogContent>

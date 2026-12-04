@@ -137,6 +137,11 @@ func TestSocialSetMovesToAnotherWorkspace(t *testing.T) {
 	move := SocialSetTransferInput{DestinationOrganizationID: f.destination, Version: preview.Version}
 
 	// Refusals change nothing.
+	var gate *FeatureNotEntitledError
+	if _, err := repo.TransferSocialSet(ctx, owner, set.ID, SocialSetTransferInput{DestinationOrganizationID: unplanned, Version: preview.Version}); !errors.As(err, &gate) ||
+		gate.Feature != "workspace:paid" {
+		t.Fatalf("unplanned destination: %v", err)
+	}
 	if _, err := repo.TransferSocialSet(ctx, owner, set.ID, SocialSetTransferInput{DestinationOrganizationID: f.destination, Version: preview.Version + 1}); err == nil ||
 		!strings.Contains(err.Error(), "changed since you previewed") {
 		t.Fatalf("stale version: %v", err)
