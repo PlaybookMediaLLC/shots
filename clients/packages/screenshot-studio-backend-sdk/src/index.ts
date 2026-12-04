@@ -243,10 +243,27 @@ import type {
   SaveCaptureEmailAuthRecipeInput,
   CaptureJob,
   CaptureOverview,
+  CaptureQualityReport,
   CaptureRecipe,
   CaptureRecipeInput,
+  CaptureSecret,
+  CreateEnvironmentProfileInput,
+  CreateFeatureFlagSourceInput,
+  EnvironmentProfile,
+  FeatureFlagSource,
+  PrivateRunner,
+  BatchDiscoveredRouteInput,
+  BatchDiscoveredSurfacesResult,
+  CaptureProbeResult,
+  MotionClipRequestResult,
   ProposeCaptureRecipeInput,
   ProposedCaptureRecipe,
+  RegisterPrivateRunnerInput,
+  RegisterPrivateRunnerResult,
+  UpdateCaptureConnectionInput,
+  UpdateEnvironmentProfileInput,
+  UpsertCaptureSecretInput,
+  VaultLoginRecipe,
 } from './capture.js'
 export type * from './capture.js'
 import type {
@@ -528,8 +545,11 @@ export type ProductSurface = {
   slug: string
   url: string
   environment: 'production' | 'staging' | 'demo' | 'development'
+  environmentProfileId?: string | null
   description: string | null
   featureTags: string[]
+  /** Repository code-path globs mapping changed files to this product surface. */
+  codePathGlobs?: string[]
   /** The newest capture assets, at most 50; `listSurfaceCaptures` is the record. */
   screenshotAssetIds: string[]
   lastCapturedAt: string | null
@@ -759,6 +779,7 @@ export type CampaignPublishDraftInput = {
 }
 
 export type CreateProductSurfaceInput = {
+  codePathGlobs?: string[]
   description?: string
   environment: ProductSurface['environment']
   featureTags: string[]
@@ -6097,6 +6118,176 @@ export class ScreenshotStudioBackendSDK {
     return this.request<{ revoked: true }>(
       `v1/capture/connections/${encodeURIComponent(id)}/revoke`,
       { method: 'POST' }
+    )
+  }
+
+  /** Lists workspace staging/production/preview environment profiles. */
+  async listEnvironmentProfiles() {
+    return this.request<{ environments: EnvironmentProfile[] }>('v1/environments')
+  }
+
+  /** Creates a reusable staging, production, or preview environment profile. */
+  async createEnvironmentProfile(input: CreateEnvironmentProfileInput) {
+    return this.request<{ environment: EnvironmentProfile }>('v1/environments', {
+      body: input,
+      method: 'POST',
+    })
+  }
+
+  /** Updates an existing environment profile in place. */
+  async updateEnvironmentProfile(id: string, input: UpdateEnvironmentProfileInput) {
+    return this.request<{ environment: EnvironmentProfile }>(
+      `v1/environments/${encodeURIComponent(id)}`,
+      {
+        body: input,
+        method: 'PATCH',
+      }
+    )
+  }
+
+  /** Deletes an environment profile owned by the workspace. */
+  async deleteEnvironmentProfile(id: string) {
+    return this.request<{ deleted: true }>(`v1/environments/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    })
+  }
+
+  /** Updates mutable settings on an existing authenticated capture connection. */
+  async updateCaptureConnection(id: string, input: UpdateCaptureConnectionInput) {
+    return this.request<{ connection: CaptureConnection }>(
+      `v1/capture/connections/${encodeURIComponent(id)}`,
+      {
+        body: input,
+        method: 'PATCH',
+      }
+    )
+  }
+
+  /** Lists write-only AWS KMS credential vault metadata for a connection (never raw secrets). */
+  async listCaptureSecrets(connectionId: string) {
+    return this.request<{ secrets: CaptureSecret[] }>(
+      `v1/capture/connections/${encodeURIComponent(connectionId)}/secrets`
+    )
+  }
+
+  /** Stores or rotates a write-only AWS KMS envelope-encrypted test-account credential. */
+  async upsertCaptureSecret(connectionId: string, input: UpsertCaptureSecretInput) {
+    return this.request<{ secret: CaptureSecret }>(
+      `v1/capture/connections/${encodeURIComponent(connectionId)}/secrets`,
+      {
+        body: input,
+        method: 'POST',
+      }
+    )
+  }
+
+  /** Immediately revokes and wipes a stored vault credential. */
+  async revokeCaptureSecret(connectionId: string, secretId: string) {
+    return this.request<{ revoked: true }>(
+      `v1/capture/connections/${encodeURIComponent(connectionId)}/secrets/${encodeURIComponent(secretId)}`,
+      { method: 'DELETE' }
+    )
+  }
+
+  /** Inspects the connection's login screen and proposes CSS selectors for Zero-LLM login. */
+  async discoverConnectionLogin(connectionId: string) {
+    return this.request<{ loginRecipe: VaultLoginRecipe }>(
+      `v1/capture/connections/${encodeURIComponent(connectionId)}/discover-login`,
+      { method: 'POST' }
+    )
+  }
+
+  /** Fetches the Stage-1/Stage-2 quality and PII verification report for one attempt. */
+  async getCaptureQualityReport(attemptId: string) {
+    return this.request<{ report: CaptureQualityReport }>(
+      `v1/capture/quality/${encodeURIComponent(attemptId)}`
+    )
+  }
+
+  /** Lists quality and PII verification reports for all attempts of a capture job. */
+  async listCaptureJobQualityReports(jobId: string) {
+    return this.request<{ reports: CaptureQualityReport[] }>(
+      `v1/capture/jobs/${encodeURIComponent(jobId)}/quality`
+    )
+  }
+
+  /** Safely probes a staging or production URL to detect Vercel/CF Access/WAF/private networks. */
+  async probeCaptureUrl(url: string) {
+    return this.request<{ probe: CaptureProbeResult }>('v1/capture/probe-url', {
+      body: { url },
+      method: 'POST',
+    })
+  }
+
+  /** Batch-converts discovered app routes into linked ProductSurfaces + DRAFT CaptureRecipes. */
+  async batchCreateDiscoveredSurfaces(connectionId: string, routes: BatchDiscoveredRouteInput[]) {
+    return this.request<BatchDiscoveredSurfacesResult>(
+      `v1/capture/connections/${encodeURIComponent(connectionId)}/batch-surfaces`,
+      {
+        body: { routes },
+        method: 'POST',
+      }
+    )
+  }
+
+  /** Queues server-side branded MP4 launch clip rendering from a completed capture job. */
+  async requestCaptureMotionClip(jobId: string) {
+    return this.request<MotionClipRequestResult>(
+      `v1/capture/jobs/${encodeURIComponent(jobId)}/motion-clip`,
+      { method: 'POST' }
+    )
+  }
+
+  /** Lists registered customer-hosted outbound-only VPC shots-runner nodes. */
+  async listPrivateRunners() {
+    return this.request<{ runners: PrivateRunner[] }>('v1/private-runners')
+  }
+
+  /** Registers an outbound-only VPC runner and returns its one-time bearer token. */
+  async registerPrivateRunner(input: RegisterPrivateRunnerInput) {
+    return this.request<RegisterPrivateRunnerResult>('v1/private-runners', {
+      body: input,
+      method: 'POST',
+    })
+  }
+
+  /** Revokes a private VPC runner immediately. */
+  async revokePrivateRunner(id: string) {
+    return this.request<{ revoked: true }>(
+      `v1/private-runners/${encodeURIComponent(id)}/revoke`,
+      { method: 'POST' }
+    )
+  }
+
+  /** Lists LaunchDarkly and PostHog feature-flag rollout intake sources. */
+  async listFeatureFlagSources() {
+    return this.request<{ sources: FeatureFlagSource[] }>('v1/feature-flag-sources')
+  }
+
+  /** Creates a LaunchDarkly or PostHog feature-flag rollout webhook source. */
+  async createFeatureFlagSource(input: CreateFeatureFlagSourceInput) {
+    return this.request<{ source: FeatureFlagSource }>('v1/feature-flag-sources', {
+      body: input,
+      method: 'POST',
+    })
+  }
+
+  /** Deletes a feature-flag rollout webhook source. */
+  async deleteFeatureFlagSource(id: string) {
+    return this.request<{ deleted: true }>(
+      `v1/feature-flag-sources/${encodeURIComponent(id)}`,
+      { method: 'DELETE' }
+    )
+  }
+
+  /** Facade-only: forwards a signed LaunchDarkly or PostHog rollout webhook to Go. */
+  async acceptFeatureFlagWebhook(id: string, signature: string, body: string) {
+    return this.request<{ accepted: boolean }>(
+      `v1/internal/feature-flag-webhooks/${encodeURIComponent(id)}`,
+      {
+        body: { signature, body },
+        method: 'POST',
+      }
     )
   }
 

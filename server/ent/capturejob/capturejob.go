@@ -64,6 +64,10 @@ const (
 	FieldAssetID = "assetId"
 	// FieldSequenceAssetIds holds the string denoting the sequence_asset_ids field in the database.
 	FieldSequenceAssetIds = "sequenceAssetIds"
+	// FieldTargetOriginOverride holds the string denoting the target_origin_override field in the database.
+	FieldTargetOriginOverride = "targetOriginOverride"
+	// FieldMotionClipAssetID holds the string denoting the motion_clip_asset_id field in the database.
+	FieldMotionClipAssetID = "motionClipAssetId"
 	// FieldResumeCount holds the string denoting the resume_count field in the database.
 	FieldResumeCount = "resumeCount"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
@@ -102,6 +106,8 @@ var Columns = []string{
 	FieldSurfaceCaptureID,
 	FieldAssetID,
 	FieldSequenceAssetIds,
+	FieldTargetOriginOverride,
+	FieldMotionClipAssetID,
 	FieldResumeCount,
 	FieldCreatedAt,
 	FieldUpdatedAt,
@@ -350,6 +356,16 @@ func BySurfaceCaptureID(opts ...sql.OrderTermOption) OrderOption {
 // ByAssetID orders the results by the asset_id field.
 func ByAssetID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldAssetID, opts...).ToFunc()
+}
+
+// ByTargetOriginOverride orders the results by the target_origin_override field.
+func ByTargetOriginOverride(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldTargetOriginOverride, opts...).ToFunc()
+}
+
+// ByMotionClipAssetID orders the results by the motion_clip_asset_id field.
+func ByMotionClipAssetID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldMotionClipAssetID, opts...).ToFunc()
 }
 
 // ByResumeCount orders the results by the resume_count field.

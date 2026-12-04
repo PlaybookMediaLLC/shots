@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"strings"
 
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/capturejob"
@@ -62,7 +63,7 @@ func (c *Configuration) automationCaptureProduct(ctx context.Context, org string
 		return c.linkAutomationCapture(ctx, org, event.ID, outputs)
 	}
 	if action.RecipeID != "" {
-		outputs, err := c.automationAuthenticatedCapture(ctx, org, event, input, action)
+		outputs, err := c.automationAuthenticatedCapture(ctx, org, node.RunID, event, input, action)
 		if err != nil {
 			return automation.Outputs{}, err
 		}
@@ -173,11 +174,11 @@ func (c *Configuration) automationDeployment(ctx context.Context, org string, ev
 // automationAuthenticatedCapture admits the one job for this deployment and
 // recipe, and reports its exact result. The run never holds a browser, and never
 // falls back to another image while the job runs or waits for a person.
-func (c *Configuration) automationAuthenticatedCapture(ctx context.Context, org string, event *ent.ReleaseSourceEvent, input automation.Outputs, action *automation.Action) (automation.Outputs, error) {
+func (c *Configuration) automationAuthenticatedCapture(ctx context.Context, org, runID string, event *ent.ReleaseSourceEvent, input automation.Outputs, action *automation.Action) (automation.Outputs, error) {
 	if !c.CaptureAvailable() {
 		return automation.Outputs{}, ErrAuthenticatedCaptureUnavailable
 	}
-	job, err := c.automationRecipeJob(ctx, org, event, action.RecipeID, action.CurrentState, "", nil)
+	job, err := c.automationRecipeJob(ctx, org, runID, event, action.RecipeID, action.CurrentState, "", nil)
 	if err != nil {
 		return automation.Outputs{}, err
 	}
@@ -216,7 +217,7 @@ func (c *Configuration) automationReleaseCaptures(ctx context.Context, org strin
 	proven, waiting, needsAuth, superseded := true, false, false, 0
 	deploymentsByEnv := map[string]*ent.DeploymentEvent{}
 	for idx, planned := range plan {
-		job, err := c.automationRecipeJob(ctx, org, event, planned.RecipeID, action.CurrentState, planned.Feature, deploymentsByEnv)
+		job, err := c.automationRecipeJob(ctx, org, receipt.RunID, event, planned.RecipeID, action.CurrentState, planned.Feature, deploymentsByEnv)
 		if errors.Is(err, ErrCaptureRefused) {
 			continue // archived or rebound since it was chosen: that page is missing
 		}
@@ -271,7 +272,7 @@ func (c *Configuration) automationReleaseCaptures(ctx context.Context, org strin
 // automationRecipeJob admits, or finds, the job one recipe runs for this run's
 // deployment. A feature steers a navigating recipe toward that release change in
 // a job of its own; every other capture shares the deployment's job.
-func (c *Configuration) automationRecipeJob(ctx context.Context, org string, event *ent.ReleaseSourceEvent, recipeID string, currentState bool, feature string, deploymentCache map[string]*ent.DeploymentEvent) (*ent.CaptureJob, error) {
+func (c *Configuration) automationRecipeJob(ctx context.Context, org, runID string, event *ent.ReleaseSourceEvent, recipeID string, currentState bool, feature string, deploymentCache map[string]*ent.DeploymentEvent) (*ent.CaptureJob, error) {
 	recipe, err := activeRecipeVersion(ctx, c.client.CaptureRecipe, org, recipeID)
 	if ent.IsNotFound(err) {
 		return nil, ErrCaptureRefused
@@ -330,7 +331,11 @@ func (c *Configuration) automationRecipeJob(ctx context.Context, org string, eve
 	job, err := query.Order(ent.Desc(capturejob.FieldCreatedAt)).First(ctx)
 	if ent.IsNotFound(err) {
 		actor := Actor{OrganizationID: org, Kind: "service", Display: "release-automation", RequestID: event.ID}
-		job, err = admitCaptureJob(ctx, tx, actor, recipe, connection, capturejob.KindDeployment, deployment, key, nil, evidence)
+		var triggerRun *string
+		if strings.TrimSpace(runID) != "" {
+			triggerRun = &runID
+		}
+		job, err = admitCaptureJob(ctx, tx, actor, recipe, connection, capturejob.KindDeployment, deployment, key, triggerRun, evidence)
 	}
 	if err != nil {
 		return nil, err

@@ -30,6 +30,12 @@ const (
 	FieldSupersededAt = "supersededAt"
 	// FieldObservedRevision holds the string denoting the observed_revision field in the database.
 	FieldObservedRevision = "observedRevision"
+	// FieldPhash holds the string denoting the phash field in the database.
+	FieldPhash = "phash"
+	// FieldBaselineDiffRatio holds the string denoting the baseline_diff_ratio field in the database.
+	FieldBaselineDiffRatio = "baselineDiffRatio"
+	// FieldBaselineCaptureID holds the string denoting the baseline_capture_id field in the database.
+	FieldBaselineCaptureID = "baselineCaptureId"
 	// Table holds the table name of the surfacecapture in the database.
 	Table = "surface_capture"
 )
@@ -45,6 +51,9 @@ var Columns = []string{
 	FieldCapturedAt,
 	FieldSupersededAt,
 	FieldObservedRevision,
+	FieldPhash,
+	FieldBaselineDiffRatio,
+	FieldBaselineCaptureID,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -133,4 +142,19 @@ func BySupersededAt(opts ...sql.OrderTermOption) OrderOption {
 // ByObservedRevision orders the results by the observed_revision field.
 func ByObservedRevision(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldObservedRevision, opts...).ToFunc()
+}
+
+// ByPhash orders the results by the phash field.
+func ByPhash(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldPhash, opts...).ToFunc()
+}
+
+// ByBaselineDiffRatio orders the results by the baseline_diff_ratio field.
+func ByBaselineDiffRatio(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldBaselineDiffRatio, opts...).ToFunc()
+}
+
+// ByBaselineCaptureID orders the results by the baseline_capture_id field.
+func ByBaselineCaptureID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldBaselineCaptureID, opts...).ToFunc()
 }

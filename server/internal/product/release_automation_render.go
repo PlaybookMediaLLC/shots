@@ -43,6 +43,10 @@ type AutomationRenderRequest struct {
 	Part int `json:"part,omitempty"`
 	// Focus is the captured marker's normalized bounding box (0-1 viewport fractions).
 	Focus map[string]float64 `json:"focus,omitempty"`
+	// ClickPoint is the final navigation click's normalized (0..1) x/y point.
+	ClickPoint map[string]float64 `json:"clickPoint,omitempty"`
+	// BaselineAssetID optionally names the previous surface capture asset for before/after layouts.
+	BaselineAssetID string `json:"baselineAssetId,omitempty"`
 }
 
 // AutomationRender is one rendered creative.
@@ -188,9 +192,13 @@ func (c *Configuration) automationRenderCreatives(ctx context.Context, org, runI
 				return automation.Outputs{}, err
 			}
 		}
-		focus := c.captureFocusBox(ctx, org, captureAssetID)
-		renders, err := c.automationRenderer.Render(ctx, AutomationRenderRequest{OrganizationID: org, CampaignID: input.CampaignID, RunID: runID, NodeID: nodeID,
-			BrandKitID: input.BrandKitID, CaptureAssetID: captureAssetID, Headline: releasenotes.Clean(title, 60), Subheadline: releasenotes.Clean(subheadline, 100), TemplateIDs: templates, Part: part, Focus: focus})
+		focus, clickPoint, baselineAssetID := c.captureRenderContext(ctx, org, captureAssetID)
+		renders, err := c.automationRenderer.Render(ctx, AutomationRenderRequest{
+			OrganizationID: org, CampaignID: input.CampaignID, RunID: runID, NodeID: nodeID,
+			BrandKitID: input.BrandKitID, CaptureAssetID: captureAssetID,
+			Headline: releasenotes.Clean(title, 60), Subheadline: releasenotes.Clean(subheadline, 100),
+			TemplateIDs: templates, Part: part, Focus: focus, ClickPoint: clickPoint, BaselineAssetID: baselineAssetID,
+		})
 		if errors.Is(err, ErrRendererRefused) {
 			return automation.Outputs{}, ErrInvalidInput
 		}
@@ -262,21 +270,54 @@ func (c *Configuration) currentCapture(ctx context.Context, org, surfaceID strin
 	return "", ErrCaptureMissing
 }
 
-// captureFocusBox loads the persisted marker bounding box for a captured asset
-// via its primary-key CaptureID reference, avoiding table scans on capture attempts.
-func (c *Configuration) captureFocusBox(ctx context.Context, org, assetID string) map[string]float64 {
+// captureRenderContext loads the persisted marker bounding box, final click point,
+// and optional previous surface capture baseline asset ID for Studio rendering.
+func (c *Configuration) captureRenderContext(ctx context.Context, org, assetID string) (map[string]float64, map[string]float64, string) {
 	if assetID == "" {
-		return nil
+		return nil, nil, ""
 	}
+	var focus map[string]float64
+	var clickPoint map[string]float64
 	row, err := c.client.Asset.Query().Where(asset.ID(assetID), asset.OrganizationID(org)).Select(asset.FieldCaptureID).Only(ctx)
-	if err != nil || row.CaptureID == nil || *row.CaptureID == "" {
-		return nil
+	if err == nil && row.CaptureID != nil && *row.CaptureID != "" {
+		attempt, aErr := c.client.CaptureAttempt.Query().Where(
+			captureattempt.ID(*row.CaptureID),
+			captureattempt.OrganizationID(org),
+		).Select(captureattempt.FieldAssetID, captureattempt.FieldFocusBox, captureattempt.FieldClickPoints).Only(ctx)
+		if aErr == nil && attempt.AssetID != nil && *attempt.AssetID == assetID {
+			if len(attempt.FocusBox) > 0 {
+				focus = attempt.FocusBox
+			}
+			if n := len(attempt.ClickPoints); n > 0 {
+				last := attempt.ClickPoints[n-1]
+				if x, hasX := last["x"]; hasX {
+					if y, hasY := last["y"]; hasY {
+						pt := map[string]float64{"x": x, "y": y}
+						if idx, hasIdx := last["stepIndex"]; hasIdx && idx >= 0 {
+							pt["stepNumber"] = idx + 1
+						} else if num, hasNum := last["stepNumber"]; hasNum && num >= 1 {
+							pt["stepNumber"] = num
+						}
+						clickPoint = pt
+					}
+				}
+			}
+		}
 	}
-	attempt, err := c.client.CaptureAttempt.Query().Where(captureattempt.ID(*row.CaptureID), captureattempt.OrganizationID(org)).Select(captureattempt.FieldAssetID, captureattempt.FieldFocusBox).Only(ctx)
-	if err != nil || len(attempt.FocusBox) == 0 || attempt.AssetID == nil || *attempt.AssetID != assetID {
-		return nil
+	baselineAssetID := ""
+	if sc, scErr := c.client.SurfaceCapture.Query().Where(
+		surfacecapture.OrganizationID(org),
+		surfacecapture.AssetID(assetID),
+		surfacecapture.BaselineCaptureIDNotNil(),
+	).Select(surfacecapture.FieldBaselineCaptureID).First(ctx); scErr == nil && sc.BaselineCaptureID != nil && *sc.BaselineCaptureID != "" {
+		if prev, pErr := c.client.SurfaceCapture.Query().Where(
+			surfacecapture.ID(*sc.BaselineCaptureID),
+			surfacecapture.OrganizationID(org),
+		).Select(surfacecapture.FieldAssetID).Only(ctx); pErr == nil && prev.AssetID != "" && prev.AssetID != assetID {
+			baselineAssetID = prev.AssetID
+		}
 	}
-	return attempt.FocusBox
+	return focus, clickPoint, baselineAssetID
 }
 
 // ErrAutomationRendererUnavailable is retryable: another worker may render.

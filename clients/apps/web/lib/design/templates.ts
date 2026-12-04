@@ -23,6 +23,8 @@ import { DESIGN_DOCUMENT_VERSION, type DesignDocument, designDocumentSchema } fr
 export type DesignSlots = {
   /** Main screenshot, `asset:<id>`. */
   screenshot: string
+  /** Optional previous release screenshot (`asset:<id>`) for before/after comparison layouts. */
+  baselineScreenshot?: string
   /** Phone-shaped screenshot for phone frames; falls back to `screenshot`. */
   mobileScreenshot?: string
   headline?: string
@@ -331,6 +333,67 @@ const layouts: DesignTemplate[] = [
     id: 'layout-editorial',
     kind: 'layout',
     name: 'Editorial',
+    usesCopy: true,
+  },
+  {
+    aspectRatio: '16_9',
+    build: (slots) =>
+      document({
+        image: {
+          offset: { x: slots.baselineScreenshot ? 0.14 : 0, y: 0.12 },
+          scale: slots.baselineScreenshot ? 68 : 84,
+          src: slots.screenshot,
+        },
+        overlays: slots.baselineScreenshot
+          ? [
+              {
+                id: 'before-baseline-inset',
+                opacity: 0.92,
+                position: { x: 0.24, y: 0.58 },
+                size: 0.44,
+                src: slots.baselineScreenshot,
+              },
+            ]
+          : [],
+        template: 'template-midnight-focus',
+        texts: [
+          ...headlineTexts(slots, {
+            aspect: 16 / 9,
+            color: '#ffffff',
+            size: 0.04,
+            subSize: 0.018,
+            y: 7,
+          }),
+          ...(slots.baselineScreenshot
+            ? [
+                {
+                  color: '#94a3b8',
+                  fontFamily: 'inter' as never,
+                  fontSize: 0.015,
+                  fontWeight: '600',
+                  opacity: 0.9,
+                  orientation: 'horizontal' as const,
+                  position: { x: 24, y: 24 },
+                  text: 'BEFORE',
+                },
+                {
+                  color: '#34d399',
+                  fontFamily: 'inter' as never,
+                  fontSize: 0.015,
+                  fontWeight: '700',
+                  opacity: 1,
+                  orientation: 'horizontal' as const,
+                  position: { x: 66, y: 24 },
+                  text: 'AFTER',
+                },
+              ]
+            : []),
+        ],
+      }),
+    description: 'Side-by-side before and after release comparison card.',
+    id: 'layout-before-after',
+    kind: 'layout',
+    name: 'Before & After',
     usesCopy: true,
   },
 ]

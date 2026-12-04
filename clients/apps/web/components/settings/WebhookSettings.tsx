@@ -35,6 +35,9 @@ const EVENT_LABELS: Record<WebhookEvent, { description: string; label: string }>
   'draft.tags_changed': { description: 'Tags are added or removed.', label: 'Draft Tags Changed' },
   'post.completed': { description: 'A post finishes publishing on an account, with its live URL or failure code.', label: 'Post Completed' },
   'connection.needs_reconnect': { description: 'A connected social account stops renewing and needs to be reconnected.', label: 'Connection Needs Reconnect' },
+  'capture.intervention_requested': { description: 'An authenticated capture requires human login, MFA, or CAPTCHA completion.', label: 'Capture Intervention Requested' },
+  'capture.updated': { description: 'A capture job finishes or changes state.', label: 'Capture Updated' },
+  'release_kit.approved': { description: 'A release marketing kit is approved for publication.', label: 'Release Kit Approved' },
 }
 
 const ERROR_LABELS: Record<string, string> = {

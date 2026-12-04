@@ -104,7 +104,7 @@ func (s *Store) Outbox(ctx context.Context) (int, error) {
 // are kept, because notification receipts read their scope from them and
 // idempotent intake (releases, reviews, comments) finds earlier requests by
 // their keys. The outbox_event_retention index has the same predicate.
-const prunableOutbox = `"deliveredAt" IS NOT NULL AND "deadLetteredAt" IS NULL AND (type LIKE 'webhook.%' OR type IN ('github.observation','capture_job.dispatch','capture_connection.finish','release_automation.dispatch','release_automation.cancel','asset.deleted'))`
+const prunableOutbox = `"deliveredAt" IS NOT NULL AND "deadLetteredAt" IS NULL AND (type LIKE 'webhook.%' OR type IN ('github.observation','capture_job.dispatch','capture_connection.finish','capture_auth.dispatch','capture_auth.email','capture_bootstrap.dispatch','capture_vault.dispatch','release_automation.dispatch','release_automation.cancel','asset.deleted'))`
 
 const retentionBatch = 1000
 
@@ -140,7 +140,8 @@ func productEvent(kind string) bool {
 	switch kind {
 	case "source_change.collected", "release.ingested", "source_app.connected", "deployment.succeeded",
 		"campaign_posts.submitted", "campaign_posts.decided", "release_automation.dispatch", "release_automation.cancel", "github.observation",
-		"capture_job.dispatch", "capture_connection.finish", "release_readiness.kit_prepare_requested", "release_readiness.export_requested":
+		"capture_job.dispatch", "capture_connection.finish", "capture_auth.dispatch", "capture_auth.email", "capture_bootstrap.dispatch", "capture_vault.dispatch",
+		"release_readiness.kit_prepare_requested", "release_readiness.export_requested":
 		return true
 	}
 	return false

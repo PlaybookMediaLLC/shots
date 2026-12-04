@@ -7,6 +7,11 @@ export const frontendProviderSchema = z.enum([
   'netlify',
   'cloudflare_pages',
   'cloudflare_workers',
+  'gitlab',
+  'railway',
+  'render',
+  'fly',
+  'linear',
 ])
 /** An explicitly selected check, including its provenance and correlation scope. */
 export const frontendCheckRuleSchema = z

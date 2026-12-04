@@ -68,6 +68,10 @@ type CaptureJob struct {
 	AssetID *string `json:"asset_id,omitempty"`
 	// SequenceAssetIds holds the value of the "sequence_asset_ids" field.
 	SequenceAssetIds []string `json:"sequence_asset_ids,omitempty"`
+	// TargetOriginOverride holds the value of the "target_origin_override" field.
+	TargetOriginOverride *string `json:"target_origin_override,omitempty"`
+	// MotionClipAssetID holds the value of the "motion_clip_asset_id" field.
+	MotionClipAssetID *string `json:"motion_clip_asset_id,omitempty"`
 	// ResumeCount holds the value of the "resume_count" field.
 	ResumeCount int `json:"resume_count,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
@@ -86,7 +90,7 @@ func (*CaptureJob) scanValues(columns []string) ([]any, error) {
 			values[i] = new([]byte)
 		case capturejob.FieldRecipeVersion, capturejob.FieldAttempts, capturejob.FieldNavigationAttempts, capturejob.FieldConnectionGeneration, capturejob.FieldFencingToken, capturejob.FieldResumeCount:
 			values[i] = new(sql.NullInt64)
-		case capturejob.FieldID, capturejob.FieldOrganizationID, capturejob.FieldReleaseID, capturejob.FieldRecipeID, capturejob.FieldStatus, capturejob.FieldPhase, capturejob.FieldKind, capturejob.FieldTriggerRunID, capturejob.FieldIdempotencyKey, capturejob.FieldSurfaceID, capturejob.FieldAppConnectionID, capturejob.FieldDeploymentEventID, capturejob.FieldExpectedRevision, capturejob.FieldRecipeHash, capturejob.FieldObjectiveEvidence, capturejob.FieldFailureCode, capturejob.FieldRequestedByUserID, capturejob.FieldSurfaceCaptureID, capturejob.FieldAssetID:
+		case capturejob.FieldID, capturejob.FieldOrganizationID, capturejob.FieldReleaseID, capturejob.FieldRecipeID, capturejob.FieldStatus, capturejob.FieldPhase, capturejob.FieldKind, capturejob.FieldTriggerRunID, capturejob.FieldIdempotencyKey, capturejob.FieldSurfaceID, capturejob.FieldAppConnectionID, capturejob.FieldDeploymentEventID, capturejob.FieldExpectedRevision, capturejob.FieldRecipeHash, capturejob.FieldObjectiveEvidence, capturejob.FieldFailureCode, capturejob.FieldRequestedByUserID, capturejob.FieldSurfaceCaptureID, capturejob.FieldAssetID, capturejob.FieldTargetOriginOverride, capturejob.FieldMotionClipAssetID:
 			values[i] = new(sql.NullString)
 		case capturejob.FieldDeadlineAt, capturejob.FieldCreatedAt, capturejob.FieldUpdatedAt:
 			values[i] = new(sql.NullTime)
@@ -276,6 +280,20 @@ func (_m *CaptureJob) assignValues(columns []string, values []any) error {
 					return fmt.Errorf("unmarshal field sequence_asset_ids: %w", err)
 				}
 			}
+		case capturejob.FieldTargetOriginOverride:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field target_origin_override", values[i])
+			} else if value.Valid {
+				_m.TargetOriginOverride = new(string)
+				*_m.TargetOriginOverride = value.String
+			}
+		case capturejob.FieldMotionClipAssetID:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field motion_clip_asset_id", values[i])
+			} else if value.Valid {
+				_m.MotionClipAssetID = new(string)
+				*_m.MotionClipAssetID = value.String
+			}
 		case capturejob.FieldResumeCount:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
 				return fmt.Errorf("unexpected type %T for field resume_count", values[i])
@@ -430,6 +448,16 @@ func (_m *CaptureJob) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("sequence_asset_ids=")
 	builder.WriteString(fmt.Sprintf("%v", _m.SequenceAssetIds))
+	builder.WriteString(", ")
+	if v := _m.TargetOriginOverride; v != nil {
+		builder.WriteString("target_origin_override=")
+		builder.WriteString(*v)
+	}
+	builder.WriteString(", ")
+	if v := _m.MotionClipAssetID; v != nil {
+		builder.WriteString("motion_clip_asset_id=")
+		builder.WriteString(*v)
+	}
 	builder.WriteString(", ")
 	builder.WriteString("resume_count=")
 	builder.WriteString(fmt.Sprintf("%v", _m.ResumeCount))

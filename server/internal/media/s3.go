@@ -92,13 +92,22 @@ func NewS3StoreFromEnvironment() (*S3Store, error) {
 	return store, nil
 }
 
-// SignUpload signs a write-once PUT: the caller must send If-None-Match: *,
-// so a replayed URL cannot overwrite bytes that were already uploaded.
+// SignUpload signs a write-once PUT valid for 2 minutes: the caller must send
+// If-None-Match: *, so a replayed URL cannot overwrite bytes already stored.
 func (s *S3Store) SignUpload(ctx context.Context, key, mediaType string) (string, error) {
+	return s.SignUploadFor(ctx, key, mediaType, 2*time.Minute)
+}
+
+// SignUploadFor signs a write-once PUT valid for expires, for async workers
+// whose capture or transcode window exceeds 2 minutes.
+func (s *S3Store) SignUploadFor(ctx context.Context, key, mediaType string, expires time.Duration) (string, error) {
+	if expires <= 0 {
+		expires = 2 * time.Minute
+	}
 	request, err := s.signer.PresignPutObject(ctx, &s3.PutObjectInput{
 		Bucket: aws.String(s.bucket), Key: aws.String(key), ContentType: aws.String(mediaType),
 		IfNoneMatch: aws.String("*"),
-	}, s3.WithPresignExpires(2*time.Minute))
+	}, s3.WithPresignExpires(expires))
 	if err != nil {
 		return "", fmt.Errorf("sign media upload: %w", err)
 	}
@@ -360,6 +369,9 @@ func (s *S3Store) OpenRange(ctx context.Context, key, rangeHeader string) (*Obje
 
 func (s *S3Store) Read(ctx context.Context, key string) ([]byte, error) {
 	response, err := s.client.GetObject(ctx, &s3.GetObjectInput{Bucket: aws.String(s.bucket), Key: aws.String(key)})
+	if missingObject(err) {
+		return nil, fmt.Errorf("%w: %v", ErrObjectNotFound, err)
+	}
 	if err != nil {
 		return nil, err
 	}

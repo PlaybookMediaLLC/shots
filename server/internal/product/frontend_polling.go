@@ -56,6 +56,9 @@ func (c *Configuration) PollFrontends(ctx context.Context) (int, error) {
 			if count >= 20 {
 				break
 			}
+			if isWebhookOnlyFrontendProvider(s.Provider) {
+				continue
+			}
 			if until, e := time.Parse(time.RFC3339Nano, s.Checkpoint["retryAfter"]); e == nil && time.Now().Before(until) {
 				continue
 			}
@@ -100,7 +103,7 @@ func (c *Configuration) pollFrontend(ctx context.Context, s *ent.FrontendSource)
 	if s.Provider == "github" {
 		return c.recoverFrontendGitHub(ctx, s, since, started)
 	}
-	token, err := webhooks.Open(c.webhookKey, s.EncryptedToken)
+	token, err := webhooks.OpenForTenant(c.webhookKey, s.OrganizationID, "frontend_token", s.EncryptedToken)
 	if err != nil {
 		return &fd.APIError{Code: "credential_unavailable"}
 	}

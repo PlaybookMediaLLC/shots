@@ -94,6 +94,11 @@ func Environment(v string) predicate.ProductSurface {
 	return predicate.ProductSurface(sql.FieldEQ(FieldEnvironment, v))
 }
 
+// EnvironmentProfileID applies equality check predicate on the "environment_profile_id" field. It's identical to EnvironmentProfileIDEQ.
+func EnvironmentProfileID(v string) predicate.ProductSurface {
+	return predicate.ProductSurface(sql.FieldEQ(FieldEnvironmentProfileID, v))
+}
+
 // Description applies equality check predicate on the "description" field. It's identical to DescriptionEQ.
 func Description(v string) predicate.ProductSurface {
 	return predicate.ProductSurface(sql.FieldEQ(FieldDescription, v))
@@ -517,6 +522,91 @@ func EnvironmentEqualFold(v string) predicate.ProductSurface {
 // EnvironmentContainsFold applies the ContainsFold predicate on the "environment" field.
 func EnvironmentContainsFold(v string) predicate.ProductSurface {
 	return predicate.ProductSurface(sql.FieldContainsFold(FieldEnvironment, v))
+}
+
+// EnvironmentProfileIDEQ applies the EQ predicate on the "environment_profile_id" field.
+func EnvironmentProfileIDEQ(v string) predicate.ProductSurface {
+	return predicate.ProductSurface(sql.FieldEQ(FieldEnvironmentProfileID, v))
+}
+
+// EnvironmentProfileIDNEQ applies the NEQ predicate on the "environment_profile_id" field.
+func EnvironmentProfileIDNEQ(v string) predicate.ProductSurface {
+	return predicate.ProductSurface(sql.FieldNEQ(FieldEnvironmentProfileID, v))
+}
+
+// EnvironmentProfileIDIn applies the In predicate on the "environment_profile_id" field.
+func EnvironmentProfileIDIn(vs ...string) predicate.ProductSurface {
+	return predicate.ProductSurface(sql.FieldIn(FieldEnvironmentProfileID, vs...))
+}
+
+// EnvironmentProfileIDNotIn applies the NotIn predicate on the "environment_profile_id" field.
+func EnvironmentProfileIDNotIn(vs ...string) predicate.ProductSurface {
+	return predicate.ProductSurface(sql.FieldNotIn(FieldEnvironmentProfileID, vs...))
+}
+
+// EnvironmentProfileIDGT applies the GT predicate on the "environment_profile_id" field.
+func EnvironmentProfileIDGT(v string) predicate.ProductSurface {
+	return predicate.ProductSurface(sql.FieldGT(FieldEnvironmentProfileID, v))
+}
+
+// EnvironmentProfileIDGTE applies the GTE predicate on the "environment_profile_id" field.
+func EnvironmentProfileIDGTE(v string) predicate.ProductSurface {
+	return predicate.ProductSurface(sql.FieldGTE(FieldEnvironmentProfileID, v))
+}
+
+// EnvironmentProfileIDLT applies the LT predicate on the "environment_profile_id" field.
+func EnvironmentProfileIDLT(v string) predicate.ProductSurface {
+	return predicate.ProductSurface(sql.FieldLT(FieldEnvironmentProfileID, v))
+}
+
+// EnvironmentProfileIDLTE applies the LTE predicate on the "environment_profile_id" field.
+func EnvironmentProfileIDLTE(v string) predicate.ProductSurface {
+	return predicate.ProductSurface(sql.FieldLTE(FieldEnvironmentProfileID, v))
+}
+
+// EnvironmentProfileIDContains applies the Contains predicate on the "environment_profile_id" field.
+func EnvironmentProfileIDContains(v string) predicate.ProductSurface {
+	return predicate.ProductSurface(sql.FieldContains(FieldEnvironmentProfileID, v))
+}
+
+// EnvironmentProfileIDHasPrefix applies the HasPrefix predicate on the "environment_profile_id" field.
+func EnvironmentProfileIDHasPrefix(v string) predicate.ProductSurface {
+	return predicate.ProductSurface(sql.FieldHasPrefix(FieldEnvironmentProfileID, v))
+}
+
+// EnvironmentProfileIDHasSuffix applies the HasSuffix predicate on the "environment_profile_id" field.
+func EnvironmentProfileIDHasSuffix(v string) predicate.ProductSurface {
+	return predicate.ProductSurface(sql.FieldHasSuffix(FieldEnvironmentProfileID, v))
+}
+
+// EnvironmentProfileIDIsNil applies the IsNil predicate on the "environment_profile_id" field.
+func EnvironmentProfileIDIsNil() predicate.ProductSurface {
+	return predicate.ProductSurface(sql.FieldIsNull(FieldEnvironmentProfileID))
+}
+
+// EnvironmentProfileIDNotNil applies the NotNil predicate on the "environment_profile_id" field.
+func EnvironmentProfileIDNotNil() predicate.ProductSurface {
+	return predicate.ProductSurface(sql.FieldNotNull(FieldEnvironmentProfileID))
+}
+
+// EnvironmentProfileIDEqualFold applies the EqualFold predicate on the "environment_profile_id" field.
+func EnvironmentProfileIDEqualFold(v string) predicate.ProductSurface {
+	return predicate.ProductSurface(sql.FieldEqualFold(FieldEnvironmentProfileID, v))
+}
+
+// EnvironmentProfileIDContainsFold applies the ContainsFold predicate on the "environment_profile_id" field.
+func EnvironmentProfileIDContainsFold(v string) predicate.ProductSurface {
+	return predicate.ProductSurface(sql.FieldContainsFold(FieldEnvironmentProfileID, v))
+}
+
+// CodePathGlobsIsNil applies the IsNil predicate on the "code_path_globs" field.
+func CodePathGlobsIsNil() predicate.ProductSurface {
+	return predicate.ProductSurface(sql.FieldIsNull(FieldCodePathGlobs))
+}
+
+// CodePathGlobsNotNil applies the NotNil predicate on the "code_path_globs" field.
+func CodePathGlobsNotNil() predicate.ProductSurface {
+	return predicate.ProductSurface(sql.FieldNotNull(FieldCodePathGlobs))
 }
 
 // DescriptionEQ applies the EQ predicate on the "description" field.

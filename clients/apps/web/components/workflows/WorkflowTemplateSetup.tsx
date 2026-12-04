@@ -1,5 +1,6 @@
 'use client'
 
+import { useQuery } from '@tanstack/react-query'
 import Link from 'next/link'
 import { useState } from 'react'
 import { DesignTemplatePreview } from '@/components/design/DesignTemplatePreview'
@@ -19,7 +20,9 @@ import type {
   AutomationLayout,
   AutomationOverview,
 } from '@/lib/api/contracts/release-automation'
+import { useTRPC } from '@/lib/trpc/react'
 import { actionAvailability, connectedSources } from '@/lib/workflows/actions'
+import { workflowCaptureRecipes } from '@/lib/workflows/capture'
 import {
   buildWorkflowTemplate,
   defaultTemplateInput,
@@ -45,6 +48,15 @@ export function WorkflowTemplateSetup({
   sourceId: string
   template: WorkflowTemplate
 }) {
+  const trpc = useTRPC()
+  const captureOverview = useQuery(
+    trpc.capture.overview.queryOptions(undefined, {
+      enabled: template.family === 'deployment.succeeded',
+    })
+  )
+  const signedInRecipes = captureOverview.data
+    ? workflowCaptureRecipes(captureOverview.data, sourceId)
+    : []
   const [input, setInput] = useState(() => defaultTemplateInput(template, overview))
   const returnTo = encodeURIComponent(`/workflows/new?template=${template.id}`)
   const generation = actionAvailability(overview, 'generate_copy')
@@ -61,8 +73,14 @@ export function WorkflowTemplateSetup({
         ...next,
         branch: next.branch.trim() || 'main',
         capture: next.capture && {
-          surfaceId: next.capture.surfaceId,
-          versionPath: next.capture.versionPath?.trim() || undefined,
+          ...(next.capture.matchRelease
+            ? { matchRelease: true }
+            : next.capture.recipeId
+              ? { recipeId: next.capture.recipeId }
+              : {
+                  surfaceId: next.capture.surfaceId,
+                  versionPath: next.capture.versionPath?.trim() || undefined,
+                }),
         },
       })
     )
@@ -278,59 +296,106 @@ export function WorkflowTemplateSetup({
           <Row
             description={
               capturing.available
-                ? 'Captures one product page for this deployment after your app reports the deployed commit, so creatives never show an older image.'
+                ? 'Captures fresh screenshots after deployment—either a public product page, an authenticated capture recipe, or AI-matched signed-in screens guided by changed PR files.'
                 : `Unavailable: ${capturing.reason}`
             }
             label="Deployment capture"
             layout="stacked"
           >
             <div className="grid w-full gap-3">
-              <Label className="grid gap-1 text-sm">
-                Product page
-                <Select
+              <Label className="flex items-center gap-2 text-sm">
+                <Checkbox
+                  checked={input.capture?.matchRelease ?? false}
                   disabled={!capturing.available}
-                  onValueChange={(next) =>
+                  onCheckedChange={(checked) =>
                     update({
-                      capture:
-                        next === EMPTY
-                          ? undefined
-                          : {
-                              surfaceId: next,
-                              versionPath: input.capture?.versionPath ?? '/api/version',
-                            },
+                      capture: checked === true ? { matchRelease: true } : undefined,
                     })
                   }
-                  value={input.capture?.surfaceId ?? EMPTY}
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={EMPTY}>Don&apos;t capture</SelectItem>
-                    {(overview.surfaces ?? []).map((surface) => (
-                      <SelectItem key={surface.id} value={surface.id}>
-                        {surface.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                />
+                AI release-matched signed-in capture (auto-pick up to 3 screens from PR diff &amp;
+                release notes)
               </Label>
-              {input.capture ? (
-                <Label className="grid gap-1 text-sm">
-                  Path that reports the deployed commit
-                  <Input
-                    maxLength={256}
-                    onChange={(event) =>
-                      update({
-                        capture: input.capture && {
-                          ...input.capture,
-                          versionPath: event.target.value,
-                        },
-                      })
-                    }
-                    value={input.capture.versionPath ?? ''}
-                  />
-                </Label>
+              {!input.capture?.matchRelease ? (
+                <>
+                  {signedInRecipes.length > 0 ? (
+                    <Label className="grid gap-1 text-sm">
+                      Signed-in capture recipe (optional)
+                      <Select
+                        disabled={!capturing.available}
+                        onValueChange={(next) =>
+                          update({
+                            capture: next === EMPTY ? undefined : { recipeId: next },
+                          })
+                        }
+                        value={input.capture?.recipeId ?? EMPTY}
+                      >
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value={EMPTY}>Use a public product page instead</SelectItem>
+                          {signedInRecipes.map((recipe) => (
+                            <SelectItem key={recipe.id} value={recipe.id}>
+                              {recipe.name} (v{recipe.version})
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </Label>
+                  ) : null}
+                  {!input.capture?.recipeId ? (
+                    <>
+                      <Label className="grid gap-1 text-sm">
+                        Product page
+                        <Select
+                          disabled={!capturing.available}
+                          onValueChange={(next) =>
+                            update({
+                              capture:
+                                next === EMPTY
+                                  ? undefined
+                                  : {
+                                      surfaceId: next,
+                                      versionPath: input.capture?.versionPath ?? '/api/version',
+                                    },
+                            })
+                          }
+                          value={input.capture?.surfaceId ?? EMPTY}
+                        >
+                          <SelectTrigger>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value={EMPTY}>Don&apos;t capture</SelectItem>
+                            {(overview.surfaces ?? []).map((surface) => (
+                              <SelectItem key={surface.id} value={surface.id}>
+                                {surface.name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </Label>
+                      {input.capture?.surfaceId ? (
+                        <Label className="grid gap-1 text-sm">
+                          Path that reports the deployed commit
+                          <Input
+                            maxLength={256}
+                            onChange={(event) =>
+                              update({
+                                capture: input.capture && {
+                                  ...input.capture,
+                                  versionPath: event.target.value,
+                                },
+                              })
+                            }
+                            value={input.capture.versionPath ?? ''}
+                          />
+                        </Label>
+                      ) : null}
+                    </>
+                  ) : null}
+                </>
               ) : null}
             </div>
           </Row>

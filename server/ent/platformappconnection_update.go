@@ -552,6 +552,114 @@ func (_u *PlatformAppConnectionUpdate) ClearLastAutoAuthenticatedAt() *PlatformA
 	return _u
 }
 
+// SetEnvironmentProfileID sets the "environment_profile_id" field.
+func (_u *PlatformAppConnectionUpdate) SetEnvironmentProfileID(v string) *PlatformAppConnectionUpdate {
+	_u.mutation.SetEnvironmentProfileID(v)
+	return _u
+}
+
+// SetNillableEnvironmentProfileID sets the "environment_profile_id" field if the given value is not nil.
+func (_u *PlatformAppConnectionUpdate) SetNillableEnvironmentProfileID(v *string) *PlatformAppConnectionUpdate {
+	if v != nil {
+		_u.SetEnvironmentProfileID(*v)
+	}
+	return _u
+}
+
+// ClearEnvironmentProfileID clears the value of the "environment_profile_id" field.
+func (_u *PlatformAppConnectionUpdate) ClearEnvironmentProfileID() *PlatformAppConnectionUpdate {
+	_u.mutation.ClearEnvironmentProfileID()
+	return _u
+}
+
+// SetRuntimeProvider sets the "runtime_provider" field.
+func (_u *PlatformAppConnectionUpdate) SetRuntimeProvider(v string) *PlatformAppConnectionUpdate {
+	_u.mutation.SetRuntimeProvider(v)
+	return _u
+}
+
+// SetNillableRuntimeProvider sets the "runtime_provider" field if the given value is not nil.
+func (_u *PlatformAppConnectionUpdate) SetNillableRuntimeProvider(v *string) *PlatformAppConnectionUpdate {
+	if v != nil {
+		_u.SetRuntimeProvider(*v)
+	}
+	return _u
+}
+
+// SetBrowserbaseContextID sets the "browserbase_context_id" field.
+func (_u *PlatformAppConnectionUpdate) SetBrowserbaseContextID(v string) *PlatformAppConnectionUpdate {
+	_u.mutation.SetBrowserbaseContextID(v)
+	return _u
+}
+
+// SetNillableBrowserbaseContextID sets the "browserbase_context_id" field if the given value is not nil.
+func (_u *PlatformAppConnectionUpdate) SetNillableBrowserbaseContextID(v *string) *PlatformAppConnectionUpdate {
+	if v != nil {
+		_u.SetBrowserbaseContextID(*v)
+	}
+	return _u
+}
+
+// ClearBrowserbaseContextID clears the value of the "browserbase_context_id" field.
+func (_u *PlatformAppConnectionUpdate) ClearBrowserbaseContextID() *PlatformAppConnectionUpdate {
+	_u.mutation.ClearBrowserbaseContextID()
+	return _u
+}
+
+// SetAccessHeadersCiphertext sets the "access_headers_ciphertext" field.
+func (_u *PlatformAppConnectionUpdate) SetAccessHeadersCiphertext(v string) *PlatformAppConnectionUpdate {
+	_u.mutation.SetAccessHeadersCiphertext(v)
+	return _u
+}
+
+// SetNillableAccessHeadersCiphertext sets the "access_headers_ciphertext" field if the given value is not nil.
+func (_u *PlatformAppConnectionUpdate) SetNillableAccessHeadersCiphertext(v *string) *PlatformAppConnectionUpdate {
+	if v != nil {
+		_u.SetAccessHeadersCiphertext(*v)
+	}
+	return _u
+}
+
+// ClearAccessHeadersCiphertext clears the value of the "access_headers_ciphertext" field.
+func (_u *PlatformAppConnectionUpdate) ClearAccessHeadersCiphertext() *PlatformAppConnectionUpdate {
+	_u.mutation.ClearAccessHeadersCiphertext()
+	return _u
+}
+
+// SetAuthStrategy sets the "auth_strategy" field.
+func (_u *PlatformAppConnectionUpdate) SetAuthStrategy(v string) *PlatformAppConnectionUpdate {
+	_u.mutation.SetAuthStrategy(v)
+	return _u
+}
+
+// SetNillableAuthStrategy sets the "auth_strategy" field if the given value is not nil.
+func (_u *PlatformAppConnectionUpdate) SetNillableAuthStrategy(v *string) *PlatformAppConnectionUpdate {
+	if v != nil {
+		_u.SetAuthStrategy(*v)
+	}
+	return _u
+}
+
+// SetKmsKeyID sets the "kms_key_id" field.
+func (_u *PlatformAppConnectionUpdate) SetKmsKeyID(v string) *PlatformAppConnectionUpdate {
+	_u.mutation.SetKmsKeyID(v)
+	return _u
+}
+
+// SetNillableKmsKeyID sets the "kms_key_id" field if the given value is not nil.
+func (_u *PlatformAppConnectionUpdate) SetNillableKmsKeyID(v *string) *PlatformAppConnectionUpdate {
+	if v != nil {
+		_u.SetKmsKeyID(*v)
+	}
+	return _u
+}
+
+// ClearKmsKeyID clears the value of the "kms_key_id" field.
+func (_u *PlatformAppConnectionUpdate) ClearKmsKeyID() *PlatformAppConnectionUpdate {
+	_u.mutation.ClearKmsKeyID()
+	return _u
+}
+
 // SetUpdatedAt sets the "updated_at" field.
 func (_u *PlatformAppConnectionUpdate) SetUpdatedAt(v time.Time) *PlatformAppConnectionUpdate {
 	_u.mutation.SetUpdatedAt(v)
@@ -782,6 +890,36 @@ func (_u *PlatformAppConnectionUpdate) sqlSave(ctx context.Context) (_node int, 
 	}
 	if _u.mutation.LastAutoAuthenticatedAtCleared() {
 		_spec.ClearField(platformappconnection.FieldLastAutoAuthenticatedAt, field.TypeTime)
+	}
+	if value, ok := _u.mutation.EnvironmentProfileID(); ok {
+		_spec.SetField(platformappconnection.FieldEnvironmentProfileID, field.TypeString, value)
+	}
+	if _u.mutation.EnvironmentProfileIDCleared() {
+		_spec.ClearField(platformappconnection.FieldEnvironmentProfileID, field.TypeString)
+	}
+	if value, ok := _u.mutation.RuntimeProvider(); ok {
+		_spec.SetField(platformappconnection.FieldRuntimeProvider, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.BrowserbaseContextID(); ok {
+		_spec.SetField(platformappconnection.FieldBrowserbaseContextID, field.TypeString, value)
+	}
+	if _u.mutation.BrowserbaseContextIDCleared() {
+		_spec.ClearField(platformappconnection.FieldBrowserbaseContextID, field.TypeString)
+	}
+	if value, ok := _u.mutation.AccessHeadersCiphertext(); ok {
+		_spec.SetField(platformappconnection.FieldAccessHeadersCiphertext, field.TypeString, value)
+	}
+	if _u.mutation.AccessHeadersCiphertextCleared() {
+		_spec.ClearField(platformappconnection.FieldAccessHeadersCiphertext, field.TypeString)
+	}
+	if value, ok := _u.mutation.AuthStrategy(); ok {
+		_spec.SetField(platformappconnection.FieldAuthStrategy, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.KmsKeyID(); ok {
+		_spec.SetField(platformappconnection.FieldKmsKeyID, field.TypeString, value)
+	}
+	if _u.mutation.KmsKeyIDCleared() {
+		_spec.ClearField(platformappconnection.FieldKmsKeyID, field.TypeString)
 	}
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(platformappconnection.FieldUpdatedAt, field.TypeTime, value)
@@ -1329,6 +1467,114 @@ func (_u *PlatformAppConnectionUpdateOne) ClearLastAutoAuthenticatedAt() *Platfo
 	return _u
 }
 
+// SetEnvironmentProfileID sets the "environment_profile_id" field.
+func (_u *PlatformAppConnectionUpdateOne) SetEnvironmentProfileID(v string) *PlatformAppConnectionUpdateOne {
+	_u.mutation.SetEnvironmentProfileID(v)
+	return _u
+}
+
+// SetNillableEnvironmentProfileID sets the "environment_profile_id" field if the given value is not nil.
+func (_u *PlatformAppConnectionUpdateOne) SetNillableEnvironmentProfileID(v *string) *PlatformAppConnectionUpdateOne {
+	if v != nil {
+		_u.SetEnvironmentProfileID(*v)
+	}
+	return _u
+}
+
+// ClearEnvironmentProfileID clears the value of the "environment_profile_id" field.
+func (_u *PlatformAppConnectionUpdateOne) ClearEnvironmentProfileID() *PlatformAppConnectionUpdateOne {
+	_u.mutation.ClearEnvironmentProfileID()
+	return _u
+}
+
+// SetRuntimeProvider sets the "runtime_provider" field.
+func (_u *PlatformAppConnectionUpdateOne) SetRuntimeProvider(v string) *PlatformAppConnectionUpdateOne {
+	_u.mutation.SetRuntimeProvider(v)
+	return _u
+}
+
+// SetNillableRuntimeProvider sets the "runtime_provider" field if the given value is not nil.
+func (_u *PlatformAppConnectionUpdateOne) SetNillableRuntimeProvider(v *string) *PlatformAppConnectionUpdateOne {
+	if v != nil {
+		_u.SetRuntimeProvider(*v)
+	}
+	return _u
+}
+
+// SetBrowserbaseContextID sets the "browserbase_context_id" field.
+func (_u *PlatformAppConnectionUpdateOne) SetBrowserbaseContextID(v string) *PlatformAppConnectionUpdateOne {
+	_u.mutation.SetBrowserbaseContextID(v)
+	return _u
+}
+
+// SetNillableBrowserbaseContextID sets the "browserbase_context_id" field if the given value is not nil.
+func (_u *PlatformAppConnectionUpdateOne) SetNillableBrowserbaseContextID(v *string) *PlatformAppConnectionUpdateOne {
+	if v != nil {
+		_u.SetBrowserbaseContextID(*v)
+	}
+	return _u
+}
+
+// ClearBrowserbaseContextID clears the value of the "browserbase_context_id" field.
+func (_u *PlatformAppConnectionUpdateOne) ClearBrowserbaseContextID() *PlatformAppConnectionUpdateOne {
+	_u.mutation.ClearBrowserbaseContextID()
+	return _u
+}
+
+// SetAccessHeadersCiphertext sets the "access_headers_ciphertext" field.
+func (_u *PlatformAppConnectionUpdateOne) SetAccessHeadersCiphertext(v string) *PlatformAppConnectionUpdateOne {
+	_u.mutation.SetAccessHeadersCiphertext(v)
+	return _u
+}
+
+// SetNillableAccessHeadersCiphertext sets the "access_headers_ciphertext" field if the given value is not nil.
+func (_u *PlatformAppConnectionUpdateOne) SetNillableAccessHeadersCiphertext(v *string) *PlatformAppConnectionUpdateOne {
+	if v != nil {
+		_u.SetAccessHeadersCiphertext(*v)
+	}
+	return _u
+}
+
+// ClearAccessHeadersCiphertext clears the value of the "access_headers_ciphertext" field.
+func (_u *PlatformAppConnectionUpdateOne) ClearAccessHeadersCiphertext() *PlatformAppConnectionUpdateOne {
+	_u.mutation.ClearAccessHeadersCiphertext()
+	return _u
+}
+
+// SetAuthStrategy sets the "auth_strategy" field.
+func (_u *PlatformAppConnectionUpdateOne) SetAuthStrategy(v string) *PlatformAppConnectionUpdateOne {
+	_u.mutation.SetAuthStrategy(v)
+	return _u
+}
+
+// SetNillableAuthStrategy sets the "auth_strategy" field if the given value is not nil.
+func (_u *PlatformAppConnectionUpdateOne) SetNillableAuthStrategy(v *string) *PlatformAppConnectionUpdateOne {
+	if v != nil {
+		_u.SetAuthStrategy(*v)
+	}
+	return _u
+}
+
+// SetKmsKeyID sets the "kms_key_id" field.
+func (_u *PlatformAppConnectionUpdateOne) SetKmsKeyID(v string) *PlatformAppConnectionUpdateOne {
+	_u.mutation.SetKmsKeyID(v)
+	return _u
+}
+
+// SetNillableKmsKeyID sets the "kms_key_id" field if the given value is not nil.
+func (_u *PlatformAppConnectionUpdateOne) SetNillableKmsKeyID(v *string) *PlatformAppConnectionUpdateOne {
+	if v != nil {
+		_u.SetKmsKeyID(*v)
+	}
+	return _u
+}
+
+// ClearKmsKeyID clears the value of the "kms_key_id" field.
+func (_u *PlatformAppConnectionUpdateOne) ClearKmsKeyID() *PlatformAppConnectionUpdateOne {
+	_u.mutation.ClearKmsKeyID()
+	return _u
+}
+
 // SetUpdatedAt sets the "updated_at" field.
 func (_u *PlatformAppConnectionUpdateOne) SetUpdatedAt(v time.Time) *PlatformAppConnectionUpdateOne {
 	_u.mutation.SetUpdatedAt(v)
@@ -1589,6 +1835,36 @@ func (_u *PlatformAppConnectionUpdateOne) sqlSave(ctx context.Context) (_node *P
 	}
 	if _u.mutation.LastAutoAuthenticatedAtCleared() {
 		_spec.ClearField(platformappconnection.FieldLastAutoAuthenticatedAt, field.TypeTime)
+	}
+	if value, ok := _u.mutation.EnvironmentProfileID(); ok {
+		_spec.SetField(platformappconnection.FieldEnvironmentProfileID, field.TypeString, value)
+	}
+	if _u.mutation.EnvironmentProfileIDCleared() {
+		_spec.ClearField(platformappconnection.FieldEnvironmentProfileID, field.TypeString)
+	}
+	if value, ok := _u.mutation.RuntimeProvider(); ok {
+		_spec.SetField(platformappconnection.FieldRuntimeProvider, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.BrowserbaseContextID(); ok {
+		_spec.SetField(platformappconnection.FieldBrowserbaseContextID, field.TypeString, value)
+	}
+	if _u.mutation.BrowserbaseContextIDCleared() {
+		_spec.ClearField(platformappconnection.FieldBrowserbaseContextID, field.TypeString)
+	}
+	if value, ok := _u.mutation.AccessHeadersCiphertext(); ok {
+		_spec.SetField(platformappconnection.FieldAccessHeadersCiphertext, field.TypeString, value)
+	}
+	if _u.mutation.AccessHeadersCiphertextCleared() {
+		_spec.ClearField(platformappconnection.FieldAccessHeadersCiphertext, field.TypeString)
+	}
+	if value, ok := _u.mutation.AuthStrategy(); ok {
+		_spec.SetField(platformappconnection.FieldAuthStrategy, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.KmsKeyID(); ok {
+		_spec.SetField(platformappconnection.FieldKmsKeyID, field.TypeString, value)
+	}
+	if _u.mutation.KmsKeyIDCleared() {
+		_spec.ClearField(platformappconnection.FieldKmsKeyID, field.TypeString)
 	}
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(platformappconnection.FieldUpdatedAt, field.TypeTime, value)

@@ -330,6 +330,34 @@ func (_c *CaptureJobCreate) SetSequenceAssetIds(v []string) *CaptureJobCreate {
 	return _c
 }
 
+// SetTargetOriginOverride sets the "target_origin_override" field.
+func (_c *CaptureJobCreate) SetTargetOriginOverride(v string) *CaptureJobCreate {
+	_c.mutation.SetTargetOriginOverride(v)
+	return _c
+}
+
+// SetNillableTargetOriginOverride sets the "target_origin_override" field if the given value is not nil.
+func (_c *CaptureJobCreate) SetNillableTargetOriginOverride(v *string) *CaptureJobCreate {
+	if v != nil {
+		_c.SetTargetOriginOverride(*v)
+	}
+	return _c
+}
+
+// SetMotionClipAssetID sets the "motion_clip_asset_id" field.
+func (_c *CaptureJobCreate) SetMotionClipAssetID(v string) *CaptureJobCreate {
+	_c.mutation.SetMotionClipAssetID(v)
+	return _c
+}
+
+// SetNillableMotionClipAssetID sets the "motion_clip_asset_id" field if the given value is not nil.
+func (_c *CaptureJobCreate) SetNillableMotionClipAssetID(v *string) *CaptureJobCreate {
+	if v != nil {
+		_c.SetMotionClipAssetID(*v)
+	}
+	return _c
+}
+
 // SetResumeCount sets the "resume_count" field.
 func (_c *CaptureJobCreate) SetResumeCount(v int) *CaptureJobCreate {
 	_c.mutation.SetResumeCount(v)
@@ -648,6 +676,14 @@ func (_c *CaptureJobCreate) createSpec() (*CaptureJob, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.SequenceAssetIds(); ok {
 		_spec.SetField(capturejob.FieldSequenceAssetIds, field.TypeJSON, value)
 		_node.SequenceAssetIds = value
+	}
+	if value, ok := _c.mutation.TargetOriginOverride(); ok {
+		_spec.SetField(capturejob.FieldTargetOriginOverride, field.TypeString, value)
+		_node.TargetOriginOverride = &value
+	}
+	if value, ok := _c.mutation.MotionClipAssetID(); ok {
+		_spec.SetField(capturejob.FieldMotionClipAssetID, field.TypeString, value)
+		_node.MotionClipAssetID = &value
 	}
 	if value, ok := _c.mutation.ResumeCount(); ok {
 		_spec.SetField(capturejob.FieldResumeCount, field.TypeInt, value)

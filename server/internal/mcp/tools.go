@@ -108,6 +108,10 @@ var toolTable = []struct {
 	{"listContentDraftActivity", readOnly, 0, listContentDraftActivity, ""},
 	{"listDraftComments", readOnly, 0, listDraftComments, ""},
 	{"mutateDraftComment", destructive, 0, mutateDraftComment, ""},
+	{"listEnvironments", readOnly, 0, listEnvironments, ""},
+	{"listProductSurfaces", readOnly, 0, listProductSurfaces, ""},
+	{"listCaptureRecipes", readOnly, 0, listCaptureRecipes, ""},
+	{"createCaptureJob", write, 0, createCaptureJob, ""},
 }
 
 func buildTools() ([]*shotsTool, error) {
@@ -577,4 +581,71 @@ func cancelScheduledPost(ctx context.Context, s *Server, actor product.Actor, ar
 		return nil, err
 	}
 	return map[string]any{"scheduledPost": product.ScheduledPostView(post)}, nil
+}
+
+func listEnvironments(ctx context.Context, s *Server, actor product.Actor, _ map[string]any) (any, error) {
+	items, err := s.config.Product.ListEnvironmentProfiles(ctx, actor)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"environments": items}, nil
+}
+
+func listProductSurfaces(ctx context.Context, s *Server, actor product.Actor, _ map[string]any) (any, error) {
+	if err := s.config.Product.AuthorizeRead(ctx, actor); err != nil {
+		return nil, err
+	}
+	rows, err := s.config.Product.ListProductSurfaces(ctx, actor.OrganizationID)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]map[string]any, 0, len(rows))
+	for _, v := range rows {
+		globs := v.CodePathGlobs
+		if globs == nil {
+			globs = []string{}
+		}
+		tags := v.FeatureTags
+		if tags == nil {
+			tags = []string{}
+		}
+		assets := v.ScreenshotAssetIds
+		if assets == nil {
+			assets = []string{}
+		}
+		items = append(items, map[string]any{
+			"id": v.ID, "organizationId": v.OrganizationID, "name": v.Name, "slug": v.Slug, "url": v.URL,
+			"environment": v.Environment, "environmentProfileId": v.EnvironmentProfileID, "description": v.Description,
+			"featureTags": tags, "codePathGlobs": globs, "screenshotAssetIds": assets,
+			"lastCapturedAt": v.LastCapturedAt, "lastCaptureFailureCode": v.LastCaptureFailureCode,
+			"createdAt": v.CreatedAt, "updatedAt": v.UpdatedAt,
+		})
+	}
+	return map[string]any{"productSurfaces": items}, nil
+}
+
+func listCaptureRecipes(ctx context.Context, s *Server, actor product.Actor, _ map[string]any) (any, error) {
+	items, err := s.config.Product.ListCaptureRecipes(ctx, actor)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"recipes": items}, nil
+}
+
+func createCaptureJob(ctx context.Context, s *Server, actor product.Actor, args map[string]any) (any, error) {
+	var input struct {
+		RecipeID string `json:"recipeId"`
+		Test     bool   `json:"test"`
+	}
+	if err := decode(args, &input); err != nil || strings.TrimSpace(input.RecipeID) == "" {
+		return nil, failWith(http.StatusBadRequest, "Provide a valid recipeId.")
+	}
+	if input.Test {
+		return nil, failWith(http.StatusForbidden, "Test captures require a signed-in workspace admin session.")
+	}
+	job, err := s.config.Product.RequestCaptureJob(ctx, actor, input.RecipeID, product.CaptureJobRequest{Source: "agent"})
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"job": job}, nil
 }

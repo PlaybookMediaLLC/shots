@@ -13,13 +13,39 @@ import (
 	"github.com/go-rod/rod/lib/proto"
 )
 
-// State is the authentication a connection keeps: cookies and local storage
-// for approved hosts only. A broad identity-provider session is left behind.
-// Session storage, IndexedDB, device-bound sessions, and passkeys are not
-// portable this way; an app relying on them fails Verify and stays unconnected.
+// maxIndexedDBBytes caps serialized IndexedDB session data per origin so large
+// client caches never bloat encrypted session blobs.
+const maxIndexedDBBytes = 2 << 20
+
+// IndexedDBStore holds key/value records from one IndexedDB object store.
+type IndexedDBStore struct {
+	Name    string            `json:"name"`
+	KeyPath any               `json:"keyPath,omitempty"`
+	Records []IndexedDBRecord `json:"records,omitempty"`
+}
+
+// IndexedDBRecord is one JSON-serializable IndexedDB entry (used by Firebase,
+// Amplify, MSAL, and modern SPA auth stores).
+type IndexedDBRecord struct {
+	Key   any `json:"key,omitempty"`
+	Value any `json:"value"`
+}
+
+// IndexedDBDatabase captures one origin-scoped IndexedDB database snapshot.
+type IndexedDBDatabase struct {
+	Name    string           `json:"name"`
+	Version int              `json:"version"`
+	Stores  []IndexedDBStore `json:"stores,omitempty"`
+}
+
+// State is the authentication a connection keeps: cookies, localStorage,
+// sessionStorage, and bounded origin-scoped IndexedDB for approved hosts only.
+// Broad identity-provider sessions are left behind.
 type State struct {
-	Cookies      []*proto.NetworkCookieParam  `json:"cookies"`
-	LocalStorage map[string]map[string]string `json:"localStorage,omitempty"`
+	Cookies        []*proto.NetworkCookieParam    `json:"cookies"`
+	LocalStorage   map[string]map[string]string   `json:"localStorage,omitempty"`
+	SessionStorage map[string]map[string]string   `json:"sessionStorage,omitempty"`
+	IndexedDB      map[string][]IndexedDBDatabase `json:"indexedDB,omitempty"`
 }
 
 // Marshal and UnmarshalState keep the format in one place. The bytes are
@@ -33,6 +59,14 @@ func UnmarshalState(body []byte) (*State, error) {
 		return nil, errors.New("capture session state is unreadable")
 	}
 	return state, nil
+}
+
+// HasAuthData reports whether state holds any portable browser auth material.
+func (s *State) HasAuthData() bool {
+	if s == nil {
+		return false
+	}
+	return len(s.Cookies) > 0 || len(s.LocalStorage) > 0 || len(s.SessionStorage) > 0 || len(s.IndexedDB) > 0
 }
 
 func (s *State) canonical() (string, error) {
@@ -49,9 +83,11 @@ func (s *State) canonical() (string, error) {
 	}
 	sort.Strings(cookies)
 	body, err := json.Marshal(struct {
-		Cookies []string
-		Storage map[string]map[string]string
-	}{cookies, s.LocalStorage})
+		Cookies        []string
+		Storage        map[string]map[string]string
+		SessionStorage map[string]map[string]string   `json:",omitempty"`
+		IndexedDB      map[string][]IndexedDBDatabase `json:",omitempty"`
+	}{cookies, s.LocalStorage, s.SessionStorage, s.IndexedDB})
 	return string(body), err
 }
 
@@ -79,13 +115,19 @@ func cookieApproved(domain string, hosts []string) bool {
 	return false
 }
 
-// exportState reads a context's cookies and each approved origin's storage.
+// exportState reads a context's cookies and each approved origin's storage
+// (localStorage, sessionStorage, and bounded auth-sized IndexedDB).
 func exportState(ctx context.Context, context_ *rod.Browser, page *rod.Page, target Target) (*State, error) {
 	cookies, err := context_.Context(ctx).GetCookies()
 	if err != nil {
 		return nil, &Failure{Code: ProviderUnavailable}
 	}
-	state := &State{Cookies: []*proto.NetworkCookieParam{}, LocalStorage: map[string]map[string]string{}}
+	state := &State{
+		Cookies:        []*proto.NetworkCookieParam{},
+		LocalStorage:   map[string]map[string]string{},
+		SessionStorage: map[string]map[string]string{},
+		IndexedDB:      map[string][]IndexedDBDatabase{},
+	}
 	for _, cookie := range cookies {
 		if !cookieApproved(cookie.Domain, target.Hosts) {
 			continue
@@ -93,19 +135,141 @@ func exportState(ctx context.Context, context_ *rod.Browser, page *rod.Page, tar
 		state.Cookies = append(state.Cookies, &proto.NetworkCookieParam{Name: cookie.Name, Value: cookie.Value, Domain: cookie.Domain, Path: cookie.Path,
 			Secure: cookie.Secure, HTTPOnly: cookie.HTTPOnly, SameSite: cookie.SameSite, Expires: cookie.Expires})
 	}
-	result, err := page.Context(ctx).Eval(`() => { const out = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); out[k] = localStorage.getItem(k) } return JSON.stringify(out) }`)
-	if err != nil {
+	info, infoErr := page.Info()
+	if infoErr != nil {
 		return state, nil
 	}
-	values := map[string]string{}
-	if err := json.Unmarshal([]byte(result.Value.Str()), &values); err == nil && len(values) > 0 {
-		info, err := page.Info()
-		if err != nil {
-			return state, nil
+	here, parseErr := url.Parse(info.URL)
+	if parseErr != nil || here.Scheme != "https" || !HostApproved(here.Hostname(), target.Hosts) {
+		return state, nil
+	}
+	originKey := here.Scheme + "://" + here.Host
+
+	const maxWebStorageBytes = 512 << 10
+	result, err := page.Context(ctx).Eval(`(maxBytes) => {
+		const read = (store) => {
+			const out = {};
+			let used = 0;
+			try {
+				for (let i = 0; i < store.length; i++) {
+					const k = store.key(i);
+					if (!k || k === '__shots_restored') continue;
+					const v = store.getItem(k);
+					if (typeof v !== 'string') continue;
+					const size = k.length + v.length + 16;
+					if (used + size > maxBytes) continue;
+					used += size;
+					out[k] = v;
+				}
+			} catch (e) {}
+			return out;
+		};
+		return JSON.stringify({ local: read(localStorage), session: read(sessionStorage) });
+	}`, maxWebStorageBytes)
+	if err == nil {
+		var stores struct {
+			Local   map[string]string `json:"local"`
+			Session map[string]string `json:"session"`
 		}
-		if here, err := url.Parse(info.URL); err == nil && here.Scheme == "https" && HostApproved(here.Hostname(), target.Hosts) {
-			state.LocalStorage[here.Scheme+"://"+here.Host] = values
+		if json.Unmarshal([]byte(result.Value.Str()), &stores) == nil {
+			if len(stores.Local) > 0 {
+				state.LocalStorage[originKey] = stores.Local
+			}
+			if len(stores.Session) > 0 {
+				state.SessionStorage[originKey] = stores.Session
+			}
 		}
+	}
+
+	// Export bounded IndexedDB auth databases (e.g. Firebase Auth, MSAL, Amplify).
+	// Each object store uses its own readonly transaction because awaiting a cursor
+	// across loop iterations auto-commits an enclosing multi-store IDBTransaction.
+	idbCtx, cancel := context.WithTimeout(ctx, 4*time.Second)
+	defer cancel()
+	// Leave headroom for outer JSON envelope overhead so len(rawIDB) never exceeds maxIndexedDBBytes.
+	idbBudget := maxIndexedDBBytes - (64 << 10)
+	if idbBudget < 64<<10 {
+		idbBudget = maxIndexedDBBytes
+	}
+	idbRes, err := page.Context(idbCtx).Eval(`async (maxBytes) => {
+		if (!window.indexedDB || typeof indexedDB.databases !== 'function') return '[]';
+		try {
+			const list = await indexedDB.databases();
+			const out = [];
+			let used = 0;
+			for (const info of (list || []).slice(0, 8)) {
+				if (!info || !info.name || used >= maxBytes) continue;
+				const db = await new Promise((resolve, reject) => {
+					const req = indexedDB.open(info.name);
+					req.onsuccess = () => resolve(req.result);
+					req.onerror = () => reject(req.error);
+					req.onblocked = () => resolve(null);
+				}).catch(() => null);
+				if (!db) continue;
+				const dbSnap = { name: db.name, version: db.version || 1, stores: [] };
+				try {
+					const names = Array.from(db.objectStoreNames || []).slice(0, 10);
+					for (const storeName of names) {
+						if (used >= maxBytes) break;
+						const storeSnap = await new Promise((resolve) => {
+							try {
+								const tx = db.transaction([storeName], 'readonly');
+								const os = tx.objectStore(storeName);
+								const keyPath = typeof os.keyPath === 'string' ? os.keyPath : undefined;
+								const items = [];
+								let scanned = 0;
+								const cur = os.openCursor();
+								cur.onsuccess = (ev) => {
+									const c = ev.target.result;
+									if (!c || items.length >= 64 || scanned >= 256 || used >= maxBytes) {
+										resolve({ name: storeName, keyPath, records: items });
+										return;
+									}
+									scanned++;
+									try {
+										const rec = { key: keyPath ? undefined : c.key, value: c.value };
+										const serialized = JSON.stringify(rec);
+										if (serialized && used + serialized.length + 32 <= maxBytes) {
+											used += serialized.length + 32;
+											items.push(JSON.parse(serialized));
+										}
+									} catch (e) {}
+									c.continue();
+								};
+								cur.onerror = () => resolve({ name: storeName, keyPath, records: items });
+								tx.onabort = () => resolve({ name: storeName, keyPath, records: items });
+							} catch (e) {
+								resolve({ name: storeName, records: [] });
+							}
+						});
+						if (storeSnap && storeSnap.records && storeSnap.records.length > 0) {
+							dbSnap.stores.push(storeSnap);
+						}
+					}
+				} finally {
+					db.close();
+				}
+				if (dbSnap.stores.length > 0) out.push(dbSnap);
+			}
+			return JSON.stringify(out);
+		} catch (e) {
+			return '[]';
+		}
+	}`, idbBudget)
+	if err == nil {
+		rawIDB := idbRes.Value.Str()
+		if len(rawIDB) > 2 && len(rawIDB) <= maxIndexedDBBytes {
+			var dbs []IndexedDBDatabase
+			if json.Unmarshal([]byte(rawIDB), &dbs) == nil && len(dbs) > 0 {
+				state.IndexedDB[originKey] = dbs
+			}
+		}
+	}
+	if len(state.SessionStorage) == 0 {
+		state.SessionStorage = nil
+	}
+	if len(state.IndexedDB) == 0 {
+		state.IndexedDB = nil
 	}
 	return state, nil
 }
@@ -116,18 +280,20 @@ type DiscoveredRoute struct {
 	Label string `json:"label"`
 }
 
-// MergePrevious retains localStorage entries from other approved origins that
-// were present before this run, so rotating tokens on one origin never wipes
-// stored auth state for sibling approved origins.
-func (s *State) MergePrevious(prev *State, hosts []string) {
-	if s == nil || prev == nil || len(prev.LocalStorage) == 0 {
+const maxMergedOrigins = 5
+
+func mergeOriginMap(dst *map[string]map[string]string, prev map[string]map[string]string, hosts []string) {
+	if len(prev) == 0 {
 		return
 	}
-	if s.LocalStorage == nil {
-		s.LocalStorage = map[string]map[string]string{}
+	if *dst == nil {
+		*dst = map[string]map[string]string{}
 	}
-	for origin, entries := range prev.LocalStorage {
-		if _, exists := s.LocalStorage[origin]; exists || len(entries) == 0 {
+	for origin, entries := range prev {
+		if len(*dst) >= maxMergedOrigins {
+			break
+		}
+		if _, exists := (*dst)[origin]; exists || len(entries) == 0 {
 			continue
 		}
 		parsed, err := url.Parse(origin)
@@ -138,12 +304,41 @@ func (s *State) MergePrevious(prev *State, hosts []string) {
 		for k, v := range entries {
 			copied[k] = v
 		}
-		s.LocalStorage[origin] = copied
+		(*dst)[origin] = copied
+	}
+}
+
+// MergePrevious retains localStorage, sessionStorage, and IndexedDB entries
+// from other approved origins that were present before this run, bounded to
+// maxMergedOrigins so rotating preview subdomains never grow state unboundedly.
+func (s *State) MergePrevious(prev *State, hosts []string) {
+	if s == nil || prev == nil {
+		return
+	}
+	mergeOriginMap(&s.LocalStorage, prev.LocalStorage, hosts)
+	mergeOriginMap(&s.SessionStorage, prev.SessionStorage, hosts)
+	if len(prev.IndexedDB) > 0 {
+		if s.IndexedDB == nil {
+			s.IndexedDB = map[string][]IndexedDBDatabase{}
+		}
+		for origin, dbs := range prev.IndexedDB {
+			if len(s.IndexedDB) >= maxMergedOrigins {
+				break
+			}
+			if _, exists := s.IndexedDB[origin]; exists || len(dbs) == 0 {
+				continue
+			}
+			parsed, err := url.Parse(origin)
+			if err != nil || parsed.Scheme != "https" || !HostApproved(parsed.Hostname(), hosts) {
+				continue
+			}
+			s.IndexedDB[origin] = append([]IndexedDBDatabase(nil), dbs...)
+		}
 	}
 }
 
 // FilterBootstrapState validates and filters a customer-bootstrapped session
-// payload so only cookies and localStorage for approved hosts are retained.
+// payload so only cookies and storage for approved hosts are retained.
 func FilterBootstrapState(raw *State, target Target) (*State, error) {
 	if raw == nil {
 		return nil, &Failure{Code: SessionRestoreFailed}
@@ -156,19 +351,44 @@ func FilterBootstrapState(raw *State, target Target) (*State, error) {
 		c := *cookie
 		out.Cookies = append(out.Cookies, &c)
 	}
-	for origin, entries := range raw.LocalStorage {
-		parsed, err := url.Parse(origin)
-		if err != nil || parsed.Scheme != "https" || !HostApproved(parsed.Hostname(), target.Hosts) || len(entries) == 0 {
-			continue
+	filterMap := func(src map[string]map[string]string) map[string]map[string]string {
+		res := map[string]map[string]string{}
+		for origin, entries := range src {
+			parsed, err := url.Parse(origin)
+			if err != nil || parsed.Scheme != "https" || !HostApproved(parsed.Hostname(), target.Hosts) || len(entries) == 0 {
+				continue
+			}
+			canonical := parsed.Scheme + "://" + parsed.Host
+			copied := make(map[string]string, len(entries))
+			for k, v := range entries {
+				copied[k] = v
+			}
+			res[canonical] = copied
 		}
-		canonical := parsed.Scheme + "://" + parsed.Host
-		copied := make(map[string]string, len(entries))
-		for k, v := range entries {
-			copied[k] = v
-		}
-		out.LocalStorage[canonical] = copied
+		return res
 	}
-	if len(out.Cookies) == 0 && len(out.LocalStorage) == 0 {
+	out.LocalStorage = filterMap(raw.LocalStorage)
+	if ss := filterMap(raw.SessionStorage); len(ss) > 0 {
+		out.SessionStorage = ss
+	}
+	if len(raw.IndexedDB) > 0 {
+		idb := map[string][]IndexedDBDatabase{}
+		for origin, dbs := range raw.IndexedDB {
+			parsed, err := url.Parse(origin)
+			if err != nil || parsed.Scheme != "https" || !HostApproved(parsed.Hostname(), target.Hosts) || len(dbs) == 0 {
+				continue
+			}
+			encoded, err := json.Marshal(dbs)
+			if err != nil || len(encoded) > maxIndexedDBBytes {
+				continue
+			}
+			idb[parsed.Scheme+"://"+parsed.Host] = append([]IndexedDBDatabase(nil), dbs...)
+		}
+		if len(idb) > 0 {
+			out.IndexedDB = idb
+		}
+	}
+	if !out.HasAuthData() {
 		return nil, &Failure{Code: SessionRestoreFailed}
 	}
 	return out, nil
@@ -270,7 +490,7 @@ func ExportConnectedWithRoutes(ctx context.Context, browser *rod.Browser, target
 	}
 	if signedIn == nil {
 		// Login may land elsewhere; verify the configured path without moving the person's tab.
-		probe, err := openPage(ctx, browser, target.Hosts, nil)
+		probe, err := openPage(ctx, browser, target.Hosts, nil, scopeOptions{AccessHeaders: target.AccessHeaders})
 		if err != nil {
 			return nil, nil, err
 		}
@@ -290,7 +510,7 @@ func ExportConnectedWithRoutes(ctx context.Context, browser *rod.Browser, target
 	if err != nil {
 		return nil, nil, err
 	}
-	if len(state.Cookies) == 0 && len(state.LocalStorage) == 0 {
+	if !state.HasAuthData() {
 		return nil, nil, &Failure{Code: SessionRestoreFailed}
 	}
 	routes := discoverRoutes(ctx, signedIn, target)
@@ -309,7 +529,7 @@ func OpenLogin(ctx context.Context, browser *rod.Browser, target Target) error {
 	} else if page, err = browser.Context(ctx).Page(proto.TargetCreateTarget{URL: "about:blank"}); err != nil {
 		return &Failure{Code: ProviderUnavailable}
 	}
-	if err := page.Context(ctx).Navigate(target.Origin + target.ProtectedPath); err != nil {
+	if err := page.Context(ctx).Navigate(target.EffectiveOrigin() + target.ProtectedPath); err != nil {
 		return &Failure{Code: PageFailed}
 	}
 	return nil

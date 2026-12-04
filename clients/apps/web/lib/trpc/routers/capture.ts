@@ -5,21 +5,40 @@ import { z } from 'zod'
 import { BackendSDKError } from 'screenshot-studio-backend-sdk'
 import {
   autoCaptureResultSchema,
+  batchDiscoveredRoutesSchema,
+  batchDiscoveredSurfacesResultSchema,
   captureAuthAttemptSchema,
   captureConnectFinishSchema,
   captureConnectionCreateSchema,
-  captureEmailAuthSchema,
   captureConnectionSchema,
   captureConnectStartSchema,
+  captureEmailAuthSchema,
   captureIdentitySchema,
   captureJobSchema,
   captureOverviewSchema,
+  captureProbeResultSchema,
+  captureQualityReportSchema,
   captureRecipeInputSchema,
   captureRecipeSchema,
+  captureSecretSchema,
+  createEnvironmentProfileSchema,
+  createFeatureFlagSourceSchema,
+  discoveredLoginRecipeSchema,
   enableCaptureEmailAuthSchema,
+  environmentProfileSchema,
+  featureFlagSourceSchema,
+  motionClipRequestResultSchema,
+  privateRunnerSchema,
+  probeCaptureUrlInputSchema,
   proposeCaptureRecipeInputSchema,
-  saveCaptureEmailAuthRecipeSchema,
   proposedCaptureRecipeSchema,
+  registerPrivateRunnerResultSchema,
+  registerPrivateRunnerSchema,
+  revokeCaptureSecretSchema,
+  saveCaptureEmailAuthRecipeSchema,
+  updateCaptureConnectionSchema,
+  updateEnvironmentProfileSchema,
+  upsertCaptureSecretSchema,
 } from '@/lib/api/contracts/capture'
 import { backendSDK } from '@/lib/backend/sdk'
 import { router } from '../init'
@@ -49,6 +68,15 @@ export const captureRouter = router({
       explainConflict(
         backendSDK(ctx.access).createCaptureConnection(input),
         'A connection with this name already exists. Choose another name.'
+      )
+    ),
+  updateConnection: organizationProcedure('workspace:update')
+    .input(updateCaptureConnectionSchema.extend({ id: captureIdentitySchema.shape.id }))
+    .output(z.object({ connection: captureConnectionSchema }))
+    .mutation(({ ctx, input: { id, ...patch } }) =>
+      explainConflict(
+        backendSDK(ctx.access).updateCaptureConnection(id, patch),
+        'Another connection already uses that name, or this connection was revoked.'
       )
     ),
   /**
@@ -95,6 +123,94 @@ export const captureRouter = router({
   revokeConnection: organizationProcedure('workspace:update')
     .input(captureIdentitySchema)
     .mutation(({ ctx, input }) => backendSDK(ctx.access).revokeCaptureConnection(input.id)),
+  listEnvironments: organizationProcedure('workspace:read')
+    .output(z.object({ environments: z.array(environmentProfileSchema) }))
+    .query(({ ctx }) => backendSDK(ctx.access).listEnvironmentProfiles()),
+  createEnvironment: organizationProcedure('workspace:update')
+    .input(createEnvironmentProfileSchema)
+    .output(z.object({ environment: environmentProfileSchema }))
+    .mutation(({ ctx, input }) =>
+      explainConflict(
+        backendSDK(ctx.access).createEnvironmentProfile(input),
+        'An environment profile with this slug already exists.'
+      )
+    ),
+  updateEnvironment: organizationProcedure('workspace:update')
+    .input(updateEnvironmentProfileSchema.extend({ id: captureIdentitySchema.shape.id }))
+    .output(z.object({ environment: environmentProfileSchema }))
+    .mutation(({ ctx, input: { id, ...patch } }) =>
+      backendSDK(ctx.access).updateEnvironmentProfile(id, patch)
+    ),
+  deleteEnvironment: organizationProcedure('workspace:update')
+    .input(captureIdentitySchema)
+    .mutation(({ ctx, input }) => backendSDK(ctx.access).deleteEnvironmentProfile(input.id)),
+  listSecrets: organizationProcedure('workspace:read')
+    .input(captureIdentitySchema)
+    .output(z.object({ secrets: z.array(captureSecretSchema) }))
+    .query(({ ctx, input }) => backendSDK(ctx.access).listCaptureSecrets(input.id)),
+  upsertSecret: organizationProcedure('workspace:update')
+    .input(upsertCaptureSecretSchema)
+    .output(z.object({ secret: captureSecretSchema }))
+    .mutation(({ ctx, input: { connectionId, ...payload } }) =>
+      backendSDK(ctx.access).upsertCaptureSecret(connectionId, payload)
+    ),
+  revokeSecret: organizationProcedure('workspace:update')
+    .input(revokeCaptureSecretSchema)
+    .mutation(({ ctx, input }) =>
+      backendSDK(ctx.access).revokeCaptureSecret(input.connectionId, input.secretId)
+    ),
+  discoverLoginRecipe: organizationProcedure('workspace:update')
+    .input(captureIdentitySchema)
+    .output(z.object({ loginRecipe: discoveredLoginRecipeSchema }))
+    .mutation(({ ctx, input }) => backendSDK(ctx.access).discoverConnectionLogin(input.id)),
+  jobQualityReports: organizationProcedure('workspace:read')
+    .input(captureIdentitySchema)
+    .output(z.object({ reports: z.array(captureQualityReportSchema) }))
+    .query(({ ctx, input }) => backendSDK(ctx.access).listCaptureJobQualityReports(input.id)),
+  probeUrl: organizationProcedure('workspace:update')
+    .input(probeCaptureUrlInputSchema)
+    .output(z.object({ probe: captureProbeResultSchema }))
+    .mutation(({ ctx, input }) => backendSDK(ctx.access).probeCaptureUrl(input.url)),
+  batchCreateSurfaces: organizationProcedure('workspace:update')
+    .input(batchDiscoveredRoutesSchema)
+    .output(batchDiscoveredSurfacesResultSchema)
+    .mutation(({ ctx, input }) =>
+      backendSDK(ctx.access).batchCreateDiscoveredSurfaces(input.connectionId, input.routes)
+    ),
+  requestMotionClip: organizationProcedure('workspace:update')
+    .input(captureIdentitySchema)
+    .output(motionClipRequestResultSchema)
+    .mutation(({ ctx, input }) => backendSDK(ctx.access).requestCaptureMotionClip(input.id)),
+  listPrivateRunners: organizationProcedure('workspace:read')
+    .output(z.object({ runners: z.array(privateRunnerSchema) }))
+    .query(({ ctx }) => backendSDK(ctx.access).listPrivateRunners()),
+  registerPrivateRunner: organizationProcedure('workspace:update')
+    .input(registerPrivateRunnerSchema)
+    .output(registerPrivateRunnerResultSchema)
+    .mutation(({ ctx, input }) =>
+      explainConflict(
+        backendSDK(ctx.access).registerPrivateRunner(input),
+        'A private VPC runner with that name already exists.'
+      )
+    ),
+  revokePrivateRunner: organizationProcedure('workspace:update')
+    .input(captureIdentitySchema)
+    .mutation(({ ctx, input }) => backendSDK(ctx.access).revokePrivateRunner(input.id)),
+  listFeatureFlagSources: organizationProcedure('workspace:read')
+    .output(z.object({ sources: z.array(featureFlagSourceSchema) }))
+    .query(({ ctx }) => backendSDK(ctx.access).listFeatureFlagSources()),
+  createFeatureFlagSource: organizationProcedure('workspace:update')
+    .input(createFeatureFlagSourceSchema)
+    .output(z.object({ source: featureFlagSourceSchema }))
+    .mutation(({ ctx, input }) =>
+      explainConflict(
+        backendSDK(ctx.access).createFeatureFlagSource(input),
+        'A feature-flag source with that name already exists.'
+      )
+    ),
+  deleteFeatureFlagSource: organizationProcedure('workspace:update')
+    .input(captureIdentitySchema)
+    .mutation(({ ctx, input }) => backendSDK(ctx.access).deleteFeatureFlagSource(input.id)),
   createRecipe: organizationProcedure('workspace:update')
     .input(captureRecipeInputSchema)
     .output(z.object({ recipe: captureRecipeSchema }))

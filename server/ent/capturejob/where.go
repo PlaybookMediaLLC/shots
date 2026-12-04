@@ -169,6 +169,16 @@ func AssetID(v string) predicate.CaptureJob {
 	return predicate.CaptureJob(sql.FieldEQ(FieldAssetID, v))
 }
 
+// TargetOriginOverride applies equality check predicate on the "target_origin_override" field. It's identical to TargetOriginOverrideEQ.
+func TargetOriginOverride(v string) predicate.CaptureJob {
+	return predicate.CaptureJob(sql.FieldEQ(FieldTargetOriginOverride, v))
+}
+
+// MotionClipAssetID applies equality check predicate on the "motion_clip_asset_id" field. It's identical to MotionClipAssetIDEQ.
+func MotionClipAssetID(v string) predicate.CaptureJob {
+	return predicate.CaptureJob(sql.FieldEQ(FieldMotionClipAssetID, v))
+}
+
 // ResumeCount applies equality check predicate on the "resume_count" field. It's identical to ResumeCountEQ.
 func ResumeCount(v int) predicate.CaptureJob {
 	return predicate.CaptureJob(sql.FieldEQ(FieldResumeCount, v))
@@ -1597,6 +1607,156 @@ func SequenceAssetIdsIsNil() predicate.CaptureJob {
 // SequenceAssetIdsNotNil applies the NotNil predicate on the "sequence_asset_ids" field.
 func SequenceAssetIdsNotNil() predicate.CaptureJob {
 	return predicate.CaptureJob(sql.FieldNotNull(FieldSequenceAssetIds))
+}
+
+// TargetOriginOverrideEQ applies the EQ predicate on the "target_origin_override" field.
+func TargetOriginOverrideEQ(v string) predicate.CaptureJob {
+	return predicate.CaptureJob(sql.FieldEQ(FieldTargetOriginOverride, v))
+}
+
+// TargetOriginOverrideNEQ applies the NEQ predicate on the "target_origin_override" field.
+func TargetOriginOverrideNEQ(v string) predicate.CaptureJob {
+	return predicate.CaptureJob(sql.FieldNEQ(FieldTargetOriginOverride, v))
+}
+
+// TargetOriginOverrideIn applies the In predicate on the "target_origin_override" field.
+func TargetOriginOverrideIn(vs ...string) predicate.CaptureJob {
+	return predicate.CaptureJob(sql.FieldIn(FieldTargetOriginOverride, vs...))
+}
+
+// TargetOriginOverrideNotIn applies the NotIn predicate on the "target_origin_override" field.
+func TargetOriginOverrideNotIn(vs ...string) predicate.CaptureJob {
+	return predicate.CaptureJob(sql.FieldNotIn(FieldTargetOriginOverride, vs...))
+}
+
+// TargetOriginOverrideGT applies the GT predicate on the "target_origin_override" field.
+func TargetOriginOverrideGT(v string) predicate.CaptureJob {
+	return predicate.CaptureJob(sql.FieldGT(FieldTargetOriginOverride, v))
+}
+
+// TargetOriginOverrideGTE applies the GTE predicate on the "target_origin_override" field.
+func TargetOriginOverrideGTE(v string) predicate.CaptureJob {
+	return predicate.CaptureJob(sql.FieldGTE(FieldTargetOriginOverride, v))
+}
+
+// TargetOriginOverrideLT applies the LT predicate on the "target_origin_override" field.
+func TargetOriginOverrideLT(v string) predicate.CaptureJob {
+	return predicate.CaptureJob(sql.FieldLT(FieldTargetOriginOverride, v))
+}
+
+// TargetOriginOverrideLTE applies the LTE predicate on the "target_origin_override" field.
+func TargetOriginOverrideLTE(v string) predicate.CaptureJob {
+	return predicate.CaptureJob(sql.FieldLTE(FieldTargetOriginOverride, v))
+}
+
+// TargetOriginOverrideContains applies the Contains predicate on the "target_origin_override" field.
+func TargetOriginOverrideContains(v string) predicate.CaptureJob {
+	return predicate.CaptureJob(sql.FieldContains(FieldTargetOriginOverride, v))
+}
+
+// TargetOriginOverrideHasPrefix applies the HasPrefix predicate on the "target_origin_override" field.
+func TargetOriginOverrideHasPrefix(v string) predicate.CaptureJob {
+	return predicate.CaptureJob(sql.FieldHasPrefix(FieldTargetOriginOverride, v))
+}
+
+// TargetOriginOverrideHasSuffix applies the HasSuffix predicate on the "target_origin_override" field.
+func TargetOriginOverrideHasSuffix(v string) predicate.CaptureJob {
+	return predicate.CaptureJob(sql.FieldHasSuffix(FieldTargetOriginOverride, v))
+}
+
+// TargetOriginOverrideIsNil applies the IsNil predicate on the "target_origin_override" field.
+func TargetOriginOverrideIsNil() predicate.CaptureJob {
+	return predicate.CaptureJob(sql.FieldIsNull(FieldTargetOriginOverride))
+}
+
+// TargetOriginOverrideNotNil applies the NotNil predicate on the "target_origin_override" field.
+func TargetOriginOverrideNotNil() predicate.CaptureJob {
+	return predicate.CaptureJob(sql.FieldNotNull(FieldTargetOriginOverride))
+}
+
+// TargetOriginOverrideEqualFold applies the EqualFold predicate on the "target_origin_override" field.
+func TargetOriginOverrideEqualFold(v string) predicate.CaptureJob {
+	return predicate.CaptureJob(sql.FieldEqualFold(FieldTargetOriginOverride, v))
+}
+
+// TargetOriginOverrideContainsFold applies the ContainsFold predicate on the "target_origin_override" field.
+func TargetOriginOverrideContainsFold(v string) predicate.CaptureJob {
+	return predicate.CaptureJob(sql.FieldContainsFold(FieldTargetOriginOverride, v))
+}
+
+// MotionClipAssetIDEQ applies the EQ predicate on the "motion_clip_asset_id" field.
+func MotionClipAssetIDEQ(v string) predicate.CaptureJob {
+	return predicate.CaptureJob(sql.FieldEQ(FieldMotionClipAssetID, v))
+}
+
+// MotionClipAssetIDNEQ applies the NEQ predicate on the "motion_clip_asset_id" field.
+func MotionClipAssetIDNEQ(v string) predicate.CaptureJob {
+	return predicate.CaptureJob(sql.FieldNEQ(FieldMotionClipAssetID, v))
+}
+
+// MotionClipAssetIDIn applies the In predicate on the "motion_clip_asset_id" field.
+func MotionClipAssetIDIn(vs ...string) predicate.CaptureJob {
+	return predicate.CaptureJob(sql.FieldIn(FieldMotionClipAssetID, vs...))
+}
+
+// MotionClipAssetIDNotIn applies the NotIn predicate on the "motion_clip_asset_id" field.
+func MotionClipAssetIDNotIn(vs ...string) predicate.CaptureJob {
+	return predicate.CaptureJob(sql.FieldNotIn(FieldMotionClipAssetID, vs...))
+}
+
+// MotionClipAssetIDGT applies the GT predicate on the "motion_clip_asset_id" field.
+func MotionClipAssetIDGT(v string) predicate.CaptureJob {
+	return predicate.CaptureJob(sql.FieldGT(FieldMotionClipAssetID, v))
+}
+
+// MotionClipAssetIDGTE applies the GTE predicate on the "motion_clip_asset_id" field.
+func MotionClipAssetIDGTE(v string) predicate.CaptureJob {
+	return predicate.CaptureJob(sql.FieldGTE(FieldMotionClipAssetID, v))
+}
+
+// MotionClipAssetIDLT applies the LT predicate on the "motion_clip_asset_id" field.
+func MotionClipAssetIDLT(v string) predicate.CaptureJob {
+	return predicate.CaptureJob(sql.FieldLT(FieldMotionClipAssetID, v))
+}
+
+// MotionClipAssetIDLTE applies the LTE predicate on the "motion_clip_asset_id" field.
+func MotionClipAssetIDLTE(v string) predicate.CaptureJob {
+	return predicate.CaptureJob(sql.FieldLTE(FieldMotionClipAssetID, v))
+}
+
+// MotionClipAssetIDContains applies the Contains predicate on the "motion_clip_asset_id" field.
+func MotionClipAssetIDContains(v string) predicate.CaptureJob {
+	return predicate.CaptureJob(sql.FieldContains(FieldMotionClipAssetID, v))
+}
+
+// MotionClipAssetIDHasPrefix applies the HasPrefix predicate on the "motion_clip_asset_id" field.
+func MotionClipAssetIDHasPrefix(v string) predicate.CaptureJob {
+	return predicate.CaptureJob(sql.FieldHasPrefix(FieldMotionClipAssetID, v))
+}
+
+// MotionClipAssetIDHasSuffix applies the HasSuffix predicate on the "motion_clip_asset_id" field.
+func MotionClipAssetIDHasSuffix(v string) predicate.CaptureJob {
+	return predicate.CaptureJob(sql.FieldHasSuffix(FieldMotionClipAssetID, v))
+}
+
+// MotionClipAssetIDIsNil applies the IsNil predicate on the "motion_clip_asset_id" field.
+func MotionClipAssetIDIsNil() predicate.CaptureJob {
+	return predicate.CaptureJob(sql.FieldIsNull(FieldMotionClipAssetID))
+}
+
+// MotionClipAssetIDNotNil applies the NotNil predicate on the "motion_clip_asset_id" field.
+func MotionClipAssetIDNotNil() predicate.CaptureJob {
+	return predicate.CaptureJob(sql.FieldNotNull(FieldMotionClipAssetID))
+}
+
+// MotionClipAssetIDEqualFold applies the EqualFold predicate on the "motion_clip_asset_id" field.
+func MotionClipAssetIDEqualFold(v string) predicate.CaptureJob {
+	return predicate.CaptureJob(sql.FieldEqualFold(FieldMotionClipAssetID, v))
+}
+
+// MotionClipAssetIDContainsFold applies the ContainsFold predicate on the "motion_clip_asset_id" field.
+func MotionClipAssetIDContainsFold(v string) predicate.CaptureJob {
+	return predicate.CaptureJob(sql.FieldContainsFold(FieldMotionClipAssetID, v))
 }
 
 // ResumeCountEQ applies the EQ predicate on the "resume_count" field.

@@ -37,12 +37,16 @@ export const workflowTemplateInputSchema = z.strictObject({
   renderTemplateIds: z.array(z.string().max(64)).max(3),
   /** Lays out a canvas from the release for the team to refine. */
   canvas: z.boolean(),
-  /** A deployment template captures this page before rendering, so creatives show this deployment. */
+  /** A deployment template captures this page or signed-in recipe before rendering. */
   capture: z
     .strictObject({
-      surfaceId: z.string().max(64),
+      surfaceId: z.string().max(64).optional(),
       /** The path that reports the deployed commit; without it the draft asks for a choice. */
       versionPath: z.string().max(256).optional(),
+      /** Signed-in capture recipe ID when capturing behind auth. */
+      recipeId: z.string().max(64).optional(),
+      /** Let AI pick up to 3 signed-in screens matching changed PR files and release notes. */
+      matchRelease: z.boolean().optional(),
     })
     .optional(),
 })
@@ -261,8 +265,14 @@ export function buildWorkflowTemplate(
       action: {
         type: 'capture_product',
         input: { nodeId: after(), output: 'campaignId' },
-        surfaceId: input.capture.surfaceId,
-        ...(input.capture.versionPath ? { versionPath: input.capture.versionPath } : {}),
+        ...(input.capture.matchRelease
+          ? { matchRelease: true, creditLimit: 10 }
+          : input.capture.recipeId
+            ? { recipeId: input.capture.recipeId }
+            : {
+                surfaceId: input.capture.surfaceId,
+                ...(input.capture.versionPath ? { versionPath: input.capture.versionPath } : {}),
+              }),
       },
     })
   }

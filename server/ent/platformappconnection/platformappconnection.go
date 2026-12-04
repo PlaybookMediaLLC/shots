@@ -76,6 +76,18 @@ const (
 	FieldRevokedAt = "revokedAt"
 	// FieldLastAutoAuthenticatedAt holds the string denoting the last_auto_authenticated_at field in the database.
 	FieldLastAutoAuthenticatedAt = "lastAutoAuthenticatedAt"
+	// FieldEnvironmentProfileID holds the string denoting the environment_profile_id field in the database.
+	FieldEnvironmentProfileID = "environmentProfileId"
+	// FieldRuntimeProvider holds the string denoting the runtime_provider field in the database.
+	FieldRuntimeProvider = "runtimeProvider"
+	// FieldBrowserbaseContextID holds the string denoting the browserbase_context_id field in the database.
+	FieldBrowserbaseContextID = "browserbaseContextId"
+	// FieldAccessHeadersCiphertext holds the string denoting the access_headers_ciphertext field in the database.
+	FieldAccessHeadersCiphertext = "accessHeadersCiphertext"
+	// FieldAuthStrategy holds the string denoting the auth_strategy field in the database.
+	FieldAuthStrategy = "authStrategy"
+	// FieldKmsKeyID holds the string denoting the kms_key_id field in the database.
+	FieldKmsKeyID = "kmsKeyId"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
 	FieldCreatedAt = "createdAt"
 	// FieldUpdatedAt holds the string denoting the updated_at field in the database.
@@ -118,6 +130,12 @@ var Columns = []string{
 	FieldBootstrapSecretCiphertext,
 	FieldRevokedAt,
 	FieldLastAutoAuthenticatedAt,
+	FieldEnvironmentProfileID,
+	FieldRuntimeProvider,
+	FieldBrowserbaseContextID,
+	FieldAccessHeadersCiphertext,
+	FieldAuthStrategy,
+	FieldKmsKeyID,
 	FieldCreatedAt,
 	FieldUpdatedAt,
 }
@@ -139,6 +157,10 @@ var (
 	DefaultStateRevision int
 	// DefaultLeaseToken holds the default value on creation for the "lease_token" field.
 	DefaultLeaseToken int64
+	// DefaultRuntimeProvider holds the default value on creation for the "runtime_provider" field.
+	DefaultRuntimeProvider string
+	// DefaultAuthStrategy holds the default value on creation for the "auth_strategy" field.
+	DefaultAuthStrategy string
 	// DefaultCreatedAt holds the default value on creation for the "created_at" field.
 	DefaultCreatedAt func() time.Time
 	// DefaultUpdatedAt holds the default value on creation for the "updated_at" field.
@@ -321,6 +343,36 @@ func ByRevokedAt(opts ...sql.OrderTermOption) OrderOption {
 // ByLastAutoAuthenticatedAt orders the results by the last_auto_authenticated_at field.
 func ByLastAutoAuthenticatedAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldLastAutoAuthenticatedAt, opts...).ToFunc()
+}
+
+// ByEnvironmentProfileID orders the results by the environment_profile_id field.
+func ByEnvironmentProfileID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldEnvironmentProfileID, opts...).ToFunc()
+}
+
+// ByRuntimeProvider orders the results by the runtime_provider field.
+func ByRuntimeProvider(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldRuntimeProvider, opts...).ToFunc()
+}
+
+// ByBrowserbaseContextID orders the results by the browserbase_context_id field.
+func ByBrowserbaseContextID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldBrowserbaseContextID, opts...).ToFunc()
+}
+
+// ByAccessHeadersCiphertext orders the results by the access_headers_ciphertext field.
+func ByAccessHeadersCiphertext(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldAccessHeadersCiphertext, opts...).ToFunc()
+}
+
+// ByAuthStrategy orders the results by the auth_strategy field.
+func ByAuthStrategy(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldAuthStrategy, opts...).ToFunc()
+}
+
+// ByKmsKeyID orders the results by the kms_key_id field.
+func ByKmsKeyID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldKmsKeyID, opts...).ToFunc()
 }
 
 // ByCreatedAt orders the results by the created_at field.

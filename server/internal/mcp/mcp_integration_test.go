@@ -29,6 +29,9 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/asset"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/auditlog"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaignpost"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/capturerecipe"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformappconnection"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformenvironmentprofile"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/release"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/scheduledpost"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/capture"
@@ -359,7 +362,7 @@ func TestEveryToolIsTenantIsolated(t *testing.T) {
 	session := f.session("a")
 
 	listed, err := session.ListTools(f.ctx, nil)
-	if err != nil || len(listed.Tools) != 23 {
+	if err != nil || len(listed.Tools) != 27 {
 		t.Fatalf("tools/list: %d %v", len(listed.Tools), err)
 	}
 
@@ -450,6 +453,96 @@ func TestEveryToolIsTenantIsolated(t *testing.T) {
 	if slices.Contains(f.capture.pages, "http://169.254.169.254/latest") {
 		t.Fatal("a private address was sent to the screenshot service")
 	}
+
+	// Capture platform MCP tools stay strictly tenant-scoped across seeded workspace A and B records.
+	seedCapture := func(label string) (envID, surfaceID, recipeID string) {
+		org := f.orgs[label]
+		userID := "usr_" + label + "_" + f.id
+		f.exec(`INSERT INTO "user" (id,name,email,"emailVerified","createdAt","updatedAt") VALUES ($1,$2,$3,true,now(),now()) ON CONFLICT (id) DO NOTHING`,
+			userID, "User "+label, "user-"+label+"-"+f.id+"@shots.test")
+		env, err := f.db.Client.PlatformEnvironmentProfile.Create().
+			SetID("env_" + label + "_" + f.id).
+			SetOrganizationID(org).
+			SetSlug("staging-" + label).
+			SetName("Staging " + label).
+			SetRuntimeProvider(platformenvironmentprofile.RuntimeProviderBrowserbase).
+			SetCreatedByUserID(userID).
+			Save(f.ctx)
+		if err != nil {
+			f.t.Fatalf("seed env %s: %v", label, err)
+		}
+		surf, err := f.db.Client.ProductSurface.Create().
+			SetID("surf_" + label + "_" + f.id).
+			SetOrganizationID(org).
+			SetName("Dashboard " + label).
+			SetSlug("dashboard-" + label).
+			SetURL("https://staging-" + label + ".example.com/dashboard").
+			SetEnvironment("staging").
+			SetEnvironmentProfileID(env.ID).
+			SetFeatureTags([]string{"billing"}).
+			SetScreenshotAssetIds([]string{}).
+			Save(f.ctx)
+		if err != nil {
+			f.t.Fatalf("seed surface %s: %v", label, err)
+		}
+		conn, err := f.db.Client.PlatformAppConnection.Create().
+			SetID("conn_" + label + "_" + f.id).
+			SetOrganizationID(org).
+			SetName("App " + label).
+			SetEnvironment("staging").
+			SetOrigin("https://staging-" + label + ".example.com").
+			SetHosts([]string{"staging-" + label + ".example.com"}).
+			SetLoginHosts([]string{}).
+			SetProtectedPath("/dashboard").
+			SetIdentitySelector("[data-testid=acct]").
+			SetExpectedAccount("demo@example.com").
+			SetStatus(platformappconnection.StatusREADY).
+			SetEnvironmentProfileID(env.ID).
+			SetCreatedByUserID(userID).
+			Save(f.ctx)
+		if err != nil {
+			f.t.Fatalf("seed conn %s: %v", label, err)
+		}
+		rec, err := f.db.Client.CaptureRecipe.Create().
+			SetID("rec_" + label + "_" + f.id).
+			SetOrganizationID(org).
+			SetName("Recipe " + label).
+			SetVersion(1).
+			SetStatus(capturerecipe.StatusACTIVE).
+			SetSurfaceID(surf.ID).
+			SetAppConnectionID(conn.ID).
+			SetDefinition(map[string]any{
+				"schemaVersion": 1,
+				"viewport":      map[string]any{"width": 1280, "height": 800},
+				"steps":         []map[string]any{{"kind": "NAVIGATE", "path": "/dashboard"}},
+				"markers":       []string{"main"},
+			}).
+			Save(f.ctx)
+		if err != nil {
+			f.t.Fatalf("seed recipe %s: %v", label, err)
+		}
+		return env.ID, surf.ID, rec.ID
+	}
+	otherEnv, otherSurface, otherRecipe := seedCapture("b")
+	ownEnv, ownSurface, ownRecipe := seedCapture("a")
+
+	body, isError = f.call(session, "listEnvironments", map[string]any{})
+	envs := ids(body["environments"], "id")
+	if isError || !slices.Contains(envs, ownEnv) || slices.Contains(envs, otherEnv) {
+		t.Fatalf("listEnvironments: %v", body)
+	}
+	body, isError = f.call(session, "listProductSurfaces", map[string]any{})
+	surfaces := ids(body["productSurfaces"], "id")
+	if isError || !slices.Contains(surfaces, ownSurface) || slices.Contains(surfaces, otherSurface) {
+		t.Fatalf("listProductSurfaces: %v", body)
+	}
+	body, isError = f.call(session, "listCaptureRecipes", map[string]any{})
+	recipes := ids(body["recipes"], "id")
+	if isError || !slices.Contains(recipes, ownRecipe) || slices.Contains(recipes, otherRecipe) {
+		t.Fatalf("listCaptureRecipes: %v", body)
+	}
+	body, isError = f.call(session, "createCaptureJob", map[string]any{"recipeId": otherRecipe})
+	refusedWith(t, "createCaptureJob", body, isError, "not_found")
 
 	// Writes consumed the workspace's REST write quota.
 	if f.counter.consumed("screenshot-studio:quota:api:write:minute:"+f.orgs["a"]) < 6 {
@@ -542,7 +635,7 @@ func TestScopesLimitTheToolList(t *testing.T) {
 		names = append(names, tool.Name)
 	}
 	// The SDK lists tools by name.
-	want := []string{"bestPostingTimes", "captureScreenshot", "createAssetDownloadUrl", "getCampaign", "getContentDraft", "getSocialSet", "listApprovals", "listCalendarPosts", "listCampaigns", "listContentDraftActivity", "listContentDraftPosts", "listContentDrafts", "listDraftComments", "listReleases", "listScheduledPosts", "listSocialSets", "lookupSocialSetMentions"}
+	want := []string{"bestPostingTimes", "captureScreenshot", "createAssetDownloadUrl", "getCampaign", "getContentDraft", "getSocialSet", "listApprovals", "listCalendarPosts", "listCampaigns", "listCaptureRecipes", "listContentDraftActivity", "listContentDraftPosts", "listContentDrafts", "listDraftComments", "listEnvironments", "listProductSurfaces", "listReleases", "listScheduledPosts", "listSocialSets", "lookupSocialSetMentions"}
 	if !slices.Equal(names, want) {
 		t.Fatalf("read-only key tools=%v", names)
 	}

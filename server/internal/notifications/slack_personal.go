@@ -162,6 +162,13 @@ func (s *Service) revokeInstallation(ctx context.Context, id string) error {
 	return tx.Commit()
 }
 
+func personalSlackMessagePayload(d Delivery, e Envelope) map[string]any {
+	if d.Kind == "capture.needs_auth" {
+		return slackMessagePayload(Delivery{Kind: d.Kind, Destination: e.To}, e)
+	}
+	return map[string]any{"channel": e.To, "text": escapeSlack(e.Workspace + ": " + e.Text + "\n" + e.Href), "parse": "none", "link_names": false, "unfurl_links": false, "unfurl_media": false}
+}
+
 func (s *Service) sendPersonalSlack(ctx context.Context, d Delivery, e Envelope) (Outcome, error) {
 	token, installation, err := s.personalSlackToken(ctx, d.OrganizationID, d.Destination, d.connectionID)
 	if err != nil {
@@ -189,7 +196,7 @@ func (s *Service) sendPersonalSlack(ctx context.Context, d Delivery, e Envelope)
 		return Outcome{Status: "SKIPPED", Code: "CLAIM_LOST"}, nil
 	}
 	// chat:write supports a user-ID destination in the app's one-to-one DM.
-	result, err := s.slackAPI(ctx, token, "chat.postMessage", map[string]any{"channel": e.To, "text": escapeSlack(e.Workspace + ": " + e.Text + "\n" + e.Href), "parse": "none", "link_names": false, "unfurl_links": false, "unfurl_media": false})
+	result, err := s.slackAPI(ctx, token, "chat.postMessage", personalSlackMessagePayload(d, e))
 	if err != nil {
 		var provider *slackError
 		if errors.As(err, &provider) && slices.Contains([]string{"invalid_auth", "token_revoked", "account_inactive"}, provider.Code) {

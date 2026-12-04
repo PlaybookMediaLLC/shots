@@ -90,6 +90,27 @@ type VersionCheck struct {
 	Selector string `json:"selector,omitempty"`
 }
 
+// AccessHeader injects an origin-scoped secret HTTP header (such as
+// x-vercel-protection-bypass, CF-Access-Client-Id/Secret, or a WAF bypass
+// token) ONLY on requests whose host matches TargetHosts. Values are redacted
+// in String/GoString and never echoed in logs or errors.
+type AccessHeader struct {
+	Name        string   `json:"name"`
+	Value       string   `json:"value"`
+	TargetHosts []string `json:"targetHosts"`
+}
+
+func (h AccessHeader) String() string   { return h.Name + "=[REDACTED]" }
+func (h AccessHeader) GoString() string { return "AccessHeader{Name:" + h.Name + ", Value:[REDACTED]}" }
+
+// HygieneRule replaces noisy test text or hides clutter selectors immediately
+// before capturing a marketing screenshot without mutating backend state.
+type HygieneRule struct {
+	Selector    string `json:"selector"`
+	ReplaceText string `json:"replaceText,omitempty"`
+	Hide        bool   `json:"hide,omitempty"`
+}
+
 // Recipe is a reviewed, versioned capture of one screen.
 type Recipe struct {
 	SchemaVersion int      `json:"schemaVersion"`
@@ -126,6 +147,18 @@ type Recipe struct {
 	// SequenceShots captures up to 4 frames (before -> interaction -> result)
 	// during AI navigation when > 1; 0 or 1 captures a single final screenshot.
 	SequenceShots int `json:"sequenceShots,omitempty"`
+	// SuppressOverlays blocks common CMP/cookie/chat/dev-toolbar hosts and hides
+	// banner overlays before capture for clean marketing screenshots.
+	SuppressOverlays bool `json:"suppressOverlays,omitempty"`
+	// FreezeAnimations pauses CSS animations, transitions, blinking carets, and
+	// videos so captures are crisp and deterministic.
+	FreezeAnimations bool `json:"freezeAnimations,omitempty"`
+	// FailIfContains fails the capture if any configured visible error string
+	// (such as "Something went wrong" or "Application error") renders on screen.
+	FailIfContains []string `json:"failIfContains,omitempty"`
+	// HygieneRules apply deterministic cosmetic text replacements or hiding
+	// (synthetic marketing polish) immediately before screenshotting.
+	HygieneRules []HygieneRule `json:"hygieneRules,omitempty"`
 }
 
 // Navigation is an explicit, bounded feature objective for this recipe.
@@ -138,10 +171,32 @@ type Navigation struct {
 }
 
 var (
-	safeSelector = regexp.MustCompile(`^[A-Za-z0-9 _.#:=,>~+*()'"\[\]-]+$`)
-	safePath     = regexp.MustCompile(`^/[A-Za-z0-9._~%/?=&-]*$`)
-	safeHost     = regexp.MustCompile(`^(\*\.)?[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$`)
+	safeSelector   = regexp.MustCompile(`^[A-Za-z0-9 _.#:=,>~+*()'"\[\]-]+$`)
+	safePath       = regexp.MustCompile(`^/[A-Za-z0-9._~%/?=&-]*$`)
+	safeHost       = regexp.MustCompile(`^(\*\.)?[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$`)
+	safeHeaderName = regexp.MustCompile(`^[A-Za-z0-9-]{2,64}$`)
 )
+
+// ValidAccessHeader validates an origin-scoped access header name, value, and host patterns.
+func ValidAccessHeader(h AccessHeader) bool {
+	name := strings.TrimSpace(h.Name)
+	if !safeHeaderName.MatchString(name) || strings.TrimSpace(h.Value) == "" || len(h.Value) > 2048 || strings.ContainsAny(h.Value, "\r\n") {
+		return false
+	}
+	switch strings.ToLower(name) {
+	case "host", "content-length", "transfer-encoding", "connection", "upgrade", "proxy-authorization", "cookie", "origin", "referer":
+		return false
+	}
+	if len(h.TargetHosts) == 0 || len(h.TargetHosts) > MaxHosts {
+		return false
+	}
+	for _, host := range h.TargetHosts {
+		if !ValidHost(strings.ToLower(strings.TrimSpace(host))) {
+			return false
+		}
+	}
+	return true
+}
 
 // ValidSelector accepts a bounded CSS selector, which is never a script.
 func ValidSelector(value string) bool {
@@ -230,6 +285,22 @@ func (r Recipe) Validate() error {
 	for _, path := range r.AllowedPostPaths {
 		if !ValidPath(path) || strings.Contains(path, "?") {
 			return errors.New("Read-only POST paths must be exact paths.")
+		}
+	}
+	if len(r.FailIfContains) > 10 {
+		return errors.New("Use at most 10 forbidden error strings.")
+	}
+	for _, phrase := range r.FailIfContains {
+		if trimmed := strings.TrimSpace(phrase); trimmed == "" || len(trimmed) > 120 {
+			return errors.New("Forbidden error strings must be 1–120 characters.")
+		}
+	}
+	if len(r.HygieneRules) > 12 {
+		return errors.New("Use at most 12 marketing hygiene rules.")
+	}
+	for _, rule := range r.HygieneRules {
+		if !ValidSelector(rule.Selector) || len(rule.ReplaceText) > 200 || (!rule.Hide && rule.ReplaceText == "") {
+			return errors.New("Each hygiene rule needs a CSS selector and either hide or replacement text.")
 		}
 	}
 	return nil

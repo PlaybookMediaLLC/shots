@@ -38,6 +38,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/socialconnect"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/telemetry"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/temporalbatches"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/temporalcapture"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/temporalonboarding"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/temporalpublishing"
 	"github.com/getsentry/sentry-go"
@@ -100,8 +101,10 @@ func main() {
 		slog.Error("invalid capture session key")
 		os.Exit(1)
 	}
-	if provider := browser.FromEnvironment(); provider != nil && captureKeys != nil {
+	if provider := browser.RouterFromEnvironment(); provider != nil && captureKeys != nil {
 		configuration.WithAuthenticatedCapture(browser.Runner{Provider: provider}, captureKeys)
+	} else if captureKeys != nil {
+		configuration.WithAuthenticatedCapture(nil, captureKeys)
 	}
 	// Unattended email sign-in (RFC 007A): setup, tests and the Resend webhook.
 	emailAuth, err := emailauth.SettingsFromEnvironment()
@@ -176,6 +179,7 @@ func main() {
 	}
 
 	configuration.WithBatchRuns(&temporalbatches.Client{Temporal: temporalClient})
+	configuration.WithMotionClipDispatcher(&temporalcapture.Client{Temporal: temporalClient})
 	configuration.WithPostDeletions(scheduler)
 	temporalonboarding.InitSentry("publishing-backend")
 	defer sentry.Flush(2 * time.Second)
@@ -274,6 +278,7 @@ func publicHandler(configuration *product.Configuration, limiter product.QuotaCo
 	}
 	mux := http.NewServeMux()
 	mux.Handle(media.ProviderDeliveryPath, objects.ProviderDeliveryHandler())
+	mux.Handle("POST /v1/private-runners/{id}/heartbeat", httpapi.PrivateRunnerHeartbeatHandler(configuration))
 	mux.Handle("/", httpx.Compress(server.Handler(httpapi.NewAgentOAuth(clients, configuration))))
 	return mux, nil
 }

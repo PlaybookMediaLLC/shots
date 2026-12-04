@@ -30,6 +30,10 @@ type ProductSurface struct {
 	URL string `json:"url,omitempty"`
 	// Environment holds the value of the "environment" field.
 	Environment string `json:"environment,omitempty"`
+	// EnvironmentProfileID holds the value of the "environment_profile_id" field.
+	EnvironmentProfileID *string `json:"environment_profile_id,omitempty"`
+	// CodePathGlobs holds the value of the "code_path_globs" field.
+	CodePathGlobs []string `json:"code_path_globs,omitempty"`
 	// Description holds the value of the "description" field.
 	Description *string `json:"description,omitempty"`
 	// FeatureTags holds the value of the "feature_tags" field.
@@ -52,9 +56,9 @@ func (*ProductSurface) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case productsurface.FieldFeatureTags, productsurface.FieldScreenshotAssetIds:
+		case productsurface.FieldCodePathGlobs, productsurface.FieldFeatureTags, productsurface.FieldScreenshotAssetIds:
 			values[i] = new([]byte)
-		case productsurface.FieldID, productsurface.FieldOrganizationID, productsurface.FieldPlatformOwnerUserID, productsurface.FieldName, productsurface.FieldSlug, productsurface.FieldURL, productsurface.FieldEnvironment, productsurface.FieldDescription, productsurface.FieldLastCaptureFailureCode:
+		case productsurface.FieldID, productsurface.FieldOrganizationID, productsurface.FieldPlatformOwnerUserID, productsurface.FieldName, productsurface.FieldSlug, productsurface.FieldURL, productsurface.FieldEnvironment, productsurface.FieldEnvironmentProfileID, productsurface.FieldDescription, productsurface.FieldLastCaptureFailureCode:
 			values[i] = new(sql.NullString)
 		case productsurface.FieldLastCapturedAt, productsurface.FieldCreatedAt, productsurface.FieldUpdatedAt:
 			values[i] = new(sql.NullTime)
@@ -115,6 +119,21 @@ func (_m *ProductSurface) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field environment", values[i])
 			} else if value.Valid {
 				_m.Environment = value.String
+			}
+		case productsurface.FieldEnvironmentProfileID:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field environment_profile_id", values[i])
+			} else if value.Valid {
+				_m.EnvironmentProfileID = new(string)
+				*_m.EnvironmentProfileID = value.String
+			}
+		case productsurface.FieldCodePathGlobs:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field code_path_globs", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.CodePathGlobs); err != nil {
+					return fmt.Errorf("unmarshal field code_path_globs: %w", err)
+				}
 			}
 		case productsurface.FieldDescription:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -220,6 +239,14 @@ func (_m *ProductSurface) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("environment=")
 	builder.WriteString(_m.Environment)
+	builder.WriteString(", ")
+	if v := _m.EnvironmentProfileID; v != nil {
+		builder.WriteString("environment_profile_id=")
+		builder.WriteString(*v)
+	}
+	builder.WriteString(", ")
+	builder.WriteString("code_path_globs=")
+	builder.WriteString(fmt.Sprintf("%v", _m.CodePathGlobs))
 	builder.WriteString(", ")
 	if v := _m.Description; v != nil {
 		builder.WriteString("description=")

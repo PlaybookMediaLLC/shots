@@ -148,6 +148,72 @@ func TestSlackReadRequestParameters(t *testing.T) {
 	}
 }
 
+func TestCaptureNeedsAuthSlackBlockKitPayload(t *testing.T) {
+	payload := slackMessagePayload(
+		Delivery{Kind: "capture.needs_auth", Destination: "C12345"},
+		Envelope{
+			Workspace: "Acme <Prod>",
+			Text:      "Staging connection needs re-authentication",
+			Href:      "https://app.shots.test/workflows/connections",
+		},
+	)
+	if payload["channel"] != "C12345" {
+		t.Fatalf("unexpected channel: %v", payload["channel"])
+	}
+	raw, err := json.Marshal(payload)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var decoded struct {
+		Text   string `json:"text"`
+		Blocks []struct {
+			Type     string                `json:"type"`
+			Text     struct{ Text string } `json:"text"`
+			Elements []struct {
+				Type  string                `json:"type"`
+				Style string                `json:"style"`
+				URL   string                `json:"url"`
+				Text  struct{ Text string } `json:"text"`
+			} `json:"elements"`
+		} `json:"blocks"`
+	}
+	if err := json.Unmarshal(raw, &decoded); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(decoded.Text, "Acme &lt;Prod&gt;") {
+		t.Fatalf("expected Slack escaping in fallback text, got %q", decoded.Text)
+	}
+	if len(decoded.Blocks) != 2 || decoded.Blocks[0].Type != "section" || decoded.Blocks[1].Type != "actions" {
+		t.Fatalf("expected 2 Block Kit blocks (section+actions), got %+v", decoded.Blocks)
+	}
+	if len(decoded.Blocks[1].Elements) != 1 || decoded.Blocks[1].Elements[0].Text.Text != "Reconnect test account" || decoded.Blocks[1].Elements[0].URL != "https://app.shots.test/workflows/connections" {
+		t.Fatalf("unexpected reconnect button element: %+v", decoded.Blocks[1].Elements)
+	}
+
+	// Personal Slack DMs for capture.needs_auth must carry the same interactive reconnect button.
+	dm := personalSlackMessagePayload(
+		Delivery{Kind: "capture.needs_auth"},
+		Envelope{
+			To:        "U99999",
+			Workspace: "Acme <Prod>",
+			Text:      "Staging connection needs re-authentication",
+			Href:      "https://app.shots.test/workflows/connections",
+		},
+	)
+	if dm["channel"] != "U99999" || dm["blocks"] == nil {
+		t.Fatalf("personal Slack DM for capture.needs_auth missing channel/blocks: %+v", dm)
+	}
+
+	// Non-needs_auth events must NOT attach reconnect blocks.
+	other := slackMessagePayload(
+		Delivery{Kind: "generation.completed", Destination: "C12345"},
+		Envelope{Workspace: "Acme", Text: "Done", Href: "https://app.shots.test/"},
+	)
+	if _, hasBlocks := other["blocks"]; hasBlocks {
+		t.Fatalf("unexpected blocks on non-capture.needs_auth delivery: %+v", other)
+	}
+}
+
 func TestEmailIdempotencyAndUncertainAcceptance(t *testing.T) {
 	t.Setenv("RESEND_API_KEY", "fixture-key")
 	t.Setenv("AUTH_EMAIL_FROM", "Workspace <sender@example.test>")
