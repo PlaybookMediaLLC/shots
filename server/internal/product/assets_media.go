@@ -20,8 +20,6 @@ import (
 	entsql "entgo.io/ent/dialect/sql"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/asset"
-	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitartifactrevision"
-	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitexport"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/project"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/workspaceentitlement"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/media"
@@ -401,21 +399,15 @@ func (c *Configuration) clearUploadID(ctx context.Context, row *ent.Asset) error
 var storageLimits = map[string]int64{"free": 2 << 30, "pro": 50 << 30, "business": 250 << 30, "enterprise": 5 << 40}
 
 func storageUsed(ctx context.Context, client *ent.Client, organizationID string) (int64, error) {
-	used, err := client.Asset.Query().Where(asset.OrganizationID(organizationID),
-		asset.StatusNEQ(asset.StatusDELETED)).Aggregate(func(s *entsql.Selector) string {
-		return fmt.Sprintf("COALESCE(SUM(%s), 0)", s.C(asset.FieldBytes))
-	}).Int(ctx)
-	if err != nil {
-		return 0, err
-	}
-	artifacts, err := client.KitArtifactRevision.Query().Where(kitartifactrevision.OrganizationID(organizationID)).Aggregate(func(s *entsql.Selector) string {
-		return fmt.Sprintf("COALESCE(SUM(%s), 0)", s.C(kitartifactrevision.FieldOutputBytes))
-	}).Int(ctx)
-	if err != nil {
-		return 0, err
-	}
-	exports, err := client.KitExport.Query().Where(kitexport.OrganizationID(organizationID)).Aggregate(func(s *entsql.Selector) string { return fmt.Sprintf("COALESCE(SUM(%s), 0)", s.C(kitexport.FieldBytes)) }).Int(ctx)
-	return int64(used) + int64(artifacts) + int64(exports), err
+	var total int64
+	err := client.PlatformQuery(ctx, `SELECT
+		(SELECT COALESCE(SUM(bytes), 0) FROM asset WHERE "organizationId"=$1 AND status<>'DELETED') +
+		(SELECT COALESCE(SUM("outputBytes"), 0) FROM platform_kit_artifact_revision WHERE "organizationId"=$1) +
+		(SELECT COALESCE(SUM(bytes), 0) FROM platform_kit_export WHERE "organizationId"=$1)`,
+		[]any{organizationID},
+		func(row entsql.ColumnScanner) error { return row.Scan(&total) },
+	)
+	return total, err
 }
 
 // reserveStorage counts the workspace's bytes and admits this many more under
@@ -963,7 +955,8 @@ func (c *Configuration) storeGeneratedAsset(ctx context.Context, actor Actor, in
 		SetWidth(input.Width).SetHeight(input.Height)
 	if input.ParentAssetID != "" {
 		create.SetParentAssetID(input.ParentAssetID)
-		parent, err := tx.Asset.Get(ctx, input.ParentAssetID)
+		parent, err := tx.Asset.Query().Where(asset.ID(input.ParentAssetID), asset.OrganizationID(actor.OrganizationID)).
+			Select(asset.FieldAltText).Only(ctx)
 		if err != nil {
 			return nil, err
 		}

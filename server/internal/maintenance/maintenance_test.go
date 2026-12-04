@@ -444,6 +444,61 @@ func TestNotificationRetentionHonorsLegalHold(t *testing.T) {
 	}
 }
 
+func TestEphemeralRetentionHonorsLegalHoldAndBounds(t *testing.T) {
+	s, _ := setup(t)
+	exec(t, s.DB, `TRUNCATE verification, platform_slack_installation CASCADE`)
+	exec(t, s.DB, `INSERT INTO audit_retention_policy("organizationId","legalHold","updatedAt") VALUES('b',true,now())`)
+	exec(t, s.DB, `INSERT INTO session(id,"userId",token,"expiresAt","updatedAt") VALUES
+		('sess-old','user','tok-old',now()-interval '10 days',now()),
+		('sess-recent','user','tok-recent',now()-interval '3 days',now()),
+		('sess-live','user','tok-live',now()+interval '1 day',now())`)
+	exec(t, s.DB, `INSERT INTO verification(id,identifier,value,"expiresAt","updatedAt") VALUES
+		('ver-old','a@example.invalid','1',now()-interval '10 days',now()),
+		('ver-recent','b@example.invalid','2',now()-interval '3 days',now())`)
+	exec(t, s.DB, `INSERT INTO github_install_start(state,"organizationId","userId","sessionId","expiresAt") VALUES
+		('gh-old','a','user','sess-live',now()-interval '48 hours'),
+		('gh-recent','a','user','sess-live',now()-interval '6 hours')`)
+	exec(t, s.DB, `INSERT INTO platform_slack_installation(id,app_id,team_id,team_name,encrypted_credentials) VALUES('inst','A1','T1','Team','enc')`)
+	exec(t, s.DB, `INSERT INTO platform_slack_pacing(id,installation_id,channel_id,next_at) VALUES
+		('pace-old','inst','C1',now()-interval '48 hours'),
+		('pace-recent','inst','C2',now()-interval '1 hour')`)
+	exec(t, s.DB, `INSERT INTO calendar_mutation(id,"organizationId","actorId","inputHash",result,"createdAt") VALUES
+		('cm-old','a','user','h1','{}',now()-interval '45 days'),
+		('cm-recent','a','user','h2','{}',now()-interval '5 days')`)
+	exec(t, s.DB, `INSERT INTO webhook_subscription(id,"organizationId",name,url,events,"encryptedSecret","createdByUserId","updatedAt") VALUES
+		('sub-a','a','Sub A','https://a.example.invalid','["release.published"]','enc','user',now()),
+		('sub-b','b','Sub B','https://b.example.invalid','["release.published"]','enc','user',now())`)
+	exec(t, s.DB, `INSERT INTO webhook_delivery(id,"organizationId","subscriptionId","eventId","eventType",body,status,"createdAt","updatedAt") VALUES
+		('wd-old-ok','a','sub-a','e1','release.published','{}','SUCCEEDED',now()-interval '100 days',now()),
+		('wd-old-dead','a','sub-a','e2','release.published','{}','DEAD',now()-interval '100 days',now()),
+		('wd-old-pending','a','sub-a','e3','release.published','{}','PENDING',now()-interval '100 days',now()),
+		('wd-recent-ok','a','sub-a','e4','release.published','{}','SUCCEEDED',now()-interval '10 days',now()),
+		('wd-held-ok','b','sub-b','e5','release.published','{}','SUCCEEDED',now()-interval '100 days',now())`)
+	exec(t, s.DB, `INSERT INTO webhook_delivery_attempt(id,"organizationId","deliveryId","attemptNumber","startedAt","durationMs",outcome) VALUES
+		('wda-1','a','wd-old-ok',1,now()-interval '100 days',12,'SUCCEEDED'),
+		('wda-2','b','wd-held-ok',1,now()-interval '100 days',12,'SUCCEEDED')`)
+
+	if n := run(t, s, "ephemeral-retention"); n != 7 {
+		t.Fatalf("ephemeral retention deleted %d, want 7", n)
+	}
+	expect(t, s.DB, 2, `SELECT count(*) FROM session`)
+	expect(t, s.DB, 1, `SELECT count(*) FROM verification`)
+	expect(t, s.DB, 1, `SELECT count(*) FROM github_install_start`)
+	expect(t, s.DB, 1, `SELECT count(*) FROM platform_slack_pacing`)
+	expect(t, s.DB, 1, `SELECT count(*) FROM calendar_mutation`)
+	expect(t, s.DB, 3, `SELECT count(*) FROM webhook_delivery`)
+	expect(t, s.DB, 1, `SELECT count(*) FROM webhook_delivery_attempt`)
+	if n := run(t, s, "ephemeral-retention"); n != 0 {
+		t.Fatalf("ephemeral retention not idempotent: %d", n)
+	}
+	exec(t, s.DB, `UPDATE audit_retention_policy SET "legalHold"=false WHERE "organizationId"='b'`)
+	if n := run(t, s, "ephemeral-retention"); n != 1 {
+		t.Fatalf("released %d, want 1", n)
+	}
+	expect(t, s.DB, 0, `SELECT count(*) FROM webhook_delivery WHERE "organizationId"='b'`)
+	expect(t, s.DB, 0, `SELECT count(*) FROM webhook_delivery_attempt WHERE "organizationId"='b'`)
+}
+
 func TestAuditLogIsAppendOnly(t *testing.T) {
 	s, _ := setup(t)
 	exec(t, s.DB, `INSERT INTO audit_log(id,"organizationId","requestId","actorType",action,"entityType") VALUES('kept','a','r','SERVICE','test','test')`)

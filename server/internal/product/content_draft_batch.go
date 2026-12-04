@@ -119,6 +119,7 @@ func (c *Configuration) ValidateContentDraftSchedule(ctx context.Context, actor 
 			return err
 		}
 	}
+	standings := c.prefetchAccountStandings(ctx, actor, loaded.SocialSetID, input.Targets, loaded.AssetIds)
 	tx, err := c.client.Tx(ctx)
 	if err != nil {
 		return err
@@ -134,10 +135,11 @@ func (c *Configuration) ValidateContentDraftSchedule(ctx context.Context, actor 
 	if draft.Version != input.Version {
 		return &ContentDraftVersionConflictError{Current: draft.Version}
 	}
-	if err := c.requireDraftApproval(ctx, draft); err != nil {
+	bound := c.withClient(tx.Client())
+	if err := bound.requireDraftApproval(ctx, draft); err != nil {
 		return err
 	}
-	if _, _, err := c.draftTargetConnections(ctx, tx, draft, input.Targets, draft.AssetIds); err != nil {
+	if _, _, err := bound.draftTargetConnections(ctx, tx, draft, input.Targets, draft.AssetIds, standings); err != nil {
 		return err
 	}
 	captions := []string{}

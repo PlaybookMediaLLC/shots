@@ -656,6 +656,20 @@ async function voiceHarness(
         organizationId: 'org_hub',
         role,
       })
+    if (path === '/v1/entitlements/features:batchCheck') {
+      const parsed = JSON.parse(call.body ?? '{}') as { features?: string[] }
+      const decisions = Object.fromEntries(
+        (parsed.features ?? []).map((name) => [
+          name,
+          {
+            allowed: options.features?.(name) ?? true,
+            currentPlan: 'pro',
+            requiredPlan: 'pro',
+          },
+        ])
+      )
+      return Response.json({ decisions })
+    }
     if (path.startsWith('/v1/entitlements/features/'))
       return Response.json({
         allowed: options.features?.(decodeURIComponent(path.split('/').pop() ?? '')) ?? true,

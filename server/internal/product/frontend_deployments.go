@@ -88,13 +88,29 @@ func (c *Configuration) FrontendSources(ctx context.Context, actor Actor) ([]Fro
 	if err != nil {
 		return nil, err
 	}
-	out := []FrontendSourceRecord{}
+	if len(rows) == 0 {
+		return []FrontendSourceRecord{}, nil
+	}
+	ids := make([]string, len(rows))
+	for i, s := range rows {
+		ids[i] = s.ID
+	}
+	sources, err := c.client.SourceApp.Query().Where(sourceapp.IDIn(ids...), sourceapp.OrganizationID(actor.OrganizationID)).
+		Select(sourceapp.FieldID, sourceapp.FieldName).All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	names := make(map[string]string, len(sources))
+	for _, src := range sources {
+		names[src.ID] = src.Name
+	}
+	out := make([]FrontendSourceRecord, 0, len(rows))
 	for _, s := range rows {
-		src, err := c.client.SourceApp.Query().Where(sourceapp.ID(s.ID), sourceapp.OrganizationID(actor.OrganizationID)).Only(ctx)
-		if err != nil {
-			return nil, err
+		name, ok := names[s.ID]
+		if !ok {
+			return nil, publishing.ErrNotFound
 		}
-		out = append(out, frontendRecord(s, src.Name))
+		out = append(out, frontendRecord(s, name))
 	}
 	return out, nil
 }

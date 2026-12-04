@@ -242,8 +242,8 @@ func TestActivitiesRunLifecycle(t *testing.T) {
 		OutputPutURL: srv.URL + "/out.mp4",
 		Profile:      medialimits.VideoProfile{MaxBytes: 1024},
 	})
-	if !errors.As(err, &appErr) || !appErr.NonRetryable() || appErr.Type() != "VIDEO_PROCESSING_FAILED" {
-		t.Fatalf("expected non-retryable VIDEO_PROCESSING_FAILED on ffmpeg exit 1, got %v", err)
+	if !errors.As(err, &appErr) || !appErr.NonRetryable() || appErr.Type() != "VIDEO_PROCESSING_FAILED" || !strings.Contains(err.Error(), "corrupt stream") {
+		t.Fatalf("expected non-retryable VIDEO_PROCESSING_FAILED with stderr detail on ffmpeg exit 1, got %v", err)
 	}
 
 	// 4. Context cancellation during FFmpeg returns retryable context error (NOT non-retryable).
@@ -258,5 +258,18 @@ func TestActivitiesRunLifecycle(t *testing.T) {
 	})
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("expected retryable context.DeadlineExceeded on timeout, got %v", err)
+	}
+}
+
+func TestTailBufferBoundsOutput(t *testing.T) {
+	tb := newTailBuffer(8)
+	_, _ = tb.Write([]byte("abcd"))
+	_, _ = tb.Write([]byte("efghij"))
+	if got := tb.String(); got != "cdefghij" {
+		t.Fatalf("tailBuffer=%q, want %q", got, "cdefghij")
+	}
+	_, _ = tb.Write([]byte("0123456789"))
+	if got := tb.String(); got != "23456789" {
+		t.Fatalf("tailBuffer after large write=%q, want %q", got, "23456789")
 	}
 }

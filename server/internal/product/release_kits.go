@@ -87,31 +87,40 @@ func (c *Configuration) CreateReleaseKitRevision(ctx context.Context, actor Acto
 		return nil, ErrInvalidInput
 	}
 	policy := readinessCommandPolicy{permission: "release:create", lockInputs: func(ctx context.Context, tx *ent.Tx) error {
-		ids, sets := []string{}, []string{}
+		ids, existingArtifactIDs, sets := []string{}, []string{}, []string{}
 		for _, a := range input.Artifacts {
 			if a.ExistingArtifactID != nil {
-				links, err := tx.KitArtifactClaim.Query().Where(kitartifactclaim.OrganizationID(actor.OrganizationID), kitartifactclaim.ReleaseID(releaseID), kitartifactclaim.ArtifactRevisionID(*a.ExistingArtifactID)).All(ctx)
-				if err != nil {
-					return err
-				}
-				for _, l := range links {
-					if l.SupportSetID != nil {
-						sets = append(sets, *l.SupportSetID)
-					}
-				}
+				existingArtifactIDs = append(existingArtifactIDs, *a.ExistingArtifactID)
 			} else {
 				for _, l := range a.Claims {
 					ids = append(ids, l.ClaimVersionID)
 				}
 			}
 		}
-		claims, err := tx.ReleaseClaim.Query().Where(releaseclaim.OrganizationID(actor.OrganizationID), releaseclaim.ReleaseID(releaseID), releaseclaim.CurrentVersionIDIn(sortedUnique(ids)...)).All(ctx)
-		if err != nil {
-			return err
+		if len(existingArtifactIDs) > 0 {
+			links, err := tx.KitArtifactClaim.Query().Where(
+				kitartifactclaim.OrganizationID(actor.OrganizationID),
+				kitartifactclaim.ReleaseID(releaseID),
+				kitartifactclaim.ArtifactRevisionIDIn(sortedUnique(existingArtifactIDs)...),
+			).All(ctx)
+			if err != nil {
+				return err
+			}
+			for _, l := range links {
+				if l.SupportSetID != nil {
+					sets = append(sets, *l.SupportSetID)
+				}
+			}
 		}
-		for _, claim := range claims {
-			if claim.CurrentSupportSetID != nil {
-				sets = append(sets, *claim.CurrentSupportSetID)
+		if len(ids) > 0 {
+			claims, err := tx.ReleaseClaim.Query().Where(releaseclaim.OrganizationID(actor.OrganizationID), releaseclaim.ReleaseID(releaseID), releaseclaim.CurrentVersionIDIn(sortedUnique(ids)...)).All(ctx)
+			if err != nil {
+				return err
+			}
+			for _, claim := range claims {
+				if claim.CurrentSupportSetID != nil {
+					sets = append(sets, *claim.CurrentSupportSetID)
+				}
 			}
 		}
 		return lockKitSupportSets(ctx, tx, actor.OrganizationID, releaseID, sets)
@@ -165,6 +174,7 @@ func (c *Configuration) CreateReleaseKitRevision(ctx context.Context, actor Acto
 		seen := map[string]bool{}
 		claimVersions := map[string]bool{}
 		sets := []string{}
+		memberCreates := make([]*ent.KitMemberCreate, 0, len(input.Artifacts))
 		for order, item := range input.Artifacts {
 			artifact, err := snapshotKitArtifact(ctx, tx, actor, releaseID, item)
 			if err != nil {
@@ -186,10 +196,13 @@ func (c *Configuration) CreateReleaseKitRevision(ctx context.Context, actor Acto
 					sets = append(sets, link.SupportSetID)
 				}
 			}
-			if err := tx.KitMember.Create().SetID(cuid.New()).SetOrganizationID(actor.OrganizationID).SetReleaseID(releaseID).SetKitRevisionID(revision.ID).SetArtifactRevisionID(artifact.ID).SetAudienceID(artifact.AudienceID).SetRequirementID(artifact.AudienceID + ":" + string(artifact.Kind)).SetDisplayOrder(order).Exec(ctx); err != nil {
+			memberCreates = append(memberCreates, tx.KitMember.Create().SetID(cuid.New()).SetOrganizationID(actor.OrganizationID).SetReleaseID(releaseID).SetKitRevisionID(revision.ID).SetArtifactRevisionID(artifact.ID).SetAudienceID(artifact.AudienceID).SetRequirementID(artifact.AudienceID+":"+string(artifact.Kind)).SetDisplayOrder(order))
+			manifest.Artifacts = append(manifest.Artifacts, kitManifestArtifact(artifact))
+		}
+		if len(memberCreates) > 0 {
+			if _, err := tx.KitMember.CreateBulk(memberCreates...).Save(ctx); err != nil {
 				return nil, err
 			}
-			manifest.Artifacts = append(manifest.Artifacts, kitManifestArtifact(artifact))
 		}
 		manifest.SourcePins, err = kitSourceClosure(ctx, tx, actor.OrganizationID, releaseID, revisionID, sets)
 		if err != nil {
@@ -206,7 +219,11 @@ func (c *Configuration) CreateReleaseKitRevision(ctx context.Context, actor Acto
 }
 
 func lockKitSupportSets(ctx context.Context, tx *ent.Tx, org, releaseID string, ids []string) error {
-	sets, err := tx.ClaimSupportSet.Query().Where(claimsupportset.OrganizationID(org), claimsupportset.ReleaseID(releaseID), claimsupportset.IDIn(sortedUnique(ids)...)).All(ctx)
+	unique := sortedUnique(ids)
+	if len(unique) == 0 {
+		return nil
+	}
+	sets, err := tx.ClaimSupportSet.Query().Where(claimsupportset.OrganizationID(org), claimsupportset.ReleaseID(releaseID), claimsupportset.IDIn(unique...)).All(ctx)
 	if err != nil {
 		return err
 	}
@@ -216,11 +233,18 @@ func lockKitSupportSets(ctx context.Context, tx *ent.Tx, org, releaseID string, 
 			versions = append(versions, pin.EvidenceVersionID)
 		}
 	}
+	if len(versions) == 0 {
+		return nil
+	}
 	return lockEvidenceHeads(ctx, tx, org, sortedUnique(versions))
 }
 
 func kitSourceClosure(ctx context.Context, tx *ent.Tx, org, releaseID, revisionID string, setIDs []string) ([]releasekits.SourcePin, error) {
-	sets, err := tx.ClaimSupportSet.Query().Where(claimsupportset.OrganizationID(org), claimsupportset.ReleaseID(releaseID), claimsupportset.IDIn(sortedUnique(setIDs)...)).All(ctx)
+	uniqueSetIDs := sortedUnique(setIDs)
+	if len(uniqueSetIDs) == 0 {
+		return []releasekits.SourcePin{}, nil
+	}
+	sets, err := tx.ClaimSupportSet.Query().Where(claimsupportset.OrganizationID(org), claimsupportset.ReleaseID(releaseID), claimsupportset.IDIn(uniqueSetIDs...)).All(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -236,12 +260,13 @@ func kitSourceClosure(ctx context.Context, tx *ent.Tx, org, releaseID, revisionI
 			byID[p.SourceID] = p
 		}
 	}
-	ids := []string{}
+	ids := make([]string, 0, len(byID))
 	for id := range byID {
 		ids = append(ids, id)
 	}
 	slices.Sort(ids)
-	result := []releasekits.SourcePin{}
+	result := make([]releasekits.SourcePin, 0, len(ids))
+	pinCreates := make([]*ent.KitSourcePinCreate, 0, len(ids))
 	for _, id := range ids {
 		pin := byID[id]
 		pin.EvidenceVersionIDs = sortedUnique(pin.EvidenceVersionIDs)
@@ -249,10 +274,13 @@ func kitSourceClosure(ctx context.Context, tx *ent.Tx, org, releaseID, revisionI
 		if err != nil {
 			return nil, err
 		}
-		if err := tx.KitSourcePin.Create().SetID(cuid.New()).SetOrganizationID(org).SetReleaseID(releaseID).SetKitRevisionID(revisionID).SetSourceID(id).SetAcknowledgedSequence(sequence).SetEvidenceVersionIds(pin.EvidenceVersionIDs).Exec(ctx); err != nil {
+		pinCreates = append(pinCreates, tx.KitSourcePin.Create().SetID(cuid.New()).SetOrganizationID(org).SetReleaseID(releaseID).SetKitRevisionID(revisionID).SetSourceID(id).SetAcknowledgedSequence(sequence).SetEvidenceVersionIds(pin.EvidenceVersionIDs))
+		result = append(result, pin)
+	}
+	if len(pinCreates) > 0 {
+		if _, err := tx.KitSourcePin.CreateBulk(pinCreates...).Save(ctx); err != nil {
 			return nil, err
 		}
-		result = append(result, pin)
 	}
 	return result, nil
 }
@@ -284,25 +312,56 @@ func snapshotKitArtifact(ctx context.Context, tx *ent.Tx, actor Actor, releaseID
 		}
 		return row, err
 	}
-	links := []releasekits.ClaimLink{}
-	claims := []*ent.ReleaseClaimVersion{}
-	for _, link := range input.Claims {
-		version, err := tx.ReleaseClaimVersion.Query().Where(releaseclaimversion.OrganizationID(actor.OrganizationID), releaseclaimversion.ReleaseID(releaseID), releaseclaimversion.ID(link.ClaimVersionID)).Only(ctx)
-		if ent.IsNotFound(err) {
-			return nil, publishing.ErrNotFound
+	links := make([]releasekits.ClaimLink, 0, len(input.Claims))
+	claims := make([]*ent.ReleaseClaimVersion, 0, len(input.Claims))
+	if len(input.Claims) > 0 {
+		versionIDs := make([]string, len(input.Claims))
+		for i, link := range input.Claims {
+			versionIDs[i] = link.ClaimVersionID
 		}
+		versionRows, err := tx.ReleaseClaimVersion.Query().Where(
+			releaseclaimversion.OrganizationID(actor.OrganizationID),
+			releaseclaimversion.ReleaseID(releaseID),
+			releaseclaimversion.IDIn(sortedUnique(versionIDs)...),
+		).All(ctx)
 		if err != nil {
 			return nil, err
 		}
-		claim, err := releaseClaim(ctx, tx.Client(), actor.OrganizationID, releaseID, version.ClaimID)
-		if err != nil {
-			return nil, err
+		versionByID := make(map[string]*ent.ReleaseClaimVersion, len(versionRows))
+		claimIDs := make([]string, 0, len(versionRows))
+		for _, v := range versionRows {
+			versionByID[v.ID] = v
+			claimIDs = append(claimIDs, v.ClaimID)
 		}
-		if optionalString(claim.CurrentVersionID) != version.ID {
-			return nil, qualificationConflict("REVISION_CONFLICT", 0)
+		claimByID := make(map[string]*ent.ReleaseClaim, len(claimIDs))
+		if len(claimIDs) > 0 {
+			claimRows, err := tx.ReleaseClaim.Query().Where(
+				releaseclaim.OrganizationID(actor.OrganizationID),
+				releaseclaim.ReleaseID(releaseID),
+				releaseclaim.IDIn(sortedUnique(claimIDs)...),
+			).All(ctx)
+			if err != nil {
+				return nil, err
+			}
+			for _, c := range claimRows {
+				claimByID[c.ID] = c
+			}
 		}
-		links = append(links, releasekits.ClaimLink{NodeID: link.NodeID, ClaimID: claim.ID, ClaimVersionID: version.ID, SupportSetID: optionalString(claim.CurrentSupportSetID), VerificationID: optionalString(claim.CurrentDecisionID)})
-		claims = append(claims, version)
+		for _, link := range input.Claims {
+			version := versionByID[link.ClaimVersionID]
+			if version == nil {
+				return nil, publishing.ErrNotFound
+			}
+			claim := claimByID[version.ClaimID]
+			if claim == nil {
+				return nil, publishing.ErrNotFound
+			}
+			if optionalString(claim.CurrentVersionID) != version.ID {
+				return nil, qualificationConflict("REVISION_CONFLICT", 0)
+			}
+			links = append(links, releasekits.ClaimLink{NodeID: link.NodeID, ClaimID: claim.ID, ClaimVersionID: version.ID, SupportSetID: optionalString(claim.CurrentSupportSetID), VerificationID: optionalString(claim.CurrentDecisionID)})
+			claims = append(claims, version)
+		}
 	}
 	snapshot, err := kitNativeSnapshot(ctx, tx, actor, input, claims)
 	if err != nil {
@@ -326,15 +385,19 @@ func snapshotKitArtifact(ctx context.Context, tx *ent.Tx, actor Actor, releaseID
 	if err != nil {
 		return nil, err
 	}
-	for _, link := range links {
-		create := tx.KitArtifactClaim.Create().SetID(cuid.New()).SetOrganizationID(actor.OrganizationID).SetReleaseID(releaseID).SetArtifactRevisionID(row.ID).SetNodeID(link.NodeID).SetClaimID(link.ClaimID).SetClaimVersionID(link.ClaimVersionID)
-		if link.SupportSetID != "" {
-			create.SetSupportSetID(link.SupportSetID)
+	if len(links) > 0 {
+		claimCreates := make([]*ent.KitArtifactClaimCreate, 0, len(links))
+		for _, link := range links {
+			create := tx.KitArtifactClaim.Create().SetID(cuid.New()).SetOrganizationID(actor.OrganizationID).SetReleaseID(releaseID).SetArtifactRevisionID(row.ID).SetNodeID(link.NodeID).SetClaimID(link.ClaimID).SetClaimVersionID(link.ClaimVersionID)
+			if link.SupportSetID != "" {
+				create.SetSupportSetID(link.SupportSetID)
+			}
+			if link.VerificationID != "" {
+				create.SetVerificationID(link.VerificationID)
+			}
+			claimCreates = append(claimCreates, create)
 		}
-		if link.VerificationID != "" {
-			create.SetVerificationID(link.VerificationID)
-		}
-		if err := create.Exec(ctx); err != nil {
+		if _, err := tx.KitArtifactClaim.CreateBulk(claimCreates...).Save(ctx); err != nil {
 			return nil, err
 		}
 	}

@@ -94,11 +94,6 @@ const (
 	epochKeyTTL  = 7 * 24 * time.Hour
 )
 
-type epochEvent struct {
-	OrganizationID string `json:"organizationId"`
-	Epoch          int64  `json:"epoch"`
-}
-
 // RedisEpochs shares the counts between backend replicas.
 type RedisEpochs struct {
 	client *redis.Client
@@ -111,6 +106,7 @@ func NewRedisEpochs(rawURL string) (*RedisEpochs, error) {
 	if err != nil {
 		return nil, err
 	}
+	telemetry.ApplyRedisDefaults(options)
 	client := redis.NewClient(options)
 	telemetry.InstrumentRedis("collab", client)
 	return &RedisEpochs{client: client, owned: true}, nil
@@ -129,25 +125,30 @@ func epochKey(organizationID string) string {
 	return epochPrefix + organizationID
 }
 
+// bumpEpochScript atomically increments the epoch key, sets/refreshes its TTL
+// when ttlMs > 0, and publishes the invalidation event in one round trip.
+var bumpEpochScript = redis.NewScript(`
+local val = redis.call('INCR', KEYS[1])
+local ttl = tonumber(ARGV[1])
+if ttl and ttl > 0 then
+  redis.call('PEXPIRE', KEYS[1], ttl)
+end
+redis.call('PUBLISH', ARGV[2], '{"organizationId":' .. ARGV[3] .. ',"epoch":' .. val .. '}')
+return val
+`)
+
 // Bump implements Epochs.
 func (r *RedisEpochs) Bump(ctx context.Context, organizationID string) error {
 	key := epochKey(organizationID)
-	pipe := r.client.Pipeline()
-	incr := pipe.Incr(ctx, key)
+	var ttlMs int64
 	if organizationID != "" {
-		pipe.Expire(ctx, key, epochKeyTTL)
+		ttlMs = epochKeyTTL.Milliseconds()
 	}
-	if _, err := pipe.Exec(ctx); err != nil {
+	encodedOrg, err := json.Marshal(organizationID)
+	if err != nil {
 		return err
 	}
-	if payload, err := json.Marshal(epochEvent{
-		OrganizationID: organizationID,
-		Epoch:          incr.Val(),
-	}); err == nil {
-		// Best-effort push invalidation; collab-server's fallback poll guarantees convergence.
-		_ = r.client.Publish(ctx, EpochChannel, payload).Err()
-	}
-	return nil
+	return bumpEpochScript.Run(ctx, r.client, []string{key}, ttlMs, EpochChannel, string(encodedOrg)).Err()
 }
 
 // Read implements Epochs.

@@ -342,7 +342,9 @@ func (r *Repository) ListRecoverablePostsAfter(ctx context.Context, since, dueBe
 			),
 		))
 	}
-	posts, err := query.Order(ent.Asc(scheduledpost.FieldScheduledFor), ent.Asc(scheduledpost.FieldID)).Limit(limit).All(ctx)
+	posts, err := query.
+		Select(scheduledpost.FieldID, scheduledpost.FieldOrganizationID, scheduledpost.FieldScheduledFor).
+		Order(ent.Asc(scheduledpost.FieldScheduledFor), ent.Asc(scheduledpost.FieldID)).Limit(limit).All(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -458,7 +460,7 @@ func (r *Repository) Claim(ctx context.Context, id, runID string, now time.Time)
 func (r *Repository) PostScheduledFor(ctx context.Context, organizationID, id string) (time.Time, error) {
 	post, err := r.client.ScheduledPost.Query().Where(
 		scheduledpost.ID(id), scheduledpost.OrganizationID(organizationID),
-	).Only(ctx)
+	).Select(scheduledpost.FieldScheduledFor).Only(ctx)
 	if err != nil {
 		return time.Time{}, err
 	}
@@ -630,10 +632,37 @@ func (r *Repository) loadDraftPublishJob(ctx context.Context, post *ent.Schedule
 	if len(ids) == 0 && post.AssetID != nil {
 		ids = []string{*post.AssetID}
 	}
-	// A missing image cancels the post rather than publishing it without one.
-	assets, missing, err := r.draftMedia(ctx, post.OrganizationID, ids)
-	if err != nil || missing {
+	options := post.PublishOptions
+	optionAssetIDs := []string{options.DocumentAssetID, options.ArticleCoverAssetID, postoptions.CoverAssetForOptions(&options)}
+	captionTracks := postoptions.CaptionTracksForOptions(&options)
+	allAssetIDs := make([]string, 0, len(ids)+len(optionAssetIDs)+len(captionTracks))
+	allAssetIDs = append(allAssetIDs, ids...)
+	allAssetIDs = append(allAssetIDs, optionAssetIDs...)
+	for _, track := range captionTracks {
+		allAssetIDs = append(allAssetIDs, track.AssetID)
+	}
+	for _, reply := range post.Replies {
+		allAssetIDs = append(allAssetIDs, reply.AssetIDs...)
+	}
+	mediaByID, err := r.loadDraftMediaMap(ctx, post.OrganizationID, allAssetIDs)
+	if err != nil {
 		return inactive, err
+	}
+	resolveMedia := func(wanted []string) ([]MediaAsset, bool) {
+		out := make([]MediaAsset, 0, len(wanted))
+		for _, id := range wanted {
+			m, ok := mediaByID[id]
+			if !ok {
+				return nil, true
+			}
+			out = append(out, m)
+		}
+		return out, false
+	}
+	// A missing image cancels the post rather than publishing it without one.
+	assets, missing := resolveMedia(ids)
+	if missing {
+		return inactive, nil
 	}
 	job.Assets = assets
 	job.AutoActions, job.Poll, job.Options = post.AutoActions, post.Poll, post.PublishOptions
@@ -643,53 +672,46 @@ func (r *Repository) loadDraftPublishJob(ctx context.Context, post *ent.Schedule
 	// A document or cover that was deleted cancels the post too. A YouTube
 	// thumbnail or caption track does not: they run as follow-ups so their
 	// absence never blocks publishing the video itself.
-	options := post.PublishOptions
 	thumbnail := options.YouTube != nil && options.YouTube.ThumbnailAssetID != ""
-	for _, id := range []string{options.DocumentAssetID, options.ArticleCoverAssetID, postoptions.CoverAssetForOptions(&options)} {
+	for _, id := range optionAssetIDs {
 		if id == "" {
 			continue
 		}
-		media, missing, err := r.draftMedia(ctx, post.OrganizationID, []string{id})
-		if err != nil {
-			return inactive, err
-		}
-		if missing && thumbnail && id == options.YouTube.ThumbnailAssetID {
-			continue
-		}
-		if missing {
+		m, ok := mediaByID[id]
+		if !ok {
+			if thumbnail && id == options.YouTube.ThumbnailAssetID {
+				continue
+			}
 			return inactive, nil
 		}
 		if id == options.DocumentAssetID {
-			job.Document = &media[0]
+			job.Document = &m
 		} else {
-			job.Cover = &media[0]
+			job.Cover = &m
 		}
 	}
 	ytCaptions := options.YouTube != nil && len(options.YouTube.Captions) > 0
-	for _, track := range postoptions.CaptionTracksForOptions(&options) {
+	for _, track := range captionTracks {
 		if track.AssetID == "" {
 			continue
 		}
-		media, missing, err := r.draftMedia(ctx, post.OrganizationID, []string{track.AssetID})
-		if err != nil {
-			return inactive, err
-		}
-		if missing {
+		m, ok := mediaByID[track.AssetID]
+		if !ok {
 			if ytCaptions {
 				continue
 			}
 			return inactive, nil
 		}
 		job.Captions = append(job.Captions, CaptionAsset{
-			MediaAsset: media[0],
+			MediaAsset: m,
 			Language:   track.Language,
 			Name:       track.Name,
 		})
 	}
 	for _, reply := range post.Replies {
-		media, missing, err := r.draftMedia(ctx, post.OrganizationID, reply.AssetIDs)
-		if err != nil || missing {
-			return inactive, err
+		media, missing := resolveMedia(reply.AssetIDs)
+		if missing {
+			return inactive, nil
 		}
 		job.Replies = append(job.Replies, PublishReply{Assets: media, Caption: reply.Caption, Options: reply.Options, Poll: reply.Poll})
 	}
@@ -704,19 +726,32 @@ func (r *Repository) RecordThread(ctx context.Context, postID string, progress p
 	return r.client.ScheduledPost.UpdateOneID(postID).SetThreadProgress(progress).Exec(ctx)
 }
 
-// draftMedia loads a draft post's images in order; missing reports one that
-// is gone from the workspace.
-func (r *Repository) draftMedia(ctx context.Context, organizationID string, ids []string) ([]MediaAsset, bool, error) {
-	media := make([]MediaAsset, 0, len(ids))
+// loadDraftMediaMap loads all distinct uploaded assets for a draft post in one
+// query so multi-image threads never trigger N+1 asset lookups.
+func (r *Repository) loadDraftMediaMap(ctx context.Context, organizationID string, ids []string) (map[string]MediaAsset, error) {
+	unique := make([]string, 0, len(ids))
+	seen := make(map[string]struct{}, len(ids))
 	for _, id := range ids {
-		row, err := r.client.Asset.Query().Where(asset.ID(id), asset.OrganizationID(organizationID),
-			asset.StatusEQ(asset.StatusUPLOADED)).Only(ctx)
-		if ent.IsNotFound(err) {
-			return nil, true, nil
+		if id == "" {
+			continue
 		}
-		if err != nil {
-			return nil, false, err
+		if _, ok := seen[id]; !ok {
+			seen[id] = struct{}{}
+			unique = append(unique, id)
 		}
+	}
+	result := make(map[string]MediaAsset, len(unique))
+	if len(unique) == 0 {
+		return result, nil
+	}
+	rows, err := r.client.Asset.Query().
+		Where(asset.IDIn(unique...), asset.OrganizationID(organizationID), asset.StatusEQ(asset.StatusUPLOADED)).
+		Select(asset.FieldID, asset.FieldAltText, asset.FieldWidth, asset.FieldHeight, asset.FieldDurationMs, asset.FieldMediaType, asset.FieldObjectKey).
+		All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, row := range rows {
 		alt := ""
 		if row.AltText != nil {
 			alt = *row.AltText
@@ -728,9 +763,17 @@ func (r *Repository) draftMedia(ctx context.Context, organizationID string, ids 
 		if row.Height != nil {
 			height = *row.Height
 		}
-		media = append(media, MediaAsset{DurationMs: row.DurationMs, Width: width, Height: height, AssetID: row.ID, Alt: alt, MediaType: row.MediaType, ObjectKey: row.ObjectKey})
+		result[row.ID] = MediaAsset{
+			DurationMs: row.DurationMs,
+			Width:      width,
+			Height:     height,
+			AssetID:    row.ID,
+			Alt:        alt,
+			MediaType:  row.MediaType,
+			ObjectKey:  row.ObjectKey,
+		}
 	}
-	return media, false, nil
+	return result, nil
 }
 
 // workspaceActive reports whether the workspace is not being deleted.
@@ -1239,6 +1282,7 @@ func (r *Repository) FailUnsent(ctx context.Context, post *ent.ScheduledPost, co
 func (r *Repository) ListStalledPosts(ctx context.Context, before time.Time, limit int) ([]StalledPost, error) {
 	posts, err := r.client.ScheduledPost.Query().Where(scheduledpost.StatusEQ(scheduledpost.StatusPROCESSING),
 		scheduledpost.UpdatedAtLT(before), scheduledpost.TriggerRunIDNotNil()).
+		Select(scheduledpost.FieldID, scheduledpost.FieldOrganizationID, scheduledpost.FieldTriggerRunID).
 		Order(func(s *entsql.Selector) { s.OrderExpr(entsql.Expr("random()")) }).Limit(limit).All(ctx)
 	if err != nil {
 		return nil, err
@@ -1377,17 +1421,20 @@ func (r *Repository) PlanAutomations(ctx context.Context, organizationID, postID
 	for _, row := range rows {
 		statuses[row.Key] = string(row.Status)
 	}
+	builders := make([]*ent.PostAutomationRunCreate, 0, len(receipts))
 	for _, receipt := range receipts {
 		if _, exists := statuses[receipt.Key]; exists {
 			continue
 		}
-		if err := tx.PostAutomationRun.Create().
+		builders = append(builders, tx.PostAutomationRun.Create().
 			SetID(cuid.New()).SetOrganizationID(organizationID).SetScheduledPostID(postID).
-			SetKey(receipt.Key).SetKind(postautomationrun.Kind(receipt.Kind)).SetDueAt(receipt.DueAt).
-			Exec(ctx); err != nil {
+			SetKey(receipt.Key).SetKind(postautomationrun.Kind(receipt.Kind)).SetDueAt(receipt.DueAt))
+		statuses[receipt.Key] = string(postautomationrun.StatusPending)
+	}
+	if len(builders) > 0 {
+		if err := tx.PostAutomationRun.CreateBulk(builders...).Exec(ctx); err != nil {
 			return nil, err
 		}
-		statuses[receipt.Key] = string(postautomationrun.StatusPending)
 	}
 	if err := tx.Commit(); err != nil {
 		return nil, err

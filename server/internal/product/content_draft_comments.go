@@ -105,6 +105,17 @@ func (c *Configuration) MutateContentDraftComment(ctx context.Context, actor Act
 	if err := validateDraftComment(input); err != nil {
 		return nil, err
 	}
+	var hintSocialSetID *string
+	if contentDraftRefPattern.MatchString(id) {
+		if hint, err := c.client.ContentDraft.Query().Where(
+			contentdraft.ID(id),
+			contentdraft.OrganizationID(actor.OrganizationID),
+		).Select(contentdraft.FieldSocialSetID).Only(ctx); err == nil {
+			hintSocialSetID = hint.SocialSetID
+		} else if !ent.IsNotFound(err) {
+			return nil, err
+		}
+	}
 	tx, err := c.client.Tx(ctx)
 	if err != nil {
 		return nil, err
@@ -142,6 +153,13 @@ func (c *Configuration) MutateContentDraftComment(ctx context.Context, actor Act
 	if err = NewConfiguration(tx.Client()).authorizeDraftComments(ctx, actor); err != nil {
 		return nil, err
 	}
+	// Canonical lock order: social_set FOR SHARE before content_draft FOR UPDATE,
+	// preventing AB-BA deadlocks with ScheduleContentDraft / social-set mutations.
+	if hintSocialSetID != nil {
+		if _, err = tx.PlatformExec(ctx, `SELECT id FROM social_set WHERE id=$1 AND "organizationId"=$2 FOR SHARE`, *hintSocialSetID, actor.OrganizationID); err != nil {
+			return nil, err
+		}
+	}
 	if _, err = tx.PlatformExec(ctx, `SELECT id FROM content_draft WHERE id=$1 AND "organizationId"=$2 FOR UPDATE`, id, actor.OrganizationID); err != nil {
 		return nil, err
 	}
@@ -149,14 +167,8 @@ func (c *Configuration) MutateContentDraftComment(ctx context.Context, actor Act
 	if err != nil {
 		return nil, err
 	}
-	if draft.SocialSetID != nil {
-		if _, err = tx.PlatformExec(ctx, `SELECT id FROM social_set WHERE id=$1 AND "organizationId"=$2 FOR SHARE`, *draft.SocialSetID, actor.OrganizationID); err != nil {
-			return nil, err
-		}
-		draft, err = visibleContentDraft(ctx, tx.Client(), actor, id)
-		if err != nil {
-			return nil, err
-		}
+	if draft.SocialSetID != nil && (hintSocialSetID == nil || *hintSocialSetID != *draft.SocialSetID) {
+		return nil, publishing.ErrConflict
 	}
 	if draft.Version != input.BaseVersion {
 		return nil, publishing.ErrConflict

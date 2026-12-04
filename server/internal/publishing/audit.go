@@ -76,22 +76,22 @@ func AppendAudit(ctx context.Context, tx *ent.Tx, input AuditInput) error {
 	if err != nil {
 		return err
 	}
-	drains, err := tx.AuditDrain.Query().Where(
+	drainIDs, err := tx.AuditDrain.Query().Where(
 		auditdrain.OrganizationID(input.Organization),
 		auditdrain.Enabled(true),
-	).All(ctx)
-	if err != nil || len(drains) == 0 {
+	).Select(auditdrain.FieldID).Strings(ctx)
+	if err != nil || len(drainIDs) == 0 {
 		return err
 	}
 	outbox, err := tx.AuditOutbox.Create().SetID(cuid.New()).SetAuditLogID(log.ID).Save(ctx)
 	if err != nil {
 		return err
 	}
-	builders := make([]*ent.AuditDrainDeliveryCreate, 0, len(drains))
-	for _, drain := range drains {
+	builders := make([]*ent.AuditDrainDeliveryCreate, 0, len(drainIDs))
+	for _, drainID := range drainIDs {
 		builders = append(builders, tx.AuditDrainDelivery.Create().
 			SetID(cuid.New()).
-			SetDrainID(drain.ID).
+			SetDrainID(drainID).
 			SetOutboxID(outbox.ID))
 	}
 	_, err = tx.AuditDrainDelivery.CreateBulk(builders...).Save(ctx)

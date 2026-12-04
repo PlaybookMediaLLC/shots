@@ -294,9 +294,9 @@ func (s *Server) limit(ctx context.Context, bucket, keyID string, perMinute int)
 	return f
 }
 
-// authorize runs the checks requireTenantAccess runs for the REST operation,
-// in its order: scope, workspace:use, the declared feature, then the quota.
-func (s *Server) authorize(ctx context.Context, call principal, actor product.Actor, operation *shotsapi.Operation) error {
+// authorizeAccess runs the scope and plan-feature checks requireTenantAccess
+// runs for the REST operation, before arguments are parsed.
+func (s *Server) authorizeAccess(ctx context.Context, call principal, actor product.Actor, operation *shotsapi.Operation) error {
 	if !call.key.HasScope(operation.Scope) {
 		return failWith(http.StatusForbidden, fmt.Sprintf("This API key needs the %s scope.", operation.Scope))
 	}
@@ -304,15 +304,17 @@ func (s *Server) authorize(ctx context.Context, call principal, actor product.Ac
 	if operation.Entitlement.Feature != "workspace:use" {
 		features = append(features, operation.Entitlement.Feature)
 	}
-	if err := s.config.Product.CheckFeatures(ctx, actor, features...); err != nil {
-		return err
+	return s.config.Product.CheckFeatures(ctx, actor, features...)
+}
+
+// consumeQuota charges the operation's declared metered quota after argument
+// validation succeeds so malformed requests never consume workspace quota.
+func (s *Server) consumeQuota(ctx context.Context, actor product.Actor, operation *shotsapi.Operation) error {
+	if operation.Entitlement.Quota == "" {
+		return nil
 	}
-	if operation.Entitlement.Quota != "" {
-		if _, err := s.config.Product.ConsumeWorkspaceQuota(ctx, actor, operation.Entitlement.Quota, 1); err != nil {
-			return err
-		}
-	}
-	return nil
+	_, err := s.config.Product.ConsumeWorkspaceQuota(ctx, actor, operation.Entitlement.Quota, 1)
+	return err
 }
 
 // arguments decodes, defaults, and validates a call's arguments against the
@@ -363,11 +365,14 @@ func (s *Server) execute(ctx context.Context, call principal, tool *shotsTool, r
 	}
 	actor := call.key.Actor(call.requestID)
 	actor.Source = "mcp"
-	if err := s.authorize(ctx, call, actor, tool.operation); err != nil {
+	if err := s.authorizeAccess(ctx, call, actor, tool.operation); err != nil {
 		return refuse(err)
 	}
 	args, err := tool.arguments(raw)
 	if err != nil {
+		return refuse(err)
+	}
+	if err := s.consumeQuota(ctx, actor, tool.operation); err != nil {
 		return refuse(err)
 	}
 	output, err := tool.run(ctx, s, actor, args)
@@ -381,10 +386,15 @@ func (s *Server) execute(ctx context.Context, call principal, tool *shotsTool, r
 	if err != nil {
 		return refuse(err)
 	}
+	if tool.operation.OutputSchema == nil && tool.spec.OutputSchema == nil {
+		return &sdk.CallToolResult{Content: []sdk.Content{&sdk.TextContent{Text: string(data)}}}, 0
+	}
 	var value any
 	_ = json.Unmarshal(data, &value)
-	value = shotsapi.Project(value, tool.operation.OutputSchema)
-	data, _ = json.Marshal(value)
+	if tool.operation.OutputSchema != nil {
+		value = shotsapi.Project(value, tool.operation.OutputSchema)
+		data, _ = json.Marshal(value)
+	}
 	result := &sdk.CallToolResult{Content: []sdk.Content{&sdk.TextContent{Text: string(data)}}}
 	if tool.spec.OutputSchema != nil {
 		result.StructuredContent = value
@@ -556,15 +566,23 @@ func scheduleCampaignPost(ctx context.Context, s *Server, actor product.Actor, a
 
 func listScheduledPosts(ctx context.Context, s *Server, actor product.Actor, args map[string]any) (any, error) {
 	limit := intArg(args, "limit")
-	posts, err := s.config.Product.ListScheduledPosts(ctx, actor, limit)
+	fetchLimit := limit
+	if limit > 0 {
+		fetchLimit = limit + 1
+	}
+	posts, err := s.config.Product.ListScheduledPosts(ctx, actor, fetchLimit)
 	if err != nil {
 		return nil, err
+	}
+	hasMore := limit > 0 && len(posts) > limit
+	if hasMore {
+		posts = posts[:limit]
 	}
 	items := make([]any, 0, len(posts))
 	for _, post := range posts {
 		items = append(items, product.ScheduledPostView(post))
 	}
-	return map[string]any{"data": items, "pagination": map[string]any{"hasMore": len(posts) == limit, "nextCursor": nil}}, nil
+	return map[string]any{"data": items, "pagination": map[string]any{"hasMore": hasMore, "nextCursor": nil}}, nil
 }
 
 func createScheduledPost(ctx context.Context, s *Server, actor product.Actor, args map[string]any) (any, error) {

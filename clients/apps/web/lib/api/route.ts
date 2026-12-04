@@ -45,6 +45,13 @@ export type RawRequest = z.infer<typeof rawRequestSchema>
 
 /** What an authenticator can read. */
 export const authenticateContextSchema = z.object({
+  /** Registers a post-validation step (such as quota consumption) that runs only if input parsing succeeds. */
+  afterValidate: z
+    .function({
+      input: [z.function({ input: [], output: z.promise(z.void()) })],
+      output: z.void(),
+    })
+    .optional(),
   /** Read the raw request. Reading consumes the body, so only call it when a value is needed. */
   raw: z.function({ input: [], output: z.promise(rawRequestSchema) }),
   request: z.instanceof(NextRequest),
@@ -290,8 +297,16 @@ async function runRoute(
   let access: unknown
   try {
     const raw = readRawOnce(contract, request, params)
-    access = await binding.auth({ raw, request })
+    const postValidate: Array<() => Promise<void> | void> = []
+    access = await binding.auth({
+      afterValidate: (step) => {
+        postValidate.push(step)
+      },
+      raw,
+      request,
+    })
     const input = await parseInput(contract, await raw())
+    for (const step of postValidate) await step()
     const output = await binding.handler({ ...input, access, request, requestId })
     return {
       access,

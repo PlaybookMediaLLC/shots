@@ -531,10 +531,14 @@ func (c *Configuration) commitTransfer(ctx context.Context, actor Actor, prepare
 	} else if blocked != "" {
 		return nil, conflict(blocked)
 	}
+	columns := &transferColumnCache{
+		jsonb: map[string][]string{},
+		copy:  map[string][]string{},
+	}
 	// A deleted copy of the set keeps the source's accounts, posts, analytics
 	// and mentions, with the visibility they had.
 	remnant := cuid.New()
-	if err := copyRow(ctx, tx, "social_set", set.ID, map[string]any{"id": remnant, "publicSlug": randomSlug(),
+	if err := copyRow(ctx, tx, columns, "social_set", set.ID, map[string]any{"id": remnant, "publicSlug": randomSlug(),
 		"publicProfile": rawSQL("false"), "deletedAt": rawSQL("now()"), "updatedAt": rawSQL("now()")}); err != nil {
 		return nil, err
 	}
@@ -564,7 +568,7 @@ func (c *Configuration) commitTransfer(ctx context.Context, actor Actor, prepare
 	}
 	for _, draft := range history {
 		snapshot := cuid.New()
-		if err := copyRow(ctx, tx, "content_draft", draft, map[string]any{"id": snapshot, "socialSetId": remnant,
+		if err := copyRow(ctx, tx, columns, "content_draft", draft, map[string]any{"id": snapshot, "socialSetId": remnant,
 			"shareToken": nil, "sourceDraftId": nil, "collabState": nil, "tagIds": rawSQL(`'[]'::jsonb`)}); err != nil {
 			return nil, err
 		}
@@ -593,7 +597,7 @@ func (c *Configuration) commitTransfer(ctx context.Context, actor Actor, prepare
 		}
 	}
 	for _, table := range []struct{ name, key string }{{"content_draft", "id"}, {"content_draft_revision", "contentDraftId"}} {
-		if err := rewriteDraftAssets(ctx, tx, table.name, table.key, uses, files); err != nil {
+		if err := rewriteDraftAssets(ctx, tx, columns, table.name, table.key, uses, files); err != nil {
 			return nil, err
 		}
 	}
@@ -616,7 +620,7 @@ func (c *Configuration) commitTransfer(ctx context.Context, actor Actor, prepare
 	}
 	for _, row := range used {
 		file := files[row.ID]
-		if err := copyRow(ctx, tx, "asset", row.ID, map[string]any{"id": file.id, "organizationId": destination,
+		if err := copyRow(ctx, tx, columns, "asset", row.ID, map[string]any{"id": file.id, "organizationId": destination,
 			"objectKey": file.key, "captureId": nil, "parentAssetId": nil, "uploadId": nil,
 			"createdAt": rawSQL("now()"), "updatedAt": rawSQL("now()")}); err != nil {
 			return nil, err
@@ -677,22 +681,42 @@ func managesWorkspace(ctx context.Context, db platformQuerier, organization, use
 	return nil
 }
 
-// rewriteDraftAssets points each moved draft that uses files, or its backups,
-// at the files' copies in every JSON column of table, one write per draft.
-func rewriteDraftAssets(ctx context.Context, tx *ent.Tx, table, key string, uses map[string][]string, files map[string]*transferAsset) error {
-	if len(uses) == 0 {
-		return nil
+// transferColumnCache caches pg_attribute lookups for the duration of a single
+// transfer transaction, avoiding repeated catalog queries while still picking
+// up columns added by online migrations.
+type transferColumnCache struct {
+	jsonb map[string][]string
+	copy  map[string][]string
+}
+
+func (c *transferColumnCache) lookup(ctx context.Context, tx *ent.Tx, cache map[string][]string, table, predicate string) ([]string, error) {
+	if cols, ok := cache[table]; ok {
+		return cols, nil
 	}
 	var columns []string
 	if err := tx.PlatformQuery(ctx, `SELECT attname FROM pg_attribute WHERE attrelid=$1::regclass AND attnum>0
-		AND NOT attisdropped AND atttypid='jsonb'::regtype ORDER BY attnum`, []any{table}, func(row entsql.ColumnScanner) error {
-		var column string
-		if err := row.Scan(&column); err != nil {
+		AND NOT attisdropped AND `+predicate+` ORDER BY attnum`, []any{table}, func(row entsql.ColumnScanner) error {
+		var name string
+		if err := row.Scan(&name); err != nil {
 			return err
 		}
-		columns = append(columns, column)
+		columns = append(columns, name)
 		return nil
 	}); err != nil {
+		return nil, err
+	}
+	cache[table] = columns
+	return columns, nil
+}
+
+// rewriteDraftAssets points each moved draft that uses files, or its backups,
+// at the files' copies in every JSON column of table, one write per draft.
+func rewriteDraftAssets(ctx context.Context, tx *ent.Tx, colCache *transferColumnCache, table, key string, uses map[string][]string, files map[string]*transferAsset) error {
+	if len(uses) == 0 {
+		return nil
+	}
+	columns, err := colCache.lookup(ctx, tx, colCache.jsonb, table, `atttypid='jsonb'::regtype`)
+	if err != nil {
 		return err
 	}
 	drafts := make([]string, 0, len(uses))
@@ -759,22 +783,15 @@ type rawSQL string
 // copyRow inserts a copy of a row with some columns replaced, reading the
 // table's columns so a copy keeps every column a later migration adds. Text
 // values are bound; nil is NULL; rawSQL is written as is.
-func copyRow(ctx context.Context, tx *ent.Tx, table, id string, set map[string]any) error {
-	var columns []string
-	if err := tx.PlatformQuery(ctx, `SELECT attname FROM pg_attribute WHERE attrelid=$1::regclass AND attnum>0
-		AND NOT attisdropped AND attgenerated='' ORDER BY attnum`, []any{table}, func(row entsql.ColumnScanner) error {
-		var name string
-		if err := row.Scan(&name); err != nil {
-			return err
-		}
-		columns = append(columns, name)
-		return nil
-	}); err != nil {
+func copyRow(ctx context.Context, tx *ent.Tx, colCache *transferColumnCache, table, id string, set map[string]any) error {
+	rawColumns, err := colCache.lookup(ctx, tx, colCache.copy, table, `attgenerated=''`)
+	if err != nil {
 		return err
 	}
 	args := []any{id}
-	values := make([]string, len(columns))
-	for index, column := range columns {
+	columns := make([]string, len(rawColumns))
+	values := make([]string, len(rawColumns))
+	for index, column := range rawColumns {
 		value, replaced := set[column]
 		switch typed := value.(type) {
 		case nil:
@@ -792,7 +809,7 @@ func copyRow(ctx context.Context, tx *ent.Tx, table, id string, set map[string]a
 		}
 		columns[index] = `"` + column + `"`
 	}
-	_, err := tx.PlatformExec(ctx, `INSERT INTO `+table+` (`+strings.Join(columns, ",")+`) SELECT `+strings.Join(values, ",")+
+	_, err = tx.PlatformExec(ctx, `INSERT INTO `+table+` (`+strings.Join(columns, ",")+`) SELECT `+strings.Join(values, ",")+
 		` FROM `+table+` WHERE id=$1`, args...)
 	return err
 }

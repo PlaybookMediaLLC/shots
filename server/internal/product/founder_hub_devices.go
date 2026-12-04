@@ -78,30 +78,43 @@ func (c *Configuration) ReportFounderHubDevice(ctx context.Context, actor Actor,
 		return nil, err
 	}
 	defer tx.Rollback()
-	// Serialize registration so concurrent devices cannot exceed the account limit.
-	if _, err := tx.PlatformExec(ctx, `SELECT id FROM "user" WHERE id=$1 FOR UPDATE`, actor.UserID); err != nil {
-		return nil, err
-	}
 	db := tx.Client()
-	row, err := db.PlatformFounderHubDevice.Query().Where(d.UserID(actor.UserID), d.DeviceID(input.DeviceID)).Only(ctx)
-	if ent.IsNotFound(err) {
-		count, countErr := db.PlatformFounderHubDevice.Query().Where(d.UserID(actor.UserID)).Count(ctx)
-		if countErr != nil {
-			return nil, countErr
-		}
-		if count >= 100 {
-			return nil, publishing.ErrConflict
-		}
-		row, err = db.PlatformFounderHubDevice.Create().SetID(cuid.New()).SetUserID(actor.UserID).SetDeviceID(input.DeviceID).SetName(input.Name).SetReport(input.Report).Save(ctx)
-		if ent.IsConstraintError(err) {
-			row, err = db.PlatformFounderHubDevice.Query().Where(d.UserID(actor.UserID), d.DeviceID(input.DeviceID)).Only(ctx)
-		}
-	}
+	now := time.Now()
+	// Fast path for routine heartbeats: update the existing device row directly
+	// without acquiring a user-level FOR UPDATE lock.
+	updated, err := db.PlatformFounderHubDevice.Update().
+		Where(d.UserID(actor.UserID), d.DeviceID(input.DeviceID)).
+		SetName(input.Name).SetReport(input.Report).SetReportedAt(now).Save(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if _, err = db.PlatformFounderHubDevice.UpdateOneID(row.ID).SetName(input.Name).SetReport(input.Report).SetReportedAt(time.Now()).Save(ctx); err != nil {
-		return nil, err
+	if updated == 0 {
+		// New device registration: no device row was locked above, so locking
+		// "user" preserves the global user -> device lock order while enforcing
+		// the 100-device account limit under concurrent first-time registrations.
+		if _, err := tx.PlatformExec(ctx, `SELECT id FROM "user" WHERE id=$1 FOR UPDATE`, actor.UserID); err != nil {
+			return nil, err
+		}
+		updated, err = db.PlatformFounderHubDevice.Update().
+			Where(d.UserID(actor.UserID), d.DeviceID(input.DeviceID)).
+			SetName(input.Name).SetReport(input.Report).SetReportedAt(now).Save(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if updated == 0 {
+			count, countErr := db.PlatformFounderHubDevice.Query().Where(d.UserID(actor.UserID)).Count(ctx)
+			if countErr != nil {
+				return nil, countErr
+			}
+			if count >= 100 {
+				return nil, publishing.ErrConflict
+			}
+			if _, err = db.PlatformFounderHubDevice.Create().
+				SetID(cuid.New()).SetUserID(actor.UserID).SetDeviceID(input.DeviceID).
+				SetName(input.Name).SetReport(input.Report).SetReportedAt(now).Save(ctx); err != nil {
+				return nil, err
+			}
+		}
 	}
 	// A lost delivery is never retried: opening OS dialogs twice is not idempotent.
 	rows, err := db.PlatformFounderHubDeviceCommand.Query().Where(cmd.UserID(actor.UserID), cmd.DeviceID(input.DeviceID), cmd.Status("pending"), cmd.ExpiresAtGT(time.Now())).Order(ent.Asc(cmd.FieldCreatedAt)).Limit(1).All(ctx)

@@ -594,15 +594,31 @@ func (c *Configuration) GitHubSources(ctx context.Context, installationID int64,
 	if err != nil {
 		return nil, err
 	}
-	result := []*WebhookSource{}
+	if len(sources) == 0 {
+		return []*WebhookSource{}, nil
+	}
+	orgIDs := make([]string, 0, len(sources))
+	seenOrgs := make(map[string]struct{}, len(sources))
 	for _, source := range sources {
-		linked, err := c.client.WorkspaceGitHubInstallation.Query().Where(
-			workspacegithubinstallation.OrganizationID(source.OrganizationID),
-			workspacegithubinstallation.GithubInstallationID(row.ID)).Exist(ctx)
-		if err != nil {
-			return nil, err
+		if _, ok := seenOrgs[source.OrganizationID]; !ok {
+			seenOrgs[source.OrganizationID] = struct{}{}
+			orgIDs = append(orgIDs, source.OrganizationID)
 		}
-		if linked {
+	}
+	linkedOrgs, err := c.client.WorkspaceGitHubInstallation.Query().Where(
+		workspacegithubinstallation.OrganizationIDIn(orgIDs...),
+		workspacegithubinstallation.GithubInstallationID(row.ID),
+	).Select(workspacegithubinstallation.FieldOrganizationID).Strings(ctx)
+	if err != nil {
+		return nil, err
+	}
+	linkedSet := make(map[string]struct{}, len(linkedOrgs))
+	for _, orgID := range linkedOrgs {
+		linkedSet[orgID] = struct{}{}
+	}
+	result := make([]*WebhookSource, 0, len(sources))
+	for _, source := range sources {
+		if _, ok := linkedSet[source.OrganizationID]; ok {
 			result = append(result, webhookSource(source))
 		}
 	}

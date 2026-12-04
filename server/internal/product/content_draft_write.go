@@ -93,14 +93,15 @@ func (c *Configuration) UpdateContentDraftProperties(ctx context.Context, actor 
 		}
 	}
 	if len(input.AddTagIDs) > 0 || len(input.RemoveTagIDs) > 0 {
-		set, err := c.draftWriteSet(ctx, tx.Client(), draft)
+		bound := c.withClient(tx.Client())
+		set, err := bound.draftWriteSet(ctx, tx.Client(), draft)
 		if err != nil {
 			return nil, err
 		}
-		if err := c.requireExperiment(ctx, actor, ExperimentDraftTags); err != nil {
+		if err := bound.requireExperiment(ctx, actor, ExperimentDraftTags); err != nil {
 			return nil, err
 		}
-		added, err := c.draftTagIDs(ctx, tx, actor, set.ID, input.AddTagIDs)
+		added, err := bound.draftTagIDs(ctx, tx, actor, set.ID, input.AddTagIDs)
 		if err != nil {
 			return nil, err
 		}

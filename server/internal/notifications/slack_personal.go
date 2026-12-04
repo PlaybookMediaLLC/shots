@@ -133,17 +133,22 @@ func (s *Service) DisconnectPersonalSlack(ctx context.Context, p Principal, id s
 }
 
 func (s *Service) personalSlackToken(ctx context.Context, org, user, id string) (string, string, error) {
+	token, installation, _, err := s.personalSlackTokenWithRotation(ctx, org, user, id)
+	return token, installation, err
+}
+
+func (s *Service) personalSlackTokenWithRotation(ctx context.Context, org, user, id string) (string, string, bool, error) {
 	var installation, encrypted, health string
 	var expires sql.NullTime
 	err := s.DB.QueryRowContext(ctx, `SELECT i.id,i.encrypted_credentials,i.health,i.expires_at FROM platform_slack_personal_connection c JOIN platform_slack_installation i ON i.id=c.installation_id JOIN member m ON m.id=c.member_id AND m."organizationId"=c."organizationId" AND m."userId"=c."userId" WHERE c.id=$1 AND c."organizationId"=$2 AND c."userId"=$3`, id, org, user).Scan(&installation, &encrypted, &health, &expires)
 	if errors.Is(err, sql.ErrNoRows) {
-		return "", "", publishing.ErrNotFound
+		return "", "", false, publishing.ErrNotFound
 	}
 	if err != nil {
-		return "", "", err
+		return "", "", false, err
 	}
-	token, err := s.installationToken(ctx, installation, encrypted, health, expires)
-	return token, installation, err
+	token, rotated, err := s.installationTokenWithRotation(ctx, installation, encrypted, health, expires)
+	return token, installation, rotated, err
 }
 
 func (s *Service) revokeInstallation(ctx context.Context, id string) error {
@@ -163,30 +168,33 @@ func (s *Service) revokeInstallation(ctx context.Context, id string) error {
 }
 
 func (s *Service) sendPersonalSlack(ctx context.Context, d Delivery, e Envelope) (Outcome, error) {
-	token, installation, err := s.personalSlackToken(ctx, d.OrganizationID, d.Destination, d.connectionID)
+	token, installation, rotated, err := s.personalSlackTokenWithRotation(ctx, d.OrganizationID, d.Destination, d.connectionID)
 	if err != nil {
 		return personalSlackOutcome(err), nil
 	}
 	if err = s.paceSlack(ctx, installation, e.To); err != nil {
 		return personalSlackOutcome(err), nil
 	}
-	// Token rotation can call Slack. Recheck recipient authority after it returns.
-	fresh, out, err := s.prepare(ctx, d)
-	if err != nil {
-		return Outcome{Status: "BLOCKED", Code: "PRE_SEND_CHECK_FAILED"}, nil
-	}
-	if out.Status != "" {
-		return out, nil
-	}
-	if fresh.To != e.To {
-		return Outcome{Status: "SKIPPED", Code: "DESTINATION_CHANGED"}, nil
-	}
-	var claimed bool
-	if err = s.DB.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM platform_notification_delivery WHERE id=$1 AND claim_token=$2 AND status='CLAIMED')`, d.ID, d.claimToken).Scan(&claimed); err != nil {
-		return Outcome{Status: "BLOCKED", Code: "PRE_SEND_CHECK_FAILED"}, nil
-	}
-	if !claimed {
-		return Outcome{Status: "SKIPPED", Code: "CLAIM_LOST"}, nil
+	// dispatch() already re-checked prepare() and claim ownership immediately
+	// before Send(); only repeat them if token rotation made an external call.
+	if rotated {
+		fresh, out, err := s.prepare(ctx, d)
+		if err != nil {
+			return Outcome{Status: "BLOCKED", Code: "PRE_SEND_CHECK_FAILED"}, nil
+		}
+		if out.Status != "" {
+			return out, nil
+		}
+		if fresh.To != e.To {
+			return Outcome{Status: "SKIPPED", Code: "DESTINATION_CHANGED"}, nil
+		}
+		var claimed bool
+		if err = s.DB.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM platform_notification_delivery WHERE id=$1 AND claim_token=$2 AND status='CLAIMED')`, d.ID, d.claimToken).Scan(&claimed); err != nil {
+			return Outcome{Status: "BLOCKED", Code: "PRE_SEND_CHECK_FAILED"}, nil
+		}
+		if !claimed {
+			return Outcome{Status: "SKIPPED", Code: "CLAIM_LOST"}, nil
+		}
 	}
 	// chat:write supports a user-ID destination in the app's one-to-one DM.
 	result, err := s.slackAPI(ctx, token, "chat.postMessage", map[string]any{"channel": e.To, "text": escapeSlack(e.Workspace + ": " + e.Text + "\n" + e.Href), "parse": "none", "link_names": false, "unfurl_links": false, "unfurl_media": false})

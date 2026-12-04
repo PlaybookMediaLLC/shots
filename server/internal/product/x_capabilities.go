@@ -10,39 +10,50 @@ import (
 
 	entsql "entgo.io/ent/dialect/sql"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
-	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/asset"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/postoptions"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/helpers"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/socialidentity"
 )
 
-func checkXTarget(ctx context.Context, tx *ent.Tx, connection *ent.ChannelConnection, target ContentDraftScheduleTarget, ids []string, article bool, budget *helpers.ScanBudget) (*socialidentity.XCapabilities, error) {
+func checkXTarget(ctx context.Context, tx *ent.Tx, connection *ent.ChannelConnection, target ContentDraftScheduleTarget, ids []string, article bool, budget *helpers.ScanBudget, uploadedAssets map[string]*ent.Asset, cache *draftTargetCache) (*socialidentity.XCapabilities, error) {
 	var caps *socialidentity.XCapabilities
-	err := tx.Client().PlatformQuery(ctx, `SELECT i."internalId", i."verifiedAccountKey", i."verifiedAccountKind",
+	loaded := false
+	if cache != nil && cache.xCaps != nil {
+		caps, loaded = cache.xCaps[connection.ID]
+	}
+	if !loaded {
+		err := tx.Client().PlatformQuery(ctx, `SELECT i."internalId", i."verifiedAccountKey", i."verifiedAccountKind",
 		i."verifiedScopes", i."verifiedCapabilities", i."identityVerifiedAt"
 		FROM channel_connection c
 		JOIN social_tenant_binding b ON b."organizationId" = c."organizationId"
 		JOIN "Integration" i ON i.id = c."externalAccountId" AND i."organizationId" = b."goOrganizationId"
 		WHERE c.id = $1 AND c."organizationId" = $2 AND c.provider = 'social' AND i."providerIdentifier" = 'x'`,
-		[]any{connection.ID, connection.OrganizationID}, func(row entsql.ColumnScanner) error {
-			var native string
-			var key, kind *string
-			var scopes, capabilities []byte
-			var verified *time.Time
-			if err := row.Scan(&native, &key, &kind, &scopes, &capabilities, &verified); err != nil {
-				return err
-			}
-			if key == nil || kind == nil || verified == nil {
+			[]any{connection.ID, connection.OrganizationID}, func(row entsql.ColumnScanner) error {
+				var native string
+				var key, kind *string
+				var scopes, capabilities []byte
+				var verified *time.Time
+				if err := row.Scan(&native, &key, &kind, &scopes, &capabilities, &verified); err != nil {
+					return err
+				}
+				if key == nil || kind == nil || verified == nil {
+					return nil
+				}
+				proof := socialidentity.Verification{AccountKey: *key, AccountKind: *kind}
+				if json.Unmarshal(scopes, &proof.GrantedScopes) == nil && json.Unmarshal(capabilities, &proof.Capabilities) == nil && proof.Validate("x", native) == nil {
+					caps = proof.Capabilities.X
+				}
 				return nil
+			})
+		if err != nil {
+			return nil, err
+		}
+		if cache != nil {
+			if cache.xCaps == nil {
+				cache.xCaps = map[string]*socialidentity.XCapabilities{}
 			}
-			proof := socialidentity.Verification{AccountKey: *key, AccountKind: *kind}
-			if json.Unmarshal(scopes, &proof.GrantedScopes) == nil && json.Unmarshal(capabilities, &proof.Capabilities) == nil && proof.Validate("x", native) == nil {
-				caps = proof.Capabilities.X
-			}
-			return nil
-		})
-	if err != nil {
-		return nil, err
+			cache.xCaps[connection.ID] = caps
+		}
 	}
 	if caps == nil {
 		return nil, conflict("Reconnect X to verify this account's publishing permissions and limits.")
@@ -72,17 +83,23 @@ func checkXTarget(ctx context.Context, tx *ent.Tx, connection *ent.ChannelConnec
 			}
 			return conflict("Choose up to four images, one GIF, or one video for each X post.")
 		}
-		if _, err := contentDraftAssets(ctx, tx, connection.OrganizationID, selected); err != nil {
+		if _, err := uniqueIDs(selected, contentDraftAssetLimit, "asset"); err != nil {
 			return err
 		}
 		media := make([]socialidentity.XMedia, 0, len(selected))
 		if len(selected) > 0 {
-			rows, err := tx.Asset.Query().Where(asset.OrganizationID(connection.OrganizationID), asset.IDIn(selected...), asset.StatusEQ(asset.StatusUPLOADED)).All(ctx)
-			if err != nil {
-				return err
-			}
-			if len(rows) != len(selected) {
-				return invalid("Select distinct uploaded files from this workspace.")
+			rows := make([]*ent.Asset, 0, len(selected))
+			seen := make(map[string]struct{}, len(selected))
+			for _, id := range selected {
+				row := uploadedAssets[id]
+				if row == nil {
+					return invalid("Every image must be an uploaded asset of this workspace.")
+				}
+				if _, dup := seen[id]; dup {
+					return invalid("Select distinct uploaded files from this workspace.")
+				}
+				seen[id] = struct{}{}
+				rows = append(rows, row)
 			}
 			for _, row := range rows {
 				if isArticle && row.MediaType != "image/jpeg" && row.MediaType != "image/png" && row.MediaType != "image/webp" {

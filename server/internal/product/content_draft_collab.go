@@ -180,7 +180,7 @@ func (c *Configuration) collabClaims(ctx context.Context, token, documentName, d
 	} else {
 		// The draft must still be one the token's person may see: a private
 		// set's draft closes to everyone else even mid-session.
-		draft, err := visibleContentDraft(ctx, c.client, Actor{OrganizationID: claims.OrganizationID, UserID: claims.UserID, Kind: "session"}, claims.DraftID)
+		draft, err := visibleContentDraftMeta(ctx, c.client, Actor{OrganizationID: claims.OrganizationID, UserID: claims.UserID, Kind: "session"}, claims.DraftID)
 		if err != nil {
 			return collab.Claims{}, err
 		}
@@ -208,7 +208,7 @@ func (c *Configuration) AuthorizeCollab(ctx context.Context, token, documentName
 	}
 	// collabClaims already lowered a member who may not edit to read-only.
 	access := claims.Access
-	person, err := c.client.User.Query().Where(user.ID(claims.UserID)).Only(ctx)
+	person, err := c.client.User.Query().Where(user.ID(claims.UserID)).Select(user.FieldID, user.FieldName).Only(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -227,8 +227,9 @@ func (c *Configuration) LoadCollabState(ctx context.Context, token, draftID stri
 	if claims.Kind == "creative-set" {
 		return nil, publishing.ErrForbidden
 	}
-	row, err := c.client.ContentDraft.Query().Where(contentdraft.ID(draftID),
-		contentdraft.OrganizationID(claims.OrganizationID)).Only(ctx)
+	row, err := c.client.ContentDraft.Query().
+		Where(contentdraft.ID(draftID), contentdraft.OrganizationID(claims.OrganizationID)).
+		Select(contentdraft.FieldCollabGeneration, contentdraft.FieldCollabState).Only(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -274,8 +275,7 @@ func (c *Configuration) StoreCollabState(ctx context.Context, token, draftID str
 			return err
 		}
 	}
-	bound := *c
-	bound.client, bound.auth = tx.Client(), publishing.NewRepository(tx.Client())
+	bound := c.withClient(tx.Client())
 	claims, err = bound.collabClaims(ctx, token, "", draftID, collab.StoreGrace)
 	if err != nil {
 		return err

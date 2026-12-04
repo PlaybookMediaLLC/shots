@@ -390,101 +390,98 @@ func (s *Service) recipients(ctx context.Context, e occurrence, d activity.Defin
 
 func (s *Service) recipientsQuery(ctx context.Context, db queryer, e occurrence, d activity.Definition) ([]string, error) {
 	wanted := map[string]bool{}
-	for _, k := range []string{"ownerUserId", "requestedByUserId", "createdByUserId", "affectedUserId"} {
-		if id := textValue(e.payload, k); id != "" {
-			wanted[id] = true
-		}
-	}
-	for _, k := range []string{"recipientUserIds", "participantUserIds", "mentionedUserIds"} {
-		for _, id := range stringsFrom(e.payload[k]) {
-			wanted[id] = true
-		}
-	}
-	if table, ok := resourceTables[e.resourceType]; ok {
-		var raw []byte
-		err := db.QueryRowContext(ctx, `SELECT to_jsonb(r) - 'document' FROM `+table+` r WHERE id=$1 AND "organizationId"=$2`, e.resourceID, e.org).Scan(&raw)
-		if err != nil && !errors.Is(err, sql.ErrNoRows) {
-			return nil, err
-		}
-		var row map[string]any
-		if len(raw) > 0 {
-			if err = json.Unmarshal(raw, &row); err != nil {
-				return nil, err
-			}
-		}
-		for _, k := range []string{"createdByUserId", "requestedByUserId", "ownerUserId", "platformOwnerUserId", "userId"} {
-			if id := textValue(row, k); id != "" {
-				wanted[id] = true
-			}
-		}
-		sourceID := textValue(row, "sourceAppId")
-		if sourceID == "" {
-			sourceID = textValue(e.payload, "sourceAppId")
-		}
-		if sourceID != "" {
-			var owner sql.NullString
-			err = db.QueryRowContext(ctx, `SELECT "platformOwnerUserId" FROM source_app WHERE id=$1 AND "organizationId"=$2`, sourceID, e.org).Scan(&owner)
-			if err != nil && !errors.Is(err, sql.ErrNoRows) {
-				return nil, err
-			}
-			if owner.Valid {
-				wanted[owner.String] = true
-			}
-		}
-		releaseID := textValue(row, "releaseId")
-		if e.resourceType == "release" {
-			releaseID = e.resourceID
-		}
-		if releaseID != "" && (e.resourceType == "release" || e.resourceType == "source_change") {
-			rows, err := db.QueryContext(ctx, `SELECT "createdByUserId" FROM campaign WHERE "releaseId"=$1 AND "organizationId"=$2 AND "createdByUserId" IS NOT NULL`, releaseID, e.org)
-			if err != nil {
-				return nil, err
-			}
-			for rows.Next() {
-				var owner string
-				if err = rows.Scan(&owner); err != nil {
-					rows.Close()
-					return nil, err
-				}
-				wanted[owner] = true
-			}
-			err = rows.Err()
-			rows.Close()
-			if err != nil {
-				return nil, err
-			}
-		}
-		if id := textValue(row, "campaignId"); id != "" {
-			var owner sql.NullString
-			err = db.QueryRowContext(ctx, `SELECT "createdByUserId" FROM campaign WHERE id=$1 AND "organizationId"=$2`, id, e.org).Scan(&owner)
-			if err != nil && !errors.Is(err, sql.ErrNoRows) {
-				return nil, err
-			}
-			if owner.Valid {
-				wanted[owner.String] = true
-			}
-		}
-	}
-	// A reply goes to the thread's participants alone; the draft's author
-	// hears about it as comment.on_your_draft (RFC 024).
-	if d.Audience == "participants" {
-		wanted = map[string]bool{}
+	switch d.Audience {
+	case "participants":
+		// A reply goes to the thread's participants alone; the draft's author
+		// hears about it as comment.on_your_draft (RFC 024).
 		for _, id := range stringsFrom(e.payload["participantUserIds"]) {
 			wanted[id] = true
 		}
-	}
-	// Mention events target only the members explicitly validated at the write boundary.
-	if d.Audience == "mentioned" {
-		wanted = map[string]bool{}
+	case "mentioned":
+		// Mention events target only the members explicitly validated at the write boundary.
 		for _, id := range stringsFrom(e.payload["mentionedUserIds"]) {
 			wanted[id] = true
 		}
-	}
-	// Qualification handoffs belong to the named owner and reviewer, not campaign authors.
-	if d.Audience == "qualification_participants" {
-		wanted = map[string]bool{}
+	case "qualification_participants":
+		// Qualification handoffs belong to the named owner and reviewer, not campaign authors.
 		for _, id := range stringsFrom(e.payload["recipientUserIds"]) {
 			wanted[id] = true
+		}
+	default:
+		for _, k := range []string{"ownerUserId", "requestedByUserId", "createdByUserId", "affectedUserId"} {
+			if id := textValue(e.payload, k); id != "" {
+				wanted[id] = true
+			}
+		}
+		for _, k := range []string{"recipientUserIds", "participantUserIds", "mentionedUserIds"} {
+			for _, id := range stringsFrom(e.payload[k]) {
+				wanted[id] = true
+			}
+		}
+		if table, ok := resourceTables[e.resourceType]; ok {
+			var raw []byte
+			err := db.QueryRowContext(ctx, `SELECT to_jsonb(r) - 'document' FROM `+table+` r WHERE id=$1 AND "organizationId"=$2`, e.resourceID, e.org).Scan(&raw)
+			if err != nil && !errors.Is(err, sql.ErrNoRows) {
+				return nil, err
+			}
+			var row map[string]any
+			if len(raw) > 0 {
+				if err = json.Unmarshal(raw, &row); err != nil {
+					return nil, err
+				}
+			}
+			for _, k := range []string{"createdByUserId", "requestedByUserId", "ownerUserId", "platformOwnerUserId", "userId"} {
+				if id := textValue(row, k); id != "" {
+					wanted[id] = true
+				}
+			}
+			sourceID := textValue(row, "sourceAppId")
+			if sourceID == "" {
+				sourceID = textValue(e.payload, "sourceAppId")
+			}
+			if sourceID != "" {
+				var owner sql.NullString
+				err = db.QueryRowContext(ctx, `SELECT "platformOwnerUserId" FROM source_app WHERE id=$1 AND "organizationId"=$2`, sourceID, e.org).Scan(&owner)
+				if err != nil && !errors.Is(err, sql.ErrNoRows) {
+					return nil, err
+				}
+				if owner.Valid {
+					wanted[owner.String] = true
+				}
+			}
+			releaseID := textValue(row, "releaseId")
+			if e.resourceType == "release" {
+				releaseID = e.resourceID
+			}
+			if releaseID != "" && (e.resourceType == "release" || e.resourceType == "source_change") {
+				rows, err := db.QueryContext(ctx, `SELECT "createdByUserId" FROM campaign WHERE "releaseId"=$1 AND "organizationId"=$2 AND "createdByUserId" IS NOT NULL`, releaseID, e.org)
+				if err != nil {
+					return nil, err
+				}
+				for rows.Next() {
+					var owner string
+					if err = rows.Scan(&owner); err != nil {
+						rows.Close()
+						return nil, err
+					}
+					wanted[owner] = true
+				}
+				err = rows.Err()
+				rows.Close()
+				if err != nil {
+					return nil, err
+				}
+			}
+			if id := textValue(row, "campaignId"); id != "" {
+				var owner sql.NullString
+				err = db.QueryRowContext(ctx, `SELECT "createdByUserId" FROM campaign WHERE id=$1 AND "organizationId"=$2`, id, e.org).Scan(&owner)
+				if err != nil && !errors.Is(err, sql.ErrNoRows) {
+					return nil, err
+				}
+				if owner.Valid {
+					wanted[owner.String] = true
+				}
+			}
 		}
 	}
 	actor := textValue(e.payload, "actorUserId")
@@ -492,7 +489,27 @@ func (s *Service) recipientsQuery(ctx context.Context, db queryer, e occurrence,
 		wanted[actor] = true
 	}
 	background, _ := e.payload["background"].(bool)
-	rows, err := db.QueryContext(ctx, `SELECT m."userId",m.role FROM member m JOIN "user" u ON u.id=m."userId" WHERE m."organizationId"=$1 AND COALESCE(u.banned,false)=false`, e.org)
+	broadAudience := false
+	switch d.Audience {
+	case "workspace", "admins", "operators", "approvers", "draft_reviewers", "publishers":
+		broadAudience = true
+	}
+	var (
+		rows *sql.Rows
+		err  error
+	)
+	if !broadAudience {
+		if len(wanted) == 0 {
+			return []string{}, nil
+		}
+		wantedIDs := make([]string, 0, len(wanted))
+		for id := range wanted {
+			wantedIDs = append(wantedIDs, id)
+		}
+		rows, err = db.QueryContext(ctx, `SELECT m."userId",m.role FROM member m JOIN "user" u ON u.id=m."userId" WHERE m."organizationId"=$1 AND m."userId"=ANY($2) AND COALESCE(u.banned,false)=false`, e.org, wantedIDs)
+	} else {
+		rows, err = db.QueryContext(ctx, `SELECT m."userId",m.role FROM member m JOIN "user" u ON u.id=m."userId" WHERE m."organizationId"=$1 AND COALESCE(u.banned,false)=false`, e.org)
+	}
 	if err != nil {
 		return nil, err
 	}

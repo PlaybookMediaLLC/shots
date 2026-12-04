@@ -7,6 +7,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/asset"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database"
@@ -157,7 +158,7 @@ func TestCreativeSetRevisionAndIsolation(t *testing.T) {
 		t.Fatalf("stale update=%v", err)
 	}
 	restored, err := repo.RestoreCreativeSetVersion(ctx, actor, id, originalVersion, 2)
-	if err != nil || restored.Revision != 3 {
+	if err != nil || restored.Revision != 3 || restored.Name != "Launch" || restored.DocumentVersion != 1 || restored.CreatedAt.IsZero() {
 		t.Fatalf("restore=%+v err=%v", restored, err)
 	}
 	before, _ := json.Marshal(document)
@@ -183,5 +184,73 @@ func TestCreativeSetRevisionAndIsolation(t *testing.T) {
 	}
 	if _, err := repo.GetCreativeSet(ctx, actor, id); err != nil {
 		t.Fatalf("rollback hid a saved set: %v", err)
+	}
+}
+
+// requireCreativeSetAssets must acquire FOR SHARE (not FOR KEY SHARE) so a
+// concurrent DeleteAsset soft-delete (UPDATE acquiring FOR NO KEY UPDATE)
+// blocks until the creative set commits and then sees AssetInUse.
+func TestCreativeSetAssetLockSerializesWithDeleteAsset(t *testing.T) {
+	w := newTestWorkspace(t)
+	t.Setenv("PLATFORM_CREATIVE_SETS", "enabled")
+	subscribe(t, w.ctx, w.repo, w.org, "pro")
+	assetID := uuid.NewString()
+	if err := w.db.Client.Asset.Create().
+		SetID(assetID).
+		SetOrganizationID(w.org).
+		SetObjectKey("org/" + w.org + "/input/" + assetID + "/1/lock.png").
+		SetMediaType("image/png").
+		SetBytes(128).
+		SetStatus(asset.StatusUPLOADED).
+		Exec(w.ctx); err != nil {
+		t.Fatal(err)
+	}
+	doc := creativeSetFixture(assetID)
+	tx, err := w.db.Client.Tx(w.ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback()
+	if err := requireCreativeSetAssets(w.ctx, tx, w.org, doc); err != nil {
+		t.Fatal(err)
+	}
+
+	type deleteResult struct {
+		outcome AssetDeletionResult
+		err     error
+	}
+	done := make(chan deleteResult, 1)
+	go func() {
+		res, err := w.repo.DeleteAsset(w.ctx, w.owner, assetID)
+		done <- deleteResult{outcome: res, err: err}
+	}()
+
+	select {
+	case early := <-done:
+		t.Fatalf("DeleteAsset bypassed in-flight creative set asset lock: outcome=%s err=%v", early.outcome, early.err)
+	case <-time.After(150 * time.Millisecond):
+	}
+
+	if _, err := tx.PlatformCreativeSet.Create().
+		SetID(cuid.New()).
+		SetOrganizationID(w.org).
+		SetName("Locked").
+		SetKind(creativeSetKind(doc)).
+		SetDocument(doc).
+		SetDocumentVersion(1).
+		Save(w.ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+
+	select {
+	case res := <-done:
+		if res.err != nil || res.outcome != AssetInUse {
+			t.Fatalf("expected DeleteAsset to see AssetInUse after commit, got outcome=%s err=%v", res.outcome, res.err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("DeleteAsset did not complete after creative set transaction committed")
 	}
 }

@@ -115,10 +115,11 @@ func (c *Configuration) UpdateContentDraftSettings(ctx context.Context, actor Ac
 		return nil, err
 	}
 	defer tx.Rollback()
-	if _, err := tx.PlatformExec(ctx, `SELECT pg_advisory_xact_lock(hashtext('content-draft-settings:' || $1))`, actor.OrganizationID); err != nil {
+	if _, err := tx.PlatformExec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('content-draft-settings:' || $1, 0))`, actor.OrganizationID); err != nil {
 		return nil, err
 	}
-	current, err := c.draftSettings(ctx, actor.OrganizationID)
+	bound := c.withClient(tx.Client())
+	current, err := bound.draftSettings(ctx, actor.OrganizationID)
 	if err != nil {
 		return nil, err
 	}
@@ -132,7 +133,7 @@ func (c *Configuration) UpdateContentDraftSettings(ctx context.Context, actor Ac
 	approvalChanged := current.RequireApproval != before.RequireApproval || current.AllowSelfApproval != before.AllowSelfApproval
 	if approvalChanged {
 		// Approval guards what goes out, so it is a person's decision, not a key's.
-		if err := c.authorizeDecision(ctx, actor, "owner", "admin"); err != nil {
+		if err := bound.authorizeDecision(ctx, actor, "owner", "admin"); err != nil {
 			return nil, err
 		}
 	}
@@ -142,7 +143,7 @@ func (c *Configuration) UpdateContentDraftSettings(ctx context.Context, actor Ac
 			return nil, err
 		}
 		current.PostingSlots = slots
-		set, err := c.defaultSocialSet(ctx, actor.OrganizationID)
+		set, err := bound.defaultSocialSet(ctx, actor.OrganizationID)
 		if err != nil {
 			return nil, err
 		}
@@ -596,23 +597,33 @@ func (c *Configuration) ListContentDraftPostsBetween(ctx context.Context, actor 
 	for id := range ids {
 		keys = append(keys, id)
 	}
-	var sets predicate.ContentDraft
-	if socialSetID != "" {
-		sets, err = c.draftSetFilter(ctx, actor, socialSetID)
-	} else {
-		sets, err = c.draftVisibilityPredicate(ctx, actor)
-	}
-	if err != nil {
-		return nil, err
-	}
-	drafts, err := c.client.ContentDraft.Query().Where(contentdraft.IDIn(keys...),
-		contentdraft.OrganizationID(actor.OrganizationID), sets).All(ctx)
-	if err != nil {
-		return nil, err
-	}
 	visibleDrafts := map[string]*ent.ContentDraft{}
-	for _, draft := range drafts {
-		visibleDrafts[draft.ID] = draft
+	if len(keys) > 0 {
+		var sets predicate.ContentDraft
+		if socialSetID != "" {
+			sets, err = c.draftSetFilter(ctx, actor, socialSetID)
+		} else {
+			sets, err = c.draftVisibilityPredicate(ctx, actor)
+		}
+		if err != nil {
+			return nil, err
+		}
+		drafts, err := c.client.ContentDraft.Query().
+			Where(contentdraft.IDIn(keys...), contentdraft.OrganizationID(actor.OrganizationID), sets).
+			Select(
+				contentdraft.FieldID,
+				contentdraft.FieldTitle,
+				contentdraft.FieldSocialSetID,
+				contentdraft.FieldTagIds,
+				contentdraft.FieldVersion,
+				contentdraft.FieldCalendarVersion,
+			).All(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, draft := range drafts {
+			visibleDrafts[draft.ID] = draft
+		}
 	}
 	campaigns, err := c.calendarCampaigns(ctx, actor, posts)
 	if err != nil {
@@ -657,6 +668,7 @@ func (c *Configuration) ListPlannedContentDrafts(ctx context.Context, actor Acto
 	}
 	rows, err := c.client.ContentDraft.Query().Where(contentdraft.OrganizationID(actor.OrganizationID), sets,
 		contentdraft.StatusNEQ(contentdraft.StatusArchived), contentdraft.PlannedForGTE(from), contentdraft.PlannedForLT(to)).
+		Select(contentDraftRecordFields...).
 		Order(ent.Asc(contentdraft.FieldPlannedFor), ent.Asc(contentdraft.FieldID)).All(ctx)
 	if err != nil {
 		return nil, err
@@ -704,7 +716,7 @@ func (c *Configuration) ReviewContentDraft(ctx context.Context, actor Actor, id 
 	}
 	defer tx.Rollback()
 	// A review decision and scheduling must observe each other before either commits.
-	if _, err = tx.PlatformExec(ctx, `SELECT pg_advisory_xact_lock(hashtext('content-draft-schedule:' || $1))`, id); err != nil {
+	if _, err = tx.PlatformExec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('content-draft-schedule:' || $1, 0))`, id); err != nil {
 		return nil, err
 	}
 	if _, err = tx.PlatformExec(ctx, `SELECT id FROM content_draft WHERE id=$1 AND "organizationId"=$2 FOR UPDATE`, id, actor.OrganizationID); err != nil {
@@ -1118,11 +1130,20 @@ func (c *Configuration) ListContentDraftRevisions(ctx context.Context, actor Act
 	if err := c.authorizeContentDrafts(ctx, actor, false); err != nil {
 		return nil, err
 	}
-	if _, err := visibleContentDraft(ctx, c.client, actor, draftID); err != nil {
+	if _, err := visibleContentDraftMeta(ctx, c.client, actor, draftID); err != nil {
 		return nil, err
 	}
 	rows, err := c.client.ContentDraftRevision.Query().Where(contentdraftrevision.ContentDraftID(draftID),
 		contentdraftrevision.OrganizationID(actor.OrganizationID)).
+		Select(
+			contentdraftrevision.FieldID,
+			contentdraftrevision.FieldCreatedAt,
+			contentdraftrevision.FieldCreatedByUserID,
+			contentdraftrevision.FieldPlainText,
+			contentdraftrevision.FieldReason,
+			contentdraftrevision.FieldTitle,
+			contentdraftrevision.FieldVersion,
+		).
 		Order(ent.Desc(contentdraftrevision.FieldCreatedAt), ent.Desc(contentdraftrevision.FieldID)).Limit(200).All(ctx)
 	if err != nil {
 		return nil, err
@@ -1144,7 +1165,7 @@ func (c *Configuration) GetContentDraftRevision(ctx context.Context, actor Actor
 	if err := c.authorizeContentDrafts(ctx, actor, false); err != nil {
 		return nil, err
 	}
-	if _, err := visibleContentDraft(ctx, c.client, actor, draftID); err != nil {
+	if _, err := visibleContentDraftMeta(ctx, c.client, actor, draftID); err != nil {
 		return nil, err
 	}
 	row, err := c.client.ContentDraftRevision.Query().Where(contentdraftrevision.ID(revisionID),

@@ -15,6 +15,7 @@ import (
 	"os"
 	"regexp"
 	"strings"
+	"sync"
 
 	"github.com/google/uuid"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
@@ -65,6 +66,8 @@ type Server struct {
 	enableOIDC           bool
 	scopes               []string
 	authorizationServers map[string]authorizationServer
+	handlersMu           sync.RWMutex
+	handlers             map[string]http.Handler
 }
 
 // publicBaseURL is where clients reach the server: PLATFORM_MCP_URL without
@@ -82,7 +85,8 @@ func New(config Config) (*Server, error) {
 	}
 	base := publicBaseURL()
 	s := &Server{config: config, tools: tools, baseURL: base, frontendURL: strings.TrimRight(os.Getenv("FRONTEND_URL"), "/"),
-		enableOIDC: strings.TrimSpace(os.Getenv("OPENAI_OAUTH_CLIENT_ID")) != ""}
+		enableOIDC: strings.TrimSpace(os.Getenv("OPENAI_OAUTH_CLIENT_ID")) != "",
+		handlers:   map[string]http.Handler{}}
 	if s.enableOIDC {
 		s.scopes = append(s.scopes, "openid", "email")
 	}
@@ -305,19 +309,16 @@ func (s *Server) serveMCP(w http.ResponseWriter, r *http.Request, mount string) 
 			"error_description": "A required dependency is unavailable."})
 		return
 	}
-	r = r.WithContext(publishing.ReplayAuthorization(r.Context(), memo))
 	call := principal{key: key, requestID: requestID(r), client: clientName(key, r)}
+	r = r.WithContext(context.WithValue(publishing.ReplayAuthorization(r.Context(), memo), principalContextKey{}, call))
 	w.Header().Set("X-Request-Id", call.requestID)
 	r.Body = http.MaxBytesReader(w, r.Body, maxRequestBytes)
 	// Clients that only accept JSON still get served.
 	r.Header.Set("Accept", "application/json, text/event-stream")
-	server := s.build(call)
-	sdk.NewStreamableHTTPHandler(func(*http.Request) *sdk.Server { return server }, &sdk.StreamableHTTPOptions{
-		Stateless:                  true,
-		JSONResponse:               true,
-		DisableLocalhostProtection: true,
-	}).ServeHTTP(w, r)
+	s.handlerForKey(key).ServeHTTP(w, r)
 }
+
+type principalContextKey struct{}
 
 // instructions tell an agent what Shots is and where its authority ends.
 const instructions = `Shots writes, schedules, and publishes social posts to a workspace's connected accounts, and turns a software release into a reviewed launch.
@@ -326,17 +327,66 @@ createContentDraft saves a draft for a person to review instead. Private social 
 Only a person approves, in the Shots app; no tool can. With post:schedule you may schedule campaign posts a person approved, and cancel scheduled posts. listScheduledPosts shows the schedule.
 With post:delete, deleteContentDraftPost deletes a published post from its platform, with its thread parts, replies and reposts. Confirm the post with the user first: the delete cannot be undone on the platform. Read listContentDraftPosts for each part's receipt.`
 
-// build makes the MCP server for one request, with the tools the key's
-// scopes allow.
-func (s *Server) build(call principal) *sdk.Server {
+// toolScopeKey encodes the exact subset of registered tools permitted by key.
+func (s *Server) toolScopeKey(key *product.AgentKey) string {
+	var b strings.Builder
+	b.Grow(len(s.tools))
+	for _, tool := range s.tools {
+		if key.HasScope(tool.operation.Scope) {
+			b.WriteByte('1')
+		} else {
+			b.WriteByte('0')
+		}
+	}
+	return b.String()
+}
+
+// handlerForKey returns a cached stateless MCP HTTP handler for key's exact
+// tool subset so steady-state requests avoid rebuilding the sdk.Server and
+// re-registering every tool schema on each call.
+func (s *Server) handlerForKey(key *product.AgentKey) http.Handler {
+	cacheKey := s.toolScopeKey(key)
+	s.handlersMu.RLock()
+	h, ok := s.handlers[cacheKey]
+	s.handlersMu.RUnlock()
+	if ok {
+		return h
+	}
+	server := s.buildForKey(key)
+	built := sdk.NewStreamableHTTPHandler(func(*http.Request) *sdk.Server { return server }, &sdk.StreamableHTTPOptions{
+		Stateless:                  true,
+		JSONResponse:               true,
+		DisableLocalhostProtection: true,
+	})
+	s.handlersMu.Lock()
+	if existing, exists := s.handlers[cacheKey]; exists {
+		s.handlersMu.Unlock()
+		return existing
+	}
+	const maxCachedScopeHandlers = 256
+	if len(s.handlers) < maxCachedScopeHandlers {
+		s.handlers[cacheKey] = built
+	}
+	s.handlersMu.Unlock()
+	return built
+}
+
+// buildForKey builds a stateless MCP server exposing only the tools key's
+// scopes allow. Each tool callback resolves its caller principal from ctx.
+func (s *Server) buildForKey(key *product.AgentKey) *sdk.Server {
 	server := sdk.NewServer(&sdk.Implementation{Name: "shots", Title: "Shots", Version: "1.0.0"},
 		&sdk.ServerOptions{Instructions: instructions, Capabilities: &sdk.ServerCapabilities{Tools: &sdk.ToolCapabilities{}}})
 	for _, tool := range s.tools {
-		if !call.key.HasScope(tool.operation.Scope) {
+		if !key.HasScope(tool.operation.Scope) {
 			continue
 		}
-		server.AddTool(tool.spec, func(ctx context.Context, req *sdk.CallToolRequest) (*sdk.CallToolResult, error) {
-			return s.call(ctx, call, tool, req.Params.Arguments), nil
+		t := tool
+		server.AddTool(t.spec, func(ctx context.Context, req *sdk.CallToolRequest) (*sdk.CallToolResult, error) {
+			call, ok := ctx.Value(principalContextKey{}).(principal)
+			if !ok || call.key == nil {
+				return failWith(http.StatusUnauthorized, "Authentication is required.").result(), nil
+			}
+			return s.call(ctx, call, t, req.Params.Arguments), nil
 		})
 	}
 	return server

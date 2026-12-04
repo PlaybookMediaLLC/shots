@@ -676,6 +676,14 @@ func TestSchedulingToolsTakeOnlyApprovedContent(t *testing.T) {
 	if listedIDs := ids(body["data"], "id"); isError || !slices.Contains(listedIDs, fromCampaign) || !slices.Contains(listedIDs, created["id"].(string)) {
 		t.Fatalf("listScheduledPosts: %v", body)
 	}
+	body, isError = f.call(session, "listScheduledPosts", map[string]any{"limit": 1})
+	if isError || len(ids(body["data"], "id")) != 1 || body["pagination"].(map[string]any)["hasMore"] != true {
+		t.Fatalf("listScheduledPosts limit=1 should report hasMore=true: %v", body)
+	}
+	body, isError = f.call(session, "listScheduledPosts", map[string]any{"limit": 2})
+	if isError || len(ids(body["data"], "id")) != 2 || body["pagination"].(map[string]any)["hasMore"] != false {
+		t.Fatalf("listScheduledPosts limit=2 at exact page boundary should report hasMore=false: %v", body)
+	}
 
 	f.key("b-schedule", "b", `{"artifact":["read"],"post":["schedule"]}`, true)
 	body, isError = f.call(f.session("b-schedule"), "cancelScheduledPost", map[string]any{"scheduledPostId": created["id"]})
@@ -959,5 +967,81 @@ func TestDraftCommentToolsRequireSeparateScope(t *testing.T) {
 		if tool.Name == "updateContentDraft" || tool.Name == "scheduleContentDraft" || tool.Name == "reviewContentDraft" {
 			t.Fatal("commenter acquired content or publishing authority")
 		}
+	}
+}
+
+func TestInvalidToolArgumentsDoNotConsumeWorkspaceQuota(t *testing.T) {
+	f := newFixture(t)
+	session := f.session("a")
+	quotaPrefix := "screenshot-studio:quota:api:write:minute:" + f.orgs["a"]
+	before := f.counter.consumed(quotaPrefix)
+
+	// Invalid arguments must fail validation without charging workspace write quota.
+	body, failed := f.call(session, "createRelease", map[string]any{"title": 12345})
+	if !failed {
+		t.Fatalf("expected invalid createRelease arguments to fail, got %+v", body)
+	}
+	if afterInvalid := f.counter.consumed(quotaPrefix); afterInvalid != before {
+		t.Fatalf("invalid arguments consumed workspace quota: before=%d after=%d", before, afterInvalid)
+	}
+
+	// A valid metered write still consumes exactly 1 unit of workspace write quota.
+	if body, failed = f.call(session, "createRelease", map[string]any{
+		"title":            "Quota Verified Release",
+		"benefitStatement": "Charged once after argument validation.",
+	}); failed {
+		t.Fatalf("valid createRelease failed: %+v", body)
+	}
+	if afterValid := f.counter.consumed(quotaPrefix); afterValid != before+1 {
+		t.Fatalf("valid write did not consume exactly 1 quota unit: before=%d after=%d counts=%v", before, afterValid, f.counter.counts)
+	}
+}
+
+func TestCachedMCPHandlerIsolatesConcurrentTenantsWithIdenticalScopes(t *testing.T) {
+	f := newFixture(t)
+	releaseA, _, _ := f.seed("a")
+	releaseB, _, _ := f.seed("b")
+	// Both keys share the exact same scope string, so both execute through the
+	// same cached stateless MCP handler instance with distinct request contexts.
+	f.key("iso-a", "a", `{"artifact":["read"]}`, true)
+	f.key("iso-b", "b", `{"artifact":["read"]}`, true)
+	sessionA := f.session("iso-a")
+	sessionB := f.session("iso-b")
+
+	var wg sync.WaitGroup
+	errCh := make(chan error, 20)
+	for i := 0; i < 20; i++ {
+		wg.Add(1)
+		go func(idx int) {
+			defer wg.Done()
+			session, want, forbid := sessionA, releaseA, releaseB
+			if idx%2 == 1 {
+				session, want, forbid = sessionB, releaseB, releaseA
+			}
+			result, err := session.CallTool(f.ctx, &sdk.CallToolParams{Name: "listReleases", Arguments: map[string]any{}})
+			if err != nil {
+				errCh <- fmt.Errorf("goroutine %d listReleases call error: %w", idx, err)
+				return
+			}
+			body := map[string]any{}
+			for _, content := range result.Content {
+				if text, ok := content.(*sdk.TextContent); ok {
+					_ = json.Unmarshal([]byte(text.Text), &body)
+				}
+			}
+			if result.IsError {
+				errCh <- fmt.Errorf("goroutine %d listReleases failed: %+v", idx, body)
+				return
+			}
+			got := ids(body["releases"], "id")
+			if !slices.Contains(got, want) || slices.Contains(got, forbid) {
+				errCh <- fmt.Errorf("goroutine %d cross-tenant leak: got=%v want=%s forbid=%s", idx, got, want, forbid)
+			}
+		}(i)
+	}
+	wg.Wait()
+	close(errCh)
+	for err := range errCh {
+		t.Fatal(err)
 	}
 }

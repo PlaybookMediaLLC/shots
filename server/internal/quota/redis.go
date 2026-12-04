@@ -26,6 +26,7 @@ func NewRedisCounter(rawURL string) (*RedisCounter, error) {
 	if err != nil {
 		return nil, err
 	}
+	telemetry.ApplyRedisDefaults(options)
 	client := redis.NewClient(options)
 	telemetry.InstrumentRedis("quota", client)
 	return &RedisCounter{client: client, owned: true}, nil

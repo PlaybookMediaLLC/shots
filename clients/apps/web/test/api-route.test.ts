@@ -359,3 +359,30 @@ test('GET and HEAD routes share requestRead within one request while POST does n
   })(post({ count: 1 }), context)
   assert.equal((await postResponse.json()).id, '2')
 })
+
+test('afterValidate callbacks skip invalid requests and run after validation before handler', async (t) => {
+  captureLogs(t)
+  const order: string[] = []
+  const meteredRoute = route(itemContract, {
+    auth: async (ctx) => {
+      order.push('auth')
+      ctx.afterValidate?.(async () => {
+        order.push('quota')
+      })
+      return caller
+    },
+    handler: async () => {
+      order.push('handler')
+      return { createdAt: new Date(), id: 'ok' }
+    },
+  })
+
+  const invalid = await meteredRoute(post({ count: 'not-a-number' }), context)
+  assert.equal(invalid.status, 400)
+  assert.deepEqual(order, ['auth'])
+
+  order.length = 0
+  const valid = await meteredRoute(post({ count: 3 }), context)
+  assert.equal(valid.status, 201)
+  assert.deepEqual(order, ['auth', 'quota', 'handler'])
+})

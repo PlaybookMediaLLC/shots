@@ -41,12 +41,32 @@ function mockFeatures(
       else process.env[key] = env[key]
   })
   const asked: string[] = []
-  t.mock.method(globalThis, 'fetch', async (input: string | URL | Request) => {
+  t.mock.method(globalThis, 'fetch', async (input: string | URL | Request, init?: RequestInit) => {
     const url = new URL(String(input instanceof Request ? input.url : input))
     const path = url.pathname
     if (path === '/v1/content-draft-posts') {
       asked.push(`posts ${url.searchParams.get('from')} ${url.searchParams.get('to')}`)
       return Response.json({ items: posts })
+    }
+    if (path === '/v1/entitlements/features:batchCheck') {
+      const parsed = JSON.parse(typeof init?.body === 'string' ? init.body : '{}') as {
+        features?: string[]
+      }
+      const requested = parsed.features ?? []
+      for (const feature of requested) asked.push(feature)
+      if (status !== 200) return Response.json({ error: 'down' }, { status })
+      return Response.json({
+        decisions: Object.fromEntries(
+          requested.map((feature) => [
+            feature,
+            {
+              allowed: allowed.includes(feature),
+              currentPlan: 'free',
+              requiredPlan: 'pro',
+            },
+          ])
+        ),
+      })
     }
     const feature = decodeURIComponent(path.replace('/v1/entitlements/features/', ''))
     asked.push(feature)

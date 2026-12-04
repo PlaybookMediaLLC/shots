@@ -186,10 +186,17 @@ func (c *Configuration) processKitPreparation(ctx context.Context, org, id strin
 	if c.objects == nil {
 		return c.failKitPreparation(ctx, revision, "STORAGE_UNAVAILABLE")
 	}
+	type pendingArtifact struct {
+		artifact *ent.KitArtifactRevision
+		output   KitRenderOutput
+		hash     string
+		key      string
+	}
+	var pending []pendingArtifact
 	var total int64
 	for _, a := range artifacts {
 		if a.PreparedAt != nil {
-			if _, err := c.readKitObject(ctx, optionalString(a.OutputKey), optionalString(a.OutputSha256), a.OutputBytes); err != nil {
+			if err := c.verifyKitObject(ctx, optionalString(a.OutputKey), optionalString(a.OutputSha256), a.OutputBytes); err != nil {
 				return c.failKitPreparation(ctx, revision, "OUTPUT_MISSING")
 			}
 			total += a.OutputBytes
@@ -209,12 +216,140 @@ func (c *Configuration) processKitPreparation(ctx context.Context, org, id strin
 		if total > releasekits.MaxBundleBytes {
 			return c.failKitPreparation(ctx, revision, "BUNDLE_TOO_LARGE")
 		}
-		if err := c.persistKitArtifact(ctx, revision, a, output); err != nil {
-			return c.failKitPreparation(ctx, revision, kitFailureCode(err))
-		}
+		hash := releasefacts.ByteHash(output.Body)
+		key := "org/" + revision.OrganizationID + "/release-kits/artifacts/" + a.ID + "/" + hash
+		pending = append(pending, pendingArtifact{artifact: a, output: output, hash: hash, key: key})
 	}
 	if total > releasekits.MaxBundleBytes {
 		return c.failKitPreparation(ctx, revision, "BUNDLE_TOO_LARGE")
+	}
+	// Reserve all output keys and storage quota in one transaction before S3 I/O
+	// so crash leftovers remain discoverable while avoiding 2*N lock-chain txs.
+	if len(pending) > 0 {
+		err = c.kitJobTransaction(ctx, revision.OrganizationID, revision.ReleaseID, revision.ID, revision.RequestedByUserID, "release:create", func(ctx context.Context, tx *ent.Tx, root *ent.ReleaseReadiness, current *ent.KitRevision) error {
+			if current.State != kitrevision.StateBUILDING {
+				return publishing.ErrInvalidState
+			}
+			pendingIDs := make([]string, len(pending))
+			for i, p := range pending {
+				pendingIDs[i] = p.artifact.ID
+			}
+			rows, err := tx.KitArtifactRevision.Query().Where(
+				kitartifactrevision.OrganizationID(revision.OrganizationID),
+				kitartifactrevision.IDIn(pendingIDs...),
+			).All(ctx)
+			if err != nil {
+				return err
+			}
+			byID := make(map[string]*ent.KitArtifactRevision, len(rows))
+			for _, row := range rows {
+				byID[row.ID] = row
+			}
+			var reserveBytes int
+			toReserve := make([]pendingArtifact, 0, len(pending))
+			for _, p := range pending {
+				row := byID[p.artifact.ID]
+				if row == nil {
+					return publishing.ErrNotFound
+				}
+				if row.OutputSha256 != nil {
+					if *row.OutputSha256 != p.hash {
+						return ErrRendererRefused
+					}
+					continue
+				}
+				reserveBytes += len(p.output.Body)
+				toReserve = append(toReserve, p)
+			}
+			if len(toReserve) > 0 {
+				entitlement, err := tx.WorkspaceEntitlement.Get(ctx, revision.OrganizationID)
+				if err != nil && !ent.IsNotFound(err) {
+					return err
+				}
+				plan, _, _ := evaluateBootstrapEntitlement(entitlement, time.Now().UTC())
+				if err := reserveStorage(ctx, tx, revision.OrganizationID, plan, reserveBytes); err != nil {
+					return err
+				}
+				for _, p := range toReserve {
+					if err := tx.KitArtifactRevision.UpdateOneID(p.artifact.ID).
+						SetOutputKey(p.key).
+						SetOutputSha256(p.hash).
+						SetOutputBytes(int64(len(p.output.Body))).
+						SetMediaType(p.output.MediaType).
+						SetRendererVersion(p.output.RendererVersion).
+						Exec(ctx); err != nil {
+						return err
+					}
+				}
+			}
+			return nil
+		})
+		if err != nil {
+			return c.failKitPreparation(ctx, revision, kitFailureCode(err))
+		}
+		succeededIDs := make([]string, 0, len(pending))
+		// On partial failure, durably mark completed uploads prepared and release
+		// storage reservations for artifacts whose PUT was never attempted (the
+		// failed artifact itself retains OutputKey so cleanup can reap any orphan).
+		reconcilePartialProgress := func(failedIdx int) {
+			unattemptedIDs := make([]string, 0, max(0, len(pending)-failedIdx-1))
+			for j := failedIdx + 1; j < len(pending); j++ {
+				if pending[j].artifact.OutputSha256 == nil {
+					unattemptedIDs = append(unattemptedIDs, pending[j].artifact.ID)
+				}
+			}
+			if len(succeededIDs) == 0 && len(unattemptedIDs) == 0 {
+				return
+			}
+			reconcileCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+			defer cancel()
+			_ = c.kitJobTransaction(reconcileCtx, revision.OrganizationID, revision.ReleaseID, revision.ID, revision.RequestedByUserID, "release:create", func(txCtx context.Context, tx *ent.Tx, _ *ent.ReleaseReadiness, current *ent.KitRevision) error {
+				if current.State != kitrevision.StateBUILDING {
+					return nil
+				}
+				if len(succeededIDs) > 0 {
+					if err := tx.KitArtifactRevision.Update().
+						Where(
+							kitartifactrevision.OrganizationID(revision.OrganizationID),
+							kitartifactrevision.IDIn(succeededIDs...),
+							kitartifactrevision.PreparedAtIsNil(),
+						).
+						SetPreparedAt(time.Now().UTC()).
+						Exec(txCtx); err != nil {
+						return err
+					}
+				}
+				if len(unattemptedIDs) > 0 {
+					if err := tx.KitArtifactRevision.Update().
+						Where(
+							kitartifactrevision.OrganizationID(revision.OrganizationID),
+							kitartifactrevision.IDIn(unattemptedIDs...),
+							kitartifactrevision.PreparedAtIsNil(),
+						).
+						ClearOutputKey().
+						ClearOutputSha256().
+						SetOutputBytes(0).
+						Exec(txCtx); err != nil {
+						return err
+					}
+				}
+				return nil
+			})
+		}
+		for i := range pending {
+			p := &pending[i]
+			size := int64(len(p.output.Body))
+			if err := c.objects.Put(ctx, p.key, p.output.MediaType, bytes.NewReader(p.output.Body)); err != nil {
+				reconcilePartialProgress(i)
+				return c.failKitPreparation(ctx, revision, kitFailureCode(err))
+			}
+			p.output.Body = nil
+			if err := c.verifyKitObject(ctx, p.key, p.hash, size); err != nil {
+				reconcilePartialProgress(i)
+				return c.failKitPreparation(ctx, revision, kitFailureCode(err))
+			}
+			succeededIDs = append(succeededIDs, p.artifact.ID)
+		}
 	}
 	err = c.kitJobTransaction(ctx, org, revision.ReleaseID, id, revision.RequestedByUserID, "release:create", func(ctx context.Context, tx *ent.Tx, root *ent.ReleaseReadiness, current *ent.KitRevision) error {
 		if current.State != kitrevision.StateBUILDING {
@@ -222,6 +357,23 @@ func (c *Configuration) processKitPreparation(ctx context.Context, org, id strin
 				return nil
 			}
 			return publishing.ErrInvalidState
+		}
+		now := time.Now().UTC()
+		if len(pending) > 0 {
+			idsToMark := make([]string, len(pending))
+			for i, p := range pending {
+				idsToMark[i] = p.artifact.ID
+			}
+			if err := tx.KitArtifactRevision.Update().
+				Where(
+					kitartifactrevision.OrganizationID(org),
+					kitartifactrevision.IDIn(idsToMark...),
+					kitartifactrevision.PreparedAtIsNil(),
+				).
+				SetPreparedAt(now).
+				Exec(ctx); err != nil {
+				return err
+			}
 		}
 		snapshot, rows, _, err := loadKitReadiness(ctx, tx.Client(), Actor{OrganizationID: org}, root, current)
 		if err != nil {
@@ -253,7 +405,7 @@ func (c *Configuration) processKitPreparation(ctx context.Context, org, id strin
 		if err != nil {
 			return err
 		}
-		return tx.KitRevision.UpdateOneID(id).SetManifest(manifest).SetManifestSha256(hash).SetManifestCanonical(string(canonical)).SetPreparedAt(time.Now().UTC()).SetState(kitrevision.StateREVIEWABLE).Exec(ctx)
+		return tx.KitRevision.UpdateOneID(id).SetManifest(manifest).SetManifestSha256(hash).SetManifestCanonical(string(canonical)).SetPreparedAt(now).SetState(kitrevision.StateREVIEWABLE).Exec(ctx)
 	})
 	if err != nil {
 		return c.failKitPreparation(ctx, revision, kitFailureCode(err))
@@ -423,57 +575,4 @@ func (c *Configuration) renderKitArtifact(ctx context.Context, org string, a *en
 		return result, ErrRendererRefused
 	}
 	return result, nil
-}
-
-func (c *Configuration) persistKitArtifact(ctx context.Context, revision *ent.KitRevision, a *ent.KitArtifactRevision, output KitRenderOutput) error {
-	hash := releasefacts.ByteHash(output.Body)
-	key := "org/" + revision.OrganizationID + "/release-kits/artifacts/" + a.ID + "/" + hash
-	err := c.kitJobTransaction(ctx, revision.OrganizationID, revision.ReleaseID, revision.ID, revision.RequestedByUserID, "release:create", func(ctx context.Context, tx *ent.Tx, root *ent.ReleaseReadiness, current *ent.KitRevision) error {
-		if current.State != kitrevision.StateBUILDING {
-			return publishing.ErrInvalidState
-		}
-		row, err := tx.KitArtifactRevision.Query().Where(kitartifactrevision.OrganizationID(revision.OrganizationID), kitartifactrevision.ID(a.ID)).Only(ctx)
-		if err != nil {
-			return err
-		}
-		if row.OutputSha256 != nil {
-			if *row.OutputSha256 != hash {
-				return ErrRendererRefused
-			}
-			return nil
-		}
-		entitlement, err := tx.WorkspaceEntitlement.Get(ctx, revision.OrganizationID)
-		if err != nil && !ent.IsNotFound(err) {
-			return err
-		}
-		plan, _, _ := evaluateBootstrapEntitlement(entitlement, time.Now().UTC())
-		if err := reserveStorage(ctx, tx, revision.OrganizationID, plan, len(output.Body)); err != nil {
-			return err
-		}
-		return tx.KitArtifactRevision.UpdateOneID(a.ID).SetOutputKey(key).SetOutputSha256(hash).SetOutputBytes(int64(len(output.Body))).SetMediaType(output.MediaType).SetRendererVersion(output.RendererVersion).Exec(ctx)
-	})
-	if err != nil {
-		return err
-	}
-	// Reserving the durable key before I/O makes crash leftovers discoverable
-	// by retry and workspace cleanup; a retry must reproduce the reserved hash.
-	if err := c.objects.Put(ctx, key, output.MediaType, bytes.NewReader(output.Body)); err != nil {
-		return err
-	}
-	if _, err := c.readKitObject(ctx, key, hash, int64(len(output.Body))); err != nil {
-		return err
-	}
-	return c.kitJobTransaction(ctx, revision.OrganizationID, revision.ReleaseID, revision.ID, revision.RequestedByUserID, "release:create", func(ctx context.Context, tx *ent.Tx, root *ent.ReleaseReadiness, current *ent.KitRevision) error {
-		if current.State != kitrevision.StateBUILDING {
-			return publishing.ErrInvalidState
-		}
-		row, err := tx.KitArtifactRevision.Query().Where(kitartifactrevision.OrganizationID(revision.OrganizationID), kitartifactrevision.ID(a.ID)).Only(ctx)
-		if err != nil {
-			return err
-		}
-		if row.PreparedAt != nil {
-			return nil
-		}
-		return tx.KitArtifactRevision.UpdateOneID(a.ID).SetPreparedAt(time.Now().UTC()).Exec(ctx)
-	})
 }

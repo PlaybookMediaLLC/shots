@@ -1,7 +1,6 @@
 package product
 
 import (
-	"context"
 	"strings"
 	"testing"
 
@@ -144,7 +143,7 @@ func TestOptionMediaFollowsEachDestination(t *testing.T) {
 		{"bluesky captions on photo rejected", "bluesky", &postoptions.PublishOptions{BlueskyCaptions: []postoptions.VideoCaptionTrack{{AssetID: "cap-1", Language: "en"}}}, []*ent.Asset{photo}, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if err := checkOptionMedia(context.Background(), nil, "org", tc.channel, tc.options, tc.rows); (err == nil) != tc.valid {
+			if err := checkOptionMedia(tc.channel, tc.options, tc.rows, nil); (err == nil) != tc.valid {
 				t.Fatalf("valid=%v error=%v", tc.valid, err)
 			}
 		})

@@ -384,12 +384,174 @@ func validateDraftTargets(input ScheduleContentDraftInput) error {
 	return nil
 }
 
+// prefetchAccountStandings resolves external provider standings (TikTok, and
+// video-carrying Bluesky or custom-instance Mastodon targets) before a database
+// transaction is opened, keeping slow HTTP I/O outside DB locks while gating
+// external lookups on active, actor-visible connections.
+func (c *Configuration) prefetchAccountStandings(ctx context.Context, actor Actor, draftSocialSetID *string, targets []ContentDraftScheduleTarget, draftAssetIDs []string) map[string]AccountStanding {
+	if c.accounts == nil || len(targets) == 0 {
+		return map[string]AccountStanding{}
+	}
+	ids := make([]string, 0, len(targets))
+	seen := make(map[string]struct{}, len(targets))
+	assetsByConn := make(map[string][]string, len(targets))
+	for _, target := range targets {
+		if target.ChannelConnectionID == "" {
+			continue
+		}
+		targetAssets := draftAssetIDs
+		if target.AssetIDs != nil {
+			targetAssets = target.AssetIDs
+		}
+		if len(targetAssets) > 0 {
+			assetsByConn[target.ChannelConnectionID] = append(assetsByConn[target.ChannelConnectionID], targetAssets...)
+		}
+		if _, ok := seen[target.ChannelConnectionID]; ok {
+			continue
+		}
+		seen[target.ChannelConnectionID] = struct{}{}
+		ids = append(ids, target.ChannelConnectionID)
+	}
+	if len(ids) == 0 {
+		return map[string]AccountStanding{}
+	}
+	query := c.client.ChannelConnection.Query().Where(
+		channelconnection.IDIn(ids...),
+		channelconnection.OrganizationID(actor.OrganizationID),
+		channelconnection.StatusEQ(channelconnection.StatusACTIVE),
+		channelconnection.Provider("social"),
+	)
+	if draftSocialSetID != nil {
+		query.Where(channelconnection.SocialSetID(*draftSocialSetID))
+	} else {
+		visibleSets, err := c.visibleSocialSetIDs(ctx, actor)
+		if err != nil {
+			return map[string]AccountStanding{}
+		}
+		if len(visibleSets) > 0 {
+			query.Where(channelconnection.Or(
+				channelconnection.SocialSetIDIsNil(),
+				channelconnection.SocialSetIDIn(visibleSets...),
+			))
+		} else {
+			query.Where(channelconnection.SocialSetIDIsNil())
+		}
+	}
+	connections, err := query.All(ctx)
+	if err != nil {
+		return map[string]AccountStanding{}
+	}
+	// Bluesky and mastodon-custom only consult standing when publishing video.
+	videoCheckIDs := make([]string, 0)
+	seenVideoCheck := map[string]struct{}{}
+	for _, connection := range connections {
+		channel := draftPlatformChannels[connection.Platform]
+		if connection.Platform == "mastodon-custom" || channel == "bluesky" {
+			for _, id := range assetsByConn[connection.ID] {
+				if id == "" {
+					continue
+				}
+				if _, ok := seenVideoCheck[id]; !ok {
+					seenVideoCheck[id] = struct{}{}
+					videoCheckIDs = append(videoCheckIDs, id)
+				}
+			}
+		}
+	}
+	videoAssets := map[string]bool{}
+	if len(videoCheckIDs) > 0 {
+		videoIDs, err := c.client.Asset.Query().Where(
+			asset.IDIn(videoCheckIDs...),
+			asset.OrganizationID(actor.OrganizationID),
+			asset.StatusEQ(asset.StatusUPLOADED),
+			asset.MediaTypeHasPrefix("video/"),
+		).IDs(ctx)
+		if err == nil {
+			for _, id := range videoIDs {
+				videoAssets[id] = true
+			}
+		}
+	}
+	standings := make(map[string]AccountStanding, len(connections))
+	for _, connection := range connections {
+		channel := draftPlatformChannels[connection.Platform]
+		if channel == "tiktok" {
+			standings[connection.ID] = c.accountStanding(ctx, connection)
+			continue
+		}
+		if connection.Platform == "mastodon-custom" || channel == "bluesky" {
+			hasVideo := false
+			for _, id := range assetsByConn[connection.ID] {
+				if videoAssets[id] {
+					hasVideo = true
+					break
+				}
+			}
+			if hasVideo {
+				standings[connection.ID] = c.accountStanding(ctx, connection)
+			}
+		}
+	}
+	return standings
+}
+
+// draftTargetCache lets ValidateContentBatch reuse preloaded connections,
+// uploaded assets, health, and verified platform capabilities across all
+// (item, target) validations in one pass.
+type draftTargetCache struct {
+	connections  map[string]*ent.ChannelConnection
+	assets       map[string]*ent.Asset
+	health       map[string]string
+	xCaps        map[string]*socialidentity.XCapabilities
+	blueskyCaps  map[string]*socialidentity.BlueskyCapabilities
+	mastodonCaps map[string]mastodonCapabilities
+}
+
+func collectTargetAssetIDs(targets []ContentDraftScheduleTarget, draftImages []string) []string {
+	seen := make(map[string]struct{}, len(draftImages))
+	out := make([]string, 0, len(draftImages))
+	add := func(ids []string) {
+		for _, id := range ids {
+			if id == "" {
+				continue
+			}
+			if _, ok := seen[id]; !ok {
+				seen[id] = struct{}{}
+				out = append(out, id)
+			}
+		}
+	}
+	add(draftImages)
+	for _, target := range targets {
+		add(target.AssetIDs)
+		for _, reply := range target.Replies {
+			add(reply.AssetIDs)
+		}
+		if target.Options != nil {
+			add([]string{
+				target.Options.DocumentAssetID,
+				target.Options.ArticleCoverAssetID,
+				postoptions.CoverAssetForOptions(target.Options),
+			})
+			for _, track := range postoptions.CaptionTracksForOptions(target.Options) {
+				add([]string{track.AssetID})
+			}
+		}
+	}
+	return out
+}
+
 // draftTargetConnections loads and checks every target's connection: the
 // workspace's, active, on a platform that takes drafts, and within that
 // channel's caption limit. It also returns each target's images, up to the
 // channel's limit and all the workspace's uploads. Instagram posts need one.
 func (c *Configuration) draftTargetConnections(ctx context.Context, tx *ent.Tx, draft *ent.ContentDraft, targets []ContentDraftScheduleTarget,
-	draftImages []string) (map[string]*ent.ChannelConnection, map[string][]string, error) {
+	draftImages []string, prefetchedStandings map[string]AccountStanding) (map[string]*ent.ChannelConnection, map[string][]string, error) {
+	return c.draftTargetConnectionsWithCache(ctx, tx, draft, targets, draftImages, prefetchedStandings, nil)
+}
+
+func (c *Configuration) draftTargetConnectionsWithCache(ctx context.Context, tx *ent.Tx, draft *ent.ContentDraft, targets []ContentDraftScheduleTarget,
+	draftImages []string, prefetchedStandings map[string]AccountStanding, cache *draftTargetCache) (map[string]*ent.ChannelConnection, map[string][]string, error) {
 	organizationID := draft.OrganizationID
 	connections := make(map[string]*ent.ChannelConnection, len(targets))
 	images := make(map[string][]string, len(targets))
@@ -398,15 +560,52 @@ func (c *Configuration) draftTargetConnections(ctx context.Context, tx *ent.Tx, 
 	}
 	// Every caption, reply and follow-up of the request counts within one budget.
 	budget := draftCountBudgetOf(ctx)
-	loaded := make([]*ent.ChannelConnection, 0, len(targets))
-	for _, target := range targets {
-		connection, err := tx.ChannelConnection.Query().Where(channelconnection.ID(target.ChannelConnectionID),
-			channelconnection.OrganizationID(organizationID)).Only(ctx)
-		if ent.IsNotFound(err) {
-			return nil, nil, publishing.ErrNotFound
+	var byID map[string]*ent.ChannelConnection
+	if cache != nil && cache.connections != nil {
+		byID = cache.connections
+	} else {
+		targetIDs := make([]string, 0, len(targets))
+		seenTargetIDs := make(map[string]struct{}, len(targets))
+		for _, target := range targets {
+			if _, ok := seenTargetIDs[target.ChannelConnectionID]; !ok {
+				seenTargetIDs[target.ChannelConnectionID] = struct{}{}
+				targetIDs = append(targetIDs, target.ChannelConnectionID)
+			}
 		}
+		byID = make(map[string]*ent.ChannelConnection, len(targetIDs))
+		if len(targetIDs) > 0 {
+			rows, err := tx.ChannelConnection.Query().Where(channelconnection.IDIn(targetIDs...),
+				channelconnection.OrganizationID(organizationID)).All(ctx)
+			if err != nil {
+				return nil, nil, err
+			}
+			for _, row := range rows {
+				byID[row.ID] = row
+			}
+		}
+	}
+	var uploadedAssets map[string]*ent.Asset
+	if cache != nil && cache.assets != nil {
+		uploadedAssets = cache.assets
+	} else {
+		allAssetIDs := collectTargetAssetIDs(targets, draftImages)
+		var err error
+		uploadedAssets, err = loadDraftAssetsMap(ctx, tx.Client(), organizationID, allAssetIDs)
 		if err != nil {
 			return nil, nil, err
+		}
+	}
+	standingFor := func(connection *ent.ChannelConnection) AccountStanding {
+		if prefetchedStandings != nil {
+			return prefetchedStandings[connection.ID]
+		}
+		return c.accountStanding(ctx, connection)
+	}
+	loaded := make([]*ent.ChannelConnection, 0, len(targets))
+	for _, target := range targets {
+		connection := byID[target.ChannelConnectionID]
+		if connection == nil {
+			return nil, nil, publishing.ErrNotFound
 		}
 		if connection.Platform == "instagram" {
 			// The publisher has no verified path for Facebook Login accounts yet.
@@ -437,18 +636,18 @@ func (c *Configuration) draftTargetConnections(ctx context.Context, tx *ent.Tx, 
 			return nil, nil, err
 		}
 		if channel == "bluesky" {
-			if err := checkBlueskyTarget(ctx, tx, connection, target, ids); err != nil {
+			if err := checkBlueskyTarget(ctx, tx, connection, target, ids, uploadedAssets, cache); err != nil {
 				return nil, nil, err
 			}
 		}
 		if channel == "mastodon" {
-			if err := checkMastodonPolls(ctx, tx, connection, target, ids); err != nil {
+			if err := checkMastodonPolls(ctx, tx, connection, target, ids, cache); err != nil {
 				return nil, nil, err
 			}
 		}
 		limit := draftChannelLimits[channel]
 		if channel == "x" && connection.Platform != "e2e" {
-			caps, err := checkXTarget(ctx, tx, connection, target, ids, draft.Kind == contentdraft.KindArticle, budget)
+			caps, err := checkXTarget(ctx, tx, connection, target, ids, draft.Kind == contentdraft.KindArticle, budget, uploadedAssets, cache)
 			if err != nil {
 				return nil, nil, err
 			}
@@ -457,12 +656,13 @@ func (c *Configuration) draftTargetConnections(ctx context.Context, tx *ent.Tx, 
 		if len(ids) > draftMediaLimit(channel) {
 			return nil, nil, invalid("Too many attachments for " + channel + ". Remove attachments before scheduling.")
 		}
+		var err error
 		if target.AssetIDs != nil {
-			if ids, err = contentDraftAssets(ctx, tx, organizationID, ids); err != nil {
+			if ids, err = validateDraftAssetsFromMap(ids, uploadedAssets); err != nil {
 				return nil, nil, err
 			}
 		}
-		rows, err := draftMediaRows(ctx, tx.Client(), organizationID, ids)
+		rows, err := draftMediaRowsFromMap(ids, uploadedAssets)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -478,11 +678,11 @@ func (c *Configuration) draftTargetConnections(ctx context.Context, tx *ent.Tx, 
 		if err != nil {
 			return nil, nil, err
 		}
-		if err := checkOptionMedia(ctx, tx.Client(), organizationID, channel, target.Options, rows); err != nil {
+		if err := checkOptionMedia(channel, target.Options, rows, uploadedAssets); err != nil {
 			return nil, nil, err
 		}
 		if channel == "tiktok" {
-			standing := c.accountStanding(ctx, connection)
+			standing := standingFor(connection)
 			isPhoto := len(rows) > 0 && strings.HasPrefix(rows[0].MediaType, "image/")
 			var checkErr error
 			if isPhoto {
@@ -507,7 +707,7 @@ func (c *Configuration) draftTargetConnections(ctx context.Context, tx *ent.Tx, 
 				}
 			}
 			if hasVideo {
-				standing := c.accountStanding(ctx, connection)
+				standing := standingFor(connection)
 				if standing.MastodonVideoMaxBytes != nil && *standing.MastodonVideoMaxBytes > 0 {
 					for i, row := range rows {
 						if strings.HasPrefix(row.MediaType, "video/") && int64(row.Bytes) > *standing.MastodonVideoMaxBytes {
@@ -518,7 +718,7 @@ func (c *Configuration) draftTargetConnections(ctx context.Context, tx *ent.Tx, 
 			}
 		}
 		if channel == "bluesky" && len(rows) == 1 && strings.HasPrefix(rows[0].MediaType, "video/") {
-			standing := c.accountStanding(ctx, connection)
+			standing := standingFor(connection)
 			if standing.BlueskyVideoCanUpload != nil && !*standing.BlueskyVideoCanUpload {
 				return nil, nil, conflict("Bluesky does not currently allow video uploads on this account. Verify your Bluesky account email and daily video quota.")
 			}
@@ -540,13 +740,14 @@ func (c *Configuration) draftTargetConnections(ctx context.Context, tx *ent.Tx, 
 		if length > limit {
 			return nil, nil, conflict(fmt.Sprintf("The %s caption is %d characters; the limit is %d.", channel, length, limit))
 		}
-		if err := checkDraftReplies(ctx, tx, organizationID, channel, limit, target.Replies, budget); err != nil {
+		if err := checkDraftReplies(channel, limit, target.Replies, budget, uploadedAssets); err != nil {
 			return nil, nil, err
 		}
 		media := len(ids)
 		if target.Options != nil && target.Options.DocumentAssetID != "" {
-			if err := checkDraftDocument(ctx, tx, organizationID, target.Options.DocumentAssetID); err != nil {
-				return nil, nil, err
+			doc := uploadedAssets[target.Options.DocumentAssetID]
+			if doc == nil || doc.MediaType != "application/pdf" {
+				return nil, nil, invalid("The document must be an uploaded PDF of this workspace.")
 			}
 			if len(ids) > 0 {
 				return nil, nil, invalid("A LinkedIn document goes alone: remove the images or the document.")
@@ -562,9 +763,15 @@ func (c *Configuration) draftTargetConnections(ctx context.Context, tx *ent.Tx, 
 		connections[target.ChannelConnectionID] = connection
 		images[target.ChannelConnectionID] = ids
 	}
-	health, err := connectionHealth(ctx, tx.Client(), organizationID, loaded)
-	if err != nil {
-		return nil, nil, err
+	var health map[string]string
+	if cache != nil && cache.health != nil {
+		health = cache.health
+	} else {
+		var err error
+		health, err = connectionHealth(ctx, tx.Client(), organizationID, loaded)
+		if err != nil {
+			return nil, nil, err
+		}
 	}
 	for _, connection := range loaded {
 		if health[connection.ID] != AccountConnected {
@@ -577,6 +784,21 @@ func (c *Configuration) draftTargetConnections(ctx context.Context, tx *ent.Tx, 
 		}
 	}
 	return connections, images, nil
+}
+
+// validateDraftAssetsFromMap performs the same uniqueness, format, and
+// uploaded-asset checks as contentDraftAssets using the preloaded asset map.
+func validateDraftAssetsFromMap(ids []string, uploadedAssets map[string]*ent.Asset) ([]string, error) {
+	unique, err := uniqueIDs(ids, contentDraftAssetLimit, "asset")
+	if err != nil || len(unique) == 0 {
+		return unique, err
+	}
+	for _, id := range unique {
+		if uploadedAssets[id] == nil {
+			return nil, invalid("Every image must be an uploaded asset of this workspace.")
+		}
+	}
+	return unique, nil
 }
 
 // checkStory checks what a story leaves out: its text, which goes to the
@@ -688,23 +910,10 @@ func checkDraftKindTargets(kind string, targets []ContentDraftScheduleTarget) er
 	return nil
 }
 
-// checkDraftDocument checks a LinkedIn document is an uploaded PDF of the workspace.
-func checkDraftDocument(ctx context.Context, tx *ent.Tx, organizationID, assetID string) error {
-	found, err := tx.Asset.Query().Where(asset.ID(assetID), asset.OrganizationID(organizationID),
-		asset.StatusEQ(asset.StatusUPLOADED), asset.MediaType("application/pdf")).Exist(ctx)
-	if err != nil {
-		return err
-	}
-	if !found {
-		return invalid("The document must be an uploaded PDF of this workspace.")
-	}
-	return nil
-}
-
 // checkDraftReplies checks a thread's later posts: a thread channel, at most
 // contentDraftReplyLimit, each within the limit with text or an image, and
 // every image an upload of the workspace, up to the channel's image limit.
-func checkDraftReplies(ctx context.Context, tx *ent.Tx, organizationID, channel string, limit int, replies []thread.Reply, budget *helpers.ScanBudget) error {
+func checkDraftReplies(channel string, limit int, replies []thread.Reply, budget *helpers.ScanBudget, uploadedAssets map[string]*ent.Asset) error {
 	if len(replies) == 0 {
 		return nil
 	}
@@ -739,11 +948,11 @@ func checkDraftReplies(ctx context.Context, tx *ent.Tx, organizationID, channel 
 		if len(reply.AssetIDs) > draftMediaLimit(channel) {
 			return invalid("Too many attachments for " + channel + ".")
 		}
-		ids, err := contentDraftAssets(ctx, tx, organizationID, reply.AssetIDs)
+		ids, err := validateDraftAssetsFromMap(reply.AssetIDs, uploadedAssets)
 		if err != nil {
 			return err
 		}
-		rows, err := draftMediaRows(ctx, tx.Client(), organizationID, ids)
+		rows, err := draftMediaRowsFromMap(ids, uploadedAssets)
 		if err != nil {
 			return err
 		}
@@ -927,6 +1136,7 @@ func (c *Configuration) scheduleContentDraft(ctx context.Context, actor Actor, d
 			return nil, err
 		}
 	}
+	standings := c.prefetchAccountStandings(ctx, actor, loadedDraft.SocialSetID, input.Targets, loadedDraft.AssetIds)
 	tx, err := c.client.Tx(ctx)
 	if err != nil {
 		return nil, err
@@ -943,14 +1153,15 @@ func (c *Configuration) scheduleContentDraft(ctx context.Context, actor Actor, d
 		}
 	}
 	// One schedule of a draft at a time: a concurrent double submit waits, then replays.
-	if _, err := tx.PlatformExec(ctx, `SELECT pg_advisory_xact_lock(hashtext('content-draft-schedule:' || $1))`, draftID); err != nil {
+	if _, err := tx.PlatformExec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('content-draft-schedule:' || $1, 0))`, draftID); err != nil {
 		return nil, err
 	}
 	draft, err := visibleContentDraft(ctx, tx.Client(), actor, draftID)
 	if err != nil {
 		return nil, err
 	}
-	// Share-lock the media so a concurrent deletion waits and then sees these posts.
+	// Share-lock the media in ID order so a concurrent deletion waits and then
+	// sees these posts without risking multi-asset deadlocks.
 	media := slices.Clone(draft.AssetIds)
 	for _, target := range input.Targets {
 		media = append(media, target.AssetIDs...)
@@ -965,9 +1176,14 @@ func (c *Configuration) scheduleContentDraft(ctx context.Context, actor Actor, d
 			}
 		}
 	}
-	if _, err := tx.PlatformExec(ctx, `SELECT id FROM asset WHERE "organizationId"=$1 AND id = ANY($2::text[]) FOR SHARE`,
-		actor.OrganizationID, "{"+strings.Join(slices.DeleteFunc(media, func(id string) bool { return !contentDraftRefPattern.MatchString(id) }), ",")+"}"); err != nil {
-		return nil, err
+	media = slices.DeleteFunc(media, func(id string) bool { return !contentDraftRefPattern.MatchString(id) })
+	slices.Sort(media)
+	media = slices.Compact(media)
+	if len(media) > 0 {
+		if _, err := tx.PlatformExec(ctx, `SELECT id FROM asset WHERE "organizationId"=$1 AND id = ANY($2::text[]) ORDER BY id FOR SHARE`,
+			actor.OrganizationID, "{"+strings.Join(media, ",")+"}"); err != nil {
+			return nil, err
+		}
 	}
 	if replay, err := replayDraftSchedule(ctx, tx, draft, input); err != nil || replay != nil {
 		if err != nil {
@@ -991,8 +1207,7 @@ func (c *Configuration) scheduleContentDraft(ctx context.Context, actor Actor, d
 	if draft.Version != input.Version {
 		return nil, &ContentDraftVersionConflictError{Current: draft.Version}
 	}
-	bound := *c
-	bound.client = tx.Client()
+	bound := c.withClient(tx.Client())
 	if err := bound.requireDraftApproval(ctx, draft); err != nil {
 		return nil, err
 	}
@@ -1010,7 +1225,7 @@ func (c *Configuration) scheduleContentDraft(ctx context.Context, actor Actor, d
 	if err != nil {
 		return nil, err
 	}
-	connections, images, err := bound.draftTargetConnections(ctx, tx, draft, input.Targets, draft.AssetIds)
+	connections, images, err := bound.draftTargetConnections(ctx, tx, draft, input.Targets, draft.AssetIds, standings)
 	if err != nil {
 		return nil, err
 	}

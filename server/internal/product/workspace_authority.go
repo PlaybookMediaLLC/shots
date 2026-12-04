@@ -2,7 +2,9 @@ package product
 
 import (
 	"context"
+	"slices"
 
+	entsql "entgo.io/ent/dialect/sql"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publishing"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/workspaceplan"
@@ -36,19 +38,54 @@ func lockWorkspaceSession(ctx context.Context, tx *ent.Tx, actor Actor, org stri
 }
 
 func lockWorkspaceMembership(ctx context.Context, tx *ent.Tx, actor Actor) error {
-	if err := lockWorkspaceSession(ctx, tx, actor, actor.OrganizationID); err != nil {
-		return err
-	}
-	_, err := tx.PlatformExec(ctx, `SELECT id FROM member WHERE "organizationId"=$1 AND "userId"=$2 FOR UPDATE`, actor.OrganizationID, actor.UserID)
+	_, _, err := lockWorkspaceMembershipRow(ctx, tx, actor)
 	return err
 }
 
+func lockWorkspaceMembershipRow(ctx context.Context, tx *ent.Tx, actor Actor) (string, string, error) {
+	if err := lockWorkspaceSession(ctx, tx, actor, actor.OrganizationID); err != nil {
+		return "", "", err
+	}
+	var (
+		memberID string
+		role     string
+		count    int
+	)
+	err := tx.Client().PlatformQuery(ctx,
+		`SELECT id, role FROM member WHERE "organizationId"=$1 AND "userId"=$2 FOR UPDATE`,
+		[]any{actor.OrganizationID, actor.UserID},
+		func(row entsql.ColumnScanner) error {
+			count++
+			return row.Scan(&memberID, &role)
+		},
+	)
+	if err != nil {
+		return "", "", err
+	}
+	if count != 1 {
+		return "", "", nil
+	}
+	return memberID, role, nil
+}
+
 func workspaceAdministrator(ctx context.Context, tx *ent.Tx, actor Actor, permission string) error {
-	if err := lockWorkspaceMembership(ctx, tx, actor); err != nil {
+	memberID, _, err := lockWorkspaceMembershipRow(ctx, tx, actor)
+	if err != nil {
 		return err
 	}
-	if err := NewConfiguration(tx.Client()).Authorize(ctx, actor); err != nil {
+	role, err := NewConfiguration(tx.Client()).auth.AuthorizedRole(ctx, actor.OrganizationID, actor.UserID, actor.SessionID, "owner", "admin")
+	if err != nil {
 		return err
 	}
-	return requireNotDenied(ctx, tx.Client(), actor, permission)
+	if memberID == "" {
+		return requireNotDenied(ctx, tx.Client(), actor, permission)
+	}
+	denied, err := deniedPermissionsForMember(ctx, tx.Client(), actor.OrganizationID, memberID, role)
+	if err != nil {
+		return err
+	}
+	if slices.Contains(denied, permission) {
+		return publishing.ErrForbidden
+	}
+	return nil
 }

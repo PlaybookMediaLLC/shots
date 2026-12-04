@@ -60,8 +60,9 @@ func run(ctx context.Context) error {
 	}
 	// Go 1.26 natively sets cgroup-aware GOMAXPROCS; budget 80% of container RAM
 	// across both Go child processes (35% worker, 45% API), leaving 20% headroom.
-	children[0].Env = applyMemoryLimit(tenantEnv, memLimit, 0.35)
-	children[1].Env = applyMemoryLimit(apiEnv(os.Environ(), tenantEnv), memLimit, 0.45)
+	parentEnv := os.Environ()
+	children[0].Env = applyDBPoolOverrides(applyMemoryLimit(tenantEnv, memLimit, 0.35), parentEnv, "WORKER_")
+	children[1].Env = applyDBPoolOverrides(applyMemoryLimit(apiEnv(parentEnv, tenantEnv), memLimit, 0.45), parentEnv, "API_")
 	if memLimit > 0 {
 		slog.Info("configured combined backend memory limits", "container_memory_bytes", memLimit)
 	}
@@ -219,13 +220,13 @@ func terminate(children []*exec.Cmd) {
 }
 
 func readinessHandler() http.Handler {
-	client := &http.Client{Timeout: 7 * time.Second}
+	client := &http.Client{Timeout: 11 * time.Second}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/readyz" {
 			http.NotFound(w, r)
 			return
 		}
-		ctx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
+		ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
 		defer cancel()
 		endpoints := []string{"http://127.0.0.1:8081/readyz", "http://127.0.0.1:8082/readyz"}
 		results := make(chan bool, len(endpoints))
@@ -327,6 +328,36 @@ func applyMemoryLimit(environ []string, containerMemoryBytes int64, memoryShare 
 			budget = minChildMemLimit
 		}
 		result = append(result, fmt.Sprintf("GOMEMLIMIT=%dB", budget))
+	}
+	return result
+}
+
+// applyDBPoolOverrides maps per-child pool overrides (<prefix>DB_MAX_OPEN_CONNS,
+// <prefix>DB_MAX_IDLE_CONNS) onto DB_MAX_OPEN_CONNS / DB_MAX_IDLE_CONNS so the
+// worker and API processes sharing one container can split the DB connection budget.
+func applyDBPoolOverrides(childEnv, parentEnv []string, prefix string) []string {
+	result := slices.Clone(childEnv)
+	for _, key := range []string{"DB_MAX_OPEN_CONNS", "DB_MAX_IDLE_CONNS"} {
+		prefixed := prefix + key
+		val := ""
+		for _, item := range parentEnv {
+			if k, v, ok := strings.Cut(item, "="); ok && k == prefixed && v != "" {
+				val = v
+			}
+		}
+		if val == "" {
+			continue
+		}
+		replaced := false
+		for i, item := range result {
+			if strings.HasPrefix(item, key+"=") {
+				result[i] = key + "=" + val
+				replaced = true
+			}
+		}
+		if !replaced {
+			result = append(result, key+"="+val)
+		}
 	}
 	return result
 }

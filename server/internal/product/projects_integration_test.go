@@ -193,7 +193,7 @@ func TestProjects(t *testing.T) {
 			t.Fatalf("foreign restore err=%v", err)
 		}
 		restored, err := repo.RestoreProjectVersion(ctx, actor, created.ID, namedID, 4)
-		if err != nil || restored.Revision != 5 || projectHeadline(restored.Document) != "v2" {
+		if err != nil || restored.Revision != 5 || restored.DocumentVersion == 0 || restored.CreatedAt.IsZero() || projectHeadline(restored.Document) != "v2" {
 			t.Fatalf("restored=%+v err=%v", restored, err)
 		}
 		after, err := repo.ListProjectVersions(ctx, actor, created.ID)

@@ -118,6 +118,17 @@ type Configuration struct {
 	webhookResolver webhooks.Resolver
 }
 
+// withClient returns a shallow copy of Configuration whose Ent client and
+// authorization repository both execute on client (typically tx.Client()).
+// Rebinding both prevents two-connection pool deadlocks inside transactions
+// and ensures AuthorizationMemo never replays across transaction boundaries.
+func (c *Configuration) withClient(client *ent.Client) *Configuration {
+	bound := *c
+	bound.client = client
+	bound.auth = publishing.NewRepository(client)
+	return &bound
+}
+
 func NewConfiguration(client *ent.Client) *Configuration {
 	return &Configuration{client: client, auth: publishing.NewRepository(client), invitations: EnvInvitationMailer{}, requireInvitationEmailVerification: true,
 		reviews: EnvReviewMailer{}, collabEpochs: collab.NewMemoryEpochs()}

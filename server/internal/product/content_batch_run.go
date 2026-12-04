@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
@@ -277,14 +278,20 @@ func batchRunRefusalText(err error) string {
 	return err.Error()
 }
 
-// settleBatchRunItem writes one item's outcome under the run's lock and closes
-// the run when nothing is left waiting.
-func (c *Configuration) settleBatchRunItem(ctx context.Context, runID string, settle func(run *ent.ContentBatchRun, items []schema.BatchRunItem) error) (*ent.ContentBatchRun, error) {
+// settleBatchRunItem writes one item's outcome under canonical
+// content_batch -> content_batch_run locks and closes the run when nothing is
+// left waiting.
+func (c *Configuration) settleBatchRunItem(ctx context.Context, batchID, runID string, settle func(tx *ent.Tx, run *ent.ContentBatchRun, items []schema.BatchRunItem) error) (*ent.ContentBatchRun, error) {
 	tx, err := c.client.Tx(ctx)
 	if err != nil {
 		return nil, err
 	}
 	defer tx.Rollback()
+	if batchID != "" {
+		if _, err := tx.PlatformExec(ctx, `SELECT id FROM content_batch WHERE id=$1 FOR UPDATE`, batchID); err != nil {
+			return nil, err
+		}
+	}
 	if _, err := tx.PlatformExec(ctx, `SELECT id FROM content_batch_run WHERE id=$1 FOR UPDATE`, runID); err != nil {
 		return nil, err
 	}
@@ -293,7 +300,7 @@ func (c *Configuration) settleBatchRunItem(ctx context.Context, runID string, se
 		return nil, err
 	}
 	items := run.Items
-	if err := settle(run, items); err != nil {
+	if err := settle(tx, run, items); err != nil {
 		return nil, err
 	}
 	status := run.Status
@@ -316,6 +323,60 @@ func firstPendingItem(items []schema.BatchRunItem) int {
 	return -1
 }
 
+// settleBatchRunItemAt updates a single settled element of run.Items via
+// jsonb_set and clears its frozen Schedule payload so settling a 100-item
+// submit run does not re-serialize and rewrite the entire JSONB array on every step.
+func (c *Configuration) settleBatchRunItemAt(ctx context.Context, batchID, runID string, at int, settle func(item *schema.BatchRunItem)) (*ent.ContentBatchRun, error) {
+	tx, err := c.client.Tx(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	if batchID != "" {
+		if _, err := tx.PlatformExec(ctx, `SELECT id FROM content_batch WHERE id=$1 FOR UPDATE`, batchID); err != nil {
+			return nil, err
+		}
+	}
+	if _, err := tx.PlatformExec(ctx, `SELECT id FROM content_batch_run WHERE id=$1 FOR UPDATE`, runID); err != nil {
+		return nil, err
+	}
+	run, err := tx.ContentBatchRun.Get(ctx, runID)
+	if err != nil {
+		return nil, err
+	}
+	items := run.Items
+	if at >= 0 && at < len(items) {
+		settle(&items[at])
+		// Frozen schedule payload is only needed while PENDING.
+		if items[at].Status != batchItemPending {
+			items[at].Schedule = nil
+		}
+	}
+	status := run.Status
+	if status == batchRunRunning && firstPendingItem(items) < 0 {
+		status = batchRunFinished
+	}
+	if at >= 0 && at < len(items) {
+		encoded, err := json.Marshal(items[at])
+		if err != nil {
+			return nil, err
+		}
+		if _, err := tx.PlatformExec(ctx,
+			`UPDATE content_batch_run SET items = jsonb_set(items, ARRAY[$2::text], $3::jsonb), status = $4, "updatedAt" = now() WHERE id = $1`,
+			runID, fmt.Sprintf("%d", at), string(encoded), status); err != nil {
+			return nil, err
+		}
+		run.Items = items
+		run.Status = status
+		return run, tx.Commit()
+	}
+	saved, err := tx.ContentBatchRun.UpdateOneID(runID).SetStatus(status).Save(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return saved, tx.Commit()
+}
+
 // ScheduleNextBatchRunItem schedules a submit run's next waiting item, as the
 // person who asked. Their account, role and membership are read again for each
 // item; their session is not, because they already asked. A definite refusal is
@@ -328,7 +389,7 @@ func (c *Configuration) ScheduleNextBatchRunItem(ctx context.Context, organizati
 	}
 	at := firstPendingItem(run.Items)
 	if run.Status != batchRunRunning || at < 0 {
-		if _, err := c.settleBatchRunItem(ctx, runID, func(*ent.ContentBatchRun, []schema.BatchRunItem) error { return nil }); err != nil {
+		if _, err := c.settleBatchRunItemAt(ctx, run.BatchID, runID, -1, nil); err != nil {
 			return nil, err
 		}
 		return &BatchRunStep{Done: true}, nil
@@ -349,16 +410,20 @@ func (c *Configuration) ScheduleNextBatchRunItem(ctx context.Context, organizati
 		return nil, err
 	}
 	step := &BatchRunStep{}
-	saved, settleErr := c.settleBatchRunItem(ctx, runID, func(_ *ent.ContentBatchRun, items []schema.BatchRunItem) error {
+	saved, settleErr := c.settleBatchRunItemAt(ctx, run.BatchID, runID, at, func(target *schema.BatchRunItem) {
+		if target.Status != batchItemPending {
+			return
+		}
 		if err != nil {
-			items[at].Status, items[at].Error = batchItemFailed, batchRunRefusalText(err)
-			return nil
+			target.Status, target.Error = batchItemFailed, batchRunRefusalText(err)
+			return
 		}
-		items[at].Status = batchItemDone
+		target.Status = batchItemDone
+		postIDs := make([]string, 0, len(result.Posts))
 		for _, post := range result.Posts {
-			items[at].PostIDs = append(items[at].PostIDs, post.ID)
+			postIDs = append(postIDs, post.ID)
 		}
-		return nil
+		target.PostIDs = postIDs
 	})
 	if settleErr != nil {
 		return nil, settleErr
@@ -373,13 +438,18 @@ func (c *Configuration) ScheduleNextBatchRunItem(ctx context.Context, organizati
 // MarkBatchRunItemUnconfirmed settles the next item when retries found no answer,
 // so one stuck item does not stop the rest. A later schedule of it replays.
 func (c *Configuration) MarkBatchRunItemUnconfirmed(ctx context.Context, organizationID, runID string) error {
-	found, err := c.client.ContentBatchRun.Query().Where(contentbatchrun.ID(runID), contentbatchrun.OrganizationID(organizationID)).Exist(ctx)
-	if err != nil || !found {
+	run, err := c.client.ContentBatchRun.Query().Where(contentbatchrun.ID(runID), contentbatchrun.OrganizationID(organizationID)).
+		Select(contentbatchrun.FieldBatchID).Only(ctx)
+	if ent.IsNotFound(err) {
+		return nil
+	}
+	if err != nil {
 		return err
 	}
-	_, err = c.settleBatchRunItem(ctx, runID, func(_ *ent.ContentBatchRun, items []schema.BatchRunItem) error {
+	_, err = c.settleBatchRunItem(ctx, run.BatchID, runID, func(_ *ent.Tx, _ *ent.ContentBatchRun, items []schema.BatchRunItem) error {
 		if at := firstPendingItem(items); at >= 0 {
 			items[at].Status = batchItemUnconfirmed
+			items[at].Schedule = nil
 			items[at].Error = "No confirmation came back. Check again before retrying: a retry cannot schedule it twice."
 		}
 		return nil
@@ -412,6 +482,16 @@ func (c *Configuration) CreateContentBatchRender(ctx context.Context, actor Acto
 	if row.ArchivedAt != nil {
 		return nil, conflict("This batch is closed. Start a new batch.")
 	}
+	seen := make(map[string]bool, len(input.ItemIDs))
+	sortedIDs := make([]string, 0, len(input.ItemIDs))
+	for _, id := range input.ItemIDs {
+		if seen[id] {
+			return nil, invalid("Render each video once.")
+		}
+		seen[id] = true
+		sortedIDs = append(sortedIDs, id)
+	}
+	slices.Sort(sortedIDs)
 	tx, err := c.client.Tx(ctx)
 	if err != nil {
 		return nil, err
@@ -427,17 +507,17 @@ func (c *Configuration) CreateContentBatchRender(ctx context.Context, actor Acto
 	} else if run != nil {
 		return batchRunRecord(run), tx.Commit()
 	}
+	if err := tx.ContentBatchRun.Update().Where(contentbatchrun.BatchID(row.ID), contentbatchrun.Kind(batchRunRender),
+		contentbatchrun.Status(batchRunRunning)).SetStatus(batchRunSuperseded).Exec(ctx); err != nil {
+		return nil, err
+	}
+	lockedByID, err := lockedBatchItems(ctx, tx, actor, row.ID, sortedIDs)
+	if err != nil {
+		return nil, err
+	}
 	items := make([]schema.BatchRunItem, 0, len(input.ItemIDs))
-	seen := map[string]bool{}
 	for _, id := range input.ItemIDs {
-		if seen[id] {
-			return nil, invalid("Render each video once.")
-		}
-		seen[id] = true
-		item, err := lockedBatchItem(ctx, tx, actor, row.ID, id)
-		if err != nil {
-			return nil, err
-		}
+		item := lockedByID[id]
 		switch {
 		case item.Grid == nil:
 			return nil, invalid("Only template videos render.")
@@ -450,10 +530,6 @@ func (c *Configuration) CreateContentBatchRender(ctx context.Context, actor Acto
 			}
 		}
 		items = append(items, schema.BatchRunItem{Grid: item.Grid, ItemID: item.ID, Status: batchItemPending})
-	}
-	if err := tx.ContentBatchRun.Update().Where(contentbatchrun.BatchID(row.ID), contentbatchrun.Kind(batchRunRender),
-		contentbatchrun.Status(batchRunRunning)).SetStatus(batchRunSuperseded).Exec(ctx); err != nil {
-		return nil, err
 	}
 	run, err := tx.ContentBatchRun.Create().SetID(cuid.New()).SetBatchID(row.ID).SetOrganizationID(actor.OrganizationID).
 		SetKind(batchRunRender).SetRequestKey(input.RequestKey).SetFingerprint(fingerprint).SetStatus(batchRunRunning).SetItems(items).
@@ -497,7 +573,7 @@ func (c *Configuration) ReportContentBatchRender(ctx context.Context, actor Acto
 	if run.Kind != batchRunRender {
 		return nil, notFound("Render not found.")
 	}
-	saved, err := c.settleBatchRunItem(ctx, run.ID, func(locked *ent.ContentBatchRun, items []schema.BatchRunItem) error {
+	saved, err := c.settleBatchRunItem(ctx, row.ID, run.ID, func(tx *ent.Tx, locked *ent.ContentBatchRun, items []schema.BatchRunItem) error {
 		at := -1
 		for i := range items {
 			if items[i].ItemID == itemID {
@@ -521,7 +597,7 @@ func (c *Configuration) ReportContentBatchRender(ctx context.Context, actor Acto
 			items[at].Status, items[at].Error = batchItemFailed, report.Error
 			return nil
 		}
-		if err := c.attachRenderedVideo(ctx, actor, row.ID, items[at], report); err != nil {
+		if err := attachRenderedVideo(ctx, tx, actor, row.ID, items[at], report); err != nil {
 			return err
 		}
 		items[at].Status, items[at].AssetID, items[at].Error = batchItemDone, report.AssetID, ""
@@ -533,13 +609,10 @@ func (c *Configuration) ReportContentBatchRender(ctx context.Context, actor Acto
 	return batchRunRecord(saved), nil
 }
 
-// attachRenderedVideo makes a video the item's media if its concept has not moved on.
-func (c *Configuration) attachRenderedVideo(ctx context.Context, actor Actor, batchID string, frozen schema.BatchRunItem, report BatchRenderReport) error {
-	tx, err := c.client.Tx(ctx)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
+// attachRenderedVideo makes a video the item's media if its concept has not
+// moved on, running inside the caller's transaction so run settlement and item
+// attachment commit atomically without nested transactions.
+func attachRenderedVideo(ctx context.Context, tx *ent.Tx, actor Actor, batchID string, frozen schema.BatchRunItem, report BatchRenderReport) error {
 	item, err := lockedBatchItem(ctx, tx, actor, batchID, frozen.ItemID)
 	if err != nil {
 		return err
@@ -564,10 +637,7 @@ func (c *Configuration) attachRenderedVideo(ctx context.Context, actor Actor, ba
 	if err := tx.ContentBatchItem.UpdateOneID(item.ID).SetMedia(media).Exec(ctx); err != nil {
 		return err
 	}
-	if err := tx.ContentBatch.Update().Where(contentbatch.ID(batchID)).Exec(ctx); err != nil {
-		return err
-	}
-	return tx.Commit()
+	return tx.ContentBatch.Update().Where(contentbatch.ID(batchID)).Exec(ctx)
 }
 
 func (c *Configuration) batchRun(ctx context.Context, actor Actor, batchID, runID string) (*ent.ContentBatchRun, error) {

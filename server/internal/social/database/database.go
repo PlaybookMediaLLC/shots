@@ -7,6 +7,9 @@ import (
 	"context"
 	stdsql "database/sql"
 	"fmt"
+	"os"
+	"strconv"
+	"strings"
 	"time"
 
 	"entgo.io/ent/dialect"
@@ -19,9 +22,10 @@ import (
 )
 
 type Database struct {
-	Client *ent.Client
-	SQL    *stdsql.DB
-	shared bool
+	Client            *ent.Client
+	SQL               *stdsql.DB
+	shared            bool
+	unregisterMetrics func() error
 }
 
 // WrapSQL creates a social Ent client backed by an existing shared SQL pool.
@@ -30,31 +34,108 @@ func WrapSQL(db *stdsql.DB) *Database {
 	return &Database{Client: ent.NewClient(ent.Driver(entsql.OpenDB(dialect.Postgres, db))), SQL: db, shared: true}
 }
 
+func envPositiveInt(name string, fallback int) int {
+	n, err := strconv.Atoi(os.Getenv(name))
+	if err != nil || n <= 0 {
+		return fallback
+	}
+	return n
+}
+
+func envPositiveDuration(name string, fallback time.Duration) time.Duration {
+	d, err := time.ParseDuration(os.Getenv(name))
+	if err != nil || d < time.Millisecond {
+		return fallback
+	}
+	return d
+}
+
+func dsnSetsParam(config *pgx.ConnConfig, name string) bool {
+	if config == nil || config.RuntimeParams == nil {
+		return false
+	}
+	if _, ok := config.RuntimeParams[name]; ok {
+		return true
+	}
+	return strings.Contains(config.RuntimeParams["options"], name)
+}
+
+func socialSessionTimeoutSQL(config *pgx.ConnConfig) string {
+	if strings.EqualFold(strings.TrimSpace(os.Getenv("DB_POOLER_MODE")), "transaction") {
+		return ""
+	}
+	var statements []string
+	if !dsnSetsParam(config, "statement_timeout") {
+		ms := max(int64(1), envPositiveDuration("DB_STATEMENT_TIMEOUT", 30*time.Second).Milliseconds())
+		statements = append(statements, fmt.Sprintf("SET statement_timeout = %d", ms))
+	}
+	if !dsnSetsParam(config, "idle_in_transaction_session_timeout") {
+		ms := max(int64(1), envPositiveDuration("DB_IDLE_IN_TX_TIMEOUT", 30*time.Second).Milliseconds())
+		statements = append(statements, fmt.Sprintf("SET idle_in_transaction_session_timeout = %d", ms))
+	}
+	return strings.Join(statements, "; ")
+}
+
+func applySocialQueryExecMode(config *pgx.ConnConfig, databaseURL string) {
+	if config == nil || strings.Contains(strings.ToLower(databaseURL), "default_query_exec_mode=") {
+		return
+	}
+	switch strings.ToLower(strings.TrimSpace(os.Getenv("DB_QUERY_EXEC_MODE"))) {
+	case "cache_statement":
+		config.DefaultQueryExecMode = pgx.QueryExecModeCacheStatement
+	case "cache_describe":
+		config.DefaultQueryExecMode = pgx.QueryExecModeCacheDescribe
+	case "describe_exec":
+		config.DefaultQueryExecMode = pgx.QueryExecModeDescribeExec
+	case "exec":
+		config.DefaultQueryExecMode = pgx.QueryExecModeExec
+	case "simple_protocol":
+		config.DefaultQueryExecMode = pgx.QueryExecModeSimpleProtocol
+	default:
+		if strings.EqualFold(strings.TrimSpace(os.Getenv("DB_POOLER_MODE")), "transaction") {
+			config.DefaultQueryExecMode = pgx.QueryExecModeCacheDescribe
+		}
+	}
+}
+
 func Open(ctx context.Context, databaseURL string) (*Database, error) {
 	config, err := pgx.ParseConfig(databaseURL)
 	if err != nil {
 		return nil, fmt.Errorf("open database: %w", err)
 	}
-	db := telemetry.OpenDB("social", stdlib.GetConnector(*config, stdlib.OptionAfterConnect(func(_ context.Context, conn *pgx.Conn) error {
+	applySocialQueryExecMode(config, databaseURL)
+	timeoutSQL := socialSessionTimeoutSQL(config)
+	maxOpen := envPositiveInt("DB_MAX_OPEN_CONNS", 15)
+	maxIdle := min(envPositiveInt("DB_MAX_IDLE_CONNS", 5), maxOpen)
+	db, unregisterMetrics := telemetry.OpenDBWithMetrics("social", stdlib.GetConnector(*config, stdlib.OptionAfterConnect(func(connCtx context.Context, conn *pgx.Conn) error {
 		RegisterUTCTimestamps(conn.TypeMap())
+		if timeoutSQL != "" {
+			if _, err := conn.Exec(connCtx, timeoutSQL); err != nil {
+				return fmt.Errorf("configure social session timeouts: %w", err)
+			}
+		}
 		return nil
 	})))
-	db.SetConnMaxIdleTime(5 * time.Minute)
-	db.SetConnMaxLifetime(30 * time.Minute)
-	db.SetMaxIdleConns(5)
-	db.SetMaxOpenConns(20)
+	db.SetConnMaxIdleTime(envPositiveDuration("DB_CONN_MAX_IDLE_TIME", 5*time.Minute))
+	db.SetConnMaxLifetime(envPositiveDuration("DB_CONN_MAX_LIFETIME", 30*time.Minute))
+	db.SetMaxIdleConns(maxIdle)
+	db.SetMaxOpenConns(maxOpen)
 	pingCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	if err := db.PingContext(pingCtx); err != nil {
+		_ = unregisterMetrics()
 		db.Close()
 		return nil, fmt.Errorf("ping database: %w", err)
 	}
-	return &Database{Client: ent.NewClient(ent.Driver(entsql.OpenDB(dialect.Postgres, db))), SQL: db}, nil
+	return &Database{Client: ent.NewClient(ent.Driver(entsql.OpenDB(dialect.Postgres, db))), SQL: db, unregisterMetrics: unregisterMetrics}, nil
 }
 
 func (d *Database) Close() error {
 	if d == nil || d.shared {
 		return nil
+	}
+	if d.unregisterMetrics != nil {
+		_ = d.unregisterMetrics()
 	}
 	return d.Client.Close()
 }

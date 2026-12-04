@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"bytes"
 	"context"
 	"crypto/subtle"
 	"encoding/json"
@@ -12,6 +13,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
@@ -326,6 +328,7 @@ type ConfigurationStore interface {
 	ApproveCampaignDesign(context.Context, product.Actor, string, string) (*product.CreativeApprovalDecision, error)
 	GetEntitlementSummary(context.Context, product.Actor) (*product.EntitlementSummary, error)
 	GetFeatureDecision(context.Context, product.Actor, string) (*product.FeatureDecision, error)
+	GetFeatureDecisions(context.Context, product.Actor, []string) (map[string]*product.FeatureDecision, error)
 	ListCreativeTemplates(context.Context, product.Actor) ([]product.CreativeTemplateRecord, error)
 	CreateCreativeTemplate(context.Context, product.Actor, product.CreateCreativeTemplateInput) (*product.CreativeTemplateRecord, error)
 	CreateCreativeVariant(context.Context, product.Actor, product.CreateCreativeVariantInput) (*product.CreativeVariantRecord, error)
@@ -521,20 +524,20 @@ func (s *Server) authenticateWithOptions(next http.Handler, organizationRequired
 			return
 		}
 		ctx := r.Context()
+		var memo publishing.AuthorizationMemo
 		// Founder Hub names its workspace per request; its live grant, checked here, replaces the browser's active one.
 		if client := r.Header.Get("X-Principal-Client"); client != "" {
 			if client != "shots-founder-hub" || !actor.IsSession() || s.configuration == nil {
 				writeError(w, http.StatusUnauthorized, "unauthorized")
 				return
 			}
-			if _, err := s.configuration.AuthorizeFounderHubSession(ctx, actor); err != nil {
+			if _, err := s.configuration.AuthorizeFounderHubSession(publishing.RecordAuthorization(ctx, &memo), actor); err != nil {
 				writeStoreError(w, err)
 				return
 			}
 			ctx = publishing.ForDelegatedSession(ctx)
 		}
-		var memo publishing.AuthorizationMemo
-		if err := authorize(publishing.RecordAuthorization(ctx, &memo), actor); err != nil {
+		if err := authorize(publishing.RecordAuthorization(publishing.ReplayAuthorization(ctx, &memo), &memo), actor); err != nil {
 			writeStoreError(w, err)
 			return
 		}
@@ -858,12 +861,32 @@ func connectionWithState(ctx context.Context, connection *ent.ChannelConnection,
 	return response
 }
 
+type responseWriterContextKey struct{}
+
+func responseWriterFromContext(ctx context.Context) http.ResponseWriter {
+	w, ok := ctx.Value(responseWriterContextKey{}).(http.ResponseWriter)
+	if !ok || w == nil {
+		return nil
+	}
+	for {
+		unwrapper, ok := w.(interface{ Unwrap() http.ResponseWriter })
+		if !ok {
+			return w
+		}
+		next := unwrapper.Unwrap()
+		if next == nil {
+			return w
+		}
+		w = next
+	}
+}
+
 func decodeJSON(r *http.Request, target any) error {
 	return decodeJSONLimit(r, target, 1<<20)
 }
 
 func decodeJSONLimit(r *http.Request, target any, limit int64) error {
-	r.Body = http.MaxBytesReader(nil, r.Body, limit)
+	r.Body = http.MaxBytesReader(responseWriterFromContext(r.Context()), r.Body, limit)
 	decoder := json.NewDecoder(r.Body)
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(target); err != nil {
@@ -973,24 +996,78 @@ func writeError(w http.ResponseWriter, status int, message string) {
 	writeJSON(w, status, map[string]string{"error": message})
 }
 
+var jsonBufferPool = sync.Pool{
+	New: func() any {
+		return bytes.NewBuffer(make([]byte, 0, 2048))
+	},
+}
+
 func writeJSON(w http.ResponseWriter, status int, value any) {
-	data, err := json.Marshal(value)
-	if err != nil {
+	buf := jsonBufferPool.Get().(*bytes.Buffer)
+	buf.Reset()
+	defer func() {
+		// Avoid retaining unusually large buffers in the pool.
+		if buf.Cap() <= 64<<10 {
+			buf.Reset()
+			jsonBufferPool.Put(buf)
+		}
+	}()
+	enc := json.NewEncoder(buf)
+	if err := enc.Encode(value); err != nil {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
-	data = append(data, '\n')
 	w.Header().Set("Content-Type", "application/json")
-	w.Header().Set("Content-Length", strconv.Itoa(len(data)))
+	w.Header().Set("Content-Length", strconv.Itoa(buf.Len()))
 	w.WriteHeader(status)
-	_, _ = w.Write(data)
+	_, _ = w.Write(buf.Bytes())
+}
+
+type statusRecorder struct {
+	http.ResponseWriter
+	status      int
+	wroteHeader bool
+}
+
+func (r *statusRecorder) WriteHeader(code int) {
+	if !r.wroteHeader {
+		r.status = code
+		r.wroteHeader = true
+	}
+	r.ResponseWriter.WriteHeader(code)
+}
+
+func (r *statusRecorder) Write(p []byte) (int, error) {
+	if !r.wroteHeader {
+		r.status = http.StatusOK
+		r.wroteHeader = true
+	}
+	return r.ResponseWriter.Write(p)
+}
+
+func (r *statusRecorder) Unwrap() http.ResponseWriter {
+	return r.ResponseWriter
+}
+
+func (r *statusRecorder) Flush() {
+	if flusher, ok := r.ResponseWriter.(http.Flusher); ok {
+		flusher.Flush()
+	}
 }
 
 func requestLogging(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		started := time.Now()
-		next.ServeHTTP(w, r)
-		fmt.Printf("method=%s path=%s duration=%s\n", r.Method, r.URL.Path, time.Since(started).Round(time.Millisecond))
+		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
+		ctx := context.WithValue(r.Context(), responseWriterContextKey{}, w)
+		next.ServeHTTP(rec, r.WithContext(ctx))
+		slog.InfoContext(r.Context(), "http request",
+			"method", r.Method,
+			"path", r.URL.Path,
+			"status", rec.status,
+			"durationMs", time.Since(started).Milliseconds(),
+			"requestId", r.Header.Get("X-Request-Id"),
+		)
 	})
 }

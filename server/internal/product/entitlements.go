@@ -112,6 +112,32 @@ func (c *Configuration) GetFeatureDecision(ctx context.Context, actor Actor, fea
 	return &FeatureDecision{Allowed: summary.Features[feature], CurrentPlan: summary.Plan, RequiredPlan: requiredPlan}, nil
 }
 
+// GetFeatureDecisions evaluates multiple plan features against a single
+// WorkspaceEntitlement read (AIP-231 BatchGet).
+func (c *Configuration) GetFeatureDecisions(ctx context.Context, actor Actor, features []string) (map[string]*FeatureDecision, error) {
+	if len(features) == 0 || len(features) > 50 {
+		return nil, ErrInvalidInput
+	}
+	for _, feature := range features {
+		if _, ok := minimumFeaturePlan[feature]; !ok {
+			return nil, ErrInvalidInput
+		}
+	}
+	summary, err := c.entitlementSummary(ctx, actor)
+	if err != nil {
+		return nil, err
+	}
+	decisions := make(map[string]*FeatureDecision, len(features))
+	for _, feature := range features {
+		decisions[feature] = &FeatureDecision{
+			Allowed:      summary.Features[feature],
+			CurrentPlan:  summary.Plan,
+			RequiredPlan: minimumFeaturePlan[feature],
+		}
+	}
+	return decisions, nil
+}
+
 // CheckFeatures authorizes and evaluates every requested feature against a
 // single WorkspaceEntitlement lookup, returning FeatureNotEntitledError for the
 // first disallowed feature in order.

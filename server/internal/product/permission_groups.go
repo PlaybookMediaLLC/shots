@@ -45,18 +45,39 @@ func deniedPermissions(ctx context.Context, client *ent.Client, organizationID, 
 	if role == "owner" {
 		return []string{}, nil
 	}
-	groups, err := client.PermissionGroup.Query().Where(permissiongroup.OrganizationID(organizationID)).All(ctx)
+	groups, err := client.PermissionGroup.Query().Where(permissiongroup.OrganizationID(organizationID)).
+		Select(permissiongroup.FieldID, permissiongroup.FieldIsDefault, permissiongroup.FieldDeniedPermissions).All(ctx)
 	if err != nil {
 		return nil, err
 	}
 	if len(groups) == 0 {
 		return []string{}, nil
 	}
-	row, err := client.Member.Query().Where(member.OrganizationID(organizationID), member.UserID(userID)).Only(ctx)
+	row, err := client.Member.Query().Where(member.OrganizationID(organizationID), member.UserID(userID)).
+		Select(member.FieldID).Only(ctx)
 	if err != nil {
 		return nil, err
 	}
 	assignment, err := client.PermissionGroupMember.Get(ctx, row.ID)
+	if err != nil && !ent.IsNotFound(err) {
+		return nil, err
+	}
+	return memberDeniedPermissions(role, groups, assignment), nil
+}
+
+func deniedPermissionsForMember(ctx context.Context, client *ent.Client, organizationID, memberID, role string) ([]string, error) {
+	if role == "owner" {
+		return []string{}, nil
+	}
+	groups, err := client.PermissionGroup.Query().Where(permissiongroup.OrganizationID(organizationID)).
+		Select(permissiongroup.FieldID, permissiongroup.FieldIsDefault, permissiongroup.FieldDeniedPermissions).All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if len(groups) == 0 {
+		return []string{}, nil
+	}
+	assignment, err := client.PermissionGroupMember.Get(ctx, memberID)
 	if err != nil && !ent.IsNotFound(err) {
 		return nil, err
 	}
@@ -80,19 +101,28 @@ func memberDeniedPermissions(role string, groups []*ent.PermissionGroup, assignm
 // Better Auth endpoints, which reach the backend without that check. Only a
 // person can be in a group, so other callers pass.
 func requireNotDenied(ctx context.Context, client *ent.Client, actor Actor, permission string) error {
-	if !actor.IsSession() {
+	return requireNotDeniedAll(ctx, client, actor, permission)
+}
+
+// requireNotDeniedAll refuses a member whose permission group denies any of
+// permissions, querying member + permission groups at most once.
+func requireNotDeniedAll(ctx context.Context, client *ent.Client, actor Actor, permissions ...string) error {
+	if !actor.IsSession() || len(permissions) == 0 {
 		return nil
 	}
-	row, err := client.Member.Query().Where(member.OrganizationID(actor.OrganizationID), member.UserID(actor.UserID)).Only(ctx)
+	row, err := client.Member.Query().Where(member.OrganizationID(actor.OrganizationID), member.UserID(actor.UserID)).
+		Select(member.FieldID, member.FieldRole).Only(ctx)
 	if err != nil {
 		return err
 	}
-	denied, err := deniedPermissions(ctx, client, actor.OrganizationID, actor.UserID, row.Role)
+	denied, err := deniedPermissionsForMember(ctx, client, actor.OrganizationID, row.ID, row.Role)
 	if err != nil {
 		return err
 	}
-	if slices.Contains(denied, permission) {
-		return publishing.ErrForbidden
+	for _, permission := range permissions {
+		if slices.Contains(denied, permission) {
+			return publishing.ErrForbidden
+		}
 	}
 	return nil
 }
@@ -283,19 +313,27 @@ func (c *Configuration) SetPermissionGroupMembers(ctx context.Context, actor Act
 	if err != nil {
 		return nil, err
 	}
-	known, err := tx.Member.Query().Where(member.OrganizationID(actor.OrganizationID), member.IDIn(memberIDs...)).Count(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if known != len(memberIDs) {
-		return nil, ErrInvalidInput
-	}
-	if _, err := tx.PermissionGroupMember.Delete().Where(permissiongroupmember.Or(
-		permissiongroupmember.PermissionGroupID(id), permissiongroupmember.IDIn(memberIDs...))).Exec(ctx); err != nil {
-		return nil, err
-	}
-	for _, memberID := range memberIDs {
-		if err := tx.PermissionGroupMember.Create().SetID(memberID).SetPermissionGroupID(id).Exec(ctx); err != nil {
+	if len(memberIDs) > 0 {
+		known, err := tx.Member.Query().Where(member.OrganizationID(actor.OrganizationID), member.IDIn(memberIDs...)).Count(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if known != len(memberIDs) {
+			return nil, ErrInvalidInput
+		}
+		if _, err := tx.PermissionGroupMember.Delete().Where(permissiongroupmember.Or(
+			permissiongroupmember.PermissionGroupID(id), permissiongroupmember.IDIn(memberIDs...))).Exec(ctx); err != nil {
+			return nil, err
+		}
+		builders := make([]*ent.PermissionGroupMemberCreate, 0, len(memberIDs))
+		for _, memberID := range memberIDs {
+			builders = append(builders, tx.PermissionGroupMember.Create().SetID(memberID).SetPermissionGroupID(id))
+		}
+		if err := tx.PermissionGroupMember.CreateBulk(builders...).Exec(ctx); err != nil {
+			return nil, err
+		}
+	} else {
+		if _, err := tx.PermissionGroupMember.Delete().Where(permissiongroupmember.PermissionGroupID(id)).Exec(ctx); err != nil {
 			return nil, err
 		}
 	}

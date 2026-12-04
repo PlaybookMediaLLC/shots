@@ -2,12 +2,12 @@ package product
 
 import (
 	"context"
+	"database/sql"
 	"os"
 	"time"
 
 	entsql "entgo.io/ent/dialect/sql"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
-	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/member"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/workspaceaddon"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/workspaceentitlement"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publishing"
@@ -80,48 +80,66 @@ func (c *Configuration) GetCurrentUser(ctx context.Context, actor Actor) (*Curre
 
 func (c *Configuration) Bootstrap(ctx context.Context, actor Actor) (*BootstrapSnapshot, error) {
 	var (
-		person        *ent.User
-		org           *Workspace
-		membership    *ent.Member
-		organizations []ListedWorkspace
-		hasChannels   bool
-		approvals     int
-		attention     int
-		entitlement   *ent.WorkspaceEntitlement
-		xLinksRow     *ent.WorkspaceAddon
+		foundCore            bool
+		userID               string
+		userEmail            string
+		userName             string
+		orgID                string
+		orgLogo              sql.NullString
+		orgName              string
+		orgSlug              string
+		memberRole           string
+		wsOrgID              sql.NullString
+		wsLocale             sql.NullString
+		wsTimeZone           sql.NullString
+		wsDefaultPublishTime sql.NullString
+		wsAIAgentEnabled     sql.NullBool
+		organizations        []ListedWorkspace
+		hasChannels          bool
+		approvals            int
+		attention            int
+		entitlement          *ent.WorkspaceEntitlement
+		xLinksRow            *ent.WorkspaceAddon
 	)
-	if err := runParallel(ctx, 4,
+	if err := runParallel(ctx, 2,
 		func(ctx context.Context) error {
-			var err error
-			person, err = c.client.User.Get(ctx, actor.UserID)
-			return err
-		},
-		func(ctx context.Context) error {
-			var err error
-			org, err = c.GetWorkspace(ctx, actor.OrganizationID)
-			if err == nil && org == nil {
+			err := c.client.PlatformQuery(ctx, `SELECT
+				u.id, u.email, u.name,
+				o.id, o.logo, o.name, o.slug,
+				m.role,
+				ws."organizationId", ws.locale, ws."timeZone", ws."defaultPublishTime", ws."aiAgentEnabled",
+				EXISTS(SELECT 1 FROM channel_connection WHERE "organizationId"=$1 AND status='ACTIVE'),
+				(SELECT COUNT(*)::int FROM campaign_post WHERE "organizationId"=$1 AND status='READY_FOR_REVIEW'),
+				(SELECT COUNT(*)::int FROM scheduled_post WHERE "organizationId"=$1 AND status='FAILED')
+				FROM "user" u
+				JOIN organization o ON o.id = $1
+				JOIN member m ON m."organizationId" = o.id AND m."userId" = u.id
+				LEFT JOIN workspace_settings ws ON ws."organizationId" = o.id
+				WHERE u.id = $2`,
+				[]any{actor.OrganizationID, actor.UserID},
+				func(row entsql.ColumnScanner) error {
+					foundCore = true
+					return row.Scan(
+						&userID, &userEmail, &userName,
+						&orgID, &orgLogo, &orgName, &orgSlug,
+						&memberRole,
+						&wsOrgID, &wsLocale, &wsTimeZone, &wsDefaultPublishTime, &wsAIAgentEnabled,
+						&hasChannels, &approvals, &attention,
+					)
+				},
+			)
+			if err != nil {
+				return err
+			}
+			if !foundCore {
 				return publishing.ErrNotFound
 			}
-			return err
-		},
-		func(ctx context.Context) error {
-			var err error
-			membership, err = c.client.Member.Query().Where(member.OrganizationID(actor.OrganizationID), member.UserID(actor.UserID)).Only(ctx)
-			return err
+			return nil
 		},
 		func(ctx context.Context) error {
 			var err error
 			organizations, err = c.ListWorkspaces(ctx, actor)
 			return err
-		},
-		func(ctx context.Context) error {
-			return c.client.PlatformQuery(ctx, `SELECT
-				EXISTS(SELECT 1 FROM channel_connection WHERE "organizationId"=$1 AND status='ACTIVE'),
-				(SELECT COUNT(*)::int FROM campaign_post WHERE "organizationId"=$1 AND status='READY_FOR_REVIEW'),
-				(SELECT COUNT(*)::int FROM scheduled_post WHERE "organizationId"=$1 AND status='FAILED')`,
-				[]any{actor.OrganizationID}, func(row entsql.ColumnScanner) error {
-					return row.Scan(&hasChannels, &approvals, &attention)
-				})
 		},
 		func(ctx context.Context) error {
 			row, err := c.client.WorkspaceEntitlement.Query().Where(workspaceentitlement.ID(actor.OrganizationID)).Only(ctx)
@@ -146,19 +164,25 @@ func (c *Configuration) Bootstrap(ctx context.Context, actor Actor) (*BootstrapS
 		return nil, err
 	}
 	result := &BootstrapSnapshot{Organizations: organizations}
-	result.User.ID, result.User.Email, result.User.Name = person.ID, person.Email, person.Name
-	result.Organization.ID, result.Organization.Logo = org.ID, org.Logo
-	result.Organization.Name, result.Organization.Slug = org.Name, org.Slug
-	result.Role = membership.Role
+	result.User.ID, result.User.Email, result.User.Name = userID, userEmail, userName
+	result.Organization.ID = orgID
+	if orgLogo.Valid {
+		logo := orgLogo.String
+		result.Organization.Logo = &logo
+	}
+	result.Organization.Name, result.Organization.Slug = orgName, orgSlug
+	result.Role = memberRole
 	if result.Role == "member" {
 		result.Role = "viewer"
 	}
-	if org.WorkspaceSettings != nil {
+	aiAgentEnabled := true
+	if wsOrgID.Valid {
 		result.Settings = &struct {
 			Locale             string `json:"locale"`
 			TimeZone           string `json:"timeZone"`
 			DefaultPublishTime string `json:"defaultPublishTime"`
-		}{org.WorkspaceSettings.Locale, org.WorkspaceSettings.TimeZone, org.WorkspaceSettings.DefaultPublishTime}
+		}{wsLocale.String, wsTimeZone.String, wsDefaultPublishTime.String}
+		aiAgentEnabled = wsAIAgentEnabled.Bool
 	}
 	now := time.Now().UTC()
 	result.Entitlements.Plan, result.Entitlements.Status, result.Entitlements.Features = evaluateBootstrapEntitlement(entitlement, now)
@@ -168,7 +192,7 @@ func (c *Configuration) Bootstrap(ctx context.Context, actor Actor) (*BootstrapS
 		return nil, err
 	}
 	result.Capabilities.Publishing = hasChannels
-	result.Capabilities.AIAgent = result.Entitlements.Features["workspace:use"] && (org.WorkspaceSettings == nil || org.WorkspaceSettings.AiAgentEnabled)
+	result.Capabilities.AIAgent = result.Entitlements.Features["workspace:use"] && aiAgentEnabled
 	result.Counters.Approvals, result.Counters.Attention = approvals, attention
 	return result, nil
 }

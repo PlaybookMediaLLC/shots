@@ -43,35 +43,65 @@ func (e *ProhibitedTermsError) Error() string {
 
 func (e *ProhibitedTermsError) Unwrap() error { return publishing.ErrConflict }
 
+// loadWorkspaceProhibitedTerms reads the workspace's brand-profile prohibited terms.
+func loadWorkspaceProhibitedTerms(ctx context.Context, client *ent.Client, organizationID string) ([]brand.ProhibitedTerm, error) {
+	profile, err := client.BrandProfile.Query().Where(brandprofile.OrganizationID(organizationID)).
+		Select(brandprofile.FieldProhibitedTerms).Only(ctx)
+	if err != nil && !ent.IsNotFound(err) {
+		return nil, err
+	}
+	if profile == nil {
+		return nil, nil
+	}
+	return append([]brand.ProhibitedTerm{}, profile.ProhibitedTerms...), nil
+}
+
+// appendSocialSetProhibitedTerms returns baseTerms augmented with a social set's
+// avoided voice phrases without re-querying BrandProfile.
+func appendSocialSetProhibitedTerms(ctx context.Context, client *ent.Client, organizationID string, baseTerms []brand.ProhibitedTerm, setID *string) ([]brand.ProhibitedTerm, error) {
+	terms := append([]brand.ProhibitedTerm{}, baseTerms...)
+	if setID == nil || *setID == "" {
+		return terms, nil
+	}
+	set, err := client.SocialSet.Query().Where(socialset.ID(*setID), socialset.OrganizationID(organizationID), socialset.DeletedAtIsNil()).Only(ctx)
+	if err != nil && !ent.IsNotFound(err) {
+		return nil, err
+	}
+	if set != nil {
+		listed := make(map[string]bool, len(terms))
+		for _, term := range terms {
+			listed[strings.ToLower(term.Term)] = true
+		}
+		for _, phrase := range mergeWritingContext(nil, set, nil, "").ProhibitedPhrases {
+			if !listed[strings.ToLower(phrase)] {
+				terms = append(terms, brand.ProhibitedTerm{MatchMode: brand.MatchWord, Term: phrase, Reason: set.Name + "'s voice avoids it"})
+			}
+		}
+	}
+	return terms, nil
+}
+
+// requireAllowedCopyTerms checks texts against an already-loaded prohibited term list.
+func requireAllowedCopyTerms(terms []brand.ProhibitedTerm, texts ...string) error {
+	matches := brand.Check(terms, texts...)
+	if len(matches) > 0 {
+		return &ProhibitedTermsError{Matches: matches}
+	}
+	return nil
+}
+
 // checkProhibited returns the prohibited terms found in texts: the
 // workspace's and, when setID names one of its social sets, the phrases that
 // set's voice avoids. A set adds to the brand's list and never lifts a term
 // (mergeWritingContext's rule, which also decides when the set's guide applies).
 func checkProhibited(ctx context.Context, client *ent.Client, organizationID string, setID *string, texts ...string) ([]TermMatch, error) {
-	var terms []brand.ProhibitedTerm
-	profile, err := client.BrandProfile.Query().Where(brandprofile.OrganizationID(organizationID)).Only(ctx)
-	if err != nil && !ent.IsNotFound(err) {
+	baseTerms, err := loadWorkspaceProhibitedTerms(ctx, client, organizationID)
+	if err != nil {
 		return nil, err
 	}
-	if profile != nil {
-		terms = append(terms, profile.ProhibitedTerms...)
-	}
-	if setID != nil && *setID != "" {
-		set, err := client.SocialSet.Query().Where(socialset.ID(*setID), socialset.OrganizationID(organizationID), socialset.DeletedAtIsNil()).Only(ctx)
-		if err != nil && !ent.IsNotFound(err) {
-			return nil, err
-		}
-		if set != nil {
-			listed := map[string]bool{}
-			for _, term := range terms {
-				listed[strings.ToLower(term.Term)] = true
-			}
-			for _, phrase := range mergeWritingContext(nil, set, nil, "").ProhibitedPhrases {
-				if !listed[strings.ToLower(phrase)] {
-					terms = append(terms, brand.ProhibitedTerm{MatchMode: brand.MatchWord, Term: phrase, Reason: set.Name + "'s voice avoids it"})
-				}
-			}
-		}
+	terms, err := appendSocialSetProhibitedTerms(ctx, client, organizationID, baseTerms, setID)
+	if err != nil {
+		return nil, err
 	}
 	return brand.Check(terms, texts...), nil
 }

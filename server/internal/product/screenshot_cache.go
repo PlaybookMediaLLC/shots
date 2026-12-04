@@ -194,22 +194,37 @@ func (c *Configuration) PurgeScreenshotCache(ctx context.Context, filter Screens
 			return total, nil
 		}
 		ids := make([]string, 0, len(rows))
-		tasks := make([]func(context.Context) error, 0, len(rows))
+		keys := make([]string, 0, len(rows))
 		for _, row := range rows {
 			ids = append(ids, row.ID)
-			hash := row.URLHash
-			tasks = append(tasks, func(taskCtx context.Context) error {
-				if err := c.objects.Delete(taskCtx, screenshotCacheObjectKey(hash)); err != nil {
-					if ctx.Err() != nil {
-						return ctx.Err()
-					}
-					return fmt.Errorf("%w: %v", ErrStorageUnavailable, err)
-				}
-				return nil
-			})
+			keys = append(keys, screenshotCacheObjectKey(row.URLHash))
 		}
-		if err := runParallel(ctx, deleteWorkers, tasks...); err != nil {
-			return total, err
+		if batch, ok := c.objects.(interface {
+			DeleteObjects(context.Context, []string) error
+		}); ok {
+			if err := batch.DeleteObjects(ctx, keys); err != nil {
+				if ctx.Err() != nil {
+					return total, ctx.Err()
+				}
+				return total, fmt.Errorf("%w: %v", ErrStorageUnavailable, err)
+			}
+		} else {
+			tasks := make([]func(context.Context) error, 0, len(keys))
+			for _, key := range keys {
+				k := key
+				tasks = append(tasks, func(taskCtx context.Context) error {
+					if err := c.objects.Delete(taskCtx, k); err != nil {
+						if ctx.Err() != nil {
+							return ctx.Err()
+						}
+						return fmt.Errorf("%w: %v", ErrStorageUnavailable, err)
+					}
+					return nil
+				})
+			}
+			if err := runParallel(ctx, deleteWorkers, tasks...); err != nil {
+				return total, err
+			}
 		}
 		deleted, err := c.client.ScreenshotCache.Delete().Where(screenshotcache.IDIn(ids...)).Exec(ctx)
 		if err != nil {

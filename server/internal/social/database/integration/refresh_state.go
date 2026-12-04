@@ -3,17 +3,27 @@ package integration
 import (
 	"context"
 	"errors"
+	"log/slog"
+	"sync/atomic"
 	"time"
 
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/integration"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/organization"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/integrations"
+	"github.com/google/uuid"
 )
 
 // ErrRefreshChanged means a connection changed while refresh was in flight.
 // Its result must neither replace newer credentials nor change connection health.
 var ErrRefreshChanged = errors.New("the connected account changed during refresh; retry using its current state")
+
+const (
+	refreshLeaseTTL                = 90 * time.Second
+	refreshLeaseSweepIntervalNanos = int64(10 * time.Minute)
+)
+
+var lastRefreshLeaseSweep atomic.Int64
 
 // refreshSnapshot contains only in-process data, never workflow arguments.
 type refreshSnapshot struct {
@@ -40,45 +50,78 @@ func sameRefreshState(before, current *ent.Integration) bool {
 	return before.UpdatedAt.Equal(*current.UpdatedAt)
 }
 
-// lockRefresh takes the account's refresh lock until unlock: a rotating refresh
+// lockRefresh takes the account's refresh lease until unlock: a rotating refresh
 // token spent twice can revoke the account, and the version check only stops
 // the second write, not the second provider call. Linked accounts share their
-// root's lock. The lock is held by an otherwise idle transaction; a refresh
-// already holding it answers ErrRefreshChanged.
+// root's lease. The lease is stored in "SocialRefreshLease" and commits
+// immediately so no idle-in-transaction database connection is held across
+// provider HTTP calls; a refresh already holding an active lease answers
+// ErrRefreshChanged.
 func (r *Repository) lockRefresh(ctx context.Context, account *ent.Integration) (unlock func(), err error) {
 	root := account.InternalID
 	if account.RootInternalID != nil && *account.RootInternalID != "" {
 		root = *account.RootInternalID
 	}
-	tx, err := r.client.Tx(ctx)
+	leaseKey := "social-refresh:" + account.OrganizationID + ":" + account.ProviderIdentifier + ":" + root
+	ownerToken := uuid.NewString()
+	ttlSeconds := int(refreshLeaseTTL / time.Second)
+	rows, err := r.client.QueryContext(ctx, `
+		INSERT INTO "SocialRefreshLease" ("leaseKey", "ownerToken", "expiresAt")
+		VALUES ($1, $2, NOW() + make_interval(secs => $3))
+		ON CONFLICT ("leaseKey") DO UPDATE
+			SET "ownerToken" = EXCLUDED."ownerToken",
+			    "expiresAt" = EXCLUDED."expiresAt"
+			WHERE "SocialRefreshLease"."expiresAt" <= NOW()
+		RETURNING "ownerToken"
+	`, leaseKey, ownerToken, ttlSeconds)
 	if err != nil {
 		return nil, err
 	}
-	locked := false
-	rows, err := tx.QueryContext(ctx, `SELECT pg_try_advisory_xact_lock(hashtextextended($1, 0))`,
-		"social-refresh:"+account.OrganizationID+":"+account.ProviderIdentifier+":"+root)
-	if err == nil {
-		if rows.Next() {
-			err = rows.Scan(&locked)
-		}
-		if err == nil {
-			err = rows.Err()
-		}
-		_ = rows.Close()
+	acquired := ""
+	if rows.Next() {
+		err = rows.Scan(&acquired)
 	}
-	if err != nil || !locked {
-		_ = tx.Rollback()
-		if err == nil {
-			err = ErrRefreshChanged
-		}
+	if err == nil {
+		err = rows.Err()
+	}
+	_ = rows.Close()
+	if err != nil {
 		return nil, err
 	}
-	return func() { _ = tx.Rollback() }, nil
+	if acquired != ownerToken {
+		return nil, ErrRefreshChanged
+	}
+	r.maybeCleanupExpiredRefreshLeases(ctx)
+	return func() {
+		releaseCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if _, releaseErr := r.client.ExecContext(releaseCtx, `DELETE FROM "SocialRefreshLease" WHERE "leaseKey" = $1 AND "ownerToken" = $2`, leaseKey, ownerToken); releaseErr != nil {
+			slog.Warn("release social refresh lease failed", "leaseKey", leaseKey, "error", releaseErr)
+		}
+	}, nil
+}
+
+func (r *Repository) maybeCleanupExpiredRefreshLeases(ctx context.Context) {
+	now := time.Now().UnixNano()
+	prev := lastRefreshLeaseSweep.Load()
+	if now-prev < refreshLeaseSweepIntervalNanos || !lastRefreshLeaseSweep.CompareAndSwap(prev, now) {
+		return
+	}
+	if _, err := r.client.ExecContext(ctx, `
+		DELETE FROM "SocialRefreshLease"
+		WHERE "leaseKey" IN (
+			SELECT "leaseKey" FROM "SocialRefreshLease"
+			WHERE "expiresAt" < NOW() - INTERVAL '1 hour'
+			LIMIT 200
+		)
+	`); err != nil {
+		slog.Warn("prune expired social refresh leases failed", "error", err)
+	}
 }
 
 // prepareRefresh checks authority before the remote call and remembers the
-// versions of linked accounts. Row locks are never held over provider HTTP;
-// only lockRefresh's advisory lock is.
+// versions of linked accounts. No database transaction or row lock is held
+// over provider HTTP; only lockRefresh's lease row serializes refreshes.
 func (r *Repository) prepareRefresh(ctx context.Context, before *ent.Integration, linked bool) (*refreshSnapshot, error) {
 	if before == nil {
 		return nil, ErrRefreshChanged
@@ -124,7 +167,7 @@ func (r *Repository) withCurrentRefresh(ctx context.Context, before *ent.Integra
 		return err
 	}
 	defer tx.Rollback()
-	_, err = tx.Organization.Query().Where(organization.ID(before.OrganizationID), organization.DeletedAtIsNil()).ForUpdate().Only(ctx)
+	_, err = tx.Organization.Query().Where(organization.ID(before.OrganizationID), organization.DeletedAtIsNil()).Select(organization.FieldID).ForShare().Only(ctx)
 	if ent.IsNotFound(err) {
 		return ErrRefreshChanged
 	}

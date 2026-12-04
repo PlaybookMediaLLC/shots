@@ -139,14 +139,31 @@ func (c *Configuration) InspectGitHubRecovery(ctx context.Context, actor Actor, 
 	window := now.Add(-72 * time.Hour)
 	// Persist every matching failure before any provider redelivery. The GUID
 	// suppression marker is global because one delivery fans out to many tenants.
+	matching := make([]githubapp.Delivery, 0, len(page.Deliveries))
+	guids := make([]string, 0, len(page.Deliveries))
+	seenGUIDs := make(map[string]struct{}, len(page.Deliveries))
 	for _, d := range page.Deliveries {
 		if d.InstallationID != installation.InstallationID || strconv.FormatInt(d.RepositoryID, 10) != *source.ExternalID {
 			continue
 		}
-		row, err := c.client.GitHubDeliveryRecovery.Query().Where(githubdeliveryrecovery.GUID(d.GUID)).Only(ctx)
-		if err != nil && !ent.IsNotFound(err) {
+		matching = append(matching, d)
+		if _, ok := seenGUIDs[d.GUID]; !ok {
+			seenGUIDs[d.GUID] = struct{}{}
+			guids = append(guids, d.GUID)
+		}
+	}
+	existingByGUID := make(map[string]*ent.GitHubDeliveryRecovery, len(guids))
+	if len(guids) > 0 {
+		existingRows, err := c.client.GitHubDeliveryRecovery.Query().Where(githubdeliveryrecovery.GUIDIn(guids...)).All(ctx)
+		if err != nil {
 			return nil, err
 		}
+		for _, row := range existingRows {
+			existingByGUID[row.GUID] = row
+		}
+	}
+	for _, d := range matching {
+		row := existingByGUID[d.GUID]
 		if row == nil {
 			if d.StatusCode >= 200 && d.StatusCode < 400 {
 				continue
@@ -158,6 +175,7 @@ func (c *Configuration) InspectGitHubRecovery(ctx context.Context, actor Actor, 
 			if err != nil {
 				return nil, err
 			}
+			existingByGUID[d.GUID] = row
 		} else if d.DeliveredAt.After(row.DeliveredAt) && d.StatusCode >= 200 && d.StatusCode < 400 {
 			if err := row.Update().SetStatus("delivered_for_review").SetStatusCode(d.StatusCode).Exec(ctx); err != nil {
 				return nil, err

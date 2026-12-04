@@ -77,7 +77,9 @@ export const platformErrorBodySchema = z
 export type PlatformErrorBody = z.infer<typeof platformErrorBodySchema>
 
 /** HTTP error statuses with a specific platform code and hint. */
-export const httpErrorStatusSchema = z.literal([400, 401, 403, 404, 409, 413, 422, 429, 500, 503])
+export const httpErrorStatusSchema = z.literal([
+  400, 401, 403, 404, 409, 413, 422, 429, 500, 502, 503, 504,
+])
 
 /** One of {@link httpErrorStatusSchema}. */
 export type HttpErrorStatus = z.infer<typeof httpErrorStatusSchema>
@@ -127,7 +129,15 @@ const statusDetails: Record<HttpErrorStatus, FailureDetails> = {
     code: 'internal_error',
     hint: 'Retry the request. If it keeps failing, contact support.',
   },
+  502: {
+    code: 'upstream_failed',
+    hint: 'An upstream provider returned an error. Retry later.',
+  },
   503: { code: 'upstream_unavailable', hint: 'Retry later with exponential backoff.' },
+  504: {
+    code: 'upstream_timeout',
+    hint: 'An upstream dependency timed out. Retry later.',
+  },
 }
 
 /** Domain errors whose own `status` and `message` are safe to return to callers. */
@@ -288,10 +298,7 @@ function getDuplicateContentFailure(error: unknown): ApiFailure | null {
   const parsed = duplicateContentSchema.safeParse(error)
   if (!parsed.success) return null
   const { details, message } = parsed.data
-  return {
-    ...failureForStatus(409, message),
-    extra: { duplicates: details.duplicates },
-  }
+  return { ...failureForStatus(409, message), extra: { duplicates: details.duplicates } }
 }
 
 function getQueueSlotFailure(error: unknown): ApiFailure | null {

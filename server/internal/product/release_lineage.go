@@ -460,7 +460,9 @@ func releaseLineageEligibility(ctx context.Context, tx *ent.Tx, org, id string, 
  OR EXISTS (SELECT 1 FROM campaign_plan p JOIN campaign c ON c.id=p."campaignId" AND c."organizationId"=p."organizationId" WHERE c."organizationId"=$1 AND c."releaseId"=$2 AND p."approvedAt" IS NOT NULL)
  OR EXISTS (SELECT 1 FROM campaign_post p JOIN campaign c ON c.id=p."campaignId" AND c."organizationId"=p."organizationId" WHERE c."organizationId"=$1 AND c."releaseId"=$2 AND (p."approvedAt" IS NOT NULL OR p."scheduledPostId" IS NOT NULL))
  OR EXISTS (SELECT 1 FROM creative_variant v JOIN approval a ON a."variantId"=v.id AND a."organizationId"=v."organizationId" WHERE v."organizationId"=$1 AND v."releaseId"=$2 AND a.status='APPROVED')
- OR EXISTS (SELECT 1 FROM scheduled_post p LEFT JOIN creative_variant v ON v.id=p."variantId" AND v."organizationId"=p."organizationId" LEFT JOIN content_draft d ON d.id=p."contentDraftId" AND d."organizationId"=p."organizationId" LEFT JOIN campaign c ON c.id=d."campaignId" AND c."organizationId"=d."organizationId" WHERE p."organizationId"=$1 AND (v."releaseId"=$2 OR d."releaseId"=$2 OR c."releaseId"=$2))
+ OR EXISTS (SELECT 1 FROM scheduled_post p JOIN creative_variant v ON v.id=p."variantId" AND v."organizationId"=p."organizationId" WHERE p."organizationId"=$1 AND v."releaseId"=$2)
+ OR EXISTS (SELECT 1 FROM scheduled_post p JOIN content_draft d ON d.id=p."contentDraftId" AND d."organizationId"=p."organizationId" WHERE p."organizationId"=$1 AND d."releaseId"=$2)
+ OR EXISTS (SELECT 1 FROM scheduled_post p JOIN content_draft d ON d.id=p."contentDraftId" AND d."organizationId"=p."organizationId" JOIN campaign c ON c.id=d."campaignId" AND c."organizationId"=d."organizationId" WHERE p."organizationId"=$1 AND c."releaseId"=$2)
  OR EXISTS (SELECT 1 FROM customer_communication c JOIN release_document d ON d.id=c."releaseDocumentId" AND d."organizationId"=c."organizationId" WHERE d."organizationId"=$1 AND d."releaseId"=$2)`, []any{org, id}, func(row entsql.ColumnScanner) error { return row.Scan(&reviewed) })
 	if err != nil {
 		return err
