@@ -1,3 +1,5 @@
+import { URLSearchParams } from 'node:url'
+
 /**
  * A Shots workspace API client for the CLI. The API key never follows a
  * redirect or leaves the configured origin, and only HTTPS (or localhost)
@@ -96,9 +98,43 @@ export class ShotsClient {
     return this.request('/api/v1/content-drafts')
   }
 
+  /**
+   * Create an editable content draft (requires `draft:write`). Never publishes automatically.
+   * @param {Record<string, unknown>} input
+   */
+  async createDraft(input) {
+    return this.request('/api/v1/content-drafts', 'POST', input)
+  }
+
   /** List releases. */
   async listReleases() {
     return this.request('/api/v1/releases')
+  }
+
+  /** Read social attribution summary (clicks & attributed signups; requires `analytics:read`). */
+  async getAttributionSummary(days = 30) {
+    return this.request(`/api/v1/attribution/summary?days=${encodeURIComponent(String(days))}`)
+  }
+
+  /** List compliant engagement radar opportunities (requires `artifact:read`). */
+  async listEngagementOpportunities(status = 'NEW', limit = 25) {
+    const params = new URLSearchParams()
+    if (status) params.set('status', status)
+    if (limit) params.set('limit', String(limit))
+    return this.request(`/api/v1/engage/opportunities?${params.toString()}`)
+  }
+
+  /** List Swipe File snippets. */
+  async listSwipeItems(limit = 25) {
+    return this.request(`/api/v1/swipe-items?limit=${encodeURIComponent(String(limit))}`)
+  }
+
+  /**
+   * Save a snippet to the Swipe File (requires `draft:write`).
+   * @param {{ content: string, sourceUrl?: string, platform?: string, tags?: string[] }} input
+   */
+  async createSwipeItem(input) {
+    return this.request('/api/v1/swipe-items', 'POST', input)
   }
 
   /**

@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/credentialcipher"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent"
@@ -358,5 +359,22 @@ func TestCustomInstanceDeleteBindsStoredOrigin(t *testing.T) {
 	}
 	if err := p.DeletePost(context.Background(), &ent.Integration{Token: "token-canary"}, "42"); err == nil || len(got) != 1 {
 		t.Fatalf("a connection without an instance was called: %v", err)
+	}
+}
+
+func TestAnalyticsFailClosedWithoutCallingDefaultInstance(t *testing.T) {
+	called := 0
+	p := fixtureProvider(func(w http.ResponseWriter, r *http.Request) {
+		called++
+		w.WriteHeader(http.StatusOK)
+	})
+	if _, err := p.CurrentMetrics(context.Background(), "42", "token-canary"); err == nil {
+		t.Fatal("CurrentMetrics succeeded on mastodon-custom; must fail closed")
+	}
+	if _, err := p.PublishedMetrics(context.Background(), "42", "token-canary", time.Now().Add(-24*time.Hour)); err == nil {
+		t.Fatal("PublishedMetrics succeeded on mastodon-custom; must fail closed")
+	}
+	if called != 0 {
+		t.Fatalf("mastodon-custom analytics leaked %d outbound HTTP request(s)", called)
 	}
 }

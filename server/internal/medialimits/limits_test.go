@@ -28,11 +28,11 @@ func TestDestinationsAreComplete(t *testing.T) {
 			t.Fatalf("%s video: %+v", channel, rules.Video)
 		}
 	}
-	for _, channel := range []string{"tiktok", "youtube"} {
-		rules, ok := Limits.Destinations[channel]
-		if !ok || rules.MaxMedia != 1 || !rules.RequiresMedia || rules.Video == nil || len(rules.Docs) == 0 || rules.VerifiedOn == "" {
-			t.Fatalf("%s: %+v", channel, rules)
-		}
+	if tiktok, ok := Limits.Destinations["tiktok"]; !ok || tiktok.MaxMedia != 35 || !tiktok.RequiresMedia || tiktok.Mixed || len(tiktok.Images) == 0 || tiktok.Video == nil || !tiktok.Video.Alone || len(tiktok.Docs) == 0 || tiktok.VerifiedOn == "" {
+		t.Fatalf("tiktok: %+v", tiktok)
+	}
+	if yt, ok := Limits.Destinations["youtube"]; !ok || yt.MaxMedia != 1 || !yt.RequiresMedia || yt.Video == nil || len(yt.Docs) == 0 || yt.VerifiedOn == "" {
+		t.Fatalf("youtube: %+v", yt)
 	}
 	// Pinterest supports video pins with a required cover image; Google Business explicitly does not.
 	if pin := Limits.Destinations["pinterest"]; pin.Video == nil || !pin.Video.RequiresCover || pin.Cover == nil {

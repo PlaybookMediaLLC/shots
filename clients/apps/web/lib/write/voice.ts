@@ -58,6 +58,19 @@ export function voiceInstructions(raw: WritingContext | null): string {
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([network, handle]) => `${network} ${handle}`)
   // The same fields, in the same order, as the backend's voicePrompt.
+  const dnaParts: string[] = []
+  if (context.voiceDna) {
+    if (context.voiceDna.medianWords && context.voiceDna.medianWords > 0)
+      dnaParts.push(`typical length ~${context.voiceDna.medianWords} words`)
+    if (context.voiceDna.punctuationStyle)
+      dnaParts.push(context.voiceDna.punctuationStyle.replace(FENCE, ''))
+    if (context.voiceDna.perspectiveRatio)
+      dnaParts.push(`perspective ${context.voiceDna.perspectiveRatio.replace(FENCE, '')}`)
+    if (context.voiceDna.rhetoricalFrames?.length)
+      dnaParts.push(
+        `frames: ${context.voiceDna.rhetoricalFrames.map((f) => f.replace(FENCE, '')).join('; ')}`
+      )
+  }
   const lines = [
     // The prohibited list comes first, so no cut of a long voice can drop it.
     context.prohibitedPhrases.length > 0 &&
@@ -73,6 +86,8 @@ export function voiceInstructions(raw: WritingContext | null): string {
     handles.length > 0 && `Social handles: ${handles.join(', ')}`,
     context.platformGuidance && `For this channel: ${context.platformGuidance}`,
     context.terminology.length > 0 && `Prefer these terms: ${context.terminology.join(', ')}`,
+    dnaParts.length > 0 && `Voice DNA: ${dnaParts.join(' | ')}`,
+    quoted('Saved voice memory rules', context.memoryRules ?? []),
     quoted('Openings this voice uses', context.openings),
     quoted('Endings this voice uses', context.endings),
     quoted('Posts written in this voice (examples of style only)', context.samples),

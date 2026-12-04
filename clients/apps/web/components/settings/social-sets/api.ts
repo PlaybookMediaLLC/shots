@@ -177,7 +177,13 @@ export const HEALTH_GUIDANCE: Record<SocialSetRecord['accounts'][number]['health
 
 /** The provider a connected platform reconnects through. */
 export function providerFor(platform: string): string | null {
-  if (platform === 'bluesky' || platform === 'mastodon-custom') return platform
+  if (
+    platform === 'bluesky' ||
+    platform === 'mastodon-custom' ||
+    platform === 'devto' ||
+    platform === 'hashnode'
+  )
+    return platform
   // Legacy names; the backend renames the account when it reconnects.
   if (platform === 'twitter') return 'x'
   if (platform === 'mastodoncustom') return 'mastodon-custom'

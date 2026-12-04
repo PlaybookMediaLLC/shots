@@ -93,6 +93,8 @@ export const DRAFT_CHANNEL_LIMITS: Record<DraftChannel, number> = {
   facebook: 63_206,
   pinterest: 500,
   gmb: 1500,
+  devto: 100_000,
+  hashnode: 10_000,
 }
 
 /** The block that starts the next post of a thread. */
@@ -181,6 +183,8 @@ const CONNECTION_CHANNELS: Record<string, DraftChannel> = {
   facebook: 'facebook',
   pinterest: 'pinterest',
   gmb: 'gmb',
+  devto: 'devto',
+  hashnode: 'hashnode',
 }
 
 /** The draft channel a connection platform publishes to, or null. */
@@ -833,6 +837,8 @@ const CHANNEL_NAMES: Record<DraftChannel, string> = {
   facebook: 'Facebook',
   pinterest: 'Pinterest',
   gmb: 'Google Business',
+  devto: 'Dev.to',
+  hashnode: 'Hashnode',
 }
 
 /** Top-level blocks grouped into posts at each post break. */

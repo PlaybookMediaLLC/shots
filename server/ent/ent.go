@@ -21,6 +21,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/approval"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/asset"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/assistantthread"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/attributionevent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/audiencesubscriber"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/auditdrain"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/auditdraindelivery"
@@ -60,13 +61,17 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentdraftrevision"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentdraftsettings"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentdrafttag"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentpillar"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/conversation"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/conversationmessage"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/creativetemplate"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/creativevariant"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/crossaccountquote"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/customercommunication"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/deploymentevent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/design"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/engagementopportunity"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/engagementtopic"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/enrichmentrecord"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/evidenceclearance"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/evidencesource"
@@ -80,6 +85,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/githubobservation"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/githubproductionpolicy"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/githubrecoveryscan"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/growthbrief"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/idealcustomerprofile"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/integrationconnection"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/invitation"
@@ -168,6 +174,8 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/screenshotcache"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/session"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/sharelink"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/shortlink"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/socialinboxreply"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/socialoauthstart"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/socialset"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/socialsetwritingsample"
@@ -179,6 +187,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/storereviewcomment"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/supportaccessgrant"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/surfacecapture"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/swipeitem"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/user"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/userautomationemaillog"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/userpreference"
@@ -192,6 +201,8 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/webhookdelivery"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/webhookdeliveryattempt"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/webhooksubscription"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/weeklydigestconfig"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/weeklydigestrun"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/workspaceaddon"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/workspacecreditgrant"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/workspacedeletion"
@@ -268,6 +279,7 @@ func checkColumn(t, c string) error {
 			approval.Table:                        approval.ValidColumn,
 			asset.Table:                           asset.ValidColumn,
 			assistantthread.Table:                 assistantthread.ValidColumn,
+			attributionevent.Table:                attributionevent.ValidColumn,
 			audiencesubscriber.Table:              audiencesubscriber.ValidColumn,
 			auditdrain.Table:                      auditdrain.ValidColumn,
 			auditdraindelivery.Table:              auditdraindelivery.ValidColumn,
@@ -307,13 +319,17 @@ func checkColumn(t, c string) error {
 			contentdraftrevision.Table:            contentdraftrevision.ValidColumn,
 			contentdraftsettings.Table:            contentdraftsettings.ValidColumn,
 			contentdrafttag.Table:                 contentdrafttag.ValidColumn,
+			contentpillar.Table:                   contentpillar.ValidColumn,
 			conversation.Table:                    conversation.ValidColumn,
 			conversationmessage.Table:             conversationmessage.ValidColumn,
 			creativetemplate.Table:                creativetemplate.ValidColumn,
 			creativevariant.Table:                 creativevariant.ValidColumn,
+			crossaccountquote.Table:               crossaccountquote.ValidColumn,
 			customercommunication.Table:           customercommunication.ValidColumn,
 			deploymentevent.Table:                 deploymentevent.ValidColumn,
 			design.Table:                          design.ValidColumn,
+			engagementopportunity.Table:           engagementopportunity.ValidColumn,
+			engagementtopic.Table:                 engagementtopic.ValidColumn,
 			enrichmentrecord.Table:                enrichmentrecord.ValidColumn,
 			evidenceclearance.Table:               evidenceclearance.ValidColumn,
 			evidencesource.Table:                  evidencesource.ValidColumn,
@@ -327,6 +343,7 @@ func checkColumn(t, c string) error {
 			githubobservation.Table:               githubobservation.ValidColumn,
 			githubproductionpolicy.Table:          githubproductionpolicy.ValidColumn,
 			githubrecoveryscan.Table:              githubrecoveryscan.ValidColumn,
+			growthbrief.Table:                     growthbrief.ValidColumn,
 			idealcustomerprofile.Table:            idealcustomerprofile.ValidColumn,
 			integrationconnection.Table:           integrationconnection.ValidColumn,
 			invitation.Table:                      invitation.ValidColumn,
@@ -414,6 +431,8 @@ func checkColumn(t, c string) error {
 			screenshotcache.Table:                 screenshotcache.ValidColumn,
 			session.Table:                         session.ValidColumn,
 			sharelink.Table:                       sharelink.ValidColumn,
+			shortlink.Table:                       shortlink.ValidColumn,
+			socialinboxreply.Table:                socialinboxreply.ValidColumn,
 			socialoauthstart.Table:                socialoauthstart.ValidColumn,
 			socialset.Table:                       socialset.ValidColumn,
 			socialsetwritingsample.Table:          socialsetwritingsample.ValidColumn,
@@ -425,6 +444,7 @@ func checkColumn(t, c string) error {
 			storereviewcomment.Table:              storereviewcomment.ValidColumn,
 			supportaccessgrant.Table:              supportaccessgrant.ValidColumn,
 			surfacecapture.Table:                  surfacecapture.ValidColumn,
+			swipeitem.Table:                       swipeitem.ValidColumn,
 			user.Table:                            user.ValidColumn,
 			userautomationemaillog.Table:          userautomationemaillog.ValidColumn,
 			userpreference.Table:                  userpreference.ValidColumn,
@@ -438,6 +458,8 @@ func checkColumn(t, c string) error {
 			webhookdelivery.Table:                 webhookdelivery.ValidColumn,
 			webhookdeliveryattempt.Table:          webhookdeliveryattempt.ValidColumn,
 			webhooksubscription.Table:             webhooksubscription.ValidColumn,
+			weeklydigestconfig.Table:              weeklydigestconfig.ValidColumn,
+			weeklydigestrun.Table:                 weeklydigestrun.ValidColumn,
 			workspaceaddon.Table:                  workspaceaddon.ValidColumn,
 			workspacecreditgrant.Table:            workspacecreditgrant.ValidColumn,
 			workspacedeletion.Table:               workspacedeletion.ValidColumn,

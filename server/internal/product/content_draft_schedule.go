@@ -37,6 +37,7 @@ var draftPlatformChannels = map[string]string{
 	"threads": "threads", "bluesky": "bluesky", "mastodon": "mastodon",
 	"tiktok": "tiktok", "youtube": "youtube", "twitter": "x", "linkedin-page": "linkedin", "mastodon-custom": "mastodon", "mastodoncustom": "mastodon",
 	"facebook": "facebook", "pinterest": "pinterest", "gmb": "gmb",
+	"devto": "devto", "hashnode": "hashnode",
 }
 
 // EnableE2EDraftPlatform lets the local provider fixture's "e2e" connections
@@ -50,7 +51,7 @@ func EnableE2EDraftPlatform() {
 // same numbers (DRAFT_CHANNEL_LIMITS in lib/content-drafts/serialize.ts).
 var draftChannelLimits = map[string]int{
 	"tiktok": 2000, "youtube": 5000, "bluesky": 300, "instagram": 2200, "linkedin": 3000, "mastodon": 500, "threads": 500, "x": 280,
-	"facebook": 63206, "pinterest": 500, "gmb": 1500,
+	"facebook": 63206, "pinterest": 500, "gmb": 1500, "devto": 100000, "hashnode": 10000,
 }
 
 // ContentDraftScheduleTarget is one channel and the caption serialized for it.
@@ -482,12 +483,19 @@ func (c *Configuration) draftTargetConnections(ctx context.Context, tx *ent.Tx, 
 		}
 		if channel == "tiktok" {
 			standing := c.accountStanding(ctx, connection)
-			duration := 0
-			if len(rows) == 1 && rows[0].DurationMs != nil {
-				duration = *rows[0].DurationMs
+			isPhoto := len(rows) > 0 && strings.HasPrefix(rows[0].MediaType, "image/")
+			var checkErr error
+			if isPhoto {
+				checkErr = standing.TikTokCreator.CheckPhoto(target.Options.TikTok)
+			} else {
+				duration := 0
+				if len(rows) == 1 && rows[0].DurationMs != nil {
+					duration = *rows[0].DurationMs
+				}
+				checkErr = standing.TikTokCreator.Check(target.Options.TikTok, duration)
 			}
-			if err := standing.TikTokCreator.Check(target.Options.TikTok, duration); err != nil {
-				return nil, nil, conflict(err.Error())
+			if checkErr != nil {
+				return nil, nil, conflict(checkErr.Error())
 			}
 		}
 		if connection.Platform == "mastodon-custom" && len(rows) > 0 {

@@ -140,15 +140,18 @@ func TestConfigurationUsesOneTenantScopedEntDatabase(t *testing.T) {
 	repo.WithQuotaCounter(quotaCounter)
 	actor := Actor{OrganizationID: orgID, UserID: userID, SessionID: "session_" + id, RequestID: "request_" + id}
 	entitlements, err := repo.GetEntitlementSummary(ctx, actor)
-	if err != nil || entitlements.Plan != "free" || entitlements.Features["asset:read"] || entitlements.Features["workspace:use"] || entitlements.Features["content:drafts"] {
+	if err != nil || entitlements.Plan != "free" || !entitlements.Features["asset:read"] || !entitlements.Features["workspace:use"] || !entitlements.Features["content:drafts"] || entitlements.Features["workspace:paid"] || entitlements.Features["campaign:workflow"] {
 		t.Fatalf("workspace entitlements=%+v err=%v", entitlements, err)
 	}
-	decision, err := repo.GetFeatureDecision(ctx, actor, "asset:delete")
+	decision, err := repo.GetFeatureDecision(ctx, actor, "campaign:workflow")
 	if err != nil || decision.Allowed || decision.CurrentPlan != "free" || decision.RequiredPlan != "pro" {
 		t.Fatalf("feature decision=%+v err=%v", decision, err)
 	}
-	if _, err := repo.ConsumeWorkspaceQuota(ctx, actor, QuotaAICredits, 0); !errors.Is(err, ErrQuotaExceeded) {
-		t.Fatalf("unsubscribed workspace has AI credits: %v", err)
+	if entitlements.Allowances[QuotaAICredits] != 50 || entitlements.Allowances[QuotaEmails] != 0 {
+		t.Fatalf("starter free allowances=%+v", entitlements.Allowances)
+	}
+	if _, err := repo.ConsumeWorkspaceQuota(ctx, actor, QuotaEmails, 0); !errors.Is(err, ErrQuotaExceeded) {
+		t.Fatalf("free workspace has email quota: %v", err)
 	}
 	subscribe(t, ctx, repo, orgID, "pro")
 	meter := &recordingMonthlyMeter{}
@@ -396,11 +399,26 @@ func TestConfigurationUsesOneTenantScopedEntDatabase(t *testing.T) {
 	}
 	firstUpload := AssetUploadInput{Bytes: 1, Classification: "input", ContentType: "image/png", FileName: "first.png"}
 	var notEntitled *FeatureNotEntitledError
-	if _, err := repo.SignAssetUpload(ctx, secondActor, firstUpload); !errors.As(err, &notEntitled) ||
-		notEntitled.Feature != "asset:create" || notEntitled.CurrentPlan != "free" || notEntitled.RequiredPlan != "pro" {
-		t.Fatalf("unsubscribed workspace upload allowed: %v", err)
+	if err := repo.CheckFeatures(ctx, secondActor, "workspace:paid"); !errors.As(err, &notEntitled) ||
+		notEntitled.Feature != "workspace:paid" || notEntitled.CurrentPlan != "free" || notEntitled.RequiredPlan != "pro" {
+		t.Fatalf("free workspace paid feature allowed: %v", err)
 	}
-	subscribe(t, ctx, repo, workspace.ID, "pro")
+	if _, err := repo.SyncWorkspaceEntitlement(ctx, EntitlementSyncInput{
+		EventID: "pause-second-" + id, EventType: "test.pause", ExpectedVersion: 0,
+		OrganizationID: workspace.ID, Plan: "pro", Provider: "test", Status: "paused",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.SignAssetUpload(ctx, secondActor, firstUpload); !errors.As(err, &notEntitled) ||
+		notEntitled.Feature != "asset:create" {
+		t.Fatalf("paused workspace upload allowed: %v", err)
+	}
+	if _, err := repo.SyncWorkspaceEntitlement(ctx, EntitlementSyncInput{
+		EventID: "resume-second-" + id, EventType: "test.subscribed", ExpectedVersion: 1,
+		OrganizationID: workspace.ID, Plan: "pro", Provider: "test", Status: "active",
+	}); err != nil {
+		t.Fatal(err)
+	}
 	if result, err := repo.SignAssetUpload(ctx, secondActor, firstUpload); err != nil || result.Asset.Status != "PENDING" {
 		t.Fatalf("first upload in empty workspace=%+v err=%v", result, err)
 	}

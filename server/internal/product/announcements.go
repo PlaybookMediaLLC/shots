@@ -2,6 +2,7 @@ package product
 
 import (
 	"context"
+	"encoding/json"
 	"net/mail"
 	"strings"
 	"time"
@@ -14,6 +15,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/release"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releasedocument"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publishing"
+	"github.com/google/uuid"
 	"github.com/lucsky/cuid"
 )
 
@@ -265,6 +267,131 @@ func (c *Configuration) ScheduleAnnouncement(ctx context.Context, actor Actor, i
 	actor.RequestID = input.IdempotencyKey
 	if err := appendConfigurationAudit(ctx, tx, actor, "communication.scheduled", "customer_communication", row.ID,
 		map[string]any{"releaseId": document.ReleaseID, "scheduledFor": scheduledFor.Format("2006-01-02T15:04:05.000Z07:00")}); err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	committed = true
+	return &AnnouncementSchedule{Announcement: announcement(row), Created: true}, nil
+}
+
+// ScheduleBroadcastInput carries the user-authored email broadcast content for
+// /publish/email. The backend atomically records its backing Release, approved
+// ReleaseDocument, and scheduled CustomerCommunication under QuotaEmails.
+type ScheduleBroadcastInput struct {
+	BodyMarkdown   string     `json:"bodyMarkdown"`
+	CtaURL         *string    `json:"ctaUrl,omitempty"`
+	IdempotencyKey string     `json:"idempotencyKey"`
+	ScheduledFor   *time.Time `json:"scheduledFor,omitempty"`
+	Subject        string     `json:"subject"`
+}
+
+// ScheduleEmailBroadcast atomically creates a backing Release, approved
+// ReleaseDocument, and scheduled CustomerCommunication for an owned-audience
+// broadcast. Preserves publish:manage decision auth, non-empty audience checks,
+// idempotency, QuotaEmails charging/refund, and audit logging with zero orphans.
+func (c *Configuration) ScheduleEmailBroadcast(ctx context.Context, actor Actor, input ScheduleBroadcastInput) (*AnnouncementSchedule, error) {
+	if err := c.authorizeDecision(ctx, actor, announcementRoles...); err != nil {
+		return nil, err
+	}
+	input.IdempotencyKey = strings.TrimSpace(input.IdempotencyKey)
+	subject := strings.TrimSpace(input.Subject)
+	body := strings.TrimSpace(input.BodyMarkdown)
+	if subject == "" || utf8.RuneCountInString(subject) > 140 ||
+		body == "" || utf8.RuneCountInString(body) > 4000 ||
+		input.IdempotencyKey == "" || len(input.IdempotencyKey) > 128 ||
+		(input.CtaURL != nil && !validReleaseURLs([]string{*input.CtaURL})) ||
+		(input.ScheduledFor != nil && !input.ScheduledFor.After(time.Now())) {
+		return nil, ErrInvalidInput
+	}
+	org := actor.OrganizationID
+	existing := func() (*AnnouncementSchedule, error) {
+		row, err := c.client.CustomerCommunication.Query().Where(customercommunication.OrganizationID(org),
+			customercommunication.IdempotencyKey(input.IdempotencyKey)).Only(ctx)
+		if err != nil {
+			return nil, err
+		}
+		return &AnnouncementSchedule{Announcement: announcement(row)}, nil
+	}
+	if found, err := existing(); err == nil || !ent.IsNotFound(err) {
+		return found, err
+	}
+	reach, err := c.audienceReach(ctx, org)
+	if err != nil {
+		return nil, err
+	}
+	if reach == 0 {
+		return nil, announcementError{publishing.ErrConflict,
+			"This organization has no subscribed customers to announce to."}
+	}
+	refund, err := c.ChargeMonthlyQuota(ctx, org, QuotaEmails, reach)
+	if err != nil {
+		return nil, err
+	}
+	committed := false
+	defer func() {
+		if !committed {
+			refund()
+		}
+	}()
+	now := time.Now().UTC()
+	scheduledFor := now
+	if input.ScheduledFor != nil {
+		scheduledFor = *input.ScheduledFor
+	}
+	scheduledFor = scheduledFor.UTC().Round(time.Millisecond)
+	benefit := truncateRunes(body, 280)
+	tx, err := c.client.Tx(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	relRow, err := tx.Release.Create().
+		SetID(uuid.NewString()).
+		SetOrganizationID(org).
+		SetTitle(subject).
+		SetBenefitStatement(benefit).
+		SetDescription(body).
+		SetCreatedByUserID(actor.UserID).
+		Save(ctx)
+	if err != nil {
+		return nil, err
+	}
+	docRow, err := tx.ReleaseDocument.Create().
+		SetID(cuid.New()).
+		SetOrganizationID(org).
+		SetReleaseID(relRow.ID).
+		SetRevision(1).
+		SetFrontMatter(json.RawMessage(`{"source":"email_broadcast"}`)).
+		SetBodyMarkdown(body).
+		SetStatus(releasedocument.StatusAPPROVED).
+		SetApprovedByUserID(actor.UserID).
+		SetApprovedAt(now).
+		Save(ctx)
+	if err != nil {
+		return nil, err
+	}
+	row, err := tx.CustomerCommunication.Create().
+		SetID(cuid.New()).
+		SetOrganizationID(org).
+		SetReleaseDocumentID(docRow.ID).
+		SetChannel(customercommunication.ChannelEMAIL).
+		SetNillableCtaURL(input.CtaURL).
+		SetIdempotencyKey(input.IdempotencyKey).
+		SetScheduledFor(scheduledFor).
+		SetStatus(customercommunication.StatusSCHEDULED).
+		Save(ctx)
+	if ent.IsConstraintError(err) {
+		_ = tx.Rollback()
+		return existing()
+	}
+	if err != nil {
+		return nil, err
+	}
+	actor.RequestID = input.IdempotencyKey
+	if err := appendConfigurationAudit(ctx, tx, actor, "communication.scheduled", "customer_communication", row.ID,
+		map[string]any{"releaseId": relRow.ID, "scheduledFor": scheduledFor.Format("2006-01-02T15:04:05.000Z07:00"), "source": "email_broadcast"}); err != nil {
 		return nil, err
 	}
 	if err := tx.Commit(); err != nil {

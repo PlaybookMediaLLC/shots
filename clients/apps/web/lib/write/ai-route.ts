@@ -1,10 +1,12 @@
 import 'server-only'
 
 import { isCampaignStudioConfigured } from '@/lib/ai/agents/campaign-studio'
+import { EDITOR_AI_RATE_LIMIT } from '@/lib/api/rate-limit-policy'
 import { errorResponse } from '@/lib/api/route'
 import type { OrganizationAccess } from '@/lib/auth/access'
 import { backendSDK, orNull } from '@/lib/backend/sdk'
 import { contentDraftsEnabled } from '@/lib/content-drafts/flag'
+import { checkRateLimit } from '@/lib/rate-limit'
 import { isAiEnabled } from '@/lib/trpc/routers/launch'
 
 /**
@@ -16,6 +18,10 @@ export async function aiUnavailable(access: OrganizationAccess) {
   if (!isCampaignStudioConfigured()) return errorResponse(503, 'AI is not configured.')
   if (!(await isAiEnabled(access)))
     return errorResponse(403, 'AI is turned off for this workspace.')
+  const limit = await checkRateLimit(`editor-ai:${access.organizationId}`, EDITOR_AI_RATE_LIMIT)
+  if (!limit.allowed) {
+    return errorResponse(429, 'Too many AI requests. Wait a minute and try again.')
+  }
   return null
 }
 

@@ -35,7 +35,11 @@ export const assistantContract = defineContract({
   body: assistantInputSchema,
   method: 'POST',
   name: 'content-drafts.assistant',
-  output: z.object({ reply: z.string() }),
+  output: z.object({
+    memorySuggestion: z.string().max(240).optional(),
+    proposedDraft: z.array(z.string()).max(25).optional(),
+    reply: z.string(),
+  }),
   path: '/api/v1/content-drafts/assistant',
   summary: "Ask the writing assistant about a draft, in the set's voice",
 })

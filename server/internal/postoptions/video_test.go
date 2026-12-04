@@ -147,3 +147,27 @@ func TestYouTubeTagsCountAsYouTubeDoes(t *testing.T) {
 		})
 	}
 }
+
+func TestTikTokCreatorCheckPhotoAllowsCarouselWithoutDuration(t *testing.T) {
+	creator := &TikTokCreator{
+		PrivacyLevels:      []string{"PUBLIC_TO_EVERYONE", "SELF_ONLY"},
+		MaxDurationSeconds: 180,
+		CommentDisabled:    false,
+		DuetDisabled:       true,
+	}
+	ok := &TikTokOptions{Privacy: "PUBLIC_TO_EVERYONE", AllowComments: true, Consent: true}
+	if err := creator.CheckPhoto(ok); err != nil {
+		t.Fatalf("CheckPhoto rejected valid photo carousel: %v", err)
+	}
+	if err := creator.Check(ok, 0); !errors.Is(err, ErrVideoTooLong) {
+		t.Fatalf("Check(video, 0ms) should still require duration: %v", err)
+	}
+	disallowedPrivacy := &TikTokOptions{Privacy: "MUTUAL_FOLLOW_FRIENDS", Consent: true}
+	if err := creator.CheckPhoto(disallowedPrivacy); err == nil {
+		t.Fatal("CheckPhoto allowed unlisted privacy level")
+	}
+	disallowedDuet := &TikTokOptions{Privacy: "PUBLIC_TO_EVERYONE", AllowDuet: true, Consent: true}
+	if err := creator.CheckPhoto(disallowedDuet); err == nil {
+		t.Fatal("CheckPhoto allowed disabled duet interaction")
+	}
+}

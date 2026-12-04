@@ -40,6 +40,8 @@ import { useCanvasUi } from '@/lib/canvas/ui-store'
 import { BRAND_CATEGORIES, type BrandCategory } from '@/lib/brand/apply'
 import { brandKitLibrary, type BrandKit } from '@/lib/brand/kit'
 import { downloadBlob } from '@/lib/creative-sets/delivery'
+import { useRouter } from 'next/navigation'
+import { startPostWithAssets } from '@/components/write/pending-draft'
 import { saveExportToWorkspace } from '@/lib/workspace/save-export'
 import { RecipeForm } from './NewCanvas'
 import type { CanvasActions } from './use-canvas-actions'
@@ -244,6 +246,30 @@ function ExportDialog({ onClose, session, canEdit, flush }: Props) {
       toast.success('Saved to workspace assets. You can now send these to a campaign.')
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Saving to the workspace failed.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const router = useRouter()
+  async function postInPublish() {
+    setBusy(true)
+    setError(null)
+    try {
+      const assets: { id: string; mediaType: string }[] = []
+      for (const item of rendered) {
+        const asset = await saveExportToWorkspace({
+          blob: item.blob,
+          fileName: item.manifest.fileName,
+          trpcClient: session.client,
+        })
+        assets.push({ id: asset.assetId, mediaType: item.blob.type || 'image/png' })
+      }
+      if (assets.length > 0) {
+        await startPostWithAssets(assets, (id) => router.push(`/publish/${encodeURIComponent(id)}`))
+      }
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : 'Could not open Publish draft.')
     } finally {
       setBusy(false)
     }
@@ -457,15 +483,24 @@ function ExportDialog({ onClose, session, canEdit, flush }: Props) {
                 Change settings
               </Button>
               {canEdit ? (
-                <Button
-                  variant="outline"
-                  disabled={
-                    !complete || busy || delivered || format === 'pdf' || format === 'pdf-text'
-                  }
-                  onClick={() => void deliver()}
-                >
-                  {delivered ? 'Saved to workspace' : 'Save to workspace'}
-                </Button>
+                <>
+                  <Button
+                    variant="outline"
+                    disabled={
+                      !complete || busy || delivered || format === 'pdf' || format === 'pdf-text'
+                    }
+                    onClick={() => void deliver()}
+                  >
+                    {delivered ? 'Saved to workspace' : 'Save to workspace'}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    disabled={!complete || busy || format === 'pdf' || format === 'pdf-text'}
+                    onClick={() => void postInPublish()}
+                  >
+                    Post in Publish
+                  </Button>
+                </>
               ) : null}
               <Button disabled={!complete || busy} onClick={() => void download()}>
                 {format === 'pdf' || format === 'pdf-text'

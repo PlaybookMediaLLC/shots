@@ -312,6 +312,43 @@ export function PostEditor({
         ) : null}
         <Button
           className={cn('h-8 rounded-lg text-xs', limit ? '' : 'ml-auto')}
+          disabled={state.kind === 'saving'}
+          onClick={async () => {
+            const combined = [draft.copy.trim(), draft.callToAction.trim()]
+              .filter(Boolean)
+              .join('\n\n')
+            const text = combined || post.copy
+            try {
+              const res = await fetch('/api/v1/content-drafts', {
+                method: 'POST',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({
+                  title: draft.title.trim() || post.title || undefined,
+                  body: text
+                    .split(/\n{2,}/)
+                    .map((line) => ({ type: 'p', children: [{ text: line }] })),
+                }),
+              })
+              if (!res.ok) throw new Error('Could not open draft in Write Composer.')
+              const created = (await res.json()) as { id?: string }
+              if (created.id) {
+                router.push(`/publish/${encodeURIComponent(created.id)}`)
+              }
+            } catch (error) {
+              setState({
+                kind: 'failed',
+                message: getErrorMessage(error),
+              })
+            }
+          }}
+          size="sm"
+          type="button"
+          variant="ghost"
+        >
+          Open in Write Composer
+        </Button>
+        <Button
+          className="h-8 rounded-lg text-xs"
           onClick={() => void done()}
           size="sm"
           type="button"

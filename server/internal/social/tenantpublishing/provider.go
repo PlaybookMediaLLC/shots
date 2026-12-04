@@ -304,12 +304,26 @@ func (p *Publisher) PublishThread(ctx context.Context, input socialapi.PublishIn
 		return socialapi.Receipt{}, socialapi.NewCodedError(http.StatusBadRequest, publishing.FailurePostOptions, err.Error())
 	}
 	assets := input.Media()
-	if input.Platform == "tiktok" || input.Platform == "youtube" {
+	if input.Platform == "youtube" {
 		if len(assets) != 1 || assets[0].MediaType != "video/mp4" || len(input.Replies) > 0 || input.ReplyTo != "" || input.Poll != nil {
 			return socialapi.Receipt{}, socialapi.NewCodedError(http.StatusBadRequest, publishing.FailureMediaUnsupported, "choose one MP4 video")
 		}
 	}
 	if input.Platform == "tiktok" {
+		if len(assets) == 0 || len(input.Replies) > 0 || input.ReplyTo != "" || input.Poll != nil {
+			return socialapi.Receipt{}, socialapi.NewCodedError(http.StatusBadRequest, publishing.FailureMediaUnsupported, "choose one MP4 video or up to 35 JPEG/WebP photos")
+		}
+		isSingleVideo := len(assets) == 1 && assets[0].MediaType == "video/mp4"
+		isPhotoCarousel := len(assets) <= 35
+		for _, a := range assets {
+			if a.MediaType != "image/jpeg" && a.MediaType != "image/webp" {
+				isPhotoCarousel = false
+				break
+			}
+		}
+		if !isSingleVideo && !isPhotoCarousel {
+			return socialapi.Receipt{}, socialapi.NewCodedError(http.StatusBadRequest, publishing.FailureMediaUnsupported, "choose one MP4 video or up to 35 JPEG/WebP photos")
+		}
 		reader, ok := provider.(interface {
 			CreatorInfo(context.Context, string) (*postoptions.TikTokCreator, error)
 		})
@@ -320,19 +334,25 @@ func (p *Publisher) PublishThread(ctx context.Context, input socialapi.PublishIn
 		if err != nil {
 			return socialapi.Receipt{}, socialapi.NewCodedError(http.StatusBadGateway, publishing.FailureProviderPermissions, "TikTok creator information unavailable")
 		}
-		duration := 0
-		if assets[0].DurationMs != nil {
-			duration = *assets[0].DurationMs
+		var checkErr error
+		if isPhotoCarousel {
+			checkErr = creator.CheckPhoto(input.Options.TikTok)
+		} else {
+			duration := 0
+			if assets[0].DurationMs != nil {
+				duration = *assets[0].DurationMs
+			}
+			checkErr = creator.Check(input.Options.TikTok, duration)
 		}
-		if err := creator.Check(input.Options.TikTok, duration); err != nil {
+		if checkErr != nil {
 			code := publishing.FailurePostOptions
 			switch {
-			case errors.Is(err, postoptions.ErrVideoTooLong):
+			case errors.Is(checkErr, postoptions.ErrVideoTooLong):
 				code = publishing.FailureVideoTooLong
-			case errors.Is(err, postoptions.ErrCreatorPermissions):
+			case errors.Is(checkErr, postoptions.ErrCreatorPermissions):
 				code = publishing.FailureProviderPermissions
 			}
-			return socialapi.Receipt{}, socialapi.NewCodedError(http.StatusBadRequest, code, err.Error())
+			return socialapi.Receipt{}, socialapi.NewCodedError(http.StatusBadRequest, code, checkErr.Error())
 		}
 	}
 	if input.Document != nil {
@@ -516,8 +536,15 @@ func (p *Publisher) PublishThread(ctx context.Context, input socialapi.PublishIn
 	}
 	if input.Platform == "tiktok" {
 		id := response[0].PostID
-		if id == "" || strings.Trim(id, "0123456789") != "" || !strings.Contains(response[0].ReleaseURL, "/video/"+id) {
-			return socialapi.Receipt{}, socialapi.NewError(http.StatusBadGateway, true, "TikTok has not returned a final video receipt")
+		isPhotoPost := len(media) > 0 && (media[0].Type == "image" || strings.HasPrefix(media[0].Type, "image/"))
+		validURL := strings.Contains(response[0].ReleaseURL, "/video/"+id) ||
+			(isPhotoPost && strings.Contains(response[0].ReleaseURL, "/photo/"+id))
+		if id == "" || strings.Trim(id, "0123456789") != "" || !validURL {
+			msg := "TikTok has not returned a final video receipt"
+			if isPhotoPost {
+				msg = "TikTok has not returned a final photo receipt"
+			}
+			return socialapi.Receipt{}, socialapi.NewError(http.StatusBadGateway, true, msg)
 		}
 	}
 	var publication *postoptions.PublicationReceipt

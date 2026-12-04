@@ -117,6 +117,18 @@ func (f AssistantThreadFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Va
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.AssistantThreadMutation", m)
 }
 
+// The AttributionEventFunc type is an adapter to allow the use of ordinary
+// function as AttributionEvent mutator.
+type AttributionEventFunc func(context.Context, *ent.AttributionEventMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f AttributionEventFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.AttributionEventMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.AttributionEventMutation", m)
+}
+
 // The AudienceSubscriberFunc type is an adapter to allow the use of ordinary
 // function as AudienceSubscriber mutator.
 type AudienceSubscriberFunc func(context.Context, *ent.AudienceSubscriberMutation) (ent.Value, error)
@@ -585,6 +597,18 @@ func (f ContentDraftTagFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Va
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ContentDraftTagMutation", m)
 }
 
+// The ContentPillarFunc type is an adapter to allow the use of ordinary
+// function as ContentPillar mutator.
+type ContentPillarFunc func(context.Context, *ent.ContentPillarMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f ContentPillarFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.ContentPillarMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ContentPillarMutation", m)
+}
+
 // The ConversationFunc type is an adapter to allow the use of ordinary
 // function as Conversation mutator.
 type ConversationFunc func(context.Context, *ent.ConversationMutation) (ent.Value, error)
@@ -633,6 +657,18 @@ func (f CreativeVariantFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Va
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.CreativeVariantMutation", m)
 }
 
+// The CrossAccountQuoteFunc type is an adapter to allow the use of ordinary
+// function as CrossAccountQuote mutator.
+type CrossAccountQuoteFunc func(context.Context, *ent.CrossAccountQuoteMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f CrossAccountQuoteFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.CrossAccountQuoteMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.CrossAccountQuoteMutation", m)
+}
+
 // The CustomerCommunicationFunc type is an adapter to allow the use of ordinary
 // function as CustomerCommunication mutator.
 type CustomerCommunicationFunc func(context.Context, *ent.CustomerCommunicationMutation) (ent.Value, error)
@@ -667,6 +703,30 @@ func (f DesignFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, erro
 		return f(ctx, mv)
 	}
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.DesignMutation", m)
+}
+
+// The EngagementOpportunityFunc type is an adapter to allow the use of ordinary
+// function as EngagementOpportunity mutator.
+type EngagementOpportunityFunc func(context.Context, *ent.EngagementOpportunityMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f EngagementOpportunityFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.EngagementOpportunityMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.EngagementOpportunityMutation", m)
+}
+
+// The EngagementTopicFunc type is an adapter to allow the use of ordinary
+// function as EngagementTopic mutator.
+type EngagementTopicFunc func(context.Context, *ent.EngagementTopicMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f EngagementTopicFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.EngagementTopicMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.EngagementTopicMutation", m)
 }
 
 // The EnrichmentRecordFunc type is an adapter to allow the use of ordinary
@@ -823,6 +883,18 @@ func (f GitHubRecoveryScanFunc) Mutate(ctx context.Context, m ent.Mutation) (ent
 		return f(ctx, mv)
 	}
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.GitHubRecoveryScanMutation", m)
+}
+
+// The GrowthBriefFunc type is an adapter to allow the use of ordinary
+// function as GrowthBrief mutator.
+type GrowthBriefFunc func(context.Context, *ent.GrowthBriefMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f GrowthBriefFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.GrowthBriefMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.GrowthBriefMutation", m)
 }
 
 // The IdealCustomerProfileFunc type is an adapter to allow the use of ordinary
@@ -1869,6 +1941,30 @@ func (f ShareLinkFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, e
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ShareLinkMutation", m)
 }
 
+// The ShortLinkFunc type is an adapter to allow the use of ordinary
+// function as ShortLink mutator.
+type ShortLinkFunc func(context.Context, *ent.ShortLinkMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f ShortLinkFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.ShortLinkMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ShortLinkMutation", m)
+}
+
+// The SocialInboxReplyFunc type is an adapter to allow the use of ordinary
+// function as SocialInboxReply mutator.
+type SocialInboxReplyFunc func(context.Context, *ent.SocialInboxReplyMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f SocialInboxReplyFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.SocialInboxReplyMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.SocialInboxReplyMutation", m)
+}
+
 // The SocialOAuthStartFunc type is an adapter to allow the use of ordinary
 // function as SocialOAuthStart mutator.
 type SocialOAuthStartFunc func(context.Context, *ent.SocialOAuthStartMutation) (ent.Value, error)
@@ -1999,6 +2095,18 @@ func (f SurfaceCaptureFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Val
 		return f(ctx, mv)
 	}
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.SurfaceCaptureMutation", m)
+}
+
+// The SwipeItemFunc type is an adapter to allow the use of ordinary
+// function as SwipeItem mutator.
+type SwipeItemFunc func(context.Context, *ent.SwipeItemMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f SwipeItemFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.SwipeItemMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.SwipeItemMutation", m)
 }
 
 // The UserFunc type is an adapter to allow the use of ordinary
@@ -2155,6 +2263,30 @@ func (f WebhookSubscriptionFunc) Mutate(ctx context.Context, m ent.Mutation) (en
 		return f(ctx, mv)
 	}
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.WebhookSubscriptionMutation", m)
+}
+
+// The WeeklyDigestConfigFunc type is an adapter to allow the use of ordinary
+// function as WeeklyDigestConfig mutator.
+type WeeklyDigestConfigFunc func(context.Context, *ent.WeeklyDigestConfigMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f WeeklyDigestConfigFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.WeeklyDigestConfigMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.WeeklyDigestConfigMutation", m)
+}
+
+// The WeeklyDigestRunFunc type is an adapter to allow the use of ordinary
+// function as WeeklyDigestRun mutator.
+type WeeklyDigestRunFunc func(context.Context, *ent.WeeklyDigestRunMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f WeeklyDigestRunFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.WeeklyDigestRunMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.WeeklyDigestRunMutation", m)
 }
 
 // The WorkspaceAddonFunc type is an adapter to allow the use of ordinary

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"strings"
 	"time"
 
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
@@ -115,7 +116,13 @@ func (c *Configuration) ListSocialObservations(ctx context.Context, actor Actor,
 		}
 		if post := metadata[row.SubjectID]; post != nil {
 			item.DraftID = *post.ContentDraftID
-			item.Title = draftTitles[*post.ContentDraftID]
+			title := strings.TrimSpace(draftTitles[*post.ContentDraftID])
+			if title == "" || title == contentDraftUntitledTitle {
+				if line, _, _ := strings.Cut(strings.TrimSpace(post.Caption), "\n"); line != "" {
+					title = truncateRunes(strings.TrimSpace(line), 80)
+				}
+			}
+			item.Title = title
 			item.Caption = post.Caption
 			item.URL = postoptions.LivePostURL(row.Platform, post.RemotePostID)
 		}

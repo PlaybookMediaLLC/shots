@@ -2,7 +2,7 @@
 
 const assert = require('node:assert/strict')
 const test = require('node:test')
-const { codeProjectRequest, createCodeProject, shotsOrigin } = require('../lib/request')
+const { codeProjectRequest, createCodeProject, createDraft, draftFromTextRequest, shotsOrigin } = require('../lib/request')
 
 test('a selection becomes a named code project with a Code Studio language', () => {
   assert.deepEqual(
@@ -31,4 +31,16 @@ test('code goes only to an HTTPS origin, and the key never follows a redirect', 
     createCodeProject('https://shots.example.com', 'k', { files: [] }, async () => Response.json({ error: 'Invalid API key' }, { status: 401 })),
     /Invalid API key/
   )
+})
+
+test('draftFromTextRequest and createDraft post editable drafts without publishing', async () => {
+  const payload = draftFromTextRequest({ title: 'Update', text: 'First para\n\nSecond para' })
+  assert.equal(payload.body.length, 2)
+  assert.equal(payload.title, 'Update')
+  const draft = await createDraft('https://shots.example.com', 'k', payload, async (url, init) => {
+    assert.equal(url, 'https://shots.example.com/api/v1/content-drafts')
+    assert.equal(init.redirect, 'error')
+    return Response.json({ id: 'draft_1' }, { status: 201 })
+  })
+  assert.equal(draft.url, 'https://shots.example.com/publish/draft_1')
 })

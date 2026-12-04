@@ -47,6 +47,14 @@ type SocialSet struct {
 	PublicProfile bool `json:"public_profile,omitempty"`
 	// PublicSlug holds the value of the "public_slug" field.
 	PublicSlug string `json:"public_slug,omitempty"`
+	// PublicBio holds the value of the "public_bio" field.
+	PublicBio *string `json:"public_bio,omitempty"`
+	// PublicWebsiteURL holds the value of the "public_website_url" field.
+	PublicWebsiteURL *string `json:"public_website_url,omitempty"`
+	// PublicEmailCapture holds the value of the "public_email_capture" field.
+	PublicEmailCapture bool `json:"public_email_capture,omitempty"`
+	// PublicIndexable holds the value of the "public_indexable" field.
+	PublicIndexable bool `json:"public_indexable,omitempty"`
 	// WritingAssistant holds the value of the "writing_assistant" field.
 	WritingAssistant schema.WritingAssistant `json:"writing_assistant,omitempty"`
 	// Version holds the value of the "version" field.
@@ -69,11 +77,11 @@ func (*SocialSet) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case socialset.FieldPostingSlots, socialset.FieldDefaultPlatforms, socialset.FieldEngagementDefaults, socialset.FieldWritingAssistant:
 			values[i] = new([]byte)
-		case socialset.FieldNaturalPostingTimes, socialset.FieldPublicProfile:
+		case socialset.FieldNaturalPostingTimes, socialset.FieldPublicProfile, socialset.FieldPublicEmailCapture, socialset.FieldPublicIndexable:
 			values[i] = new(sql.NullBool)
 		case socialset.FieldNaturalPostingWindowMinutes, socialset.FieldVersion:
 			values[i] = new(sql.NullInt64)
-		case socialset.FieldID, socialset.FieldOrganizationID, socialset.FieldName, socialset.FieldColor, socialset.FieldVisibility, socialset.FieldOwnerUserID, socialset.FieldTimeZone, socialset.FieldPrimaryPlatform, socialset.FieldPublicSlug, socialset.FieldCreatedByUserID:
+		case socialset.FieldID, socialset.FieldOrganizationID, socialset.FieldName, socialset.FieldColor, socialset.FieldVisibility, socialset.FieldOwnerUserID, socialset.FieldTimeZone, socialset.FieldPrimaryPlatform, socialset.FieldPublicSlug, socialset.FieldPublicBio, socialset.FieldPublicWebsiteURL, socialset.FieldCreatedByUserID:
 			values[i] = new(sql.NullString)
 		case socialset.FieldCreatedAt, socialset.FieldUpdatedAt, socialset.FieldDeletedAt:
 			values[i] = new(sql.NullTime)
@@ -189,6 +197,32 @@ func (_m *SocialSet) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field public_slug", values[i])
 			} else if value.Valid {
 				_m.PublicSlug = value.String
+			}
+		case socialset.FieldPublicBio:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field public_bio", values[i])
+			} else if value.Valid {
+				_m.PublicBio = new(string)
+				*_m.PublicBio = value.String
+			}
+		case socialset.FieldPublicWebsiteURL:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field public_website_url", values[i])
+			} else if value.Valid {
+				_m.PublicWebsiteURL = new(string)
+				*_m.PublicWebsiteURL = value.String
+			}
+		case socialset.FieldPublicEmailCapture:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field public_email_capture", values[i])
+			} else if value.Valid {
+				_m.PublicEmailCapture = value.Bool
+			}
+		case socialset.FieldPublicIndexable:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field public_indexable", values[i])
+			} else if value.Valid {
+				_m.PublicIndexable = value.Bool
 			}
 		case socialset.FieldWritingAssistant:
 			if value, ok := values[i].(*[]byte); !ok {
@@ -311,6 +345,22 @@ func (_m *SocialSet) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("public_slug=")
 	builder.WriteString(_m.PublicSlug)
+	builder.WriteString(", ")
+	if v := _m.PublicBio; v != nil {
+		builder.WriteString("public_bio=")
+		builder.WriteString(*v)
+	}
+	builder.WriteString(", ")
+	if v := _m.PublicWebsiteURL; v != nil {
+		builder.WriteString("public_website_url=")
+		builder.WriteString(*v)
+	}
+	builder.WriteString(", ")
+	builder.WriteString("public_email_capture=")
+	builder.WriteString(fmt.Sprintf("%v", _m.PublicEmailCapture))
+	builder.WriteString(", ")
+	builder.WriteString("public_indexable=")
+	builder.WriteString(fmt.Sprintf("%v", _m.PublicIndexable))
 	builder.WriteString(", ")
 	builder.WriteString("writing_assistant=")
 	builder.WriteString(fmt.Sprintf("%v", _m.WritingAssistant))

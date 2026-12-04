@@ -54,25 +54,10 @@ test(
       'An article with structure'
     )
     await page.getByTestId('options-chip').click()
-    await page.getByRole('button', { name: 'Auto-DM settings', exact: true }).click()
-    const dialog = page.getByRole('dialog')
-    await expect(dialog).toContainText('Delivery is off')
-    // The box takes what the rules allow, counted in characters: 6,000 emoji are
-    // 12,000 UTF-16 units, past what a browser maxlength of 10,000 would let in.
-    const message = dialog.getByRole('textbox', { name: 'Direct message', exact: true })
-    await message.focus()
-    await page.keyboard.insertText('\u{1F600}'.repeat(6_000))
-    await expect(message).toHaveValue('\u{1F600}'.repeat(6_000))
-    await message.fill('Hello {{first_name}}, here is the guide.')
-    await dialog.getByRole('button', { name: 'Save prepared settings' }).click()
-    await expectSaved(page)
-    await app.reload()
-    await page.getByTestId('options-chip').click()
-    await page.getByRole('button', { name: 'Auto-DM settings · prepared', exact: true }).click()
-    await expect(
-      page.getByRole('dialog').getByRole('textbox', { name: 'Direct message', exact: true })
-    ).toHaveValue('Hello {{first_name}}, here is the guide.')
-    await page.getByRole('button', { name: 'Close', exact: true }).click()
+    await page.getByRole('button', { name: 'Auto-DM · unavailable', exact: true }).click()
+    const dialog = page.getByRole('dialog', { name: 'Auto-DM delivery is not active', exact: true })
+    await expect(dialog).toContainText('X Auto-DM delivery is disabled')
+    await dialog.getByRole('button', { name: 'Close', exact: true }).click()
     await page.getByTestId('publish-button').click()
     await expect(page.getByTestId('blockers')).toContainText(
       'Reconnect X to check this account’s Articles access.'
@@ -83,23 +68,10 @@ test(
     )
     const review = page.getByTestId('publish-review')
     await review.getByText('More options', { exact: true }).click()
-    await review.getByRole('button', { name: 'Auto-DM settings · prepared', exact: true }).click()
-    const prepared = page.getByRole('dialog', { name: 'Prepare Auto-DM campaign', exact: true })
-    await expect(prepared).toContainText('Delivery is off')
-    await prepared
-      .getByRole('textbox', { name: 'Direct message', exact: true })
-      .fill('Saved from publish review for {{first_name}}')
-    await prepared.getByRole('button', { name: 'Save prepared settings', exact: true }).click()
-    await expectSaved(page)
-    await app.reload()
-    await page.getByTestId('options-chip').click()
-    await page.getByRole('button', { name: 'Auto-DM settings · prepared', exact: true }).click()
-    await expect(page.getByRole('textbox', { name: 'Direct message', exact: true })).toHaveValue(
-      'Saved from publish review for {{first_name}}'
-    )
-    await page.getByRole('button', { name: 'Close', exact: true }).click()
-    await page.getByTestId('publish-button').click()
-    await page.getByRole('button', { name: 'See the review anyway' }).click()
+    await review.getByRole('button', { name: 'Auto-DM · unavailable', exact: true }).click()
+    const notice = page.getByRole('dialog', { name: 'Auto-DM delivery is not active', exact: true })
+    await expect(notice).toContainText('X Auto-DM delivery is disabled')
+    await notice.getByRole('button', { name: 'Close', exact: true }).click()
     await page.screenshot({ path: '.context/shots/typefully-article-gated.png', fullPage: true })
   }
 )

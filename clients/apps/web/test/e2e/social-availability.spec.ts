@@ -141,8 +141,8 @@ test('provider readiness fails closed, recovers, and rechecks before authorizati
       await anonymous.close()
     }
     expect(reads()).toHaveLength(before)
-    // There is no free plan: without a subscription, readiness is refused before any provider read.
-    await grantWorkspacePlan(organizationId, 'free')
+    // With an inactive/paused subscription, readiness is refused before any provider read.
+    await grantWorkspacePlan(organizationId, 'pro', 'paused')
     expect((await apiRequest(page, '/api/v1/social-connection-availability')).status).toBe(403)
     expect(reads()).toHaveLength(before)
   } finally {

@@ -33,6 +33,9 @@ type Asset func(*sql.Selector)
 // AssistantThread is the predicate function for assistantthread builders.
 type AssistantThread func(*sql.Selector)
 
+// AttributionEvent is the predicate function for attributionevent builders.
+type AttributionEvent func(*sql.Selector)
+
 // AudienceSubscriber is the predicate function for audiencesubscriber builders.
 type AudienceSubscriber func(*sql.Selector)
 
@@ -150,6 +153,9 @@ type ContentDraftSettings func(*sql.Selector)
 // ContentDraftTag is the predicate function for contentdrafttag builders.
 type ContentDraftTag func(*sql.Selector)
 
+// ContentPillar is the predicate function for contentpillar builders.
+type ContentPillar func(*sql.Selector)
+
 // Conversation is the predicate function for conversation builders.
 type Conversation func(*sql.Selector)
 
@@ -162,6 +168,9 @@ type CreativeTemplate func(*sql.Selector)
 // CreativeVariant is the predicate function for creativevariant builders.
 type CreativeVariant func(*sql.Selector)
 
+// CrossAccountQuote is the predicate function for crossaccountquote builders.
+type CrossAccountQuote func(*sql.Selector)
+
 // CustomerCommunication is the predicate function for customercommunication builders.
 type CustomerCommunication func(*sql.Selector)
 
@@ -170,6 +179,12 @@ type DeploymentEvent func(*sql.Selector)
 
 // Design is the predicate function for design builders.
 type Design func(*sql.Selector)
+
+// EngagementOpportunity is the predicate function for engagementopportunity builders.
+type EngagementOpportunity func(*sql.Selector)
+
+// EngagementTopic is the predicate function for engagementtopic builders.
+type EngagementTopic func(*sql.Selector)
 
 // EnrichmentRecord is the predicate function for enrichmentrecord builders.
 type EnrichmentRecord func(*sql.Selector)
@@ -209,6 +224,9 @@ type GitHubProductionPolicy func(*sql.Selector)
 
 // GitHubRecoveryScan is the predicate function for githubrecoveryscan builders.
 type GitHubRecoveryScan func(*sql.Selector)
+
+// GrowthBrief is the predicate function for growthbrief builders.
+type GrowthBrief func(*sql.Selector)
 
 // IdealCustomerProfile is the predicate function for idealcustomerprofile builders.
 type IdealCustomerProfile func(*sql.Selector)
@@ -471,6 +489,12 @@ type Session func(*sql.Selector)
 // ShareLink is the predicate function for sharelink builders.
 type ShareLink func(*sql.Selector)
 
+// ShortLink is the predicate function for shortlink builders.
+type ShortLink func(*sql.Selector)
+
+// SocialInboxReply is the predicate function for socialinboxreply builders.
+type SocialInboxReply func(*sql.Selector)
+
 // SocialOAuthStart is the predicate function for socialoauthstart builders.
 type SocialOAuthStart func(*sql.Selector)
 
@@ -503,6 +527,9 @@ type SupportAccessGrant func(*sql.Selector)
 
 // SurfaceCapture is the predicate function for surfacecapture builders.
 type SurfaceCapture func(*sql.Selector)
+
+// SwipeItem is the predicate function for swipeitem builders.
+type SwipeItem func(*sql.Selector)
 
 // User is the predicate function for user builders.
 type User func(*sql.Selector)
@@ -542,6 +569,12 @@ type WebhookDeliveryAttempt func(*sql.Selector)
 
 // WebhookSubscription is the predicate function for webhooksubscription builders.
 type WebhookSubscription func(*sql.Selector)
+
+// WeeklyDigestConfig is the predicate function for weeklydigestconfig builders.
+type WeeklyDigestConfig func(*sql.Selector)
+
+// WeeklyDigestRun is the predicate function for weeklydigestrun builders.
+type WeeklyDigestRun func(*sql.Selector)
 
 // WorkspaceAddon is the predicate function for workspaceaddon builders.
 type WorkspaceAddon func(*sql.Selector)

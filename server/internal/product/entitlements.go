@@ -29,10 +29,10 @@ type FeatureDecision struct {
 }
 
 var minimumFeaturePlan = map[string]string{
-	"asset:create": "pro", "asset:read": "pro", "asset:update": "pro", "asset:delete": "pro",
-	"release:create": "pro", "source-app:create": "pro", "workspace:use": "pro", "workspace:paid": "pro", "content:scheduling-advanced": "pro", "enterprise:audit-drain": "enterprise",
-	"enterprise:sso": "enterprise", "enterprise:scim": "enterprise", "campaign:workflow": "pro", "content:drafts": "pro",
-	OnboardingFeature: "pro", CreativeSetsFeature: "pro", WhitelabelFeature: "enterprise", PermissionGroupsFeature: "enterprise",
+	"asset:create": "free", "asset:read": "free", "asset:update": "free", "asset:delete": "free",
+	"release:create": "free", "source-app:create": "free", "workspace:use": "free", "workspace:paid": "pro", "content:scheduling-advanced": "pro", "enterprise:audit-drain": "enterprise",
+	"enterprise:sso": "enterprise", "enterprise:scim": "enterprise", "campaign:workflow": "pro", "content:drafts": "free",
+	OnboardingFeature: "free", CreativeSetsFeature: "pro", WhitelabelFeature: "enterprise", PermissionGroupsFeature: "enterprise",
 }
 
 // FeatureNotEntitledError reports a plan gate with the decision the web shows.

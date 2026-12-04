@@ -8,12 +8,11 @@ import {
   hasWorkspaceFeature,
   planPriceSummary,
   workspaceFeatureSchema,
-  workspaceQuotaSchema,
 } from '@/lib/billing/plans'
 
-test('free workspaces cannot delete assets', () => {
-  assert.equal(hasWorkspaceFeature('free', 'asset:delete'), false)
-  assert.equal(getMinimumPlan('asset:delete'), 'pro')
+test('Starter Free Sandbox includes asset management and core drafting', () => {
+  assert.equal(hasWorkspaceFeature('free', 'asset:delete'), true)
+  assert.equal(getMinimumPlan('asset:delete'), 'free')
 })
 
 test('paid workspaces can delete assets', () => {
@@ -22,10 +21,10 @@ test('paid workspaces can delete assets', () => {
   assert.equal(hasWorkspaceFeature('enterprise', 'asset:delete'), true)
 })
 
-test('resource update paths can use the same named feature gate', () => {
-  assert.equal(hasWorkspaceFeature('free', 'asset:update'), false)
+test('resource update paths use the same named feature gate', () => {
+  assert.equal(hasWorkspaceFeature('free', 'asset:update'), true)
   assert.equal(hasWorkspaceFeature('pro', 'asset:update'), true)
-  assert.equal(getMinimumPlan('asset:update'), 'pro')
+  assert.equal(getMinimumPlan('asset:update'), 'free')
 })
 
 test('enterprise-only features remain unavailable to lower plans', () => {
@@ -51,14 +50,16 @@ test('plan quotas increase for API writes and storage', () => {
   )
 })
 
-test('there is no free plan: a workspace without a subscription gets no feature or allowance', () => {
-  for (const feature of workspaceFeatureSchema.options) {
-    assert.equal(hasWorkspaceFeature('free', feature), false, feature)
-  }
-  for (const quota of workspaceQuotaSchema.options) {
-    assert.equal(getWorkspaceQuota('free', quota), 0, quota)
-  }
-  assert.equal(getMinimumPlan('content:drafts'), 'pro')
+test('Starter Free Sandbox grants bounded drafting and AI allowances while gating paid workflows', () => {
+  assert.equal(hasWorkspaceFeature('free', 'workspace:use'), true)
+  assert.equal(hasWorkspaceFeature('free', 'content:drafts'), true)
+  assert.equal(hasWorkspaceFeature('free', 'onboarding:agent'), true)
+  assert.equal(hasWorkspaceFeature('free', 'workspace:paid'), false)
+  assert.equal(hasWorkspaceFeature('free', 'content:scheduling-advanced'), false)
+  assert.equal(getWorkspaceQuota('free', 'posts:monthly'), 10)
+  assert.equal(getWorkspaceQuota('free', 'ai:credits:monthly'), 50)
+  assert.equal(getWorkspaceQuota('free', 'emails:monthly'), 0)
+  assert.equal(getMinimumPlan('content:drafts'), 'free')
   assert.equal(hasWorkspaceFeature('pro', 'content:drafts'), true)
   assert.equal(hasWorkspaceFeature('pro', 'content:scheduling-advanced'), true)
 })

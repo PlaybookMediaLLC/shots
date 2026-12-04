@@ -68,6 +68,7 @@ import { downloadBlob } from '@/lib/export/export-design'
 import { isTimeZone } from '@/lib/write/zoned-time'
 import { ChartBoundary, MetricChart } from './MetricChart'
 import { BrandSummary } from './BrandSummary'
+import { GrowthBriefAndAttributionPanel } from './GrowthBriefAndAttributionPanel'
 import { Hourly } from './Hourly'
 import { ChartShare } from './ChartShare'
 import { InfoTip } from './InfoTip'
@@ -273,17 +274,26 @@ export function AnalyzeWorkspace({
     })
   if (!publicToken && !accounts.length)
     return (
-      <div>
+      <div className="h-full min-h-0 overflow-y-auto">
         <WorkspaceNav active="analyze" />
         <AnalyzeNav active="Overview" />
-        <main className="mx-auto max-w-7xl space-y-2 p-4 sm:p-6">
-          <h1 className="text-2xl font-semibold">Analyze</h1>
-          <p className="text-sm text-muted-foreground">
-            Connect a social account to collect analytics.
-          </p>
-          <Button asChild variant="outline">
-            <Link href="/settings/publishing-brands">Connect a social account</Link>
-          </Button>
+        <main className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6">
+          <div className="space-y-2">
+            <h1 className="text-2xl font-semibold">Analyze</h1>
+            <p className="text-sm text-muted-foreground">
+              Connect a social account to collect analytics.
+            </p>
+            <Button asChild variant="outline">
+              <Link href="/settings/publishing-brands">Connect a social account</Link>
+            </Button>
+          </div>
+          {sets[0] ? (
+            <GrowthBriefAndAttributionPanel
+              canManage={canManage}
+              socialSetId={sets[0].id}
+              socialSetName={sets[0].name}
+            />
+          ) : null}
         </main>
       </div>
     )
@@ -729,6 +739,17 @@ export function AnalyzeWorkspace({
             )}
           </>
         )}
+        {!publicToken && (brand ?? sets.find((s) => s.id === selectedAccount?.socialSetId) ?? sets[0]) ? (
+          <GrowthBriefAndAttributionPanel
+            canManage={canManage}
+            socialSetId={
+              (brand ?? sets.find((s) => s.id === selectedAccount?.socialSetId) ?? sets[0])!.id
+            }
+            socialSetName={
+              (brand ?? sets.find((s) => s.id === selectedAccount?.socialSetId) ?? sets[0])!.name
+            }
+          />
+        ) : null}
         {row ? (
           <Dialog
             open
