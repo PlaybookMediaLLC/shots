@@ -3,6 +3,7 @@ package product
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"path"
 	"slices"
@@ -161,14 +162,33 @@ func (c *Configuration) transferDestinations(ctx context.Context, actor Actor) (
 	}
 	eligible := []SocialSetTransferDestination{}
 	for _, destination := range managed {
-		if err := c.requireWorkspaceFeature(ctx, destination.OrganizationID, contentDraftFeature); err == nil {
+		err := requireTransferDestination(ctx, c.client, destination.OrganizationID)
+		var notEntitled *FeatureNotEntitledError
+		if err == nil {
 			eligible = append(eligible, destination)
+		} else if !errors.As(err, &notEntitled) {
+			return nil, "", err
 		}
 	}
 	if len(eligible) == 0 {
 		return eligible, "None of the other workspaces you manage has a plan that includes drafts and profiles.", nil
 	}
 	return eligible, "", nil
+}
+
+// requireTransferDestination ensures cross-workspace profile transfers only
+// target a paid workspace whose plan includes drafts and profiles, reading the
+// entitlement once so callers can bind it to a transaction.
+func requireTransferDestination(ctx context.Context, client *ent.Client, organizationID string) error {
+	entitlement, err := client.WorkspaceEntitlement.Query().Where(workspaceentitlement.ID(organizationID)).Only(ctx)
+	if err != nil && !ent.IsNotFound(err) {
+		return err
+	}
+	plan, _, features := evaluateBootstrapEntitlement(entitlement, time.Now().UTC())
+	if err := requireFeature(features, plan, "workspace:paid"); err != nil {
+		return err
+	}
+	return requireFeature(features, plan, contentDraftFeature)
 }
 
 // transferBlocked says why a set cannot move now, or "".
@@ -342,7 +362,7 @@ func (c *Configuration) TransferSocialSet(ctx context.Context, actor Actor, id s
 	if err := managesWorkspace(ctx, c.client, destination, actor.UserID, ""); err != nil {
 		return nil, err
 	}
-	if err := c.requireWorkspaceFeature(ctx, destination, contentDraftFeature); err != nil {
+	if err := requireTransferDestination(ctx, c.client, destination); err != nil {
 		return nil, err
 	}
 	files, err := c.copyTransferAssets(ctx, actor.OrganizationID, destination, set.ID)
@@ -451,8 +471,18 @@ func (c *Configuration) commitTransfer(ctx context.Context, actor Actor, prepare
 	if set.Version != version {
 		return nil, conflict("This profile changed since you previewed the move. Review it again, then move it.")
 	}
-	// The person must still own or administer the destination.
+	// Lock destination authority and re-check membership and plan entitlements
+	// inside the transaction so a downgrade or revocation cannot race asset copy.
+	if _, err := tx.PlatformExec(ctx, `SELECT id FROM organization WHERE id=$1 FOR SHARE`, destination); err != nil {
+		return nil, err
+	}
+	if _, err := tx.PlatformExec(ctx, `SELECT "organizationId" FROM workspace_entitlement WHERE "organizationId"=$1 FOR SHARE`, destination); err != nil {
+		return nil, err
+	}
 	if err := managesWorkspace(ctx, tx, destination, actor.UserID, " FOR SHARE OF m"); err != nil {
+		return nil, err
+	}
+	if err := requireTransferDestination(ctx, tx.Client(), destination); err != nil {
 		return nil, err
 	}
 	// Lock the set's drafts and accounts, and make writes that read them before

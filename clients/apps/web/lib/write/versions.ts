@@ -311,6 +311,8 @@ const PLATFORM_NAMES: Record<DraftChannel, { label: string; pattern: RegExp }> =
   facebook: { label: 'Facebook', pattern: /\bfacebook\b/i },
   pinterest: { label: 'Pinterest', pattern: /\bpinterest\b/i },
   gmb: { label: 'Google Business', pattern: /\bgoogle (?:my )?business\b/i },
+  devto: { label: 'Dev.to', pattern: /\bdev\.to\b/i },
+  hashnode: { label: 'Hashnode', pattern: /\bhashnode\b/i },
 }
 
 /**

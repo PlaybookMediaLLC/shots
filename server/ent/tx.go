@@ -30,6 +30,8 @@ type Tx struct {
 	Asset *AssetClient
 	// AssistantThread is the client for interacting with the AssistantThread builders.
 	AssistantThread *AssistantThreadClient
+	// AttributionEvent is the client for interacting with the AttributionEvent builders.
+	AttributionEvent *AttributionEventClient
 	// AudienceSubscriber is the client for interacting with the AudienceSubscriber builders.
 	AudienceSubscriber *AudienceSubscriberClient
 	// AuditDrain is the client for interacting with the AuditDrain builders.
@@ -108,6 +110,8 @@ type Tx struct {
 	ContentDraftSettings *ContentDraftSettingsClient
 	// ContentDraftTag is the client for interacting with the ContentDraftTag builders.
 	ContentDraftTag *ContentDraftTagClient
+	// ContentPillar is the client for interacting with the ContentPillar builders.
+	ContentPillar *ContentPillarClient
 	// Conversation is the client for interacting with the Conversation builders.
 	Conversation *ConversationClient
 	// ConversationMessage is the client for interacting with the ConversationMessage builders.
@@ -116,12 +120,18 @@ type Tx struct {
 	CreativeTemplate *CreativeTemplateClient
 	// CreativeVariant is the client for interacting with the CreativeVariant builders.
 	CreativeVariant *CreativeVariantClient
+	// CrossAccountQuote is the client for interacting with the CrossAccountQuote builders.
+	CrossAccountQuote *CrossAccountQuoteClient
 	// CustomerCommunication is the client for interacting with the CustomerCommunication builders.
 	CustomerCommunication *CustomerCommunicationClient
 	// DeploymentEvent is the client for interacting with the DeploymentEvent builders.
 	DeploymentEvent *DeploymentEventClient
 	// Design is the client for interacting with the Design builders.
 	Design *DesignClient
+	// EngagementOpportunity is the client for interacting with the EngagementOpportunity builders.
+	EngagementOpportunity *EngagementOpportunityClient
+	// EngagementTopic is the client for interacting with the EngagementTopic builders.
+	EngagementTopic *EngagementTopicClient
 	// EnrichmentRecord is the client for interacting with the EnrichmentRecord builders.
 	EnrichmentRecord *EnrichmentRecordClient
 	// EvidenceClearance is the client for interacting with the EvidenceClearance builders.
@@ -148,6 +158,8 @@ type Tx struct {
 	GitHubProductionPolicy *GitHubProductionPolicyClient
 	// GitHubRecoveryScan is the client for interacting with the GitHubRecoveryScan builders.
 	GitHubRecoveryScan *GitHubRecoveryScanClient
+	// GrowthBrief is the client for interacting with the GrowthBrief builders.
+	GrowthBrief *GrowthBriefClient
 	// IdealCustomerProfile is the client for interacting with the IdealCustomerProfile builders.
 	IdealCustomerProfile *IdealCustomerProfileClient
 	// IntegrationConnection is the client for interacting with the IntegrationConnection builders.
@@ -322,6 +334,10 @@ type Tx struct {
 	Session *SessionClient
 	// ShareLink is the client for interacting with the ShareLink builders.
 	ShareLink *ShareLinkClient
+	// ShortLink is the client for interacting with the ShortLink builders.
+	ShortLink *ShortLinkClient
+	// SocialInboxReply is the client for interacting with the SocialInboxReply builders.
+	SocialInboxReply *SocialInboxReplyClient
 	// SocialOAuthStart is the client for interacting with the SocialOAuthStart builders.
 	SocialOAuthStart *SocialOAuthStartClient
 	// SocialSet is the client for interacting with the SocialSet builders.
@@ -344,6 +360,8 @@ type Tx struct {
 	SupportAccessGrant *SupportAccessGrantClient
 	// SurfaceCapture is the client for interacting with the SurfaceCapture builders.
 	SurfaceCapture *SurfaceCaptureClient
+	// SwipeItem is the client for interacting with the SwipeItem builders.
+	SwipeItem *SwipeItemClient
 	// User is the client for interacting with the User builders.
 	User *UserClient
 	// UserAutomationEmailLog is the client for interacting with the UserAutomationEmailLog builders.
@@ -370,6 +388,10 @@ type Tx struct {
 	WebhookDeliveryAttempt *WebhookDeliveryAttemptClient
 	// WebhookSubscription is the client for interacting with the WebhookSubscription builders.
 	WebhookSubscription *WebhookSubscriptionClient
+	// WeeklyDigestConfig is the client for interacting with the WeeklyDigestConfig builders.
+	WeeklyDigestConfig *WeeklyDigestConfigClient
+	// WeeklyDigestRun is the client for interacting with the WeeklyDigestRun builders.
+	WeeklyDigestRun *WeeklyDigestRunClient
 	// WorkspaceAddon is the client for interacting with the WorkspaceAddon builders.
 	WorkspaceAddon *WorkspaceAddonClient
 	// WorkspaceCreditGrant is the client for interacting with the WorkspaceCreditGrant builders.
@@ -524,6 +546,7 @@ func (tx *Tx) init() {
 	tx.Approval = NewApprovalClient(tx.config)
 	tx.Asset = NewAssetClient(tx.config)
 	tx.AssistantThread = NewAssistantThreadClient(tx.config)
+	tx.AttributionEvent = NewAttributionEventClient(tx.config)
 	tx.AudienceSubscriber = NewAudienceSubscriberClient(tx.config)
 	tx.AuditDrain = NewAuditDrainClient(tx.config)
 	tx.AuditDrainDelivery = NewAuditDrainDeliveryClient(tx.config)
@@ -563,13 +586,17 @@ func (tx *Tx) init() {
 	tx.ContentDraftRevision = NewContentDraftRevisionClient(tx.config)
 	tx.ContentDraftSettings = NewContentDraftSettingsClient(tx.config)
 	tx.ContentDraftTag = NewContentDraftTagClient(tx.config)
+	tx.ContentPillar = NewContentPillarClient(tx.config)
 	tx.Conversation = NewConversationClient(tx.config)
 	tx.ConversationMessage = NewConversationMessageClient(tx.config)
 	tx.CreativeTemplate = NewCreativeTemplateClient(tx.config)
 	tx.CreativeVariant = NewCreativeVariantClient(tx.config)
+	tx.CrossAccountQuote = NewCrossAccountQuoteClient(tx.config)
 	tx.CustomerCommunication = NewCustomerCommunicationClient(tx.config)
 	tx.DeploymentEvent = NewDeploymentEventClient(tx.config)
 	tx.Design = NewDesignClient(tx.config)
+	tx.EngagementOpportunity = NewEngagementOpportunityClient(tx.config)
+	tx.EngagementTopic = NewEngagementTopicClient(tx.config)
 	tx.EnrichmentRecord = NewEnrichmentRecordClient(tx.config)
 	tx.EvidenceClearance = NewEvidenceClearanceClient(tx.config)
 	tx.EvidenceSource = NewEvidenceSourceClient(tx.config)
@@ -583,6 +610,7 @@ func (tx *Tx) init() {
 	tx.GitHubObservation = NewGitHubObservationClient(tx.config)
 	tx.GitHubProductionPolicy = NewGitHubProductionPolicyClient(tx.config)
 	tx.GitHubRecoveryScan = NewGitHubRecoveryScanClient(tx.config)
+	tx.GrowthBrief = NewGrowthBriefClient(tx.config)
 	tx.IdealCustomerProfile = NewIdealCustomerProfileClient(tx.config)
 	tx.IntegrationConnection = NewIntegrationConnectionClient(tx.config)
 	tx.Invitation = NewInvitationClient(tx.config)
@@ -670,6 +698,8 @@ func (tx *Tx) init() {
 	tx.ScreenshotCache = NewScreenshotCacheClient(tx.config)
 	tx.Session = NewSessionClient(tx.config)
 	tx.ShareLink = NewShareLinkClient(tx.config)
+	tx.ShortLink = NewShortLinkClient(tx.config)
+	tx.SocialInboxReply = NewSocialInboxReplyClient(tx.config)
 	tx.SocialOAuthStart = NewSocialOAuthStartClient(tx.config)
 	tx.SocialSet = NewSocialSetClient(tx.config)
 	tx.SocialSetWritingSample = NewSocialSetWritingSampleClient(tx.config)
@@ -681,6 +711,7 @@ func (tx *Tx) init() {
 	tx.StoreReviewComment = NewStoreReviewCommentClient(tx.config)
 	tx.SupportAccessGrant = NewSupportAccessGrantClient(tx.config)
 	tx.SurfaceCapture = NewSurfaceCaptureClient(tx.config)
+	tx.SwipeItem = NewSwipeItemClient(tx.config)
 	tx.User = NewUserClient(tx.config)
 	tx.UserAutomationEmailLog = NewUserAutomationEmailLogClient(tx.config)
 	tx.UserPreference = NewUserPreferenceClient(tx.config)
@@ -694,6 +725,8 @@ func (tx *Tx) init() {
 	tx.WebhookDelivery = NewWebhookDeliveryClient(tx.config)
 	tx.WebhookDeliveryAttempt = NewWebhookDeliveryAttemptClient(tx.config)
 	tx.WebhookSubscription = NewWebhookSubscriptionClient(tx.config)
+	tx.WeeklyDigestConfig = NewWeeklyDigestConfigClient(tx.config)
+	tx.WeeklyDigestRun = NewWeeklyDigestRunClient(tx.config)
 	tx.WorkspaceAddon = NewWorkspaceAddonClient(tx.config)
 	tx.WorkspaceCreditGrant = NewWorkspaceCreditGrantClient(tx.config)
 	tx.WorkspaceDeletion = NewWorkspaceDeletionClient(tx.config)

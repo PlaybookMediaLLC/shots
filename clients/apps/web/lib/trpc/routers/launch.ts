@@ -77,7 +77,7 @@ export function aiAllowed(
 export async function isAiEnabled(access: OrganizationAccess): Promise<boolean> {
   if (!isCampaignStudioConfigured()) return false
   const sdk = backendSDK(access)
-  if (!(await sdk.getFeatureDecision('workspace:paid')).allowed) return false
+  if (!(await sdk.getFeatureDecision('workspace:use')).allowed) return false
   const { workspace } = await sdk.getWorkspace()
   return aiAllowed(true, workspace?.workspaceSettings)
 }

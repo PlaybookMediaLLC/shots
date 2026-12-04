@@ -10,6 +10,7 @@ import (
 func (s *Server) registerAnnouncements(mux *http.ServeMux) {
 	mux.Handle("GET /v1/announcements", s.authenticateProduct(http.HandlerFunc(s.listAnnouncements)))
 	mux.Handle("POST /v1/announcements", s.authenticateProduct(http.HandlerFunc(s.scheduleAnnouncement)))
+	mux.Handle("POST /v1/announcements/broadcast", s.authenticateProduct(http.HandlerFunc(s.scheduleEmailBroadcast)))
 	mux.Handle("POST /v1/announcements/{id}/cancel", s.authenticateProduct(http.HandlerFunc(s.cancelAnnouncement)))
 	mux.Handle("GET /v1/audience/reach", s.authenticateProduct(http.HandlerFunc(s.getAudienceReach)))
 	mux.Handle("GET /v1/audience/subscribers", s.authenticateProduct(http.HandlerFunc(s.listAudienceSubscribers)))
@@ -50,6 +51,24 @@ func (s *Server) scheduleAnnouncement(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	result, err := s.configuration.ScheduleAnnouncement(r.Context(), workspaceActor(r), input)
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	status := http.StatusOK
+	if result.Created {
+		status = http.StatusCreated
+	}
+	writeJSON(w, status, result)
+}
+
+func (s *Server) scheduleEmailBroadcast(w http.ResponseWriter, r *http.Request) {
+	var input product.ScheduleBroadcastInput
+	if err := decodeJSON(r, &input); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid broadcast request")
+		return
+	}
+	result, err := s.configuration.ScheduleEmailBroadcast(r.Context(), workspaceActor(r), input)
 	if err != nil {
 		writeStoreError(w, err)
 		return

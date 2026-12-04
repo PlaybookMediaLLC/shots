@@ -213,6 +213,74 @@ func (_u *SocialSetUpdate) SetNillablePublicProfile(v *bool) *SocialSetUpdate {
 	return _u
 }
 
+// SetPublicBio sets the "public_bio" field.
+func (_u *SocialSetUpdate) SetPublicBio(v string) *SocialSetUpdate {
+	_u.mutation.SetPublicBio(v)
+	return _u
+}
+
+// SetNillablePublicBio sets the "public_bio" field if the given value is not nil.
+func (_u *SocialSetUpdate) SetNillablePublicBio(v *string) *SocialSetUpdate {
+	if v != nil {
+		_u.SetPublicBio(*v)
+	}
+	return _u
+}
+
+// ClearPublicBio clears the value of the "public_bio" field.
+func (_u *SocialSetUpdate) ClearPublicBio() *SocialSetUpdate {
+	_u.mutation.ClearPublicBio()
+	return _u
+}
+
+// SetPublicWebsiteURL sets the "public_website_url" field.
+func (_u *SocialSetUpdate) SetPublicWebsiteURL(v string) *SocialSetUpdate {
+	_u.mutation.SetPublicWebsiteURL(v)
+	return _u
+}
+
+// SetNillablePublicWebsiteURL sets the "public_website_url" field if the given value is not nil.
+func (_u *SocialSetUpdate) SetNillablePublicWebsiteURL(v *string) *SocialSetUpdate {
+	if v != nil {
+		_u.SetPublicWebsiteURL(*v)
+	}
+	return _u
+}
+
+// ClearPublicWebsiteURL clears the value of the "public_website_url" field.
+func (_u *SocialSetUpdate) ClearPublicWebsiteURL() *SocialSetUpdate {
+	_u.mutation.ClearPublicWebsiteURL()
+	return _u
+}
+
+// SetPublicEmailCapture sets the "public_email_capture" field.
+func (_u *SocialSetUpdate) SetPublicEmailCapture(v bool) *SocialSetUpdate {
+	_u.mutation.SetPublicEmailCapture(v)
+	return _u
+}
+
+// SetNillablePublicEmailCapture sets the "public_email_capture" field if the given value is not nil.
+func (_u *SocialSetUpdate) SetNillablePublicEmailCapture(v *bool) *SocialSetUpdate {
+	if v != nil {
+		_u.SetPublicEmailCapture(*v)
+	}
+	return _u
+}
+
+// SetPublicIndexable sets the "public_indexable" field.
+func (_u *SocialSetUpdate) SetPublicIndexable(v bool) *SocialSetUpdate {
+	_u.mutation.SetPublicIndexable(v)
+	return _u
+}
+
+// SetNillablePublicIndexable sets the "public_indexable" field if the given value is not nil.
+func (_u *SocialSetUpdate) SetNillablePublicIndexable(v *bool) *SocialSetUpdate {
+	if v != nil {
+		_u.SetPublicIndexable(*v)
+	}
+	return _u
+}
+
 // SetWritingAssistant sets the "writing_assistant" field.
 func (_u *SocialSetUpdate) SetWritingAssistant(v schema.WritingAssistant) *SocialSetUpdate {
 	_u.mutation.SetWritingAssistant(v)
@@ -416,6 +484,24 @@ func (_u *SocialSetUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.PublicProfile(); ok {
 		_spec.SetField(socialset.FieldPublicProfile, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.PublicBio(); ok {
+		_spec.SetField(socialset.FieldPublicBio, field.TypeString, value)
+	}
+	if _u.mutation.PublicBioCleared() {
+		_spec.ClearField(socialset.FieldPublicBio, field.TypeString)
+	}
+	if value, ok := _u.mutation.PublicWebsiteURL(); ok {
+		_spec.SetField(socialset.FieldPublicWebsiteURL, field.TypeString, value)
+	}
+	if _u.mutation.PublicWebsiteURLCleared() {
+		_spec.ClearField(socialset.FieldPublicWebsiteURL, field.TypeString)
+	}
+	if value, ok := _u.mutation.PublicEmailCapture(); ok {
+		_spec.SetField(socialset.FieldPublicEmailCapture, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.PublicIndexable(); ok {
+		_spec.SetField(socialset.FieldPublicIndexable, field.TypeBool, value)
 	}
 	if value, ok := _u.mutation.WritingAssistant(); ok {
 		_spec.SetField(socialset.FieldWritingAssistant, field.TypeJSON, value)
@@ -640,6 +726,74 @@ func (_u *SocialSetUpdateOne) SetPublicProfile(v bool) *SocialSetUpdateOne {
 func (_u *SocialSetUpdateOne) SetNillablePublicProfile(v *bool) *SocialSetUpdateOne {
 	if v != nil {
 		_u.SetPublicProfile(*v)
+	}
+	return _u
+}
+
+// SetPublicBio sets the "public_bio" field.
+func (_u *SocialSetUpdateOne) SetPublicBio(v string) *SocialSetUpdateOne {
+	_u.mutation.SetPublicBio(v)
+	return _u
+}
+
+// SetNillablePublicBio sets the "public_bio" field if the given value is not nil.
+func (_u *SocialSetUpdateOne) SetNillablePublicBio(v *string) *SocialSetUpdateOne {
+	if v != nil {
+		_u.SetPublicBio(*v)
+	}
+	return _u
+}
+
+// ClearPublicBio clears the value of the "public_bio" field.
+func (_u *SocialSetUpdateOne) ClearPublicBio() *SocialSetUpdateOne {
+	_u.mutation.ClearPublicBio()
+	return _u
+}
+
+// SetPublicWebsiteURL sets the "public_website_url" field.
+func (_u *SocialSetUpdateOne) SetPublicWebsiteURL(v string) *SocialSetUpdateOne {
+	_u.mutation.SetPublicWebsiteURL(v)
+	return _u
+}
+
+// SetNillablePublicWebsiteURL sets the "public_website_url" field if the given value is not nil.
+func (_u *SocialSetUpdateOne) SetNillablePublicWebsiteURL(v *string) *SocialSetUpdateOne {
+	if v != nil {
+		_u.SetPublicWebsiteURL(*v)
+	}
+	return _u
+}
+
+// ClearPublicWebsiteURL clears the value of the "public_website_url" field.
+func (_u *SocialSetUpdateOne) ClearPublicWebsiteURL() *SocialSetUpdateOne {
+	_u.mutation.ClearPublicWebsiteURL()
+	return _u
+}
+
+// SetPublicEmailCapture sets the "public_email_capture" field.
+func (_u *SocialSetUpdateOne) SetPublicEmailCapture(v bool) *SocialSetUpdateOne {
+	_u.mutation.SetPublicEmailCapture(v)
+	return _u
+}
+
+// SetNillablePublicEmailCapture sets the "public_email_capture" field if the given value is not nil.
+func (_u *SocialSetUpdateOne) SetNillablePublicEmailCapture(v *bool) *SocialSetUpdateOne {
+	if v != nil {
+		_u.SetPublicEmailCapture(*v)
+	}
+	return _u
+}
+
+// SetPublicIndexable sets the "public_indexable" field.
+func (_u *SocialSetUpdateOne) SetPublicIndexable(v bool) *SocialSetUpdateOne {
+	_u.mutation.SetPublicIndexable(v)
+	return _u
+}
+
+// SetNillablePublicIndexable sets the "public_indexable" field if the given value is not nil.
+func (_u *SocialSetUpdateOne) SetNillablePublicIndexable(v *bool) *SocialSetUpdateOne {
+	if v != nil {
+		_u.SetPublicIndexable(*v)
 	}
 	return _u
 }
@@ -877,6 +1031,24 @@ func (_u *SocialSetUpdateOne) sqlSave(ctx context.Context) (_node *SocialSet, er
 	}
 	if value, ok := _u.mutation.PublicProfile(); ok {
 		_spec.SetField(socialset.FieldPublicProfile, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.PublicBio(); ok {
+		_spec.SetField(socialset.FieldPublicBio, field.TypeString, value)
+	}
+	if _u.mutation.PublicBioCleared() {
+		_spec.ClearField(socialset.FieldPublicBio, field.TypeString)
+	}
+	if value, ok := _u.mutation.PublicWebsiteURL(); ok {
+		_spec.SetField(socialset.FieldPublicWebsiteURL, field.TypeString, value)
+	}
+	if _u.mutation.PublicWebsiteURLCleared() {
+		_spec.ClearField(socialset.FieldPublicWebsiteURL, field.TypeString)
+	}
+	if value, ok := _u.mutation.PublicEmailCapture(); ok {
+		_spec.SetField(socialset.FieldPublicEmailCapture, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.PublicIndexable(); ok {
+		_spec.SetField(socialset.FieldPublicIndexable, field.TypeBool, value)
 	}
 	if value, ok := _u.mutation.WritingAssistant(); ok {
 		_spec.SetField(socialset.FieldWritingAssistant, field.TypeJSON, value)

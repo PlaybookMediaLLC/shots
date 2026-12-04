@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "Shots Clipper",
+  "version": "0.1.0",
+  "description": "User-triggered clipper: save a selected quote or URL to your Shots Swipe File or open the page in Shots Studio. Zero background scraping.",
+  "permissions": ["activeTab", "storage", "scripting"],
+  "host_permissions": ["https://shots.playbookmedia.io/*"],
+  "optional_host_permissions": ["https://*/*", "http://localhost/*", "http://127.0.0.1/*"],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Clip to Shots"
+  }
+}

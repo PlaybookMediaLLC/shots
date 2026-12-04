@@ -353,6 +353,8 @@ const PLATFORM_SIZE_IDS: Record<DraftChannel, string> = {
   pinterest: 'pinterest-pin',
   // Google Business shows a post's image at 4:3.
   gmb: 'slide-4x3',
+  devto: 'x-post',
+  hashnode: 'x-post',
 }
 
 /** The export size a platform publishes a still image at. */

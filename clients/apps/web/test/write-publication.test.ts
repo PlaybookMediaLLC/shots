@@ -80,8 +80,8 @@ test('numbering is counted and applied for the X version only', () => {
   assert.equal(joined.target.replies, undefined)
 })
 
-test('a first comment reaches Instagram and stays off platforms without one', () => {
-  const commented = (channel: 'instagram' | 'facebook' | 'threads') => {
+test('a first comment reaches Instagram, Facebook, and Threads and stays off platforms without one', () => {
+  const commented = (channel: 'instagram' | 'facebook' | 'threads' | 'bluesky') => {
     const versions = withOptions(readVersions(undefined), channel, { firstComment: ' #launch ' })
     return buildPublication(draft({ platformVersions: versions }), {
       channel,
@@ -90,7 +90,8 @@ test('a first comment reaches Instagram and stays off platforms without one', ()
   }
   assert.equal(commented('instagram'), '#launch')
   assert.equal(commented('facebook'), '#launch')
-  assert.equal(commented('threads'), undefined)
+  assert.equal(commented('threads'), '#launch')
+  assert.equal(commented('bluesky'), undefined)
 })
 
 test('a manual LinkedIn version publishes its own text and options', () => {

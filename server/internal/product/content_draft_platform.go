@@ -372,7 +372,7 @@ func (c *Configuration) BestPostingTimes(ctx context.Context, actor Actor, socia
 		scheduledpost.StatusEQ(scheduledpost.StatusPUBLISHED), scheduledpost.SocialSetID(set.ID), scheduledpost.MetricsAtNotNil(),
 		scheduledpost.ScheduledForGTE(time.Now().AddDate(0, 0, -120)))
 	query.Where(scheduledpost.SocialSetID(set.ID))
-	posts, err := query.All(ctx)
+	posts, err := query.WithChannelConnection().All(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -381,7 +381,17 @@ func (c *Configuration) BestPostingTimes(ctx context.Context, actor Actor, socia
 		total float64
 	}
 	buckets := map[[2]int]*bucket{}
+	seenRemote := map[string]bool{}
 	measuredPosts := 0
+	addMeasurement := func(local time.Time, score float64) {
+		measuredPosts++
+		key := [2]int{int(local.Weekday()), local.Hour()}
+		if buckets[key] == nil {
+			buckets[key] = &bucket{}
+		}
+		buckets[key].count++
+		buckets[key].total += score
+	}
 	for _, post := range posts {
 		known := false
 		for _, metric := range []string{"replies", "comments", "quotes", "reposts", "shares", "retweets", "likes", "reactions", "bookmarks"} {
@@ -393,19 +403,16 @@ func (c *Configuration) BestPostingTimes(ctx context.Context, actor Actor, socia
 		if !known || !validMetrics(post.Metrics) {
 			continue
 		}
-		measuredPosts++
+		if post.RemotePostID != nil && post.Edges.ChannelConnection != nil && post.Edges.ChannelConnection.Platform != "" {
+			seenRemote[post.Edges.ChannelConnection.Platform+":"+*post.RemotePostID] = true
+		}
 		publishedAt := post.ScheduledFor
 		if post.PublishedAt != nil {
 			publishedAt = *post.PublishedAt
 		}
-		local := publishedAt.In(zone)
-		key := [2]int{int(local.Weekday()), local.Hour()}
-		if buckets[key] == nil {
-			buckets[key] = &bucket{}
-		}
-		buckets[key].count++
-		buckets[key].total += postScore(post.Metrics)
+		addMeasurement(publishedAt.In(zone), postScore(post.Metrics))
 	}
+	c.mergeImportedBestTimeBuckets(ctx, actor.OrganizationID, set.ID, zone, seenRemote, addMeasurement)
 	type ranked struct {
 		key     [2]int
 		average float64

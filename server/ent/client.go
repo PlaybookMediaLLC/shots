@@ -24,6 +24,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/approval"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/asset"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/assistantthread"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/attributionevent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/audiencesubscriber"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/auditdrain"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/auditdraindelivery"
@@ -63,13 +64,17 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentdraftrevision"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentdraftsettings"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentdrafttag"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentpillar"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/conversation"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/conversationmessage"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/creativetemplate"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/creativevariant"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/crossaccountquote"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/customercommunication"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/deploymentevent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/design"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/engagementopportunity"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/engagementtopic"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/enrichmentrecord"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/evidenceclearance"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/evidencesource"
@@ -83,6 +88,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/githubobservation"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/githubproductionpolicy"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/githubrecoveryscan"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/growthbrief"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/idealcustomerprofile"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/integrationconnection"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/invitation"
@@ -170,6 +176,8 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/screenshotcache"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/session"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/sharelink"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/shortlink"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/socialinboxreply"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/socialoauthstart"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/socialset"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/socialsetwritingsample"
@@ -181,6 +189,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/storereviewcomment"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/supportaccessgrant"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/surfacecapture"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/swipeitem"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/user"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/userautomationemaillog"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/userpreference"
@@ -194,6 +203,8 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/webhookdelivery"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/webhookdeliveryattempt"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/webhooksubscription"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/weeklydigestconfig"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/weeklydigestrun"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/workspaceaddon"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/workspacecreditgrant"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/workspacedeletion"
@@ -226,6 +237,8 @@ type Client struct {
 	Asset *AssetClient
 	// AssistantThread is the client for interacting with the AssistantThread builders.
 	AssistantThread *AssistantThreadClient
+	// AttributionEvent is the client for interacting with the AttributionEvent builders.
+	AttributionEvent *AttributionEventClient
 	// AudienceSubscriber is the client for interacting with the AudienceSubscriber builders.
 	AudienceSubscriber *AudienceSubscriberClient
 	// AuditDrain is the client for interacting with the AuditDrain builders.
@@ -304,6 +317,8 @@ type Client struct {
 	ContentDraftSettings *ContentDraftSettingsClient
 	// ContentDraftTag is the client for interacting with the ContentDraftTag builders.
 	ContentDraftTag *ContentDraftTagClient
+	// ContentPillar is the client for interacting with the ContentPillar builders.
+	ContentPillar *ContentPillarClient
 	// Conversation is the client for interacting with the Conversation builders.
 	Conversation *ConversationClient
 	// ConversationMessage is the client for interacting with the ConversationMessage builders.
@@ -312,12 +327,18 @@ type Client struct {
 	CreativeTemplate *CreativeTemplateClient
 	// CreativeVariant is the client for interacting with the CreativeVariant builders.
 	CreativeVariant *CreativeVariantClient
+	// CrossAccountQuote is the client for interacting with the CrossAccountQuote builders.
+	CrossAccountQuote *CrossAccountQuoteClient
 	// CustomerCommunication is the client for interacting with the CustomerCommunication builders.
 	CustomerCommunication *CustomerCommunicationClient
 	// DeploymentEvent is the client for interacting with the DeploymentEvent builders.
 	DeploymentEvent *DeploymentEventClient
 	// Design is the client for interacting with the Design builders.
 	Design *DesignClient
+	// EngagementOpportunity is the client for interacting with the EngagementOpportunity builders.
+	EngagementOpportunity *EngagementOpportunityClient
+	// EngagementTopic is the client for interacting with the EngagementTopic builders.
+	EngagementTopic *EngagementTopicClient
 	// EnrichmentRecord is the client for interacting with the EnrichmentRecord builders.
 	EnrichmentRecord *EnrichmentRecordClient
 	// EvidenceClearance is the client for interacting with the EvidenceClearance builders.
@@ -344,6 +365,8 @@ type Client struct {
 	GitHubProductionPolicy *GitHubProductionPolicyClient
 	// GitHubRecoveryScan is the client for interacting with the GitHubRecoveryScan builders.
 	GitHubRecoveryScan *GitHubRecoveryScanClient
+	// GrowthBrief is the client for interacting with the GrowthBrief builders.
+	GrowthBrief *GrowthBriefClient
 	// IdealCustomerProfile is the client for interacting with the IdealCustomerProfile builders.
 	IdealCustomerProfile *IdealCustomerProfileClient
 	// IntegrationConnection is the client for interacting with the IntegrationConnection builders.
@@ -518,6 +541,10 @@ type Client struct {
 	Session *SessionClient
 	// ShareLink is the client for interacting with the ShareLink builders.
 	ShareLink *ShareLinkClient
+	// ShortLink is the client for interacting with the ShortLink builders.
+	ShortLink *ShortLinkClient
+	// SocialInboxReply is the client for interacting with the SocialInboxReply builders.
+	SocialInboxReply *SocialInboxReplyClient
 	// SocialOAuthStart is the client for interacting with the SocialOAuthStart builders.
 	SocialOAuthStart *SocialOAuthStartClient
 	// SocialSet is the client for interacting with the SocialSet builders.
@@ -540,6 +567,8 @@ type Client struct {
 	SupportAccessGrant *SupportAccessGrantClient
 	// SurfaceCapture is the client for interacting with the SurfaceCapture builders.
 	SurfaceCapture *SurfaceCaptureClient
+	// SwipeItem is the client for interacting with the SwipeItem builders.
+	SwipeItem *SwipeItemClient
 	// User is the client for interacting with the User builders.
 	User *UserClient
 	// UserAutomationEmailLog is the client for interacting with the UserAutomationEmailLog builders.
@@ -566,6 +595,10 @@ type Client struct {
 	WebhookDeliveryAttempt *WebhookDeliveryAttemptClient
 	// WebhookSubscription is the client for interacting with the WebhookSubscription builders.
 	WebhookSubscription *WebhookSubscriptionClient
+	// WeeklyDigestConfig is the client for interacting with the WeeklyDigestConfig builders.
+	WeeklyDigestConfig *WeeklyDigestConfigClient
+	// WeeklyDigestRun is the client for interacting with the WeeklyDigestRun builders.
+	WeeklyDigestRun *WeeklyDigestRunClient
 	// WorkspaceAddon is the client for interacting with the WorkspaceAddon builders.
 	WorkspaceAddon *WorkspaceAddonClient
 	// WorkspaceCreditGrant is the client for interacting with the WorkspaceCreditGrant builders.
@@ -600,6 +633,7 @@ func (c *Client) init() {
 	c.Approval = NewApprovalClient(c.config)
 	c.Asset = NewAssetClient(c.config)
 	c.AssistantThread = NewAssistantThreadClient(c.config)
+	c.AttributionEvent = NewAttributionEventClient(c.config)
 	c.AudienceSubscriber = NewAudienceSubscriberClient(c.config)
 	c.AuditDrain = NewAuditDrainClient(c.config)
 	c.AuditDrainDelivery = NewAuditDrainDeliveryClient(c.config)
@@ -639,13 +673,17 @@ func (c *Client) init() {
 	c.ContentDraftRevision = NewContentDraftRevisionClient(c.config)
 	c.ContentDraftSettings = NewContentDraftSettingsClient(c.config)
 	c.ContentDraftTag = NewContentDraftTagClient(c.config)
+	c.ContentPillar = NewContentPillarClient(c.config)
 	c.Conversation = NewConversationClient(c.config)
 	c.ConversationMessage = NewConversationMessageClient(c.config)
 	c.CreativeTemplate = NewCreativeTemplateClient(c.config)
 	c.CreativeVariant = NewCreativeVariantClient(c.config)
+	c.CrossAccountQuote = NewCrossAccountQuoteClient(c.config)
 	c.CustomerCommunication = NewCustomerCommunicationClient(c.config)
 	c.DeploymentEvent = NewDeploymentEventClient(c.config)
 	c.Design = NewDesignClient(c.config)
+	c.EngagementOpportunity = NewEngagementOpportunityClient(c.config)
+	c.EngagementTopic = NewEngagementTopicClient(c.config)
 	c.EnrichmentRecord = NewEnrichmentRecordClient(c.config)
 	c.EvidenceClearance = NewEvidenceClearanceClient(c.config)
 	c.EvidenceSource = NewEvidenceSourceClient(c.config)
@@ -659,6 +697,7 @@ func (c *Client) init() {
 	c.GitHubObservation = NewGitHubObservationClient(c.config)
 	c.GitHubProductionPolicy = NewGitHubProductionPolicyClient(c.config)
 	c.GitHubRecoveryScan = NewGitHubRecoveryScanClient(c.config)
+	c.GrowthBrief = NewGrowthBriefClient(c.config)
 	c.IdealCustomerProfile = NewIdealCustomerProfileClient(c.config)
 	c.IntegrationConnection = NewIntegrationConnectionClient(c.config)
 	c.Invitation = NewInvitationClient(c.config)
@@ -746,6 +785,8 @@ func (c *Client) init() {
 	c.ScreenshotCache = NewScreenshotCacheClient(c.config)
 	c.Session = NewSessionClient(c.config)
 	c.ShareLink = NewShareLinkClient(c.config)
+	c.ShortLink = NewShortLinkClient(c.config)
+	c.SocialInboxReply = NewSocialInboxReplyClient(c.config)
 	c.SocialOAuthStart = NewSocialOAuthStartClient(c.config)
 	c.SocialSet = NewSocialSetClient(c.config)
 	c.SocialSetWritingSample = NewSocialSetWritingSampleClient(c.config)
@@ -757,6 +798,7 @@ func (c *Client) init() {
 	c.StoreReviewComment = NewStoreReviewCommentClient(c.config)
 	c.SupportAccessGrant = NewSupportAccessGrantClient(c.config)
 	c.SurfaceCapture = NewSurfaceCaptureClient(c.config)
+	c.SwipeItem = NewSwipeItemClient(c.config)
 	c.User = NewUserClient(c.config)
 	c.UserAutomationEmailLog = NewUserAutomationEmailLogClient(c.config)
 	c.UserPreference = NewUserPreferenceClient(c.config)
@@ -770,6 +812,8 @@ func (c *Client) init() {
 	c.WebhookDelivery = NewWebhookDeliveryClient(c.config)
 	c.WebhookDeliveryAttempt = NewWebhookDeliveryAttemptClient(c.config)
 	c.WebhookSubscription = NewWebhookSubscriptionClient(c.config)
+	c.WeeklyDigestConfig = NewWeeklyDigestConfigClient(c.config)
+	c.WeeklyDigestRun = NewWeeklyDigestRunClient(c.config)
 	c.WorkspaceAddon = NewWorkspaceAddonClient(c.config)
 	c.WorkspaceCreditGrant = NewWorkspaceCreditGrantClient(c.config)
 	c.WorkspaceDeletion = NewWorkspaceDeletionClient(c.config)
@@ -878,6 +922,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		Approval:                        NewApprovalClient(cfg),
 		Asset:                           NewAssetClient(cfg),
 		AssistantThread:                 NewAssistantThreadClient(cfg),
+		AttributionEvent:                NewAttributionEventClient(cfg),
 		AudienceSubscriber:              NewAudienceSubscriberClient(cfg),
 		AuditDrain:                      NewAuditDrainClient(cfg),
 		AuditDrainDelivery:              NewAuditDrainDeliveryClient(cfg),
@@ -917,13 +962,17 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		ContentDraftRevision:            NewContentDraftRevisionClient(cfg),
 		ContentDraftSettings:            NewContentDraftSettingsClient(cfg),
 		ContentDraftTag:                 NewContentDraftTagClient(cfg),
+		ContentPillar:                   NewContentPillarClient(cfg),
 		Conversation:                    NewConversationClient(cfg),
 		ConversationMessage:             NewConversationMessageClient(cfg),
 		CreativeTemplate:                NewCreativeTemplateClient(cfg),
 		CreativeVariant:                 NewCreativeVariantClient(cfg),
+		CrossAccountQuote:               NewCrossAccountQuoteClient(cfg),
 		CustomerCommunication:           NewCustomerCommunicationClient(cfg),
 		DeploymentEvent:                 NewDeploymentEventClient(cfg),
 		Design:                          NewDesignClient(cfg),
+		EngagementOpportunity:           NewEngagementOpportunityClient(cfg),
+		EngagementTopic:                 NewEngagementTopicClient(cfg),
 		EnrichmentRecord:                NewEnrichmentRecordClient(cfg),
 		EvidenceClearance:               NewEvidenceClearanceClient(cfg),
 		EvidenceSource:                  NewEvidenceSourceClient(cfg),
@@ -937,6 +986,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		GitHubObservation:               NewGitHubObservationClient(cfg),
 		GitHubProductionPolicy:          NewGitHubProductionPolicyClient(cfg),
 		GitHubRecoveryScan:              NewGitHubRecoveryScanClient(cfg),
+		GrowthBrief:                     NewGrowthBriefClient(cfg),
 		IdealCustomerProfile:            NewIdealCustomerProfileClient(cfg),
 		IntegrationConnection:           NewIntegrationConnectionClient(cfg),
 		Invitation:                      NewInvitationClient(cfg),
@@ -1024,6 +1074,8 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		ScreenshotCache:                 NewScreenshotCacheClient(cfg),
 		Session:                         NewSessionClient(cfg),
 		ShareLink:                       NewShareLinkClient(cfg),
+		ShortLink:                       NewShortLinkClient(cfg),
+		SocialInboxReply:                NewSocialInboxReplyClient(cfg),
 		SocialOAuthStart:                NewSocialOAuthStartClient(cfg),
 		SocialSet:                       NewSocialSetClient(cfg),
 		SocialSetWritingSample:          NewSocialSetWritingSampleClient(cfg),
@@ -1035,6 +1087,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		StoreReviewComment:              NewStoreReviewCommentClient(cfg),
 		SupportAccessGrant:              NewSupportAccessGrantClient(cfg),
 		SurfaceCapture:                  NewSurfaceCaptureClient(cfg),
+		SwipeItem:                       NewSwipeItemClient(cfg),
 		User:                            NewUserClient(cfg),
 		UserAutomationEmailLog:          NewUserAutomationEmailLogClient(cfg),
 		UserPreference:                  NewUserPreferenceClient(cfg),
@@ -1048,6 +1101,8 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		WebhookDelivery:                 NewWebhookDeliveryClient(cfg),
 		WebhookDeliveryAttempt:          NewWebhookDeliveryAttemptClient(cfg),
 		WebhookSubscription:             NewWebhookSubscriptionClient(cfg),
+		WeeklyDigestConfig:              NewWeeklyDigestConfigClient(cfg),
+		WeeklyDigestRun:                 NewWeeklyDigestRunClient(cfg),
 		WorkspaceAddon:                  NewWorkspaceAddonClient(cfg),
 		WorkspaceCreditGrant:            NewWorkspaceCreditGrantClient(cfg),
 		WorkspaceDeletion:               NewWorkspaceDeletionClient(cfg),
@@ -1083,6 +1138,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		Approval:                        NewApprovalClient(cfg),
 		Asset:                           NewAssetClient(cfg),
 		AssistantThread:                 NewAssistantThreadClient(cfg),
+		AttributionEvent:                NewAttributionEventClient(cfg),
 		AudienceSubscriber:              NewAudienceSubscriberClient(cfg),
 		AuditDrain:                      NewAuditDrainClient(cfg),
 		AuditDrainDelivery:              NewAuditDrainDeliveryClient(cfg),
@@ -1122,13 +1178,17 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		ContentDraftRevision:            NewContentDraftRevisionClient(cfg),
 		ContentDraftSettings:            NewContentDraftSettingsClient(cfg),
 		ContentDraftTag:                 NewContentDraftTagClient(cfg),
+		ContentPillar:                   NewContentPillarClient(cfg),
 		Conversation:                    NewConversationClient(cfg),
 		ConversationMessage:             NewConversationMessageClient(cfg),
 		CreativeTemplate:                NewCreativeTemplateClient(cfg),
 		CreativeVariant:                 NewCreativeVariantClient(cfg),
+		CrossAccountQuote:               NewCrossAccountQuoteClient(cfg),
 		CustomerCommunication:           NewCustomerCommunicationClient(cfg),
 		DeploymentEvent:                 NewDeploymentEventClient(cfg),
 		Design:                          NewDesignClient(cfg),
+		EngagementOpportunity:           NewEngagementOpportunityClient(cfg),
+		EngagementTopic:                 NewEngagementTopicClient(cfg),
 		EnrichmentRecord:                NewEnrichmentRecordClient(cfg),
 		EvidenceClearance:               NewEvidenceClearanceClient(cfg),
 		EvidenceSource:                  NewEvidenceSourceClient(cfg),
@@ -1142,6 +1202,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		GitHubObservation:               NewGitHubObservationClient(cfg),
 		GitHubProductionPolicy:          NewGitHubProductionPolicyClient(cfg),
 		GitHubRecoveryScan:              NewGitHubRecoveryScanClient(cfg),
+		GrowthBrief:                     NewGrowthBriefClient(cfg),
 		IdealCustomerProfile:            NewIdealCustomerProfileClient(cfg),
 		IntegrationConnection:           NewIntegrationConnectionClient(cfg),
 		Invitation:                      NewInvitationClient(cfg),
@@ -1229,6 +1290,8 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		ScreenshotCache:                 NewScreenshotCacheClient(cfg),
 		Session:                         NewSessionClient(cfg),
 		ShareLink:                       NewShareLinkClient(cfg),
+		ShortLink:                       NewShortLinkClient(cfg),
+		SocialInboxReply:                NewSocialInboxReplyClient(cfg),
 		SocialOAuthStart:                NewSocialOAuthStartClient(cfg),
 		SocialSet:                       NewSocialSetClient(cfg),
 		SocialSetWritingSample:          NewSocialSetWritingSampleClient(cfg),
@@ -1240,6 +1303,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		StoreReviewComment:              NewStoreReviewCommentClient(cfg),
 		SupportAccessGrant:              NewSupportAccessGrantClient(cfg),
 		SurfaceCapture:                  NewSurfaceCaptureClient(cfg),
+		SwipeItem:                       NewSwipeItemClient(cfg),
 		User:                            NewUserClient(cfg),
 		UserAutomationEmailLog:          NewUserAutomationEmailLogClient(cfg),
 		UserPreference:                  NewUserPreferenceClient(cfg),
@@ -1253,6 +1317,8 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		WebhookDelivery:                 NewWebhookDeliveryClient(cfg),
 		WebhookDeliveryAttempt:          NewWebhookDeliveryAttemptClient(cfg),
 		WebhookSubscription:             NewWebhookSubscriptionClient(cfg),
+		WeeklyDigestConfig:              NewWeeklyDigestConfigClient(cfg),
+		WeeklyDigestRun:                 NewWeeklyDigestRunClient(cfg),
 		WorkspaceAddon:                  NewWorkspaceAddonClient(cfg),
 		WorkspaceCreditGrant:            NewWorkspaceCreditGrantClient(cfg),
 		WorkspaceDeletion:               NewWorkspaceDeletionClient(cfg),
@@ -1291,40 +1357,42 @@ func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
 		c.AccountDeletionRequest, c.AgentAuthorization, c.AnalyticsAccount,
 		c.AnalyticsPost, c.AnalyticsSnapshot, c.Apikey, c.Approval, c.Asset,
-		c.AssistantThread, c.AudienceSubscriber, c.AuditDrain, c.AuditDrainDelivery,
-		c.AuditLog, c.AuditOutbox, c.AuditRetentionPolicy, c.BillingEntitlementEvent,
-		c.BrandKit, c.BrandProfile, c.CalendarMutation, c.CalendarNote, c.Campaign,
-		c.CampaignAsset, c.CampaignPlan, c.CampaignPost, c.CampaignRevision,
-		c.CaptureAttempt, c.CaptureAuthAttempt, c.CaptureAuthRecipeVersion,
-		c.CaptureEmailAuthConfig, c.CaptureInboundReceipt, c.CaptureJob,
-		c.CaptureRecipe, c.ChannelConnection, c.ClaimPathBinding, c.ClaimSupport,
-		c.ClaimSupportSet, c.ClaimVerification, c.CommunicationAttempt,
+		c.AssistantThread, c.AttributionEvent, c.AudienceSubscriber, c.AuditDrain,
+		c.AuditDrainDelivery, c.AuditLog, c.AuditOutbox, c.AuditRetentionPolicy,
+		c.BillingEntitlementEvent, c.BrandKit, c.BrandProfile, c.CalendarMutation,
+		c.CalendarNote, c.Campaign, c.CampaignAsset, c.CampaignPlan, c.CampaignPost,
+		c.CampaignRevision, c.CaptureAttempt, c.CaptureAuthAttempt,
+		c.CaptureAuthRecipeVersion, c.CaptureEmailAuthConfig, c.CaptureInboundReceipt,
+		c.CaptureJob, c.CaptureRecipe, c.ChannelConnection, c.ClaimPathBinding,
+		c.ClaimSupport, c.ClaimSupportSet, c.ClaimVerification, c.CommunicationAttempt,
 		c.CommunicationRecipient, c.ContentAngle, c.ContentBatch, c.ContentBatchItem,
 		c.ContentBatchRun, c.ContentDraft, c.ContentDraftFinisher,
 		c.ContentDraftRevision, c.ContentDraftSettings, c.ContentDraftTag,
-		c.Conversation, c.ConversationMessage, c.CreativeTemplate, c.CreativeVariant,
-		c.CustomerCommunication, c.DeploymentEvent, c.Design, c.EnrichmentRecord,
-		c.EvidenceClearance, c.EvidenceSource, c.EvidenceVersion, c.FrontendActivation,
-		c.FrontendObservation, c.FrontendSource, c.GitHubDeliveryRecovery,
-		c.GitHubInstallStart, c.GitHubInstallation, c.GitHubObservation,
-		c.GitHubProductionPolicy, c.GitHubRecoveryScan, c.IdealCustomerProfile,
-		c.IntegrationConnection, c.Invitation, c.KitArtifactClaim,
-		c.KitArtifactRevision, c.KitExport, c.KitMember, c.KitReviewDecision,
-		c.KitRevision, c.KitSourcePin, c.LaunchRun, c.LaunchRunStep, c.Member,
-		c.OnboardingRun, c.Organization, c.OrganizationEnterpriseSettings,
-		c.OutboxEvent, c.PageKnowledge, c.PermissionGroup, c.PermissionGroupMember,
-		c.PlatformAppConnection, c.PlatformAutoDMCampaign, c.PlatformAutoDMDelivery,
-		c.PlatformAutoDMOptOut, c.PlatformAutoDMRecipient, c.PlatformCreativeSet,
-		c.PlatformCreativeSetVersion, c.PlatformDraftImport,
-		c.PlatformFounderHubDevice, c.PlatformFounderHubDeviceCommand,
-		c.PlatformFounderHubRevision, c.PlatformFounderHubSettings,
-		c.PlatformFounderHubTemplate, c.PlatformFounderHubUser,
-		c.PlatformFounderHubWorkspace, c.PlatformNotificationDelivery,
-		c.PlatformNotificationInbox, c.PlatformNotificationPolicy,
-		c.PlatformNotificationPreference, c.PlatformNotificationSeenAction,
-		c.PlatformOAuthAccessToken, c.PlatformOAuthClient, c.PlatformOAuthConsent,
-		c.PlatformOAuthJWK, c.PlatformOAuthRefreshToken, c.PlatformSignupSource,
-		c.PlatformSlackConnection, c.PlatformSlackInstallation, c.PlatformSlackPacing,
+		c.ContentPillar, c.Conversation, c.ConversationMessage, c.CreativeTemplate,
+		c.CreativeVariant, c.CrossAccountQuote, c.CustomerCommunication,
+		c.DeploymentEvent, c.Design, c.EngagementOpportunity, c.EngagementTopic,
+		c.EnrichmentRecord, c.EvidenceClearance, c.EvidenceSource, c.EvidenceVersion,
+		c.FrontendActivation, c.FrontendObservation, c.FrontendSource,
+		c.GitHubDeliveryRecovery, c.GitHubInstallStart, c.GitHubInstallation,
+		c.GitHubObservation, c.GitHubProductionPolicy, c.GitHubRecoveryScan,
+		c.GrowthBrief, c.IdealCustomerProfile, c.IntegrationConnection, c.Invitation,
+		c.KitArtifactClaim, c.KitArtifactRevision, c.KitExport, c.KitMember,
+		c.KitReviewDecision, c.KitRevision, c.KitSourcePin, c.LaunchRun,
+		c.LaunchRunStep, c.Member, c.OnboardingRun, c.Organization,
+		c.OrganizationEnterpriseSettings, c.OutboxEvent, c.PageKnowledge,
+		c.PermissionGroup, c.PermissionGroupMember, c.PlatformAppConnection,
+		c.PlatformAutoDMCampaign, c.PlatformAutoDMDelivery, c.PlatformAutoDMOptOut,
+		c.PlatformAutoDMRecipient, c.PlatformCreativeSet, c.PlatformCreativeSetVersion,
+		c.PlatformDraftImport, c.PlatformFounderHubDevice,
+		c.PlatformFounderHubDeviceCommand, c.PlatformFounderHubRevision,
+		c.PlatformFounderHubSettings, c.PlatformFounderHubTemplate,
+		c.PlatformFounderHubUser, c.PlatformFounderHubWorkspace,
+		c.PlatformNotificationDelivery, c.PlatformNotificationInbox,
+		c.PlatformNotificationPolicy, c.PlatformNotificationPreference,
+		c.PlatformNotificationSeenAction, c.PlatformOAuthAccessToken,
+		c.PlatformOAuthClient, c.PlatformOAuthConsent, c.PlatformOAuthJWK,
+		c.PlatformOAuthRefreshToken, c.PlatformSignupSource, c.PlatformSlackConnection,
+		c.PlatformSlackInstallation, c.PlatformSlackPacing,
 		c.PlatformSlackPersonalConnection, c.PlatformSocialMention,
 		c.PlatformSocialObservation, c.PlatformWorkspaceCreation, c.PostAutomationRun,
 		c.PostDeletion, c.ProductProfile, c.ProductSurface, c.Project,
@@ -1336,16 +1404,18 @@ func (c *Client) Use(hooks ...Hook) {
 		c.ReleaseQualificationAsset, c.ReleaseQualificationDecision,
 		c.ReleaseQualificationSource, c.ReleaseReadiness, c.ReleaseSourceBinding,
 		c.ReleaseSourceEvent, c.ReleaseSourceObservation, c.ReleaseSpec,
-		c.ScheduledPost, c.ScreenshotCache, c.Session, c.ShareLink, c.SocialOAuthStart,
-		c.SocialSet, c.SocialSetWritingSample, c.SocialTenantBinding, c.SourceApp,
-		c.SourceChange, c.StorePublishingCredential, c.StoreReview,
-		c.StoreReviewComment, c.SupportAccessGrant, c.SurfaceCapture, c.User,
+		c.ScheduledPost, c.ScreenshotCache, c.Session, c.ShareLink, c.ShortLink,
+		c.SocialInboxReply, c.SocialOAuthStart, c.SocialSet, c.SocialSetWritingSample,
+		c.SocialTenantBinding, c.SourceApp, c.SourceChange,
+		c.StorePublishingCredential, c.StoreReview, c.StoreReviewComment,
+		c.SupportAccessGrant, c.SurfaceCapture, c.SwipeItem, c.User,
 		c.UserAutomationEmailLog, c.UserPreference, c.VideoTranscodeJob,
 		c.VoiceAudioRun, c.VoiceCommand, c.VoiceMemberSettings, c.VoiceNote,
 		c.VoiceSettings, c.VoiceTranscriptRevision, c.WebhookDelivery,
-		c.WebhookDeliveryAttempt, c.WebhookSubscription, c.WorkspaceAddon,
-		c.WorkspaceCreditGrant, c.WorkspaceDeletion, c.WorkspaceEntitlement,
-		c.WorkspaceGitHubInstallation, c.WorkspaceSettings, c.XLinkPostUsage,
+		c.WebhookDeliveryAttempt, c.WebhookSubscription, c.WeeklyDigestConfig,
+		c.WeeklyDigestRun, c.WorkspaceAddon, c.WorkspaceCreditGrant,
+		c.WorkspaceDeletion, c.WorkspaceEntitlement, c.WorkspaceGitHubInstallation,
+		c.WorkspaceSettings, c.XLinkPostUsage,
 	} {
 		n.Use(hooks...)
 	}
@@ -1357,40 +1427,42 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
 		c.AccountDeletionRequest, c.AgentAuthorization, c.AnalyticsAccount,
 		c.AnalyticsPost, c.AnalyticsSnapshot, c.Apikey, c.Approval, c.Asset,
-		c.AssistantThread, c.AudienceSubscriber, c.AuditDrain, c.AuditDrainDelivery,
-		c.AuditLog, c.AuditOutbox, c.AuditRetentionPolicy, c.BillingEntitlementEvent,
-		c.BrandKit, c.BrandProfile, c.CalendarMutation, c.CalendarNote, c.Campaign,
-		c.CampaignAsset, c.CampaignPlan, c.CampaignPost, c.CampaignRevision,
-		c.CaptureAttempt, c.CaptureAuthAttempt, c.CaptureAuthRecipeVersion,
-		c.CaptureEmailAuthConfig, c.CaptureInboundReceipt, c.CaptureJob,
-		c.CaptureRecipe, c.ChannelConnection, c.ClaimPathBinding, c.ClaimSupport,
-		c.ClaimSupportSet, c.ClaimVerification, c.CommunicationAttempt,
+		c.AssistantThread, c.AttributionEvent, c.AudienceSubscriber, c.AuditDrain,
+		c.AuditDrainDelivery, c.AuditLog, c.AuditOutbox, c.AuditRetentionPolicy,
+		c.BillingEntitlementEvent, c.BrandKit, c.BrandProfile, c.CalendarMutation,
+		c.CalendarNote, c.Campaign, c.CampaignAsset, c.CampaignPlan, c.CampaignPost,
+		c.CampaignRevision, c.CaptureAttempt, c.CaptureAuthAttempt,
+		c.CaptureAuthRecipeVersion, c.CaptureEmailAuthConfig, c.CaptureInboundReceipt,
+		c.CaptureJob, c.CaptureRecipe, c.ChannelConnection, c.ClaimPathBinding,
+		c.ClaimSupport, c.ClaimSupportSet, c.ClaimVerification, c.CommunicationAttempt,
 		c.CommunicationRecipient, c.ContentAngle, c.ContentBatch, c.ContentBatchItem,
 		c.ContentBatchRun, c.ContentDraft, c.ContentDraftFinisher,
 		c.ContentDraftRevision, c.ContentDraftSettings, c.ContentDraftTag,
-		c.Conversation, c.ConversationMessage, c.CreativeTemplate, c.CreativeVariant,
-		c.CustomerCommunication, c.DeploymentEvent, c.Design, c.EnrichmentRecord,
-		c.EvidenceClearance, c.EvidenceSource, c.EvidenceVersion, c.FrontendActivation,
-		c.FrontendObservation, c.FrontendSource, c.GitHubDeliveryRecovery,
-		c.GitHubInstallStart, c.GitHubInstallation, c.GitHubObservation,
-		c.GitHubProductionPolicy, c.GitHubRecoveryScan, c.IdealCustomerProfile,
-		c.IntegrationConnection, c.Invitation, c.KitArtifactClaim,
-		c.KitArtifactRevision, c.KitExport, c.KitMember, c.KitReviewDecision,
-		c.KitRevision, c.KitSourcePin, c.LaunchRun, c.LaunchRunStep, c.Member,
-		c.OnboardingRun, c.Organization, c.OrganizationEnterpriseSettings,
-		c.OutboxEvent, c.PageKnowledge, c.PermissionGroup, c.PermissionGroupMember,
-		c.PlatformAppConnection, c.PlatformAutoDMCampaign, c.PlatformAutoDMDelivery,
-		c.PlatformAutoDMOptOut, c.PlatformAutoDMRecipient, c.PlatformCreativeSet,
-		c.PlatformCreativeSetVersion, c.PlatformDraftImport,
-		c.PlatformFounderHubDevice, c.PlatformFounderHubDeviceCommand,
-		c.PlatformFounderHubRevision, c.PlatformFounderHubSettings,
-		c.PlatformFounderHubTemplate, c.PlatformFounderHubUser,
-		c.PlatformFounderHubWorkspace, c.PlatformNotificationDelivery,
-		c.PlatformNotificationInbox, c.PlatformNotificationPolicy,
-		c.PlatformNotificationPreference, c.PlatformNotificationSeenAction,
-		c.PlatformOAuthAccessToken, c.PlatformOAuthClient, c.PlatformOAuthConsent,
-		c.PlatformOAuthJWK, c.PlatformOAuthRefreshToken, c.PlatformSignupSource,
-		c.PlatformSlackConnection, c.PlatformSlackInstallation, c.PlatformSlackPacing,
+		c.ContentPillar, c.Conversation, c.ConversationMessage, c.CreativeTemplate,
+		c.CreativeVariant, c.CrossAccountQuote, c.CustomerCommunication,
+		c.DeploymentEvent, c.Design, c.EngagementOpportunity, c.EngagementTopic,
+		c.EnrichmentRecord, c.EvidenceClearance, c.EvidenceSource, c.EvidenceVersion,
+		c.FrontendActivation, c.FrontendObservation, c.FrontendSource,
+		c.GitHubDeliveryRecovery, c.GitHubInstallStart, c.GitHubInstallation,
+		c.GitHubObservation, c.GitHubProductionPolicy, c.GitHubRecoveryScan,
+		c.GrowthBrief, c.IdealCustomerProfile, c.IntegrationConnection, c.Invitation,
+		c.KitArtifactClaim, c.KitArtifactRevision, c.KitExport, c.KitMember,
+		c.KitReviewDecision, c.KitRevision, c.KitSourcePin, c.LaunchRun,
+		c.LaunchRunStep, c.Member, c.OnboardingRun, c.Organization,
+		c.OrganizationEnterpriseSettings, c.OutboxEvent, c.PageKnowledge,
+		c.PermissionGroup, c.PermissionGroupMember, c.PlatformAppConnection,
+		c.PlatformAutoDMCampaign, c.PlatformAutoDMDelivery, c.PlatformAutoDMOptOut,
+		c.PlatformAutoDMRecipient, c.PlatformCreativeSet, c.PlatformCreativeSetVersion,
+		c.PlatformDraftImport, c.PlatformFounderHubDevice,
+		c.PlatformFounderHubDeviceCommand, c.PlatformFounderHubRevision,
+		c.PlatformFounderHubSettings, c.PlatformFounderHubTemplate,
+		c.PlatformFounderHubUser, c.PlatformFounderHubWorkspace,
+		c.PlatformNotificationDelivery, c.PlatformNotificationInbox,
+		c.PlatformNotificationPolicy, c.PlatformNotificationPreference,
+		c.PlatformNotificationSeenAction, c.PlatformOAuthAccessToken,
+		c.PlatformOAuthClient, c.PlatformOAuthConsent, c.PlatformOAuthJWK,
+		c.PlatformOAuthRefreshToken, c.PlatformSignupSource, c.PlatformSlackConnection,
+		c.PlatformSlackInstallation, c.PlatformSlackPacing,
 		c.PlatformSlackPersonalConnection, c.PlatformSocialMention,
 		c.PlatformSocialObservation, c.PlatformWorkspaceCreation, c.PostAutomationRun,
 		c.PostDeletion, c.ProductProfile, c.ProductSurface, c.Project,
@@ -1402,16 +1474,18 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.ReleaseQualificationAsset, c.ReleaseQualificationDecision,
 		c.ReleaseQualificationSource, c.ReleaseReadiness, c.ReleaseSourceBinding,
 		c.ReleaseSourceEvent, c.ReleaseSourceObservation, c.ReleaseSpec,
-		c.ScheduledPost, c.ScreenshotCache, c.Session, c.ShareLink, c.SocialOAuthStart,
-		c.SocialSet, c.SocialSetWritingSample, c.SocialTenantBinding, c.SourceApp,
-		c.SourceChange, c.StorePublishingCredential, c.StoreReview,
-		c.StoreReviewComment, c.SupportAccessGrant, c.SurfaceCapture, c.User,
+		c.ScheduledPost, c.ScreenshotCache, c.Session, c.ShareLink, c.ShortLink,
+		c.SocialInboxReply, c.SocialOAuthStart, c.SocialSet, c.SocialSetWritingSample,
+		c.SocialTenantBinding, c.SourceApp, c.SourceChange,
+		c.StorePublishingCredential, c.StoreReview, c.StoreReviewComment,
+		c.SupportAccessGrant, c.SurfaceCapture, c.SwipeItem, c.User,
 		c.UserAutomationEmailLog, c.UserPreference, c.VideoTranscodeJob,
 		c.VoiceAudioRun, c.VoiceCommand, c.VoiceMemberSettings, c.VoiceNote,
 		c.VoiceSettings, c.VoiceTranscriptRevision, c.WebhookDelivery,
-		c.WebhookDeliveryAttempt, c.WebhookSubscription, c.WorkspaceAddon,
-		c.WorkspaceCreditGrant, c.WorkspaceDeletion, c.WorkspaceEntitlement,
-		c.WorkspaceGitHubInstallation, c.WorkspaceSettings, c.XLinkPostUsage,
+		c.WebhookDeliveryAttempt, c.WebhookSubscription, c.WeeklyDigestConfig,
+		c.WeeklyDigestRun, c.WorkspaceAddon, c.WorkspaceCreditGrant,
+		c.WorkspaceDeletion, c.WorkspaceEntitlement, c.WorkspaceGitHubInstallation,
+		c.WorkspaceSettings, c.XLinkPostUsage,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -1438,6 +1512,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.Asset.mutate(ctx, m)
 	case *AssistantThreadMutation:
 		return c.AssistantThread.mutate(ctx, m)
+	case *AttributionEventMutation:
+		return c.AttributionEvent.mutate(ctx, m)
 	case *AudienceSubscriberMutation:
 		return c.AudienceSubscriber.mutate(ctx, m)
 	case *AuditDrainMutation:
@@ -1516,6 +1592,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.ContentDraftSettings.mutate(ctx, m)
 	case *ContentDraftTagMutation:
 		return c.ContentDraftTag.mutate(ctx, m)
+	case *ContentPillarMutation:
+		return c.ContentPillar.mutate(ctx, m)
 	case *ConversationMutation:
 		return c.Conversation.mutate(ctx, m)
 	case *ConversationMessageMutation:
@@ -1524,12 +1602,18 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.CreativeTemplate.mutate(ctx, m)
 	case *CreativeVariantMutation:
 		return c.CreativeVariant.mutate(ctx, m)
+	case *CrossAccountQuoteMutation:
+		return c.CrossAccountQuote.mutate(ctx, m)
 	case *CustomerCommunicationMutation:
 		return c.CustomerCommunication.mutate(ctx, m)
 	case *DeploymentEventMutation:
 		return c.DeploymentEvent.mutate(ctx, m)
 	case *DesignMutation:
 		return c.Design.mutate(ctx, m)
+	case *EngagementOpportunityMutation:
+		return c.EngagementOpportunity.mutate(ctx, m)
+	case *EngagementTopicMutation:
+		return c.EngagementTopic.mutate(ctx, m)
 	case *EnrichmentRecordMutation:
 		return c.EnrichmentRecord.mutate(ctx, m)
 	case *EvidenceClearanceMutation:
@@ -1556,6 +1640,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.GitHubProductionPolicy.mutate(ctx, m)
 	case *GitHubRecoveryScanMutation:
 		return c.GitHubRecoveryScan.mutate(ctx, m)
+	case *GrowthBriefMutation:
+		return c.GrowthBrief.mutate(ctx, m)
 	case *IdealCustomerProfileMutation:
 		return c.IdealCustomerProfile.mutate(ctx, m)
 	case *IntegrationConnectionMutation:
@@ -1730,6 +1816,10 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.Session.mutate(ctx, m)
 	case *ShareLinkMutation:
 		return c.ShareLink.mutate(ctx, m)
+	case *ShortLinkMutation:
+		return c.ShortLink.mutate(ctx, m)
+	case *SocialInboxReplyMutation:
+		return c.SocialInboxReply.mutate(ctx, m)
 	case *SocialOAuthStartMutation:
 		return c.SocialOAuthStart.mutate(ctx, m)
 	case *SocialSetMutation:
@@ -1752,6 +1842,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.SupportAccessGrant.mutate(ctx, m)
 	case *SurfaceCaptureMutation:
 		return c.SurfaceCapture.mutate(ctx, m)
+	case *SwipeItemMutation:
+		return c.SwipeItem.mutate(ctx, m)
 	case *UserMutation:
 		return c.User.mutate(ctx, m)
 	case *UserAutomationEmailLogMutation:
@@ -1778,6 +1870,10 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.WebhookDeliveryAttempt.mutate(ctx, m)
 	case *WebhookSubscriptionMutation:
 		return c.WebhookSubscription.mutate(ctx, m)
+	case *WeeklyDigestConfigMutation:
+		return c.WeeklyDigestConfig.mutate(ctx, m)
+	case *WeeklyDigestRunMutation:
+		return c.WeeklyDigestRun.mutate(ctx, m)
 	case *WorkspaceAddonMutation:
 		return c.WorkspaceAddon.mutate(ctx, m)
 	case *WorkspaceCreditGrantMutation:
@@ -3023,6 +3119,139 @@ func (c *AssistantThreadClient) mutate(ctx context.Context, m *AssistantThreadMu
 		return (&AssistantThreadDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown AssistantThread mutation op: %q", m.Op())
+	}
+}
+
+// AttributionEventClient is a client for the AttributionEvent schema.
+type AttributionEventClient struct {
+	config
+}
+
+// NewAttributionEventClient returns a client for the AttributionEvent from the given config.
+func NewAttributionEventClient(c config) *AttributionEventClient {
+	return &AttributionEventClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `attributionevent.Hooks(f(g(h())))`.
+func (c *AttributionEventClient) Use(hooks ...Hook) {
+	c.hooks.AttributionEvent = append(c.hooks.AttributionEvent, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `attributionevent.Intercept(f(g(h())))`.
+func (c *AttributionEventClient) Intercept(interceptors ...Interceptor) {
+	c.inters.AttributionEvent = append(c.inters.AttributionEvent, interceptors...)
+}
+
+// Create returns a builder for creating a AttributionEvent entity.
+func (c *AttributionEventClient) Create() *AttributionEventCreate {
+	mutation := newAttributionEventMutation(c.config, OpCreate)
+	return &AttributionEventCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of AttributionEvent entities.
+func (c *AttributionEventClient) CreateBulk(builders ...*AttributionEventCreate) *AttributionEventCreateBulk {
+	return &AttributionEventCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *AttributionEventClient) MapCreateBulk(slice any, setFunc func(*AttributionEventCreate, int)) *AttributionEventCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &AttributionEventCreateBulk{err: fmt.Errorf("calling to AttributionEventClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*AttributionEventCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &AttributionEventCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for AttributionEvent.
+func (c *AttributionEventClient) Update() *AttributionEventUpdate {
+	mutation := newAttributionEventMutation(c.config, OpUpdate)
+	return &AttributionEventUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *AttributionEventClient) UpdateOne(_m *AttributionEvent) *AttributionEventUpdateOne {
+	mutation := newAttributionEventMutation(c.config, OpUpdateOne, withAttributionEvent(_m))
+	return &AttributionEventUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *AttributionEventClient) UpdateOneID(id string) *AttributionEventUpdateOne {
+	mutation := newAttributionEventMutation(c.config, OpUpdateOne, withAttributionEventID(id))
+	return &AttributionEventUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for AttributionEvent.
+func (c *AttributionEventClient) Delete() *AttributionEventDelete {
+	mutation := newAttributionEventMutation(c.config, OpDelete)
+	return &AttributionEventDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *AttributionEventClient) DeleteOne(_m *AttributionEvent) *AttributionEventDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *AttributionEventClient) DeleteOneID(id string) *AttributionEventDeleteOne {
+	builder := c.Delete().Where(attributionevent.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &AttributionEventDeleteOne{builder}
+}
+
+// Query returns a query builder for AttributionEvent.
+func (c *AttributionEventClient) Query() *AttributionEventQuery {
+	return &AttributionEventQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeAttributionEvent},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a AttributionEvent entity by its id.
+func (c *AttributionEventClient) Get(ctx context.Context, id string) (*AttributionEvent, error) {
+	return c.Query().Where(attributionevent.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *AttributionEventClient) GetX(ctx context.Context, id string) *AttributionEvent {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *AttributionEventClient) Hooks() []Hook {
+	return c.hooks.AttributionEvent
+}
+
+// Interceptors returns the client interceptors.
+func (c *AttributionEventClient) Interceptors() []Interceptor {
+	return c.inters.AttributionEvent
+}
+
+func (c *AttributionEventClient) mutate(ctx context.Context, m *AttributionEventMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&AttributionEventCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&AttributionEventUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&AttributionEventUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&AttributionEventDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown AttributionEvent mutation op: %q", m.Op())
 	}
 }
 
@@ -8229,6 +8458,139 @@ func (c *ContentDraftTagClient) mutate(ctx context.Context, m *ContentDraftTagMu
 	}
 }
 
+// ContentPillarClient is a client for the ContentPillar schema.
+type ContentPillarClient struct {
+	config
+}
+
+// NewContentPillarClient returns a client for the ContentPillar from the given config.
+func NewContentPillarClient(c config) *ContentPillarClient {
+	return &ContentPillarClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `contentpillar.Hooks(f(g(h())))`.
+func (c *ContentPillarClient) Use(hooks ...Hook) {
+	c.hooks.ContentPillar = append(c.hooks.ContentPillar, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `contentpillar.Intercept(f(g(h())))`.
+func (c *ContentPillarClient) Intercept(interceptors ...Interceptor) {
+	c.inters.ContentPillar = append(c.inters.ContentPillar, interceptors...)
+}
+
+// Create returns a builder for creating a ContentPillar entity.
+func (c *ContentPillarClient) Create() *ContentPillarCreate {
+	mutation := newContentPillarMutation(c.config, OpCreate)
+	return &ContentPillarCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of ContentPillar entities.
+func (c *ContentPillarClient) CreateBulk(builders ...*ContentPillarCreate) *ContentPillarCreateBulk {
+	return &ContentPillarCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *ContentPillarClient) MapCreateBulk(slice any, setFunc func(*ContentPillarCreate, int)) *ContentPillarCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &ContentPillarCreateBulk{err: fmt.Errorf("calling to ContentPillarClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*ContentPillarCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &ContentPillarCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for ContentPillar.
+func (c *ContentPillarClient) Update() *ContentPillarUpdate {
+	mutation := newContentPillarMutation(c.config, OpUpdate)
+	return &ContentPillarUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *ContentPillarClient) UpdateOne(_m *ContentPillar) *ContentPillarUpdateOne {
+	mutation := newContentPillarMutation(c.config, OpUpdateOne, withContentPillar(_m))
+	return &ContentPillarUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *ContentPillarClient) UpdateOneID(id string) *ContentPillarUpdateOne {
+	mutation := newContentPillarMutation(c.config, OpUpdateOne, withContentPillarID(id))
+	return &ContentPillarUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for ContentPillar.
+func (c *ContentPillarClient) Delete() *ContentPillarDelete {
+	mutation := newContentPillarMutation(c.config, OpDelete)
+	return &ContentPillarDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *ContentPillarClient) DeleteOne(_m *ContentPillar) *ContentPillarDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *ContentPillarClient) DeleteOneID(id string) *ContentPillarDeleteOne {
+	builder := c.Delete().Where(contentpillar.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &ContentPillarDeleteOne{builder}
+}
+
+// Query returns a query builder for ContentPillar.
+func (c *ContentPillarClient) Query() *ContentPillarQuery {
+	return &ContentPillarQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeContentPillar},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a ContentPillar entity by its id.
+func (c *ContentPillarClient) Get(ctx context.Context, id string) (*ContentPillar, error) {
+	return c.Query().Where(contentpillar.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *ContentPillarClient) GetX(ctx context.Context, id string) *ContentPillar {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *ContentPillarClient) Hooks() []Hook {
+	return c.hooks.ContentPillar
+}
+
+// Interceptors returns the client interceptors.
+func (c *ContentPillarClient) Interceptors() []Interceptor {
+	return c.inters.ContentPillar
+}
+
+func (c *ContentPillarClient) mutate(ctx context.Context, m *ContentPillarMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&ContentPillarCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&ContentPillarUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&ContentPillarUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&ContentPillarDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown ContentPillar mutation op: %q", m.Op())
+	}
+}
+
 // ConversationClient is a client for the Conversation schema.
 type ConversationClient struct {
 	config
@@ -8793,6 +9155,139 @@ func (c *CreativeVariantClient) mutate(ctx context.Context, m *CreativeVariantMu
 	}
 }
 
+// CrossAccountQuoteClient is a client for the CrossAccountQuote schema.
+type CrossAccountQuoteClient struct {
+	config
+}
+
+// NewCrossAccountQuoteClient returns a client for the CrossAccountQuote from the given config.
+func NewCrossAccountQuoteClient(c config) *CrossAccountQuoteClient {
+	return &CrossAccountQuoteClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `crossaccountquote.Hooks(f(g(h())))`.
+func (c *CrossAccountQuoteClient) Use(hooks ...Hook) {
+	c.hooks.CrossAccountQuote = append(c.hooks.CrossAccountQuote, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `crossaccountquote.Intercept(f(g(h())))`.
+func (c *CrossAccountQuoteClient) Intercept(interceptors ...Interceptor) {
+	c.inters.CrossAccountQuote = append(c.inters.CrossAccountQuote, interceptors...)
+}
+
+// Create returns a builder for creating a CrossAccountQuote entity.
+func (c *CrossAccountQuoteClient) Create() *CrossAccountQuoteCreate {
+	mutation := newCrossAccountQuoteMutation(c.config, OpCreate)
+	return &CrossAccountQuoteCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of CrossAccountQuote entities.
+func (c *CrossAccountQuoteClient) CreateBulk(builders ...*CrossAccountQuoteCreate) *CrossAccountQuoteCreateBulk {
+	return &CrossAccountQuoteCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *CrossAccountQuoteClient) MapCreateBulk(slice any, setFunc func(*CrossAccountQuoteCreate, int)) *CrossAccountQuoteCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &CrossAccountQuoteCreateBulk{err: fmt.Errorf("calling to CrossAccountQuoteClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*CrossAccountQuoteCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &CrossAccountQuoteCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for CrossAccountQuote.
+func (c *CrossAccountQuoteClient) Update() *CrossAccountQuoteUpdate {
+	mutation := newCrossAccountQuoteMutation(c.config, OpUpdate)
+	return &CrossAccountQuoteUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *CrossAccountQuoteClient) UpdateOne(_m *CrossAccountQuote) *CrossAccountQuoteUpdateOne {
+	mutation := newCrossAccountQuoteMutation(c.config, OpUpdateOne, withCrossAccountQuote(_m))
+	return &CrossAccountQuoteUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *CrossAccountQuoteClient) UpdateOneID(id string) *CrossAccountQuoteUpdateOne {
+	mutation := newCrossAccountQuoteMutation(c.config, OpUpdateOne, withCrossAccountQuoteID(id))
+	return &CrossAccountQuoteUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for CrossAccountQuote.
+func (c *CrossAccountQuoteClient) Delete() *CrossAccountQuoteDelete {
+	mutation := newCrossAccountQuoteMutation(c.config, OpDelete)
+	return &CrossAccountQuoteDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *CrossAccountQuoteClient) DeleteOne(_m *CrossAccountQuote) *CrossAccountQuoteDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *CrossAccountQuoteClient) DeleteOneID(id string) *CrossAccountQuoteDeleteOne {
+	builder := c.Delete().Where(crossaccountquote.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &CrossAccountQuoteDeleteOne{builder}
+}
+
+// Query returns a query builder for CrossAccountQuote.
+func (c *CrossAccountQuoteClient) Query() *CrossAccountQuoteQuery {
+	return &CrossAccountQuoteQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeCrossAccountQuote},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a CrossAccountQuote entity by its id.
+func (c *CrossAccountQuoteClient) Get(ctx context.Context, id string) (*CrossAccountQuote, error) {
+	return c.Query().Where(crossaccountquote.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *CrossAccountQuoteClient) GetX(ctx context.Context, id string) *CrossAccountQuote {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *CrossAccountQuoteClient) Hooks() []Hook {
+	return c.hooks.CrossAccountQuote
+}
+
+// Interceptors returns the client interceptors.
+func (c *CrossAccountQuoteClient) Interceptors() []Interceptor {
+	return c.inters.CrossAccountQuote
+}
+
+func (c *CrossAccountQuoteClient) mutate(ctx context.Context, m *CrossAccountQuoteMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&CrossAccountQuoteCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&CrossAccountQuoteUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&CrossAccountQuoteUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&CrossAccountQuoteDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown CrossAccountQuote mutation op: %q", m.Op())
+	}
+}
+
 // CustomerCommunicationClient is a client for the CustomerCommunication schema.
 type CustomerCommunicationClient struct {
 	config
@@ -9189,6 +9684,272 @@ func (c *DesignClient) mutate(ctx context.Context, m *DesignMutation) (Value, er
 		return (&DesignDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown Design mutation op: %q", m.Op())
+	}
+}
+
+// EngagementOpportunityClient is a client for the EngagementOpportunity schema.
+type EngagementOpportunityClient struct {
+	config
+}
+
+// NewEngagementOpportunityClient returns a client for the EngagementOpportunity from the given config.
+func NewEngagementOpportunityClient(c config) *EngagementOpportunityClient {
+	return &EngagementOpportunityClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `engagementopportunity.Hooks(f(g(h())))`.
+func (c *EngagementOpportunityClient) Use(hooks ...Hook) {
+	c.hooks.EngagementOpportunity = append(c.hooks.EngagementOpportunity, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `engagementopportunity.Intercept(f(g(h())))`.
+func (c *EngagementOpportunityClient) Intercept(interceptors ...Interceptor) {
+	c.inters.EngagementOpportunity = append(c.inters.EngagementOpportunity, interceptors...)
+}
+
+// Create returns a builder for creating a EngagementOpportunity entity.
+func (c *EngagementOpportunityClient) Create() *EngagementOpportunityCreate {
+	mutation := newEngagementOpportunityMutation(c.config, OpCreate)
+	return &EngagementOpportunityCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of EngagementOpportunity entities.
+func (c *EngagementOpportunityClient) CreateBulk(builders ...*EngagementOpportunityCreate) *EngagementOpportunityCreateBulk {
+	return &EngagementOpportunityCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *EngagementOpportunityClient) MapCreateBulk(slice any, setFunc func(*EngagementOpportunityCreate, int)) *EngagementOpportunityCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &EngagementOpportunityCreateBulk{err: fmt.Errorf("calling to EngagementOpportunityClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*EngagementOpportunityCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &EngagementOpportunityCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for EngagementOpportunity.
+func (c *EngagementOpportunityClient) Update() *EngagementOpportunityUpdate {
+	mutation := newEngagementOpportunityMutation(c.config, OpUpdate)
+	return &EngagementOpportunityUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *EngagementOpportunityClient) UpdateOne(_m *EngagementOpportunity) *EngagementOpportunityUpdateOne {
+	mutation := newEngagementOpportunityMutation(c.config, OpUpdateOne, withEngagementOpportunity(_m))
+	return &EngagementOpportunityUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *EngagementOpportunityClient) UpdateOneID(id string) *EngagementOpportunityUpdateOne {
+	mutation := newEngagementOpportunityMutation(c.config, OpUpdateOne, withEngagementOpportunityID(id))
+	return &EngagementOpportunityUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for EngagementOpportunity.
+func (c *EngagementOpportunityClient) Delete() *EngagementOpportunityDelete {
+	mutation := newEngagementOpportunityMutation(c.config, OpDelete)
+	return &EngagementOpportunityDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *EngagementOpportunityClient) DeleteOne(_m *EngagementOpportunity) *EngagementOpportunityDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *EngagementOpportunityClient) DeleteOneID(id string) *EngagementOpportunityDeleteOne {
+	builder := c.Delete().Where(engagementopportunity.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &EngagementOpportunityDeleteOne{builder}
+}
+
+// Query returns a query builder for EngagementOpportunity.
+func (c *EngagementOpportunityClient) Query() *EngagementOpportunityQuery {
+	return &EngagementOpportunityQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeEngagementOpportunity},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a EngagementOpportunity entity by its id.
+func (c *EngagementOpportunityClient) Get(ctx context.Context, id string) (*EngagementOpportunity, error) {
+	return c.Query().Where(engagementopportunity.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *EngagementOpportunityClient) GetX(ctx context.Context, id string) *EngagementOpportunity {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *EngagementOpportunityClient) Hooks() []Hook {
+	return c.hooks.EngagementOpportunity
+}
+
+// Interceptors returns the client interceptors.
+func (c *EngagementOpportunityClient) Interceptors() []Interceptor {
+	return c.inters.EngagementOpportunity
+}
+
+func (c *EngagementOpportunityClient) mutate(ctx context.Context, m *EngagementOpportunityMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&EngagementOpportunityCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&EngagementOpportunityUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&EngagementOpportunityUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&EngagementOpportunityDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown EngagementOpportunity mutation op: %q", m.Op())
+	}
+}
+
+// EngagementTopicClient is a client for the EngagementTopic schema.
+type EngagementTopicClient struct {
+	config
+}
+
+// NewEngagementTopicClient returns a client for the EngagementTopic from the given config.
+func NewEngagementTopicClient(c config) *EngagementTopicClient {
+	return &EngagementTopicClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `engagementtopic.Hooks(f(g(h())))`.
+func (c *EngagementTopicClient) Use(hooks ...Hook) {
+	c.hooks.EngagementTopic = append(c.hooks.EngagementTopic, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `engagementtopic.Intercept(f(g(h())))`.
+func (c *EngagementTopicClient) Intercept(interceptors ...Interceptor) {
+	c.inters.EngagementTopic = append(c.inters.EngagementTopic, interceptors...)
+}
+
+// Create returns a builder for creating a EngagementTopic entity.
+func (c *EngagementTopicClient) Create() *EngagementTopicCreate {
+	mutation := newEngagementTopicMutation(c.config, OpCreate)
+	return &EngagementTopicCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of EngagementTopic entities.
+func (c *EngagementTopicClient) CreateBulk(builders ...*EngagementTopicCreate) *EngagementTopicCreateBulk {
+	return &EngagementTopicCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *EngagementTopicClient) MapCreateBulk(slice any, setFunc func(*EngagementTopicCreate, int)) *EngagementTopicCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &EngagementTopicCreateBulk{err: fmt.Errorf("calling to EngagementTopicClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*EngagementTopicCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &EngagementTopicCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for EngagementTopic.
+func (c *EngagementTopicClient) Update() *EngagementTopicUpdate {
+	mutation := newEngagementTopicMutation(c.config, OpUpdate)
+	return &EngagementTopicUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *EngagementTopicClient) UpdateOne(_m *EngagementTopic) *EngagementTopicUpdateOne {
+	mutation := newEngagementTopicMutation(c.config, OpUpdateOne, withEngagementTopic(_m))
+	return &EngagementTopicUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *EngagementTopicClient) UpdateOneID(id string) *EngagementTopicUpdateOne {
+	mutation := newEngagementTopicMutation(c.config, OpUpdateOne, withEngagementTopicID(id))
+	return &EngagementTopicUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for EngagementTopic.
+func (c *EngagementTopicClient) Delete() *EngagementTopicDelete {
+	mutation := newEngagementTopicMutation(c.config, OpDelete)
+	return &EngagementTopicDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *EngagementTopicClient) DeleteOne(_m *EngagementTopic) *EngagementTopicDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *EngagementTopicClient) DeleteOneID(id string) *EngagementTopicDeleteOne {
+	builder := c.Delete().Where(engagementtopic.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &EngagementTopicDeleteOne{builder}
+}
+
+// Query returns a query builder for EngagementTopic.
+func (c *EngagementTopicClient) Query() *EngagementTopicQuery {
+	return &EngagementTopicQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeEngagementTopic},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a EngagementTopic entity by its id.
+func (c *EngagementTopicClient) Get(ctx context.Context, id string) (*EngagementTopic, error) {
+	return c.Query().Where(engagementtopic.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *EngagementTopicClient) GetX(ctx context.Context, id string) *EngagementTopic {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *EngagementTopicClient) Hooks() []Hook {
+	return c.hooks.EngagementTopic
+}
+
+// Interceptors returns the client interceptors.
+func (c *EngagementTopicClient) Interceptors() []Interceptor {
+	return c.inters.EngagementTopic
+}
+
+func (c *EngagementTopicClient) mutate(ctx context.Context, m *EngagementTopicMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&EngagementTopicCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&EngagementTopicUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&EngagementTopicUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&EngagementTopicDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown EngagementTopic mutation op: %q", m.Op())
 	}
 }
 
@@ -10918,6 +11679,139 @@ func (c *GitHubRecoveryScanClient) mutate(ctx context.Context, m *GitHubRecovery
 		return (&GitHubRecoveryScanDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown GitHubRecoveryScan mutation op: %q", m.Op())
+	}
+}
+
+// GrowthBriefClient is a client for the GrowthBrief schema.
+type GrowthBriefClient struct {
+	config
+}
+
+// NewGrowthBriefClient returns a client for the GrowthBrief from the given config.
+func NewGrowthBriefClient(c config) *GrowthBriefClient {
+	return &GrowthBriefClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `growthbrief.Hooks(f(g(h())))`.
+func (c *GrowthBriefClient) Use(hooks ...Hook) {
+	c.hooks.GrowthBrief = append(c.hooks.GrowthBrief, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `growthbrief.Intercept(f(g(h())))`.
+func (c *GrowthBriefClient) Intercept(interceptors ...Interceptor) {
+	c.inters.GrowthBrief = append(c.inters.GrowthBrief, interceptors...)
+}
+
+// Create returns a builder for creating a GrowthBrief entity.
+func (c *GrowthBriefClient) Create() *GrowthBriefCreate {
+	mutation := newGrowthBriefMutation(c.config, OpCreate)
+	return &GrowthBriefCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of GrowthBrief entities.
+func (c *GrowthBriefClient) CreateBulk(builders ...*GrowthBriefCreate) *GrowthBriefCreateBulk {
+	return &GrowthBriefCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *GrowthBriefClient) MapCreateBulk(slice any, setFunc func(*GrowthBriefCreate, int)) *GrowthBriefCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &GrowthBriefCreateBulk{err: fmt.Errorf("calling to GrowthBriefClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*GrowthBriefCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &GrowthBriefCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for GrowthBrief.
+func (c *GrowthBriefClient) Update() *GrowthBriefUpdate {
+	mutation := newGrowthBriefMutation(c.config, OpUpdate)
+	return &GrowthBriefUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *GrowthBriefClient) UpdateOne(_m *GrowthBrief) *GrowthBriefUpdateOne {
+	mutation := newGrowthBriefMutation(c.config, OpUpdateOne, withGrowthBrief(_m))
+	return &GrowthBriefUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *GrowthBriefClient) UpdateOneID(id string) *GrowthBriefUpdateOne {
+	mutation := newGrowthBriefMutation(c.config, OpUpdateOne, withGrowthBriefID(id))
+	return &GrowthBriefUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for GrowthBrief.
+func (c *GrowthBriefClient) Delete() *GrowthBriefDelete {
+	mutation := newGrowthBriefMutation(c.config, OpDelete)
+	return &GrowthBriefDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *GrowthBriefClient) DeleteOne(_m *GrowthBrief) *GrowthBriefDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *GrowthBriefClient) DeleteOneID(id string) *GrowthBriefDeleteOne {
+	builder := c.Delete().Where(growthbrief.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &GrowthBriefDeleteOne{builder}
+}
+
+// Query returns a query builder for GrowthBrief.
+func (c *GrowthBriefClient) Query() *GrowthBriefQuery {
+	return &GrowthBriefQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeGrowthBrief},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a GrowthBrief entity by its id.
+func (c *GrowthBriefClient) Get(ctx context.Context, id string) (*GrowthBrief, error) {
+	return c.Query().Where(growthbrief.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *GrowthBriefClient) GetX(ctx context.Context, id string) *GrowthBrief {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *GrowthBriefClient) Hooks() []Hook {
+	return c.hooks.GrowthBrief
+}
+
+// Interceptors returns the client interceptors.
+func (c *GrowthBriefClient) Interceptors() []Interceptor {
+	return c.inters.GrowthBrief
+}
+
+func (c *GrowthBriefClient) mutate(ctx context.Context, m *GrowthBriefMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&GrowthBriefCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&GrowthBriefUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&GrowthBriefUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&GrowthBriefDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown GrowthBrief mutation op: %q", m.Op())
 	}
 }
 
@@ -22540,6 +23434,272 @@ func (c *ShareLinkClient) mutate(ctx context.Context, m *ShareLinkMutation) (Val
 	}
 }
 
+// ShortLinkClient is a client for the ShortLink schema.
+type ShortLinkClient struct {
+	config
+}
+
+// NewShortLinkClient returns a client for the ShortLink from the given config.
+func NewShortLinkClient(c config) *ShortLinkClient {
+	return &ShortLinkClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `shortlink.Hooks(f(g(h())))`.
+func (c *ShortLinkClient) Use(hooks ...Hook) {
+	c.hooks.ShortLink = append(c.hooks.ShortLink, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `shortlink.Intercept(f(g(h())))`.
+func (c *ShortLinkClient) Intercept(interceptors ...Interceptor) {
+	c.inters.ShortLink = append(c.inters.ShortLink, interceptors...)
+}
+
+// Create returns a builder for creating a ShortLink entity.
+func (c *ShortLinkClient) Create() *ShortLinkCreate {
+	mutation := newShortLinkMutation(c.config, OpCreate)
+	return &ShortLinkCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of ShortLink entities.
+func (c *ShortLinkClient) CreateBulk(builders ...*ShortLinkCreate) *ShortLinkCreateBulk {
+	return &ShortLinkCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *ShortLinkClient) MapCreateBulk(slice any, setFunc func(*ShortLinkCreate, int)) *ShortLinkCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &ShortLinkCreateBulk{err: fmt.Errorf("calling to ShortLinkClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*ShortLinkCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &ShortLinkCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for ShortLink.
+func (c *ShortLinkClient) Update() *ShortLinkUpdate {
+	mutation := newShortLinkMutation(c.config, OpUpdate)
+	return &ShortLinkUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *ShortLinkClient) UpdateOne(_m *ShortLink) *ShortLinkUpdateOne {
+	mutation := newShortLinkMutation(c.config, OpUpdateOne, withShortLink(_m))
+	return &ShortLinkUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *ShortLinkClient) UpdateOneID(id string) *ShortLinkUpdateOne {
+	mutation := newShortLinkMutation(c.config, OpUpdateOne, withShortLinkID(id))
+	return &ShortLinkUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for ShortLink.
+func (c *ShortLinkClient) Delete() *ShortLinkDelete {
+	mutation := newShortLinkMutation(c.config, OpDelete)
+	return &ShortLinkDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *ShortLinkClient) DeleteOne(_m *ShortLink) *ShortLinkDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *ShortLinkClient) DeleteOneID(id string) *ShortLinkDeleteOne {
+	builder := c.Delete().Where(shortlink.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &ShortLinkDeleteOne{builder}
+}
+
+// Query returns a query builder for ShortLink.
+func (c *ShortLinkClient) Query() *ShortLinkQuery {
+	return &ShortLinkQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeShortLink},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a ShortLink entity by its id.
+func (c *ShortLinkClient) Get(ctx context.Context, id string) (*ShortLink, error) {
+	return c.Query().Where(shortlink.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *ShortLinkClient) GetX(ctx context.Context, id string) *ShortLink {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *ShortLinkClient) Hooks() []Hook {
+	return c.hooks.ShortLink
+}
+
+// Interceptors returns the client interceptors.
+func (c *ShortLinkClient) Interceptors() []Interceptor {
+	return c.inters.ShortLink
+}
+
+func (c *ShortLinkClient) mutate(ctx context.Context, m *ShortLinkMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&ShortLinkCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&ShortLinkUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&ShortLinkUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&ShortLinkDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown ShortLink mutation op: %q", m.Op())
+	}
+}
+
+// SocialInboxReplyClient is a client for the SocialInboxReply schema.
+type SocialInboxReplyClient struct {
+	config
+}
+
+// NewSocialInboxReplyClient returns a client for the SocialInboxReply from the given config.
+func NewSocialInboxReplyClient(c config) *SocialInboxReplyClient {
+	return &SocialInboxReplyClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `socialinboxreply.Hooks(f(g(h())))`.
+func (c *SocialInboxReplyClient) Use(hooks ...Hook) {
+	c.hooks.SocialInboxReply = append(c.hooks.SocialInboxReply, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `socialinboxreply.Intercept(f(g(h())))`.
+func (c *SocialInboxReplyClient) Intercept(interceptors ...Interceptor) {
+	c.inters.SocialInboxReply = append(c.inters.SocialInboxReply, interceptors...)
+}
+
+// Create returns a builder for creating a SocialInboxReply entity.
+func (c *SocialInboxReplyClient) Create() *SocialInboxReplyCreate {
+	mutation := newSocialInboxReplyMutation(c.config, OpCreate)
+	return &SocialInboxReplyCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of SocialInboxReply entities.
+func (c *SocialInboxReplyClient) CreateBulk(builders ...*SocialInboxReplyCreate) *SocialInboxReplyCreateBulk {
+	return &SocialInboxReplyCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *SocialInboxReplyClient) MapCreateBulk(slice any, setFunc func(*SocialInboxReplyCreate, int)) *SocialInboxReplyCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &SocialInboxReplyCreateBulk{err: fmt.Errorf("calling to SocialInboxReplyClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*SocialInboxReplyCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &SocialInboxReplyCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for SocialInboxReply.
+func (c *SocialInboxReplyClient) Update() *SocialInboxReplyUpdate {
+	mutation := newSocialInboxReplyMutation(c.config, OpUpdate)
+	return &SocialInboxReplyUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *SocialInboxReplyClient) UpdateOne(_m *SocialInboxReply) *SocialInboxReplyUpdateOne {
+	mutation := newSocialInboxReplyMutation(c.config, OpUpdateOne, withSocialInboxReply(_m))
+	return &SocialInboxReplyUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *SocialInboxReplyClient) UpdateOneID(id string) *SocialInboxReplyUpdateOne {
+	mutation := newSocialInboxReplyMutation(c.config, OpUpdateOne, withSocialInboxReplyID(id))
+	return &SocialInboxReplyUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for SocialInboxReply.
+func (c *SocialInboxReplyClient) Delete() *SocialInboxReplyDelete {
+	mutation := newSocialInboxReplyMutation(c.config, OpDelete)
+	return &SocialInboxReplyDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *SocialInboxReplyClient) DeleteOne(_m *SocialInboxReply) *SocialInboxReplyDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *SocialInboxReplyClient) DeleteOneID(id string) *SocialInboxReplyDeleteOne {
+	builder := c.Delete().Where(socialinboxreply.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &SocialInboxReplyDeleteOne{builder}
+}
+
+// Query returns a query builder for SocialInboxReply.
+func (c *SocialInboxReplyClient) Query() *SocialInboxReplyQuery {
+	return &SocialInboxReplyQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeSocialInboxReply},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a SocialInboxReply entity by its id.
+func (c *SocialInboxReplyClient) Get(ctx context.Context, id string) (*SocialInboxReply, error) {
+	return c.Query().Where(socialinboxreply.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *SocialInboxReplyClient) GetX(ctx context.Context, id string) *SocialInboxReply {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *SocialInboxReplyClient) Hooks() []Hook {
+	return c.hooks.SocialInboxReply
+}
+
+// Interceptors returns the client interceptors.
+func (c *SocialInboxReplyClient) Interceptors() []Interceptor {
+	return c.inters.SocialInboxReply
+}
+
+func (c *SocialInboxReplyClient) mutate(ctx context.Context, m *SocialInboxReplyMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&SocialInboxReplyCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&SocialInboxReplyUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&SocialInboxReplyUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&SocialInboxReplyDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown SocialInboxReply mutation op: %q", m.Op())
+	}
+}
+
 // SocialOAuthStartClient is a client for the SocialOAuthStart schema.
 type SocialOAuthStartClient struct {
 	config
@@ -24000,6 +25160,139 @@ func (c *SurfaceCaptureClient) mutate(ctx context.Context, m *SurfaceCaptureMuta
 		return (&SurfaceCaptureDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown SurfaceCapture mutation op: %q", m.Op())
+	}
+}
+
+// SwipeItemClient is a client for the SwipeItem schema.
+type SwipeItemClient struct {
+	config
+}
+
+// NewSwipeItemClient returns a client for the SwipeItem from the given config.
+func NewSwipeItemClient(c config) *SwipeItemClient {
+	return &SwipeItemClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `swipeitem.Hooks(f(g(h())))`.
+func (c *SwipeItemClient) Use(hooks ...Hook) {
+	c.hooks.SwipeItem = append(c.hooks.SwipeItem, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `swipeitem.Intercept(f(g(h())))`.
+func (c *SwipeItemClient) Intercept(interceptors ...Interceptor) {
+	c.inters.SwipeItem = append(c.inters.SwipeItem, interceptors...)
+}
+
+// Create returns a builder for creating a SwipeItem entity.
+func (c *SwipeItemClient) Create() *SwipeItemCreate {
+	mutation := newSwipeItemMutation(c.config, OpCreate)
+	return &SwipeItemCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of SwipeItem entities.
+func (c *SwipeItemClient) CreateBulk(builders ...*SwipeItemCreate) *SwipeItemCreateBulk {
+	return &SwipeItemCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *SwipeItemClient) MapCreateBulk(slice any, setFunc func(*SwipeItemCreate, int)) *SwipeItemCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &SwipeItemCreateBulk{err: fmt.Errorf("calling to SwipeItemClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*SwipeItemCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &SwipeItemCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for SwipeItem.
+func (c *SwipeItemClient) Update() *SwipeItemUpdate {
+	mutation := newSwipeItemMutation(c.config, OpUpdate)
+	return &SwipeItemUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *SwipeItemClient) UpdateOne(_m *SwipeItem) *SwipeItemUpdateOne {
+	mutation := newSwipeItemMutation(c.config, OpUpdateOne, withSwipeItem(_m))
+	return &SwipeItemUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *SwipeItemClient) UpdateOneID(id string) *SwipeItemUpdateOne {
+	mutation := newSwipeItemMutation(c.config, OpUpdateOne, withSwipeItemID(id))
+	return &SwipeItemUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for SwipeItem.
+func (c *SwipeItemClient) Delete() *SwipeItemDelete {
+	mutation := newSwipeItemMutation(c.config, OpDelete)
+	return &SwipeItemDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *SwipeItemClient) DeleteOne(_m *SwipeItem) *SwipeItemDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *SwipeItemClient) DeleteOneID(id string) *SwipeItemDeleteOne {
+	builder := c.Delete().Where(swipeitem.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &SwipeItemDeleteOne{builder}
+}
+
+// Query returns a query builder for SwipeItem.
+func (c *SwipeItemClient) Query() *SwipeItemQuery {
+	return &SwipeItemQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeSwipeItem},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a SwipeItem entity by its id.
+func (c *SwipeItemClient) Get(ctx context.Context, id string) (*SwipeItem, error) {
+	return c.Query().Where(swipeitem.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *SwipeItemClient) GetX(ctx context.Context, id string) *SwipeItem {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *SwipeItemClient) Hooks() []Hook {
+	return c.hooks.SwipeItem
+}
+
+// Interceptors returns the client interceptors.
+func (c *SwipeItemClient) Interceptors() []Interceptor {
+	return c.inters.SwipeItem
+}
+
+func (c *SwipeItemClient) mutate(ctx context.Context, m *SwipeItemMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&SwipeItemCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&SwipeItemUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&SwipeItemUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&SwipeItemDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown SwipeItem mutation op: %q", m.Op())
 	}
 }
 
@@ -25732,6 +27025,272 @@ func (c *WebhookSubscriptionClient) mutate(ctx context.Context, m *WebhookSubscr
 	}
 }
 
+// WeeklyDigestConfigClient is a client for the WeeklyDigestConfig schema.
+type WeeklyDigestConfigClient struct {
+	config
+}
+
+// NewWeeklyDigestConfigClient returns a client for the WeeklyDigestConfig from the given config.
+func NewWeeklyDigestConfigClient(c config) *WeeklyDigestConfigClient {
+	return &WeeklyDigestConfigClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `weeklydigestconfig.Hooks(f(g(h())))`.
+func (c *WeeklyDigestConfigClient) Use(hooks ...Hook) {
+	c.hooks.WeeklyDigestConfig = append(c.hooks.WeeklyDigestConfig, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `weeklydigestconfig.Intercept(f(g(h())))`.
+func (c *WeeklyDigestConfigClient) Intercept(interceptors ...Interceptor) {
+	c.inters.WeeklyDigestConfig = append(c.inters.WeeklyDigestConfig, interceptors...)
+}
+
+// Create returns a builder for creating a WeeklyDigestConfig entity.
+func (c *WeeklyDigestConfigClient) Create() *WeeklyDigestConfigCreate {
+	mutation := newWeeklyDigestConfigMutation(c.config, OpCreate)
+	return &WeeklyDigestConfigCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of WeeklyDigestConfig entities.
+func (c *WeeklyDigestConfigClient) CreateBulk(builders ...*WeeklyDigestConfigCreate) *WeeklyDigestConfigCreateBulk {
+	return &WeeklyDigestConfigCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *WeeklyDigestConfigClient) MapCreateBulk(slice any, setFunc func(*WeeklyDigestConfigCreate, int)) *WeeklyDigestConfigCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &WeeklyDigestConfigCreateBulk{err: fmt.Errorf("calling to WeeklyDigestConfigClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*WeeklyDigestConfigCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &WeeklyDigestConfigCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for WeeklyDigestConfig.
+func (c *WeeklyDigestConfigClient) Update() *WeeklyDigestConfigUpdate {
+	mutation := newWeeklyDigestConfigMutation(c.config, OpUpdate)
+	return &WeeklyDigestConfigUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *WeeklyDigestConfigClient) UpdateOne(_m *WeeklyDigestConfig) *WeeklyDigestConfigUpdateOne {
+	mutation := newWeeklyDigestConfigMutation(c.config, OpUpdateOne, withWeeklyDigestConfig(_m))
+	return &WeeklyDigestConfigUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *WeeklyDigestConfigClient) UpdateOneID(id string) *WeeklyDigestConfigUpdateOne {
+	mutation := newWeeklyDigestConfigMutation(c.config, OpUpdateOne, withWeeklyDigestConfigID(id))
+	return &WeeklyDigestConfigUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for WeeklyDigestConfig.
+func (c *WeeklyDigestConfigClient) Delete() *WeeklyDigestConfigDelete {
+	mutation := newWeeklyDigestConfigMutation(c.config, OpDelete)
+	return &WeeklyDigestConfigDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *WeeklyDigestConfigClient) DeleteOne(_m *WeeklyDigestConfig) *WeeklyDigestConfigDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *WeeklyDigestConfigClient) DeleteOneID(id string) *WeeklyDigestConfigDeleteOne {
+	builder := c.Delete().Where(weeklydigestconfig.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &WeeklyDigestConfigDeleteOne{builder}
+}
+
+// Query returns a query builder for WeeklyDigestConfig.
+func (c *WeeklyDigestConfigClient) Query() *WeeklyDigestConfigQuery {
+	return &WeeklyDigestConfigQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeWeeklyDigestConfig},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a WeeklyDigestConfig entity by its id.
+func (c *WeeklyDigestConfigClient) Get(ctx context.Context, id string) (*WeeklyDigestConfig, error) {
+	return c.Query().Where(weeklydigestconfig.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *WeeklyDigestConfigClient) GetX(ctx context.Context, id string) *WeeklyDigestConfig {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *WeeklyDigestConfigClient) Hooks() []Hook {
+	return c.hooks.WeeklyDigestConfig
+}
+
+// Interceptors returns the client interceptors.
+func (c *WeeklyDigestConfigClient) Interceptors() []Interceptor {
+	return c.inters.WeeklyDigestConfig
+}
+
+func (c *WeeklyDigestConfigClient) mutate(ctx context.Context, m *WeeklyDigestConfigMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&WeeklyDigestConfigCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&WeeklyDigestConfigUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&WeeklyDigestConfigUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&WeeklyDigestConfigDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown WeeklyDigestConfig mutation op: %q", m.Op())
+	}
+}
+
+// WeeklyDigestRunClient is a client for the WeeklyDigestRun schema.
+type WeeklyDigestRunClient struct {
+	config
+}
+
+// NewWeeklyDigestRunClient returns a client for the WeeklyDigestRun from the given config.
+func NewWeeklyDigestRunClient(c config) *WeeklyDigestRunClient {
+	return &WeeklyDigestRunClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `weeklydigestrun.Hooks(f(g(h())))`.
+func (c *WeeklyDigestRunClient) Use(hooks ...Hook) {
+	c.hooks.WeeklyDigestRun = append(c.hooks.WeeklyDigestRun, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `weeklydigestrun.Intercept(f(g(h())))`.
+func (c *WeeklyDigestRunClient) Intercept(interceptors ...Interceptor) {
+	c.inters.WeeklyDigestRun = append(c.inters.WeeklyDigestRun, interceptors...)
+}
+
+// Create returns a builder for creating a WeeklyDigestRun entity.
+func (c *WeeklyDigestRunClient) Create() *WeeklyDigestRunCreate {
+	mutation := newWeeklyDigestRunMutation(c.config, OpCreate)
+	return &WeeklyDigestRunCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of WeeklyDigestRun entities.
+func (c *WeeklyDigestRunClient) CreateBulk(builders ...*WeeklyDigestRunCreate) *WeeklyDigestRunCreateBulk {
+	return &WeeklyDigestRunCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *WeeklyDigestRunClient) MapCreateBulk(slice any, setFunc func(*WeeklyDigestRunCreate, int)) *WeeklyDigestRunCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &WeeklyDigestRunCreateBulk{err: fmt.Errorf("calling to WeeklyDigestRunClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*WeeklyDigestRunCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &WeeklyDigestRunCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for WeeklyDigestRun.
+func (c *WeeklyDigestRunClient) Update() *WeeklyDigestRunUpdate {
+	mutation := newWeeklyDigestRunMutation(c.config, OpUpdate)
+	return &WeeklyDigestRunUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *WeeklyDigestRunClient) UpdateOne(_m *WeeklyDigestRun) *WeeklyDigestRunUpdateOne {
+	mutation := newWeeklyDigestRunMutation(c.config, OpUpdateOne, withWeeklyDigestRun(_m))
+	return &WeeklyDigestRunUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *WeeklyDigestRunClient) UpdateOneID(id string) *WeeklyDigestRunUpdateOne {
+	mutation := newWeeklyDigestRunMutation(c.config, OpUpdateOne, withWeeklyDigestRunID(id))
+	return &WeeklyDigestRunUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for WeeklyDigestRun.
+func (c *WeeklyDigestRunClient) Delete() *WeeklyDigestRunDelete {
+	mutation := newWeeklyDigestRunMutation(c.config, OpDelete)
+	return &WeeklyDigestRunDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *WeeklyDigestRunClient) DeleteOne(_m *WeeklyDigestRun) *WeeklyDigestRunDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *WeeklyDigestRunClient) DeleteOneID(id string) *WeeklyDigestRunDeleteOne {
+	builder := c.Delete().Where(weeklydigestrun.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &WeeklyDigestRunDeleteOne{builder}
+}
+
+// Query returns a query builder for WeeklyDigestRun.
+func (c *WeeklyDigestRunClient) Query() *WeeklyDigestRunQuery {
+	return &WeeklyDigestRunQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeWeeklyDigestRun},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a WeeklyDigestRun entity by its id.
+func (c *WeeklyDigestRunClient) Get(ctx context.Context, id string) (*WeeklyDigestRun, error) {
+	return c.Query().Where(weeklydigestrun.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *WeeklyDigestRunClient) GetX(ctx context.Context, id string) *WeeklyDigestRun {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *WeeklyDigestRunClient) Hooks() []Hook {
+	return c.hooks.WeeklyDigestRun
+}
+
+// Interceptors returns the client interceptors.
+func (c *WeeklyDigestRunClient) Interceptors() []Interceptor {
+	return c.inters.WeeklyDigestRun
+}
+
+func (c *WeeklyDigestRunClient) mutate(ctx context.Context, m *WeeklyDigestRunMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&WeeklyDigestRunCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&WeeklyDigestRunUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&WeeklyDigestRunUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&WeeklyDigestRunDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown WeeklyDigestRun mutation op: %q", m.Op())
+	}
+}
+
 // WorkspaceAddonClient is a client for the WorkspaceAddon schema.
 type WorkspaceAddonClient struct {
 	config
@@ -26667,7 +28226,7 @@ func (c *XLinkPostUsageClient) mutate(ctx context.Context, m *XLinkPostUsageMuta
 type (
 	hooks struct {
 		AccountDeletionRequest, AgentAuthorization, AnalyticsAccount, AnalyticsPost,
-		AnalyticsSnapshot, Apikey, Approval, Asset, AssistantThread,
+		AnalyticsSnapshot, Apikey, Approval, Asset, AssistantThread, AttributionEvent,
 		AudienceSubscriber, AuditDrain, AuditDrainDelivery, AuditLog, AuditOutbox,
 		AuditRetentionPolicy, BillingEntitlementEvent, BrandKit, BrandProfile,
 		CalendarMutation, CalendarNote, Campaign, CampaignAsset, CampaignPlan,
@@ -26677,12 +28236,13 @@ type (
 		ClaimSupportSet, ClaimVerification, CommunicationAttempt,
 		CommunicationRecipient, ContentAngle, ContentBatch, ContentBatchItem,
 		ContentBatchRun, ContentDraft, ContentDraftFinisher, ContentDraftRevision,
-		ContentDraftSettings, ContentDraftTag, Conversation, ConversationMessage,
-		CreativeTemplate, CreativeVariant, CustomerCommunication, DeploymentEvent,
-		Design, EnrichmentRecord, EvidenceClearance, EvidenceSource, EvidenceVersion,
-		FrontendActivation, FrontendObservation, FrontendSource,
+		ContentDraftSettings, ContentDraftTag, ContentPillar, Conversation,
+		ConversationMessage, CreativeTemplate, CreativeVariant, CrossAccountQuote,
+		CustomerCommunication, DeploymentEvent, Design, EngagementOpportunity,
+		EngagementTopic, EnrichmentRecord, EvidenceClearance, EvidenceSource,
+		EvidenceVersion, FrontendActivation, FrontendObservation, FrontendSource,
 		GitHubDeliveryRecovery, GitHubInstallStart, GitHubInstallation,
-		GitHubObservation, GitHubProductionPolicy, GitHubRecoveryScan,
+		GitHubObservation, GitHubProductionPolicy, GitHubRecoveryScan, GrowthBrief,
 		IdealCustomerProfile, IntegrationConnection, Invitation, KitArtifactClaim,
 		KitArtifactRevision, KitExport, KitMember, KitReviewDecision, KitRevision,
 		KitSourcePin, LaunchRun, LaunchRunStep, Member, OnboardingRun, Organization,
@@ -26709,19 +28269,20 @@ type (
 		ReleaseQualification, ReleaseQualificationAsset, ReleaseQualificationDecision,
 		ReleaseQualificationSource, ReleaseReadiness, ReleaseSourceBinding,
 		ReleaseSourceEvent, ReleaseSourceObservation, ReleaseSpec, ScheduledPost,
-		ScreenshotCache, Session, ShareLink, SocialOAuthStart, SocialSet,
-		SocialSetWritingSample, SocialTenantBinding, SourceApp, SourceChange,
-		StorePublishingCredential, StoreReview, StoreReviewComment, SupportAccessGrant,
-		SurfaceCapture, User, UserAutomationEmailLog, UserPreference,
-		VideoTranscodeJob, VoiceAudioRun, VoiceCommand, VoiceMemberSettings, VoiceNote,
-		VoiceSettings, VoiceTranscriptRevision, WebhookDelivery,
-		WebhookDeliveryAttempt, WebhookSubscription, WorkspaceAddon,
+		ScreenshotCache, Session, ShareLink, ShortLink, SocialInboxReply,
+		SocialOAuthStart, SocialSet, SocialSetWritingSample, SocialTenantBinding,
+		SourceApp, SourceChange, StorePublishingCredential, StoreReview,
+		StoreReviewComment, SupportAccessGrant, SurfaceCapture, SwipeItem, User,
+		UserAutomationEmailLog, UserPreference, VideoTranscodeJob, VoiceAudioRun,
+		VoiceCommand, VoiceMemberSettings, VoiceNote, VoiceSettings,
+		VoiceTranscriptRevision, WebhookDelivery, WebhookDeliveryAttempt,
+		WebhookSubscription, WeeklyDigestConfig, WeeklyDigestRun, WorkspaceAddon,
 		WorkspaceCreditGrant, WorkspaceDeletion, WorkspaceEntitlement,
 		WorkspaceGitHubInstallation, WorkspaceSettings, XLinkPostUsage []ent.Hook
 	}
 	inters struct {
 		AccountDeletionRequest, AgentAuthorization, AnalyticsAccount, AnalyticsPost,
-		AnalyticsSnapshot, Apikey, Approval, Asset, AssistantThread,
+		AnalyticsSnapshot, Apikey, Approval, Asset, AssistantThread, AttributionEvent,
 		AudienceSubscriber, AuditDrain, AuditDrainDelivery, AuditLog, AuditOutbox,
 		AuditRetentionPolicy, BillingEntitlementEvent, BrandKit, BrandProfile,
 		CalendarMutation, CalendarNote, Campaign, CampaignAsset, CampaignPlan,
@@ -26731,12 +28292,13 @@ type (
 		ClaimSupportSet, ClaimVerification, CommunicationAttempt,
 		CommunicationRecipient, ContentAngle, ContentBatch, ContentBatchItem,
 		ContentBatchRun, ContentDraft, ContentDraftFinisher, ContentDraftRevision,
-		ContentDraftSettings, ContentDraftTag, Conversation, ConversationMessage,
-		CreativeTemplate, CreativeVariant, CustomerCommunication, DeploymentEvent,
-		Design, EnrichmentRecord, EvidenceClearance, EvidenceSource, EvidenceVersion,
-		FrontendActivation, FrontendObservation, FrontendSource,
+		ContentDraftSettings, ContentDraftTag, ContentPillar, Conversation,
+		ConversationMessage, CreativeTemplate, CreativeVariant, CrossAccountQuote,
+		CustomerCommunication, DeploymentEvent, Design, EngagementOpportunity,
+		EngagementTopic, EnrichmentRecord, EvidenceClearance, EvidenceSource,
+		EvidenceVersion, FrontendActivation, FrontendObservation, FrontendSource,
 		GitHubDeliveryRecovery, GitHubInstallStart, GitHubInstallation,
-		GitHubObservation, GitHubProductionPolicy, GitHubRecoveryScan,
+		GitHubObservation, GitHubProductionPolicy, GitHubRecoveryScan, GrowthBrief,
 		IdealCustomerProfile, IntegrationConnection, Invitation, KitArtifactClaim,
 		KitArtifactRevision, KitExport, KitMember, KitReviewDecision, KitRevision,
 		KitSourcePin, LaunchRun, LaunchRunStep, Member, OnboardingRun, Organization,
@@ -26763,13 +28325,14 @@ type (
 		ReleaseQualification, ReleaseQualificationAsset, ReleaseQualificationDecision,
 		ReleaseQualificationSource, ReleaseReadiness, ReleaseSourceBinding,
 		ReleaseSourceEvent, ReleaseSourceObservation, ReleaseSpec, ScheduledPost,
-		ScreenshotCache, Session, ShareLink, SocialOAuthStart, SocialSet,
-		SocialSetWritingSample, SocialTenantBinding, SourceApp, SourceChange,
-		StorePublishingCredential, StoreReview, StoreReviewComment, SupportAccessGrant,
-		SurfaceCapture, User, UserAutomationEmailLog, UserPreference,
-		VideoTranscodeJob, VoiceAudioRun, VoiceCommand, VoiceMemberSettings, VoiceNote,
-		VoiceSettings, VoiceTranscriptRevision, WebhookDelivery,
-		WebhookDeliveryAttempt, WebhookSubscription, WorkspaceAddon,
+		ScreenshotCache, Session, ShareLink, ShortLink, SocialInboxReply,
+		SocialOAuthStart, SocialSet, SocialSetWritingSample, SocialTenantBinding,
+		SourceApp, SourceChange, StorePublishingCredential, StoreReview,
+		StoreReviewComment, SupportAccessGrant, SurfaceCapture, SwipeItem, User,
+		UserAutomationEmailLog, UserPreference, VideoTranscodeJob, VoiceAudioRun,
+		VoiceCommand, VoiceMemberSettings, VoiceNote, VoiceSettings,
+		VoiceTranscriptRevision, WebhookDelivery, WebhookDeliveryAttempt,
+		WebhookSubscription, WeeklyDigestConfig, WeeklyDigestRun, WorkspaceAddon,
 		WorkspaceCreditGrant, WorkspaceDeletion, WorkspaceEntitlement,
 		WorkspaceGitHubInstallation, WorkspaceSettings,
 		XLinkPostUsage []ent.Interceptor

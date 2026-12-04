@@ -210,12 +210,12 @@ func TestChannelCapacityCountsActiveAccountsAgainstThePlan(t *testing.T) {
 	w := newTestWorkspace(t)
 	ctx, repo, owner := w.ctx, w.repo, w.owner
 
-	// Without a subscription a workspace connects nothing.
+	// The Free Starter Sandbox allows two connected social channels.
 	capacity, err := repo.GetChannelCapacity(ctx, owner)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if capacity.Held != 0 || capacity.Limit == nil || *capacity.Limit != 0 {
+	if capacity.Held != 0 || capacity.Limit == nil || *capacity.Limit != 2 {
 		t.Fatalf("free capacity: %+v", capacity)
 	}
 

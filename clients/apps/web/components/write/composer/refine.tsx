@@ -52,17 +52,21 @@ function postText(children: Value, number: number, channel: DraftChannel): strin
 }
 
 /** Replace a post's words with text, keeping its break (and id) and its media. */
-function replacePost(editor: PlateEditor, number: number, text: string) {
-  const [start, end] = postRanges(editor.children)[number - 1]
+export function replacePost(editor: PlateEditor, number: number, text: string) {
+  const range = postRanges(editor.children)[number - 1]
+  if (!range) return
+  const [start, end] = range
   const first = editor.children[start]?.type === 'post_break' ? start + 1 : start
-  for (let index = end - 1; index >= first; index -= 1) {
-    if (TEXT_BLOCKS.has(String(editor.children[index]?.type)))
-      editor.tf.removeNodes({ at: [index] })
-  }
-  const paragraphs = text
-    .split(/\n{2,}/)
-    .map((paragraph) => ({ children: [{ text: paragraph }], type: 'p' }))
-  editor.tf.insertNodes(paragraphs, { at: [first] })
+  editor.tf.withoutNormalizing(() => {
+    for (let index = end - 1; index >= first; index -= 1) {
+      if (TEXT_BLOCKS.has(String(editor.children[index]?.type)))
+        editor.tf.removeNodes({ at: [index] })
+    }
+    const paragraphs = text
+      .split(/\n{2,}/)
+      .map((paragraph) => ({ children: [{ text: paragraph }], type: 'p' }))
+    editor.tf.insertNodes(paragraphs, { at: [first] })
+  })
 }
 
 /** A body with post `number`'s words replaced by text, keeping its break and media. */

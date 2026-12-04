@@ -49,14 +49,30 @@ func TestPlanLimitsCapSeatsAndChannels(t *testing.T) {
 	actor := Actor{OrganizationID: orgID, UserID: userID, SessionID: "session_" + id, RequestID: "request_" + id}
 	var atLimit *PlanLimitError
 
-	// Without a subscription the owner holds the only seat.
+	// Free Starter Sandbox includes 1 seat (the owner) and 2 social channels.
 	if _, err := repo.InviteMember(ctx, actor, "first-"+id+"@example.test", "viewer"); !errors.As(err, &atLimit) ||
-		atLimit.Name != LimitSeats || err.Error() != "Choose a plan to add seats." {
+		atLimit.Name != LimitSeats || atLimit.Limit != 1 ||
+		err.Error() != "The Free plan includes 1 seats. Upgrade the plan to add more." {
 		t.Fatalf("unsubscribed invite err=%v", err)
 	}
-	if err := repo.RequireChannel(ctx, orgID, "integration-0"); !errors.As(err, &atLimit) ||
-		atLimit.Name != LimitChannels || err.Error() != "Choose a plan to add social channels." {
+	for i := range 2 {
+		ext := fmt.Sprintf("free-integration-%d", i)
+		if err := repo.RequireChannel(ctx, orgID, ext); err != nil {
+			t.Fatalf("free channel %d: %v", i, err)
+		}
+		if err := db.Client.ChannelConnection.Create().SetID(cuid.New()).SetOrganizationID(orgID).
+			SetExternalAccountID(ext).SetSecretReference("SOCIAL_API_KEY").
+			SetCreatedByUserID(userID).Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := repo.RequireChannel(ctx, orgID, "free-integration-2"); !errors.As(err, &atLimit) ||
+		atLimit.Name != LimitChannels || atLimit.Limit != 2 ||
+		err.Error() != "The Free plan includes 2 social channels. Upgrade the plan to add more." {
 		t.Fatalf("unsubscribed channel err=%v", err)
+	}
+	if _, err := db.Client.ChannelConnection.Delete().Where(channelconnection.OrganizationID(orgID)).Exec(ctx); err != nil {
+		t.Fatal(err)
 	}
 
 	// The owner and pending invitations fill Pro's seats.

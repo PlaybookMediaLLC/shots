@@ -5,8 +5,12 @@ import { publicImageUrl } from '@/lib/assets/public-image'
 import * as React from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { domToBlob } from 'modern-screenshot';
 import { toast } from 'sonner';
+import { startPostWithAssets } from '@/components/write/pending-draft';
+import { useTRPCClient } from '@/lib/trpc/react';
+import { saveExportToWorkspace } from '@/lib/workspace/save-export';
 import { Drawer } from 'vaul';
 import { CopyIcon as Copy01Icon } from '@phosphor-icons/react/dist/ssr/Copy'
 import { LinkIcon as Link01Icon } from '@phosphor-icons/react/dist/ssr/Link'
@@ -165,6 +169,8 @@ export function useFrameExport(
     exporting,
     justExported,
     copying,
+    captureBlob,
+    fileName,
     exportPng,
     copyImage,
     copyUrl,
@@ -212,16 +218,42 @@ interface EditorTopBarProps {
 }
 
 export function EditorTopBar({ title, description, shortcuts, frameExport }: EditorTopBarProps) {
+  const router = useRouter();
+  const trpcClient = useTRPCClient();
+  const [posting, setPosting] = React.useState(false);
   const {
     exportScale,
     setExportScale,
     exporting,
     justExported,
     copying,
+    captureBlob,
+    fileName,
     exportPng,
     copyImage,
     copyUrl,
   } = frameExport;
+
+  const postInPublish = React.useCallback(async () => {
+    setPosting(true);
+    try {
+      const blob = await captureBlob();
+      if (!blob) throw new Error('Export produced no image');
+      const uploaded = await saveExportToWorkspace({
+        blob,
+        classification: 'export',
+        fileName: `${fileName}.png`,
+        trpcClient,
+      });
+      await startPostWithAssets([{ id: uploaded.assetId, mediaType: blob.type || 'image/png' }], (id) =>
+        router.push(`/publish/${encodeURIComponent(id)}`)
+      );
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Sign in to post directly to Publish.');
+    } finally {
+      setPosting(false);
+    }
+  }, [captureBlob, fileName, router, trpcClient]);
 
   return (
     <header className="flex h-[50px] shrink-0 items-center justify-between gap-3 border-b border-white/[0.06] px-4">
@@ -269,6 +301,17 @@ export function EditorTopBar({ title, description, shortcuts, frameExport }: Edi
             </div>
           </DialogContent>
         </Dialog>
+
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => void postInPublish()}
+          disabled={posting || exporting}
+          className="hidden border-white/15 bg-white/5 text-white hover:bg-white/10 lg:inline-flex"
+        >
+          {posting ? 'Preparing…' : 'Post in Publish'}
+        </Button>
 
         <div className="hidden items-center lg:flex">
           <Button

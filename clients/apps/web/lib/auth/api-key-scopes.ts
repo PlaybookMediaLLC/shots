@@ -1,4 +1,5 @@
 export const apiKeyScopes = [
+  'analytics:read',
   'artifact:read',
   'asset:write',
   'draft:comment',
@@ -16,6 +17,7 @@ export const apiKeyScopes = [
 export type ApiKeyScope = (typeof apiKeyScopes)[number]
 
 export const apiKeyScopePermissions: Record<ApiKeyScope, Record<string, string[]>> = {
+  'analytics:read': { analytics: ['read'] },
   'artifact:read': { artifact: ['read'] },
   'asset:write': { asset: ['write'] },
   'draft:comment': { draft: ['comment'] },
@@ -32,6 +34,8 @@ export const apiKeyScopePermissions: Record<ApiKeyScope, Record<string, string[]
 
 /** What each scope lets a key do, for the reference, settings, and agent consent. */
 export const apiKeyScopeDescriptions: Record<ApiKeyScope, string> = {
+  'analytics:read':
+    'Read social analytics reports, attribution clicks, and weekly growth briefs. Read-only.',
   'artifact:read':
     'Read releases, campaigns, the review queue, the publishing schedule, and link previews; sign asset downloads; use the editor utilities.',
   'asset:write': 'Complete and delete asset uploads.',

@@ -125,11 +125,16 @@ func TestContentDrafts(t *testing.T) {
 		}
 	})
 
-	t.Run("a workspace without a subscription cannot create a draft", func(t *testing.T) {
+	t.Run("a free sandbox workspace can draft while a workspace with drafts withheld cannot", func(t *testing.T) {
+		if _, err := repo.CreateContentDraft(ctx, Actor{OrganizationID: unpaid, Kind: "service"}, ContentDraftInput{}); err != nil {
+			t.Fatalf("free sandbox create draft err=%v", err)
+		}
+		exec(`INSERT INTO workspace_entitlement ("organizationId",plan,status,"featureOverrides","updatedAt") VALUES ($1,'free','active','{"content:drafts":false}'::jsonb,now())
+			ON CONFLICT ("organizationId") DO UPDATE SET "featureOverrides"='{"content:drafts":false}'::jsonb, "updatedAt"=now()`, unpaid)
 		_, err := repo.CreateContentDraft(ctx, Actor{OrganizationID: unpaid, Kind: "service"}, ContentDraftInput{})
 		var gate *FeatureNotEntitledError
-		if !errors.As(err, &gate) || gate.RequiredPlan != "pro" {
-			t.Fatalf("unpaid err=%v", err)
+		if !errors.As(err, &gate) || gate.Feature != "content:drafts" {
+			t.Fatalf("withheld drafts err=%v", err)
 		}
 	})
 

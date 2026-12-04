@@ -1,5 +1,6 @@
 import * as releaseKitContracts from '@/lib/api/contracts/release-kits'
 import * as releaseEvidenceContracts from '@/lib/api/contracts/release-evidence'
+import { audienceGrowthOpenApiContracts } from '@/lib/api/contracts/audience-growth'
 import {
   getGitHubProductionContract,
   saveGitHubProductionContract,
@@ -291,4 +292,5 @@ export const documentedContracts = [
   deleteVoiceAudioContract,
   createVoiceDraftContract,
   confirmVoiceCommandContract,
+  ...audienceGrowthOpenApiContracts,
 ]

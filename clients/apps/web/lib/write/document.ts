@@ -27,6 +27,8 @@ export const draftChannelSchema = z.enum([
   'facebook',
   'pinterest',
   'gmb',
+  'devto',
+  'hashnode',
 ])
 
 /** One of {@link draftChannelSchema}. */

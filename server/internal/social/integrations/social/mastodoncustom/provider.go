@@ -12,6 +12,7 @@ import (
 	"os"
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/helpers"
@@ -227,6 +228,18 @@ func (p *Provider) DeletePost(ctx context.Context, integration *ent.Integration,
 		return err
 	}
 	return mastodon.DeleteStatus(ctx, p.client, origin, integration.Token, id)
+}
+
+// CurrentMetrics fails closed so embedded default-instance Mastodon analytics
+// can never transmit a custom-instance bearer token to mastodon.social.
+func (p *Provider) CurrentMetrics(context.Context, string, string) (map[string]float64, error) {
+	return nil, errConnection
+}
+
+// PublishedMetrics fails closed so embedded default-instance Mastodon analytics
+// can never transmit a custom-instance bearer token to mastodon.social.
+func (p *Provider) PublishedMetrics(context.Context, string, string, time.Time) ([]integrations.PublishedMetricPost, error) {
+	return nil, errConnection
 }
 
 func (p *Provider) Post(ctx context.Context, id, accessToken string, posts []integrations.PostDetails, integration *ent.Integration) ([]integrations.PostResponse, error) {

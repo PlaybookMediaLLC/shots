@@ -92,6 +92,17 @@ func TestEntProjectionsMatchMigratedTables(t *testing.T) {
 		"scheduled_post":                   func() error { _, err := c.ScheduledPost.Query().Limit(1).All(ctx); return err },
 		"social_oauth_start":               func() error { _, err := c.SocialOAuthStart.Query().Limit(1).All(ctx); return err },
 		"platform_notification_preference": func() error { _, err := c.PlatformNotificationPreference.Query().Limit(1).All(ctx); return err },
+		"content_pillar":                   func() error { _, err := c.ContentPillar.Query().Limit(1).All(ctx); return err },
+		"weekly_digest_config":             func() error { _, err := c.WeeklyDigestConfig.Query().Limit(1).All(ctx); return err },
+		"weekly_digest_run":                func() error { _, err := c.WeeklyDigestRun.Query().Limit(1).All(ctx); return err },
+		"engagement_topic":                 func() error { _, err := c.EngagementTopic.Query().Limit(1).All(ctx); return err },
+		"engagement_opportunity":           func() error { _, err := c.EngagementOpportunity.Query().Limit(1).All(ctx); return err },
+		"social_inbox_reply":               func() error { _, err := c.SocialInboxReply.Query().Limit(1).All(ctx); return err },
+		"cross_account_quote":              func() error { _, err := c.CrossAccountQuote.Query().Limit(1).All(ctx); return err },
+		"short_link":                       func() error { _, err := c.ShortLink.Query().Limit(1).All(ctx); return err },
+		"attribution_event":                func() error { _, err := c.AttributionEvent.Query().Limit(1).All(ctx); return err },
+		"growth_brief":                     func() error { _, err := c.GrowthBrief.Query().Limit(1).All(ctx); return err },
+		"swipe_item":                       func() error { _, err := c.SwipeItem.Query().Limit(1).All(ctx); return err },
 	}
 	for table, query := range queries {
 		if err := query(); err != nil {

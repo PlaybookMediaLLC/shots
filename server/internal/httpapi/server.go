@@ -74,6 +74,7 @@ type ConfigurationStore interface {
 	ContentDraftPlatformStore
 	ContentBatchStore
 	SettingsPlatformStore
+	AudienceGrowthStore
 	WebhookStore
 	LibraryStore
 	SharingStore
@@ -152,6 +153,7 @@ type ConfigurationStore interface {
 	ListAnnouncements(context.Context, product.Actor, int) ([]product.AnnouncementListItem, error)
 	GetAudienceReach(context.Context, product.Actor) (int, error)
 	ScheduleAnnouncement(context.Context, product.Actor, product.ScheduleAnnouncementInput) (*product.AnnouncementSchedule, error)
+	ScheduleEmailBroadcast(context.Context, product.Actor, product.ScheduleBroadcastInput) (*product.AnnouncementSchedule, error)
 	CancelAnnouncement(context.Context, product.Actor, string) (bool, error)
 	ListAudienceSubscribers(context.Context, product.Actor, bool, int) ([]product.AudienceSubscriberRecord, error)
 	AddAudienceSubscribers(context.Context, product.Actor, []product.AudienceSubscriberInput) (*product.AudienceAddition, error)
@@ -393,6 +395,7 @@ func NewWithOnboarding(store Store, scheduler WorkflowScheduler, verifier Destin
 		s.registerCreativeSets(mux)
 		s.registerContentDrafts(mux)
 		s.registerSettingsPlatform(mux)
+		s.registerAudienceGrowth(mux)
 		s.registerWebhooks(mux)
 		s.registerLibrary(mux)
 		s.registerSharing(mux)

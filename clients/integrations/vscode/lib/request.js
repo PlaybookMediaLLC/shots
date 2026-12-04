@@ -73,4 +73,44 @@ async function createCodeProject(origin, key, body, transport = fetch) {
   return result
 }
 
-module.exports = { codeProjectRequest, createCodeProject, shotsOrigin }
+/**
+ * Build a draft creation request from a code selection or git diff summary.
+ * Never publishes automatically — opens in Shots for human editing & review.
+ * @param {{ title: string, text: string }} input
+ */
+function draftFromTextRequest(input) {
+  const clean = String(input.text || '').replace(/\r\n?/g, '\n').trim()
+  if (!clean) throw new Error('Select code or make a git change before drafting.')
+  const clipped = clean.slice(0, 4000)
+  const body = clipped.split(/\n{2,}/).map((p) => ({ children: [{ text: p }], type: 'p' }))
+  return {
+    body,
+    plainText: clipped,
+    title: String(input.title || 'Shipped update').slice(0, 120),
+  }
+}
+
+/**
+ * Create an editable Shots content draft (requires `draft:write` scope).
+ * @param {string} origin @param {string} key @param {ReturnType<typeof draftFromTextRequest>} body @param {typeof fetch} [transport]
+ * @returns {Promise<{ id: string, url: string }>}
+ */
+async function createDraft(origin, key, body, transport = fetch) {
+  const safeOrigin = shotsOrigin(origin)
+  const response = await transport(`${safeOrigin}/api/v1/content-drafts`, {
+    method: 'POST',
+    redirect: 'error',
+    headers: { 'x-api-key': key, 'content-type': 'application/json', 'x-playbook-client': 'vscode' },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(30_000),
+  })
+  const result = await response.json().catch(() => null)
+  if (!response.ok) {
+    const message = result && (result.message || result.error)
+    throw new Error(typeof message === 'string' ? message : `Shots returned ${response.status}.`)
+  }
+  if (!result || typeof result.id !== 'string') throw new Error('Shots returned an unexpected draft.')
+  return { id: result.id, url: `${safeOrigin}/publish/${result.id}` }
+}
+
+module.exports = { codeProjectRequest, createCodeProject, createDraft, draftFromTextRequest, shotsOrigin }

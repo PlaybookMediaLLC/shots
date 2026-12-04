@@ -127,6 +127,8 @@ export const LABELS: Record<DraftChannel, string> = {
   facebook: 'Facebook',
   pinterest: 'Pinterest',
   gmb: 'Google Business',
+  devto: 'Dev.to',
+  hashnode: 'Hashnode',
 }
 
 /** Formats as people know them: JPEG, PNG, MP4, MOV. */

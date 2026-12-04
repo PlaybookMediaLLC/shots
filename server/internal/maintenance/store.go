@@ -104,6 +104,14 @@ func (s *Store) run(ctx context.Context, job string, wait bool) (int, error) {
 		"voice-cleanup":          s.VoiceCleanup,
 		"voice-commands":         s.VoiceCommands,
 		"social-analytics":       s.runSocialAnalytics,
+		"weekly-digest": func(ctx context.Context) (int, error) {
+			if runner, ok := s.Analytics.(interface {
+				RunDueWeeklyDigests(context.Context) (int, error)
+			}); ok {
+				return runner.RunDueWeeklyDigests(ctx)
+			}
+			return 0, nil
+		},
 		"social-token-refresh": func(ctx context.Context) (int, error) {
 			if s.Tokens == nil {
 				return 0, nil

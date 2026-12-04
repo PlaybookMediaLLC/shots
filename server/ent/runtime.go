@@ -15,6 +15,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/approval"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/asset"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/assistantthread"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/attributionevent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/audiencesubscriber"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/auditdrain"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/auditdraindelivery"
@@ -54,13 +55,17 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentdraftrevision"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentdraftsettings"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentdrafttag"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentpillar"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/conversation"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/conversationmessage"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/creativetemplate"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/creativevariant"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/crossaccountquote"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/customercommunication"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/deploymentevent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/design"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/engagementopportunity"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/engagementtopic"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/enrichmentrecord"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/evidenceclearance"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/evidencesource"
@@ -74,6 +79,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/githubobservation"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/githubproductionpolicy"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/githubrecoveryscan"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/growthbrief"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/idealcustomerprofile"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/integrationconnection"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/invitation"
@@ -150,6 +156,8 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/screenshotcache"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/session"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/sharelink"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/shortlink"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/socialinboxreply"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/socialoauthstart"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/socialset"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/socialsetwritingsample"
@@ -161,6 +169,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/storereviewcomment"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/supportaccessgrant"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/surfacecapture"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/swipeitem"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/user"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/userautomationemaillog"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/userpreference"
@@ -173,6 +182,8 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/voicetranscriptrevision"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/webhookdelivery"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/webhooksubscription"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/weeklydigestconfig"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/weeklydigestrun"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/workspaceaddon"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/workspacecreditgrant"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/workspacedeletion"
@@ -294,6 +305,12 @@ func init() {
 	assistantthread.DefaultUpdatedAt = assistantthreadDescUpdatedAt.Default.(func() time.Time)
 	// assistantthread.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	assistantthread.UpdateDefaultUpdatedAt = assistantthreadDescUpdatedAt.UpdateDefault.(func() time.Time)
+	attributioneventFields := schema.AttributionEvent{}.Fields()
+	_ = attributioneventFields
+	// attributioneventDescCreatedAt is the schema descriptor for created_at field.
+	attributioneventDescCreatedAt := attributioneventFields[9].Descriptor()
+	// attributionevent.DefaultCreatedAt holds the default value on creation for the created_at field.
+	attributionevent.DefaultCreatedAt = attributioneventDescCreatedAt.Default.(func() time.Time)
 	audiencesubscriberFields := schema.AudienceSubscriber{}.Fields()
 	_ = audiencesubscriberFields
 	// audiencesubscriberDescCreatedAt is the schema descriptor for created_at field.
@@ -838,6 +855,58 @@ func init() {
 	contentdrafttagDescCreatedAt := contentdrafttagFields[5].Descriptor()
 	// contentdrafttag.DefaultCreatedAt holds the default value on creation for the created_at field.
 	contentdrafttag.DefaultCreatedAt = contentdrafttagDescCreatedAt.Default.(func() time.Time)
+	contentpillarFields := schema.ContentPillar{}.Fields()
+	_ = contentpillarFields
+	// contentpillarDescDescription is the schema descriptor for description field.
+	contentpillarDescDescription := contentpillarFields[4].Descriptor()
+	// contentpillar.DefaultDescription holds the default value on creation for the description field.
+	contentpillar.DefaultDescription = contentpillarDescDescription.Default.(string)
+	// contentpillarDescTargetSharePct is the schema descriptor for target_share_pct field.
+	contentpillarDescTargetSharePct := contentpillarFields[5].Descriptor()
+	// contentpillar.DefaultTargetSharePct holds the default value on creation for the target_share_pct field.
+	contentpillar.DefaultTargetSharePct = contentpillarDescTargetSharePct.Default.(int)
+	// contentpillar.TargetSharePctValidator is a validator for the "target_share_pct" field. It is called by the builders before save.
+	contentpillar.TargetSharePctValidator = func() func(int) error {
+		validators := contentpillarDescTargetSharePct.Validators
+		fns := [...]func(int) error{
+			validators[0].(func(int) error),
+			validators[1].(func(int) error),
+		}
+		return func(target_share_pct int) error {
+			for _, fn := range fns {
+				if err := fn(target_share_pct); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// contentpillarDescRequiresProof is the schema descriptor for requires_proof field.
+	contentpillarDescRequiresProof := contentpillarFields[6].Descriptor()
+	// contentpillar.DefaultRequiresProof holds the default value on creation for the requires_proof field.
+	contentpillar.DefaultRequiresProof = contentpillarDescRequiresProof.Default.(bool)
+	// contentpillarDescExampleAngles is the schema descriptor for example_angles field.
+	contentpillarDescExampleAngles := contentpillarFields[7].Descriptor()
+	// contentpillar.DefaultExampleAngles holds the default value on creation for the example_angles field.
+	contentpillar.DefaultExampleAngles = contentpillarDescExampleAngles.Default.([]string)
+	// contentpillarDescActive is the schema descriptor for active field.
+	contentpillarDescActive := contentpillarFields[8].Descriptor()
+	// contentpillar.DefaultActive holds the default value on creation for the active field.
+	contentpillar.DefaultActive = contentpillarDescActive.Default.(bool)
+	// contentpillarDescSortOrder is the schema descriptor for sort_order field.
+	contentpillarDescSortOrder := contentpillarFields[9].Descriptor()
+	// contentpillar.DefaultSortOrder holds the default value on creation for the sort_order field.
+	contentpillar.DefaultSortOrder = contentpillarDescSortOrder.Default.(int)
+	// contentpillarDescCreatedAt is the schema descriptor for created_at field.
+	contentpillarDescCreatedAt := contentpillarFields[10].Descriptor()
+	// contentpillar.DefaultCreatedAt holds the default value on creation for the created_at field.
+	contentpillar.DefaultCreatedAt = contentpillarDescCreatedAt.Default.(func() time.Time)
+	// contentpillarDescUpdatedAt is the schema descriptor for updated_at field.
+	contentpillarDescUpdatedAt := contentpillarFields[11].Descriptor()
+	// contentpillar.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	contentpillar.DefaultUpdatedAt = contentpillarDescUpdatedAt.Default.(func() time.Time)
+	// contentpillar.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	contentpillar.UpdateDefaultUpdatedAt = contentpillarDescUpdatedAt.UpdateDefault.(func() time.Time)
 	conversationFields := schema.Conversation{}.Fields()
 	_ = conversationFields
 	// conversationDescCreatedAt is the schema descriptor for created_at field.
@@ -880,6 +949,38 @@ func init() {
 	creativevariant.DefaultUpdatedAt = creativevariantDescUpdatedAt.Default.(func() time.Time)
 	// creativevariant.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	creativevariant.UpdateDefaultUpdatedAt = creativevariantDescUpdatedAt.UpdateDefault.(func() time.Time)
+	crossaccountquoteFields := schema.CrossAccountQuote{}.Fields()
+	_ = crossaccountquoteFields
+	// crossaccountquoteDescDelayMinutes is the schema descriptor for delay_minutes field.
+	crossaccountquoteDescDelayMinutes := crossaccountquoteFields[7].Descriptor()
+	// crossaccountquote.DefaultDelayMinutes holds the default value on creation for the delay_minutes field.
+	crossaccountquote.DefaultDelayMinutes = crossaccountquoteDescDelayMinutes.Default.(int)
+	// crossaccountquote.DelayMinutesValidator is a validator for the "delay_minutes" field. It is called by the builders before save.
+	crossaccountquote.DelayMinutesValidator = func() func(int) error {
+		validators := crossaccountquoteDescDelayMinutes.Validators
+		fns := [...]func(int) error{
+			validators[0].(func(int) error),
+			validators[1].(func(int) error),
+		}
+		return func(delay_minutes int) error {
+			for _, fn := range fns {
+				if err := fn(delay_minutes); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// crossaccountquoteDescCreatedAt is the schema descriptor for created_at field.
+	crossaccountquoteDescCreatedAt := crossaccountquoteFields[11].Descriptor()
+	// crossaccountquote.DefaultCreatedAt holds the default value on creation for the created_at field.
+	crossaccountquote.DefaultCreatedAt = crossaccountquoteDescCreatedAt.Default.(func() time.Time)
+	// crossaccountquoteDescUpdatedAt is the schema descriptor for updated_at field.
+	crossaccountquoteDescUpdatedAt := crossaccountquoteFields[12].Descriptor()
+	// crossaccountquote.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	crossaccountquote.DefaultUpdatedAt = crossaccountquoteDescUpdatedAt.Default.(func() time.Time)
+	// crossaccountquote.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	crossaccountquote.UpdateDefaultUpdatedAt = crossaccountquoteDescUpdatedAt.UpdateDefault.(func() time.Time)
 	customercommunicationFields := schema.CustomerCommunication{}.Fields()
 	_ = customercommunicationFields
 	// customercommunicationDescCreatedAt is the schema descriptor for created_at field.
@@ -924,6 +1025,54 @@ func init() {
 	design.DefaultUpdatedAt = designDescUpdatedAt.Default.(func() time.Time)
 	// design.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	design.UpdateDefaultUpdatedAt = designDescUpdatedAt.UpdateDefault.(func() time.Time)
+	engagementopportunityFields := schema.EngagementOpportunity{}.Fields()
+	_ = engagementopportunityFields
+	// engagementopportunityDescAuthorHandle is the schema descriptor for author_handle field.
+	engagementopportunityDescAuthorHandle := engagementopportunityFields[7].Descriptor()
+	// engagementopportunity.DefaultAuthorHandle holds the default value on creation for the author_handle field.
+	engagementopportunity.DefaultAuthorHandle = engagementopportunityDescAuthorHandle.Default.(string)
+	// engagementopportunityDescTitle is the schema descriptor for title field.
+	engagementopportunityDescTitle := engagementopportunityFields[8].Descriptor()
+	// engagementopportunity.DefaultTitle holds the default value on creation for the title field.
+	engagementopportunity.DefaultTitle = engagementopportunityDescTitle.Default.(string)
+	// engagementopportunityDescExcerpt is the schema descriptor for excerpt field.
+	engagementopportunityDescExcerpt := engagementopportunityFields[9].Descriptor()
+	// engagementopportunity.DefaultExcerpt holds the default value on creation for the excerpt field.
+	engagementopportunity.DefaultExcerpt = engagementopportunityDescExcerpt.Default.(string)
+	// engagementopportunityDescRelevanceScore is the schema descriptor for relevance_score field.
+	engagementopportunityDescRelevanceScore := engagementopportunityFields[10].Descriptor()
+	// engagementopportunity.DefaultRelevanceScore holds the default value on creation for the relevance_score field.
+	engagementopportunity.DefaultRelevanceScore = engagementopportunityDescRelevanceScore.Default.(int)
+	// engagementopportunityDescDiscoveredAt is the schema descriptor for discovered_at field.
+	engagementopportunityDescDiscoveredAt := engagementopportunityFields[13].Descriptor()
+	// engagementopportunity.DefaultDiscoveredAt holds the default value on creation for the discovered_at field.
+	engagementopportunity.DefaultDiscoveredAt = engagementopportunityDescDiscoveredAt.Default.(func() time.Time)
+	// engagementopportunityDescUpdatedAt is the schema descriptor for updated_at field.
+	engagementopportunityDescUpdatedAt := engagementopportunityFields[14].Descriptor()
+	// engagementopportunity.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	engagementopportunity.DefaultUpdatedAt = engagementopportunityDescUpdatedAt.Default.(func() time.Time)
+	// engagementopportunity.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	engagementopportunity.UpdateDefaultUpdatedAt = engagementopportunityDescUpdatedAt.UpdateDefault.(func() time.Time)
+	engagementtopicFields := schema.EngagementTopic{}.Fields()
+	_ = engagementtopicFields
+	// engagementtopicDescSources is the schema descriptor for sources field.
+	engagementtopicDescSources := engagementtopicFields[4].Descriptor()
+	// engagementtopic.DefaultSources holds the default value on creation for the sources field.
+	engagementtopic.DefaultSources = engagementtopicDescSources.Default.([]string)
+	// engagementtopicDescActive is the schema descriptor for active field.
+	engagementtopicDescActive := engagementtopicFields[5].Descriptor()
+	// engagementtopic.DefaultActive holds the default value on creation for the active field.
+	engagementtopic.DefaultActive = engagementtopicDescActive.Default.(bool)
+	// engagementtopicDescCreatedAt is the schema descriptor for created_at field.
+	engagementtopicDescCreatedAt := engagementtopicFields[7].Descriptor()
+	// engagementtopic.DefaultCreatedAt holds the default value on creation for the created_at field.
+	engagementtopic.DefaultCreatedAt = engagementtopicDescCreatedAt.Default.(func() time.Time)
+	// engagementtopicDescUpdatedAt is the schema descriptor for updated_at field.
+	engagementtopicDescUpdatedAt := engagementtopicFields[8].Descriptor()
+	// engagementtopic.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	engagementtopic.DefaultUpdatedAt = engagementtopicDescUpdatedAt.Default.(func() time.Time)
+	// engagementtopic.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	engagementtopic.UpdateDefaultUpdatedAt = engagementtopicDescUpdatedAt.UpdateDefault.(func() time.Time)
 	enrichmentrecordFields := schema.EnrichmentRecord{}.Fields()
 	_ = enrichmentrecordFields
 	// enrichmentrecordDescConfidence is the schema descriptor for confidence field.
@@ -1164,6 +1313,40 @@ func init() {
 	githubrecoveryscan.DefaultUpdatedAt = githubrecoveryscanDescUpdatedAt.Default.(func() time.Time)
 	// githubrecoveryscan.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	githubrecoveryscan.UpdateDefaultUpdatedAt = githubrecoveryscanDescUpdatedAt.UpdateDefault.(func() time.Time)
+	growthbriefFields := schema.GrowthBrief{}.Fields()
+	_ = growthbriefFields
+	// growthbriefDescPostsAnalyzed is the schema descriptor for posts_analyzed field.
+	growthbriefDescPostsAnalyzed := growthbriefFields[5].Descriptor()
+	// growthbrief.DefaultPostsAnalyzed holds the default value on creation for the posts_analyzed field.
+	growthbrief.DefaultPostsAnalyzed = growthbriefDescPostsAnalyzed.Default.(int)
+	// growthbriefDescTotalEngagements is the schema descriptor for total_engagements field.
+	growthbriefDescTotalEngagements := growthbriefFields[6].Descriptor()
+	// growthbrief.DefaultTotalEngagements holds the default value on creation for the total_engagements field.
+	growthbrief.DefaultTotalEngagements = growthbriefDescTotalEngagements.Default.(float64)
+	// growthbriefDescTotalClicks is the schema descriptor for total_clicks field.
+	growthbriefDescTotalClicks := growthbriefFields[7].Descriptor()
+	// growthbrief.DefaultTotalClicks holds the default value on creation for the total_clicks field.
+	growthbrief.DefaultTotalClicks = growthbriefDescTotalClicks.Default.(int)
+	// growthbriefDescAttributedSignups is the schema descriptor for attributed_signups field.
+	growthbriefDescAttributedSignups := growthbriefFields[8].Descriptor()
+	// growthbrief.DefaultAttributedSignups holds the default value on creation for the attributed_signups field.
+	growthbrief.DefaultAttributedSignups = growthbriefDescAttributedSignups.Default.(int)
+	// growthbriefDescTopFormat is the schema descriptor for top_format field.
+	growthbriefDescTopFormat := growthbriefFields[9].Descriptor()
+	// growthbrief.DefaultTopFormat holds the default value on creation for the top_format field.
+	growthbrief.DefaultTopFormat = growthbriefDescTopFormat.Default.(string)
+	// growthbriefDescTopPillar is the schema descriptor for top_pillar field.
+	growthbriefDescTopPillar := growthbriefFields[10].Descriptor()
+	// growthbrief.DefaultTopPillar holds the default value on creation for the top_pillar field.
+	growthbrief.DefaultTopPillar = growthbriefDescTopPillar.Default.(string)
+	// growthbriefDescInsights is the schema descriptor for insights field.
+	growthbriefDescInsights := growthbriefFields[11].Descriptor()
+	// growthbrief.DefaultInsights holds the default value on creation for the insights field.
+	growthbrief.DefaultInsights = growthbriefDescInsights.Default.([]schema.GrowthInsight)
+	// growthbriefDescCreatedAt is the schema descriptor for created_at field.
+	growthbriefDescCreatedAt := growthbriefFields[12].Descriptor()
+	// growthbrief.DefaultCreatedAt holds the default value on creation for the created_at field.
+	growthbrief.DefaultCreatedAt = growthbriefDescCreatedAt.Default.(func() time.Time)
 	idealcustomerprofileFields := schema.IdealCustomerProfile{}.Fields()
 	_ = idealcustomerprofileFields
 	// idealcustomerprofileDescPersonas is the schema descriptor for personas field.
@@ -2542,6 +2725,40 @@ func init() {
 	sharelink.DefaultUpdatedAt = sharelinkDescUpdatedAt.Default.(func() time.Time)
 	// sharelink.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	sharelink.UpdateDefaultUpdatedAt = sharelinkDescUpdatedAt.UpdateDefault.(func() time.Time)
+	shortlinkFields := schema.ShortLink{}.Fields()
+	_ = shortlinkFields
+	// shortlinkDescClickCount is the schema descriptor for click_count field.
+	shortlinkDescClickCount := shortlinkFields[10].Descriptor()
+	// shortlink.DefaultClickCount holds the default value on creation for the click_count field.
+	shortlink.DefaultClickCount = shortlinkDescClickCount.Default.(int)
+	// shortlinkDescCreatedAt is the schema descriptor for created_at field.
+	shortlinkDescCreatedAt := shortlinkFields[12].Descriptor()
+	// shortlink.DefaultCreatedAt holds the default value on creation for the created_at field.
+	shortlink.DefaultCreatedAt = shortlinkDescCreatedAt.Default.(func() time.Time)
+	socialinboxreplyFields := schema.SocialInboxReply{}.Fields()
+	_ = socialinboxreplyFields
+	// socialinboxreplyDescParentRemotePostID is the schema descriptor for parent_remote_post_id field.
+	socialinboxreplyDescParentRemotePostID := socialinboxreplyFields[7].Descriptor()
+	// socialinboxreply.DefaultParentRemotePostID holds the default value on creation for the parent_remote_post_id field.
+	socialinboxreply.DefaultParentRemotePostID = socialinboxreplyDescParentRemotePostID.Default.(string)
+	// socialinboxreplyDescAuthorHandle is the schema descriptor for author_handle field.
+	socialinboxreplyDescAuthorHandle := socialinboxreplyFields[8].Descriptor()
+	// socialinboxreply.DefaultAuthorHandle holds the default value on creation for the author_handle field.
+	socialinboxreply.DefaultAuthorHandle = socialinboxreplyDescAuthorHandle.Default.(string)
+	// socialinboxreplyDescAuthorName is the schema descriptor for author_name field.
+	socialinboxreplyDescAuthorName := socialinboxreplyFields[9].Descriptor()
+	// socialinboxreply.DefaultAuthorName holds the default value on creation for the author_name field.
+	socialinboxreply.DefaultAuthorName = socialinboxreplyDescAuthorName.Default.(string)
+	// socialinboxreplyDescCreatedAt is the schema descriptor for created_at field.
+	socialinboxreplyDescCreatedAt := socialinboxreplyFields[14].Descriptor()
+	// socialinboxreply.DefaultCreatedAt holds the default value on creation for the created_at field.
+	socialinboxreply.DefaultCreatedAt = socialinboxreplyDescCreatedAt.Default.(func() time.Time)
+	// socialinboxreplyDescUpdatedAt is the schema descriptor for updated_at field.
+	socialinboxreplyDescUpdatedAt := socialinboxreplyFields[15].Descriptor()
+	// socialinboxreply.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	socialinboxreply.DefaultUpdatedAt = socialinboxreplyDescUpdatedAt.Default.(func() time.Time)
+	// socialinboxreply.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	socialinboxreply.UpdateDefaultUpdatedAt = socialinboxreplyDescUpdatedAt.UpdateDefault.(func() time.Time)
 	socialoauthstartFields := schema.SocialOAuthStart{}.Fields()
 	_ = socialoauthstartFields
 	// socialoauthstartDescCreationVisibility is the schema descriptor for creation_visibility field.
@@ -2606,20 +2823,28 @@ func init() {
 	socialsetDescPublicProfile := socialsetFields[13].Descriptor()
 	// socialset.DefaultPublicProfile holds the default value on creation for the public_profile field.
 	socialset.DefaultPublicProfile = socialsetDescPublicProfile.Default.(bool)
+	// socialsetDescPublicEmailCapture is the schema descriptor for public_email_capture field.
+	socialsetDescPublicEmailCapture := socialsetFields[17].Descriptor()
+	// socialset.DefaultPublicEmailCapture holds the default value on creation for the public_email_capture field.
+	socialset.DefaultPublicEmailCapture = socialsetDescPublicEmailCapture.Default.(bool)
+	// socialsetDescPublicIndexable is the schema descriptor for public_indexable field.
+	socialsetDescPublicIndexable := socialsetFields[18].Descriptor()
+	// socialset.DefaultPublicIndexable holds the default value on creation for the public_indexable field.
+	socialset.DefaultPublicIndexable = socialsetDescPublicIndexable.Default.(bool)
 	// socialsetDescWritingAssistant is the schema descriptor for writing_assistant field.
-	socialsetDescWritingAssistant := socialsetFields[15].Descriptor()
+	socialsetDescWritingAssistant := socialsetFields[19].Descriptor()
 	// socialset.DefaultWritingAssistant holds the default value on creation for the writing_assistant field.
 	socialset.DefaultWritingAssistant = socialsetDescWritingAssistant.Default.(schema.WritingAssistant)
 	// socialsetDescVersion is the schema descriptor for version field.
-	socialsetDescVersion := socialsetFields[16].Descriptor()
+	socialsetDescVersion := socialsetFields[20].Descriptor()
 	// socialset.DefaultVersion holds the default value on creation for the version field.
 	socialset.DefaultVersion = socialsetDescVersion.Default.(int)
 	// socialsetDescCreatedAt is the schema descriptor for created_at field.
-	socialsetDescCreatedAt := socialsetFields[18].Descriptor()
+	socialsetDescCreatedAt := socialsetFields[22].Descriptor()
 	// socialset.DefaultCreatedAt holds the default value on creation for the created_at field.
 	socialset.DefaultCreatedAt = socialsetDescCreatedAt.Default.(func() time.Time)
 	// socialsetDescUpdatedAt is the schema descriptor for updated_at field.
-	socialsetDescUpdatedAt := socialsetFields[19].Descriptor()
+	socialsetDescUpdatedAt := socialsetFields[23].Descriptor()
 	// socialset.DefaultUpdatedAt holds the default value on creation for the updated_at field.
 	socialset.DefaultUpdatedAt = socialsetDescUpdatedAt.Default.(func() time.Time)
 	// socialset.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
@@ -2742,6 +2967,20 @@ func init() {
 	surfacecaptureDescCapturedAt := surfacecaptureFields[6].Descriptor()
 	// surfacecapture.DefaultCapturedAt holds the default value on creation for the captured_at field.
 	surfacecapture.DefaultCapturedAt = surfacecaptureDescCapturedAt.Default.(func() time.Time)
+	swipeitemFields := schema.SwipeItem{}.Fields()
+	_ = swipeitemFields
+	// swipeitemDescTitle is the schema descriptor for title field.
+	swipeitemDescTitle := swipeitemFields[3].Descriptor()
+	// swipeitem.DefaultTitle holds the default value on creation for the title field.
+	swipeitem.DefaultTitle = swipeitemDescTitle.Default.(string)
+	// swipeitemDescTags is the schema descriptor for tags field.
+	swipeitemDescTags := swipeitemFields[8].Descriptor()
+	// swipeitem.DefaultTags holds the default value on creation for the tags field.
+	swipeitem.DefaultTags = swipeitemDescTags.Default.([]string)
+	// swipeitemDescCreatedAt is the schema descriptor for created_at field.
+	swipeitemDescCreatedAt := swipeitemFields[10].Descriptor()
+	// swipeitem.DefaultCreatedAt holds the default value on creation for the created_at field.
+	swipeitem.DefaultCreatedAt = swipeitemDescCreatedAt.Default.(func() time.Time)
 	userFields := schema.User{}.Fields()
 	_ = userFields
 	// userDescEmailVerified is the schema descriptor for email_verified field.
@@ -3000,6 +3239,114 @@ func init() {
 	webhooksubscription.DefaultUpdatedAt = webhooksubscriptionDescUpdatedAt.Default.(func() time.Time)
 	// webhooksubscription.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	webhooksubscription.UpdateDefaultUpdatedAt = webhooksubscriptionDescUpdatedAt.UpdateDefault.(func() time.Time)
+	weeklydigestconfigFields := schema.WeeklyDigestConfig{}.Fields()
+	_ = weeklydigestconfigFields
+	// weeklydigestconfigDescEnabled is the schema descriptor for enabled field.
+	weeklydigestconfigDescEnabled := weeklydigestconfigFields[3].Descriptor()
+	// weeklydigestconfig.DefaultEnabled holds the default value on creation for the enabled field.
+	weeklydigestconfig.DefaultEnabled = weeklydigestconfigDescEnabled.Default.(bool)
+	// weeklydigestconfigDescDayOfWeek is the schema descriptor for day_of_week field.
+	weeklydigestconfigDescDayOfWeek := weeklydigestconfigFields[4].Descriptor()
+	// weeklydigestconfig.DefaultDayOfWeek holds the default value on creation for the day_of_week field.
+	weeklydigestconfig.DefaultDayOfWeek = weeklydigestconfigDescDayOfWeek.Default.(int)
+	// weeklydigestconfig.DayOfWeekValidator is a validator for the "day_of_week" field. It is called by the builders before save.
+	weeklydigestconfig.DayOfWeekValidator = func() func(int) error {
+		validators := weeklydigestconfigDescDayOfWeek.Validators
+		fns := [...]func(int) error{
+			validators[0].(func(int) error),
+			validators[1].(func(int) error),
+		}
+		return func(day_of_week int) error {
+			for _, fn := range fns {
+				if err := fn(day_of_week); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// weeklydigestconfigDescLocalTime is the schema descriptor for local_time field.
+	weeklydigestconfigDescLocalTime := weeklydigestconfigFields[5].Descriptor()
+	// weeklydigestconfig.DefaultLocalTime holds the default value on creation for the local_time field.
+	weeklydigestconfig.DefaultLocalTime = weeklydigestconfigDescLocalTime.Default.(string)
+	// weeklydigestconfigDescTimeZone is the schema descriptor for time_zone field.
+	weeklydigestconfigDescTimeZone := weeklydigestconfigFields[6].Descriptor()
+	// weeklydigestconfig.DefaultTimeZone holds the default value on creation for the time_zone field.
+	weeklydigestconfig.DefaultTimeZone = weeklydigestconfigDescTimeZone.Default.(string)
+	// weeklydigestconfigDescPostsPerWeek is the schema descriptor for posts_per_week field.
+	weeklydigestconfigDescPostsPerWeek := weeklydigestconfigFields[7].Descriptor()
+	// weeklydigestconfig.DefaultPostsPerWeek holds the default value on creation for the posts_per_week field.
+	weeklydigestconfig.DefaultPostsPerWeek = weeklydigestconfigDescPostsPerWeek.Default.(int)
+	// weeklydigestconfig.PostsPerWeekValidator is a validator for the "posts_per_week" field. It is called by the builders before save.
+	weeklydigestconfig.PostsPerWeekValidator = func() func(int) error {
+		validators := weeklydigestconfigDescPostsPerWeek.Validators
+		fns := [...]func(int) error{
+			validators[0].(func(int) error),
+			validators[1].(func(int) error),
+		}
+		return func(posts_per_week int) error {
+			for _, fn := range fns {
+				if err := fn(posts_per_week); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// weeklydigestconfigDescChannels is the schema descriptor for channels field.
+	weeklydigestconfigDescChannels := weeklydigestconfigFields[8].Descriptor()
+	// weeklydigestconfig.DefaultChannels holds the default value on creation for the channels field.
+	weeklydigestconfig.DefaultChannels = weeklydigestconfigDescChannels.Default.([]string)
+	// weeklydigestconfigDescIncludeGithubPrs is the schema descriptor for include_github_prs field.
+	weeklydigestconfigDescIncludeGithubPrs := weeklydigestconfigFields[9].Descriptor()
+	// weeklydigestconfig.DefaultIncludeGithubPrs holds the default value on creation for the include_github_prs field.
+	weeklydigestconfig.DefaultIncludeGithubPrs = weeklydigestconfigDescIncludeGithubPrs.Default.(bool)
+	// weeklydigestconfigDescIncludeVoiceNotes is the schema descriptor for include_voice_notes field.
+	weeklydigestconfigDescIncludeVoiceNotes := weeklydigestconfigFields[10].Descriptor()
+	// weeklydigestconfig.DefaultIncludeVoiceNotes holds the default value on creation for the include_voice_notes field.
+	weeklydigestconfig.DefaultIncludeVoiceNotes = weeklydigestconfigDescIncludeVoiceNotes.Default.(bool)
+	// weeklydigestconfigDescIncludeReleases is the schema descriptor for include_releases field.
+	weeklydigestconfigDescIncludeReleases := weeklydigestconfigFields[11].Descriptor()
+	// weeklydigestconfig.DefaultIncludeReleases holds the default value on creation for the include_releases field.
+	weeklydigestconfig.DefaultIncludeReleases = weeklydigestconfigDescIncludeReleases.Default.(bool)
+	// weeklydigestconfigDescCreatedAt is the schema descriptor for created_at field.
+	weeklydigestconfigDescCreatedAt := weeklydigestconfigFields[15].Descriptor()
+	// weeklydigestconfig.DefaultCreatedAt holds the default value on creation for the created_at field.
+	weeklydigestconfig.DefaultCreatedAt = weeklydigestconfigDescCreatedAt.Default.(func() time.Time)
+	// weeklydigestconfigDescUpdatedAt is the schema descriptor for updated_at field.
+	weeklydigestconfigDescUpdatedAt := weeklydigestconfigFields[16].Descriptor()
+	// weeklydigestconfig.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	weeklydigestconfig.DefaultUpdatedAt = weeklydigestconfigDescUpdatedAt.Default.(func() time.Time)
+	// weeklydigestconfig.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	weeklydigestconfig.UpdateDefaultUpdatedAt = weeklydigestconfigDescUpdatedAt.UpdateDefault.(func() time.Time)
+	weeklydigestrunFields := schema.WeeklyDigestRun{}.Fields()
+	_ = weeklydigestrunFields
+	// weeklydigestrunDescSignalCount is the schema descriptor for signal_count field.
+	weeklydigestrunDescSignalCount := weeklydigestrunFields[6].Descriptor()
+	// weeklydigestrun.DefaultSignalCount holds the default value on creation for the signal_count field.
+	weeklydigestrun.DefaultSignalCount = weeklydigestrunDescSignalCount.Default.(int)
+	// weeklydigestrunDescDraftIds is the schema descriptor for draft_ids field.
+	weeklydigestrunDescDraftIds := weeklydigestrunFields[7].Descriptor()
+	// weeklydigestrun.DefaultDraftIds holds the default value on creation for the draft_ids field.
+	weeklydigestrun.DefaultDraftIds = weeklydigestrunDescDraftIds.Default.([]string)
+	// weeklydigestrunDescPillarBreakdown is the schema descriptor for pillar_breakdown field.
+	weeklydigestrunDescPillarBreakdown := weeklydigestrunFields[8].Descriptor()
+	// weeklydigestrun.DefaultPillarBreakdown holds the default value on creation for the pillar_breakdown field.
+	weeklydigestrun.DefaultPillarBreakdown = weeklydigestrunDescPillarBreakdown.Default.(map[string]int)
+	// weeklydigestrunDescSummary is the schema descriptor for summary field.
+	weeklydigestrunDescSummary := weeklydigestrunFields[9].Descriptor()
+	// weeklydigestrun.DefaultSummary holds the default value on creation for the summary field.
+	weeklydigestrun.DefaultSummary = weeklydigestrunDescSummary.Default.(string)
+	// weeklydigestrunDescCreatedAt is the schema descriptor for created_at field.
+	weeklydigestrunDescCreatedAt := weeklydigestrunFields[11].Descriptor()
+	// weeklydigestrun.DefaultCreatedAt holds the default value on creation for the created_at field.
+	weeklydigestrun.DefaultCreatedAt = weeklydigestrunDescCreatedAt.Default.(func() time.Time)
+	// weeklydigestrunDescUpdatedAt is the schema descriptor for updated_at field.
+	weeklydigestrunDescUpdatedAt := weeklydigestrunFields[12].Descriptor()
+	// weeklydigestrun.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	weeklydigestrun.DefaultUpdatedAt = weeklydigestrunDescUpdatedAt.Default.(func() time.Time)
+	// weeklydigestrun.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	weeklydigestrun.UpdateDefaultUpdatedAt = weeklydigestrunDescUpdatedAt.UpdateDefault.(func() time.Time)
 	workspaceaddonFields := schema.WorkspaceAddon{}.Fields()
 	_ = workspaceaddonFields
 	// workspaceaddonDescStatus is the schema descriptor for status field.

@@ -28,12 +28,11 @@ const (
 	quotaLegacyGenerations = "generation:monthly"
 )
 
-// planQuotas mirrors lib/billing/plans.ts. The allowances hold a 50% gross
-// margin at 30% use (docs/rfcs/023-pricing-and-unit-economics.md).
+// planQuotas mirrors lib/billing/plans.ts. Free is a bounded Starter Sandbox
+// (10 posts/mo, 50 AI credits/mo); paid plans hold target gross margins.
 var planQuotas = map[string]map[string]int{
-	// There is no free plan: a workspace without a subscription has no allowance.
-	"free": {QuotaAPIWriteMinute: 0, QuotaJobsConcurrent: 0,
-		QuotaAICredits: 0, QuotaPosts: 0, QuotaEmails: 0},
+	"free": {QuotaAPIWriteMinute: 60, QuotaJobsConcurrent: 2,
+		QuotaAICredits: 50, QuotaPosts: 10, QuotaEmails: 0},
 	"pro": {QuotaAPIWriteMinute: 300, QuotaJobsConcurrent: 5,
 		QuotaAICredits: 600, QuotaPosts: 250, QuotaEmails: 5_000},
 	"business": {QuotaAPIWriteMinute: 1_500, QuotaJobsConcurrent: 25,
@@ -115,7 +114,7 @@ func (c *Configuration) ConsumeWorkspaceQuota(ctx context.Context, actor Actor, 
 	}
 	limit := planQuotas[plan][name]
 	now := time.Now().UTC()
-	if !active || (plan == "free" && name == QuotaAICredits) {
+	if !active || limit <= 0 {
 		return 0, &QuotaExceededError{Limit: limit, Quota: name, ResetAt: nextMonthStart(now)}
 	}
 	if name == QuotaAICredits {
@@ -206,7 +205,7 @@ func (c *Configuration) ChargeMonthlyQuota(ctx context.Context, org, name string
 	}
 	now := time.Now().UTC()
 	exceeded := &QuotaExceededError{Limit: planQuotas[plan][name], Quota: name, ResetAt: nextMonthStart(now)}
-	if !active || c.meter == nil {
+	if !active || c.meter == nil || planQuotas[plan][name] <= 0 {
 		return nil, exceeded
 	}
 	usage, err := c.meter.Meter(ctx, monthlyMeterKey(name, org, now), int64(amount), int64(planQuotas[plan][name]))

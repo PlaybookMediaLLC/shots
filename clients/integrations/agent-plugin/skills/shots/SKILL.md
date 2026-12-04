@@ -58,8 +58,15 @@ Comments appear as the API key, never as a teammate. After a timeout, read the t
 5. `requestCampaignReview` sends the campaign through human review, and `getCampaign` reports each post's review and delivery status.
 6. Only after human approval, and when the user asked for scheduling, use `scheduleCampaignPost` with `post:schedule`. Check links with the REST link-preview endpoint before setting `skipLinkCheck: true`. `listScheduledPosts` shows the schedule.
 
+## Audience growth, analytics & swipe file
+
+1. **Analytics & weekly briefs (`analytics:read` or `artifact:read`):** call `getAccountAnalytics` for account performance, `getAttributionSummary` for tracked short-link clicks and attributed signups, and `listGrowthBriefs` for evidence-backed weekly format and cadence recommendations.
+2. **Content pillars & weekly proof digests:** call `listContentPillars` to inspect a social set's content themes, and `runWeeklyProofDigest` to generate editable weekly drafts from recently shipped releases. Digests always create drafts for human review and never approve or publish automatically.
+3. **Engagement radar (`analytics:read`):** call `listEngagementOpportunities` to see relevant public discussions (Hacker News, Bluesky, Reddit) to reply to thoughtfully. Never auto-reply or spam links.
+4. **Tracked short links & swipe file (`draft:write`):** call `createShortLink` / `listShortLinks` for auto-UTM `/r/<code>` links, and `createSwipeItem` / `listSwipeItems` to save or retrieve hooks, customer quotes, and proof snippets.
+
 ## Limits
 
-No tool approves content, changes approval policy, connects or disconnects an account, or enters a private social set. Don't infer that a platform feature works from a setting existing; if a call refuses it, report that.
+No tool approves content, changes approval policy, connects or disconnects an account, auto-replies to social threads, or enters a private social set. Don't infer that a platform feature works from a setting existing; if a call refuses it, report that.
 
 `workspace_feature_not_entitled` means the workspace's plan lacks the feature. `forbidden` means this credential lacks authority. Rate and quota failures carry retry information.

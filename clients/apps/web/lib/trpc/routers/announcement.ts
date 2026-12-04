@@ -10,8 +10,10 @@ import {
   listAnnouncements,
   listAudienceSubscribers,
   scheduleAnnouncement,
+  scheduleEmailBroadcast,
 } from '@/lib/tenant/announcements'
 import {
+  announcementBroadcastSchema,
   announcementListQuerySchema,
   announcementScheduleSchema,
   audienceListQuerySchema,
@@ -50,6 +52,16 @@ export const announcementRouter = router({
       // and message map to the matching tRPC code without local translation.
       return scheduleAnnouncement(ctx.access, {
         ...announcement,
+        idempotencyKey: idempotencyKey ?? randomUUID(),
+      })
+    }),
+
+  broadcast: sensitiveOrganizationProcedure('publish:manage')
+    .input(announcementBroadcastSchema.extend({ idempotencyKey: idempotencyKeySchema }))
+    .mutation(async ({ ctx, input }) => {
+      const { idempotencyKey, ...broadcast } = input
+      return scheduleEmailBroadcast(ctx.access, {
+        ...broadcast,
         idempotencyKey: idempotencyKey ?? randomUUID(),
       })
     }),
