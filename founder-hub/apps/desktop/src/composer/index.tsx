@@ -329,7 +329,7 @@ async function openSettingsInMainWindow() {
   await dismissComposer();
 }
 
-async function dismissComposer() {
+export async function dismissComposer() {
   const result = await windowsCommands.windowHide({ type: "composer" });
 
   if (result.status === "error") {

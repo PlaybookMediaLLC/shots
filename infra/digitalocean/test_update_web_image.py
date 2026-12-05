@@ -95,6 +95,64 @@ class UpdateWebImageTest(unittest.TestCase):
         removed = module.update_web_image(result, tag, base)
         self.assertFalse({item["key"] for item in removed["services"][0]["envs"]} & set(module.GOOGLE_PICKER_KEYS))
 
+    def test_adds_founder_hub_auth_secret_and_mcp_url_from_infisical(self):
+        tag = "web-" + "b" * 40
+        base = {"REDIS_URL": "runtime-redis", "PLATFORM_RENDER_CDP_URL": "wss://render.example/devtools",
+                "PLATFORM_RENDER_CDP_TOKEN": "cdp-token"}
+        without = module.update_web_image(self.base, tag, base)
+        self.assertFalse({item["key"] for item in without["services"][0]["envs"]}
+                         & set(module.FOUNDER_HUB_SECRET_KEYS + module.FOUNDER_HUB_GENERAL_KEYS))
+        token_v1 = "fh-secret-token-" + "1" * 24
+        token_v2 = "fh-rotated-token-" + "2" * 24
+        founder_hub = {"SHOTS_AUTH_SERVICE_TOKEN": token_v1,
+                       "FOUNDER_HUB_MCP_URL": "https://hub.example/mcp"}
+        result = module.update_web_image(self.base, tag, {**base, **founder_hub})
+        envs = {item["key"]: item for item in result["services"][0]["envs"]}
+        self.assertEqual((envs["SHOTS_AUTH_SERVICE_TOKEN"]["type"], envs["SHOTS_AUTH_SERVICE_TOKEN"]["scope"],
+                          envs["SHOTS_AUTH_SERVICE_TOKEN"]["value"]),
+                         ("SECRET", "RUN_TIME", token_v1))
+        self.assertEqual((envs["FOUNDER_HUB_MCP_URL"]["type"], envs["FOUNDER_HUB_MCP_URL"]["scope"],
+                          envs["FOUNDER_HUB_MCP_URL"]["value"]),
+                         ("GENERAL", "RUN_TIME", "https://hub.example/mcp"))
+        # Re-deploys update both values in place without duplicating keys.
+        updated = module.update_web_image(
+            result, tag, {**base, "SHOTS_AUTH_SERVICE_TOKEN": token_v2,
+                          "FOUNDER_HUB_MCP_URL": "https://hub-v2.example/mcp"})
+        updated_envs = {item["key"]: item for item in updated["services"][0]["envs"]}
+        self.assertEqual(len(updated["services"][0]["envs"]), len(updated_envs))
+        self.assertEqual(updated_envs["SHOTS_AUTH_SERVICE_TOKEN"]["value"], token_v2)
+        self.assertEqual(updated_envs["FOUNDER_HUB_MCP_URL"]["value"], "https://hub-v2.example/mcp")
+        # Removing FOUNDER_HUB_MCP_URL drops it while secrets=None preserves existing envs.
+        removed_mcp = module.update_web_image(updated, tag, {**base, "SHOTS_AUTH_SERVICE_TOKEN": token_v2})
+        self.assertNotIn("FOUNDER_HUB_MCP_URL", {item["key"] for item in removed_mcp["services"][0]["envs"]})
+        preserved = module.update_web_image(updated, tag)
+        self.assertIn("SHOTS_AUTH_SERVICE_TOKEN", {item["key"] for item in preserved["services"][0]["envs"]})
+        # Once wired on the live spec, dropping the secret from Infisical fails closed.
+        with self.assertRaisesRegex(ValueError, "Missing Infisical secret: SHOTS_AUTH_SERVICE_TOKEN"):
+            module.update_web_image(removed_mcp, tag, base)
+
+    def test_rejects_invalid_founder_hub_secret_and_mcp_url(self):
+        tag = "web-" + "b" * 40
+        base = {"REDIS_URL": "runtime-redis", "PLATFORM_RENDER_CDP_URL": "wss://render.example/devtools",
+                "PLATFORM_RENDER_CDP_TOKEN": "cdp-token"}
+        for bad_token in ("   ", "too-short-token", " " + "x" * 32, "x" * 32 + "\n"):
+            with self.subTest(bad_token=repr(bad_token)):
+                with self.assertRaisesRegex(ValueError, "Invalid Infisical secret: SHOTS_AUTH_SERVICE_TOKEN"):
+                    module.update_web_image(self.base, tag, {**base, "SHOTS_AUTH_SERVICE_TOKEN": bad_token})
+        for bad_url in (
+            "   ",
+            "http://hub.example/mcp",
+            "https://hub.example",
+            "https://hub.example/mcp/",
+            " https://hub.example/mcp ",
+            "https://user:pass@hub.example/mcp",
+            "https://hub.example/mcp?foo=bar",
+            "https://hub.example/mcp#frag",
+        ):
+            with self.subTest(bad_url=repr(bad_url)):
+                with self.assertRaisesRegex(ValueError, "Invalid Infisical setting: FOUNDER_HUB_MCP_URL"):
+                    module.update_web_image(self.base, tag, {**base, "FOUNDER_HUB_MCP_URL": bad_url})
+
     def test_content_drafts_and_collab_follow_infisical(self):
         tag = "web-" + "b" * 40
         base = {"REDIS_URL": "runtime-redis", "PLATFORM_RENDER_CDP_URL": "wss://render.example/devtools",

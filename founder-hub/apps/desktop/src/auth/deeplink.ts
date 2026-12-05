@@ -123,13 +123,13 @@ export function createAuthCallbackHandler({
     accessToken: string,
     refreshToken: string,
   ) => Promise<void>;
-  handleShotsCallback?: (url: string) => Promise<void>;
+  handleShotsCallback?: (url: string) => Promise<boolean | void>;
 }) {
   return async (search: AuthCallbackSearch) => {
     if (handleShotsCallback) {
       if (!search.code || !search.raw_url) return false;
-      await handleShotsCallback(search.raw_url);
-      return true;
+      const handled = await handleShotsCallback(search.raw_url);
+      return handled !== false;
     }
     return installDesktopAuthSession(
       search.access_token ?? "",
