@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.7.1](https://github.com/PlaybookMediaLLC/shots/compare/founder-hub-v1.7.0...founder-hub-v1.7.1) (2026-12-05)
+
+
+### Bug Fixes
+
+* **founder-hub:** update stale mobile-bridge attachment and transcription tests ([#721](https://github.com/PlaybookMediaLLC/shots/issues/721)) ([b467863](https://github.com/PlaybookMediaLLC/shots/commit/b4678637903d41bf9aa17535b0dfd7f2c9704e88))
+
 ## [1.7.0](https://github.com/PlaybookMediaLLC/shots/compare/founder-hub-v1.6.0...founder-hub-v1.7.0) (2026-12-02)
 
 
