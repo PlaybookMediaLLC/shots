@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.7.2](https://github.com/PlaybookMediaLLC/shots/compare/founder-hub-v1.7.1...founder-hub-v1.7.2) (2026-12-05)
+
+
+### Bug Fixes
+
+* **founder-hub:** require Shots sign-in on desktop, wire DO auth secret, align Shots CSS ([#804](https://github.com/PlaybookMediaLLC/shots/issues/804)) ([7c6ee86](https://github.com/PlaybookMediaLLC/shots/commit/7c6ee86a98d00e70b14b4bcda3c37bc9f911c30e))
+
 ## [1.7.1](https://github.com/PlaybookMediaLLC/shots/compare/founder-hub-v1.7.0...founder-hub-v1.7.1) (2026-12-05)
 
 
