@@ -101,7 +101,7 @@ jobs:
           # web files the Go tests compare against and the web modules the
           # Raycast tests import; test/ci-gates.test.ts recomputes both.
           area go '^(server/|Makefile$|\.github/workflows/|clients/apps/web/lib/auth/(permissions|api-key-scopes)\.ts$|clients/apps/web/test/workspace-name-cases\.json$)'
-          area native '^(clients/|server/internal/medialimits/|\.github/workflows/ci\.yml$)'
+          area native '^(clients/|server/internal/medialimits/|\.github/workflows/(ci|publish-chrome-extension)\.yml$)'
       # A pull request's run may leave the Docker stack to the merge queue only
       # when its base has a queue that waits for `CI validation`, so the full
       # suite still runs before it lands. The queue and the required check may
