@@ -109,6 +109,7 @@ export function ImageOverlaySection() {
               >
                 <img
                   src={getThumbSrc(overlay)}
+                  crossOrigin={overlay.isCustom ? undefined : 'anonymous'}
                   alt=""
                   draggable={false}
                   className="w-full h-full object-contain"

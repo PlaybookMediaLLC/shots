@@ -188,8 +188,9 @@ Playwright runs 4 workers in CI. The framework isolates each test:
   browser also sends the IP to other origins, where it forces a CORS
   preflight that a CDN refuses. A file whose pages load fonts or models
   from a CDN sets `test.use({ thirdPartyAssets: true })`, which removes
-  the header from those requests. It is off by default, because it turns
-  off the browser cache and makes tests slower. Do not set
+  the header from those requests. It is enabled automatically when
+  `NEXT_PUBLIC_R2_PUBLIC_URL` is configured; otherwise it stays off because
+  it turns off the browser cache and makes tests slower. Do not set
   `extraHTTPHeaders` in a spec: it replaces the client IP.
 - Each worker has its own social API secret (`SOCIAL_API_KEY_E2E_W<n>`,
   8 slots, so at most 8 workers). The router on port 5679 sends each

@@ -28,7 +28,8 @@
     "upload-pattern": "npm run upload-all-to-r2",
     "upload-demo": "npm run upload-all-to-r2",
     "verify:announcements": "tsx --tsconfig tsconfig.verify.json scripts/verify-announcement-authoring.ts",
-    "assets:manifest": "python3 scripts/public-images.py"
+    "assets:manifest": "python3 scripts/public-images.py",
+    "assets:verify": "python3 scripts/public-images.py --verify"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.990.0",

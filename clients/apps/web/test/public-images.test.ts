@@ -1,12 +1,37 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
+import { execFileSync } from 'node:child_process'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import test from 'node:test'
+import { getPathMatch } from 'next/dist/shared/lib/router/utils/path-match'
 import images from '../lib/assets/public-images.json'
 import { isDesignSource } from '../lib/design/document'
 import { publicImageUrl } from '../lib/assets/public-image'
 import { getR2ImageUrl, getR2PublicUrl } from '../lib/r2'
+
+test('public image publishing rejects broken CDN delivery', () => {
+  execFileSync('python3', ['test/public-images.test.py'])
+})
+
+test('saved public image paths redirect to R2, including URL-encoded filenames', async () => {
+  const original = process.env.NEXT_PUBLIC_R2_PUBLIC_URL
+  try {
+    process.env.NEXT_PUBLIC_R2_PUBLIC_URL = 'https://shots-assets.oppulence.io'
+    const { default: nextConfig } = await import('../next.config')
+    const redirects = (await nextConfig.redirects?.()) ?? []
+    for (const [path, key] of Object.entries(images)) {
+      const pathname = new URL(path, 'https://shots.oppulence.io').pathname
+      const redirect = redirects.find((rule) => getPathMatch(rule.source)(pathname) !== false)
+      assert.ok(redirect, path)
+      assert.equal(redirect.permanent, false, path)
+      assert.equal(redirect.destination, `https://shots-assets.oppulence.io/${key}`)
+    }
+  } finally {
+    if (original === undefined) delete process.env.NEXT_PUBLIC_R2_PUBLIC_URL
+    else process.env.NEXT_PUBLIC_R2_PUBLIC_URL = original
+  }
+})
 
 test('every bundled public image has a content-versioned R2 key', () => {
   const files = readdirSync('public', { recursive: true }).filter(

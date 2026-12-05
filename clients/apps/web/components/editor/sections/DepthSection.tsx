@@ -19,7 +19,6 @@ import { Slider } from '@/components/ui/slider'
 import { Switch } from '@/components/ui/switch'
 import { DEFAULT_OVERLAY_SHADOW, DEFAULT_OVERLAY_TILT } from '@/lib/overlay-style';
 import { getR2ImageUrl } from '@/lib/r2';
-import { getOverlayUrl } from '@/lib/r2-overlays';
 import { isOverlayPath } from '@/lib/r2-overlays';
 import { TrashIcon as Delete02Icon } from '@phosphor-icons/react/dist/ssr/Trash'
 import { EyeIcon as ViewIcon } from '@phosphor-icons/react/dist/ssr/Eye'
@@ -402,6 +401,7 @@ export function DepthSection() {
                       {layer.thumbnailSrc ? (
                         <img
                           src={layer.thumbnailSrc}
+                          crossOrigin="anonymous"
                           alt=""
                           draggable={false}
                           className="w-full h-full object-contain"
@@ -569,8 +569,7 @@ export function DepthSection() {
 
           <div className="grid grid-cols-3 gap-2 p-1">
             {activeAssets.map((assetPath) => {
-              const isLocal = assetPath.startsWith('/');
-              const url = isLocal ? assetPath : getOverlayUrl(assetPath);
+              const url = getR2ImageUrl({ src: assetPath });
               const isSvg = assetPath.endsWith('.svg');
               return (
                 <Button variant="custom" size={null}
@@ -581,6 +580,7 @@ export function DepthSection() {
                 >
                   <img
                     src={url}
+                    crossOrigin="anonymous"
                     alt=""
                     draggable={false}
                     className={cn(
