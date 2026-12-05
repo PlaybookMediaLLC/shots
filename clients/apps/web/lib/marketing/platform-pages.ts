@@ -19,6 +19,7 @@ export const platformPagePathSchema = z.enum([
   '/product/publishing',
   '/product/release-intake',
   '/product/guardrails',
+  '/founder-hub',
   '/use-cases',
   '/use-cases/feature-launches',
   '/use-cases/product-launches',
@@ -142,6 +143,23 @@ export const PLATFORM_PAGES: Record<PlatformPagePath, PlatformPage> = {
     group: G.product,
     summary:
       'Release sources are cleaned, labeled as untrusted, and flagged for instruction-like text before the AI reads them. Fetching reaches public addresses only, citations are checked after generation, copy checks run on every post, and every AI action is metered and audited.',
+  },
+  [P['/founder-hub']]: {
+    title: 'Founder Hub: Download the Desktop App for Mac, Windows & Linux',
+    description:
+      'Download Shots Founder Hub for macOS (Apple Silicon & Intel), Windows, and Linux (APT, DEB, AppImage, Arch). Local-first meeting notes with zero bots, connected to Shots.',
+    label: 'Founder Hub',
+    blurb: 'Desktop app for Mac, Windows & Linux',
+    group: null,
+    summary:
+      'Shots Founder Hub is the local-first desktop app for Shots. Capture meetings without a bot joining your call, store notes and transcripts in local SQLite, choose on-device Apple Silicon models or bring your own AI, and download verified installers for macOS (Apple Silicon and Intel), Windows x64, and Linux (x64 and ARM64 via APT, DEB, AppImage, and Arch PKGBUILD).',
+    points: [
+      'macOS (Apple Silicon & Intel): Developer ID signed and Apple notarized DMG installers for macOS 15+',
+      'Windows (x64): 64-bit EXE setup installer for Windows 10 and 11 (beta)',
+      'Linux (x64 & ARM64): signed APT repository at /apt, AppImage, DEB packages, and Arch Linux PKGBUILD (beta)',
+      'Every release asset includes a SHA-256 checksum and signed updater feed at /founder-hub/updater/latest.json',
+      'iOS and Android companion apps are coming soon',
+    ],
   },
   [P['/use-cases']]: {
     title: 'Use cases: launches, features, changelogs, and email',
