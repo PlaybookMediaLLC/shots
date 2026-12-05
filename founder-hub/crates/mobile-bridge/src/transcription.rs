@@ -392,7 +392,7 @@ mod tests {
         let received = server.await.unwrap().to_lowercase();
         assert!(received.starts_with("post /v1/listen?"));
         assert!(received.contains("authorization: token synthetic-key"));
-        assert!(received.contains("keyterm=anarlog"));
+        assert!(received.contains("keyterm=shots+founder+hub"));
         assert_eq!(
             response.results.channels[0].alternatives[0].words[0].word,
             "Hello"
