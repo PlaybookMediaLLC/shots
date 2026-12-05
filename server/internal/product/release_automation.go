@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	entsql "entgo.io/ent/dialect/sql"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/brandkit"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/channelconnection"
@@ -68,18 +69,37 @@ func (c *Configuration) authorizeAutomationAdmin(ctx context.Context, actor Acto
 	return c.authorizeRoles(ctx, actor, "owner", "admin")
 }
 
-// lockAutomationSource serializes activation, draft edits, and event admission
-// on the existing source row. No remote calls occur while this lock is held.
+// lockAutomationSource serializes activation, draft edits, and configuration
+// mutations on the existing source row. No remote calls occur while held.
 func lockAutomationSource(ctx context.Context, tx *ent.Tx, org, id string) (*ent.SourceApp, error) {
+	return acquireAutomationSource(ctx, tx, org, id, "FOR NO KEY UPDATE")
+}
+
+// shareAutomationSource acquires a shared lock on the source row so concurrent
+// webhook admissions run in parallel without serializing behind each other,
+// while still fencing against configuration, mode, activation, and revocation.
+func shareAutomationSource(ctx context.Context, tx *ent.Tx, org, id string) (*ent.SourceApp, error) {
+	return acquireAutomationSource(ctx, tx, org, id, "FOR SHARE")
+}
+
+func acquireAutomationSource(ctx context.Context, tx *ent.Tx, org, id, lockMode string) (*ent.SourceApp, error) {
 	// Foreign-key writes need this lock too; take it before the source to match human commands.
 	if _, err := tx.PlatformExec(ctx, `SELECT id FROM organization WHERE id=$1 FOR KEY SHARE`, org); err != nil {
 		return nil, err
 	}
-	n, err := tx.SourceApp.Update().Where(sourceapp.ID(id), sourceapp.OrganizationID(org)).SetUpdatedAt(time.Now()).Save(ctx)
+	found := false
+	err := tx.PlatformQuery(ctx, `SELECT id FROM source_app WHERE id=$1 AND "organizationId"=$2 `+lockMode, []any{id, org}, func(row entsql.ColumnScanner) error {
+		var rowID string
+		if err := row.Scan(&rowID); err != nil {
+			return err
+		}
+		found = true
+		return nil
+	})
 	if err != nil {
 		return nil, err
 	}
-	if n != 1 {
+	if !found {
 		return nil, publishing.ErrNotFound
 	}
 	return tx.SourceApp.Query().Where(sourceapp.ID(id), sourceapp.OrganizationID(org)).Only(ctx)
