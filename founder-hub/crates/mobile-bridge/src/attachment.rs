@@ -1266,9 +1266,7 @@ mod tests {
             "attachmentId": attachment_id,
             "objectId": object_id.to_string(),
             "objectKey": object_key,
-            "signedUrl": format!(
-                "http://{address}/storage/v1/object/sign/attachment-backups/{object_key}?token=test"
-            ),
+            "signedUrl": test_signed_download_url(address, &object_key),
             "r2BaseUrl": format!("http://{address}"),
             "ciphertextSha256": blob.ciphertext.sha256_hex(),
             "ciphertextSizeBytes": blob.ciphertext.size_bytes,
@@ -1414,9 +1412,7 @@ mod tests {
             "attachmentId": attachment_id,
             "objectId": object_id.to_string(),
             "objectKey": object_key,
-            "signedUrl": format!(
-                "http://{address}/storage/v1/object/sign/attachment-backups/{object_key}?token=test"
-            ),
+            "signedUrl": test_signed_download_url(address, &object_key),
             "r2BaseUrl": format!("http://{address}"),
             "ciphertextSha256": blob.ciphertext.sha256_hex(),
             "ciphertextSizeBytes": blob.ciphertext.size_bytes,
@@ -1462,5 +1458,11 @@ mod tests {
         .await
         .unwrap();
         assert_eq!(local_state, ("present".to_string(), relative_path));
+    }
+
+    fn test_signed_download_url(address: std::net::SocketAddr, object_key: &str) -> String {
+        format!(
+            "http://{address}/attachment-backups/{object_key}?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-SignedHeaders=host&X-Amz-Signature=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&X-Amz-Expires=300&X-Amz-Credential=test&X-Amz-Date=20261114T000000Z"
+        )
     }
 }
