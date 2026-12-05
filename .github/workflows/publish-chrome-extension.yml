@@ -1,0 +1,205 @@
+name: Publish Chrome Extension
+
+# Builds, verifies, and packages clients/integrations/browser-clipper on pull
+# requests and main pushes, and publishes new versions to the Chrome Web Store
+# via Chrome Web Store API v2 using keyless Google Cloud Workload Identity
+# Federation (OIDC). No static OAuth tokens or JSON keys are stored.
+#
+# Only the `publish` job can authenticate, through the `chrome-web-store`
+# GitHub environment (restricted to `main`), which holds the public
+# CHROME_WEBSTORE_PUBLISHER_ID and CHROME_WEBSTORE_ITEM_ID variables.
+on:
+  push:
+    branches: [main]
+    paths:
+      - clients/integrations/browser-clipper/**
+      - '!clients/integrations/browser-clipper/**/*.md'
+      - '!clients/integrations/browser-clipper/store/**'
+      - .github/workflows/publish-chrome-extension.yml
+  pull_request:
+    branches: [develop, main]
+    paths:
+      - clients/integrations/browser-clipper/**
+      - '!clients/integrations/browser-clipper/**/*.md'
+      - '!clients/integrations/browser-clipper/store/**'
+      - .github/workflows/publish-chrome-extension.yml
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Publish action (check, upload-only, publish, or staged-publish)
+        required: true
+        default: check
+        type: choice
+        options:
+          - check
+          - upload-only
+          - publish
+          - staged-publish
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-chrome-extension-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  GCP_WIF_PROVIDER: projects/309614338372/locations/global/workloadIdentityPools/github-actions-pool/providers/github-oidc
+  CWS_SERVICE_ACCOUNT: sa-chrome-webstore@shots-founder-hub-prod.iam.gserviceaccount.com
+
+jobs:
+  package:
+    name: Build and verify extension archive
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      zip_filename: ${{ steps.meta.outputs.zip_filename }}
+      zip_sha256: ${{ steps.meta.outputs.zip_sha256 }}
+    defaults:
+      run:
+        working-directory: clients/integrations/browser-clipper
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            clients/integrations/browser-clipper
+            .github/workflows/publish-chrome-extension.yml
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24.22.1
+          cache: npm
+          cache-dependency-path: clients/integrations/browser-clipper/package-lock.json
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Unit tests
+        run: npm test
+      - name: Package Chrome MV3 archive
+        run: npm run zip
+      - id: meta
+        name: Verify version and archive integrity
+        run: |
+          set -euo pipefail
+          version="$(node -p "require('./package.json').version")"
+          manifest_version="$(node -p "require('./.output/chrome-mv3/manifest.json').version")"
+          if [ "$version" != "$manifest_version" ]; then
+            echo "::error::package.json version ($version) != chrome-mv3/manifest.json version ($manifest_version)"
+            exit 1
+          fi
+          node --input-type=module -e "
+            import { isValidChromeVersion } from './scripts/publish-cws.ts'
+            if (!isValidChromeVersion(process.argv[1])) {
+              throw new Error('Invalid Chrome Web Store version: ' + process.argv[1])
+            }
+          " -- "$version"
+          zip_filename="shots-browser-clipper-${version}-chrome.zip"
+          zip_path=".output/${zip_filename}"
+          test -s "$zip_path"
+          unzip -tqq "$zip_path"
+          zip_manifest_version="$(unzip -p "$zip_path" manifest.json | node -e "
+            const data = JSON.parse(require('node:fs').readFileSync(0, 'utf8'))
+            process.stdout.write(String(data.version || ''))
+          ")"
+          if [ "$version" != "$zip_manifest_version" ]; then
+            echo "::error::Archive manifest.json version ($zip_manifest_version) != package.json version ($version)"
+            exit 1
+          fi
+          zip_sha256="$(sha256sum "$zip_path" | awk '{print $1}')"
+          {
+            echo "version=${version}"
+            echo "zip_filename=${zip_filename}"
+            echo "zip_sha256=${zip_sha256}"
+          } >> "$GITHUB_OUTPUT"
+      - name: Upload Chrome MV3 archive
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: chrome-extension-v${{ steps.meta.outputs.version }}
+          path: clients/integrations/browser-clipper/.output/${{ steps.meta.outputs.zip_filename }}
+          if-no-files-found: error
+          retention-days: 30
+
+  publish:
+    name: Publish to Chrome Web Store
+    needs: package
+    if: >-
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: chrome-web-store
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            clients/integrations/browser-clipper/scripts/publish-cws.ts
+            clients/integrations/browser-clipper/package.json
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24.22.1
+      - name: Download verified Chrome MV3 archive
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.mode == 'check') }}
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: chrome-extension-v${{ needs.package.outputs.version }}
+          path: ${{ runner.temp }}/cws
+      - name: Verify downloaded archive digest
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.mode == 'check') }}
+        env:
+          ZIP_PATH: ${{ runner.temp }}/cws/${{ needs.package.outputs.zip_filename }}
+          ZIP_SHA256: ${{ needs.package.outputs.zip_sha256 }}
+        run: printf '%s  %s\n' "$ZIP_SHA256" "$ZIP_PATH" | sha256sum -c -
+      - id: gcp-auth
+        name: Authenticate via Google Cloud OIDC
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ env.GCP_WIF_PROVIDER }}
+          service_account: ${{ env.CWS_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_lifetime: 600s
+          access_token_scopes: >-
+            ${{
+              github.event_name == 'workflow_dispatch' && inputs.mode == 'check'
+              && 'https://www.googleapis.com/auth/chromewebstore.readonly'
+              || 'https://www.googleapis.com/auth/chromewebstore'
+            }}
+      - id: publish
+        name: Publish via Chrome Web Store API v2
+        env:
+          CWS_PUBLISHER_ID: ${{ vars.CHROME_WEBSTORE_PUBLISHER_ID }}
+          CWS_ITEM_ID: ${{ vars.CHROME_WEBSTORE_ITEM_ID }}
+          CWS_ACCESS_TOKEN: ${{ steps.gcp-auth.outputs.access_token }}
+          CWS_ZIP_PATH: ${{ runner.temp }}/cws/${{ needs.package.outputs.zip_filename }}
+          CWS_VERSION: ${{ needs.package.outputs.version }}
+          CWS_MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || 'publish' }}
+        run: node clients/integrations/browser-clipper/scripts/publish-cws.ts
+      - name: Write publish summary
+        if: always()
+        env:
+          ITEM_ID: ${{ vars.CHROME_WEBSTORE_ITEM_ID }}
+          VERSION: ${{ needs.package.outputs.version }}
+          ACTION: ${{ steps.publish.outputs.action }}
+          UPLOADED: ${{ steps.publish.outputs.uploaded }}
+          PUBLISHED: ${{ steps.publish.outputs.published }}
+          STATE: ${{ steps.publish.outputs.state }}
+        run: |
+          {
+            printf '%s\n' '### Chrome Web Store Release' ''
+            printf '%s\n' '| Field | Value |' '| --- | --- |'
+            printf '| Version | `%s` |\n' "${VERSION}"
+            printf '| Action | `%s` |\n' "${ACTION:-unknown}"
+            printf '| Uploaded | `%s` |\n' "${UPLOADED:-false}"
+            printf '| Published | `%s` |\n' "${PUBLISHED:-false}"
+            printf '| State | `%s` |\n' "${STATE:-unknown}"
+            if [[ "${ITEM_ID}" =~ ^[a-z]{32}$ ]]; then
+              printf '| Store listing | https://chromewebstore.google.com/detail/%s |\n' "${ITEM_ID}"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
