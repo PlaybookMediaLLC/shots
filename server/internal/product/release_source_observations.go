@@ -109,7 +109,8 @@ func retainFrontendReleaseSource(ctx context.Context, tx *ent.Tx, source *ent.So
 	return retainReleaseSourceObservation(ctx, tx, source, in)
 }
 
-// Callers hold the SourceApp lock so retention and selection serialize per connection.
+// Callers hold at least a shared SourceApp lock; per-binding row locking
+// serializes sequence assignment and state updates per provider object.
 func retainReleaseSourceObservation(ctx context.Context, tx *ent.Tx, source *ent.SourceApp, in sourceObservationInput) error {
 	enabled, err := qualificationEnabled(ctx, tx.Client(), source.OrganizationID)
 	if err != nil || !enabled {
@@ -151,25 +152,36 @@ func retainReleaseSourceObservation(ctx context.Context, tx *ent.Tx, source *ent
 	}
 	hash := sha256.Sum256(body)
 	digest := hex.EncodeToString(hash[:])
-	prior, err := tx.ReleaseSourceObservation.Query().Where(releasesourceobservation.OrganizationID(source.OrganizationID), releasesourceobservation.SourceAppID(source.ID), releasesourceobservation.EventKey(in.EventKey)).Only(ctx)
-	if err != nil && !ent.IsNotFound(err) {
+	checkPrior := func() (bool, error) {
+		prior, err := tx.ReleaseSourceObservation.Query().Where(releasesourceobservation.OrganizationID(source.OrganizationID), releasesourceobservation.SourceAppID(source.ID), releasesourceobservation.EventKey(in.EventKey)).Only(ctx)
+		if err != nil && !ent.IsNotFound(err) {
+			return false, err
+		}
+		if prior == nil {
+			return false, nil
+		}
+		if prior.BodySha256 != digest {
+			return true, publishing.ErrConflict
+		}
+		return true, nil
+	}
+	if done, err := checkPrior(); err != nil || done {
 		return err
 	}
-	if prior != nil {
-		if prior.BodySha256 != digest {
-			return publishing.ErrConflict
-		}
-		return nil
+	if _, err := tx.PlatformExec(ctx, `INSERT INTO platform_release_source_binding (id,"organizationId","sourceAppId",provider,"objectKind","repositoryId","providerObjectId") VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT ("organizationId","sourceAppId","objectKind","repositoryId","providerObjectId") DO NOTHING`,
+		cuid.New(), source.OrganizationID, source.ID, source.Provider, string(in.Kind), in.RepositoryID, in.ObjectID); err != nil {
+		return err
+	}
+	if _, err := tx.PlatformExec(ctx, `SELECT id FROM platform_release_source_binding WHERE "organizationId"=$1 AND "sourceAppId"=$2 AND "objectKind"=$3 AND "repositoryId"=$4 AND "providerObjectId"=$5 FOR UPDATE`,
+		source.OrganizationID, source.ID, string(in.Kind), in.RepositoryID, in.ObjectID); err != nil {
+		return err
+	}
+	if done, err := checkPrior(); err != nil || done {
+		return err
 	}
 	binding, err := tx.ReleaseSourceBinding.Query().Where(releasesourcebinding.OrganizationID(source.OrganizationID), releasesourcebinding.SourceAppID(source.ID), releasesourcebinding.ObjectKindEQ(in.Kind), releasesourcebinding.RepositoryID(in.RepositoryID), releasesourcebinding.ProviderObjectID(in.ObjectID)).Only(ctx)
-	if err != nil && !ent.IsNotFound(err) {
+	if err != nil {
 		return err
-	}
-	if binding == nil {
-		binding, err = tx.ReleaseSourceBinding.Create().SetID(cuid.New()).SetOrganizationID(source.OrganizationID).SetSourceAppID(source.ID).SetProvider(source.Provider).SetObjectKind(in.Kind).SetRepositoryID(in.RepositoryID).SetProviderObjectID(in.ObjectID).Save(ctx)
-		if err != nil {
-			return err
-		}
 	}
 	if binding.LastEventSequence == math.MaxInt64 {
 		return publishing.ErrConflict
