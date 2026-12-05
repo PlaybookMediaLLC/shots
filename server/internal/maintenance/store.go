@@ -60,6 +60,8 @@ type Store struct {
 	Onboarding OnboardingCanceller
 	// Webhooks delivers outbound customer webhooks (RFC 024).
 	Webhooks *webhooks.Dispatcher
+	// DocSync runs two-way Notion/Google Drive reconciliation, watch renewal, and lifecycle cleanup.
+	DocSync DocSyncMaintainer
 }
 
 // OnboardingCanceller stops a workspace's running onboarding workflow.
@@ -104,6 +106,8 @@ func (s *Store) run(ctx context.Context, job string, wait bool) (int, error) {
 		"asset-cleanup":          s.AssetCleanup,
 		"voice-cleanup":          s.VoiceCleanup,
 		"voice-commands":         s.VoiceCommands,
+		"docsync-cleanup":        s.DocSyncCleanup,
+		"docsync-reconcile":      s.DocSyncReconcile,
 		"social-analytics":       s.runSocialAnalytics,
 		"weekly-digest": func(ctx context.Context) (int, error) {
 			if runner, ok := s.Analytics.(interface {

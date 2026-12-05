@@ -419,6 +419,11 @@ func TestScheduleReconciliationPreservesPauseSkipsNoOpsAndDeletesRetired(t *test
 			if len(got.Spec.Intervals) != 1 || got.Spec.Intervals[0] != want {
 				t.Fatalf("voice-cleanup spec=%+v", got.Spec)
 			}
+		case "platform-maintenance-docsync-cleanup":
+			want := client.ScheduleIntervalSpec{Every: time.Hour, Offset: 50 * time.Minute}
+			if len(got.Spec.Intervals) != 1 || got.Spec.Intervals[0] != want {
+				t.Fatalf("docsync-cleanup spec=%+v", got.Spec)
+			}
 		default:
 			t.Fatalf("unexpected scheduled job %s", id)
 		}

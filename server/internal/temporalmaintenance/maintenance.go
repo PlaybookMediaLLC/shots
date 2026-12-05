@@ -39,7 +39,7 @@ var Jobs = []string{
 	"workspace-cleanup", "audit-retention", "scheduled-posts", "notifications",
 	"notifications-maintain", "account-deletions", "automation-reminders", "webhooks", "social-analytics",
 	"social-token-refresh", "asset-cleanup", "outbox-retention", "voice-cleanup",
-	"voice-commands", "notification-retention", "weekly-digest", "ephemeral-retention",
+	"voice-commands", "docsync-cleanup", "docsync-reconcile", "notification-retention", "weekly-digest", "ephemeral-retention",
 }
 
 // ScheduledJobs are the hourly and daily destructive, cleanup, and retention
@@ -47,7 +47,7 @@ var Jobs = []string{
 // maintenance.Scheduler inside product-worker so idle polling incurs no
 // Temporal Cloud Schedule actions.
 var ScheduledJobs = []string{
-	"workspace-cleanup", "account-deletions", "automation-reminders", "asset-cleanup", "voice-cleanup",
+	"workspace-cleanup", "account-deletions", "automation-reminders", "asset-cleanup", "voice-cleanup", "docsync-cleanup",
 	"audit-retention", "outbox-retention", "notification-retention", "ephemeral-retention",
 }
 
@@ -166,6 +166,8 @@ func ScheduleOptions(job string) client.ScheduleOptions {
 		spec = client.ScheduleSpec{Intervals: []client.ScheduleIntervalSpec{{Every: time.Hour, Offset: 30 * time.Minute}}}
 	case "voice-cleanup":
 		spec = client.ScheduleSpec{Intervals: []client.ScheduleIntervalSpec{{Every: time.Hour, Offset: 45 * time.Minute}}}
+	case "docsync-cleanup":
+		spec = client.ScheduleSpec{Intervals: []client.ScheduleIntervalSpec{{Every: time.Hour, Offset: 50 * time.Minute}}}
 	case "audit-retention":
 		spec = client.ScheduleSpec{CronExpressions: []string{"5 3 * * *"}, TimeZoneName: "UTC"}
 		catchup = 24 * time.Hour

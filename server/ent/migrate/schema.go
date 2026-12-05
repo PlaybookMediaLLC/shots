@@ -2053,6 +2053,249 @@ var (
 			},
 		},
 	}
+	// DocSourceConnectionColumns holds the columns for the "doc_source_connection" table.
+	DocSourceConnectionColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "organization_id", Type: field.TypeString},
+		{Name: "owner_user_id", Type: field.TypeString},
+		{Name: "member_id", Type: field.TypeString, Nullable: true},
+		{Name: "provider", Type: field.TypeEnum, Enums: []string{"NOTION", "GOOGLE_DRIVE"}},
+		{Name: "external_account_id", Type: field.TypeString},
+		{Name: "external_email_or_workspace", Type: field.TypeString, Default: ""},
+		{Name: "display_name", Type: field.TypeString, Default: ""},
+		{Name: "encrypted_credentials", Type: field.TypeString, Size: 2147483647},
+		{Name: "credential_generation", Type: field.TypeInt, Default: 1},
+		{Name: "scopes", Type: field.TypeJSON},
+		{Name: "token_expires_at", Type: field.TypeTime, Nullable: true},
+		{Name: "health", Type: field.TypeEnum, Enums: []string{"CONNECTED", "NEEDS_RECONNECT", "ERROR"}, Default: "CONNECTED"},
+		{Name: "last_error_code", Type: field.TypeString, Nullable: true},
+		{Name: "drive_start_page_token", Type: field.TypeString, Nullable: true},
+		{Name: "drive_watch_channel_id", Type: field.TypeString, Nullable: true},
+		{Name: "drive_watch_resource_id", Type: field.TypeString, Nullable: true},
+		{Name: "drive_watch_token_hmac", Type: field.TypeString, Nullable: true},
+		{Name: "drive_watch_expires_at", Type: field.TypeTime, Nullable: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+	}
+	// DocSourceConnectionTable holds the schema information for the "doc_source_connection" table.
+	DocSourceConnectionTable = &schema.Table{
+		Name:       "doc_source_connection",
+		Columns:    DocSourceConnectionColumns,
+		PrimaryKey: []*schema.Column{DocSourceConnectionColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "docsourceconnection_organization_id_owner_user_id_provider_external_account_id",
+				Unique:  true,
+				Columns: []*schema.Column{DocSourceConnectionColumns[1], DocSourceConnectionColumns[2], DocSourceConnectionColumns[4], DocSourceConnectionColumns[5]},
+			},
+			{
+				Name:    "docsourceconnection_organization_id_owner_user_id",
+				Unique:  false,
+				Columns: []*schema.Column{DocSourceConnectionColumns[1], DocSourceConnectionColumns[2]},
+			},
+			{
+				Name:    "docsourceconnection_member_id",
+				Unique:  false,
+				Columns: []*schema.Column{DocSourceConnectionColumns[3]},
+			},
+			{
+				Name:    "docsourceconnection_provider_external_account_id",
+				Unique:  false,
+				Columns: []*schema.Column{DocSourceConnectionColumns[4], DocSourceConnectionColumns[5]},
+			},
+			{
+				Name:    "docsourceconnection_drive_watch_channel_id",
+				Unique:  false,
+				Columns: []*schema.Column{DocSourceConnectionColumns[15]},
+			},
+		},
+	}
+	// DocSyncBindingColumns holds the columns for the "doc_sync_binding" table.
+	DocSyncBindingColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "organization_id", Type: field.TypeString},
+		{Name: "owner_user_id", Type: field.TypeString},
+		{Name: "connection_id", Type: field.TypeString},
+		{Name: "provider", Type: field.TypeEnum, Enums: []string{"NOTION", "GOOGLE_DRIVE"}},
+		{Name: "external_container_id", Type: field.TypeString},
+		{Name: "container_kind", Type: field.TypeEnum, Enums: []string{"GDRIVE_FOLDER", "GDRIVE_SHARED_DRIVE", "GDRIVE_FILE", "NOTION_DATABASE", "NOTION_PAGE"}},
+		{Name: "display_name", Type: field.TypeString, Default: ""},
+		{Name: "dante_folder_id", Type: field.TypeString},
+		{Name: "include_subfolders", Type: field.TypeBool, Default: true},
+		{Name: "subfolder_strategy", Type: field.TypeEnum, Enums: []string{"FLATTEN_WITH_PREFIX", "SEPARATE_FOLDERS"}, Default: "SEPARATE_FOLDERS"},
+		{Name: "write_back_enabled", Type: field.TypeBool, Default: true},
+		{Name: "default_drive_new_doc_format", Type: field.TypeEnum, Enums: []string{"MARKDOWN", "GOOGLE_DOC"}, Default: "MARKDOWN"},
+		{Name: "status", Type: field.TypeEnum, Enums: []string{"ACTIVE", "PAUSED", "ERROR"}, Default: "ACTIVE"},
+		{Name: "last_synced_at", Type: field.TypeTime, Nullable: true},
+		{Name: "last_error_code", Type: field.TypeString, Nullable: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+	}
+	// DocSyncBindingTable holds the schema information for the "doc_sync_binding" table.
+	DocSyncBindingTable = &schema.Table{
+		Name:       "doc_sync_binding",
+		Columns:    DocSyncBindingColumns,
+		PrimaryKey: []*schema.Column{DocSyncBindingColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "docsyncbinding_organization_id_owner_user_id_connection_id_external_container_id",
+				Unique:  true,
+				Columns: []*schema.Column{DocSyncBindingColumns[1], DocSyncBindingColumns[2], DocSyncBindingColumns[3], DocSyncBindingColumns[5]},
+			},
+			{
+				Name:    "docsyncbinding_organization_id_owner_user_id",
+				Unique:  false,
+				Columns: []*schema.Column{DocSyncBindingColumns[1], DocSyncBindingColumns[2]},
+			},
+			{
+				Name:    "docsyncbinding_connection_id",
+				Unique:  false,
+				Columns: []*schema.Column{DocSyncBindingColumns[3]},
+			},
+			{
+				Name:    "docsyncbinding_provider_external_container_id",
+				Unique:  false,
+				Columns: []*schema.Column{DocSyncBindingColumns[4], DocSyncBindingColumns[5]},
+			},
+		},
+	}
+	// DocSyncConflictColumns holds the columns for the "doc_sync_conflict" table.
+	DocSyncConflictColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "organization_id", Type: field.TypeString},
+		{Name: "owner_user_id", Type: field.TypeString},
+		{Name: "item_id", Type: field.TypeString},
+		{Name: "base_markdown", Type: field.TypeString, Size: 2147483647, Default: ""},
+		{Name: "base_object_key", Type: field.TypeString, Nullable: true},
+		{Name: "base_sha256", Type: field.TypeString, Default: ""},
+		{Name: "local_markdown", Type: field.TypeString, Size: 2147483647, Default: ""},
+		{Name: "local_object_key", Type: field.TypeString, Nullable: true},
+		{Name: "local_sha256", Type: field.TypeString, Default: ""},
+		{Name: "remote_markdown", Type: field.TypeString, Size: 2147483647, Default: ""},
+		{Name: "remote_object_key", Type: field.TypeString, Nullable: true},
+		{Name: "remote_sha256", Type: field.TypeString, Default: ""},
+		{Name: "remote_version", Type: field.TypeString, Default: ""},
+		{Name: "remote_updated_at", Type: field.TypeTime, Nullable: true},
+		{Name: "auto_merge_available", Type: field.TypeBool, Default: false},
+		{Name: "auto_merged_markdown", Type: field.TypeString, Nullable: true, Size: 2147483647},
+		{Name: "auto_merged_object_key", Type: field.TypeString, Nullable: true},
+		{Name: "detected_at", Type: field.TypeTime},
+		{Name: "resolved_at", Type: field.TypeTime, Nullable: true},
+		{Name: "resolution_strategy", Type: field.TypeString, Nullable: true},
+	}
+	// DocSyncConflictTable holds the schema information for the "doc_sync_conflict" table.
+	DocSyncConflictTable = &schema.Table{
+		Name:       "doc_sync_conflict",
+		Columns:    DocSyncConflictColumns,
+		PrimaryKey: []*schema.Column{DocSyncConflictColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "docsyncconflict_item_id",
+				Unique:  false,
+				Columns: []*schema.Column{DocSyncConflictColumns[3]},
+			},
+			{
+				Name:    "docsyncconflict_organization_id_owner_user_id",
+				Unique:  false,
+				Columns: []*schema.Column{DocSyncConflictColumns[1], DocSyncConflictColumns[2]},
+			},
+		},
+	}
+	// DocSyncIdempotencyColumns holds the columns for the "doc_sync_idempotency" table.
+	DocSyncIdempotencyColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "organization_id", Type: field.TypeString},
+		{Name: "owner_user_id", Type: field.TypeString},
+		{Name: "idempotency_key", Type: field.TypeString},
+		{Name: "operation", Type: field.TypeString},
+		{Name: "target_id", Type: field.TypeString},
+		{Name: "request_sha256", Type: field.TypeString},
+		{Name: "status_code", Type: field.TypeInt},
+		{Name: "response_json", Type: field.TypeString, Size: 2147483647},
+		{Name: "expires_at", Type: field.TypeTime},
+		{Name: "created_at", Type: field.TypeTime},
+	}
+	// DocSyncIdempotencyTable holds the schema information for the "doc_sync_idempotency" table.
+	DocSyncIdempotencyTable = &schema.Table{
+		Name:       "doc_sync_idempotency",
+		Columns:    DocSyncIdempotencyColumns,
+		PrimaryKey: []*schema.Column{DocSyncIdempotencyColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "docsyncidempotency_organization_id_owner_user_id_idempotency_key",
+				Unique:  true,
+				Columns: []*schema.Column{DocSyncIdempotencyColumns[1], DocSyncIdempotencyColumns[2], DocSyncIdempotencyColumns[3]},
+			},
+			{
+				Name:    "docsyncidempotency_expires_at",
+				Unique:  false,
+				Columns: []*schema.Column{DocSyncIdempotencyColumns[9]},
+			},
+		},
+	}
+	// DocSyncItemColumns holds the columns for the "doc_sync_item" table.
+	DocSyncItemColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "organization_id", Type: field.TypeString},
+		{Name: "owner_user_id", Type: field.TypeString},
+		{Name: "binding_id", Type: field.TypeString},
+		{Name: "connection_id", Type: field.TypeString},
+		{Name: "provider", Type: field.TypeEnum, Enums: []string{"NOTION", "GOOGLE_DRIVE"}},
+		{Name: "external_item_id", Type: field.TypeString},
+		{Name: "external_parent_id", Type: field.TypeString, Nullable: true},
+		{Name: "external_url", Type: field.TypeString, Nullable: true},
+		{Name: "mime_type", Type: field.TypeString, Default: "text/markdown"},
+		{Name: "writable", Type: field.TypeBool, Default: true},
+		{Name: "read_only_reason", Type: field.TypeString, Nullable: true},
+		{Name: "dante_script_id", Type: field.TypeString},
+		{Name: "dante_folder_id", Type: field.TypeString},
+		{Name: "subfolder_name", Type: field.TypeString, Default: ""},
+		{Name: "title", Type: field.TypeString, Default: ""},
+		{Name: "base_markdown", Type: field.TypeString, Size: 2147483647, Default: ""},
+		{Name: "base_object_key", Type: field.TypeString, Nullable: true},
+		{Name: "base_sha256", Type: field.TypeString, Default: ""},
+		{Name: "base_remote_version", Type: field.TypeString, Default: ""},
+		{Name: "remote_markdown", Type: field.TypeString, Size: 2147483647, Default: ""},
+		{Name: "remote_object_key", Type: field.TypeString, Nullable: true},
+		{Name: "remote_sha256", Type: field.TypeString, Default: ""},
+		{Name: "remote_version", Type: field.TypeString, Default: ""},
+		{Name: "remote_updated_at", Type: field.TypeTime, Nullable: true},
+		{Name: "last_pushed_sha256", Type: field.TypeString, Nullable: true},
+		{Name: "last_pushed_remote_version", Type: field.TypeString, Nullable: true},
+		{Name: "sync_state", Type: field.TypeEnum, Enums: []string{"SYNCED", "CONFLICT", "READ_ONLY", "REMOTE_DELETED", "ERROR"}, Default: "SYNCED"},
+		{Name: "revision", Type: field.TypeInt64, Default: 0},
+		{Name: "deleted_at", Type: field.TypeTime, Nullable: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+	}
+	// DocSyncItemTable holds the schema information for the "doc_sync_item" table.
+	DocSyncItemTable = &schema.Table{
+		Name:       "doc_sync_item",
+		Columns:    DocSyncItemColumns,
+		PrimaryKey: []*schema.Column{DocSyncItemColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "docsyncitem_binding_id_external_item_id",
+				Unique:  true,
+				Columns: []*schema.Column{DocSyncItemColumns[3], DocSyncItemColumns[6]},
+			},
+			{
+				Name:    "docsyncitem_organization_id_owner_user_id_revision",
+				Unique:  false,
+				Columns: []*schema.Column{DocSyncItemColumns[1], DocSyncItemColumns[2], DocSyncItemColumns[28]},
+			},
+			{
+				Name:    "docsyncitem_connection_id_external_item_id",
+				Unique:  false,
+				Columns: []*schema.Column{DocSyncItemColumns[4], DocSyncItemColumns[6]},
+			},
+			{
+				Name:    "docsyncitem_provider_external_item_id",
+				Unique:  false,
+				Columns: []*schema.Column{DocSyncItemColumns[5], DocSyncItemColumns[6]},
+			},
+		},
+	}
 	// EngagementOpportunityColumns holds the columns for the "engagement_opportunity" table.
 	EngagementOpportunityColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
@@ -6561,6 +6804,11 @@ var (
 		CustomerCommunicationTable,
 		DeploymentEventTable,
 		DesignTable,
+		DocSourceConnectionTable,
+		DocSyncBindingTable,
+		DocSyncConflictTable,
+		DocSyncIdempotencyTable,
+		DocSyncItemTable,
 		EngagementOpportunityTable,
 		EngagementTopicTable,
 		EnrichmentRecordTable,
@@ -6889,6 +7137,21 @@ func init() {
 	}
 	DesignTable.Annotation = &entsql.Annotation{
 		Table: "design",
+	}
+	DocSourceConnectionTable.Annotation = &entsql.Annotation{
+		Table: "doc_source_connection",
+	}
+	DocSyncBindingTable.Annotation = &entsql.Annotation{
+		Table: "doc_sync_binding",
+	}
+	DocSyncConflictTable.Annotation = &entsql.Annotation{
+		Table: "doc_sync_conflict",
+	}
+	DocSyncIdempotencyTable.Annotation = &entsql.Annotation{
+		Table: "doc_sync_idempotency",
+	}
+	DocSyncItemTable.Annotation = &entsql.Annotation{
+		Table: "doc_sync_item",
 	}
 	EngagementOpportunityTable.Annotation = &entsql.Annotation{
 		Table: "engagement_opportunity",

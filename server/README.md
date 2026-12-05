@@ -328,3 +328,39 @@ resumable uploads, and gateway revocation checks), then run
 ```sh
 SOCIAL_TEST_DATABASE_URL=postgresql://postgres@localhost:55432/social_test?sslmode=disable go test ./internal/social/...
 ```
+
+## DocSync (Dante for Creators)
+
+`internal/docsync` and `internal/temporaldocsync` implement two-way Notion
+(`Notion-Version: 2026-03-11`, Markdown v2) and Google Drive/Docs
+(`https://www.googleapis.com/auth/drive`) synchronization inside the combined
+Go backend (`product-api` + `product-worker`).
+
+- **CASA Tier 2 perimeter:** `/v1/docsync/*`, `/webhooks/notion`, and
+  `/webhooks/gdrive` are mounted directly on `PUBLIC_PORT` (`:3000`) and routed
+  to `screenshot-studio-backend` via `PLATFORM_DOCSYNC_URL` (e.g.,
+  `https://dante-sync.playbookmedia.io`), keeping Next.js completely out of the
+  Google Drive data plane. Better Auth issues ES256 JWTs for the registered
+  `dante-creator-studio` public PKCE client (`scope: docsync offline_access`),
+  and Go verifies them directly against `"jwks"`, `"session"`, `"oauthClient"`,
+  `"oauthRefreshToken"`, and `"member"`. OAuth callbacks bounce to the native
+  `dante://docsync/callback` deep link without exchanging tokens; the signed-in
+  Dante client finishes exchange via authenticated
+  `POST /v1/docsync/connections/{provider}/complete`.
+- **Per-user isolation:** Every connection, binding, item, conflict, and
+  overflow R2 object (>256 KiB) is strictly scoped to `(organization_id,
+  owner_user_id)` joined to a live `member` row; non-owners receive `404` and
+  org API keys (`ss_...`) receive `403`. OAuth tokens are sealed with
+  `internal/crypto/envelope` (`PLATFORM_DOCSYNC_AWS_KMS_KEY_ID` /
+  `PLATFORM_DOCSYNC_ENCRYPTION_KEY`) bound to
+  `{organization_id, "docsync-user-oauth", owner_user_id + ":" + connection_id, generation}`.
+- **Durable work & lifecycle:** Heavy folder/database backfills and Drive
+  `changes.list` sweeps run on Temporal task queue `platform-docsync` (using
+  `SignalWithStartWorkflow` with `docsync-dirty` so mid-run webhooks trigger a
+  follow-up scan). `docsync-reconcile` runs every 15 minutes in
+  `maintenance.Scheduler` (6-day Drive `changes.watch` renewal + fallback sync),
+  and `docsync-cleanup` runs hourly as a Temporal schedule to record R2
+  deletion-ledger entries, hard-delete orphaned rows, purge R2 overflow blobs,
+  stop watches, and revoke external OAuth tokens when a member leaves or an
+  account/workspace is deleted.
+
