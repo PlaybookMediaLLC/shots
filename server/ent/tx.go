@@ -132,6 +132,16 @@ type Tx struct {
 	DeploymentEvent *DeploymentEventClient
 	// Design is the client for interacting with the Design builders.
 	Design *DesignClient
+	// DocSourceConnection is the client for interacting with the DocSourceConnection builders.
+	DocSourceConnection *DocSourceConnectionClient
+	// DocSyncBinding is the client for interacting with the DocSyncBinding builders.
+	DocSyncBinding *DocSyncBindingClient
+	// DocSyncConflict is the client for interacting with the DocSyncConflict builders.
+	DocSyncConflict *DocSyncConflictClient
+	// DocSyncIdempotency is the client for interacting with the DocSyncIdempotency builders.
+	DocSyncIdempotency *DocSyncIdempotencyClient
+	// DocSyncItem is the client for interacting with the DocSyncItem builders.
+	DocSyncItem *DocSyncItemClient
 	// EngagementOpportunity is the client for interacting with the EngagementOpportunity builders.
 	EngagementOpportunity *EngagementOpportunityClient
 	// EngagementTopic is the client for interacting with the EngagementTopic builders.
@@ -609,6 +619,11 @@ func (tx *Tx) init() {
 	tx.CustomerCommunication = NewCustomerCommunicationClient(tx.config)
 	tx.DeploymentEvent = NewDeploymentEventClient(tx.config)
 	tx.Design = NewDesignClient(tx.config)
+	tx.DocSourceConnection = NewDocSourceConnectionClient(tx.config)
+	tx.DocSyncBinding = NewDocSyncBindingClient(tx.config)
+	tx.DocSyncConflict = NewDocSyncConflictClient(tx.config)
+	tx.DocSyncIdempotency = NewDocSyncIdempotencyClient(tx.config)
+	tx.DocSyncItem = NewDocSyncItemClient(tx.config)
 	tx.EngagementOpportunity = NewEngagementOpportunityClient(tx.config)
 	tx.EngagementTopic = NewEngagementTopicClient(tx.config)
 	tx.EnrichmentRecord = NewEnrichmentRecordClient(tx.config)

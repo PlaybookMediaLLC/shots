@@ -50,6 +50,18 @@ the host root. Removing the value removes the domain and its routes. Point a
 DNS-only (unproxied) `CNAME` for `shots-mcp.playbookmedia.io` at the app's
 default domain. App Platform issues the certificate once the name resolves.
 
+Dante DocSync (two-way Notion & Google Drive/Docs sync for `dante-creator-studio`)
+also runs directly inside `screenshot-studio-backend` (`server/internal/docsync/`)
+on a dedicated alias host (e.g. `https://dante-sync.playbookmedia.io`). Set
+`PLATFORM_DOCSYNC_URL`, `PLATFORM_DOCSYNC_AWS_KMS_KEY_ID` (and/or
+`PLATFORM_DOCSYNC_ENCRYPTION_KEY`), `NOTION_CLIENT_ID`, `NOTION_CLIENT_SECRET`,
+`NOTION_WEBHOOK_SECRET`, `GOOGLE_DRIVE_CLIENT_ID`, and `GOOGLE_DRIVE_CLIENT_SECRET`
+in Infisical. `consolidate-live-spec.py` routes `/v1/docsync`, `/webhooks/notion`,
+and `/webhooks/gdrive` on that host directly to `screenshot-studio-backend` and
+passes only the origin string (`PLATFORM_DOCSYNC_URL`) to `web` for Better Auth
+JWT audience validation — keeping Next.js and its npm dependency tree completely
+outside the Google Drive CASA Tier 2 assessment boundary.
+
 See DigitalOcean's [internal routing documentation](https://docs.digitalocean.com/products/app-platform/how-to/manage-internal-routing/)
 and [app spec reference](https://docs.digitalocean.com/products/app-platform/reference/app-spec/).
 
@@ -217,6 +229,7 @@ Temporal audit history:
    | `platform-maintenance-account-deletions` | Hourly | Due account deletions after their grace period |
    | `platform-maintenance-asset-cleanup` | Hourly | Abandoned upload cleanup |
    | `platform-maintenance-voice-cleanup` | Hourly | Abandoned voice uploads and removed-member purges |
+   | `platform-maintenance-docsync-cleanup` | Hourly | Revoke & purge orphaned DocSync connections, tokens, and R2 overflow blobs |
    | `platform-maintenance-audit-retention` | Daily at 03:05 | Expired audit deletion, honoring legal holds |
    | `platform-maintenance-outbox-retention` | Daily at 03:35 | Delivered prunable outbox retention (>30 days) |
    | `platform-maintenance-notification-retention` | Daily at 04:05 | Notifications and delivery records older than 90 days, honoring legal holds |
@@ -224,7 +237,8 @@ Temporal audit history:
 2. **In-process Go poller** (`maintenance.Scheduler`, serialized across replicas
    by PostgreSQL advisory locks): `webhooks`, `tenant-outbox`, `notifications`,
    `scheduled-posts`, `audit-drains`, `communications`, `frontend-deployments`,
-   `voice-commands`, `social-token-refresh`, `social-analytics`, and hourly
+   `voice-commands`, `docsync-reconcile` (15m fallback sync + 6-day Drive watch
+   renewal), `social-token-refresh`, `social-analytics`, and hourly
    `notifications-maintain`. All job names remain registered on
    `platform-maintenance-v1` for manual on-demand Temporal execution.
 

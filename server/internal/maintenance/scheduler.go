@@ -52,6 +52,7 @@ var DefaultPollJobs = []PollJob{
 	{Name: "voice-commands", Interval: 2 * time.Minute},
 	{Name: "social-token-refresh", Interval: 5 * time.Minute},
 	{Name: "social-analytics", Interval: 15 * time.Minute},
+	{Name: "docsync-reconcile", Interval: 15 * time.Minute},
 	{Name: "weekly-digest", Interval: 15 * time.Minute},
 	{Name: "notifications-maintain", Interval: 1 * time.Hour},
 }

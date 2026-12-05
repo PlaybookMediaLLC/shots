@@ -51,6 +51,19 @@ func (s *Store) ReplayDeletions(ctx context.Context, records []DeletionRecord, r
 			}
 			continue
 		}
+		if strings.HasPrefix(record.Kind, "docsync_") {
+			if s.DocSync == nil {
+				return replayed, fmt.Errorf("deletion ledger entry %s needs the docsync domain", record.EventID)
+			}
+			changed, err := s.DocSync.ReplayDocSyncDeletion(ctx, record.Kind, record.OrganizationID, record.ID)
+			if err != nil {
+				return replayed, err
+			}
+			if changed {
+				replayed++
+			}
+			continue
+		}
 		if record.Kind != "asset" {
 			return replayed, fmt.Errorf("deletion ledger entry %s has unknown kind %q", record.EventID, record.Kind)
 		}

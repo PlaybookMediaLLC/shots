@@ -19,6 +19,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/capture/sessionstate"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/config"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/docsync"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/enrichment"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/githubapp"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/maintenance"
@@ -33,6 +34,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/telemetry"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/temporalbatches"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/temporalcapture"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/temporaldocsync"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/temporalmaintenance"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/temporalonboarding"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/temporalpublishing"
@@ -325,6 +327,29 @@ func main() {
 		}()
 	}
 
+	var docSyncObjects docsync.ObjectStore
+	if objectStore != nil {
+		docSyncObjects = objectStore
+	}
+	docSyncService, err := docsync.NewServiceFromEnvironment(db.SQL, docSyncObjects, &temporaldocsync.Client{Temporal: temporalClient})
+	if err != nil {
+		slog.Error("invalid docsync configuration", "error", err)
+		os.Exit(1)
+	}
+	if docSyncService != nil && !slices.Contains(cfg.ExcludedQueues, temporaldocsync.TaskQueue) {
+		docSyncWorker := worker.New(temporalClient, temporaldocsync.TaskQueue, worker.Options{
+			MaxConcurrentActivityExecutionSize: max(1, 5/cfg.WorkerConcurrencyDivider),
+			MaxHeartbeatThrottleInterval:       15 * time.Second,
+			OnFatalError:                       func(err error) { slog.Error("Temporal docsync worker failed", "error", err); stop() },
+		})
+		temporaldocsync.Register(docSyncWorker, docSyncService)
+		if err := docSyncWorker.Start(); err != nil {
+			slog.Error("docsync worker did not start", "error", err)
+			os.Exit(1)
+		}
+		defer docSyncWorker.Stop()
+	}
+
 	if cfg.RunMaintenance {
 		retentionSQL := db.SQL
 		if cfg.AuditRetentionDatabaseURL != cfg.DatabaseURL {
@@ -368,6 +393,9 @@ func main() {
 			Drains:     maintenance.NewDrainSender(cfg.AuditDrainEncryptionKey),
 			Webhooks:   webhooks.NewDispatcher(db.SQL, cfg.WebhookEncryptionKey),
 			Mail:       &maintenance.Mailer{APIKey: cfg.ResendAPIKey, From: cfg.EmailFrom, BaseURL: cfg.AuthBaseURL, SigningSecret: cfg.AuthSecret, AutomationSigningSecret: config.EmailUnsubscribeSecret(), PostalAddress: cfg.CompanyPostalAddress},
+		}
+		if docSyncService != nil {
+			jobs.DocSync = docSyncService
 		}
 		maintenanceWorker := worker.New(temporalClient, temporalmaintenance.TaskQueue, worker.Options{
 			BackgroundActivityContext:          ctx,

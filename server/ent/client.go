@@ -75,6 +75,11 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/customercommunication"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/deploymentevent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/design"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/docsourceconnection"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/docsyncbinding"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/docsyncconflict"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/docsyncidempotency"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/docsyncitem"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/engagementopportunity"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/engagementtopic"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/enrichmentrecord"
@@ -345,6 +350,16 @@ type Client struct {
 	DeploymentEvent *DeploymentEventClient
 	// Design is the client for interacting with the Design builders.
 	Design *DesignClient
+	// DocSourceConnection is the client for interacting with the DocSourceConnection builders.
+	DocSourceConnection *DocSourceConnectionClient
+	// DocSyncBinding is the client for interacting with the DocSyncBinding builders.
+	DocSyncBinding *DocSyncBindingClient
+	// DocSyncConflict is the client for interacting with the DocSyncConflict builders.
+	DocSyncConflict *DocSyncConflictClient
+	// DocSyncIdempotency is the client for interacting with the DocSyncIdempotency builders.
+	DocSyncIdempotency *DocSyncIdempotencyClient
+	// DocSyncItem is the client for interacting with the DocSyncItem builders.
+	DocSyncItem *DocSyncItemClient
 	// EngagementOpportunity is the client for interacting with the EngagementOpportunity builders.
 	EngagementOpportunity *EngagementOpportunityClient
 	// EngagementTopic is the client for interacting with the EngagementTopic builders.
@@ -702,6 +717,11 @@ func (c *Client) init() {
 	c.CustomerCommunication = NewCustomerCommunicationClient(c.config)
 	c.DeploymentEvent = NewDeploymentEventClient(c.config)
 	c.Design = NewDesignClient(c.config)
+	c.DocSourceConnection = NewDocSourceConnectionClient(c.config)
+	c.DocSyncBinding = NewDocSyncBindingClient(c.config)
+	c.DocSyncConflict = NewDocSyncConflictClient(c.config)
+	c.DocSyncIdempotency = NewDocSyncIdempotencyClient(c.config)
+	c.DocSyncItem = NewDocSyncItemClient(c.config)
 	c.EngagementOpportunity = NewEngagementOpportunityClient(c.config)
 	c.EngagementTopic = NewEngagementTopicClient(c.config)
 	c.EnrichmentRecord = NewEnrichmentRecordClient(c.config)
@@ -997,6 +1017,11 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		CustomerCommunication:           NewCustomerCommunicationClient(cfg),
 		DeploymentEvent:                 NewDeploymentEventClient(cfg),
 		Design:                          NewDesignClient(cfg),
+		DocSourceConnection:             NewDocSourceConnectionClient(cfg),
+		DocSyncBinding:                  NewDocSyncBindingClient(cfg),
+		DocSyncConflict:                 NewDocSyncConflictClient(cfg),
+		DocSyncIdempotency:              NewDocSyncIdempotencyClient(cfg),
+		DocSyncItem:                     NewDocSyncItemClient(cfg),
 		EngagementOpportunity:           NewEngagementOpportunityClient(cfg),
 		EngagementTopic:                 NewEngagementTopicClient(cfg),
 		EnrichmentRecord:                NewEnrichmentRecordClient(cfg),
@@ -1219,6 +1244,11 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		CustomerCommunication:           NewCustomerCommunicationClient(cfg),
 		DeploymentEvent:                 NewDeploymentEventClient(cfg),
 		Design:                          NewDesignClient(cfg),
+		DocSourceConnection:             NewDocSourceConnectionClient(cfg),
+		DocSyncBinding:                  NewDocSyncBindingClient(cfg),
+		DocSyncConflict:                 NewDocSyncConflictClient(cfg),
+		DocSyncIdempotency:              NewDocSyncIdempotencyClient(cfg),
+		DocSyncItem:                     NewDocSyncItemClient(cfg),
 		EngagementOpportunity:           NewEngagementOpportunityClient(cfg),
 		EngagementTopic:                 NewEngagementTopicClient(cfg),
 		EnrichmentRecord:                NewEnrichmentRecordClient(cfg),
@@ -1407,12 +1437,14 @@ func (c *Client) Use(hooks ...Hook) {
 		c.ContentDraftSettings, c.ContentDraftTag, c.ContentPillar, c.Conversation,
 		c.ConversationMessage, c.CreativeTemplate, c.CreativeVariant,
 		c.CrossAccountQuote, c.CustomerCommunication, c.DeploymentEvent, c.Design,
-		c.EngagementOpportunity, c.EngagementTopic, c.EnrichmentRecord,
-		c.EvidenceClearance, c.EvidenceSource, c.EvidenceVersion, c.FeatureFlagSource,
-		c.FrontendActivation, c.FrontendObservation, c.FrontendSource,
-		c.GitHubDeliveryRecovery, c.GitHubInstallStart, c.GitHubInstallation,
-		c.GitHubObservation, c.GitHubProductionPolicy, c.GitHubRecoveryScan,
-		c.GrowthBrief, c.IdealCustomerProfile, c.IntegrationConnection, c.Invitation,
+		c.DocSourceConnection, c.DocSyncBinding, c.DocSyncConflict,
+		c.DocSyncIdempotency, c.DocSyncItem, c.EngagementOpportunity,
+		c.EngagementTopic, c.EnrichmentRecord, c.EvidenceClearance, c.EvidenceSource,
+		c.EvidenceVersion, c.FeatureFlagSource, c.FrontendActivation,
+		c.FrontendObservation, c.FrontendSource, c.GitHubDeliveryRecovery,
+		c.GitHubInstallStart, c.GitHubInstallation, c.GitHubObservation,
+		c.GitHubProductionPolicy, c.GitHubRecoveryScan, c.GrowthBrief,
+		c.IdealCustomerProfile, c.IntegrationConnection, c.Invitation,
 		c.KitArtifactClaim, c.KitArtifactRevision, c.KitExport, c.KitMember,
 		c.KitReviewDecision, c.KitRevision, c.KitSourcePin, c.LaunchRun,
 		c.LaunchRunStep, c.Member, c.OnboardingRun, c.Organization,
@@ -1479,12 +1511,14 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.ContentDraftSettings, c.ContentDraftTag, c.ContentPillar, c.Conversation,
 		c.ConversationMessage, c.CreativeTemplate, c.CreativeVariant,
 		c.CrossAccountQuote, c.CustomerCommunication, c.DeploymentEvent, c.Design,
-		c.EngagementOpportunity, c.EngagementTopic, c.EnrichmentRecord,
-		c.EvidenceClearance, c.EvidenceSource, c.EvidenceVersion, c.FeatureFlagSource,
-		c.FrontendActivation, c.FrontendObservation, c.FrontendSource,
-		c.GitHubDeliveryRecovery, c.GitHubInstallStart, c.GitHubInstallation,
-		c.GitHubObservation, c.GitHubProductionPolicy, c.GitHubRecoveryScan,
-		c.GrowthBrief, c.IdealCustomerProfile, c.IntegrationConnection, c.Invitation,
+		c.DocSourceConnection, c.DocSyncBinding, c.DocSyncConflict,
+		c.DocSyncIdempotency, c.DocSyncItem, c.EngagementOpportunity,
+		c.EngagementTopic, c.EnrichmentRecord, c.EvidenceClearance, c.EvidenceSource,
+		c.EvidenceVersion, c.FeatureFlagSource, c.FrontendActivation,
+		c.FrontendObservation, c.FrontendSource, c.GitHubDeliveryRecovery,
+		c.GitHubInstallStart, c.GitHubInstallation, c.GitHubObservation,
+		c.GitHubProductionPolicy, c.GitHubRecoveryScan, c.GrowthBrief,
+		c.IdealCustomerProfile, c.IntegrationConnection, c.Invitation,
 		c.KitArtifactClaim, c.KitArtifactRevision, c.KitExport, c.KitMember,
 		c.KitReviewDecision, c.KitRevision, c.KitSourcePin, c.LaunchRun,
 		c.LaunchRunStep, c.Member, c.OnboardingRun, c.Organization,
@@ -1654,6 +1688,16 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.DeploymentEvent.mutate(ctx, m)
 	case *DesignMutation:
 		return c.Design.mutate(ctx, m)
+	case *DocSourceConnectionMutation:
+		return c.DocSourceConnection.mutate(ctx, m)
+	case *DocSyncBindingMutation:
+		return c.DocSyncBinding.mutate(ctx, m)
+	case *DocSyncConflictMutation:
+		return c.DocSyncConflict.mutate(ctx, m)
+	case *DocSyncIdempotencyMutation:
+		return c.DocSyncIdempotency.mutate(ctx, m)
+	case *DocSyncItemMutation:
+		return c.DocSyncItem.mutate(ctx, m)
 	case *EngagementOpportunityMutation:
 		return c.EngagementOpportunity.mutate(ctx, m)
 	case *EngagementTopicMutation:
@@ -10002,6 +10046,671 @@ func (c *DesignClient) mutate(ctx context.Context, m *DesignMutation) (Value, er
 		return (&DesignDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown Design mutation op: %q", m.Op())
+	}
+}
+
+// DocSourceConnectionClient is a client for the DocSourceConnection schema.
+type DocSourceConnectionClient struct {
+	config
+}
+
+// NewDocSourceConnectionClient returns a client for the DocSourceConnection from the given config.
+func NewDocSourceConnectionClient(c config) *DocSourceConnectionClient {
+	return &DocSourceConnectionClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `docsourceconnection.Hooks(f(g(h())))`.
+func (c *DocSourceConnectionClient) Use(hooks ...Hook) {
+	c.hooks.DocSourceConnection = append(c.hooks.DocSourceConnection, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `docsourceconnection.Intercept(f(g(h())))`.
+func (c *DocSourceConnectionClient) Intercept(interceptors ...Interceptor) {
+	c.inters.DocSourceConnection = append(c.inters.DocSourceConnection, interceptors...)
+}
+
+// Create returns a builder for creating a DocSourceConnection entity.
+func (c *DocSourceConnectionClient) Create() *DocSourceConnectionCreate {
+	mutation := newDocSourceConnectionMutation(c.config, OpCreate)
+	return &DocSourceConnectionCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of DocSourceConnection entities.
+func (c *DocSourceConnectionClient) CreateBulk(builders ...*DocSourceConnectionCreate) *DocSourceConnectionCreateBulk {
+	return &DocSourceConnectionCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *DocSourceConnectionClient) MapCreateBulk(slice any, setFunc func(*DocSourceConnectionCreate, int)) *DocSourceConnectionCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &DocSourceConnectionCreateBulk{err: fmt.Errorf("calling to DocSourceConnectionClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*DocSourceConnectionCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &DocSourceConnectionCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for DocSourceConnection.
+func (c *DocSourceConnectionClient) Update() *DocSourceConnectionUpdate {
+	mutation := newDocSourceConnectionMutation(c.config, OpUpdate)
+	return &DocSourceConnectionUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *DocSourceConnectionClient) UpdateOne(_m *DocSourceConnection) *DocSourceConnectionUpdateOne {
+	mutation := newDocSourceConnectionMutation(c.config, OpUpdateOne, withDocSourceConnection(_m))
+	return &DocSourceConnectionUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *DocSourceConnectionClient) UpdateOneID(id string) *DocSourceConnectionUpdateOne {
+	mutation := newDocSourceConnectionMutation(c.config, OpUpdateOne, withDocSourceConnectionID(id))
+	return &DocSourceConnectionUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for DocSourceConnection.
+func (c *DocSourceConnectionClient) Delete() *DocSourceConnectionDelete {
+	mutation := newDocSourceConnectionMutation(c.config, OpDelete)
+	return &DocSourceConnectionDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *DocSourceConnectionClient) DeleteOne(_m *DocSourceConnection) *DocSourceConnectionDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *DocSourceConnectionClient) DeleteOneID(id string) *DocSourceConnectionDeleteOne {
+	builder := c.Delete().Where(docsourceconnection.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &DocSourceConnectionDeleteOne{builder}
+}
+
+// Query returns a query builder for DocSourceConnection.
+func (c *DocSourceConnectionClient) Query() *DocSourceConnectionQuery {
+	return &DocSourceConnectionQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeDocSourceConnection},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a DocSourceConnection entity by its id.
+func (c *DocSourceConnectionClient) Get(ctx context.Context, id string) (*DocSourceConnection, error) {
+	return c.Query().Where(docsourceconnection.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *DocSourceConnectionClient) GetX(ctx context.Context, id string) *DocSourceConnection {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *DocSourceConnectionClient) Hooks() []Hook {
+	return c.hooks.DocSourceConnection
+}
+
+// Interceptors returns the client interceptors.
+func (c *DocSourceConnectionClient) Interceptors() []Interceptor {
+	return c.inters.DocSourceConnection
+}
+
+func (c *DocSourceConnectionClient) mutate(ctx context.Context, m *DocSourceConnectionMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&DocSourceConnectionCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&DocSourceConnectionUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&DocSourceConnectionUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&DocSourceConnectionDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown DocSourceConnection mutation op: %q", m.Op())
+	}
+}
+
+// DocSyncBindingClient is a client for the DocSyncBinding schema.
+type DocSyncBindingClient struct {
+	config
+}
+
+// NewDocSyncBindingClient returns a client for the DocSyncBinding from the given config.
+func NewDocSyncBindingClient(c config) *DocSyncBindingClient {
+	return &DocSyncBindingClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `docsyncbinding.Hooks(f(g(h())))`.
+func (c *DocSyncBindingClient) Use(hooks ...Hook) {
+	c.hooks.DocSyncBinding = append(c.hooks.DocSyncBinding, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `docsyncbinding.Intercept(f(g(h())))`.
+func (c *DocSyncBindingClient) Intercept(interceptors ...Interceptor) {
+	c.inters.DocSyncBinding = append(c.inters.DocSyncBinding, interceptors...)
+}
+
+// Create returns a builder for creating a DocSyncBinding entity.
+func (c *DocSyncBindingClient) Create() *DocSyncBindingCreate {
+	mutation := newDocSyncBindingMutation(c.config, OpCreate)
+	return &DocSyncBindingCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of DocSyncBinding entities.
+func (c *DocSyncBindingClient) CreateBulk(builders ...*DocSyncBindingCreate) *DocSyncBindingCreateBulk {
+	return &DocSyncBindingCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *DocSyncBindingClient) MapCreateBulk(slice any, setFunc func(*DocSyncBindingCreate, int)) *DocSyncBindingCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &DocSyncBindingCreateBulk{err: fmt.Errorf("calling to DocSyncBindingClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*DocSyncBindingCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &DocSyncBindingCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for DocSyncBinding.
+func (c *DocSyncBindingClient) Update() *DocSyncBindingUpdate {
+	mutation := newDocSyncBindingMutation(c.config, OpUpdate)
+	return &DocSyncBindingUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *DocSyncBindingClient) UpdateOne(_m *DocSyncBinding) *DocSyncBindingUpdateOne {
+	mutation := newDocSyncBindingMutation(c.config, OpUpdateOne, withDocSyncBinding(_m))
+	return &DocSyncBindingUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *DocSyncBindingClient) UpdateOneID(id string) *DocSyncBindingUpdateOne {
+	mutation := newDocSyncBindingMutation(c.config, OpUpdateOne, withDocSyncBindingID(id))
+	return &DocSyncBindingUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for DocSyncBinding.
+func (c *DocSyncBindingClient) Delete() *DocSyncBindingDelete {
+	mutation := newDocSyncBindingMutation(c.config, OpDelete)
+	return &DocSyncBindingDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *DocSyncBindingClient) DeleteOne(_m *DocSyncBinding) *DocSyncBindingDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *DocSyncBindingClient) DeleteOneID(id string) *DocSyncBindingDeleteOne {
+	builder := c.Delete().Where(docsyncbinding.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &DocSyncBindingDeleteOne{builder}
+}
+
+// Query returns a query builder for DocSyncBinding.
+func (c *DocSyncBindingClient) Query() *DocSyncBindingQuery {
+	return &DocSyncBindingQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeDocSyncBinding},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a DocSyncBinding entity by its id.
+func (c *DocSyncBindingClient) Get(ctx context.Context, id string) (*DocSyncBinding, error) {
+	return c.Query().Where(docsyncbinding.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *DocSyncBindingClient) GetX(ctx context.Context, id string) *DocSyncBinding {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *DocSyncBindingClient) Hooks() []Hook {
+	return c.hooks.DocSyncBinding
+}
+
+// Interceptors returns the client interceptors.
+func (c *DocSyncBindingClient) Interceptors() []Interceptor {
+	return c.inters.DocSyncBinding
+}
+
+func (c *DocSyncBindingClient) mutate(ctx context.Context, m *DocSyncBindingMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&DocSyncBindingCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&DocSyncBindingUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&DocSyncBindingUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&DocSyncBindingDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown DocSyncBinding mutation op: %q", m.Op())
+	}
+}
+
+// DocSyncConflictClient is a client for the DocSyncConflict schema.
+type DocSyncConflictClient struct {
+	config
+}
+
+// NewDocSyncConflictClient returns a client for the DocSyncConflict from the given config.
+func NewDocSyncConflictClient(c config) *DocSyncConflictClient {
+	return &DocSyncConflictClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `docsyncconflict.Hooks(f(g(h())))`.
+func (c *DocSyncConflictClient) Use(hooks ...Hook) {
+	c.hooks.DocSyncConflict = append(c.hooks.DocSyncConflict, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `docsyncconflict.Intercept(f(g(h())))`.
+func (c *DocSyncConflictClient) Intercept(interceptors ...Interceptor) {
+	c.inters.DocSyncConflict = append(c.inters.DocSyncConflict, interceptors...)
+}
+
+// Create returns a builder for creating a DocSyncConflict entity.
+func (c *DocSyncConflictClient) Create() *DocSyncConflictCreate {
+	mutation := newDocSyncConflictMutation(c.config, OpCreate)
+	return &DocSyncConflictCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of DocSyncConflict entities.
+func (c *DocSyncConflictClient) CreateBulk(builders ...*DocSyncConflictCreate) *DocSyncConflictCreateBulk {
+	return &DocSyncConflictCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *DocSyncConflictClient) MapCreateBulk(slice any, setFunc func(*DocSyncConflictCreate, int)) *DocSyncConflictCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &DocSyncConflictCreateBulk{err: fmt.Errorf("calling to DocSyncConflictClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*DocSyncConflictCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &DocSyncConflictCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for DocSyncConflict.
+func (c *DocSyncConflictClient) Update() *DocSyncConflictUpdate {
+	mutation := newDocSyncConflictMutation(c.config, OpUpdate)
+	return &DocSyncConflictUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *DocSyncConflictClient) UpdateOne(_m *DocSyncConflict) *DocSyncConflictUpdateOne {
+	mutation := newDocSyncConflictMutation(c.config, OpUpdateOne, withDocSyncConflict(_m))
+	return &DocSyncConflictUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *DocSyncConflictClient) UpdateOneID(id string) *DocSyncConflictUpdateOne {
+	mutation := newDocSyncConflictMutation(c.config, OpUpdateOne, withDocSyncConflictID(id))
+	return &DocSyncConflictUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for DocSyncConflict.
+func (c *DocSyncConflictClient) Delete() *DocSyncConflictDelete {
+	mutation := newDocSyncConflictMutation(c.config, OpDelete)
+	return &DocSyncConflictDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *DocSyncConflictClient) DeleteOne(_m *DocSyncConflict) *DocSyncConflictDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *DocSyncConflictClient) DeleteOneID(id string) *DocSyncConflictDeleteOne {
+	builder := c.Delete().Where(docsyncconflict.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &DocSyncConflictDeleteOne{builder}
+}
+
+// Query returns a query builder for DocSyncConflict.
+func (c *DocSyncConflictClient) Query() *DocSyncConflictQuery {
+	return &DocSyncConflictQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeDocSyncConflict},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a DocSyncConflict entity by its id.
+func (c *DocSyncConflictClient) Get(ctx context.Context, id string) (*DocSyncConflict, error) {
+	return c.Query().Where(docsyncconflict.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *DocSyncConflictClient) GetX(ctx context.Context, id string) *DocSyncConflict {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *DocSyncConflictClient) Hooks() []Hook {
+	return c.hooks.DocSyncConflict
+}
+
+// Interceptors returns the client interceptors.
+func (c *DocSyncConflictClient) Interceptors() []Interceptor {
+	return c.inters.DocSyncConflict
+}
+
+func (c *DocSyncConflictClient) mutate(ctx context.Context, m *DocSyncConflictMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&DocSyncConflictCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&DocSyncConflictUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&DocSyncConflictUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&DocSyncConflictDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown DocSyncConflict mutation op: %q", m.Op())
+	}
+}
+
+// DocSyncIdempotencyClient is a client for the DocSyncIdempotency schema.
+type DocSyncIdempotencyClient struct {
+	config
+}
+
+// NewDocSyncIdempotencyClient returns a client for the DocSyncIdempotency from the given config.
+func NewDocSyncIdempotencyClient(c config) *DocSyncIdempotencyClient {
+	return &DocSyncIdempotencyClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `docsyncidempotency.Hooks(f(g(h())))`.
+func (c *DocSyncIdempotencyClient) Use(hooks ...Hook) {
+	c.hooks.DocSyncIdempotency = append(c.hooks.DocSyncIdempotency, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `docsyncidempotency.Intercept(f(g(h())))`.
+func (c *DocSyncIdempotencyClient) Intercept(interceptors ...Interceptor) {
+	c.inters.DocSyncIdempotency = append(c.inters.DocSyncIdempotency, interceptors...)
+}
+
+// Create returns a builder for creating a DocSyncIdempotency entity.
+func (c *DocSyncIdempotencyClient) Create() *DocSyncIdempotencyCreate {
+	mutation := newDocSyncIdempotencyMutation(c.config, OpCreate)
+	return &DocSyncIdempotencyCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of DocSyncIdempotency entities.
+func (c *DocSyncIdempotencyClient) CreateBulk(builders ...*DocSyncIdempotencyCreate) *DocSyncIdempotencyCreateBulk {
+	return &DocSyncIdempotencyCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *DocSyncIdempotencyClient) MapCreateBulk(slice any, setFunc func(*DocSyncIdempotencyCreate, int)) *DocSyncIdempotencyCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &DocSyncIdempotencyCreateBulk{err: fmt.Errorf("calling to DocSyncIdempotencyClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*DocSyncIdempotencyCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &DocSyncIdempotencyCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for DocSyncIdempotency.
+func (c *DocSyncIdempotencyClient) Update() *DocSyncIdempotencyUpdate {
+	mutation := newDocSyncIdempotencyMutation(c.config, OpUpdate)
+	return &DocSyncIdempotencyUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *DocSyncIdempotencyClient) UpdateOne(_m *DocSyncIdempotency) *DocSyncIdempotencyUpdateOne {
+	mutation := newDocSyncIdempotencyMutation(c.config, OpUpdateOne, withDocSyncIdempotency(_m))
+	return &DocSyncIdempotencyUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *DocSyncIdempotencyClient) UpdateOneID(id string) *DocSyncIdempotencyUpdateOne {
+	mutation := newDocSyncIdempotencyMutation(c.config, OpUpdateOne, withDocSyncIdempotencyID(id))
+	return &DocSyncIdempotencyUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for DocSyncIdempotency.
+func (c *DocSyncIdempotencyClient) Delete() *DocSyncIdempotencyDelete {
+	mutation := newDocSyncIdempotencyMutation(c.config, OpDelete)
+	return &DocSyncIdempotencyDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *DocSyncIdempotencyClient) DeleteOne(_m *DocSyncIdempotency) *DocSyncIdempotencyDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *DocSyncIdempotencyClient) DeleteOneID(id string) *DocSyncIdempotencyDeleteOne {
+	builder := c.Delete().Where(docsyncidempotency.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &DocSyncIdempotencyDeleteOne{builder}
+}
+
+// Query returns a query builder for DocSyncIdempotency.
+func (c *DocSyncIdempotencyClient) Query() *DocSyncIdempotencyQuery {
+	return &DocSyncIdempotencyQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeDocSyncIdempotency},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a DocSyncIdempotency entity by its id.
+func (c *DocSyncIdempotencyClient) Get(ctx context.Context, id string) (*DocSyncIdempotency, error) {
+	return c.Query().Where(docsyncidempotency.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *DocSyncIdempotencyClient) GetX(ctx context.Context, id string) *DocSyncIdempotency {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *DocSyncIdempotencyClient) Hooks() []Hook {
+	return c.hooks.DocSyncIdempotency
+}
+
+// Interceptors returns the client interceptors.
+func (c *DocSyncIdempotencyClient) Interceptors() []Interceptor {
+	return c.inters.DocSyncIdempotency
+}
+
+func (c *DocSyncIdempotencyClient) mutate(ctx context.Context, m *DocSyncIdempotencyMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&DocSyncIdempotencyCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&DocSyncIdempotencyUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&DocSyncIdempotencyUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&DocSyncIdempotencyDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown DocSyncIdempotency mutation op: %q", m.Op())
+	}
+}
+
+// DocSyncItemClient is a client for the DocSyncItem schema.
+type DocSyncItemClient struct {
+	config
+}
+
+// NewDocSyncItemClient returns a client for the DocSyncItem from the given config.
+func NewDocSyncItemClient(c config) *DocSyncItemClient {
+	return &DocSyncItemClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `docsyncitem.Hooks(f(g(h())))`.
+func (c *DocSyncItemClient) Use(hooks ...Hook) {
+	c.hooks.DocSyncItem = append(c.hooks.DocSyncItem, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `docsyncitem.Intercept(f(g(h())))`.
+func (c *DocSyncItemClient) Intercept(interceptors ...Interceptor) {
+	c.inters.DocSyncItem = append(c.inters.DocSyncItem, interceptors...)
+}
+
+// Create returns a builder for creating a DocSyncItem entity.
+func (c *DocSyncItemClient) Create() *DocSyncItemCreate {
+	mutation := newDocSyncItemMutation(c.config, OpCreate)
+	return &DocSyncItemCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of DocSyncItem entities.
+func (c *DocSyncItemClient) CreateBulk(builders ...*DocSyncItemCreate) *DocSyncItemCreateBulk {
+	return &DocSyncItemCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *DocSyncItemClient) MapCreateBulk(slice any, setFunc func(*DocSyncItemCreate, int)) *DocSyncItemCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &DocSyncItemCreateBulk{err: fmt.Errorf("calling to DocSyncItemClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*DocSyncItemCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &DocSyncItemCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for DocSyncItem.
+func (c *DocSyncItemClient) Update() *DocSyncItemUpdate {
+	mutation := newDocSyncItemMutation(c.config, OpUpdate)
+	return &DocSyncItemUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *DocSyncItemClient) UpdateOne(_m *DocSyncItem) *DocSyncItemUpdateOne {
+	mutation := newDocSyncItemMutation(c.config, OpUpdateOne, withDocSyncItem(_m))
+	return &DocSyncItemUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *DocSyncItemClient) UpdateOneID(id string) *DocSyncItemUpdateOne {
+	mutation := newDocSyncItemMutation(c.config, OpUpdateOne, withDocSyncItemID(id))
+	return &DocSyncItemUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for DocSyncItem.
+func (c *DocSyncItemClient) Delete() *DocSyncItemDelete {
+	mutation := newDocSyncItemMutation(c.config, OpDelete)
+	return &DocSyncItemDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *DocSyncItemClient) DeleteOne(_m *DocSyncItem) *DocSyncItemDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *DocSyncItemClient) DeleteOneID(id string) *DocSyncItemDeleteOne {
+	builder := c.Delete().Where(docsyncitem.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &DocSyncItemDeleteOne{builder}
+}
+
+// Query returns a query builder for DocSyncItem.
+func (c *DocSyncItemClient) Query() *DocSyncItemQuery {
+	return &DocSyncItemQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeDocSyncItem},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a DocSyncItem entity by its id.
+func (c *DocSyncItemClient) Get(ctx context.Context, id string) (*DocSyncItem, error) {
+	return c.Query().Where(docsyncitem.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *DocSyncItemClient) GetX(ctx context.Context, id string) *DocSyncItem {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *DocSyncItemClient) Hooks() []Hook {
+	return c.hooks.DocSyncItem
+}
+
+// Interceptors returns the client interceptors.
+func (c *DocSyncItemClient) Interceptors() []Interceptor {
+	return c.inters.DocSyncItem
+}
+
+func (c *DocSyncItemClient) mutate(ctx context.Context, m *DocSyncItemMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&DocSyncItemCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&DocSyncItemUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&DocSyncItemUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&DocSyncItemDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown DocSyncItem mutation op: %q", m.Op())
 	}
 }
 
@@ -29089,7 +29798,8 @@ type (
 		ContentDraftFinisher, ContentDraftRevision, ContentDraftSettings,
 		ContentDraftTag, ContentPillar, Conversation, ConversationMessage,
 		CreativeTemplate, CreativeVariant, CrossAccountQuote, CustomerCommunication,
-		DeploymentEvent, Design, EngagementOpportunity, EngagementTopic,
+		DeploymentEvent, Design, DocSourceConnection, DocSyncBinding, DocSyncConflict,
+		DocSyncIdempotency, DocSyncItem, EngagementOpportunity, EngagementTopic,
 		EnrichmentRecord, EvidenceClearance, EvidenceSource, EvidenceVersion,
 		FeatureFlagSource, FrontendActivation, FrontendObservation, FrontendSource,
 		GitHubDeliveryRecovery, GitHubInstallStart, GitHubInstallation,
@@ -29147,7 +29857,8 @@ type (
 		ContentDraftFinisher, ContentDraftRevision, ContentDraftSettings,
 		ContentDraftTag, ContentPillar, Conversation, ConversationMessage,
 		CreativeTemplate, CreativeVariant, CrossAccountQuote, CustomerCommunication,
-		DeploymentEvent, Design, EngagementOpportunity, EngagementTopic,
+		DeploymentEvent, Design, DocSourceConnection, DocSyncBinding, DocSyncConflict,
+		DocSyncIdempotency, DocSyncItem, EngagementOpportunity, EngagementTopic,
 		EnrichmentRecord, EvidenceClearance, EvidenceSource, EvidenceVersion,
 		FeatureFlagSource, FrontendActivation, FrontendObservation, FrontendSource,
 		GitHubDeliveryRecovery, GitHubInstallStart, GitHubInstallation,

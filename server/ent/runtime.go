@@ -66,6 +66,11 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/customercommunication"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/deploymentevent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/design"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/docsourceconnection"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/docsyncbinding"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/docsyncconflict"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/docsyncidempotency"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/docsyncitem"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/engagementopportunity"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/engagementtopic"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/enrichmentrecord"
@@ -1081,6 +1086,160 @@ func init() {
 	design.DefaultUpdatedAt = designDescUpdatedAt.Default.(func() time.Time)
 	// design.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	design.UpdateDefaultUpdatedAt = designDescUpdatedAt.UpdateDefault.(func() time.Time)
+	docsourceconnectionFields := schema.DocSourceConnection{}.Fields()
+	_ = docsourceconnectionFields
+	// docsourceconnectionDescExternalEmailOrWorkspace is the schema descriptor for external_email_or_workspace field.
+	docsourceconnectionDescExternalEmailOrWorkspace := docsourceconnectionFields[6].Descriptor()
+	// docsourceconnection.DefaultExternalEmailOrWorkspace holds the default value on creation for the external_email_or_workspace field.
+	docsourceconnection.DefaultExternalEmailOrWorkspace = docsourceconnectionDescExternalEmailOrWorkspace.Default.(string)
+	// docsourceconnectionDescDisplayName is the schema descriptor for display_name field.
+	docsourceconnectionDescDisplayName := docsourceconnectionFields[7].Descriptor()
+	// docsourceconnection.DefaultDisplayName holds the default value on creation for the display_name field.
+	docsourceconnection.DefaultDisplayName = docsourceconnectionDescDisplayName.Default.(string)
+	// docsourceconnectionDescCredentialGeneration is the schema descriptor for credential_generation field.
+	docsourceconnectionDescCredentialGeneration := docsourceconnectionFields[9].Descriptor()
+	// docsourceconnection.DefaultCredentialGeneration holds the default value on creation for the credential_generation field.
+	docsourceconnection.DefaultCredentialGeneration = docsourceconnectionDescCredentialGeneration.Default.(int)
+	// docsourceconnection.CredentialGenerationValidator is a validator for the "credential_generation" field. It is called by the builders before save.
+	docsourceconnection.CredentialGenerationValidator = docsourceconnectionDescCredentialGeneration.Validators[0].(func(int) error)
+	// docsourceconnectionDescScopes is the schema descriptor for scopes field.
+	docsourceconnectionDescScopes := docsourceconnectionFields[10].Descriptor()
+	// docsourceconnection.DefaultScopes holds the default value on creation for the scopes field.
+	docsourceconnection.DefaultScopes = docsourceconnectionDescScopes.Default.([]string)
+	// docsourceconnectionDescCreatedAt is the schema descriptor for created_at field.
+	docsourceconnectionDescCreatedAt := docsourceconnectionFields[19].Descriptor()
+	// docsourceconnection.DefaultCreatedAt holds the default value on creation for the created_at field.
+	docsourceconnection.DefaultCreatedAt = docsourceconnectionDescCreatedAt.Default.(func() time.Time)
+	// docsourceconnectionDescUpdatedAt is the schema descriptor for updated_at field.
+	docsourceconnectionDescUpdatedAt := docsourceconnectionFields[20].Descriptor()
+	// docsourceconnection.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	docsourceconnection.DefaultUpdatedAt = docsourceconnectionDescUpdatedAt.Default.(func() time.Time)
+	// docsourceconnection.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	docsourceconnection.UpdateDefaultUpdatedAt = docsourceconnectionDescUpdatedAt.UpdateDefault.(func() time.Time)
+	docsyncbindingFields := schema.DocSyncBinding{}.Fields()
+	_ = docsyncbindingFields
+	// docsyncbindingDescDisplayName is the schema descriptor for display_name field.
+	docsyncbindingDescDisplayName := docsyncbindingFields[7].Descriptor()
+	// docsyncbinding.DefaultDisplayName holds the default value on creation for the display_name field.
+	docsyncbinding.DefaultDisplayName = docsyncbindingDescDisplayName.Default.(string)
+	// docsyncbindingDescIncludeSubfolders is the schema descriptor for include_subfolders field.
+	docsyncbindingDescIncludeSubfolders := docsyncbindingFields[9].Descriptor()
+	// docsyncbinding.DefaultIncludeSubfolders holds the default value on creation for the include_subfolders field.
+	docsyncbinding.DefaultIncludeSubfolders = docsyncbindingDescIncludeSubfolders.Default.(bool)
+	// docsyncbindingDescWriteBackEnabled is the schema descriptor for write_back_enabled field.
+	docsyncbindingDescWriteBackEnabled := docsyncbindingFields[11].Descriptor()
+	// docsyncbinding.DefaultWriteBackEnabled holds the default value on creation for the write_back_enabled field.
+	docsyncbinding.DefaultWriteBackEnabled = docsyncbindingDescWriteBackEnabled.Default.(bool)
+	// docsyncbindingDescCreatedAt is the schema descriptor for created_at field.
+	docsyncbindingDescCreatedAt := docsyncbindingFields[16].Descriptor()
+	// docsyncbinding.DefaultCreatedAt holds the default value on creation for the created_at field.
+	docsyncbinding.DefaultCreatedAt = docsyncbindingDescCreatedAt.Default.(func() time.Time)
+	// docsyncbindingDescUpdatedAt is the schema descriptor for updated_at field.
+	docsyncbindingDescUpdatedAt := docsyncbindingFields[17].Descriptor()
+	// docsyncbinding.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	docsyncbinding.DefaultUpdatedAt = docsyncbindingDescUpdatedAt.Default.(func() time.Time)
+	// docsyncbinding.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	docsyncbinding.UpdateDefaultUpdatedAt = docsyncbindingDescUpdatedAt.UpdateDefault.(func() time.Time)
+	docsyncconflictFields := schema.DocSyncConflict{}.Fields()
+	_ = docsyncconflictFields
+	// docsyncconflictDescBaseMarkdown is the schema descriptor for base_markdown field.
+	docsyncconflictDescBaseMarkdown := docsyncconflictFields[4].Descriptor()
+	// docsyncconflict.DefaultBaseMarkdown holds the default value on creation for the base_markdown field.
+	docsyncconflict.DefaultBaseMarkdown = docsyncconflictDescBaseMarkdown.Default.(string)
+	// docsyncconflictDescBaseSha256 is the schema descriptor for base_sha256 field.
+	docsyncconflictDescBaseSha256 := docsyncconflictFields[6].Descriptor()
+	// docsyncconflict.DefaultBaseSha256 holds the default value on creation for the base_sha256 field.
+	docsyncconflict.DefaultBaseSha256 = docsyncconflictDescBaseSha256.Default.(string)
+	// docsyncconflictDescLocalMarkdown is the schema descriptor for local_markdown field.
+	docsyncconflictDescLocalMarkdown := docsyncconflictFields[7].Descriptor()
+	// docsyncconflict.DefaultLocalMarkdown holds the default value on creation for the local_markdown field.
+	docsyncconflict.DefaultLocalMarkdown = docsyncconflictDescLocalMarkdown.Default.(string)
+	// docsyncconflictDescLocalSha256 is the schema descriptor for local_sha256 field.
+	docsyncconflictDescLocalSha256 := docsyncconflictFields[9].Descriptor()
+	// docsyncconflict.DefaultLocalSha256 holds the default value on creation for the local_sha256 field.
+	docsyncconflict.DefaultLocalSha256 = docsyncconflictDescLocalSha256.Default.(string)
+	// docsyncconflictDescRemoteMarkdown is the schema descriptor for remote_markdown field.
+	docsyncconflictDescRemoteMarkdown := docsyncconflictFields[10].Descriptor()
+	// docsyncconflict.DefaultRemoteMarkdown holds the default value on creation for the remote_markdown field.
+	docsyncconflict.DefaultRemoteMarkdown = docsyncconflictDescRemoteMarkdown.Default.(string)
+	// docsyncconflictDescRemoteSha256 is the schema descriptor for remote_sha256 field.
+	docsyncconflictDescRemoteSha256 := docsyncconflictFields[12].Descriptor()
+	// docsyncconflict.DefaultRemoteSha256 holds the default value on creation for the remote_sha256 field.
+	docsyncconflict.DefaultRemoteSha256 = docsyncconflictDescRemoteSha256.Default.(string)
+	// docsyncconflictDescRemoteVersion is the schema descriptor for remote_version field.
+	docsyncconflictDescRemoteVersion := docsyncconflictFields[13].Descriptor()
+	// docsyncconflict.DefaultRemoteVersion holds the default value on creation for the remote_version field.
+	docsyncconflict.DefaultRemoteVersion = docsyncconflictDescRemoteVersion.Default.(string)
+	// docsyncconflictDescAutoMergeAvailable is the schema descriptor for auto_merge_available field.
+	docsyncconflictDescAutoMergeAvailable := docsyncconflictFields[15].Descriptor()
+	// docsyncconflict.DefaultAutoMergeAvailable holds the default value on creation for the auto_merge_available field.
+	docsyncconflict.DefaultAutoMergeAvailable = docsyncconflictDescAutoMergeAvailable.Default.(bool)
+	// docsyncconflictDescDetectedAt is the schema descriptor for detected_at field.
+	docsyncconflictDescDetectedAt := docsyncconflictFields[18].Descriptor()
+	// docsyncconflict.DefaultDetectedAt holds the default value on creation for the detected_at field.
+	docsyncconflict.DefaultDetectedAt = docsyncconflictDescDetectedAt.Default.(func() time.Time)
+	docsyncidempotencyFields := schema.DocSyncIdempotency{}.Fields()
+	_ = docsyncidempotencyFields
+	// docsyncidempotencyDescCreatedAt is the schema descriptor for created_at field.
+	docsyncidempotencyDescCreatedAt := docsyncidempotencyFields[10].Descriptor()
+	// docsyncidempotency.DefaultCreatedAt holds the default value on creation for the created_at field.
+	docsyncidempotency.DefaultCreatedAt = docsyncidempotencyDescCreatedAt.Default.(func() time.Time)
+	docsyncitemFields := schema.DocSyncItem{}.Fields()
+	_ = docsyncitemFields
+	// docsyncitemDescMimeType is the schema descriptor for mime_type field.
+	docsyncitemDescMimeType := docsyncitemFields[9].Descriptor()
+	// docsyncitem.DefaultMimeType holds the default value on creation for the mime_type field.
+	docsyncitem.DefaultMimeType = docsyncitemDescMimeType.Default.(string)
+	// docsyncitemDescWritable is the schema descriptor for writable field.
+	docsyncitemDescWritable := docsyncitemFields[10].Descriptor()
+	// docsyncitem.DefaultWritable holds the default value on creation for the writable field.
+	docsyncitem.DefaultWritable = docsyncitemDescWritable.Default.(bool)
+	// docsyncitemDescSubfolderName is the schema descriptor for subfolder_name field.
+	docsyncitemDescSubfolderName := docsyncitemFields[14].Descriptor()
+	// docsyncitem.DefaultSubfolderName holds the default value on creation for the subfolder_name field.
+	docsyncitem.DefaultSubfolderName = docsyncitemDescSubfolderName.Default.(string)
+	// docsyncitemDescTitle is the schema descriptor for title field.
+	docsyncitemDescTitle := docsyncitemFields[15].Descriptor()
+	// docsyncitem.DefaultTitle holds the default value on creation for the title field.
+	docsyncitem.DefaultTitle = docsyncitemDescTitle.Default.(string)
+	// docsyncitemDescBaseMarkdown is the schema descriptor for base_markdown field.
+	docsyncitemDescBaseMarkdown := docsyncitemFields[16].Descriptor()
+	// docsyncitem.DefaultBaseMarkdown holds the default value on creation for the base_markdown field.
+	docsyncitem.DefaultBaseMarkdown = docsyncitemDescBaseMarkdown.Default.(string)
+	// docsyncitemDescBaseSha256 is the schema descriptor for base_sha256 field.
+	docsyncitemDescBaseSha256 := docsyncitemFields[18].Descriptor()
+	// docsyncitem.DefaultBaseSha256 holds the default value on creation for the base_sha256 field.
+	docsyncitem.DefaultBaseSha256 = docsyncitemDescBaseSha256.Default.(string)
+	// docsyncitemDescBaseRemoteVersion is the schema descriptor for base_remote_version field.
+	docsyncitemDescBaseRemoteVersion := docsyncitemFields[19].Descriptor()
+	// docsyncitem.DefaultBaseRemoteVersion holds the default value on creation for the base_remote_version field.
+	docsyncitem.DefaultBaseRemoteVersion = docsyncitemDescBaseRemoteVersion.Default.(string)
+	// docsyncitemDescRemoteMarkdown is the schema descriptor for remote_markdown field.
+	docsyncitemDescRemoteMarkdown := docsyncitemFields[20].Descriptor()
+	// docsyncitem.DefaultRemoteMarkdown holds the default value on creation for the remote_markdown field.
+	docsyncitem.DefaultRemoteMarkdown = docsyncitemDescRemoteMarkdown.Default.(string)
+	// docsyncitemDescRemoteSha256 is the schema descriptor for remote_sha256 field.
+	docsyncitemDescRemoteSha256 := docsyncitemFields[22].Descriptor()
+	// docsyncitem.DefaultRemoteSha256 holds the default value on creation for the remote_sha256 field.
+	docsyncitem.DefaultRemoteSha256 = docsyncitemDescRemoteSha256.Default.(string)
+	// docsyncitemDescRemoteVersion is the schema descriptor for remote_version field.
+	docsyncitemDescRemoteVersion := docsyncitemFields[23].Descriptor()
+	// docsyncitem.DefaultRemoteVersion holds the default value on creation for the remote_version field.
+	docsyncitem.DefaultRemoteVersion = docsyncitemDescRemoteVersion.Default.(string)
+	// docsyncitemDescRevision is the schema descriptor for revision field.
+	docsyncitemDescRevision := docsyncitemFields[28].Descriptor()
+	// docsyncitem.DefaultRevision holds the default value on creation for the revision field.
+	docsyncitem.DefaultRevision = docsyncitemDescRevision.Default.(int64)
+	// docsyncitemDescCreatedAt is the schema descriptor for created_at field.
+	docsyncitemDescCreatedAt := docsyncitemFields[30].Descriptor()
+	// docsyncitem.DefaultCreatedAt holds the default value on creation for the created_at field.
+	docsyncitem.DefaultCreatedAt = docsyncitemDescCreatedAt.Default.(func() time.Time)
+	// docsyncitemDescUpdatedAt is the schema descriptor for updated_at field.
+	docsyncitemDescUpdatedAt := docsyncitemFields[31].Descriptor()
+	// docsyncitem.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	docsyncitem.DefaultUpdatedAt = docsyncitemDescUpdatedAt.Default.(func() time.Time)
+	// docsyncitem.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	docsyncitem.UpdateDefaultUpdatedAt = docsyncitemDescUpdatedAt.UpdateDefault.(func() time.Time)
 	engagementopportunityFields := schema.EngagementOpportunity{}.Fields()
 	_ = engagementopportunityFields
 	// engagementopportunityDescAuthorHandle is the schema descriptor for author_handle field.

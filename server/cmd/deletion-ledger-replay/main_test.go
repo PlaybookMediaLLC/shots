@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/maintenance"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/media"
 	"github.com/johannesboyne/gofakes3"
@@ -38,9 +39,13 @@ func TestReadLedgerReadsEntriesFromTheRestoreDayOn(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	// The voice domain files its entries in its own request, the same way.
+	// The voice and docsync domains file their entries in their own requests, the same way.
 	voice := media.DeletionRecord{Kind: "voice_note", OrganizationID: "org-1", ID: "note-1", EventID: "voice", RequestedAt: restoredTo.Add(time.Hour)}
 	if err := media.PutDeletionRecord(ctx, store, voice); err != nil {
+		t.Fatal(err)
+	}
+	docSyncRec := media.DeletionRecord{Kind: "docsync_connection", OrganizationID: "org-1", ID: "conn-1", EventID: "docsync", RequestedAt: restoredTo.Add(2 * time.Hour)}
+	if err := media.PutDeletionRecord(ctx, store, docSyncRec); err != nil {
 		t.Fatal(err)
 	}
 	records, err := readLedger(ctx, store, restoredTo, restoredTo.Add(21*time.Hour))
@@ -51,8 +56,16 @@ func TestReadLedgerReadsEntriesFromTheRestoreDayOn(t *testing.T) {
 	for _, record := range records {
 		found[record.EventID] = record
 	}
-	if len(records) != 4 || found["after"].ID != "asset-after" || !found["after"].RequestedAt.Equal(restoredTo.Add(time.Minute)) ||
-		found["same-day-old"].Kind != "asset" || found["next-day"].OrganizationID != "org-1" || found["voice"].Kind != voice.Kind || found["voice"].ID != voice.ID {
+	if len(records) != 5 || found["after"].ID != "asset-after" || !found["after"].RequestedAt.Equal(restoredTo.Add(time.Minute)) ||
+		found["same-day-old"].Kind != "asset" || found["next-day"].OrganizationID != "org-1" || found["voice"].Kind != voice.Kind || found["voice"].ID != voice.ID ||
+		found["docsync"].Kind != docSyncRec.Kind || found["docsync"].ID != docSyncRec.ID {
 		t.Fatalf("records: %+v", records)
+	}
+}
+
+func TestNewReplayStoreWiresDocSync(t *testing.T) {
+	replay := newReplayStore(&database.Database{}, nil)
+	if replay.DocSync == nil {
+		t.Fatal("expected deletion-ledger-replay store to wire DocSync so docsync_* entries never fail replay")
 	}
 }

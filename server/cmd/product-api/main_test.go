@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/agentclients"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/docsync"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/media"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/telemetry"
 )
@@ -21,12 +22,12 @@ func TestPublicPortServesOnlyMCPAndOAuth(t *testing.T) {
 	t.Setenv("PLATFORM_MCP_URL", "https://mcp.shots.test/mcp")
 	t.Setenv("FRONTEND_URL", "https://shots.test")
 	t.Setenv("JWT_SECRET", "")
-	if _, err := publicHandler(nil, nil, agentclients.New(nil), nil); err == nil {
+	if _, err := publicHandler(nil, nil, agentclients.New(nil), nil, nil); err == nil {
 		t.Fatal("the public port started without JWT_SECRET")
 	}
 	t.Setenv("JWT_SECRET", "test-secret")
 	// No request below reaches the database or the product domain.
-	handler, err := publicHandler(nil, nil, agentclients.New(nil), nil)
+	handler, err := publicHandler(nil, nil, agentclients.New(nil), nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,6 +68,87 @@ func TestPublicPortServesOnlyMCPAndOAuth(t *testing.T) {
 	}
 }
 
+func TestPublicPortRoutesDocSyncDirectlyWithoutExposingProductAPI(t *testing.T) {
+	t.Setenv("PLATFORM_DOCSYNC_URL", "https://dante-sync.shots.test")
+	t.Setenv("PLATFORM_MCP_URL", "")
+	t.Setenv("JWT_SECRET", "")
+
+	docSyncSvc := docsync.NewService(docsync.Config{
+		Auth:          docsync.NewAuthenticator(nil, "https://shots.test", "https://dante-sync.shots.test"),
+		PublicBaseURL: "https://dante-sync.shots.test",
+	})
+	handler, err := publicHandler(nil, nil, agentclients.New(nil), nil, docSyncSvc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		method, path, auth string
+		status             int
+	}{
+		{http.MethodGet, "/v1/docsync/health", "", http.StatusOK},
+		{http.MethodGet, "/v1/docsync/connections", "", http.StatusUnauthorized},
+		{http.MethodGet, "/v1/docsync/connections", "Bearer ss_org_api_key", http.StatusForbidden},
+		{http.MethodPost, "/webhooks/gdrive", "", http.StatusUnauthorized},
+		{http.MethodGet, "/v1/workspaces", "", http.StatusNotFound},
+	} {
+		req := httptest.NewRequest(tc.method, tc.path, nil)
+		if tc.auth != "" {
+			req.Header.Set("Authorization", tc.auth)
+		}
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		if rec.Code != tc.status {
+			t.Errorf("%s %s: got %d want %d (%s)", tc.method, tc.path, rec.Code, tc.status, rec.Body.String())
+		}
+		if tc.path == "/v1/docsync/health" {
+			for hdr, want := range map[string]string{
+				"Cache-Control":           "no-store",
+				"X-Content-Type-Options":  "nosniff",
+				"Referrer-Policy":         "no-referrer",
+				"X-Frame-Options":         "DENY",
+				"Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
+			} {
+				if got := rec.Header().Get(hdr); got != want {
+					t.Errorf("header %s on %s: got %q want %q", hdr, tc.path, got, want)
+				}
+			}
+		}
+	}
+}
+
+func TestPublicPortCoexistsMCPAndDocSyncWithCompression(t *testing.T) {
+	t.Setenv("PLATFORM_MCP_URL", "https://mcp.shots.test/mcp")
+	t.Setenv("PLATFORM_DOCSYNC_URL", "https://dante-sync.shots.test")
+	t.Setenv("FRONTEND_URL", "https://shots.test")
+	t.Setenv("JWT_SECRET", "test-secret")
+
+	docSyncSvc := docsync.NewService(docsync.Config{
+		Auth:          docsync.NewAuthenticator(nil, "https://shots.test", "https://dante-sync.shots.test"),
+		PublicBaseURL: "https://dante-sync.shots.test",
+	})
+	handler, err := publicHandler(nil, nil, agentclients.New(nil), nil, docSyncSvc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		method, path string
+		status       int
+	}{
+		{http.MethodGet, "/.well-known/oauth-protected-resource/mcp", http.StatusOK},
+		{http.MethodGet, "/v1/docsync/health", http.StatusOK},
+		{http.MethodGet, "/v1/docsync/connections", http.StatusUnauthorized},
+		{http.MethodGet, "/v1/workspaces", http.StatusNotFound},
+	} {
+		req := httptest.NewRequest(tc.method, tc.path, nil)
+		req.Header.Set("Accept-Encoding", "gzip")
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		if rec.Code != tc.status {
+			t.Errorf("%s %s: got %d want %d", tc.method, tc.path, rec.Code, tc.status)
+		}
+	}
+}
+
 func TestPublicMediaRouteStreamsPastAPIDeadlineWithoutExposingProductAPI(t *testing.T) {
 	storage := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/assets/org/one/clip.mp4" {
@@ -89,7 +171,7 @@ func TestPublicMediaRouteStreamsPastAPIDeadlineWithoutExposingProductAPI(t *test
 	if err != nil {
 		t.Fatal(err)
 	}
-	handler, err := publicHandler(nil, nil, agentclients.New(nil), objects)
+	handler, err := publicHandler(nil, nil, agentclients.New(nil), objects, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

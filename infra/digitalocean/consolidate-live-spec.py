@@ -77,6 +77,12 @@ OPTIONAL_TENANT_SECRETS = (
     "PLATFORM_CAPTURE_AWS_ACCESS_KEY_ID", "PLATFORM_CAPTURE_AWS_SECRET_ACCESS_KEY",
     "PLATFORM_CAPTURE_BROWSERBASE_API_KEY", "PLATFORM_CAPTURE_BROWSERBASE_PROJECT_ID",
     "NANGO_API_KEY",
+    # Dante DocSync (two-way Notion & Google Drive/Docs): strictly backend-owned
+    # to keep Next.js outside the Google CASA Tier 2 assessment boundary.
+    "PLATFORM_DOCSYNC_ENCRYPTION_KEY", "PLATFORM_DOCSYNC_ENCRYPTION_PREVIOUS_KEY",
+    "PLATFORM_DOCSYNC_AWS_KMS_KEY_ID",
+    "NOTION_CLIENT_ID", "NOTION_CLIENT_SECRET", "NOTION_WEBHOOK_SECRET",
+    "GOOGLE_DRIVE_CLIENT_ID", "GOOGLE_DRIVE_CLIENT_SECRET",
 )
 # OpenTelemetry export to Axiom (docs/observability.md). The headers carry the
 # Axiom token. The backend and the web read the same keys.
@@ -364,6 +370,54 @@ def configure_provider_media(spec, backend, secrets):
                          "component": {"name": BACKEND, "preserve_path_prefix": True}})
 
 
+# Direct Go DocSync paths routed straight to screenshot-studio-backend on a
+# dedicated host (e.g. https://dante-sync.playbookmedia.io), keeping Next.js
+# completely outside the Google CASA Tier 2 data path.
+DOCSYNC_PATH_PREFIXES = ("/v1/docsync", "/webhooks/notion", "/webhooks/gdrive")
+
+
+def is_docsync_rule(rule):
+    return rule.get("component", {}).get("name") == BACKEND and bool(
+        rule.get("match", {}).get("authority", {}).get("exact")) and (
+        rule.get("match", {}).get("path", {}).get("prefix") in DOCSYNC_PATH_PREFIXES)
+
+
+def configure_docsync(spec, backend, web, secrets):
+    """Route Dante DocSync API + provider webhooks directly to Go, or remove it."""
+    if secrets is None:
+        return
+    raw_url = (secrets.get("PLATFORM_DOCSYNC_URL") or "").strip()
+    parts = urlsplit(raw_url)
+    if raw_url and (parts.scheme != "https" or not parts.hostname or parts.username or parts.password
+                    or parts.netloc != parts.hostname or parts.path not in ("", "/")
+                    or parts.query or parts.fragment):
+        raise ValueError("PLATFORM_DOCSYNC_URL must be https://<host> at the root of its own host")
+    rules = spec.setdefault("ingress", {}).setdefault("rules", [])
+    previous = {rule["match"]["authority"]["exact"] for rule in rules if is_docsync_rule(rule)}
+    rules[:] = [rule for rule in rules if not is_docsync_rule(rule)]
+    # Only drop ALIAS domains that were owned exclusively by DocSync rules.
+    still_used = {rule.get("match", {}).get("authority", {}).get("exact") for rule in rules}
+    spec["domains"] = [item for item in spec.get("domains", [])
+                       if item.get("type") != "ALIAS" or item["domain"] not in (previous - still_used)]
+    backend["envs"][:] = [item for item in backend["envs"] if item["key"] != "TENANT_PLATFORM_DOCSYNC_URL"]
+    web["envs"][:] = [item for item in web["envs"] if item["key"] != "PLATFORM_DOCSYNC_URL"]
+    if not raw_url:
+        return
+    primary_domains = {item["domain"] for item in spec.get("domains", []) if item.get("type") != "ALIAS"}
+    if parts.hostname in primary_domains:
+        raise ValueError("PLATFORM_DOCSYNC_URL must use a dedicated alias host, not the primary web domain")
+    normalized = f"https://{parts.hostname}"
+    # Backend receives TENANT_PLATFORM_DOCSYNC_URL (passed to both API & worker);
+    # web receives only the origin string so Better Auth knows the valid JWT audience.
+    set_env(backend["envs"], "TENANT_PLATFORM_DOCSYNC_URL", normalized)
+    set_env(web["envs"], "PLATFORM_DOCSYNC_URL", normalized)
+    for prefix in reversed(DOCSYNC_PATH_PREFIXES):
+        rules.insert(0, {"match": {"authority": {"exact": parts.hostname}, "path": {"prefix": prefix}},
+                         "component": {"name": BACKEND, "preserve_path_prefix": True}})
+    if parts.hostname not in {item["domain"] for item in spec.get("domains", [])}:
+        spec["domains"].append({"domain": parts.hostname, "type": "ALIAS"})
+
+
 def consolidate(base, digest, secrets=None, tag=None, collab_tag=None):
     if not digest.startswith("sha256:") or len(digest) != 71:
         raise ValueError("Expected an immutable SHA-256 image digest")
@@ -395,6 +449,7 @@ def consolidate(base, digest, secrets=None, tag=None, collab_tag=None):
         raise ValueError("Combined backend image source changed")
     configure_collab(spec, backend, secrets, collab_tag)
     configure_mcp(spec, backend, services["web"], secrets)
+    configure_docsync(spec, backend, services["web"], secrets)
     refresh_secrets(backend["envs"], secrets)
     add_optional_social_secrets(backend["envs"], secrets)
     configure_social_credentials(backend["envs"], secrets)

@@ -72,6 +72,11 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/customercommunication"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/deploymentevent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/design"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/docsourceconnection"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/docsyncbinding"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/docsyncconflict"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/docsyncidempotency"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/docsyncitem"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/engagementopportunity"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/engagementtopic"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/enrichmentrecord"
@@ -301,6 +306,11 @@ const (
 	TypeCustomerCommunication           = "CustomerCommunication"
 	TypeDeploymentEvent                 = "DeploymentEvent"
 	TypeDesign                          = "Design"
+	TypeDocSourceConnection             = "DocSourceConnection"
+	TypeDocSyncBinding                  = "DocSyncBinding"
+	TypeDocSyncConflict                 = "DocSyncConflict"
+	TypeDocSyncIdempotency              = "DocSyncIdempotency"
+	TypeDocSyncItem                     = "DocSyncItem"
 	TypeEngagementOpportunity           = "EngagementOpportunity"
 	TypeEngagementTopic                 = "EngagementTopic"
 	TypeEnrichmentRecord                = "EnrichmentRecord"
@@ -61185,6 +61195,7337 @@ func (m *DesignMutation) ClearEdge(name string) error {
 // It returns an error if the edge is not defined in the schema.
 func (m *DesignMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown Design edge %s", name)
+}
+
+// DocSourceConnectionMutation represents an operation that mutates the DocSourceConnection nodes in the graph.
+type DocSourceConnectionMutation struct {
+	config
+	op                          Op
+	typ                         string
+	id                          *string
+	organization_id             *string
+	owner_user_id               *string
+	member_id                   *string
+	provider                    *docsourceconnection.Provider
+	external_account_id         *string
+	external_email_or_workspace *string
+	display_name                *string
+	encrypted_credentials       *string
+	credential_generation       *int
+	addcredential_generation    *int
+	scopes                      *[]string
+	appendscopes                []string
+	token_expires_at            *time.Time
+	health                      *docsourceconnection.Health
+	last_error_code             *string
+	drive_start_page_token      *string
+	drive_watch_channel_id      *string
+	drive_watch_resource_id     *string
+	drive_watch_token_hmac      *string
+	drive_watch_expires_at      *time.Time
+	created_at                  *time.Time
+	updated_at                  *time.Time
+	clearedFields               map[string]struct{}
+	done                        bool
+	oldValue                    func(context.Context) (*DocSourceConnection, error)
+	predicates                  []predicate.DocSourceConnection
+}
+
+var _ ent.Mutation = (*DocSourceConnectionMutation)(nil)
+
+// docsourceconnectionOption allows management of the mutation configuration using functional options.
+type docsourceconnectionOption func(*DocSourceConnectionMutation)
+
+// newDocSourceConnectionMutation creates new mutation for the DocSourceConnection entity.
+func newDocSourceConnectionMutation(c config, op Op, opts ...docsourceconnectionOption) *DocSourceConnectionMutation {
+	m := &DocSourceConnectionMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeDocSourceConnection,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withDocSourceConnectionID sets the ID field of the mutation.
+func withDocSourceConnectionID(id string) docsourceconnectionOption {
+	return func(m *DocSourceConnectionMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *DocSourceConnection
+		)
+		m.oldValue = func(ctx context.Context) (*DocSourceConnection, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().DocSourceConnection.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withDocSourceConnection sets the old DocSourceConnection of the mutation.
+func withDocSourceConnection(node *DocSourceConnection) docsourceconnectionOption {
+	return func(m *DocSourceConnectionMutation) {
+		m.oldValue = func(context.Context) (*DocSourceConnection, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m DocSourceConnectionMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m DocSourceConnectionMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of DocSourceConnection entities.
+func (m *DocSourceConnectionMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *DocSourceConnectionMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *DocSourceConnectionMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().DocSourceConnection.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetOrganizationID sets the "organization_id" field.
+func (m *DocSourceConnectionMutation) SetOrganizationID(s string) {
+	m.organization_id = &s
+}
+
+// OrganizationID returns the value of the "organization_id" field in the mutation.
+func (m *DocSourceConnectionMutation) OrganizationID() (r string, exists bool) {
+	v := m.organization_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldOrganizationID returns the old "organization_id" field's value of the DocSourceConnection entity.
+// If the DocSourceConnection object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSourceConnectionMutation) OldOrganizationID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldOrganizationID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldOrganizationID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldOrganizationID: %w", err)
+	}
+	return oldValue.OrganizationID, nil
+}
+
+// ResetOrganizationID resets all changes to the "organization_id" field.
+func (m *DocSourceConnectionMutation) ResetOrganizationID() {
+	m.organization_id = nil
+}
+
+// SetOwnerUserID sets the "owner_user_id" field.
+func (m *DocSourceConnectionMutation) SetOwnerUserID(s string) {
+	m.owner_user_id = &s
+}
+
+// OwnerUserID returns the value of the "owner_user_id" field in the mutation.
+func (m *DocSourceConnectionMutation) OwnerUserID() (r string, exists bool) {
+	v := m.owner_user_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldOwnerUserID returns the old "owner_user_id" field's value of the DocSourceConnection entity.
+// If the DocSourceConnection object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSourceConnectionMutation) OldOwnerUserID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldOwnerUserID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldOwnerUserID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldOwnerUserID: %w", err)
+	}
+	return oldValue.OwnerUserID, nil
+}
+
+// ResetOwnerUserID resets all changes to the "owner_user_id" field.
+func (m *DocSourceConnectionMutation) ResetOwnerUserID() {
+	m.owner_user_id = nil
+}
+
+// SetMemberID sets the "member_id" field.
+func (m *DocSourceConnectionMutation) SetMemberID(s string) {
+	m.member_id = &s
+}
+
+// MemberID returns the value of the "member_id" field in the mutation.
+func (m *DocSourceConnectionMutation) MemberID() (r string, exists bool) {
+	v := m.member_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMemberID returns the old "member_id" field's value of the DocSourceConnection entity.
+// If the DocSourceConnection object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSourceConnectionMutation) OldMemberID(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMemberID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMemberID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMemberID: %w", err)
+	}
+	return oldValue.MemberID, nil
+}
+
+// ClearMemberID clears the value of the "member_id" field.
+func (m *DocSourceConnectionMutation) ClearMemberID() {
+	m.member_id = nil
+	m.clearedFields[docsourceconnection.FieldMemberID] = struct{}{}
+}
+
+// MemberIDCleared returns if the "member_id" field was cleared in this mutation.
+func (m *DocSourceConnectionMutation) MemberIDCleared() bool {
+	_, ok := m.clearedFields[docsourceconnection.FieldMemberID]
+	return ok
+}
+
+// ResetMemberID resets all changes to the "member_id" field.
+func (m *DocSourceConnectionMutation) ResetMemberID() {
+	m.member_id = nil
+	delete(m.clearedFields, docsourceconnection.FieldMemberID)
+}
+
+// SetProvider sets the "provider" field.
+func (m *DocSourceConnectionMutation) SetProvider(d docsourceconnection.Provider) {
+	m.provider = &d
+}
+
+// Provider returns the value of the "provider" field in the mutation.
+func (m *DocSourceConnectionMutation) Provider() (r docsourceconnection.Provider, exists bool) {
+	v := m.provider
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldProvider returns the old "provider" field's value of the DocSourceConnection entity.
+// If the DocSourceConnection object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSourceConnectionMutation) OldProvider(ctx context.Context) (v docsourceconnection.Provider, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldProvider is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldProvider requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldProvider: %w", err)
+	}
+	return oldValue.Provider, nil
+}
+
+// ResetProvider resets all changes to the "provider" field.
+func (m *DocSourceConnectionMutation) ResetProvider() {
+	m.provider = nil
+}
+
+// SetExternalAccountID sets the "external_account_id" field.
+func (m *DocSourceConnectionMutation) SetExternalAccountID(s string) {
+	m.external_account_id = &s
+}
+
+// ExternalAccountID returns the value of the "external_account_id" field in the mutation.
+func (m *DocSourceConnectionMutation) ExternalAccountID() (r string, exists bool) {
+	v := m.external_account_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldExternalAccountID returns the old "external_account_id" field's value of the DocSourceConnection entity.
+// If the DocSourceConnection object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSourceConnectionMutation) OldExternalAccountID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldExternalAccountID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldExternalAccountID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldExternalAccountID: %w", err)
+	}
+	return oldValue.ExternalAccountID, nil
+}
+
+// ResetExternalAccountID resets all changes to the "external_account_id" field.
+func (m *DocSourceConnectionMutation) ResetExternalAccountID() {
+	m.external_account_id = nil
+}
+
+// SetExternalEmailOrWorkspace sets the "external_email_or_workspace" field.
+func (m *DocSourceConnectionMutation) SetExternalEmailOrWorkspace(s string) {
+	m.external_email_or_workspace = &s
+}
+
+// ExternalEmailOrWorkspace returns the value of the "external_email_or_workspace" field in the mutation.
+func (m *DocSourceConnectionMutation) ExternalEmailOrWorkspace() (r string, exists bool) {
+	v := m.external_email_or_workspace
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldExternalEmailOrWorkspace returns the old "external_email_or_workspace" field's value of the DocSourceConnection entity.
+// If the DocSourceConnection object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSourceConnectionMutation) OldExternalEmailOrWorkspace(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldExternalEmailOrWorkspace is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldExternalEmailOrWorkspace requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldExternalEmailOrWorkspace: %w", err)
+	}
+	return oldValue.ExternalEmailOrWorkspace, nil
+}
+
+// ResetExternalEmailOrWorkspace resets all changes to the "external_email_or_workspace" field.
+func (m *DocSourceConnectionMutation) ResetExternalEmailOrWorkspace() {
+	m.external_email_or_workspace = nil
+}
+
+// SetDisplayName sets the "display_name" field.
+func (m *DocSourceConnectionMutation) SetDisplayName(s string) {
+	m.display_name = &s
+}
+
+// DisplayName returns the value of the "display_name" field in the mutation.
+func (m *DocSourceConnectionMutation) DisplayName() (r string, exists bool) {
+	v := m.display_name
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDisplayName returns the old "display_name" field's value of the DocSourceConnection entity.
+// If the DocSourceConnection object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSourceConnectionMutation) OldDisplayName(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDisplayName is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDisplayName requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDisplayName: %w", err)
+	}
+	return oldValue.DisplayName, nil
+}
+
+// ResetDisplayName resets all changes to the "display_name" field.
+func (m *DocSourceConnectionMutation) ResetDisplayName() {
+	m.display_name = nil
+}
+
+// SetEncryptedCredentials sets the "encrypted_credentials" field.
+func (m *DocSourceConnectionMutation) SetEncryptedCredentials(s string) {
+	m.encrypted_credentials = &s
+}
+
+// EncryptedCredentials returns the value of the "encrypted_credentials" field in the mutation.
+func (m *DocSourceConnectionMutation) EncryptedCredentials() (r string, exists bool) {
+	v := m.encrypted_credentials
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldEncryptedCredentials returns the old "encrypted_credentials" field's value of the DocSourceConnection entity.
+// If the DocSourceConnection object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSourceConnectionMutation) OldEncryptedCredentials(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldEncryptedCredentials is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldEncryptedCredentials requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldEncryptedCredentials: %w", err)
+	}
+	return oldValue.EncryptedCredentials, nil
+}
+
+// ResetEncryptedCredentials resets all changes to the "encrypted_credentials" field.
+func (m *DocSourceConnectionMutation) ResetEncryptedCredentials() {
+	m.encrypted_credentials = nil
+}
+
+// SetCredentialGeneration sets the "credential_generation" field.
+func (m *DocSourceConnectionMutation) SetCredentialGeneration(i int) {
+	m.credential_generation = &i
+	m.addcredential_generation = nil
+}
+
+// CredentialGeneration returns the value of the "credential_generation" field in the mutation.
+func (m *DocSourceConnectionMutation) CredentialGeneration() (r int, exists bool) {
+	v := m.credential_generation
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCredentialGeneration returns the old "credential_generation" field's value of the DocSourceConnection entity.
+// If the DocSourceConnection object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSourceConnectionMutation) OldCredentialGeneration(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCredentialGeneration is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCredentialGeneration requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCredentialGeneration: %w", err)
+	}
+	return oldValue.CredentialGeneration, nil
+}
+
+// AddCredentialGeneration adds i to the "credential_generation" field.
+func (m *DocSourceConnectionMutation) AddCredentialGeneration(i int) {
+	if m.addcredential_generation != nil {
+		*m.addcredential_generation += i
+	} else {
+		m.addcredential_generation = &i
+	}
+}
+
+// AddedCredentialGeneration returns the value that was added to the "credential_generation" field in this mutation.
+func (m *DocSourceConnectionMutation) AddedCredentialGeneration() (r int, exists bool) {
+	v := m.addcredential_generation
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetCredentialGeneration resets all changes to the "credential_generation" field.
+func (m *DocSourceConnectionMutation) ResetCredentialGeneration() {
+	m.credential_generation = nil
+	m.addcredential_generation = nil
+}
+
+// SetScopes sets the "scopes" field.
+func (m *DocSourceConnectionMutation) SetScopes(s []string) {
+	m.scopes = &s
+	m.appendscopes = nil
+}
+
+// Scopes returns the value of the "scopes" field in the mutation.
+func (m *DocSourceConnectionMutation) Scopes() (r []string, exists bool) {
+	v := m.scopes
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldScopes returns the old "scopes" field's value of the DocSourceConnection entity.
+// If the DocSourceConnection object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSourceConnectionMutation) OldScopes(ctx context.Context) (v []string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldScopes is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldScopes requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldScopes: %w", err)
+	}
+	return oldValue.Scopes, nil
+}
+
+// AppendScopes adds s to the "scopes" field.
+func (m *DocSourceConnectionMutation) AppendScopes(s []string) {
+	m.appendscopes = append(m.appendscopes, s...)
+}
+
+// AppendedScopes returns the list of values that were appended to the "scopes" field in this mutation.
+func (m *DocSourceConnectionMutation) AppendedScopes() ([]string, bool) {
+	if len(m.appendscopes) == 0 {
+		return nil, false
+	}
+	return m.appendscopes, true
+}
+
+// ResetScopes resets all changes to the "scopes" field.
+func (m *DocSourceConnectionMutation) ResetScopes() {
+	m.scopes = nil
+	m.appendscopes = nil
+}
+
+// SetTokenExpiresAt sets the "token_expires_at" field.
+func (m *DocSourceConnectionMutation) SetTokenExpiresAt(t time.Time) {
+	m.token_expires_at = &t
+}
+
+// TokenExpiresAt returns the value of the "token_expires_at" field in the mutation.
+func (m *DocSourceConnectionMutation) TokenExpiresAt() (r time.Time, exists bool) {
+	v := m.token_expires_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTokenExpiresAt returns the old "token_expires_at" field's value of the DocSourceConnection entity.
+// If the DocSourceConnection object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSourceConnectionMutation) OldTokenExpiresAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTokenExpiresAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTokenExpiresAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTokenExpiresAt: %w", err)
+	}
+	return oldValue.TokenExpiresAt, nil
+}
+
+// ClearTokenExpiresAt clears the value of the "token_expires_at" field.
+func (m *DocSourceConnectionMutation) ClearTokenExpiresAt() {
+	m.token_expires_at = nil
+	m.clearedFields[docsourceconnection.FieldTokenExpiresAt] = struct{}{}
+}
+
+// TokenExpiresAtCleared returns if the "token_expires_at" field was cleared in this mutation.
+func (m *DocSourceConnectionMutation) TokenExpiresAtCleared() bool {
+	_, ok := m.clearedFields[docsourceconnection.FieldTokenExpiresAt]
+	return ok
+}
+
+// ResetTokenExpiresAt resets all changes to the "token_expires_at" field.
+func (m *DocSourceConnectionMutation) ResetTokenExpiresAt() {
+	m.token_expires_at = nil
+	delete(m.clearedFields, docsourceconnection.FieldTokenExpiresAt)
+}
+
+// SetHealth sets the "health" field.
+func (m *DocSourceConnectionMutation) SetHealth(d docsourceconnection.Health) {
+	m.health = &d
+}
+
+// Health returns the value of the "health" field in the mutation.
+func (m *DocSourceConnectionMutation) Health() (r docsourceconnection.Health, exists bool) {
+	v := m.health
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldHealth returns the old "health" field's value of the DocSourceConnection entity.
+// If the DocSourceConnection object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSourceConnectionMutation) OldHealth(ctx context.Context) (v docsourceconnection.Health, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldHealth is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldHealth requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldHealth: %w", err)
+	}
+	return oldValue.Health, nil
+}
+
+// ResetHealth resets all changes to the "health" field.
+func (m *DocSourceConnectionMutation) ResetHealth() {
+	m.health = nil
+}
+
+// SetLastErrorCode sets the "last_error_code" field.
+func (m *DocSourceConnectionMutation) SetLastErrorCode(s string) {
+	m.last_error_code = &s
+}
+
+// LastErrorCode returns the value of the "last_error_code" field in the mutation.
+func (m *DocSourceConnectionMutation) LastErrorCode() (r string, exists bool) {
+	v := m.last_error_code
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLastErrorCode returns the old "last_error_code" field's value of the DocSourceConnection entity.
+// If the DocSourceConnection object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSourceConnectionMutation) OldLastErrorCode(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLastErrorCode is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLastErrorCode requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLastErrorCode: %w", err)
+	}
+	return oldValue.LastErrorCode, nil
+}
+
+// ClearLastErrorCode clears the value of the "last_error_code" field.
+func (m *DocSourceConnectionMutation) ClearLastErrorCode() {
+	m.last_error_code = nil
+	m.clearedFields[docsourceconnection.FieldLastErrorCode] = struct{}{}
+}
+
+// LastErrorCodeCleared returns if the "last_error_code" field was cleared in this mutation.
+func (m *DocSourceConnectionMutation) LastErrorCodeCleared() bool {
+	_, ok := m.clearedFields[docsourceconnection.FieldLastErrorCode]
+	return ok
+}
+
+// ResetLastErrorCode resets all changes to the "last_error_code" field.
+func (m *DocSourceConnectionMutation) ResetLastErrorCode() {
+	m.last_error_code = nil
+	delete(m.clearedFields, docsourceconnection.FieldLastErrorCode)
+}
+
+// SetDriveStartPageToken sets the "drive_start_page_token" field.
+func (m *DocSourceConnectionMutation) SetDriveStartPageToken(s string) {
+	m.drive_start_page_token = &s
+}
+
+// DriveStartPageToken returns the value of the "drive_start_page_token" field in the mutation.
+func (m *DocSourceConnectionMutation) DriveStartPageToken() (r string, exists bool) {
+	v := m.drive_start_page_token
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDriveStartPageToken returns the old "drive_start_page_token" field's value of the DocSourceConnection entity.
+// If the DocSourceConnection object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSourceConnectionMutation) OldDriveStartPageToken(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDriveStartPageToken is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDriveStartPageToken requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDriveStartPageToken: %w", err)
+	}
+	return oldValue.DriveStartPageToken, nil
+}
+
+// ClearDriveStartPageToken clears the value of the "drive_start_page_token" field.
+func (m *DocSourceConnectionMutation) ClearDriveStartPageToken() {
+	m.drive_start_page_token = nil
+	m.clearedFields[docsourceconnection.FieldDriveStartPageToken] = struct{}{}
+}
+
+// DriveStartPageTokenCleared returns if the "drive_start_page_token" field was cleared in this mutation.
+func (m *DocSourceConnectionMutation) DriveStartPageTokenCleared() bool {
+	_, ok := m.clearedFields[docsourceconnection.FieldDriveStartPageToken]
+	return ok
+}
+
+// ResetDriveStartPageToken resets all changes to the "drive_start_page_token" field.
+func (m *DocSourceConnectionMutation) ResetDriveStartPageToken() {
+	m.drive_start_page_token = nil
+	delete(m.clearedFields, docsourceconnection.FieldDriveStartPageToken)
+}
+
+// SetDriveWatchChannelID sets the "drive_watch_channel_id" field.
+func (m *DocSourceConnectionMutation) SetDriveWatchChannelID(s string) {
+	m.drive_watch_channel_id = &s
+}
+
+// DriveWatchChannelID returns the value of the "drive_watch_channel_id" field in the mutation.
+func (m *DocSourceConnectionMutation) DriveWatchChannelID() (r string, exists bool) {
+	v := m.drive_watch_channel_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDriveWatchChannelID returns the old "drive_watch_channel_id" field's value of the DocSourceConnection entity.
+// If the DocSourceConnection object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSourceConnectionMutation) OldDriveWatchChannelID(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDriveWatchChannelID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDriveWatchChannelID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDriveWatchChannelID: %w", err)
+	}
+	return oldValue.DriveWatchChannelID, nil
+}
+
+// ClearDriveWatchChannelID clears the value of the "drive_watch_channel_id" field.
+func (m *DocSourceConnectionMutation) ClearDriveWatchChannelID() {
+	m.drive_watch_channel_id = nil
+	m.clearedFields[docsourceconnection.FieldDriveWatchChannelID] = struct{}{}
+}
+
+// DriveWatchChannelIDCleared returns if the "drive_watch_channel_id" field was cleared in this mutation.
+func (m *DocSourceConnectionMutation) DriveWatchChannelIDCleared() bool {
+	_, ok := m.clearedFields[docsourceconnection.FieldDriveWatchChannelID]
+	return ok
+}
+
+// ResetDriveWatchChannelID resets all changes to the "drive_watch_channel_id" field.
+func (m *DocSourceConnectionMutation) ResetDriveWatchChannelID() {
+	m.drive_watch_channel_id = nil
+	delete(m.clearedFields, docsourceconnection.FieldDriveWatchChannelID)
+}
+
+// SetDriveWatchResourceID sets the "drive_watch_resource_id" field.
+func (m *DocSourceConnectionMutation) SetDriveWatchResourceID(s string) {
+	m.drive_watch_resource_id = &s
+}
+
+// DriveWatchResourceID returns the value of the "drive_watch_resource_id" field in the mutation.
+func (m *DocSourceConnectionMutation) DriveWatchResourceID() (r string, exists bool) {
+	v := m.drive_watch_resource_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDriveWatchResourceID returns the old "drive_watch_resource_id" field's value of the DocSourceConnection entity.
+// If the DocSourceConnection object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSourceConnectionMutation) OldDriveWatchResourceID(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDriveWatchResourceID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDriveWatchResourceID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDriveWatchResourceID: %w", err)
+	}
+	return oldValue.DriveWatchResourceID, nil
+}
+
+// ClearDriveWatchResourceID clears the value of the "drive_watch_resource_id" field.
+func (m *DocSourceConnectionMutation) ClearDriveWatchResourceID() {
+	m.drive_watch_resource_id = nil
+	m.clearedFields[docsourceconnection.FieldDriveWatchResourceID] = struct{}{}
+}
+
+// DriveWatchResourceIDCleared returns if the "drive_watch_resource_id" field was cleared in this mutation.
+func (m *DocSourceConnectionMutation) DriveWatchResourceIDCleared() bool {
+	_, ok := m.clearedFields[docsourceconnection.FieldDriveWatchResourceID]
+	return ok
+}
+
+// ResetDriveWatchResourceID resets all changes to the "drive_watch_resource_id" field.
+func (m *DocSourceConnectionMutation) ResetDriveWatchResourceID() {
+	m.drive_watch_resource_id = nil
+	delete(m.clearedFields, docsourceconnection.FieldDriveWatchResourceID)
+}
+
+// SetDriveWatchTokenHmac sets the "drive_watch_token_hmac" field.
+func (m *DocSourceConnectionMutation) SetDriveWatchTokenHmac(s string) {
+	m.drive_watch_token_hmac = &s
+}
+
+// DriveWatchTokenHmac returns the value of the "drive_watch_token_hmac" field in the mutation.
+func (m *DocSourceConnectionMutation) DriveWatchTokenHmac() (r string, exists bool) {
+	v := m.drive_watch_token_hmac
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDriveWatchTokenHmac returns the old "drive_watch_token_hmac" field's value of the DocSourceConnection entity.
+// If the DocSourceConnection object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSourceConnectionMutation) OldDriveWatchTokenHmac(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDriveWatchTokenHmac is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDriveWatchTokenHmac requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDriveWatchTokenHmac: %w", err)
+	}
+	return oldValue.DriveWatchTokenHmac, nil
+}
+
+// ClearDriveWatchTokenHmac clears the value of the "drive_watch_token_hmac" field.
+func (m *DocSourceConnectionMutation) ClearDriveWatchTokenHmac() {
+	m.drive_watch_token_hmac = nil
+	m.clearedFields[docsourceconnection.FieldDriveWatchTokenHmac] = struct{}{}
+}
+
+// DriveWatchTokenHmacCleared returns if the "drive_watch_token_hmac" field was cleared in this mutation.
+func (m *DocSourceConnectionMutation) DriveWatchTokenHmacCleared() bool {
+	_, ok := m.clearedFields[docsourceconnection.FieldDriveWatchTokenHmac]
+	return ok
+}
+
+// ResetDriveWatchTokenHmac resets all changes to the "drive_watch_token_hmac" field.
+func (m *DocSourceConnectionMutation) ResetDriveWatchTokenHmac() {
+	m.drive_watch_token_hmac = nil
+	delete(m.clearedFields, docsourceconnection.FieldDriveWatchTokenHmac)
+}
+
+// SetDriveWatchExpiresAt sets the "drive_watch_expires_at" field.
+func (m *DocSourceConnectionMutation) SetDriveWatchExpiresAt(t time.Time) {
+	m.drive_watch_expires_at = &t
+}
+
+// DriveWatchExpiresAt returns the value of the "drive_watch_expires_at" field in the mutation.
+func (m *DocSourceConnectionMutation) DriveWatchExpiresAt() (r time.Time, exists bool) {
+	v := m.drive_watch_expires_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDriveWatchExpiresAt returns the old "drive_watch_expires_at" field's value of the DocSourceConnection entity.
+// If the DocSourceConnection object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSourceConnectionMutation) OldDriveWatchExpiresAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDriveWatchExpiresAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDriveWatchExpiresAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDriveWatchExpiresAt: %w", err)
+	}
+	return oldValue.DriveWatchExpiresAt, nil
+}
+
+// ClearDriveWatchExpiresAt clears the value of the "drive_watch_expires_at" field.
+func (m *DocSourceConnectionMutation) ClearDriveWatchExpiresAt() {
+	m.drive_watch_expires_at = nil
+	m.clearedFields[docsourceconnection.FieldDriveWatchExpiresAt] = struct{}{}
+}
+
+// DriveWatchExpiresAtCleared returns if the "drive_watch_expires_at" field was cleared in this mutation.
+func (m *DocSourceConnectionMutation) DriveWatchExpiresAtCleared() bool {
+	_, ok := m.clearedFields[docsourceconnection.FieldDriveWatchExpiresAt]
+	return ok
+}
+
+// ResetDriveWatchExpiresAt resets all changes to the "drive_watch_expires_at" field.
+func (m *DocSourceConnectionMutation) ResetDriveWatchExpiresAt() {
+	m.drive_watch_expires_at = nil
+	delete(m.clearedFields, docsourceconnection.FieldDriveWatchExpiresAt)
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *DocSourceConnectionMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *DocSourceConnectionMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the DocSourceConnection entity.
+// If the DocSourceConnection object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSourceConnectionMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *DocSourceConnectionMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (m *DocSourceConnectionMutation) SetUpdatedAt(t time.Time) {
+	m.updated_at = &t
+}
+
+// UpdatedAt returns the value of the "updated_at" field in the mutation.
+func (m *DocSourceConnectionMutation) UpdatedAt() (r time.Time, exists bool) {
+	v := m.updated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpdatedAt returns the old "updated_at" field's value of the DocSourceConnection entity.
+// If the DocSourceConnection object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSourceConnectionMutation) OldUpdatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
+	}
+	return oldValue.UpdatedAt, nil
+}
+
+// ResetUpdatedAt resets all changes to the "updated_at" field.
+func (m *DocSourceConnectionMutation) ResetUpdatedAt() {
+	m.updated_at = nil
+}
+
+// Where appends a list predicates to the DocSourceConnectionMutation builder.
+func (m *DocSourceConnectionMutation) Where(ps ...predicate.DocSourceConnection) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the DocSourceConnectionMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *DocSourceConnectionMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.DocSourceConnection, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *DocSourceConnectionMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *DocSourceConnectionMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (DocSourceConnection).
+func (m *DocSourceConnectionMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *DocSourceConnectionMutation) Fields() []string {
+	fields := make([]string, 0, 20)
+	if m.organization_id != nil {
+		fields = append(fields, docsourceconnection.FieldOrganizationID)
+	}
+	if m.owner_user_id != nil {
+		fields = append(fields, docsourceconnection.FieldOwnerUserID)
+	}
+	if m.member_id != nil {
+		fields = append(fields, docsourceconnection.FieldMemberID)
+	}
+	if m.provider != nil {
+		fields = append(fields, docsourceconnection.FieldProvider)
+	}
+	if m.external_account_id != nil {
+		fields = append(fields, docsourceconnection.FieldExternalAccountID)
+	}
+	if m.external_email_or_workspace != nil {
+		fields = append(fields, docsourceconnection.FieldExternalEmailOrWorkspace)
+	}
+	if m.display_name != nil {
+		fields = append(fields, docsourceconnection.FieldDisplayName)
+	}
+	if m.encrypted_credentials != nil {
+		fields = append(fields, docsourceconnection.FieldEncryptedCredentials)
+	}
+	if m.credential_generation != nil {
+		fields = append(fields, docsourceconnection.FieldCredentialGeneration)
+	}
+	if m.scopes != nil {
+		fields = append(fields, docsourceconnection.FieldScopes)
+	}
+	if m.token_expires_at != nil {
+		fields = append(fields, docsourceconnection.FieldTokenExpiresAt)
+	}
+	if m.health != nil {
+		fields = append(fields, docsourceconnection.FieldHealth)
+	}
+	if m.last_error_code != nil {
+		fields = append(fields, docsourceconnection.FieldLastErrorCode)
+	}
+	if m.drive_start_page_token != nil {
+		fields = append(fields, docsourceconnection.FieldDriveStartPageToken)
+	}
+	if m.drive_watch_channel_id != nil {
+		fields = append(fields, docsourceconnection.FieldDriveWatchChannelID)
+	}
+	if m.drive_watch_resource_id != nil {
+		fields = append(fields, docsourceconnection.FieldDriveWatchResourceID)
+	}
+	if m.drive_watch_token_hmac != nil {
+		fields = append(fields, docsourceconnection.FieldDriveWatchTokenHmac)
+	}
+	if m.drive_watch_expires_at != nil {
+		fields = append(fields, docsourceconnection.FieldDriveWatchExpiresAt)
+	}
+	if m.created_at != nil {
+		fields = append(fields, docsourceconnection.FieldCreatedAt)
+	}
+	if m.updated_at != nil {
+		fields = append(fields, docsourceconnection.FieldUpdatedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *DocSourceConnectionMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case docsourceconnection.FieldOrganizationID:
+		return m.OrganizationID()
+	case docsourceconnection.FieldOwnerUserID:
+		return m.OwnerUserID()
+	case docsourceconnection.FieldMemberID:
+		return m.MemberID()
+	case docsourceconnection.FieldProvider:
+		return m.Provider()
+	case docsourceconnection.FieldExternalAccountID:
+		return m.ExternalAccountID()
+	case docsourceconnection.FieldExternalEmailOrWorkspace:
+		return m.ExternalEmailOrWorkspace()
+	case docsourceconnection.FieldDisplayName:
+		return m.DisplayName()
+	case docsourceconnection.FieldEncryptedCredentials:
+		return m.EncryptedCredentials()
+	case docsourceconnection.FieldCredentialGeneration:
+		return m.CredentialGeneration()
+	case docsourceconnection.FieldScopes:
+		return m.Scopes()
+	case docsourceconnection.FieldTokenExpiresAt:
+		return m.TokenExpiresAt()
+	case docsourceconnection.FieldHealth:
+		return m.Health()
+	case docsourceconnection.FieldLastErrorCode:
+		return m.LastErrorCode()
+	case docsourceconnection.FieldDriveStartPageToken:
+		return m.DriveStartPageToken()
+	case docsourceconnection.FieldDriveWatchChannelID:
+		return m.DriveWatchChannelID()
+	case docsourceconnection.FieldDriveWatchResourceID:
+		return m.DriveWatchResourceID()
+	case docsourceconnection.FieldDriveWatchTokenHmac:
+		return m.DriveWatchTokenHmac()
+	case docsourceconnection.FieldDriveWatchExpiresAt:
+		return m.DriveWatchExpiresAt()
+	case docsourceconnection.FieldCreatedAt:
+		return m.CreatedAt()
+	case docsourceconnection.FieldUpdatedAt:
+		return m.UpdatedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *DocSourceConnectionMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case docsourceconnection.FieldOrganizationID:
+		return m.OldOrganizationID(ctx)
+	case docsourceconnection.FieldOwnerUserID:
+		return m.OldOwnerUserID(ctx)
+	case docsourceconnection.FieldMemberID:
+		return m.OldMemberID(ctx)
+	case docsourceconnection.FieldProvider:
+		return m.OldProvider(ctx)
+	case docsourceconnection.FieldExternalAccountID:
+		return m.OldExternalAccountID(ctx)
+	case docsourceconnection.FieldExternalEmailOrWorkspace:
+		return m.OldExternalEmailOrWorkspace(ctx)
+	case docsourceconnection.FieldDisplayName:
+		return m.OldDisplayName(ctx)
+	case docsourceconnection.FieldEncryptedCredentials:
+		return m.OldEncryptedCredentials(ctx)
+	case docsourceconnection.FieldCredentialGeneration:
+		return m.OldCredentialGeneration(ctx)
+	case docsourceconnection.FieldScopes:
+		return m.OldScopes(ctx)
+	case docsourceconnection.FieldTokenExpiresAt:
+		return m.OldTokenExpiresAt(ctx)
+	case docsourceconnection.FieldHealth:
+		return m.OldHealth(ctx)
+	case docsourceconnection.FieldLastErrorCode:
+		return m.OldLastErrorCode(ctx)
+	case docsourceconnection.FieldDriveStartPageToken:
+		return m.OldDriveStartPageToken(ctx)
+	case docsourceconnection.FieldDriveWatchChannelID:
+		return m.OldDriveWatchChannelID(ctx)
+	case docsourceconnection.FieldDriveWatchResourceID:
+		return m.OldDriveWatchResourceID(ctx)
+	case docsourceconnection.FieldDriveWatchTokenHmac:
+		return m.OldDriveWatchTokenHmac(ctx)
+	case docsourceconnection.FieldDriveWatchExpiresAt:
+		return m.OldDriveWatchExpiresAt(ctx)
+	case docsourceconnection.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	case docsourceconnection.FieldUpdatedAt:
+		return m.OldUpdatedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown DocSourceConnection field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *DocSourceConnectionMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case docsourceconnection.FieldOrganizationID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetOrganizationID(v)
+		return nil
+	case docsourceconnection.FieldOwnerUserID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetOwnerUserID(v)
+		return nil
+	case docsourceconnection.FieldMemberID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMemberID(v)
+		return nil
+	case docsourceconnection.FieldProvider:
+		v, ok := value.(docsourceconnection.Provider)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetProvider(v)
+		return nil
+	case docsourceconnection.FieldExternalAccountID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetExternalAccountID(v)
+		return nil
+	case docsourceconnection.FieldExternalEmailOrWorkspace:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetExternalEmailOrWorkspace(v)
+		return nil
+	case docsourceconnection.FieldDisplayName:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDisplayName(v)
+		return nil
+	case docsourceconnection.FieldEncryptedCredentials:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetEncryptedCredentials(v)
+		return nil
+	case docsourceconnection.FieldCredentialGeneration:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCredentialGeneration(v)
+		return nil
+	case docsourceconnection.FieldScopes:
+		v, ok := value.([]string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetScopes(v)
+		return nil
+	case docsourceconnection.FieldTokenExpiresAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTokenExpiresAt(v)
+		return nil
+	case docsourceconnection.FieldHealth:
+		v, ok := value.(docsourceconnection.Health)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetHealth(v)
+		return nil
+	case docsourceconnection.FieldLastErrorCode:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLastErrorCode(v)
+		return nil
+	case docsourceconnection.FieldDriveStartPageToken:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDriveStartPageToken(v)
+		return nil
+	case docsourceconnection.FieldDriveWatchChannelID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDriveWatchChannelID(v)
+		return nil
+	case docsourceconnection.FieldDriveWatchResourceID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDriveWatchResourceID(v)
+		return nil
+	case docsourceconnection.FieldDriveWatchTokenHmac:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDriveWatchTokenHmac(v)
+		return nil
+	case docsourceconnection.FieldDriveWatchExpiresAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDriveWatchExpiresAt(v)
+		return nil
+	case docsourceconnection.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	case docsourceconnection.FieldUpdatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpdatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown DocSourceConnection field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *DocSourceConnectionMutation) AddedFields() []string {
+	var fields []string
+	if m.addcredential_generation != nil {
+		fields = append(fields, docsourceconnection.FieldCredentialGeneration)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *DocSourceConnectionMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case docsourceconnection.FieldCredentialGeneration:
+		return m.AddedCredentialGeneration()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *DocSourceConnectionMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case docsourceconnection.FieldCredentialGeneration:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddCredentialGeneration(v)
+		return nil
+	}
+	return fmt.Errorf("unknown DocSourceConnection numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *DocSourceConnectionMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(docsourceconnection.FieldMemberID) {
+		fields = append(fields, docsourceconnection.FieldMemberID)
+	}
+	if m.FieldCleared(docsourceconnection.FieldTokenExpiresAt) {
+		fields = append(fields, docsourceconnection.FieldTokenExpiresAt)
+	}
+	if m.FieldCleared(docsourceconnection.FieldLastErrorCode) {
+		fields = append(fields, docsourceconnection.FieldLastErrorCode)
+	}
+	if m.FieldCleared(docsourceconnection.FieldDriveStartPageToken) {
+		fields = append(fields, docsourceconnection.FieldDriveStartPageToken)
+	}
+	if m.FieldCleared(docsourceconnection.FieldDriveWatchChannelID) {
+		fields = append(fields, docsourceconnection.FieldDriveWatchChannelID)
+	}
+	if m.FieldCleared(docsourceconnection.FieldDriveWatchResourceID) {
+		fields = append(fields, docsourceconnection.FieldDriveWatchResourceID)
+	}
+	if m.FieldCleared(docsourceconnection.FieldDriveWatchTokenHmac) {
+		fields = append(fields, docsourceconnection.FieldDriveWatchTokenHmac)
+	}
+	if m.FieldCleared(docsourceconnection.FieldDriveWatchExpiresAt) {
+		fields = append(fields, docsourceconnection.FieldDriveWatchExpiresAt)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *DocSourceConnectionMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *DocSourceConnectionMutation) ClearField(name string) error {
+	switch name {
+	case docsourceconnection.FieldMemberID:
+		m.ClearMemberID()
+		return nil
+	case docsourceconnection.FieldTokenExpiresAt:
+		m.ClearTokenExpiresAt()
+		return nil
+	case docsourceconnection.FieldLastErrorCode:
+		m.ClearLastErrorCode()
+		return nil
+	case docsourceconnection.FieldDriveStartPageToken:
+		m.ClearDriveStartPageToken()
+		return nil
+	case docsourceconnection.FieldDriveWatchChannelID:
+		m.ClearDriveWatchChannelID()
+		return nil
+	case docsourceconnection.FieldDriveWatchResourceID:
+		m.ClearDriveWatchResourceID()
+		return nil
+	case docsourceconnection.FieldDriveWatchTokenHmac:
+		m.ClearDriveWatchTokenHmac()
+		return nil
+	case docsourceconnection.FieldDriveWatchExpiresAt:
+		m.ClearDriveWatchExpiresAt()
+		return nil
+	}
+	return fmt.Errorf("unknown DocSourceConnection nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *DocSourceConnectionMutation) ResetField(name string) error {
+	switch name {
+	case docsourceconnection.FieldOrganizationID:
+		m.ResetOrganizationID()
+		return nil
+	case docsourceconnection.FieldOwnerUserID:
+		m.ResetOwnerUserID()
+		return nil
+	case docsourceconnection.FieldMemberID:
+		m.ResetMemberID()
+		return nil
+	case docsourceconnection.FieldProvider:
+		m.ResetProvider()
+		return nil
+	case docsourceconnection.FieldExternalAccountID:
+		m.ResetExternalAccountID()
+		return nil
+	case docsourceconnection.FieldExternalEmailOrWorkspace:
+		m.ResetExternalEmailOrWorkspace()
+		return nil
+	case docsourceconnection.FieldDisplayName:
+		m.ResetDisplayName()
+		return nil
+	case docsourceconnection.FieldEncryptedCredentials:
+		m.ResetEncryptedCredentials()
+		return nil
+	case docsourceconnection.FieldCredentialGeneration:
+		m.ResetCredentialGeneration()
+		return nil
+	case docsourceconnection.FieldScopes:
+		m.ResetScopes()
+		return nil
+	case docsourceconnection.FieldTokenExpiresAt:
+		m.ResetTokenExpiresAt()
+		return nil
+	case docsourceconnection.FieldHealth:
+		m.ResetHealth()
+		return nil
+	case docsourceconnection.FieldLastErrorCode:
+		m.ResetLastErrorCode()
+		return nil
+	case docsourceconnection.FieldDriveStartPageToken:
+		m.ResetDriveStartPageToken()
+		return nil
+	case docsourceconnection.FieldDriveWatchChannelID:
+		m.ResetDriveWatchChannelID()
+		return nil
+	case docsourceconnection.FieldDriveWatchResourceID:
+		m.ResetDriveWatchResourceID()
+		return nil
+	case docsourceconnection.FieldDriveWatchTokenHmac:
+		m.ResetDriveWatchTokenHmac()
+		return nil
+	case docsourceconnection.FieldDriveWatchExpiresAt:
+		m.ResetDriveWatchExpiresAt()
+		return nil
+	case docsourceconnection.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	case docsourceconnection.FieldUpdatedAt:
+		m.ResetUpdatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown DocSourceConnection field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *DocSourceConnectionMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *DocSourceConnectionMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *DocSourceConnectionMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *DocSourceConnectionMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *DocSourceConnectionMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *DocSourceConnectionMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *DocSourceConnectionMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown DocSourceConnection unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *DocSourceConnectionMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown DocSourceConnection edge %s", name)
+}
+
+// DocSyncBindingMutation represents an operation that mutates the DocSyncBinding nodes in the graph.
+type DocSyncBindingMutation struct {
+	config
+	op                           Op
+	typ                          string
+	id                           *string
+	organization_id              *string
+	owner_user_id                *string
+	connection_id                *string
+	provider                     *docsyncbinding.Provider
+	external_container_id        *string
+	container_kind               *docsyncbinding.ContainerKind
+	display_name                 *string
+	dante_folder_id              *string
+	include_subfolders           *bool
+	subfolder_strategy           *docsyncbinding.SubfolderStrategy
+	write_back_enabled           *bool
+	default_drive_new_doc_format *docsyncbinding.DefaultDriveNewDocFormat
+	status                       *docsyncbinding.Status
+	last_synced_at               *time.Time
+	last_error_code              *string
+	created_at                   *time.Time
+	updated_at                   *time.Time
+	clearedFields                map[string]struct{}
+	done                         bool
+	oldValue                     func(context.Context) (*DocSyncBinding, error)
+	predicates                   []predicate.DocSyncBinding
+}
+
+var _ ent.Mutation = (*DocSyncBindingMutation)(nil)
+
+// docsyncbindingOption allows management of the mutation configuration using functional options.
+type docsyncbindingOption func(*DocSyncBindingMutation)
+
+// newDocSyncBindingMutation creates new mutation for the DocSyncBinding entity.
+func newDocSyncBindingMutation(c config, op Op, opts ...docsyncbindingOption) *DocSyncBindingMutation {
+	m := &DocSyncBindingMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeDocSyncBinding,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withDocSyncBindingID sets the ID field of the mutation.
+func withDocSyncBindingID(id string) docsyncbindingOption {
+	return func(m *DocSyncBindingMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *DocSyncBinding
+		)
+		m.oldValue = func(ctx context.Context) (*DocSyncBinding, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().DocSyncBinding.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withDocSyncBinding sets the old DocSyncBinding of the mutation.
+func withDocSyncBinding(node *DocSyncBinding) docsyncbindingOption {
+	return func(m *DocSyncBindingMutation) {
+		m.oldValue = func(context.Context) (*DocSyncBinding, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m DocSyncBindingMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m DocSyncBindingMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of DocSyncBinding entities.
+func (m *DocSyncBindingMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *DocSyncBindingMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *DocSyncBindingMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().DocSyncBinding.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetOrganizationID sets the "organization_id" field.
+func (m *DocSyncBindingMutation) SetOrganizationID(s string) {
+	m.organization_id = &s
+}
+
+// OrganizationID returns the value of the "organization_id" field in the mutation.
+func (m *DocSyncBindingMutation) OrganizationID() (r string, exists bool) {
+	v := m.organization_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldOrganizationID returns the old "organization_id" field's value of the DocSyncBinding entity.
+// If the DocSyncBinding object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSyncBindingMutation) OldOrganizationID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldOrganizationID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldOrganizationID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldOrganizationID: %w", err)
+	}
+	return oldValue.OrganizationID, nil
+}
+
+// ResetOrganizationID resets all changes to the "organization_id" field.
+func (m *DocSyncBindingMutation) ResetOrganizationID() {
+	m.organization_id = nil
+}
+
+// SetOwnerUserID sets the "owner_user_id" field.
+func (m *DocSyncBindingMutation) SetOwnerUserID(s string) {
+	m.owner_user_id = &s
+}
+
+// OwnerUserID returns the value of the "owner_user_id" field in the mutation.
+func (m *DocSyncBindingMutation) OwnerUserID() (r string, exists bool) {
+	v := m.owner_user_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldOwnerUserID returns the old "owner_user_id" field's value of the DocSyncBinding entity.
+// If the DocSyncBinding object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSyncBindingMutation) OldOwnerUserID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldOwnerUserID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldOwnerUserID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldOwnerUserID: %w", err)
+	}
+	return oldValue.OwnerUserID, nil
+}
+
+// ResetOwnerUserID resets all changes to the "owner_user_id" field.
+func (m *DocSyncBindingMutation) ResetOwnerUserID() {
+	m.owner_user_id = nil
+}
+
+// SetConnectionID sets the "connection_id" field.
+func (m *DocSyncBindingMutation) SetConnectionID(s string) {
+	m.connection_id = &s
+}
+
+// ConnectionID returns the value of the "connection_id" field in the mutation.
+func (m *DocSyncBindingMutation) ConnectionID() (r string, exists bool) {
+	v := m.connection_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldConnectionID returns the old "connection_id" field's value of the DocSyncBinding entity.
+// If the DocSyncBinding object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSyncBindingMutation) OldConnectionID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldConnectionID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldConnectionID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldConnectionID: %w", err)
+	}
+	return oldValue.ConnectionID, nil
+}
+
+// ResetConnectionID resets all changes to the "connection_id" field.
+func (m *DocSyncBindingMutation) ResetConnectionID() {
+	m.connection_id = nil
+}
+
+// SetProvider sets the "provider" field.
+func (m *DocSyncBindingMutation) SetProvider(d docsyncbinding.Provider) {
+	m.provider = &d
+}
+
+// Provider returns the value of the "provider" field in the mutation.
+func (m *DocSyncBindingMutation) Provider() (r docsyncbinding.Provider, exists bool) {
+	v := m.provider
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldProvider returns the old "provider" field's value of the DocSyncBinding entity.
+// If the DocSyncBinding object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSyncBindingMutation) OldProvider(ctx context.Context) (v docsyncbinding.Provider, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldProvider is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldProvider requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldProvider: %w", err)
+	}
+	return oldValue.Provider, nil
+}
+
+// ResetProvider resets all changes to the "provider" field.
+func (m *DocSyncBindingMutation) ResetProvider() {
+	m.provider = nil
+}
+
+// SetExternalContainerID sets the "external_container_id" field.
+func (m *DocSyncBindingMutation) SetExternalContainerID(s string) {
+	m.external_container_id = &s
+}
+
+// ExternalContainerID returns the value of the "external_container_id" field in the mutation.
+func (m *DocSyncBindingMutation) ExternalContainerID() (r string, exists bool) {
+	v := m.external_container_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldExternalContainerID returns the old "external_container_id" field's value of the DocSyncBinding entity.
+// If the DocSyncBinding object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSyncBindingMutation) OldExternalContainerID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldExternalContainerID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldExternalContainerID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldExternalContainerID: %w", err)
+	}
+	return oldValue.ExternalContainerID, nil
+}
+
+// ResetExternalContainerID resets all changes to the "external_container_id" field.
+func (m *DocSyncBindingMutation) ResetExternalContainerID() {
+	m.external_container_id = nil
+}
+
+// SetContainerKind sets the "container_kind" field.
+func (m *DocSyncBindingMutation) SetContainerKind(dk docsyncbinding.ContainerKind) {
+	m.container_kind = &dk
+}
+
+// ContainerKind returns the value of the "container_kind" field in the mutation.
+func (m *DocSyncBindingMutation) ContainerKind() (r docsyncbinding.ContainerKind, exists bool) {
+	v := m.container_kind
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldContainerKind returns the old "container_kind" field's value of the DocSyncBinding entity.
+// If the DocSyncBinding object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSyncBindingMutation) OldContainerKind(ctx context.Context) (v docsyncbinding.ContainerKind, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldContainerKind is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldContainerKind requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldContainerKind: %w", err)
+	}
+	return oldValue.ContainerKind, nil
+}
+
+// ResetContainerKind resets all changes to the "container_kind" field.
+func (m *DocSyncBindingMutation) ResetContainerKind() {
+	m.container_kind = nil
+}
+
+// SetDisplayName sets the "display_name" field.
+func (m *DocSyncBindingMutation) SetDisplayName(s string) {
+	m.display_name = &s
+}
+
+// DisplayName returns the value of the "display_name" field in the mutation.
+func (m *DocSyncBindingMutation) DisplayName() (r string, exists bool) {
+	v := m.display_name
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDisplayName returns the old "display_name" field's value of the DocSyncBinding entity.
+// If the DocSyncBinding object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSyncBindingMutation) OldDisplayName(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDisplayName is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDisplayName requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDisplayName: %w", err)
+	}
+	return oldValue.DisplayName, nil
+}
+
+// ResetDisplayName resets all changes to the "display_name" field.
+func (m *DocSyncBindingMutation) ResetDisplayName() {
+	m.display_name = nil
+}
+
+// SetDanteFolderID sets the "dante_folder_id" field.
+func (m *DocSyncBindingMutation) SetDanteFolderID(s string) {
+	m.dante_folder_id = &s
+}
+
+// DanteFolderID returns the value of the "dante_folder_id" field in the mutation.
+func (m *DocSyncBindingMutation) DanteFolderID() (r string, exists bool) {
+	v := m.dante_folder_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDanteFolderID returns the old "dante_folder_id" field's value of the DocSyncBinding entity.
+// If the DocSyncBinding object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSyncBindingMutation) OldDanteFolderID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDanteFolderID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDanteFolderID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDanteFolderID: %w", err)
+	}
+	return oldValue.DanteFolderID, nil
+}
+
+// ResetDanteFolderID resets all changes to the "dante_folder_id" field.
+func (m *DocSyncBindingMutation) ResetDanteFolderID() {
+	m.dante_folder_id = nil
+}
+
+// SetIncludeSubfolders sets the "include_subfolders" field.
+func (m *DocSyncBindingMutation) SetIncludeSubfolders(b bool) {
+	m.include_subfolders = &b
+}
+
+// IncludeSubfolders returns the value of the "include_subfolders" field in the mutation.
+func (m *DocSyncBindingMutation) IncludeSubfolders() (r bool, exists bool) {
+	v := m.include_subfolders
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldIncludeSubfolders returns the old "include_subfolders" field's value of the DocSyncBinding entity.
+// If the DocSyncBinding object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSyncBindingMutation) OldIncludeSubfolders(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldIncludeSubfolders is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldIncludeSubfolders requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldIncludeSubfolders: %w", err)
+	}
+	return oldValue.IncludeSubfolders, nil
+}
+
+// ResetIncludeSubfolders resets all changes to the "include_subfolders" field.
+func (m *DocSyncBindingMutation) ResetIncludeSubfolders() {
+	m.include_subfolders = nil
+}
+
+// SetSubfolderStrategy sets the "subfolder_strategy" field.
+func (m *DocSyncBindingMutation) SetSubfolderStrategy(ds docsyncbinding.SubfolderStrategy) {
+	m.subfolder_strategy = &ds
+}
+
+// SubfolderStrategy returns the value of the "subfolder_strategy" field in the mutation.
+func (m *DocSyncBindingMutation) SubfolderStrategy() (r docsyncbinding.SubfolderStrategy, exists bool) {
+	v := m.subfolder_strategy
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSubfolderStrategy returns the old "subfolder_strategy" field's value of the DocSyncBinding entity.
+// If the DocSyncBinding object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSyncBindingMutation) OldSubfolderStrategy(ctx context.Context) (v docsyncbinding.SubfolderStrategy, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSubfolderStrategy is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSubfolderStrategy requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSubfolderStrategy: %w", err)
+	}
+	return oldValue.SubfolderStrategy, nil
+}
+
+// ResetSubfolderStrategy resets all changes to the "subfolder_strategy" field.
+func (m *DocSyncBindingMutation) ResetSubfolderStrategy() {
+	m.subfolder_strategy = nil
+}
+
+// SetWriteBackEnabled sets the "write_back_enabled" field.
+func (m *DocSyncBindingMutation) SetWriteBackEnabled(b bool) {
+	m.write_back_enabled = &b
+}
+
+// WriteBackEnabled returns the value of the "write_back_enabled" field in the mutation.
+func (m *DocSyncBindingMutation) WriteBackEnabled() (r bool, exists bool) {
+	v := m.write_back_enabled
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldWriteBackEnabled returns the old "write_back_enabled" field's value of the DocSyncBinding entity.
+// If the DocSyncBinding object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSyncBindingMutation) OldWriteBackEnabled(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldWriteBackEnabled is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldWriteBackEnabled requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldWriteBackEnabled: %w", err)
+	}
+	return oldValue.WriteBackEnabled, nil
+}
+
+// ResetWriteBackEnabled resets all changes to the "write_back_enabled" field.
+func (m *DocSyncBindingMutation) ResetWriteBackEnabled() {
+	m.write_back_enabled = nil
+}
+
+// SetDefaultDriveNewDocFormat sets the "default_drive_new_doc_format" field.
+func (m *DocSyncBindingMutation) SetDefaultDriveNewDocFormat(ddndf docsyncbinding.DefaultDriveNewDocFormat) {
+	m.default_drive_new_doc_format = &ddndf
+}
+
+// DefaultDriveNewDocFormat returns the value of the "default_drive_new_doc_format" field in the mutation.
+func (m *DocSyncBindingMutation) DefaultDriveNewDocFormat() (r docsyncbinding.DefaultDriveNewDocFormat, exists bool) {
+	v := m.default_drive_new_doc_format
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDefaultDriveNewDocFormat returns the old "default_drive_new_doc_format" field's value of the DocSyncBinding entity.
+// If the DocSyncBinding object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSyncBindingMutation) OldDefaultDriveNewDocFormat(ctx context.Context) (v docsyncbinding.DefaultDriveNewDocFormat, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDefaultDriveNewDocFormat is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDefaultDriveNewDocFormat requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDefaultDriveNewDocFormat: %w", err)
+	}
+	return oldValue.DefaultDriveNewDocFormat, nil
+}
+
+// ResetDefaultDriveNewDocFormat resets all changes to the "default_drive_new_doc_format" field.
+func (m *DocSyncBindingMutation) ResetDefaultDriveNewDocFormat() {
+	m.default_drive_new_doc_format = nil
+}
+
+// SetStatus sets the "status" field.
+func (m *DocSyncBindingMutation) SetStatus(d docsyncbinding.Status) {
+	m.status = &d
+}
+
+// Status returns the value of the "status" field in the mutation.
+func (m *DocSyncBindingMutation) Status() (r docsyncbinding.Status, exists bool) {
+	v := m.status
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldStatus returns the old "status" field's value of the DocSyncBinding entity.
+// If the DocSyncBinding object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSyncBindingMutation) OldStatus(ctx context.Context) (v docsyncbinding.Status, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldStatus is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldStatus requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldStatus: %w", err)
+	}
+	return oldValue.Status, nil
+}
+
+// ResetStatus resets all changes to the "status" field.
+func (m *DocSyncBindingMutation) ResetStatus() {
+	m.status = nil
+}
+
+// SetLastSyncedAt sets the "last_synced_at" field.
+func (m *DocSyncBindingMutation) SetLastSyncedAt(t time.Time) {
+	m.last_synced_at = &t
+}
+
+// LastSyncedAt returns the value of the "last_synced_at" field in the mutation.
+func (m *DocSyncBindingMutation) LastSyncedAt() (r time.Time, exists bool) {
+	v := m.last_synced_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLastSyncedAt returns the old "last_synced_at" field's value of the DocSyncBinding entity.
+// If the DocSyncBinding object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSyncBindingMutation) OldLastSyncedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLastSyncedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLastSyncedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLastSyncedAt: %w", err)
+	}
+	return oldValue.LastSyncedAt, nil
+}
+
+// ClearLastSyncedAt clears the value of the "last_synced_at" field.
+func (m *DocSyncBindingMutation) ClearLastSyncedAt() {
+	m.last_synced_at = nil
+	m.clearedFields[docsyncbinding.FieldLastSyncedAt] = struct{}{}
+}
+
+// LastSyncedAtCleared returns if the "last_synced_at" field was cleared in this mutation.
+func (m *DocSyncBindingMutation) LastSyncedAtCleared() bool {
+	_, ok := m.clearedFields[docsyncbinding.FieldLastSyncedAt]
+	return ok
+}
+
+// ResetLastSyncedAt resets all changes to the "last_synced_at" field.
+func (m *DocSyncBindingMutation) ResetLastSyncedAt() {
+	m.last_synced_at = nil
+	delete(m.clearedFields, docsyncbinding.FieldLastSyncedAt)
+}
+
+// SetLastErrorCode sets the "last_error_code" field.
+func (m *DocSyncBindingMutation) SetLastErrorCode(s string) {
+	m.last_error_code = &s
+}
+
+// LastErrorCode returns the value of the "last_error_code" field in the mutation.
+func (m *DocSyncBindingMutation) LastErrorCode() (r string, exists bool) {
+	v := m.last_error_code
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLastErrorCode returns the old "last_error_code" field's value of the DocSyncBinding entity.
+// If the DocSyncBinding object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSyncBindingMutation) OldLastErrorCode(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLastErrorCode is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLastErrorCode requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLastErrorCode: %w", err)
+	}
+	return oldValue.LastErrorCode, nil
+}
+
+// ClearLastErrorCode clears the value of the "last_error_code" field.
+func (m *DocSyncBindingMutation) ClearLastErrorCode() {
+	m.last_error_code = nil
+	m.clearedFields[docsyncbinding.FieldLastErrorCode] = struct{}{}
+}
+
+// LastErrorCodeCleared returns if the "last_error_code" field was cleared in this mutation.
+func (m *DocSyncBindingMutation) LastErrorCodeCleared() bool {
+	_, ok := m.clearedFields[docsyncbinding.FieldLastErrorCode]
+	return ok
+}
+
+// ResetLastErrorCode resets all changes to the "last_error_code" field.
+func (m *DocSyncBindingMutation) ResetLastErrorCode() {
+	m.last_error_code = nil
+	delete(m.clearedFields, docsyncbinding.FieldLastErrorCode)
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *DocSyncBindingMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *DocSyncBindingMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the DocSyncBinding entity.
+// If the DocSyncBinding object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSyncBindingMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *DocSyncBindingMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (m *DocSyncBindingMutation) SetUpdatedAt(t time.Time) {
+	m.updated_at = &t
+}
+
+// UpdatedAt returns the value of the "updated_at" field in the mutation.
+func (m *DocSyncBindingMutation) UpdatedAt() (r time.Time, exists bool) {
+	v := m.updated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpdatedAt returns the old "updated_at" field's value of the DocSyncBinding entity.
+// If the DocSyncBinding object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSyncBindingMutation) OldUpdatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
+	}
+	return oldValue.UpdatedAt, nil
+}
+
+// ResetUpdatedAt resets all changes to the "updated_at" field.
+func (m *DocSyncBindingMutation) ResetUpdatedAt() {
+	m.updated_at = nil
+}
+
+// Where appends a list predicates to the DocSyncBindingMutation builder.
+func (m *DocSyncBindingMutation) Where(ps ...predicate.DocSyncBinding) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the DocSyncBindingMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *DocSyncBindingMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.DocSyncBinding, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *DocSyncBindingMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *DocSyncBindingMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (DocSyncBinding).
+func (m *DocSyncBindingMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *DocSyncBindingMutation) Fields() []string {
+	fields := make([]string, 0, 17)
+	if m.organization_id != nil {
+		fields = append(fields, docsyncbinding.FieldOrganizationID)
+	}
+	if m.owner_user_id != nil {
+		fields = append(fields, docsyncbinding.FieldOwnerUserID)
+	}
+	if m.connection_id != nil {
+		fields = append(fields, docsyncbinding.FieldConnectionID)
+	}
+	if m.provider != nil {
+		fields = append(fields, docsyncbinding.FieldProvider)
+	}
+	if m.external_container_id != nil {
+		fields = append(fields, docsyncbinding.FieldExternalContainerID)
+	}
+	if m.container_kind != nil {
+		fields = append(fields, docsyncbinding.FieldContainerKind)
+	}
+	if m.display_name != nil {
+		fields = append(fields, docsyncbinding.FieldDisplayName)
+	}
+	if m.dante_folder_id != nil {
+		fields = append(fields, docsyncbinding.FieldDanteFolderID)
+	}
+	if m.include_subfolders != nil {
+		fields = append(fields, docsyncbinding.FieldIncludeSubfolders)
+	}
+	if m.subfolder_strategy != nil {
+		fields = append(fields, docsyncbinding.FieldSubfolderStrategy)
+	}
+	if m.write_back_enabled != nil {
+		fields = append(fields, docsyncbinding.FieldWriteBackEnabled)
+	}
+	if m.default_drive_new_doc_format != nil {
+		fields = append(fields, docsyncbinding.FieldDefaultDriveNewDocFormat)
+	}
+	if m.status != nil {
+		fields = append(fields, docsyncbinding.FieldStatus)
+	}
+	if m.last_synced_at != nil {
+		fields = append(fields, docsyncbinding.FieldLastSyncedAt)
+	}
+	if m.last_error_code != nil {
+		fields = append(fields, docsyncbinding.FieldLastErrorCode)
+	}
+	if m.created_at != nil {
+		fields = append(fields, docsyncbinding.FieldCreatedAt)
+	}
+	if m.updated_at != nil {
+		fields = append(fields, docsyncbinding.FieldUpdatedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *DocSyncBindingMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case docsyncbinding.FieldOrganizationID:
+		return m.OrganizationID()
+	case docsyncbinding.FieldOwnerUserID:
+		return m.OwnerUserID()
+	case docsyncbinding.FieldConnectionID:
+		return m.ConnectionID()
+	case docsyncbinding.FieldProvider:
+		return m.Provider()
+	case docsyncbinding.FieldExternalContainerID:
+		return m.ExternalContainerID()
+	case docsyncbinding.FieldContainerKind:
+		return m.ContainerKind()
+	case docsyncbinding.FieldDisplayName:
+		return m.DisplayName()
+	case docsyncbinding.FieldDanteFolderID:
+		return m.DanteFolderID()
+	case docsyncbinding.FieldIncludeSubfolders:
+		return m.IncludeSubfolders()
+	case docsyncbinding.FieldSubfolderStrategy:
+		return m.SubfolderStrategy()
+	case docsyncbinding.FieldWriteBackEnabled:
+		return m.WriteBackEnabled()
+	case docsyncbinding.FieldDefaultDriveNewDocFormat:
+		return m.DefaultDriveNewDocFormat()
+	case docsyncbinding.FieldStatus:
+		return m.Status()
+	case docsyncbinding.FieldLastSyncedAt:
+		return m.LastSyncedAt()
+	case docsyncbinding.FieldLastErrorCode:
+		return m.LastErrorCode()
+	case docsyncbinding.FieldCreatedAt:
+		return m.CreatedAt()
+	case docsyncbinding.FieldUpdatedAt:
+		return m.UpdatedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *DocSyncBindingMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case docsyncbinding.FieldOrganizationID:
+		return m.OldOrganizationID(ctx)
+	case docsyncbinding.FieldOwnerUserID:
+		return m.OldOwnerUserID(ctx)
+	case docsyncbinding.FieldConnectionID:
+		return m.OldConnectionID(ctx)
+	case docsyncbinding.FieldProvider:
+		return m.OldProvider(ctx)
+	case docsyncbinding.FieldExternalContainerID:
+		return m.OldExternalContainerID(ctx)
+	case docsyncbinding.FieldContainerKind:
+		return m.OldContainerKind(ctx)
+	case docsyncbinding.FieldDisplayName:
+		return m.OldDisplayName(ctx)
+	case docsyncbinding.FieldDanteFolderID:
+		return m.OldDanteFolderID(ctx)
+	case docsyncbinding.FieldIncludeSubfolders:
+		return m.OldIncludeSubfolders(ctx)
+	case docsyncbinding.FieldSubfolderStrategy:
+		return m.OldSubfolderStrategy(ctx)
+	case docsyncbinding.FieldWriteBackEnabled:
+		return m.OldWriteBackEnabled(ctx)
+	case docsyncbinding.FieldDefaultDriveNewDocFormat:
+		return m.OldDefaultDriveNewDocFormat(ctx)
+	case docsyncbinding.FieldStatus:
+		return m.OldStatus(ctx)
+	case docsyncbinding.FieldLastSyncedAt:
+		return m.OldLastSyncedAt(ctx)
+	case docsyncbinding.FieldLastErrorCode:
+		return m.OldLastErrorCode(ctx)
+	case docsyncbinding.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	case docsyncbinding.FieldUpdatedAt:
+		return m.OldUpdatedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown DocSyncBinding field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *DocSyncBindingMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case docsyncbinding.FieldOrganizationID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetOrganizationID(v)
+		return nil
+	case docsyncbinding.FieldOwnerUserID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetOwnerUserID(v)
+		return nil
+	case docsyncbinding.FieldConnectionID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetConnectionID(v)
+		return nil
+	case docsyncbinding.FieldProvider:
+		v, ok := value.(docsyncbinding.Provider)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetProvider(v)
+		return nil
+	case docsyncbinding.FieldExternalContainerID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetExternalContainerID(v)
+		return nil
+	case docsyncbinding.FieldContainerKind:
+		v, ok := value.(docsyncbinding.ContainerKind)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetContainerKind(v)
+		return nil
+	case docsyncbinding.FieldDisplayName:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDisplayName(v)
+		return nil
+	case docsyncbinding.FieldDanteFolderID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDanteFolderID(v)
+		return nil
+	case docsyncbinding.FieldIncludeSubfolders:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetIncludeSubfolders(v)
+		return nil
+	case docsyncbinding.FieldSubfolderStrategy:
+		v, ok := value.(docsyncbinding.SubfolderStrategy)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSubfolderStrategy(v)
+		return nil
+	case docsyncbinding.FieldWriteBackEnabled:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetWriteBackEnabled(v)
+		return nil
+	case docsyncbinding.FieldDefaultDriveNewDocFormat:
+		v, ok := value.(docsyncbinding.DefaultDriveNewDocFormat)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDefaultDriveNewDocFormat(v)
+		return nil
+	case docsyncbinding.FieldStatus:
+		v, ok := value.(docsyncbinding.Status)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetStatus(v)
+		return nil
+	case docsyncbinding.FieldLastSyncedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLastSyncedAt(v)
+		return nil
+	case docsyncbinding.FieldLastErrorCode:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLastErrorCode(v)
+		return nil
+	case docsyncbinding.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	case docsyncbinding.FieldUpdatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpdatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown DocSyncBinding field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *DocSyncBindingMutation) AddedFields() []string {
+	return nil
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *DocSyncBindingMutation) AddedField(name string) (ent.Value, bool) {
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *DocSyncBindingMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown DocSyncBinding numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *DocSyncBindingMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(docsyncbinding.FieldLastSyncedAt) {
+		fields = append(fields, docsyncbinding.FieldLastSyncedAt)
+	}
+	if m.FieldCleared(docsyncbinding.FieldLastErrorCode) {
+		fields = append(fields, docsyncbinding.FieldLastErrorCode)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *DocSyncBindingMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *DocSyncBindingMutation) ClearField(name string) error {
+	switch name {
+	case docsyncbinding.FieldLastSyncedAt:
+		m.ClearLastSyncedAt()
+		return nil
+	case docsyncbinding.FieldLastErrorCode:
+		m.ClearLastErrorCode()
+		return nil
+	}
+	return fmt.Errorf("unknown DocSyncBinding nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *DocSyncBindingMutation) ResetField(name string) error {
+	switch name {
+	case docsyncbinding.FieldOrganizationID:
+		m.ResetOrganizationID()
+		return nil
+	case docsyncbinding.FieldOwnerUserID:
+		m.ResetOwnerUserID()
+		return nil
+	case docsyncbinding.FieldConnectionID:
+		m.ResetConnectionID()
+		return nil
+	case docsyncbinding.FieldProvider:
+		m.ResetProvider()
+		return nil
+	case docsyncbinding.FieldExternalContainerID:
+		m.ResetExternalContainerID()
+		return nil
+	case docsyncbinding.FieldContainerKind:
+		m.ResetContainerKind()
+		return nil
+	case docsyncbinding.FieldDisplayName:
+		m.ResetDisplayName()
+		return nil
+	case docsyncbinding.FieldDanteFolderID:
+		m.ResetDanteFolderID()
+		return nil
+	case docsyncbinding.FieldIncludeSubfolders:
+		m.ResetIncludeSubfolders()
+		return nil
+	case docsyncbinding.FieldSubfolderStrategy:
+		m.ResetSubfolderStrategy()
+		return nil
+	case docsyncbinding.FieldWriteBackEnabled:
+		m.ResetWriteBackEnabled()
+		return nil
+	case docsyncbinding.FieldDefaultDriveNewDocFormat:
+		m.ResetDefaultDriveNewDocFormat()
+		return nil
+	case docsyncbinding.FieldStatus:
+		m.ResetStatus()
+		return nil
+	case docsyncbinding.FieldLastSyncedAt:
+		m.ResetLastSyncedAt()
+		return nil
+	case docsyncbinding.FieldLastErrorCode:
+		m.ResetLastErrorCode()
+		return nil
+	case docsyncbinding.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	case docsyncbinding.FieldUpdatedAt:
+		m.ResetUpdatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown DocSyncBinding field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *DocSyncBindingMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *DocSyncBindingMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *DocSyncBindingMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *DocSyncBindingMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *DocSyncBindingMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *DocSyncBindingMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *DocSyncBindingMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown DocSyncBinding unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *DocSyncBindingMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown DocSyncBinding edge %s", name)
+}
+
+// DocSyncConflictMutation represents an operation that mutates the DocSyncConflict nodes in the graph.
+type DocSyncConflictMutation struct {
+	config
+	op                     Op
+	typ                    string
+	id                     *string
+	organization_id        *string
+	owner_user_id          *string
+	item_id                *string
+	base_markdown          *string
+	base_object_key        *string
+	base_sha256            *string
+	local_markdown         *string
+	local_object_key       *string
+	local_sha256           *string
+	remote_markdown        *string
+	remote_object_key      *string
+	remote_sha256          *string
+	remote_version         *string
+	remote_updated_at      *time.Time
+	auto_merge_available   *bool
+	auto_merged_markdown   *string
+	auto_merged_object_key *string
+	detected_at            *time.Time
+	resolved_at            *time.Time
+	resolution_strategy    *string
+	clearedFields          map[string]struct{}
+	done                   bool
+	oldValue               func(context.Context) (*DocSyncConflict, error)
+	predicates             []predicate.DocSyncConflict
+}
+
+var _ ent.Mutation = (*DocSyncConflictMutation)(nil)
+
+// docsyncconflictOption allows management of the mutation configuration using functional options.
+type docsyncconflictOption func(*DocSyncConflictMutation)
+
+// newDocSyncConflictMutation creates new mutation for the DocSyncConflict entity.
+func newDocSyncConflictMutation(c config, op Op, opts ...docsyncconflictOption) *DocSyncConflictMutation {
+	m := &DocSyncConflictMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeDocSyncConflict,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withDocSyncConflictID sets the ID field of the mutation.
+func withDocSyncConflictID(id string) docsyncconflictOption {
+	return func(m *DocSyncConflictMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *DocSyncConflict
+		)
+		m.oldValue = func(ctx context.Context) (*DocSyncConflict, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().DocSyncConflict.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withDocSyncConflict sets the old DocSyncConflict of the mutation.
+func withDocSyncConflict(node *DocSyncConflict) docsyncconflictOption {
+	return func(m *DocSyncConflictMutation) {
+		m.oldValue = func(context.Context) (*DocSyncConflict, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m DocSyncConflictMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m DocSyncConflictMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of DocSyncConflict entities.
+func (m *DocSyncConflictMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *DocSyncConflictMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *DocSyncConflictMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().DocSyncConflict.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetOrganizationID sets the "organization_id" field.
+func (m *DocSyncConflictMutation) SetOrganizationID(s string) {
+	m.organization_id = &s
+}
+
+// OrganizationID returns the value of the "organization_id" field in the mutation.
+func (m *DocSyncConflictMutation) OrganizationID() (r string, exists bool) {
+	v := m.organization_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldOrganizationID returns the old "organization_id" field's value of the DocSyncConflict entity.
+// If the DocSyncConflict object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSyncConflictMutation) OldOrganizationID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldOrganizationID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldOrganizationID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldOrganizationID: %w", err)
+	}
+	return oldValue.OrganizationID, nil
+}
+
+// ResetOrganizationID resets all changes to the "organization_id" field.
+func (m *DocSyncConflictMutation) ResetOrganizationID() {
+	m.organization_id = nil
+}
+
+// SetOwnerUserID sets the "owner_user_id" field.
+func (m *DocSyncConflictMutation) SetOwnerUserID(s string) {
+	m.owner_user_id = &s
+}
+
+// OwnerUserID returns the value of the "owner_user_id" field in the mutation.
+func (m *DocSyncConflictMutation) OwnerUserID() (r string, exists bool) {
+	v := m.owner_user_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldOwnerUserID returns the old "owner_user_id" field's value of the DocSyncConflict entity.
+// If the DocSyncConflict object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSyncConflictMutation) OldOwnerUserID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldOwnerUserID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldOwnerUserID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldOwnerUserID: %w", err)
+	}
+	return oldValue.OwnerUserID, nil
+}
+
+// ResetOwnerUserID resets all changes to the "owner_user_id" field.
+func (m *DocSyncConflictMutation) ResetOwnerUserID() {
+	m.owner_user_id = nil
+}
+
+// SetItemID sets the "item_id" field.
+func (m *DocSyncConflictMutation) SetItemID(s string) {
+	m.item_id = &s
+}
+
+// ItemID returns the value of the "item_id" field in the mutation.
+func (m *DocSyncConflictMutation) ItemID() (r string, exists bool) {
+	v := m.item_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldItemID returns the old "item_id" field's value of the DocSyncConflict entity.
+// If the DocSyncConflict object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSyncConflictMutation) OldItemID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldItemID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldItemID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldItemID: %w", err)
+	}
+	return oldValue.ItemID, nil
+}
+
+// ResetItemID resets all changes to the "item_id" field.
+func (m *DocSyncConflictMutation) ResetItemID() {
+	m.item_id = nil
+}
+
+// SetBaseMarkdown sets the "base_markdown" field.
+func (m *DocSyncConflictMutation) SetBaseMarkdown(s string) {
+	m.base_markdown = &s
+}
+
+// BaseMarkdown returns the value of the "base_markdown" field in the mutation.
+func (m *DocSyncConflictMutation) BaseMarkdown() (r string, exists bool) {
+	v := m.base_markdown
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBaseMarkdown returns the old "base_markdown" field's value of the DocSyncConflict entity.
+// If the DocSyncConflict object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSyncConflictMutation) OldBaseMarkdown(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBaseMarkdown is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBaseMarkdown requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBaseMarkdown: %w", err)
+	}
+	return oldValue.BaseMarkdown, nil
+}
+
+// ResetBaseMarkdown resets all changes to the "base_markdown" field.
+func (m *DocSyncConflictMutation) ResetBaseMarkdown() {
+	m.base_markdown = nil
+}
+
+// SetBaseObjectKey sets the "base_object_key" field.
+func (m *DocSyncConflictMutation) SetBaseObjectKey(s string) {
+	m.base_object_key = &s
+}
+
+// BaseObjectKey returns the value of the "base_object_key" field in the mutation.
+func (m *DocSyncConflictMutation) BaseObjectKey() (r string, exists bool) {
+	v := m.base_object_key
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBaseObjectKey returns the old "base_object_key" field's value of the DocSyncConflict entity.
+// If the DocSyncConflict object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSyncConflictMutation) OldBaseObjectKey(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBaseObjectKey is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBaseObjectKey requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBaseObjectKey: %w", err)
+	}
+	return oldValue.BaseObjectKey, nil
+}
+
+// ClearBaseObjectKey clears the value of the "base_object_key" field.
+func (m *DocSyncConflictMutation) ClearBaseObjectKey() {
+	m.base_object_key = nil
+	m.clearedFields[docsyncconflict.FieldBaseObjectKey] = struct{}{}
+}
+
+// BaseObjectKeyCleared returns if the "base_object_key" field was cleared in this mutation.
+func (m *DocSyncConflictMutation) BaseObjectKeyCleared() bool {
+	_, ok := m.clearedFields[docsyncconflict.FieldBaseObjectKey]
+	return ok
+}
+
+// ResetBaseObjectKey resets all changes to the "base_object_key" field.
+func (m *DocSyncConflictMutation) ResetBaseObjectKey() {
+	m.base_object_key = nil
+	delete(m.clearedFields, docsyncconflict.FieldBaseObjectKey)
+}
+
+// SetBaseSha256 sets the "base_sha256" field.
+func (m *DocSyncConflictMutation) SetBaseSha256(s string) {
+	m.base_sha256 = &s
+}
+
+// BaseSha256 returns the value of the "base_sha256" field in the mutation.
+func (m *DocSyncConflictMutation) BaseSha256() (r string, exists bool) {
+	v := m.base_sha256
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBaseSha256 returns the old "base_sha256" field's value of the DocSyncConflict entity.
+// If the DocSyncConflict object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSyncConflictMutation) OldBaseSha256(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBaseSha256 is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBaseSha256 requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBaseSha256: %w", err)
+	}
+	return oldValue.BaseSha256, nil
+}
+
+// ResetBaseSha256 resets all changes to the "base_sha256" field.
+func (m *DocSyncConflictMutation) ResetBaseSha256() {
+	m.base_sha256 = nil
+}
+
+// SetLocalMarkdown sets the "local_markdown" field.
+func (m *DocSyncConflictMutation) SetLocalMarkdown(s string) {
+	m.local_markdown = &s
+}
+
+// LocalMarkdown returns the value of the "local_markdown" field in the mutation.
+func (m *DocSyncConflictMutation) LocalMarkdown() (r string, exists bool) {
+	v := m.local_markdown
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLocalMarkdown returns the old "local_markdown" field's value of the DocSyncConflict entity.
+// If the DocSyncConflict object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSyncConflictMutation) OldLocalMarkdown(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLocalMarkdown is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLocalMarkdown requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLocalMarkdown: %w", err)
+	}
+	return oldValue.LocalMarkdown, nil
+}
+
+// ResetLocalMarkdown resets all changes to the "local_markdown" field.
+func (m *DocSyncConflictMutation) ResetLocalMarkdown() {
+	m.local_markdown = nil
+}
+
+// SetLocalObjectKey sets the "local_object_key" field.
+func (m *DocSyncConflictMutation) SetLocalObjectKey(s string) {
+	m.local_object_key = &s
+}
+
+// LocalObjectKey returns the value of the "local_object_key" field in the mutation.
+func (m *DocSyncConflictMutation) LocalObjectKey() (r string, exists bool) {
+	v := m.local_object_key
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLocalObjectKey returns the old "local_object_key" field's value of the DocSyncConflict entity.
+// If the DocSyncConflict object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSyncConflictMutation) OldLocalObjectKey(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLocalObjectKey is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLocalObjectKey requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLocalObjectKey: %w", err)
+	}
+	return oldValue.LocalObjectKey, nil
+}
+
+// ClearLocalObjectKey clears the value of the "local_object_key" field.
+func (m *DocSyncConflictMutation) ClearLocalObjectKey() {
+	m.local_object_key = nil
+	m.clearedFields[docsyncconflict.FieldLocalObjectKey] = struct{}{}
+}
+
+// LocalObjectKeyCleared returns if the "local_object_key" field was cleared in this mutation.
+func (m *DocSyncConflictMutation) LocalObjectKeyCleared() bool {
+	_, ok := m.clearedFields[docsyncconflict.FieldLocalObjectKey]
+	return ok
+}
+
+// ResetLocalObjectKey resets all changes to the "local_object_key" field.
+func (m *DocSyncConflictMutation) ResetLocalObjectKey() {
+	m.local_object_key = nil
+	delete(m.clearedFields, docsyncconflict.FieldLocalObjectKey)
+}
+
+// SetLocalSha256 sets the "local_sha256" field.
+func (m *DocSyncConflictMutation) SetLocalSha256(s string) {
+	m.local_sha256 = &s
+}
+
+// LocalSha256 returns the value of the "local_sha256" field in the mutation.
+func (m *DocSyncConflictMutation) LocalSha256() (r string, exists bool) {
+	v := m.local_sha256
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLocalSha256 returns the old "local_sha256" field's value of the DocSyncConflict entity.
+// If the DocSyncConflict object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSyncConflictMutation) OldLocalSha256(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLocalSha256 is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLocalSha256 requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLocalSha256: %w", err)
+	}
+	return oldValue.LocalSha256, nil
+}
+
+// ResetLocalSha256 resets all changes to the "local_sha256" field.
+func (m *DocSyncConflictMutation) ResetLocalSha256() {
+	m.local_sha256 = nil
+}
+
+// SetRemoteMarkdown sets the "remote_markdown" field.
+func (m *DocSyncConflictMutation) SetRemoteMarkdown(s string) {
+	m.remote_markdown = &s
+}
+
+// RemoteMarkdown returns the value of the "remote_markdown" field in the mutation.
+func (m *DocSyncConflictMutation) RemoteMarkdown() (r string, exists bool) {
+	v := m.remote_markdown
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRemoteMarkdown returns the old "remote_markdown" field's value of the DocSyncConflict entity.
+// If the DocSyncConflict object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSyncConflictMutation) OldRemoteMarkdown(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRemoteMarkdown is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRemoteMarkdown requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRemoteMarkdown: %w", err)
+	}
+	return oldValue.RemoteMarkdown, nil
+}
+
+// ResetRemoteMarkdown resets all changes to the "remote_markdown" field.
+func (m *DocSyncConflictMutation) ResetRemoteMarkdown() {
+	m.remote_markdown = nil
+}
+
+// SetRemoteObjectKey sets the "remote_object_key" field.
+func (m *DocSyncConflictMutation) SetRemoteObjectKey(s string) {
+	m.remote_object_key = &s
+}
+
+// RemoteObjectKey returns the value of the "remote_object_key" field in the mutation.
+func (m *DocSyncConflictMutation) RemoteObjectKey() (r string, exists bool) {
+	v := m.remote_object_key
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRemoteObjectKey returns the old "remote_object_key" field's value of the DocSyncConflict entity.
+// If the DocSyncConflict object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSyncConflictMutation) OldRemoteObjectKey(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRemoteObjectKey is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRemoteObjectKey requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRemoteObjectKey: %w", err)
+	}
+	return oldValue.RemoteObjectKey, nil
+}
+
+// ClearRemoteObjectKey clears the value of the "remote_object_key" field.
+func (m *DocSyncConflictMutation) ClearRemoteObjectKey() {
+	m.remote_object_key = nil
+	m.clearedFields[docsyncconflict.FieldRemoteObjectKey] = struct{}{}
+}
+
+// RemoteObjectKeyCleared returns if the "remote_object_key" field was cleared in this mutation.
+func (m *DocSyncConflictMutation) RemoteObjectKeyCleared() bool {
+	_, ok := m.clearedFields[docsyncconflict.FieldRemoteObjectKey]
+	return ok
+}
+
+// ResetRemoteObjectKey resets all changes to the "remote_object_key" field.
+func (m *DocSyncConflictMutation) ResetRemoteObjectKey() {
+	m.remote_object_key = nil
+	delete(m.clearedFields, docsyncconflict.FieldRemoteObjectKey)
+}
+
+// SetRemoteSha256 sets the "remote_sha256" field.
+func (m *DocSyncConflictMutation) SetRemoteSha256(s string) {
+	m.remote_sha256 = &s
+}
+
+// RemoteSha256 returns the value of the "remote_sha256" field in the mutation.
+func (m *DocSyncConflictMutation) RemoteSha256() (r string, exists bool) {
+	v := m.remote_sha256
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRemoteSha256 returns the old "remote_sha256" field's value of the DocSyncConflict entity.
+// If the DocSyncConflict object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSyncConflictMutation) OldRemoteSha256(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRemoteSha256 is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRemoteSha256 requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRemoteSha256: %w", err)
+	}
+	return oldValue.RemoteSha256, nil
+}
+
+// ResetRemoteSha256 resets all changes to the "remote_sha256" field.
+func (m *DocSyncConflictMutation) ResetRemoteSha256() {
+	m.remote_sha256 = nil
+}
+
+// SetRemoteVersion sets the "remote_version" field.
+func (m *DocSyncConflictMutation) SetRemoteVersion(s string) {
+	m.remote_version = &s
+}
+
+// RemoteVersion returns the value of the "remote_version" field in the mutation.
+func (m *DocSyncConflictMutation) RemoteVersion() (r string, exists bool) {
+	v := m.remote_version
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRemoteVersion returns the old "remote_version" field's value of the DocSyncConflict entity.
+// If the DocSyncConflict object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSyncConflictMutation) OldRemoteVersion(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRemoteVersion is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRemoteVersion requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRemoteVersion: %w", err)
+	}
+	return oldValue.RemoteVersion, nil
+}
+
+// ResetRemoteVersion resets all changes to the "remote_version" field.
+func (m *DocSyncConflictMutation) ResetRemoteVersion() {
+	m.remote_version = nil
+}
+
+// SetRemoteUpdatedAt sets the "remote_updated_at" field.
+func (m *DocSyncConflictMutation) SetRemoteUpdatedAt(t time.Time) {
+	m.remote_updated_at = &t
+}
+
+// RemoteUpdatedAt returns the value of the "remote_updated_at" field in the mutation.
+func (m *DocSyncConflictMutation) RemoteUpdatedAt() (r time.Time, exists bool) {
+	v := m.remote_updated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRemoteUpdatedAt returns the old "remote_updated_at" field's value of the DocSyncConflict entity.
+// If the DocSyncConflict object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSyncConflictMutation) OldRemoteUpdatedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRemoteUpdatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRemoteUpdatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRemoteUpdatedAt: %w", err)
+	}
+	return oldValue.RemoteUpdatedAt, nil
+}
+
+// ClearRemoteUpdatedAt clears the value of the "remote_updated_at" field.
+func (m *DocSyncConflictMutation) ClearRemoteUpdatedAt() {
+	m.remote_updated_at = nil
+	m.clearedFields[docsyncconflict.FieldRemoteUpdatedAt] = struct{}{}
+}
+
+// RemoteUpdatedAtCleared returns if the "remote_updated_at" field was cleared in this mutation.
+func (m *DocSyncConflictMutation) RemoteUpdatedAtCleared() bool {
+	_, ok := m.clearedFields[docsyncconflict.FieldRemoteUpdatedAt]
+	return ok
+}
+
+// ResetRemoteUpdatedAt resets all changes to the "remote_updated_at" field.
+func (m *DocSyncConflictMutation) ResetRemoteUpdatedAt() {
+	m.remote_updated_at = nil
+	delete(m.clearedFields, docsyncconflict.FieldRemoteUpdatedAt)
+}
+
+// SetAutoMergeAvailable sets the "auto_merge_available" field.
+func (m *DocSyncConflictMutation) SetAutoMergeAvailable(b bool) {
+	m.auto_merge_available = &b
+}
+
+// AutoMergeAvailable returns the value of the "auto_merge_available" field in the mutation.
+func (m *DocSyncConflictMutation) AutoMergeAvailable() (r bool, exists bool) {
+	v := m.auto_merge_available
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAutoMergeAvailable returns the old "auto_merge_available" field's value of the DocSyncConflict entity.
+// If the DocSyncConflict object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSyncConflictMutation) OldAutoMergeAvailable(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAutoMergeAvailable is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAutoMergeAvailable requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAutoMergeAvailable: %w", err)
+	}
+	return oldValue.AutoMergeAvailable, nil
+}
+
+// ResetAutoMergeAvailable resets all changes to the "auto_merge_available" field.
+func (m *DocSyncConflictMutation) ResetAutoMergeAvailable() {
+	m.auto_merge_available = nil
+}
+
+// SetAutoMergedMarkdown sets the "auto_merged_markdown" field.
+func (m *DocSyncConflictMutation) SetAutoMergedMarkdown(s string) {
+	m.auto_merged_markdown = &s
+}
+
+// AutoMergedMarkdown returns the value of the "auto_merged_markdown" field in the mutation.
+func (m *DocSyncConflictMutation) AutoMergedMarkdown() (r string, exists bool) {
+	v := m.auto_merged_markdown
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAutoMergedMarkdown returns the old "auto_merged_markdown" field's value of the DocSyncConflict entity.
+// If the DocSyncConflict object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSyncConflictMutation) OldAutoMergedMarkdown(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAutoMergedMarkdown is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAutoMergedMarkdown requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAutoMergedMarkdown: %w", err)
+	}
+	return oldValue.AutoMergedMarkdown, nil
+}
+
+// ClearAutoMergedMarkdown clears the value of the "auto_merged_markdown" field.
+func (m *DocSyncConflictMutation) ClearAutoMergedMarkdown() {
+	m.auto_merged_markdown = nil
+	m.clearedFields[docsyncconflict.FieldAutoMergedMarkdown] = struct{}{}
+}
+
+// AutoMergedMarkdownCleared returns if the "auto_merged_markdown" field was cleared in this mutation.
+func (m *DocSyncConflictMutation) AutoMergedMarkdownCleared() bool {
+	_, ok := m.clearedFields[docsyncconflict.FieldAutoMergedMarkdown]
+	return ok
+}
+
+// ResetAutoMergedMarkdown resets all changes to the "auto_merged_markdown" field.
+func (m *DocSyncConflictMutation) ResetAutoMergedMarkdown() {
+	m.auto_merged_markdown = nil
+	delete(m.clearedFields, docsyncconflict.FieldAutoMergedMarkdown)
+}
+
+// SetAutoMergedObjectKey sets the "auto_merged_object_key" field.
+func (m *DocSyncConflictMutation) SetAutoMergedObjectKey(s string) {
+	m.auto_merged_object_key = &s
+}
+
+// AutoMergedObjectKey returns the value of the "auto_merged_object_key" field in the mutation.
+func (m *DocSyncConflictMutation) AutoMergedObjectKey() (r string, exists bool) {
+	v := m.auto_merged_object_key
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAutoMergedObjectKey returns the old "auto_merged_object_key" field's value of the DocSyncConflict entity.
+// If the DocSyncConflict object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSyncConflictMutation) OldAutoMergedObjectKey(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAutoMergedObjectKey is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAutoMergedObjectKey requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAutoMergedObjectKey: %w", err)
+	}
+	return oldValue.AutoMergedObjectKey, nil
+}
+
+// ClearAutoMergedObjectKey clears the value of the "auto_merged_object_key" field.
+func (m *DocSyncConflictMutation) ClearAutoMergedObjectKey() {
+	m.auto_merged_object_key = nil
+	m.clearedFields[docsyncconflict.FieldAutoMergedObjectKey] = struct{}{}
+}
+
+// AutoMergedObjectKeyCleared returns if the "auto_merged_object_key" field was cleared in this mutation.
+func (m *DocSyncConflictMutation) AutoMergedObjectKeyCleared() bool {
+	_, ok := m.clearedFields[docsyncconflict.FieldAutoMergedObjectKey]
+	return ok
+}
+
+// ResetAutoMergedObjectKey resets all changes to the "auto_merged_object_key" field.
+func (m *DocSyncConflictMutation) ResetAutoMergedObjectKey() {
+	m.auto_merged_object_key = nil
+	delete(m.clearedFields, docsyncconflict.FieldAutoMergedObjectKey)
+}
+
+// SetDetectedAt sets the "detected_at" field.
+func (m *DocSyncConflictMutation) SetDetectedAt(t time.Time) {
+	m.detected_at = &t
+}
+
+// DetectedAt returns the value of the "detected_at" field in the mutation.
+func (m *DocSyncConflictMutation) DetectedAt() (r time.Time, exists bool) {
+	v := m.detected_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDetectedAt returns the old "detected_at" field's value of the DocSyncConflict entity.
+// If the DocSyncConflict object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSyncConflictMutation) OldDetectedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDetectedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDetectedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDetectedAt: %w", err)
+	}
+	return oldValue.DetectedAt, nil
+}
+
+// ResetDetectedAt resets all changes to the "detected_at" field.
+func (m *DocSyncConflictMutation) ResetDetectedAt() {
+	m.detected_at = nil
+}
+
+// SetResolvedAt sets the "resolved_at" field.
+func (m *DocSyncConflictMutation) SetResolvedAt(t time.Time) {
+	m.resolved_at = &t
+}
+
+// ResolvedAt returns the value of the "resolved_at" field in the mutation.
+func (m *DocSyncConflictMutation) ResolvedAt() (r time.Time, exists bool) {
+	v := m.resolved_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldResolvedAt returns the old "resolved_at" field's value of the DocSyncConflict entity.
+// If the DocSyncConflict object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSyncConflictMutation) OldResolvedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldResolvedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldResolvedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldResolvedAt: %w", err)
+	}
+	return oldValue.ResolvedAt, nil
+}
+
+// ClearResolvedAt clears the value of the "resolved_at" field.
+func (m *DocSyncConflictMutation) ClearResolvedAt() {
+	m.resolved_at = nil
+	m.clearedFields[docsyncconflict.FieldResolvedAt] = struct{}{}
+}
+
+// ResolvedAtCleared returns if the "resolved_at" field was cleared in this mutation.
+func (m *DocSyncConflictMutation) ResolvedAtCleared() bool {
+	_, ok := m.clearedFields[docsyncconflict.FieldResolvedAt]
+	return ok
+}
+
+// ResetResolvedAt resets all changes to the "resolved_at" field.
+func (m *DocSyncConflictMutation) ResetResolvedAt() {
+	m.resolved_at = nil
+	delete(m.clearedFields, docsyncconflict.FieldResolvedAt)
+}
+
+// SetResolutionStrategy sets the "resolution_strategy" field.
+func (m *DocSyncConflictMutation) SetResolutionStrategy(s string) {
+	m.resolution_strategy = &s
+}
+
+// ResolutionStrategy returns the value of the "resolution_strategy" field in the mutation.
+func (m *DocSyncConflictMutation) ResolutionStrategy() (r string, exists bool) {
+	v := m.resolution_strategy
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldResolutionStrategy returns the old "resolution_strategy" field's value of the DocSyncConflict entity.
+// If the DocSyncConflict object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSyncConflictMutation) OldResolutionStrategy(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldResolutionStrategy is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldResolutionStrategy requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldResolutionStrategy: %w", err)
+	}
+	return oldValue.ResolutionStrategy, nil
+}
+
+// ClearResolutionStrategy clears the value of the "resolution_strategy" field.
+func (m *DocSyncConflictMutation) ClearResolutionStrategy() {
+	m.resolution_strategy = nil
+	m.clearedFields[docsyncconflict.FieldResolutionStrategy] = struct{}{}
+}
+
+// ResolutionStrategyCleared returns if the "resolution_strategy" field was cleared in this mutation.
+func (m *DocSyncConflictMutation) ResolutionStrategyCleared() bool {
+	_, ok := m.clearedFields[docsyncconflict.FieldResolutionStrategy]
+	return ok
+}
+
+// ResetResolutionStrategy resets all changes to the "resolution_strategy" field.
+func (m *DocSyncConflictMutation) ResetResolutionStrategy() {
+	m.resolution_strategy = nil
+	delete(m.clearedFields, docsyncconflict.FieldResolutionStrategy)
+}
+
+// Where appends a list predicates to the DocSyncConflictMutation builder.
+func (m *DocSyncConflictMutation) Where(ps ...predicate.DocSyncConflict) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the DocSyncConflictMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *DocSyncConflictMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.DocSyncConflict, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *DocSyncConflictMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *DocSyncConflictMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (DocSyncConflict).
+func (m *DocSyncConflictMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *DocSyncConflictMutation) Fields() []string {
+	fields := make([]string, 0, 20)
+	if m.organization_id != nil {
+		fields = append(fields, docsyncconflict.FieldOrganizationID)
+	}
+	if m.owner_user_id != nil {
+		fields = append(fields, docsyncconflict.FieldOwnerUserID)
+	}
+	if m.item_id != nil {
+		fields = append(fields, docsyncconflict.FieldItemID)
+	}
+	if m.base_markdown != nil {
+		fields = append(fields, docsyncconflict.FieldBaseMarkdown)
+	}
+	if m.base_object_key != nil {
+		fields = append(fields, docsyncconflict.FieldBaseObjectKey)
+	}
+	if m.base_sha256 != nil {
+		fields = append(fields, docsyncconflict.FieldBaseSha256)
+	}
+	if m.local_markdown != nil {
+		fields = append(fields, docsyncconflict.FieldLocalMarkdown)
+	}
+	if m.local_object_key != nil {
+		fields = append(fields, docsyncconflict.FieldLocalObjectKey)
+	}
+	if m.local_sha256 != nil {
+		fields = append(fields, docsyncconflict.FieldLocalSha256)
+	}
+	if m.remote_markdown != nil {
+		fields = append(fields, docsyncconflict.FieldRemoteMarkdown)
+	}
+	if m.remote_object_key != nil {
+		fields = append(fields, docsyncconflict.FieldRemoteObjectKey)
+	}
+	if m.remote_sha256 != nil {
+		fields = append(fields, docsyncconflict.FieldRemoteSha256)
+	}
+	if m.remote_version != nil {
+		fields = append(fields, docsyncconflict.FieldRemoteVersion)
+	}
+	if m.remote_updated_at != nil {
+		fields = append(fields, docsyncconflict.FieldRemoteUpdatedAt)
+	}
+	if m.auto_merge_available != nil {
+		fields = append(fields, docsyncconflict.FieldAutoMergeAvailable)
+	}
+	if m.auto_merged_markdown != nil {
+		fields = append(fields, docsyncconflict.FieldAutoMergedMarkdown)
+	}
+	if m.auto_merged_object_key != nil {
+		fields = append(fields, docsyncconflict.FieldAutoMergedObjectKey)
+	}
+	if m.detected_at != nil {
+		fields = append(fields, docsyncconflict.FieldDetectedAt)
+	}
+	if m.resolved_at != nil {
+		fields = append(fields, docsyncconflict.FieldResolvedAt)
+	}
+	if m.resolution_strategy != nil {
+		fields = append(fields, docsyncconflict.FieldResolutionStrategy)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *DocSyncConflictMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case docsyncconflict.FieldOrganizationID:
+		return m.OrganizationID()
+	case docsyncconflict.FieldOwnerUserID:
+		return m.OwnerUserID()
+	case docsyncconflict.FieldItemID:
+		return m.ItemID()
+	case docsyncconflict.FieldBaseMarkdown:
+		return m.BaseMarkdown()
+	case docsyncconflict.FieldBaseObjectKey:
+		return m.BaseObjectKey()
+	case docsyncconflict.FieldBaseSha256:
+		return m.BaseSha256()
+	case docsyncconflict.FieldLocalMarkdown:
+		return m.LocalMarkdown()
+	case docsyncconflict.FieldLocalObjectKey:
+		return m.LocalObjectKey()
+	case docsyncconflict.FieldLocalSha256:
+		return m.LocalSha256()
+	case docsyncconflict.FieldRemoteMarkdown:
+		return m.RemoteMarkdown()
+	case docsyncconflict.FieldRemoteObjectKey:
+		return m.RemoteObjectKey()
+	case docsyncconflict.FieldRemoteSha256:
+		return m.RemoteSha256()
+	case docsyncconflict.FieldRemoteVersion:
+		return m.RemoteVersion()
+	case docsyncconflict.FieldRemoteUpdatedAt:
+		return m.RemoteUpdatedAt()
+	case docsyncconflict.FieldAutoMergeAvailable:
+		return m.AutoMergeAvailable()
+	case docsyncconflict.FieldAutoMergedMarkdown:
+		return m.AutoMergedMarkdown()
+	case docsyncconflict.FieldAutoMergedObjectKey:
+		return m.AutoMergedObjectKey()
+	case docsyncconflict.FieldDetectedAt:
+		return m.DetectedAt()
+	case docsyncconflict.FieldResolvedAt:
+		return m.ResolvedAt()
+	case docsyncconflict.FieldResolutionStrategy:
+		return m.ResolutionStrategy()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *DocSyncConflictMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case docsyncconflict.FieldOrganizationID:
+		return m.OldOrganizationID(ctx)
+	case docsyncconflict.FieldOwnerUserID:
+		return m.OldOwnerUserID(ctx)
+	case docsyncconflict.FieldItemID:
+		return m.OldItemID(ctx)
+	case docsyncconflict.FieldBaseMarkdown:
+		return m.OldBaseMarkdown(ctx)
+	case docsyncconflict.FieldBaseObjectKey:
+		return m.OldBaseObjectKey(ctx)
+	case docsyncconflict.FieldBaseSha256:
+		return m.OldBaseSha256(ctx)
+	case docsyncconflict.FieldLocalMarkdown:
+		return m.OldLocalMarkdown(ctx)
+	case docsyncconflict.FieldLocalObjectKey:
+		return m.OldLocalObjectKey(ctx)
+	case docsyncconflict.FieldLocalSha256:
+		return m.OldLocalSha256(ctx)
+	case docsyncconflict.FieldRemoteMarkdown:
+		return m.OldRemoteMarkdown(ctx)
+	case docsyncconflict.FieldRemoteObjectKey:
+		return m.OldRemoteObjectKey(ctx)
+	case docsyncconflict.FieldRemoteSha256:
+		return m.OldRemoteSha256(ctx)
+	case docsyncconflict.FieldRemoteVersion:
+		return m.OldRemoteVersion(ctx)
+	case docsyncconflict.FieldRemoteUpdatedAt:
+		return m.OldRemoteUpdatedAt(ctx)
+	case docsyncconflict.FieldAutoMergeAvailable:
+		return m.OldAutoMergeAvailable(ctx)
+	case docsyncconflict.FieldAutoMergedMarkdown:
+		return m.OldAutoMergedMarkdown(ctx)
+	case docsyncconflict.FieldAutoMergedObjectKey:
+		return m.OldAutoMergedObjectKey(ctx)
+	case docsyncconflict.FieldDetectedAt:
+		return m.OldDetectedAt(ctx)
+	case docsyncconflict.FieldResolvedAt:
+		return m.OldResolvedAt(ctx)
+	case docsyncconflict.FieldResolutionStrategy:
+		return m.OldResolutionStrategy(ctx)
+	}
+	return nil, fmt.Errorf("unknown DocSyncConflict field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *DocSyncConflictMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case docsyncconflict.FieldOrganizationID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetOrganizationID(v)
+		return nil
+	case docsyncconflict.FieldOwnerUserID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetOwnerUserID(v)
+		return nil
+	case docsyncconflict.FieldItemID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetItemID(v)
+		return nil
+	case docsyncconflict.FieldBaseMarkdown:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBaseMarkdown(v)
+		return nil
+	case docsyncconflict.FieldBaseObjectKey:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBaseObjectKey(v)
+		return nil
+	case docsyncconflict.FieldBaseSha256:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBaseSha256(v)
+		return nil
+	case docsyncconflict.FieldLocalMarkdown:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLocalMarkdown(v)
+		return nil
+	case docsyncconflict.FieldLocalObjectKey:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLocalObjectKey(v)
+		return nil
+	case docsyncconflict.FieldLocalSha256:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLocalSha256(v)
+		return nil
+	case docsyncconflict.FieldRemoteMarkdown:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRemoteMarkdown(v)
+		return nil
+	case docsyncconflict.FieldRemoteObjectKey:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRemoteObjectKey(v)
+		return nil
+	case docsyncconflict.FieldRemoteSha256:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRemoteSha256(v)
+		return nil
+	case docsyncconflict.FieldRemoteVersion:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRemoteVersion(v)
+		return nil
+	case docsyncconflict.FieldRemoteUpdatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRemoteUpdatedAt(v)
+		return nil
+	case docsyncconflict.FieldAutoMergeAvailable:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAutoMergeAvailable(v)
+		return nil
+	case docsyncconflict.FieldAutoMergedMarkdown:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAutoMergedMarkdown(v)
+		return nil
+	case docsyncconflict.FieldAutoMergedObjectKey:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAutoMergedObjectKey(v)
+		return nil
+	case docsyncconflict.FieldDetectedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDetectedAt(v)
+		return nil
+	case docsyncconflict.FieldResolvedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetResolvedAt(v)
+		return nil
+	case docsyncconflict.FieldResolutionStrategy:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetResolutionStrategy(v)
+		return nil
+	}
+	return fmt.Errorf("unknown DocSyncConflict field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *DocSyncConflictMutation) AddedFields() []string {
+	return nil
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *DocSyncConflictMutation) AddedField(name string) (ent.Value, bool) {
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *DocSyncConflictMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown DocSyncConflict numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *DocSyncConflictMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(docsyncconflict.FieldBaseObjectKey) {
+		fields = append(fields, docsyncconflict.FieldBaseObjectKey)
+	}
+	if m.FieldCleared(docsyncconflict.FieldLocalObjectKey) {
+		fields = append(fields, docsyncconflict.FieldLocalObjectKey)
+	}
+	if m.FieldCleared(docsyncconflict.FieldRemoteObjectKey) {
+		fields = append(fields, docsyncconflict.FieldRemoteObjectKey)
+	}
+	if m.FieldCleared(docsyncconflict.FieldRemoteUpdatedAt) {
+		fields = append(fields, docsyncconflict.FieldRemoteUpdatedAt)
+	}
+	if m.FieldCleared(docsyncconflict.FieldAutoMergedMarkdown) {
+		fields = append(fields, docsyncconflict.FieldAutoMergedMarkdown)
+	}
+	if m.FieldCleared(docsyncconflict.FieldAutoMergedObjectKey) {
+		fields = append(fields, docsyncconflict.FieldAutoMergedObjectKey)
+	}
+	if m.FieldCleared(docsyncconflict.FieldResolvedAt) {
+		fields = append(fields, docsyncconflict.FieldResolvedAt)
+	}
+	if m.FieldCleared(docsyncconflict.FieldResolutionStrategy) {
+		fields = append(fields, docsyncconflict.FieldResolutionStrategy)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *DocSyncConflictMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *DocSyncConflictMutation) ClearField(name string) error {
+	switch name {
+	case docsyncconflict.FieldBaseObjectKey:
+		m.ClearBaseObjectKey()
+		return nil
+	case docsyncconflict.FieldLocalObjectKey:
+		m.ClearLocalObjectKey()
+		return nil
+	case docsyncconflict.FieldRemoteObjectKey:
+		m.ClearRemoteObjectKey()
+		return nil
+	case docsyncconflict.FieldRemoteUpdatedAt:
+		m.ClearRemoteUpdatedAt()
+		return nil
+	case docsyncconflict.FieldAutoMergedMarkdown:
+		m.ClearAutoMergedMarkdown()
+		return nil
+	case docsyncconflict.FieldAutoMergedObjectKey:
+		m.ClearAutoMergedObjectKey()
+		return nil
+	case docsyncconflict.FieldResolvedAt:
+		m.ClearResolvedAt()
+		return nil
+	case docsyncconflict.FieldResolutionStrategy:
+		m.ClearResolutionStrategy()
+		return nil
+	}
+	return fmt.Errorf("unknown DocSyncConflict nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *DocSyncConflictMutation) ResetField(name string) error {
+	switch name {
+	case docsyncconflict.FieldOrganizationID:
+		m.ResetOrganizationID()
+		return nil
+	case docsyncconflict.FieldOwnerUserID:
+		m.ResetOwnerUserID()
+		return nil
+	case docsyncconflict.FieldItemID:
+		m.ResetItemID()
+		return nil
+	case docsyncconflict.FieldBaseMarkdown:
+		m.ResetBaseMarkdown()
+		return nil
+	case docsyncconflict.FieldBaseObjectKey:
+		m.ResetBaseObjectKey()
+		return nil
+	case docsyncconflict.FieldBaseSha256:
+		m.ResetBaseSha256()
+		return nil
+	case docsyncconflict.FieldLocalMarkdown:
+		m.ResetLocalMarkdown()
+		return nil
+	case docsyncconflict.FieldLocalObjectKey:
+		m.ResetLocalObjectKey()
+		return nil
+	case docsyncconflict.FieldLocalSha256:
+		m.ResetLocalSha256()
+		return nil
+	case docsyncconflict.FieldRemoteMarkdown:
+		m.ResetRemoteMarkdown()
+		return nil
+	case docsyncconflict.FieldRemoteObjectKey:
+		m.ResetRemoteObjectKey()
+		return nil
+	case docsyncconflict.FieldRemoteSha256:
+		m.ResetRemoteSha256()
+		return nil
+	case docsyncconflict.FieldRemoteVersion:
+		m.ResetRemoteVersion()
+		return nil
+	case docsyncconflict.FieldRemoteUpdatedAt:
+		m.ResetRemoteUpdatedAt()
+		return nil
+	case docsyncconflict.FieldAutoMergeAvailable:
+		m.ResetAutoMergeAvailable()
+		return nil
+	case docsyncconflict.FieldAutoMergedMarkdown:
+		m.ResetAutoMergedMarkdown()
+		return nil
+	case docsyncconflict.FieldAutoMergedObjectKey:
+		m.ResetAutoMergedObjectKey()
+		return nil
+	case docsyncconflict.FieldDetectedAt:
+		m.ResetDetectedAt()
+		return nil
+	case docsyncconflict.FieldResolvedAt:
+		m.ResetResolvedAt()
+		return nil
+	case docsyncconflict.FieldResolutionStrategy:
+		m.ResetResolutionStrategy()
+		return nil
+	}
+	return fmt.Errorf("unknown DocSyncConflict field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *DocSyncConflictMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *DocSyncConflictMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *DocSyncConflictMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *DocSyncConflictMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *DocSyncConflictMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *DocSyncConflictMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *DocSyncConflictMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown DocSyncConflict unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *DocSyncConflictMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown DocSyncConflict edge %s", name)
+}
+
+// DocSyncIdempotencyMutation represents an operation that mutates the DocSyncIdempotency nodes in the graph.
+type DocSyncIdempotencyMutation struct {
+	config
+	op              Op
+	typ             string
+	id              *string
+	organization_id *string
+	owner_user_id   *string
+	idempotency_key *string
+	operation       *string
+	target_id       *string
+	request_sha256  *string
+	status_code     *int
+	addstatus_code  *int
+	response_json   *string
+	expires_at      *time.Time
+	created_at      *time.Time
+	clearedFields   map[string]struct{}
+	done            bool
+	oldValue        func(context.Context) (*DocSyncIdempotency, error)
+	predicates      []predicate.DocSyncIdempotency
+}
+
+var _ ent.Mutation = (*DocSyncIdempotencyMutation)(nil)
+
+// docsyncidempotencyOption allows management of the mutation configuration using functional options.
+type docsyncidempotencyOption func(*DocSyncIdempotencyMutation)
+
+// newDocSyncIdempotencyMutation creates new mutation for the DocSyncIdempotency entity.
+func newDocSyncIdempotencyMutation(c config, op Op, opts ...docsyncidempotencyOption) *DocSyncIdempotencyMutation {
+	m := &DocSyncIdempotencyMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeDocSyncIdempotency,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withDocSyncIdempotencyID sets the ID field of the mutation.
+func withDocSyncIdempotencyID(id string) docsyncidempotencyOption {
+	return func(m *DocSyncIdempotencyMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *DocSyncIdempotency
+		)
+		m.oldValue = func(ctx context.Context) (*DocSyncIdempotency, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().DocSyncIdempotency.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withDocSyncIdempotency sets the old DocSyncIdempotency of the mutation.
+func withDocSyncIdempotency(node *DocSyncIdempotency) docsyncidempotencyOption {
+	return func(m *DocSyncIdempotencyMutation) {
+		m.oldValue = func(context.Context) (*DocSyncIdempotency, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m DocSyncIdempotencyMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m DocSyncIdempotencyMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of DocSyncIdempotency entities.
+func (m *DocSyncIdempotencyMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *DocSyncIdempotencyMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *DocSyncIdempotencyMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().DocSyncIdempotency.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetOrganizationID sets the "organization_id" field.
+func (m *DocSyncIdempotencyMutation) SetOrganizationID(s string) {
+	m.organization_id = &s
+}
+
+// OrganizationID returns the value of the "organization_id" field in the mutation.
+func (m *DocSyncIdempotencyMutation) OrganizationID() (r string, exists bool) {
+	v := m.organization_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldOrganizationID returns the old "organization_id" field's value of the DocSyncIdempotency entity.
+// If the DocSyncIdempotency object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSyncIdempotencyMutation) OldOrganizationID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldOrganizationID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldOrganizationID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldOrganizationID: %w", err)
+	}
+	return oldValue.OrganizationID, nil
+}
+
+// ResetOrganizationID resets all changes to the "organization_id" field.
+func (m *DocSyncIdempotencyMutation) ResetOrganizationID() {
+	m.organization_id = nil
+}
+
+// SetOwnerUserID sets the "owner_user_id" field.
+func (m *DocSyncIdempotencyMutation) SetOwnerUserID(s string) {
+	m.owner_user_id = &s
+}
+
+// OwnerUserID returns the value of the "owner_user_id" field in the mutation.
+func (m *DocSyncIdempotencyMutation) OwnerUserID() (r string, exists bool) {
+	v := m.owner_user_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldOwnerUserID returns the old "owner_user_id" field's value of the DocSyncIdempotency entity.
+// If the DocSyncIdempotency object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSyncIdempotencyMutation) OldOwnerUserID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldOwnerUserID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldOwnerUserID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldOwnerUserID: %w", err)
+	}
+	return oldValue.OwnerUserID, nil
+}
+
+// ResetOwnerUserID resets all changes to the "owner_user_id" field.
+func (m *DocSyncIdempotencyMutation) ResetOwnerUserID() {
+	m.owner_user_id = nil
+}
+
+// SetIdempotencyKey sets the "idempotency_key" field.
+func (m *DocSyncIdempotencyMutation) SetIdempotencyKey(s string) {
+	m.idempotency_key = &s
+}
+
+// IdempotencyKey returns the value of the "idempotency_key" field in the mutation.
+func (m *DocSyncIdempotencyMutation) IdempotencyKey() (r string, exists bool) {
+	v := m.idempotency_key
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldIdempotencyKey returns the old "idempotency_key" field's value of the DocSyncIdempotency entity.
+// If the DocSyncIdempotency object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSyncIdempotencyMutation) OldIdempotencyKey(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldIdempotencyKey is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldIdempotencyKey requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldIdempotencyKey: %w", err)
+	}
+	return oldValue.IdempotencyKey, nil
+}
+
+// ResetIdempotencyKey resets all changes to the "idempotency_key" field.
+func (m *DocSyncIdempotencyMutation) ResetIdempotencyKey() {
+	m.idempotency_key = nil
+}
+
+// SetOperation sets the "operation" field.
+func (m *DocSyncIdempotencyMutation) SetOperation(s string) {
+	m.operation = &s
+}
+
+// Operation returns the value of the "operation" field in the mutation.
+func (m *DocSyncIdempotencyMutation) Operation() (r string, exists bool) {
+	v := m.operation
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldOperation returns the old "operation" field's value of the DocSyncIdempotency entity.
+// If the DocSyncIdempotency object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSyncIdempotencyMutation) OldOperation(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldOperation is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldOperation requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldOperation: %w", err)
+	}
+	return oldValue.Operation, nil
+}
+
+// ResetOperation resets all changes to the "operation" field.
+func (m *DocSyncIdempotencyMutation) ResetOperation() {
+	m.operation = nil
+}
+
+// SetTargetID sets the "target_id" field.
+func (m *DocSyncIdempotencyMutation) SetTargetID(s string) {
+	m.target_id = &s
+}
+
+// TargetID returns the value of the "target_id" field in the mutation.
+func (m *DocSyncIdempotencyMutation) TargetID() (r string, exists bool) {
+	v := m.target_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTargetID returns the old "target_id" field's value of the DocSyncIdempotency entity.
+// If the DocSyncIdempotency object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSyncIdempotencyMutation) OldTargetID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTargetID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTargetID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTargetID: %w", err)
+	}
+	return oldValue.TargetID, nil
+}
+
+// ResetTargetID resets all changes to the "target_id" field.
+func (m *DocSyncIdempotencyMutation) ResetTargetID() {
+	m.target_id = nil
+}
+
+// SetRequestSha256 sets the "request_sha256" field.
+func (m *DocSyncIdempotencyMutation) SetRequestSha256(s string) {
+	m.request_sha256 = &s
+}
+
+// RequestSha256 returns the value of the "request_sha256" field in the mutation.
+func (m *DocSyncIdempotencyMutation) RequestSha256() (r string, exists bool) {
+	v := m.request_sha256
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRequestSha256 returns the old "request_sha256" field's value of the DocSyncIdempotency entity.
+// If the DocSyncIdempotency object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSyncIdempotencyMutation) OldRequestSha256(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRequestSha256 is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRequestSha256 requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRequestSha256: %w", err)
+	}
+	return oldValue.RequestSha256, nil
+}
+
+// ResetRequestSha256 resets all changes to the "request_sha256" field.
+func (m *DocSyncIdempotencyMutation) ResetRequestSha256() {
+	m.request_sha256 = nil
+}
+
+// SetStatusCode sets the "status_code" field.
+func (m *DocSyncIdempotencyMutation) SetStatusCode(i int) {
+	m.status_code = &i
+	m.addstatus_code = nil
+}
+
+// StatusCode returns the value of the "status_code" field in the mutation.
+func (m *DocSyncIdempotencyMutation) StatusCode() (r int, exists bool) {
+	v := m.status_code
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldStatusCode returns the old "status_code" field's value of the DocSyncIdempotency entity.
+// If the DocSyncIdempotency object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSyncIdempotencyMutation) OldStatusCode(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldStatusCode is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldStatusCode requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldStatusCode: %w", err)
+	}
+	return oldValue.StatusCode, nil
+}
+
+// AddStatusCode adds i to the "status_code" field.
+func (m *DocSyncIdempotencyMutation) AddStatusCode(i int) {
+	if m.addstatus_code != nil {
+		*m.addstatus_code += i
+	} else {
+		m.addstatus_code = &i
+	}
+}
+
+// AddedStatusCode returns the value that was added to the "status_code" field in this mutation.
+func (m *DocSyncIdempotencyMutation) AddedStatusCode() (r int, exists bool) {
+	v := m.addstatus_code
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetStatusCode resets all changes to the "status_code" field.
+func (m *DocSyncIdempotencyMutation) ResetStatusCode() {
+	m.status_code = nil
+	m.addstatus_code = nil
+}
+
+// SetResponseJSON sets the "response_json" field.
+func (m *DocSyncIdempotencyMutation) SetResponseJSON(s string) {
+	m.response_json = &s
+}
+
+// ResponseJSON returns the value of the "response_json" field in the mutation.
+func (m *DocSyncIdempotencyMutation) ResponseJSON() (r string, exists bool) {
+	v := m.response_json
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldResponseJSON returns the old "response_json" field's value of the DocSyncIdempotency entity.
+// If the DocSyncIdempotency object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSyncIdempotencyMutation) OldResponseJSON(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldResponseJSON is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldResponseJSON requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldResponseJSON: %w", err)
+	}
+	return oldValue.ResponseJSON, nil
+}
+
+// ResetResponseJSON resets all changes to the "response_json" field.
+func (m *DocSyncIdempotencyMutation) ResetResponseJSON() {
+	m.response_json = nil
+}
+
+// SetExpiresAt sets the "expires_at" field.
+func (m *DocSyncIdempotencyMutation) SetExpiresAt(t time.Time) {
+	m.expires_at = &t
+}
+
+// ExpiresAt returns the value of the "expires_at" field in the mutation.
+func (m *DocSyncIdempotencyMutation) ExpiresAt() (r time.Time, exists bool) {
+	v := m.expires_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldExpiresAt returns the old "expires_at" field's value of the DocSyncIdempotency entity.
+// If the DocSyncIdempotency object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSyncIdempotencyMutation) OldExpiresAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldExpiresAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldExpiresAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldExpiresAt: %w", err)
+	}
+	return oldValue.ExpiresAt, nil
+}
+
+// ResetExpiresAt resets all changes to the "expires_at" field.
+func (m *DocSyncIdempotencyMutation) ResetExpiresAt() {
+	m.expires_at = nil
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *DocSyncIdempotencyMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *DocSyncIdempotencyMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the DocSyncIdempotency entity.
+// If the DocSyncIdempotency object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSyncIdempotencyMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *DocSyncIdempotencyMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// Where appends a list predicates to the DocSyncIdempotencyMutation builder.
+func (m *DocSyncIdempotencyMutation) Where(ps ...predicate.DocSyncIdempotency) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the DocSyncIdempotencyMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *DocSyncIdempotencyMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.DocSyncIdempotency, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *DocSyncIdempotencyMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *DocSyncIdempotencyMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (DocSyncIdempotency).
+func (m *DocSyncIdempotencyMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *DocSyncIdempotencyMutation) Fields() []string {
+	fields := make([]string, 0, 10)
+	if m.organization_id != nil {
+		fields = append(fields, docsyncidempotency.FieldOrganizationID)
+	}
+	if m.owner_user_id != nil {
+		fields = append(fields, docsyncidempotency.FieldOwnerUserID)
+	}
+	if m.idempotency_key != nil {
+		fields = append(fields, docsyncidempotency.FieldIdempotencyKey)
+	}
+	if m.operation != nil {
+		fields = append(fields, docsyncidempotency.FieldOperation)
+	}
+	if m.target_id != nil {
+		fields = append(fields, docsyncidempotency.FieldTargetID)
+	}
+	if m.request_sha256 != nil {
+		fields = append(fields, docsyncidempotency.FieldRequestSha256)
+	}
+	if m.status_code != nil {
+		fields = append(fields, docsyncidempotency.FieldStatusCode)
+	}
+	if m.response_json != nil {
+		fields = append(fields, docsyncidempotency.FieldResponseJSON)
+	}
+	if m.expires_at != nil {
+		fields = append(fields, docsyncidempotency.FieldExpiresAt)
+	}
+	if m.created_at != nil {
+		fields = append(fields, docsyncidempotency.FieldCreatedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *DocSyncIdempotencyMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case docsyncidempotency.FieldOrganizationID:
+		return m.OrganizationID()
+	case docsyncidempotency.FieldOwnerUserID:
+		return m.OwnerUserID()
+	case docsyncidempotency.FieldIdempotencyKey:
+		return m.IdempotencyKey()
+	case docsyncidempotency.FieldOperation:
+		return m.Operation()
+	case docsyncidempotency.FieldTargetID:
+		return m.TargetID()
+	case docsyncidempotency.FieldRequestSha256:
+		return m.RequestSha256()
+	case docsyncidempotency.FieldStatusCode:
+		return m.StatusCode()
+	case docsyncidempotency.FieldResponseJSON:
+		return m.ResponseJSON()
+	case docsyncidempotency.FieldExpiresAt:
+		return m.ExpiresAt()
+	case docsyncidempotency.FieldCreatedAt:
+		return m.CreatedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *DocSyncIdempotencyMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case docsyncidempotency.FieldOrganizationID:
+		return m.OldOrganizationID(ctx)
+	case docsyncidempotency.FieldOwnerUserID:
+		return m.OldOwnerUserID(ctx)
+	case docsyncidempotency.FieldIdempotencyKey:
+		return m.OldIdempotencyKey(ctx)
+	case docsyncidempotency.FieldOperation:
+		return m.OldOperation(ctx)
+	case docsyncidempotency.FieldTargetID:
+		return m.OldTargetID(ctx)
+	case docsyncidempotency.FieldRequestSha256:
+		return m.OldRequestSha256(ctx)
+	case docsyncidempotency.FieldStatusCode:
+		return m.OldStatusCode(ctx)
+	case docsyncidempotency.FieldResponseJSON:
+		return m.OldResponseJSON(ctx)
+	case docsyncidempotency.FieldExpiresAt:
+		return m.OldExpiresAt(ctx)
+	case docsyncidempotency.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown DocSyncIdempotency field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *DocSyncIdempotencyMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case docsyncidempotency.FieldOrganizationID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetOrganizationID(v)
+		return nil
+	case docsyncidempotency.FieldOwnerUserID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetOwnerUserID(v)
+		return nil
+	case docsyncidempotency.FieldIdempotencyKey:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetIdempotencyKey(v)
+		return nil
+	case docsyncidempotency.FieldOperation:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetOperation(v)
+		return nil
+	case docsyncidempotency.FieldTargetID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTargetID(v)
+		return nil
+	case docsyncidempotency.FieldRequestSha256:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRequestSha256(v)
+		return nil
+	case docsyncidempotency.FieldStatusCode:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetStatusCode(v)
+		return nil
+	case docsyncidempotency.FieldResponseJSON:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetResponseJSON(v)
+		return nil
+	case docsyncidempotency.FieldExpiresAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetExpiresAt(v)
+		return nil
+	case docsyncidempotency.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown DocSyncIdempotency field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *DocSyncIdempotencyMutation) AddedFields() []string {
+	var fields []string
+	if m.addstatus_code != nil {
+		fields = append(fields, docsyncidempotency.FieldStatusCode)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *DocSyncIdempotencyMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case docsyncidempotency.FieldStatusCode:
+		return m.AddedStatusCode()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *DocSyncIdempotencyMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case docsyncidempotency.FieldStatusCode:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddStatusCode(v)
+		return nil
+	}
+	return fmt.Errorf("unknown DocSyncIdempotency numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *DocSyncIdempotencyMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *DocSyncIdempotencyMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *DocSyncIdempotencyMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown DocSyncIdempotency nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *DocSyncIdempotencyMutation) ResetField(name string) error {
+	switch name {
+	case docsyncidempotency.FieldOrganizationID:
+		m.ResetOrganizationID()
+		return nil
+	case docsyncidempotency.FieldOwnerUserID:
+		m.ResetOwnerUserID()
+		return nil
+	case docsyncidempotency.FieldIdempotencyKey:
+		m.ResetIdempotencyKey()
+		return nil
+	case docsyncidempotency.FieldOperation:
+		m.ResetOperation()
+		return nil
+	case docsyncidempotency.FieldTargetID:
+		m.ResetTargetID()
+		return nil
+	case docsyncidempotency.FieldRequestSha256:
+		m.ResetRequestSha256()
+		return nil
+	case docsyncidempotency.FieldStatusCode:
+		m.ResetStatusCode()
+		return nil
+	case docsyncidempotency.FieldResponseJSON:
+		m.ResetResponseJSON()
+		return nil
+	case docsyncidempotency.FieldExpiresAt:
+		m.ResetExpiresAt()
+		return nil
+	case docsyncidempotency.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown DocSyncIdempotency field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *DocSyncIdempotencyMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *DocSyncIdempotencyMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *DocSyncIdempotencyMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *DocSyncIdempotencyMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *DocSyncIdempotencyMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *DocSyncIdempotencyMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *DocSyncIdempotencyMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown DocSyncIdempotency unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *DocSyncIdempotencyMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown DocSyncIdempotency edge %s", name)
+}
+
+// DocSyncItemMutation represents an operation that mutates the DocSyncItem nodes in the graph.
+type DocSyncItemMutation struct {
+	config
+	op                         Op
+	typ                        string
+	id                         *string
+	organization_id            *string
+	owner_user_id              *string
+	binding_id                 *string
+	connection_id              *string
+	provider                   *docsyncitem.Provider
+	external_item_id           *string
+	external_parent_id         *string
+	external_url               *string
+	mime_type                  *string
+	writable                   *bool
+	read_only_reason           *string
+	dante_script_id            *string
+	dante_folder_id            *string
+	subfolder_name             *string
+	title                      *string
+	base_markdown              *string
+	base_object_key            *string
+	base_sha256                *string
+	base_remote_version        *string
+	remote_markdown            *string
+	remote_object_key          *string
+	remote_sha256              *string
+	remote_version             *string
+	remote_updated_at          *time.Time
+	last_pushed_sha256         *string
+	last_pushed_remote_version *string
+	sync_state                 *docsyncitem.SyncState
+	revision                   *int64
+	addrevision                *int64
+	deleted_at                 *time.Time
+	created_at                 *time.Time
+	updated_at                 *time.Time
+	clearedFields              map[string]struct{}
+	done                       bool
+	oldValue                   func(context.Context) (*DocSyncItem, error)
+	predicates                 []predicate.DocSyncItem
+}
+
+var _ ent.Mutation = (*DocSyncItemMutation)(nil)
+
+// docsyncitemOption allows management of the mutation configuration using functional options.
+type docsyncitemOption func(*DocSyncItemMutation)
+
+// newDocSyncItemMutation creates new mutation for the DocSyncItem entity.
+func newDocSyncItemMutation(c config, op Op, opts ...docsyncitemOption) *DocSyncItemMutation {
+	m := &DocSyncItemMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeDocSyncItem,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withDocSyncItemID sets the ID field of the mutation.
+func withDocSyncItemID(id string) docsyncitemOption {
+	return func(m *DocSyncItemMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *DocSyncItem
+		)
+		m.oldValue = func(ctx context.Context) (*DocSyncItem, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().DocSyncItem.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withDocSyncItem sets the old DocSyncItem of the mutation.
+func withDocSyncItem(node *DocSyncItem) docsyncitemOption {
+	return func(m *DocSyncItemMutation) {
+		m.oldValue = func(context.Context) (*DocSyncItem, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m DocSyncItemMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m DocSyncItemMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of DocSyncItem entities.
+func (m *DocSyncItemMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *DocSyncItemMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *DocSyncItemMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().DocSyncItem.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetOrganizationID sets the "organization_id" field.
+func (m *DocSyncItemMutation) SetOrganizationID(s string) {
+	m.organization_id = &s
+}
+
+// OrganizationID returns the value of the "organization_id" field in the mutation.
+func (m *DocSyncItemMutation) OrganizationID() (r string, exists bool) {
+	v := m.organization_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldOrganizationID returns the old "organization_id" field's value of the DocSyncItem entity.
+// If the DocSyncItem object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSyncItemMutation) OldOrganizationID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldOrganizationID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldOrganizationID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldOrganizationID: %w", err)
+	}
+	return oldValue.OrganizationID, nil
+}
+
+// ResetOrganizationID resets all changes to the "organization_id" field.
+func (m *DocSyncItemMutation) ResetOrganizationID() {
+	m.organization_id = nil
+}
+
+// SetOwnerUserID sets the "owner_user_id" field.
+func (m *DocSyncItemMutation) SetOwnerUserID(s string) {
+	m.owner_user_id = &s
+}
+
+// OwnerUserID returns the value of the "owner_user_id" field in the mutation.
+func (m *DocSyncItemMutation) OwnerUserID() (r string, exists bool) {
+	v := m.owner_user_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldOwnerUserID returns the old "owner_user_id" field's value of the DocSyncItem entity.
+// If the DocSyncItem object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSyncItemMutation) OldOwnerUserID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldOwnerUserID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldOwnerUserID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldOwnerUserID: %w", err)
+	}
+	return oldValue.OwnerUserID, nil
+}
+
+// ResetOwnerUserID resets all changes to the "owner_user_id" field.
+func (m *DocSyncItemMutation) ResetOwnerUserID() {
+	m.owner_user_id = nil
+}
+
+// SetBindingID sets the "binding_id" field.
+func (m *DocSyncItemMutation) SetBindingID(s string) {
+	m.binding_id = &s
+}
+
+// BindingID returns the value of the "binding_id" field in the mutation.
+func (m *DocSyncItemMutation) BindingID() (r string, exists bool) {
+	v := m.binding_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBindingID returns the old "binding_id" field's value of the DocSyncItem entity.
+// If the DocSyncItem object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSyncItemMutation) OldBindingID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBindingID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBindingID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBindingID: %w", err)
+	}
+	return oldValue.BindingID, nil
+}
+
+// ResetBindingID resets all changes to the "binding_id" field.
+func (m *DocSyncItemMutation) ResetBindingID() {
+	m.binding_id = nil
+}
+
+// SetConnectionID sets the "connection_id" field.
+func (m *DocSyncItemMutation) SetConnectionID(s string) {
+	m.connection_id = &s
+}
+
+// ConnectionID returns the value of the "connection_id" field in the mutation.
+func (m *DocSyncItemMutation) ConnectionID() (r string, exists bool) {
+	v := m.connection_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldConnectionID returns the old "connection_id" field's value of the DocSyncItem entity.
+// If the DocSyncItem object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSyncItemMutation) OldConnectionID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldConnectionID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldConnectionID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldConnectionID: %w", err)
+	}
+	return oldValue.ConnectionID, nil
+}
+
+// ResetConnectionID resets all changes to the "connection_id" field.
+func (m *DocSyncItemMutation) ResetConnectionID() {
+	m.connection_id = nil
+}
+
+// SetProvider sets the "provider" field.
+func (m *DocSyncItemMutation) SetProvider(d docsyncitem.Provider) {
+	m.provider = &d
+}
+
+// Provider returns the value of the "provider" field in the mutation.
+func (m *DocSyncItemMutation) Provider() (r docsyncitem.Provider, exists bool) {
+	v := m.provider
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldProvider returns the old "provider" field's value of the DocSyncItem entity.
+// If the DocSyncItem object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSyncItemMutation) OldProvider(ctx context.Context) (v docsyncitem.Provider, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldProvider is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldProvider requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldProvider: %w", err)
+	}
+	return oldValue.Provider, nil
+}
+
+// ResetProvider resets all changes to the "provider" field.
+func (m *DocSyncItemMutation) ResetProvider() {
+	m.provider = nil
+}
+
+// SetExternalItemID sets the "external_item_id" field.
+func (m *DocSyncItemMutation) SetExternalItemID(s string) {
+	m.external_item_id = &s
+}
+
+// ExternalItemID returns the value of the "external_item_id" field in the mutation.
+func (m *DocSyncItemMutation) ExternalItemID() (r string, exists bool) {
+	v := m.external_item_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldExternalItemID returns the old "external_item_id" field's value of the DocSyncItem entity.
+// If the DocSyncItem object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSyncItemMutation) OldExternalItemID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldExternalItemID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldExternalItemID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldExternalItemID: %w", err)
+	}
+	return oldValue.ExternalItemID, nil
+}
+
+// ResetExternalItemID resets all changes to the "external_item_id" field.
+func (m *DocSyncItemMutation) ResetExternalItemID() {
+	m.external_item_id = nil
+}
+
+// SetExternalParentID sets the "external_parent_id" field.
+func (m *DocSyncItemMutation) SetExternalParentID(s string) {
+	m.external_parent_id = &s
+}
+
+// ExternalParentID returns the value of the "external_parent_id" field in the mutation.
+func (m *DocSyncItemMutation) ExternalParentID() (r string, exists bool) {
+	v := m.external_parent_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldExternalParentID returns the old "external_parent_id" field's value of the DocSyncItem entity.
+// If the DocSyncItem object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSyncItemMutation) OldExternalParentID(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldExternalParentID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldExternalParentID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldExternalParentID: %w", err)
+	}
+	return oldValue.ExternalParentID, nil
+}
+
+// ClearExternalParentID clears the value of the "external_parent_id" field.
+func (m *DocSyncItemMutation) ClearExternalParentID() {
+	m.external_parent_id = nil
+	m.clearedFields[docsyncitem.FieldExternalParentID] = struct{}{}
+}
+
+// ExternalParentIDCleared returns if the "external_parent_id" field was cleared in this mutation.
+func (m *DocSyncItemMutation) ExternalParentIDCleared() bool {
+	_, ok := m.clearedFields[docsyncitem.FieldExternalParentID]
+	return ok
+}
+
+// ResetExternalParentID resets all changes to the "external_parent_id" field.
+func (m *DocSyncItemMutation) ResetExternalParentID() {
+	m.external_parent_id = nil
+	delete(m.clearedFields, docsyncitem.FieldExternalParentID)
+}
+
+// SetExternalURL sets the "external_url" field.
+func (m *DocSyncItemMutation) SetExternalURL(s string) {
+	m.external_url = &s
+}
+
+// ExternalURL returns the value of the "external_url" field in the mutation.
+func (m *DocSyncItemMutation) ExternalURL() (r string, exists bool) {
+	v := m.external_url
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldExternalURL returns the old "external_url" field's value of the DocSyncItem entity.
+// If the DocSyncItem object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSyncItemMutation) OldExternalURL(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldExternalURL is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldExternalURL requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldExternalURL: %w", err)
+	}
+	return oldValue.ExternalURL, nil
+}
+
+// ClearExternalURL clears the value of the "external_url" field.
+func (m *DocSyncItemMutation) ClearExternalURL() {
+	m.external_url = nil
+	m.clearedFields[docsyncitem.FieldExternalURL] = struct{}{}
+}
+
+// ExternalURLCleared returns if the "external_url" field was cleared in this mutation.
+func (m *DocSyncItemMutation) ExternalURLCleared() bool {
+	_, ok := m.clearedFields[docsyncitem.FieldExternalURL]
+	return ok
+}
+
+// ResetExternalURL resets all changes to the "external_url" field.
+func (m *DocSyncItemMutation) ResetExternalURL() {
+	m.external_url = nil
+	delete(m.clearedFields, docsyncitem.FieldExternalURL)
+}
+
+// SetMimeType sets the "mime_type" field.
+func (m *DocSyncItemMutation) SetMimeType(s string) {
+	m.mime_type = &s
+}
+
+// MimeType returns the value of the "mime_type" field in the mutation.
+func (m *DocSyncItemMutation) MimeType() (r string, exists bool) {
+	v := m.mime_type
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMimeType returns the old "mime_type" field's value of the DocSyncItem entity.
+// If the DocSyncItem object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSyncItemMutation) OldMimeType(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMimeType is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMimeType requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMimeType: %w", err)
+	}
+	return oldValue.MimeType, nil
+}
+
+// ResetMimeType resets all changes to the "mime_type" field.
+func (m *DocSyncItemMutation) ResetMimeType() {
+	m.mime_type = nil
+}
+
+// SetWritable sets the "writable" field.
+func (m *DocSyncItemMutation) SetWritable(b bool) {
+	m.writable = &b
+}
+
+// Writable returns the value of the "writable" field in the mutation.
+func (m *DocSyncItemMutation) Writable() (r bool, exists bool) {
+	v := m.writable
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldWritable returns the old "writable" field's value of the DocSyncItem entity.
+// If the DocSyncItem object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSyncItemMutation) OldWritable(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldWritable is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldWritable requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldWritable: %w", err)
+	}
+	return oldValue.Writable, nil
+}
+
+// ResetWritable resets all changes to the "writable" field.
+func (m *DocSyncItemMutation) ResetWritable() {
+	m.writable = nil
+}
+
+// SetReadOnlyReason sets the "read_only_reason" field.
+func (m *DocSyncItemMutation) SetReadOnlyReason(s string) {
+	m.read_only_reason = &s
+}
+
+// ReadOnlyReason returns the value of the "read_only_reason" field in the mutation.
+func (m *DocSyncItemMutation) ReadOnlyReason() (r string, exists bool) {
+	v := m.read_only_reason
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldReadOnlyReason returns the old "read_only_reason" field's value of the DocSyncItem entity.
+// If the DocSyncItem object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSyncItemMutation) OldReadOnlyReason(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldReadOnlyReason is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldReadOnlyReason requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldReadOnlyReason: %w", err)
+	}
+	return oldValue.ReadOnlyReason, nil
+}
+
+// ClearReadOnlyReason clears the value of the "read_only_reason" field.
+func (m *DocSyncItemMutation) ClearReadOnlyReason() {
+	m.read_only_reason = nil
+	m.clearedFields[docsyncitem.FieldReadOnlyReason] = struct{}{}
+}
+
+// ReadOnlyReasonCleared returns if the "read_only_reason" field was cleared in this mutation.
+func (m *DocSyncItemMutation) ReadOnlyReasonCleared() bool {
+	_, ok := m.clearedFields[docsyncitem.FieldReadOnlyReason]
+	return ok
+}
+
+// ResetReadOnlyReason resets all changes to the "read_only_reason" field.
+func (m *DocSyncItemMutation) ResetReadOnlyReason() {
+	m.read_only_reason = nil
+	delete(m.clearedFields, docsyncitem.FieldReadOnlyReason)
+}
+
+// SetDanteScriptID sets the "dante_script_id" field.
+func (m *DocSyncItemMutation) SetDanteScriptID(s string) {
+	m.dante_script_id = &s
+}
+
+// DanteScriptID returns the value of the "dante_script_id" field in the mutation.
+func (m *DocSyncItemMutation) DanteScriptID() (r string, exists bool) {
+	v := m.dante_script_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDanteScriptID returns the old "dante_script_id" field's value of the DocSyncItem entity.
+// If the DocSyncItem object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSyncItemMutation) OldDanteScriptID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDanteScriptID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDanteScriptID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDanteScriptID: %w", err)
+	}
+	return oldValue.DanteScriptID, nil
+}
+
+// ResetDanteScriptID resets all changes to the "dante_script_id" field.
+func (m *DocSyncItemMutation) ResetDanteScriptID() {
+	m.dante_script_id = nil
+}
+
+// SetDanteFolderID sets the "dante_folder_id" field.
+func (m *DocSyncItemMutation) SetDanteFolderID(s string) {
+	m.dante_folder_id = &s
+}
+
+// DanteFolderID returns the value of the "dante_folder_id" field in the mutation.
+func (m *DocSyncItemMutation) DanteFolderID() (r string, exists bool) {
+	v := m.dante_folder_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDanteFolderID returns the old "dante_folder_id" field's value of the DocSyncItem entity.
+// If the DocSyncItem object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSyncItemMutation) OldDanteFolderID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDanteFolderID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDanteFolderID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDanteFolderID: %w", err)
+	}
+	return oldValue.DanteFolderID, nil
+}
+
+// ResetDanteFolderID resets all changes to the "dante_folder_id" field.
+func (m *DocSyncItemMutation) ResetDanteFolderID() {
+	m.dante_folder_id = nil
+}
+
+// SetSubfolderName sets the "subfolder_name" field.
+func (m *DocSyncItemMutation) SetSubfolderName(s string) {
+	m.subfolder_name = &s
+}
+
+// SubfolderName returns the value of the "subfolder_name" field in the mutation.
+func (m *DocSyncItemMutation) SubfolderName() (r string, exists bool) {
+	v := m.subfolder_name
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSubfolderName returns the old "subfolder_name" field's value of the DocSyncItem entity.
+// If the DocSyncItem object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSyncItemMutation) OldSubfolderName(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSubfolderName is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSubfolderName requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSubfolderName: %w", err)
+	}
+	return oldValue.SubfolderName, nil
+}
+
+// ResetSubfolderName resets all changes to the "subfolder_name" field.
+func (m *DocSyncItemMutation) ResetSubfolderName() {
+	m.subfolder_name = nil
+}
+
+// SetTitle sets the "title" field.
+func (m *DocSyncItemMutation) SetTitle(s string) {
+	m.title = &s
+}
+
+// Title returns the value of the "title" field in the mutation.
+func (m *DocSyncItemMutation) Title() (r string, exists bool) {
+	v := m.title
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTitle returns the old "title" field's value of the DocSyncItem entity.
+// If the DocSyncItem object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSyncItemMutation) OldTitle(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTitle is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTitle requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTitle: %w", err)
+	}
+	return oldValue.Title, nil
+}
+
+// ResetTitle resets all changes to the "title" field.
+func (m *DocSyncItemMutation) ResetTitle() {
+	m.title = nil
+}
+
+// SetBaseMarkdown sets the "base_markdown" field.
+func (m *DocSyncItemMutation) SetBaseMarkdown(s string) {
+	m.base_markdown = &s
+}
+
+// BaseMarkdown returns the value of the "base_markdown" field in the mutation.
+func (m *DocSyncItemMutation) BaseMarkdown() (r string, exists bool) {
+	v := m.base_markdown
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBaseMarkdown returns the old "base_markdown" field's value of the DocSyncItem entity.
+// If the DocSyncItem object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSyncItemMutation) OldBaseMarkdown(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBaseMarkdown is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBaseMarkdown requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBaseMarkdown: %w", err)
+	}
+	return oldValue.BaseMarkdown, nil
+}
+
+// ResetBaseMarkdown resets all changes to the "base_markdown" field.
+func (m *DocSyncItemMutation) ResetBaseMarkdown() {
+	m.base_markdown = nil
+}
+
+// SetBaseObjectKey sets the "base_object_key" field.
+func (m *DocSyncItemMutation) SetBaseObjectKey(s string) {
+	m.base_object_key = &s
+}
+
+// BaseObjectKey returns the value of the "base_object_key" field in the mutation.
+func (m *DocSyncItemMutation) BaseObjectKey() (r string, exists bool) {
+	v := m.base_object_key
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBaseObjectKey returns the old "base_object_key" field's value of the DocSyncItem entity.
+// If the DocSyncItem object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSyncItemMutation) OldBaseObjectKey(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBaseObjectKey is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBaseObjectKey requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBaseObjectKey: %w", err)
+	}
+	return oldValue.BaseObjectKey, nil
+}
+
+// ClearBaseObjectKey clears the value of the "base_object_key" field.
+func (m *DocSyncItemMutation) ClearBaseObjectKey() {
+	m.base_object_key = nil
+	m.clearedFields[docsyncitem.FieldBaseObjectKey] = struct{}{}
+}
+
+// BaseObjectKeyCleared returns if the "base_object_key" field was cleared in this mutation.
+func (m *DocSyncItemMutation) BaseObjectKeyCleared() bool {
+	_, ok := m.clearedFields[docsyncitem.FieldBaseObjectKey]
+	return ok
+}
+
+// ResetBaseObjectKey resets all changes to the "base_object_key" field.
+func (m *DocSyncItemMutation) ResetBaseObjectKey() {
+	m.base_object_key = nil
+	delete(m.clearedFields, docsyncitem.FieldBaseObjectKey)
+}
+
+// SetBaseSha256 sets the "base_sha256" field.
+func (m *DocSyncItemMutation) SetBaseSha256(s string) {
+	m.base_sha256 = &s
+}
+
+// BaseSha256 returns the value of the "base_sha256" field in the mutation.
+func (m *DocSyncItemMutation) BaseSha256() (r string, exists bool) {
+	v := m.base_sha256
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBaseSha256 returns the old "base_sha256" field's value of the DocSyncItem entity.
+// If the DocSyncItem object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSyncItemMutation) OldBaseSha256(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBaseSha256 is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBaseSha256 requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBaseSha256: %w", err)
+	}
+	return oldValue.BaseSha256, nil
+}
+
+// ResetBaseSha256 resets all changes to the "base_sha256" field.
+func (m *DocSyncItemMutation) ResetBaseSha256() {
+	m.base_sha256 = nil
+}
+
+// SetBaseRemoteVersion sets the "base_remote_version" field.
+func (m *DocSyncItemMutation) SetBaseRemoteVersion(s string) {
+	m.base_remote_version = &s
+}
+
+// BaseRemoteVersion returns the value of the "base_remote_version" field in the mutation.
+func (m *DocSyncItemMutation) BaseRemoteVersion() (r string, exists bool) {
+	v := m.base_remote_version
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBaseRemoteVersion returns the old "base_remote_version" field's value of the DocSyncItem entity.
+// If the DocSyncItem object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSyncItemMutation) OldBaseRemoteVersion(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBaseRemoteVersion is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBaseRemoteVersion requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBaseRemoteVersion: %w", err)
+	}
+	return oldValue.BaseRemoteVersion, nil
+}
+
+// ResetBaseRemoteVersion resets all changes to the "base_remote_version" field.
+func (m *DocSyncItemMutation) ResetBaseRemoteVersion() {
+	m.base_remote_version = nil
+}
+
+// SetRemoteMarkdown sets the "remote_markdown" field.
+func (m *DocSyncItemMutation) SetRemoteMarkdown(s string) {
+	m.remote_markdown = &s
+}
+
+// RemoteMarkdown returns the value of the "remote_markdown" field in the mutation.
+func (m *DocSyncItemMutation) RemoteMarkdown() (r string, exists bool) {
+	v := m.remote_markdown
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRemoteMarkdown returns the old "remote_markdown" field's value of the DocSyncItem entity.
+// If the DocSyncItem object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSyncItemMutation) OldRemoteMarkdown(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRemoteMarkdown is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRemoteMarkdown requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRemoteMarkdown: %w", err)
+	}
+	return oldValue.RemoteMarkdown, nil
+}
+
+// ResetRemoteMarkdown resets all changes to the "remote_markdown" field.
+func (m *DocSyncItemMutation) ResetRemoteMarkdown() {
+	m.remote_markdown = nil
+}
+
+// SetRemoteObjectKey sets the "remote_object_key" field.
+func (m *DocSyncItemMutation) SetRemoteObjectKey(s string) {
+	m.remote_object_key = &s
+}
+
+// RemoteObjectKey returns the value of the "remote_object_key" field in the mutation.
+func (m *DocSyncItemMutation) RemoteObjectKey() (r string, exists bool) {
+	v := m.remote_object_key
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRemoteObjectKey returns the old "remote_object_key" field's value of the DocSyncItem entity.
+// If the DocSyncItem object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSyncItemMutation) OldRemoteObjectKey(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRemoteObjectKey is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRemoteObjectKey requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRemoteObjectKey: %w", err)
+	}
+	return oldValue.RemoteObjectKey, nil
+}
+
+// ClearRemoteObjectKey clears the value of the "remote_object_key" field.
+func (m *DocSyncItemMutation) ClearRemoteObjectKey() {
+	m.remote_object_key = nil
+	m.clearedFields[docsyncitem.FieldRemoteObjectKey] = struct{}{}
+}
+
+// RemoteObjectKeyCleared returns if the "remote_object_key" field was cleared in this mutation.
+func (m *DocSyncItemMutation) RemoteObjectKeyCleared() bool {
+	_, ok := m.clearedFields[docsyncitem.FieldRemoteObjectKey]
+	return ok
+}
+
+// ResetRemoteObjectKey resets all changes to the "remote_object_key" field.
+func (m *DocSyncItemMutation) ResetRemoteObjectKey() {
+	m.remote_object_key = nil
+	delete(m.clearedFields, docsyncitem.FieldRemoteObjectKey)
+}
+
+// SetRemoteSha256 sets the "remote_sha256" field.
+func (m *DocSyncItemMutation) SetRemoteSha256(s string) {
+	m.remote_sha256 = &s
+}
+
+// RemoteSha256 returns the value of the "remote_sha256" field in the mutation.
+func (m *DocSyncItemMutation) RemoteSha256() (r string, exists bool) {
+	v := m.remote_sha256
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRemoteSha256 returns the old "remote_sha256" field's value of the DocSyncItem entity.
+// If the DocSyncItem object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSyncItemMutation) OldRemoteSha256(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRemoteSha256 is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRemoteSha256 requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRemoteSha256: %w", err)
+	}
+	return oldValue.RemoteSha256, nil
+}
+
+// ResetRemoteSha256 resets all changes to the "remote_sha256" field.
+func (m *DocSyncItemMutation) ResetRemoteSha256() {
+	m.remote_sha256 = nil
+}
+
+// SetRemoteVersion sets the "remote_version" field.
+func (m *DocSyncItemMutation) SetRemoteVersion(s string) {
+	m.remote_version = &s
+}
+
+// RemoteVersion returns the value of the "remote_version" field in the mutation.
+func (m *DocSyncItemMutation) RemoteVersion() (r string, exists bool) {
+	v := m.remote_version
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRemoteVersion returns the old "remote_version" field's value of the DocSyncItem entity.
+// If the DocSyncItem object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSyncItemMutation) OldRemoteVersion(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRemoteVersion is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRemoteVersion requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRemoteVersion: %w", err)
+	}
+	return oldValue.RemoteVersion, nil
+}
+
+// ResetRemoteVersion resets all changes to the "remote_version" field.
+func (m *DocSyncItemMutation) ResetRemoteVersion() {
+	m.remote_version = nil
+}
+
+// SetRemoteUpdatedAt sets the "remote_updated_at" field.
+func (m *DocSyncItemMutation) SetRemoteUpdatedAt(t time.Time) {
+	m.remote_updated_at = &t
+}
+
+// RemoteUpdatedAt returns the value of the "remote_updated_at" field in the mutation.
+func (m *DocSyncItemMutation) RemoteUpdatedAt() (r time.Time, exists bool) {
+	v := m.remote_updated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRemoteUpdatedAt returns the old "remote_updated_at" field's value of the DocSyncItem entity.
+// If the DocSyncItem object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSyncItemMutation) OldRemoteUpdatedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRemoteUpdatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRemoteUpdatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRemoteUpdatedAt: %w", err)
+	}
+	return oldValue.RemoteUpdatedAt, nil
+}
+
+// ClearRemoteUpdatedAt clears the value of the "remote_updated_at" field.
+func (m *DocSyncItemMutation) ClearRemoteUpdatedAt() {
+	m.remote_updated_at = nil
+	m.clearedFields[docsyncitem.FieldRemoteUpdatedAt] = struct{}{}
+}
+
+// RemoteUpdatedAtCleared returns if the "remote_updated_at" field was cleared in this mutation.
+func (m *DocSyncItemMutation) RemoteUpdatedAtCleared() bool {
+	_, ok := m.clearedFields[docsyncitem.FieldRemoteUpdatedAt]
+	return ok
+}
+
+// ResetRemoteUpdatedAt resets all changes to the "remote_updated_at" field.
+func (m *DocSyncItemMutation) ResetRemoteUpdatedAt() {
+	m.remote_updated_at = nil
+	delete(m.clearedFields, docsyncitem.FieldRemoteUpdatedAt)
+}
+
+// SetLastPushedSha256 sets the "last_pushed_sha256" field.
+func (m *DocSyncItemMutation) SetLastPushedSha256(s string) {
+	m.last_pushed_sha256 = &s
+}
+
+// LastPushedSha256 returns the value of the "last_pushed_sha256" field in the mutation.
+func (m *DocSyncItemMutation) LastPushedSha256() (r string, exists bool) {
+	v := m.last_pushed_sha256
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLastPushedSha256 returns the old "last_pushed_sha256" field's value of the DocSyncItem entity.
+// If the DocSyncItem object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSyncItemMutation) OldLastPushedSha256(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLastPushedSha256 is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLastPushedSha256 requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLastPushedSha256: %w", err)
+	}
+	return oldValue.LastPushedSha256, nil
+}
+
+// ClearLastPushedSha256 clears the value of the "last_pushed_sha256" field.
+func (m *DocSyncItemMutation) ClearLastPushedSha256() {
+	m.last_pushed_sha256 = nil
+	m.clearedFields[docsyncitem.FieldLastPushedSha256] = struct{}{}
+}
+
+// LastPushedSha256Cleared returns if the "last_pushed_sha256" field was cleared in this mutation.
+func (m *DocSyncItemMutation) LastPushedSha256Cleared() bool {
+	_, ok := m.clearedFields[docsyncitem.FieldLastPushedSha256]
+	return ok
+}
+
+// ResetLastPushedSha256 resets all changes to the "last_pushed_sha256" field.
+func (m *DocSyncItemMutation) ResetLastPushedSha256() {
+	m.last_pushed_sha256 = nil
+	delete(m.clearedFields, docsyncitem.FieldLastPushedSha256)
+}
+
+// SetLastPushedRemoteVersion sets the "last_pushed_remote_version" field.
+func (m *DocSyncItemMutation) SetLastPushedRemoteVersion(s string) {
+	m.last_pushed_remote_version = &s
+}
+
+// LastPushedRemoteVersion returns the value of the "last_pushed_remote_version" field in the mutation.
+func (m *DocSyncItemMutation) LastPushedRemoteVersion() (r string, exists bool) {
+	v := m.last_pushed_remote_version
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLastPushedRemoteVersion returns the old "last_pushed_remote_version" field's value of the DocSyncItem entity.
+// If the DocSyncItem object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSyncItemMutation) OldLastPushedRemoteVersion(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLastPushedRemoteVersion is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLastPushedRemoteVersion requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLastPushedRemoteVersion: %w", err)
+	}
+	return oldValue.LastPushedRemoteVersion, nil
+}
+
+// ClearLastPushedRemoteVersion clears the value of the "last_pushed_remote_version" field.
+func (m *DocSyncItemMutation) ClearLastPushedRemoteVersion() {
+	m.last_pushed_remote_version = nil
+	m.clearedFields[docsyncitem.FieldLastPushedRemoteVersion] = struct{}{}
+}
+
+// LastPushedRemoteVersionCleared returns if the "last_pushed_remote_version" field was cleared in this mutation.
+func (m *DocSyncItemMutation) LastPushedRemoteVersionCleared() bool {
+	_, ok := m.clearedFields[docsyncitem.FieldLastPushedRemoteVersion]
+	return ok
+}
+
+// ResetLastPushedRemoteVersion resets all changes to the "last_pushed_remote_version" field.
+func (m *DocSyncItemMutation) ResetLastPushedRemoteVersion() {
+	m.last_pushed_remote_version = nil
+	delete(m.clearedFields, docsyncitem.FieldLastPushedRemoteVersion)
+}
+
+// SetSyncState sets the "sync_state" field.
+func (m *DocSyncItemMutation) SetSyncState(ds docsyncitem.SyncState) {
+	m.sync_state = &ds
+}
+
+// SyncState returns the value of the "sync_state" field in the mutation.
+func (m *DocSyncItemMutation) SyncState() (r docsyncitem.SyncState, exists bool) {
+	v := m.sync_state
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSyncState returns the old "sync_state" field's value of the DocSyncItem entity.
+// If the DocSyncItem object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSyncItemMutation) OldSyncState(ctx context.Context) (v docsyncitem.SyncState, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSyncState is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSyncState requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSyncState: %w", err)
+	}
+	return oldValue.SyncState, nil
+}
+
+// ResetSyncState resets all changes to the "sync_state" field.
+func (m *DocSyncItemMutation) ResetSyncState() {
+	m.sync_state = nil
+}
+
+// SetRevision sets the "revision" field.
+func (m *DocSyncItemMutation) SetRevision(i int64) {
+	m.revision = &i
+	m.addrevision = nil
+}
+
+// Revision returns the value of the "revision" field in the mutation.
+func (m *DocSyncItemMutation) Revision() (r int64, exists bool) {
+	v := m.revision
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRevision returns the old "revision" field's value of the DocSyncItem entity.
+// If the DocSyncItem object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSyncItemMutation) OldRevision(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRevision is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRevision requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRevision: %w", err)
+	}
+	return oldValue.Revision, nil
+}
+
+// AddRevision adds i to the "revision" field.
+func (m *DocSyncItemMutation) AddRevision(i int64) {
+	if m.addrevision != nil {
+		*m.addrevision += i
+	} else {
+		m.addrevision = &i
+	}
+}
+
+// AddedRevision returns the value that was added to the "revision" field in this mutation.
+func (m *DocSyncItemMutation) AddedRevision() (r int64, exists bool) {
+	v := m.addrevision
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetRevision resets all changes to the "revision" field.
+func (m *DocSyncItemMutation) ResetRevision() {
+	m.revision = nil
+	m.addrevision = nil
+}
+
+// SetDeletedAt sets the "deleted_at" field.
+func (m *DocSyncItemMutation) SetDeletedAt(t time.Time) {
+	m.deleted_at = &t
+}
+
+// DeletedAt returns the value of the "deleted_at" field in the mutation.
+func (m *DocSyncItemMutation) DeletedAt() (r time.Time, exists bool) {
+	v := m.deleted_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDeletedAt returns the old "deleted_at" field's value of the DocSyncItem entity.
+// If the DocSyncItem object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSyncItemMutation) OldDeletedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDeletedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDeletedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDeletedAt: %w", err)
+	}
+	return oldValue.DeletedAt, nil
+}
+
+// ClearDeletedAt clears the value of the "deleted_at" field.
+func (m *DocSyncItemMutation) ClearDeletedAt() {
+	m.deleted_at = nil
+	m.clearedFields[docsyncitem.FieldDeletedAt] = struct{}{}
+}
+
+// DeletedAtCleared returns if the "deleted_at" field was cleared in this mutation.
+func (m *DocSyncItemMutation) DeletedAtCleared() bool {
+	_, ok := m.clearedFields[docsyncitem.FieldDeletedAt]
+	return ok
+}
+
+// ResetDeletedAt resets all changes to the "deleted_at" field.
+func (m *DocSyncItemMutation) ResetDeletedAt() {
+	m.deleted_at = nil
+	delete(m.clearedFields, docsyncitem.FieldDeletedAt)
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *DocSyncItemMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *DocSyncItemMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the DocSyncItem entity.
+// If the DocSyncItem object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSyncItemMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *DocSyncItemMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (m *DocSyncItemMutation) SetUpdatedAt(t time.Time) {
+	m.updated_at = &t
+}
+
+// UpdatedAt returns the value of the "updated_at" field in the mutation.
+func (m *DocSyncItemMutation) UpdatedAt() (r time.Time, exists bool) {
+	v := m.updated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpdatedAt returns the old "updated_at" field's value of the DocSyncItem entity.
+// If the DocSyncItem object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DocSyncItemMutation) OldUpdatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
+	}
+	return oldValue.UpdatedAt, nil
+}
+
+// ResetUpdatedAt resets all changes to the "updated_at" field.
+func (m *DocSyncItemMutation) ResetUpdatedAt() {
+	m.updated_at = nil
+}
+
+// Where appends a list predicates to the DocSyncItemMutation builder.
+func (m *DocSyncItemMutation) Where(ps ...predicate.DocSyncItem) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the DocSyncItemMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *DocSyncItemMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.DocSyncItem, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *DocSyncItemMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *DocSyncItemMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (DocSyncItem).
+func (m *DocSyncItemMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *DocSyncItemMutation) Fields() []string {
+	fields := make([]string, 0, 31)
+	if m.organization_id != nil {
+		fields = append(fields, docsyncitem.FieldOrganizationID)
+	}
+	if m.owner_user_id != nil {
+		fields = append(fields, docsyncitem.FieldOwnerUserID)
+	}
+	if m.binding_id != nil {
+		fields = append(fields, docsyncitem.FieldBindingID)
+	}
+	if m.connection_id != nil {
+		fields = append(fields, docsyncitem.FieldConnectionID)
+	}
+	if m.provider != nil {
+		fields = append(fields, docsyncitem.FieldProvider)
+	}
+	if m.external_item_id != nil {
+		fields = append(fields, docsyncitem.FieldExternalItemID)
+	}
+	if m.external_parent_id != nil {
+		fields = append(fields, docsyncitem.FieldExternalParentID)
+	}
+	if m.external_url != nil {
+		fields = append(fields, docsyncitem.FieldExternalURL)
+	}
+	if m.mime_type != nil {
+		fields = append(fields, docsyncitem.FieldMimeType)
+	}
+	if m.writable != nil {
+		fields = append(fields, docsyncitem.FieldWritable)
+	}
+	if m.read_only_reason != nil {
+		fields = append(fields, docsyncitem.FieldReadOnlyReason)
+	}
+	if m.dante_script_id != nil {
+		fields = append(fields, docsyncitem.FieldDanteScriptID)
+	}
+	if m.dante_folder_id != nil {
+		fields = append(fields, docsyncitem.FieldDanteFolderID)
+	}
+	if m.subfolder_name != nil {
+		fields = append(fields, docsyncitem.FieldSubfolderName)
+	}
+	if m.title != nil {
+		fields = append(fields, docsyncitem.FieldTitle)
+	}
+	if m.base_markdown != nil {
+		fields = append(fields, docsyncitem.FieldBaseMarkdown)
+	}
+	if m.base_object_key != nil {
+		fields = append(fields, docsyncitem.FieldBaseObjectKey)
+	}
+	if m.base_sha256 != nil {
+		fields = append(fields, docsyncitem.FieldBaseSha256)
+	}
+	if m.base_remote_version != nil {
+		fields = append(fields, docsyncitem.FieldBaseRemoteVersion)
+	}
+	if m.remote_markdown != nil {
+		fields = append(fields, docsyncitem.FieldRemoteMarkdown)
+	}
+	if m.remote_object_key != nil {
+		fields = append(fields, docsyncitem.FieldRemoteObjectKey)
+	}
+	if m.remote_sha256 != nil {
+		fields = append(fields, docsyncitem.FieldRemoteSha256)
+	}
+	if m.remote_version != nil {
+		fields = append(fields, docsyncitem.FieldRemoteVersion)
+	}
+	if m.remote_updated_at != nil {
+		fields = append(fields, docsyncitem.FieldRemoteUpdatedAt)
+	}
+	if m.last_pushed_sha256 != nil {
+		fields = append(fields, docsyncitem.FieldLastPushedSha256)
+	}
+	if m.last_pushed_remote_version != nil {
+		fields = append(fields, docsyncitem.FieldLastPushedRemoteVersion)
+	}
+	if m.sync_state != nil {
+		fields = append(fields, docsyncitem.FieldSyncState)
+	}
+	if m.revision != nil {
+		fields = append(fields, docsyncitem.FieldRevision)
+	}
+	if m.deleted_at != nil {
+		fields = append(fields, docsyncitem.FieldDeletedAt)
+	}
+	if m.created_at != nil {
+		fields = append(fields, docsyncitem.FieldCreatedAt)
+	}
+	if m.updated_at != nil {
+		fields = append(fields, docsyncitem.FieldUpdatedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *DocSyncItemMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case docsyncitem.FieldOrganizationID:
+		return m.OrganizationID()
+	case docsyncitem.FieldOwnerUserID:
+		return m.OwnerUserID()
+	case docsyncitem.FieldBindingID:
+		return m.BindingID()
+	case docsyncitem.FieldConnectionID:
+		return m.ConnectionID()
+	case docsyncitem.FieldProvider:
+		return m.Provider()
+	case docsyncitem.FieldExternalItemID:
+		return m.ExternalItemID()
+	case docsyncitem.FieldExternalParentID:
+		return m.ExternalParentID()
+	case docsyncitem.FieldExternalURL:
+		return m.ExternalURL()
+	case docsyncitem.FieldMimeType:
+		return m.MimeType()
+	case docsyncitem.FieldWritable:
+		return m.Writable()
+	case docsyncitem.FieldReadOnlyReason:
+		return m.ReadOnlyReason()
+	case docsyncitem.FieldDanteScriptID:
+		return m.DanteScriptID()
+	case docsyncitem.FieldDanteFolderID:
+		return m.DanteFolderID()
+	case docsyncitem.FieldSubfolderName:
+		return m.SubfolderName()
+	case docsyncitem.FieldTitle:
+		return m.Title()
+	case docsyncitem.FieldBaseMarkdown:
+		return m.BaseMarkdown()
+	case docsyncitem.FieldBaseObjectKey:
+		return m.BaseObjectKey()
+	case docsyncitem.FieldBaseSha256:
+		return m.BaseSha256()
+	case docsyncitem.FieldBaseRemoteVersion:
+		return m.BaseRemoteVersion()
+	case docsyncitem.FieldRemoteMarkdown:
+		return m.RemoteMarkdown()
+	case docsyncitem.FieldRemoteObjectKey:
+		return m.RemoteObjectKey()
+	case docsyncitem.FieldRemoteSha256:
+		return m.RemoteSha256()
+	case docsyncitem.FieldRemoteVersion:
+		return m.RemoteVersion()
+	case docsyncitem.FieldRemoteUpdatedAt:
+		return m.RemoteUpdatedAt()
+	case docsyncitem.FieldLastPushedSha256:
+		return m.LastPushedSha256()
+	case docsyncitem.FieldLastPushedRemoteVersion:
+		return m.LastPushedRemoteVersion()
+	case docsyncitem.FieldSyncState:
+		return m.SyncState()
+	case docsyncitem.FieldRevision:
+		return m.Revision()
+	case docsyncitem.FieldDeletedAt:
+		return m.DeletedAt()
+	case docsyncitem.FieldCreatedAt:
+		return m.CreatedAt()
+	case docsyncitem.FieldUpdatedAt:
+		return m.UpdatedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *DocSyncItemMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case docsyncitem.FieldOrganizationID:
+		return m.OldOrganizationID(ctx)
+	case docsyncitem.FieldOwnerUserID:
+		return m.OldOwnerUserID(ctx)
+	case docsyncitem.FieldBindingID:
+		return m.OldBindingID(ctx)
+	case docsyncitem.FieldConnectionID:
+		return m.OldConnectionID(ctx)
+	case docsyncitem.FieldProvider:
+		return m.OldProvider(ctx)
+	case docsyncitem.FieldExternalItemID:
+		return m.OldExternalItemID(ctx)
+	case docsyncitem.FieldExternalParentID:
+		return m.OldExternalParentID(ctx)
+	case docsyncitem.FieldExternalURL:
+		return m.OldExternalURL(ctx)
+	case docsyncitem.FieldMimeType:
+		return m.OldMimeType(ctx)
+	case docsyncitem.FieldWritable:
+		return m.OldWritable(ctx)
+	case docsyncitem.FieldReadOnlyReason:
+		return m.OldReadOnlyReason(ctx)
+	case docsyncitem.FieldDanteScriptID:
+		return m.OldDanteScriptID(ctx)
+	case docsyncitem.FieldDanteFolderID:
+		return m.OldDanteFolderID(ctx)
+	case docsyncitem.FieldSubfolderName:
+		return m.OldSubfolderName(ctx)
+	case docsyncitem.FieldTitle:
+		return m.OldTitle(ctx)
+	case docsyncitem.FieldBaseMarkdown:
+		return m.OldBaseMarkdown(ctx)
+	case docsyncitem.FieldBaseObjectKey:
+		return m.OldBaseObjectKey(ctx)
+	case docsyncitem.FieldBaseSha256:
+		return m.OldBaseSha256(ctx)
+	case docsyncitem.FieldBaseRemoteVersion:
+		return m.OldBaseRemoteVersion(ctx)
+	case docsyncitem.FieldRemoteMarkdown:
+		return m.OldRemoteMarkdown(ctx)
+	case docsyncitem.FieldRemoteObjectKey:
+		return m.OldRemoteObjectKey(ctx)
+	case docsyncitem.FieldRemoteSha256:
+		return m.OldRemoteSha256(ctx)
+	case docsyncitem.FieldRemoteVersion:
+		return m.OldRemoteVersion(ctx)
+	case docsyncitem.FieldRemoteUpdatedAt:
+		return m.OldRemoteUpdatedAt(ctx)
+	case docsyncitem.FieldLastPushedSha256:
+		return m.OldLastPushedSha256(ctx)
+	case docsyncitem.FieldLastPushedRemoteVersion:
+		return m.OldLastPushedRemoteVersion(ctx)
+	case docsyncitem.FieldSyncState:
+		return m.OldSyncState(ctx)
+	case docsyncitem.FieldRevision:
+		return m.OldRevision(ctx)
+	case docsyncitem.FieldDeletedAt:
+		return m.OldDeletedAt(ctx)
+	case docsyncitem.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	case docsyncitem.FieldUpdatedAt:
+		return m.OldUpdatedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown DocSyncItem field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *DocSyncItemMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case docsyncitem.FieldOrganizationID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetOrganizationID(v)
+		return nil
+	case docsyncitem.FieldOwnerUserID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetOwnerUserID(v)
+		return nil
+	case docsyncitem.FieldBindingID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBindingID(v)
+		return nil
+	case docsyncitem.FieldConnectionID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetConnectionID(v)
+		return nil
+	case docsyncitem.FieldProvider:
+		v, ok := value.(docsyncitem.Provider)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetProvider(v)
+		return nil
+	case docsyncitem.FieldExternalItemID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetExternalItemID(v)
+		return nil
+	case docsyncitem.FieldExternalParentID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetExternalParentID(v)
+		return nil
+	case docsyncitem.FieldExternalURL:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetExternalURL(v)
+		return nil
+	case docsyncitem.FieldMimeType:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMimeType(v)
+		return nil
+	case docsyncitem.FieldWritable:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetWritable(v)
+		return nil
+	case docsyncitem.FieldReadOnlyReason:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetReadOnlyReason(v)
+		return nil
+	case docsyncitem.FieldDanteScriptID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDanteScriptID(v)
+		return nil
+	case docsyncitem.FieldDanteFolderID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDanteFolderID(v)
+		return nil
+	case docsyncitem.FieldSubfolderName:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSubfolderName(v)
+		return nil
+	case docsyncitem.FieldTitle:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTitle(v)
+		return nil
+	case docsyncitem.FieldBaseMarkdown:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBaseMarkdown(v)
+		return nil
+	case docsyncitem.FieldBaseObjectKey:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBaseObjectKey(v)
+		return nil
+	case docsyncitem.FieldBaseSha256:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBaseSha256(v)
+		return nil
+	case docsyncitem.FieldBaseRemoteVersion:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBaseRemoteVersion(v)
+		return nil
+	case docsyncitem.FieldRemoteMarkdown:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRemoteMarkdown(v)
+		return nil
+	case docsyncitem.FieldRemoteObjectKey:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRemoteObjectKey(v)
+		return nil
+	case docsyncitem.FieldRemoteSha256:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRemoteSha256(v)
+		return nil
+	case docsyncitem.FieldRemoteVersion:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRemoteVersion(v)
+		return nil
+	case docsyncitem.FieldRemoteUpdatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRemoteUpdatedAt(v)
+		return nil
+	case docsyncitem.FieldLastPushedSha256:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLastPushedSha256(v)
+		return nil
+	case docsyncitem.FieldLastPushedRemoteVersion:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLastPushedRemoteVersion(v)
+		return nil
+	case docsyncitem.FieldSyncState:
+		v, ok := value.(docsyncitem.SyncState)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSyncState(v)
+		return nil
+	case docsyncitem.FieldRevision:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRevision(v)
+		return nil
+	case docsyncitem.FieldDeletedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDeletedAt(v)
+		return nil
+	case docsyncitem.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	case docsyncitem.FieldUpdatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpdatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown DocSyncItem field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *DocSyncItemMutation) AddedFields() []string {
+	var fields []string
+	if m.addrevision != nil {
+		fields = append(fields, docsyncitem.FieldRevision)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *DocSyncItemMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case docsyncitem.FieldRevision:
+		return m.AddedRevision()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *DocSyncItemMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case docsyncitem.FieldRevision:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddRevision(v)
+		return nil
+	}
+	return fmt.Errorf("unknown DocSyncItem numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *DocSyncItemMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(docsyncitem.FieldExternalParentID) {
+		fields = append(fields, docsyncitem.FieldExternalParentID)
+	}
+	if m.FieldCleared(docsyncitem.FieldExternalURL) {
+		fields = append(fields, docsyncitem.FieldExternalURL)
+	}
+	if m.FieldCleared(docsyncitem.FieldReadOnlyReason) {
+		fields = append(fields, docsyncitem.FieldReadOnlyReason)
+	}
+	if m.FieldCleared(docsyncitem.FieldBaseObjectKey) {
+		fields = append(fields, docsyncitem.FieldBaseObjectKey)
+	}
+	if m.FieldCleared(docsyncitem.FieldRemoteObjectKey) {
+		fields = append(fields, docsyncitem.FieldRemoteObjectKey)
+	}
+	if m.FieldCleared(docsyncitem.FieldRemoteUpdatedAt) {
+		fields = append(fields, docsyncitem.FieldRemoteUpdatedAt)
+	}
+	if m.FieldCleared(docsyncitem.FieldLastPushedSha256) {
+		fields = append(fields, docsyncitem.FieldLastPushedSha256)
+	}
+	if m.FieldCleared(docsyncitem.FieldLastPushedRemoteVersion) {
+		fields = append(fields, docsyncitem.FieldLastPushedRemoteVersion)
+	}
+	if m.FieldCleared(docsyncitem.FieldDeletedAt) {
+		fields = append(fields, docsyncitem.FieldDeletedAt)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *DocSyncItemMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *DocSyncItemMutation) ClearField(name string) error {
+	switch name {
+	case docsyncitem.FieldExternalParentID:
+		m.ClearExternalParentID()
+		return nil
+	case docsyncitem.FieldExternalURL:
+		m.ClearExternalURL()
+		return nil
+	case docsyncitem.FieldReadOnlyReason:
+		m.ClearReadOnlyReason()
+		return nil
+	case docsyncitem.FieldBaseObjectKey:
+		m.ClearBaseObjectKey()
+		return nil
+	case docsyncitem.FieldRemoteObjectKey:
+		m.ClearRemoteObjectKey()
+		return nil
+	case docsyncitem.FieldRemoteUpdatedAt:
+		m.ClearRemoteUpdatedAt()
+		return nil
+	case docsyncitem.FieldLastPushedSha256:
+		m.ClearLastPushedSha256()
+		return nil
+	case docsyncitem.FieldLastPushedRemoteVersion:
+		m.ClearLastPushedRemoteVersion()
+		return nil
+	case docsyncitem.FieldDeletedAt:
+		m.ClearDeletedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown DocSyncItem nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *DocSyncItemMutation) ResetField(name string) error {
+	switch name {
+	case docsyncitem.FieldOrganizationID:
+		m.ResetOrganizationID()
+		return nil
+	case docsyncitem.FieldOwnerUserID:
+		m.ResetOwnerUserID()
+		return nil
+	case docsyncitem.FieldBindingID:
+		m.ResetBindingID()
+		return nil
+	case docsyncitem.FieldConnectionID:
+		m.ResetConnectionID()
+		return nil
+	case docsyncitem.FieldProvider:
+		m.ResetProvider()
+		return nil
+	case docsyncitem.FieldExternalItemID:
+		m.ResetExternalItemID()
+		return nil
+	case docsyncitem.FieldExternalParentID:
+		m.ResetExternalParentID()
+		return nil
+	case docsyncitem.FieldExternalURL:
+		m.ResetExternalURL()
+		return nil
+	case docsyncitem.FieldMimeType:
+		m.ResetMimeType()
+		return nil
+	case docsyncitem.FieldWritable:
+		m.ResetWritable()
+		return nil
+	case docsyncitem.FieldReadOnlyReason:
+		m.ResetReadOnlyReason()
+		return nil
+	case docsyncitem.FieldDanteScriptID:
+		m.ResetDanteScriptID()
+		return nil
+	case docsyncitem.FieldDanteFolderID:
+		m.ResetDanteFolderID()
+		return nil
+	case docsyncitem.FieldSubfolderName:
+		m.ResetSubfolderName()
+		return nil
+	case docsyncitem.FieldTitle:
+		m.ResetTitle()
+		return nil
+	case docsyncitem.FieldBaseMarkdown:
+		m.ResetBaseMarkdown()
+		return nil
+	case docsyncitem.FieldBaseObjectKey:
+		m.ResetBaseObjectKey()
+		return nil
+	case docsyncitem.FieldBaseSha256:
+		m.ResetBaseSha256()
+		return nil
+	case docsyncitem.FieldBaseRemoteVersion:
+		m.ResetBaseRemoteVersion()
+		return nil
+	case docsyncitem.FieldRemoteMarkdown:
+		m.ResetRemoteMarkdown()
+		return nil
+	case docsyncitem.FieldRemoteObjectKey:
+		m.ResetRemoteObjectKey()
+		return nil
+	case docsyncitem.FieldRemoteSha256:
+		m.ResetRemoteSha256()
+		return nil
+	case docsyncitem.FieldRemoteVersion:
+		m.ResetRemoteVersion()
+		return nil
+	case docsyncitem.FieldRemoteUpdatedAt:
+		m.ResetRemoteUpdatedAt()
+		return nil
+	case docsyncitem.FieldLastPushedSha256:
+		m.ResetLastPushedSha256()
+		return nil
+	case docsyncitem.FieldLastPushedRemoteVersion:
+		m.ResetLastPushedRemoteVersion()
+		return nil
+	case docsyncitem.FieldSyncState:
+		m.ResetSyncState()
+		return nil
+	case docsyncitem.FieldRevision:
+		m.ResetRevision()
+		return nil
+	case docsyncitem.FieldDeletedAt:
+		m.ResetDeletedAt()
+		return nil
+	case docsyncitem.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	case docsyncitem.FieldUpdatedAt:
+		m.ResetUpdatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown DocSyncItem field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *DocSyncItemMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *DocSyncItemMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *DocSyncItemMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *DocSyncItemMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *DocSyncItemMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *DocSyncItemMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *DocSyncItemMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown DocSyncItem unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *DocSyncItemMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown DocSyncItem edge %s", name)
 }
 
 // EngagementOpportunityMutation represents an operation that mutates the EngagementOpportunity nodes in the graph.
