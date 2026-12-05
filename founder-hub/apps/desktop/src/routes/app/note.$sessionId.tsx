@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useEffect, useLayoutEffect, useMemo } from "react";
 
+import { ShotsAuthGate } from "~/auth";
 import { useShell } from "~/contexts/shell";
 import { ClassicMainLayout } from "~/main/layout";
 import { TabContentNote } from "~/session";
@@ -20,13 +21,15 @@ export const Route = createFileRoute("/app/note/$sessionId")({
   component: StandaloneNoteWindow,
 });
 
-function StandaloneNoteWindow() {
+export function StandaloneNoteWindow() {
   const { sessionId } = Route.useParams();
 
   return (
-    <ClassicMainLayout includeServices={false}>
-      <StandaloneNoteContent sessionId={sessionId} />
-    </ClassicMainLayout>
+    <ShotsAuthGate>
+      <ClassicMainLayout includeServices={false}>
+        <StandaloneNoteContent sessionId={sessionId} />
+      </ClassicMainLayout>
+    </ShotsAuthGate>
   );
 }
 
