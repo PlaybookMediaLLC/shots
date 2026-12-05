@@ -432,6 +432,13 @@ For implementation work, end with a short report sized to the change:
 - See [branching and releases](docs/branching-and-releases.md) for checks,
   repository rules and the release procedure.
 
+### Chrome Web Store release (Shots Capture & Clipper)
+
+- **Publisher:** `PlaybookMedia LLC` (`fe8385bb-8f4d-4e9d-b427-505ca91265bb`), verified contact email `yoanyomba@solomon-ai.co`, Organization trader verification submitted via `PLAYBOOK INTERACTIVE MEDIA LLC`.
+- **Chrome Web Store Item:** Shots Capture & Clipper — Item ID `khiigfbpdhligijbdilacjielpgjamod` ([Developer Console](https://chrome.google.com/webstore/devconsole/fe8385bb-8f4d-4e9d-b427-505ca91265bb/khiigfbpdhligijbdilacjielpgjamod/edit) · [Store URL once approved](https://chromewebstore.google.com/detail/khiigfbpdhligijbdilacjielpgjamod)).
+- **Keyless OIDC CI/CD:** `.github/workflows/publish-chrome-extension.yml` + `clients/integrations/browser-clipper/scripts/publish-cws.ts` authenticating via `sa-chrome-webstore@shots-founder-hub-prod.iam.gserviceaccount.com` in the `main`-only `chrome-web-store` GitHub environment (zero static keys or OAuth tokens).
+- **Future releases:** Bump `"version"` in `clients/integrations/browser-clipper/package.json` and merge to `main` — CI will automatically build, verify, upload, and submit the new version to the Chrome Web Store (and cleanly skip unchanged versions).
+
 ## Keep upstream merges cheap
 
 1. Put new platform code in new directories and new files. Edit upstream
