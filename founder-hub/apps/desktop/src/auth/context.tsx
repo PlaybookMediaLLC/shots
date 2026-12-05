@@ -51,6 +51,7 @@ import {
 import { clearAuthStorage } from "./errors";
 import { loadInitialSession } from "./initial-session";
 import {
+  AUTH_SIGN_IN_COMMITTED_EVENT,
   AUTH_SIGN_OUT_COMMITTED_EVENT,
   AUTH_SIGN_OUT_REQUEST_EVENT,
   AUTH_SIGN_OUT_RESULT_EVENT,
@@ -148,8 +149,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           ? nextSession.user.id
           : null;
       setSession(nextSession);
+      if (managesCloudsync && nextUserId && previousUserId !== nextUserId) {
+        void emit(AUTH_SIGN_IN_COMMITTED_EVENT, {
+          sourceLabel: currentWindowLabel,
+        } satisfies AuthSignOutCommittedPayload).catch(() => {});
+      }
     },
-    [queryClient],
+    [currentWindowLabel, managesCloudsync, queryClient],
   );
 
   const enqueueAuthAnalytics = useCallback((task: () => Promise<void>) => {
@@ -779,11 +785,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (initialTransition === authTransitionRef.current) {
           handleRefreshFailure(error, storedSession);
         }
-      }).then((initialSession) => {
-        if (initialTransition === authTransitionRef.current) {
-          void enqueueAuthChange("INITIAL_SESSION", initialSession);
-        }
-      });
+      })
+        .catch(() => null)
+        .then((initialSession) => {
+          if (initialTransition === authTransitionRef.current) {
+            void enqueueAuthChange("INITIAL_SESSION", initialSession);
+          }
+        });
     }
 
     const {
@@ -1058,6 +1066,58 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       })
       .catch(() => {
         console.warn("[auth] main-window sign-out bridge failed to initialize");
+      });
+
+    return () => {
+      active = false;
+      unlisten?.();
+    };
+  });
+
+  useMountEffect(() => {
+    if (managesCloudsync || !cloudClient) {
+      return;
+    }
+
+    const client = cloudClient;
+    let active = true;
+    let unlisten: (() => void) | null = null;
+
+    void listen<AuthSignOutCommittedPayload>(
+      AUTH_SIGN_IN_COMMITTED_EVENT,
+      (event) => {
+        if (
+          !active ||
+          !isAuthSignOutCommittedPayload(event.payload) ||
+          event.payload.sourceLabel === currentWindowLabel
+        ) {
+          return;
+        }
+
+        const transition = authTransitionRef.current;
+        void loadInitialSession(client)
+          .catch(() => null)
+          .then((nextSession) => {
+            if (
+              !active ||
+              !nextSession ||
+              transition !== authTransitionRef.current
+            ) {
+              return;
+            }
+            void enqueueAuthChange("SIGNED_IN", nextSession);
+          });
+      },
+    )
+      .then((fn) => {
+        if (active) {
+          unlisten = fn;
+        } else {
+          fn();
+        }
+      })
+      .catch(() => {
+        console.warn("[auth] sign-in synchronization failed to initialize");
       });
 
     return () => {

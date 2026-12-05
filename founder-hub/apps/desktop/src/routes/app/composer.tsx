@@ -1,16 +1,19 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { ComposerScreen } from "~/composer";
+import { ShotsAuthGate } from "~/auth";
+import { ComposerScreen, dismissComposer } from "~/composer";
 import { ClassicMainLayout } from "~/main/layout";
 
 export const Route = createFileRoute("/app/composer")({
-  component: Component,
+  component: ComposerRouteComponent,
 });
 
-function Component() {
+export function ComposerRouteComponent() {
   return (
-    <ClassicMainLayout includeServices={false}>
-      <ComposerScreen />
-    </ClassicMainLayout>
+    <ShotsAuthGate compact onDismiss={() => void dismissComposer()}>
+      <ClassicMainLayout includeServices={false}>
+        <ComposerScreen />
+      </ClassicMainLayout>
+    </ShotsAuthGate>
   );
 }

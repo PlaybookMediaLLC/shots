@@ -31,11 +31,40 @@ STRIPE_PRICE_KEYS = ("STRIPE_PRICE_PRO_MONTHLY", "STRIPE_PRICE_PRO_ANNUAL", "STR
 # The composer's Google Drive import. The Picker keys reach the browser, so they
 # are plain settings that follow Infisical: removing them turns the import off.
 GOOGLE_PICKER_KEYS = ("GOOGLE_PICKER_API_KEY", "GOOGLE_PICKER_APP_ID", "GOOGLE_PICKER_CLIENT_ID")
+# Founder Hub desktop/web SSO and MCP bridge. SHOTS_AUTH_SERVICE_TOKEN is the
+# shared bearer secret that Founder Hub API sends to /api/founder-hub/session.
+FOUNDER_HUB_SECRET_KEYS = ("SHOTS_AUTH_SERVICE_TOKEN",)
+FOUNDER_HUB_GENERAL_KEYS = ("FOUNDER_HUB_MCP_URL",)
 # The web reaches data and storage only through the backend.
 WEB_DATABASE_KEYS = {"DATABASE_URL", "DIRECT_URL", "MIGRATION_DATABASE_URL", "AUDIT_RETENTION_DATABASE_URL",
                      "STORAGE_SERVICE_KEY", "STORAGE_API_URL", "STORAGE_PROXY_URL", "STORAGE_BUCKET",
                      "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_ACCOUNT_ID", "R2_BUCKET_NAME", "R2_ENDPOINT", "R2_REGION",
                      "SOCIAL_API_URL", "SOCIAL_API_KEY"}
+
+
+def validate_shots_auth_service_token(value):
+    if value != value.strip() or len(value.encode("utf-8")) < 32:
+        raise ValueError(
+            "Invalid Infisical secret: SHOTS_AUTH_SERVICE_TOKEN must be at least 32 bytes without surrounding whitespace"
+        )
+    return value
+
+
+def validate_founder_hub_mcp_url(value):
+    if value != value.strip():
+        raise ValueError("Invalid Infisical setting: FOUNDER_HUB_MCP_URL must not have surrounding whitespace")
+    parsed = urlsplit(value)
+    if (
+        parsed.scheme != "https"
+        or not parsed.hostname
+        or parsed.path != "/mcp"
+        or parsed.username
+        or parsed.password
+        or parsed.query
+        or parsed.fragment
+    ):
+        raise ValueError("Invalid Infisical setting: FOUNDER_HUB_MCP_URL must be an https://<host>/mcp URL")
+    return value
 
 
 def configure_content_drafts(web_envs, secrets, collab_deployed):
@@ -101,6 +130,18 @@ def update_web_image(base, tag, secrets=None):
         web_envs[:] = [item for item in web_envs if item["key"] not in GOOGLE_PICKER_KEYS]
         web_envs += [{"key": key, "value": secrets[key], "type": "GENERAL", "scope": "RUN_TIME"}
                      for key in GOOGLE_PICKER_KEYS if secrets.get(key)]
+        for key in FOUNDER_HUB_SECRET_KEYS:
+            raw_token = secrets.get(key)
+            if raw_token:
+                validated = validate_shots_auth_service_token(raw_token)
+                web_envs[:] = [item for item in web_envs if item["key"] != key]
+                web_envs.append({"key": key, "value": validated, "type": "SECRET", "scope": "RUN_TIME"})
+        web_envs[:] = [item for item in web_envs if item["key"] not in FOUNDER_HUB_GENERAL_KEYS]
+        for key in FOUNDER_HUB_GENERAL_KEYS:
+            raw_url = secrets.get(key)
+            if raw_url:
+                web_envs.append({"key": key, "value": validate_founder_hub_mcp_url(raw_url),
+                                 "type": "GENERAL", "scope": "RUN_TIME"})
     source = next((item for item in web_envs if item["key"] == "CLIENT_IP_SOURCE"), None)
     if source is None:
         web_envs.append({"key": "CLIENT_IP_SOURCE", "value": "digitalocean",

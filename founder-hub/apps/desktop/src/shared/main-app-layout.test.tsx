@@ -31,6 +31,8 @@ vi.mock("~/auth", () => ({
   AuthProvider: ({ children }: { children: React.ReactNode }) => (
     <div data-testid="auth-provider">{children}</div>
   ),
+  isShotsAuthRequired: () => false,
+  useAuth: () => ({ cloudClient: null, session: null }),
 }));
 
 vi.mock("~/auth/billing", () => ({

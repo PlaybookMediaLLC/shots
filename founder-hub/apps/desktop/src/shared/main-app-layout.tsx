@@ -13,7 +13,7 @@ import {
   useNewNote,
 } from "./useNewNote";
 
-import { AuthProvider } from "~/auth";
+import { AuthProvider, isShotsAuthRequired, useAuth } from "~/auth";
 import { BillingProvider } from "~/auth/billing";
 import { EnterpriseCaptureSync } from "~/enterprise-capture/lifecycle";
 import { MeetingImportSync } from "~/services/meeting-import-sync";
@@ -21,6 +21,7 @@ import { getOrCreateSessionForEventId } from "~/session/queries";
 import { ShotsSettingsSync } from "~/settings/shots-sync";
 import { useMyWorkspacesWithMirror } from "~/settings/team/mirror";
 import { openFoldersFromNavigation } from "~/shared/folders-navigation";
+import { useLatestRef } from "~/shared/hooks/useLatestRef";
 import { leaveAllOverlayTabs } from "~/shared/leave-overlay-tab";
 import { useZoomShortcuts } from "~/shared/zoom";
 import { useSidebarNotes } from "~/sidebar/note-filter";
@@ -32,7 +33,6 @@ import {
 } from "~/store/zustand/tabs";
 
 export default function MainAppLayout() {
-  useNavigationEvents();
   useZoomShortcuts();
 
   return (
@@ -46,6 +46,7 @@ export default function MainAppLayout() {
 }
 
 function MainAppContent() {
+  useNavigationEvents();
   const isMainWindow = getCurrentWebviewWindowLabel() === "main";
 
   return (
@@ -60,12 +61,19 @@ function MainAppContent() {
 }
 
 const useNavigationEvents = () => {
+  const auth = useAuth();
+  const authRef = useLatestRef(auth);
   const navigate = useNavigate();
   const openNew = useTabs((state) => state.openNew);
   const openNewNote = useNewNote({ behavior: "new" });
 
   useMountEffect(() => {
+    const isBlockedByAuth = () =>
+      isShotsAuthRequired(authRef.current.cloudClient) &&
+      !authRef.current.session;
+
     const navigateFromNative = (path: string) => {
+      if (isBlockedByAuth()) return;
       const match = path.match(/^\/app\/([^/]+)\/(.+)$/);
       if (!match) return;
       const [, type, id] = match;
@@ -101,6 +109,7 @@ const useNavigationEvents = () => {
       .navigate(webview)
       .listen(({ payload }) => {
         if (payload.path === "/app/new") {
+          if (isBlockedByAuth()) return;
           const calendarEventId = payload.search?.calendarEventId;
           const shouldRecord = payload.search?.record === "true";
 
@@ -134,9 +143,15 @@ const useNavigationEvents = () => {
             openNewNote();
           }
         } else if (payload.path === "/app/settings") {
+          if (isBlockedByAuth()) return;
           const tab = (payload.search?.tab as string) ?? "app";
           openNew({ type: "settings", state: { tab } });
-        } else if (!openFoldersFromNavigation(payload, openNew)) {
+        } else if (
+          !isBlockedByAuth() &&
+          openFoldersFromNavigation(payload, openNew)
+        ) {
+          return;
+        } else {
           void navigate({
             to: payload.path,
             search: payload.search ?? undefined,
@@ -154,6 +169,7 @@ const useNavigationEvents = () => {
     void windowsEvents
       .openTab(webview)
       .listen(({ payload }) => {
+        if (isBlockedByAuth()) return;
         if (payload.tab.type === "sessions" && payload.tab.id === "new") {
           openNewNote();
         } else if (!isTabInputSupported(payload.tab)) {

@@ -541,10 +541,6 @@ msgstr "Anagram"
 msgid "Analyzing structure..."
 msgstr "Analyzing structure..."
 
-#: src/sidebar/settings-nav-groups.ts
-msgid "Anarlog CLI"
-msgstr "Anarlog CLI"
-
 #: src/templates/template-icon-picker.tsx
 msgid "Animals & Nature"
 msgstr "Animals & Nature"
@@ -1158,6 +1154,7 @@ msgstr "Click the shortcut to record a new key combination. Press Escape to canc
 msgid "Clone"
 msgstr "Clone"
 
+#: src/auth/shots-auth-gate.tsx
 #: src/changelog/index.tsx
 #: src/main/windows-title-bar.tsx
 #: src/main/windows-window-controls.tsx
@@ -1579,6 +1576,10 @@ msgstr "Could not check the CLI: {0}"
 msgid "Could not clear the selected model"
 msgstr "Could not clear the selected model"
 
+#: src/shared/hooks/useDeeplinkHandler.ts
+msgid "Could not complete sign-in. Try signing in again."
+msgstr "Could not complete sign-in. Try signing in again."
+
 #: src/auth/connect-local-library-dialog.tsx
 msgid "Could not connect this library. Your local notes are unchanged. Try again."
 msgstr "Could not connect this library. Your local notes are unchanged. Try again."
@@ -1779,6 +1780,9 @@ msgid "Couldn't open device add-ons. Try again."
 msgstr "Couldn't open device add-ons. Try again."
 
 #: src/auth/context.tsx
+#: src/auth/shots-auth-gate.tsx
+#: src/onboarding/account/before-login.tsx
+#: src/onboarding/index.tsx
 #: src/settings/referrals.tsx
 msgid "Couldn't open sign-in. Try again."
 msgstr "Couldn't open sign-in. Try again."
@@ -2453,6 +2457,7 @@ msgstr "Finding Your Rhythm"
 msgid "Finish checkout in your browser to unlock more, then return to Shots Founder Hub."
 msgstr "Finish checkout in your browser to unlock more, then return to Shots Founder Hub."
 
+#: src/auth/shots-auth-gate.tsx
 #: src/settings/general/account.tsx
 #: src/settings/referrals.tsx
 msgid "Finish in your browser, then return to Shots Founder Hub."
@@ -3134,6 +3139,10 @@ msgstr "Live transcript preview"
 #: src/settings/stats/badge-collection.tsx
 msgid "Living Library"
 msgstr "Living Library"
+
+#: src/auth/shots-auth-gate.tsx
+msgid "Loading"
+msgstr "Loading"
 
 #: src/templates/auto-form.tsx
 msgid "Loading Auto format..."
@@ -4041,6 +4050,10 @@ msgstr "Open web copy"
 #: src/onboarding/index.tsx
 msgid "Open your first note"
 msgstr "Open your first note"
+
+#: src/auth/shots-auth-gate.tsx
+msgid "Opening browser…"
+msgstr "Opening browser…"
 
 #: src/settings/ai/llm/subscriptions/connect.tsx
 msgid "Opening sign-in…"
@@ -4967,11 +4980,8 @@ msgstr "Send email"
 msgid "Send message"
 msgstr "Send message"
 
-#: src/sidebar/settings-nav-groups.ts
-msgid "Send sanitized crash and error reports to help improve Anarlog."
-msgstr "Send sanitized crash and error reports to help improve Anarlog."
-
 #: src/settings/privacy/index.tsx
+#: src/sidebar/settings-nav-groups.ts
 msgid "Send sanitized crash and error reports to help improve Shots Founder Hub."
 msgstr "Send sanitized crash and error reports to help improve Shots Founder Hub."
 
@@ -5169,6 +5179,7 @@ msgid "Shots Founder Hub can read meeting details"
 msgstr "Shots Founder Hub can read meeting details"
 
 #: src/settings/developers/cli.tsx
+#: src/sidebar/settings-nav-groups.ts
 msgid "Shots Founder Hub CLI"
 msgstr "Shots Founder Hub CLI"
 
@@ -5417,6 +5428,7 @@ msgstr "Sign in to share this note with others."
 msgid "Sign in to Shots"
 msgstr "Sign in to Shots"
 
+#: src/auth/shots-auth-gate.tsx
 #: src/settings/general/account.tsx
 #: src/settings/general/billing.tsx
 msgid "Sign in to Shots Founder Hub"
@@ -5446,6 +5458,10 @@ msgstr "Sign in with ChatGPT Plus or Pro. We'll open Shots Founder Hub and finis
 msgid "Sign in with GitHub Copilot and enter the code below."
 msgstr "Sign in with GitHub Copilot and enter the code below."
 
+#: src/auth/shots-auth-gate.tsx
+msgid "Sign in with Shots"
+msgstr "Sign in with Shots"
+
 #: src/settings/ai/llm/subscriptions/connect.tsx
 msgid "Sign in with SuperGrok or X Premium+ and enter the code below."
 msgstr "Sign in with SuperGrok or X Premium+ and enter the code below."
@@ -5453,6 +5469,14 @@ msgstr "Sign in with SuperGrok or X Premium+ and enter the code below."
 #: src/settings/ai/llm/subscriptions/connect.tsx
 msgid "Sign in with your Claude account. After you authorize, copy the code and we'll finish connecting."
 msgstr "Sign in with your Claude account. After you authorize, copy the code and we'll finish connecting."
+
+#: src/auth/shots-auth-gate.tsx
+msgid "Sign in with your Shots account to access your notes, transcripts, and synced workspace."
+msgstr "Sign in with your Shots account to access your notes, transcripts, and synced workspace."
+
+#: src/auth/shots-auth-gate.tsx
+msgid "Sign in with your Shots account to access your workspace."
+msgstr "Sign in with your Shots account to access your workspace."
 
 #: src/onboarding/index.tsx
 msgid "Sign in with your Shots account. A work email unlocks a free Pro trial."
@@ -5470,6 +5494,10 @@ msgstr "Sign out and sign in again to resume cloud sync."
 #: src/settings/general/account.tsx
 msgid "Sign out of Shots Founder Hub?"
 msgstr "Sign out of Shots Founder Hub?"
+
+#: src/shared/hooks/useDeeplinkHandler.ts
+msgid "Sign-in was canceled or failed. Try signing in again."
+msgstr "Sign-in was canceled or failed. Try signing in again."
 
 #: src/onboarding/account/after-login.tsx
 #: src/onboarding/index.tsx
@@ -5591,10 +5619,6 @@ msgstr "Stack another destination. Steps run top to bottom."
 msgid "Start a Pro trial or add your own LLM API key to generate a summary from this transcript."
 msgstr "Start a Pro trial or add your own LLM API key to generate a summary from this transcript."
 
-#: src/sidebar/settings-nav-groups.ts
-msgid "Start Anarlog at login"
-msgstr "Start Anarlog at login"
-
 #: src/settings/general/billing.tsx
 msgid "Start free trial"
 msgstr "Start free trial"
@@ -5612,6 +5636,7 @@ msgid "Start Recording"
 msgstr "Start Recording"
 
 #: src/settings/general/app-settings.tsx
+#: src/sidebar/settings-nav-groups.ts
 msgid "Start Shots Founder Hub at login"
 msgstr "Start Shots Founder Hub at login"
 

@@ -1,17 +1,30 @@
+import { t } from "@lingui/core/macro";
 import { useQueryClient } from "@tanstack/react-query";
 import { isTauri } from "@tauri-apps/api/core";
+import { emit } from "@tauri-apps/api/event";
+import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
 import { useRef } from "react";
 
 import {
+  type AuthCallbackSearch,
   type DeepLink,
   commands as deeplink2Commands,
   events as deeplink2Events,
 } from "@anlg/plugin-deeplink2";
-import { dismissInstruction } from "@anlg/plugin-windows";
+import {
+  dismissInstruction,
+  getCurrentWebviewWindowLabel,
+} from "@anlg/plugin-windows";
+import { toast } from "@anlg/ui/components/ui/toast";
 import { useMountEffect } from "@anlg/ui/hooks/use-mount-effect";
 
 import { useAuth } from "~/auth";
-import { createAuthCallbackHandler } from "~/auth/deeplink";
+import {
+  consumeDesktopAuthState,
+  createAuthCallbackHandler,
+  installShotsDesktopAuthSession,
+} from "~/auth/deeplink";
+import { AUTH_CALLBACK_FAILED_EVENT } from "~/auth/sign-out-coordination";
 import { completeDrivePicker } from "~/automations/drive-picker";
 import { env } from "~/env";
 import { stopActiveWelcomeDemo } from "~/onboarding/welcome-note";
@@ -30,6 +43,74 @@ import { subscribeThenDrainDeepLinks } from "~/shared/deeplink";
 import { useLatestRef } from "~/shared/hooks/useLatestRef";
 import { useTabs } from "~/store/zustand/tabs";
 
+const AUTH_CALLBACK_ERROR_TOAST_ID = "auth-callback-error";
+
+function hasOAuthCallbackError(rawUrl: string | null | undefined): boolean {
+  if (!rawUrl) {
+    return false;
+  }
+
+  try {
+    return Boolean(new URL(rawUrl).searchParams.get("error")?.trim());
+  } catch {
+    return false;
+  }
+}
+
+function dismissInstructionSafely() {
+  void dismissInstruction().catch((error) => {
+    console.warn("[deeplink] failed to dismiss instruction", error);
+  });
+}
+
+function notifyAuthCallbackFailed() {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event(AUTH_CALLBACK_FAILED_EVENT));
+  }
+  if (isTauri()) {
+    void emit(AUTH_CALLBACK_FAILED_EVENT, { sourceLabel: "main" }).catch(
+      () => {},
+    );
+  }
+}
+
+export async function processAuthCallbackDeepLink(
+  search: AuthCallbackSearch,
+  authCallbackHandler: (search: AuthCallbackSearch) => Promise<boolean>,
+): Promise<boolean> {
+  try {
+    const handled = await authCallbackHandler(search);
+    if (handled) {
+      toast.dismiss(AUTH_CALLBACK_ERROR_TOAST_ID);
+      dismissInstructionSafely();
+      return true;
+    }
+
+    if (
+      hasOAuthCallbackError(search.raw_url) &&
+      consumeDesktopAuthState(search.state)
+    ) {
+      dismissInstructionSafely();
+      notifyAuthCallbackFailed();
+      toast.error(t`Sign-in was canceled or failed. Try signing in again.`, {
+        id: AUTH_CALLBACK_ERROR_TOAST_ID,
+      });
+    }
+    return false;
+  } catch (error) {
+    console.error(
+      "[auth] sign-in failed; retry the callback or start sign-in again",
+      error,
+    );
+    dismissInstructionSafely();
+    notifyAuthCallbackFailed();
+    toast.error(t`Could not complete sign-in. Try signing in again.`, {
+      id: AUTH_CALLBACK_ERROR_TOAST_ID,
+    });
+    return false;
+  }
+}
+
 export function useDeeplinkHandler() {
   const auth = useAuth();
   const queryClient = useQueryClient();
@@ -46,9 +127,20 @@ export function useDeeplinkHandler() {
     authCallbackHandlerRef.current = createAuthCallbackHandler({
       setSessionFromTokens: (accessToken, refreshToken) =>
         authRef.current.setSessionFromTokens(accessToken, refreshToken),
-      handleShotsCallback: env.VITE_SHOTS_URL
-        ? (url) => authRef.current.handleAuthCallback(url)
-        : undefined,
+      handleShotsCallback:
+        env.VITE_SHOTS_URL && env.VITE_CLOUD_URL
+          ? (url) =>
+              installShotsDesktopAuthSession(
+                url,
+                env.VITE_CLOUD_URL!,
+                tauriFetch,
+                (accessToken, refreshToken) =>
+                  authRef.current.setSessionFromTokens(
+                    accessToken,
+                    refreshToken,
+                  ),
+              )
+          : undefined,
     });
   }
   const authCallbackHandler = authCallbackHandlerRef.current;
@@ -57,7 +149,7 @@ export function useDeeplinkHandler() {
   const scheduleCalendarSyncRef = useLatestRef(scheduleCalendarSync);
 
   useMountEffect(() => {
-    if (!isTauri()) {
+    if (!isTauri() || getCurrentWebviewWindowLabel() !== "main") {
       return;
     }
 
@@ -74,12 +166,7 @@ export function useDeeplinkHandler() {
     };
     const handleDeepLink = (payload: DeepLink) => {
       if (payload.to === "/auth/callback") {
-        void authCallbackHandler(payload.search).catch((error) => {
-          console.error(
-            "[auth] sign-in failed; retry the callback or start sign-in again",
-            error,
-          );
-        });
+        void processAuthCallbackDeepLink(payload.search, authCallbackHandler);
       } else if (payload.to === "/billing/refresh") {
         void authRef.current.refreshSession();
         void dismissInstruction();

@@ -13,6 +13,7 @@ import {
   SpeakerX,
   User,
 } from "@anlg/ui/components/icons";
+import { toast } from "@anlg/ui/components/ui/toast";
 import { useMountEffect } from "@anlg/ui/hooks/use-mount-effect";
 
 import { LoginSection } from "./account";
@@ -36,7 +37,7 @@ import {
 } from "./shared";
 
 import { trackAnalyticsEvent } from "~/analytics";
-import { useAuth } from "~/auth";
+import { isShotsAuthRequired, useAuth } from "~/auth";
 import { StandaloneWindowShell } from "~/shared/window-shell";
 import { type Tab, useTabs } from "~/store/zustand/tabs";
 
@@ -133,8 +134,10 @@ function OnboardingScreenContent({
 
   const handleCalendarSignIn = useCallback(() => {
     setCurrentStep("login");
-    void auth.signIn();
-  }, [auth]);
+    void auth.signIn().catch(() => {
+      toast.error(t`Couldn't open sign-in. Try again.`);
+    });
+  }, [auth, t]);
 
   useEffect(() => {
     trackAnalyticsEvent("onboarding_step_viewed", {
@@ -231,7 +234,7 @@ function OnboardingScreenContent({
           trial.
         </Trans>
       ),
-      skippable: true,
+      skippable: !isShotsAuthRequired(auth.cloudClient),
       body: <LoginSection onContinue={goNext} />,
     },
     calendar: {
