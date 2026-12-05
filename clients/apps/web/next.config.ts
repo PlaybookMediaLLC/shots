@@ -198,9 +198,23 @@ const nextConfig: NextConfig = {
   // Permanent redirects for SEO (301)
   async redirects() {
     return [
-      // The Shots Founder Hub APT repository and updater feed. The packages
-      // and latest.json are release assets. Redirects run before the locale
-      // proxy; APT and the Tauri updater follow HTTPS redirects.
+      // The Shots Founder Hub download page alias and APT repository / updater feed.
+      // Redirects run before the locale proxy; APT and the Tauri updater follow HTTPS redirects.
+      {
+        source: '/download',
+        destination: '/founder-hub',
+        statusCode: 308,
+      },
+      {
+        source: '/en/download',
+        destination: '/founder-hub',
+        statusCode: 308,
+      },
+      {
+        source: '/:locale(es|fr|de|ja|pt|ko|zh)/download',
+        destination: '/:locale/founder-hub',
+        statusCode: 308,
+      },
       {
         source: '/founder-hub/updater/latest.json',
         destination: `${FOUNDER_HUB_RELEASES}/founder-hub-desktop-latest/latest.json`,

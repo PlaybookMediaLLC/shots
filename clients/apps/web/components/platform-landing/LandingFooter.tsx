@@ -3,7 +3,12 @@ import { publicImageUrl } from '@/lib/assets/public-image'
 import Image from 'next/image'
 import Link from 'next/link'
 import { ArrowUpRightIcon as ArrowUpRight01Icon } from '@phosphor-icons/react/dist/ssr/ArrowUpRight'
-import { navGroupSchema, pagesInGroup, type NavGroup } from '@/lib/marketing/platform-pages'
+import {
+  navGroupSchema,
+  pagesInGroup,
+  PLATFORM_PAGES,
+  type NavGroup,
+} from '@/lib/marketing/platform-pages'
 import { cn } from '@/lib/utils'
 import { CookieSettingsButton } from '@/components/ConsentBanner'
 import { CONTAINER, MUTED } from './primitives'
@@ -14,7 +19,11 @@ const fromRegistry = (group: NavGroup) =>
 const COLUMNS: { title: string; links: { href: string; label: string }[] }[] = [
   {
     title: 'Product',
-    links: [...fromRegistry(navGroupSchema.enum.product), { href: '/pricing', label: 'Pricing' }],
+    links: [
+      ...fromRegistry(navGroupSchema.enum.product),
+      { href: '/founder-hub', label: PLATFORM_PAGES['/founder-hub'].label },
+      { href: '/pricing', label: PLATFORM_PAGES['/pricing'].label },
+    ],
   },
   { title: 'Solutions', links: fromRegistry(navGroupSchema.enum.solutions) },
   {
