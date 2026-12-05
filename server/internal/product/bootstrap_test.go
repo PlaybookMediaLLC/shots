@@ -12,9 +12,9 @@ func TestBootstrapEntitlementRespectsStatusDatesAndOverrides(t *testing.T) {
 	t.Setenv("PLATFORM_CAMPAIGN_WORKFLOW", "")
 	now := time.Date(2026, time.October, 14, 12, 0, 0, 0, time.UTC)
 	plan, status, features := evaluateBootstrapEntitlement(nil, now)
-	// There is no free plan: a workspace without a subscription has no features.
-	if plan != "free" || status != "active" || features["asset:read"] || features["workspace:use"] || features["content:drafts"] || features["workspace:paid"] || features[advancedSchedulingFeature] {
-		t.Fatalf("unsubscribed workspace has features: %s %s %+v", plan, status, features)
+	// Starter Free Sandbox: an unsubscribed workspace gets core drafting/asset sandbox features, never paid features.
+	if plan != "free" || status != "active" || !features["asset:read"] || !features["workspace:use"] || !features["content:drafts"] || features["workspace:paid"] || features["campaign:workflow"] || features[advancedSchedulingFeature] {
+		t.Fatalf("unsubscribed workspace has unexpected features: %s %s %+v", plan, status, features)
 	}
 	grace := now.Add(time.Hour)
 	entitlement := &ent.WorkspaceEntitlement{Plan: "pro", Status: "past_due", GraceUntil: &grace,
@@ -63,14 +63,14 @@ func TestPaidPlansIncludeCampaignWorkflow(t *testing.T) {
 	}
 }
 
-// The onboarding agent is on for paid plans; internal limits it to granted
-// workspaces, and disabled turns it off everywhere, overrides included.
+// The onboarding agent is on for active workspaces (including Starter Free Sandbox);
+// internal limits it to granted workspaces, and disabled turns it off everywhere.
 func TestOnboardingAgentFlagModes(t *testing.T) {
 	now := time.Date(2026, time.October, 17, 12, 0, 0, 0, time.UTC)
 	paid := &ent.WorkspaceEntitlement{Plan: "pro", Status: "active"}
 	granted := &ent.WorkspaceEntitlement{Plan: "pro", Status: "active", FeatureOverrides: map[string]any{OnboardingFeature: true}}
 	free := &ent.WorkspaceEntitlement{Plan: "free", Status: "active"}
-	for mode, want := range map[string][3]bool{"": {true, true, false}, "enabled": {true, true, false},
+	for mode, want := range map[string][3]bool{"": {true, true, true}, "enabled": {true, true, true},
 		"internal": {false, true, false}, "disabled": {false, false, false}} {
 		t.Setenv("PLATFORM_ONBOARDING_AGENT", mode)
 		for i, entitlement := range []*ent.WorkspaceEntitlement{paid, granted, free} {
@@ -94,7 +94,7 @@ func TestFeaturesFollowTheirMinimumPlan(t *testing.T) {
 			if feature == CreativeSetsFeature {
 				continue // An environment switch gates it as well as the plan.
 			}
-			want := plan != "free" && slices.Index(rank, plan) >= slices.Index(rank, minimum)
+			want := slices.Index(rank, plan) >= slices.Index(rank, minimum)
 			if features[feature] != want {
 				t.Fatalf("%s %s=%v, want %v", plan, feature, features[feature], want)
 			}

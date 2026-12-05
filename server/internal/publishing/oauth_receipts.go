@@ -102,6 +102,16 @@ func (r *Repository) authorizeOAuth(ctx context.Context, actor Actor, sessionID 
 // Hold the session and membership through commitment; serialize account
 // changes in this workspace. A workspace switch does not change the target.
 func lockOAuthAuthority(ctx context.Context, tx *ent.Tx, actor Actor, sessionID string) error {
+	return lockOAuthAuthorityWithMode(ctx, tx, actor, sessionID, "FOR UPDATE OF o FOR SHARE OF s,u,m")
+}
+
+// lockOAuthAuthorityShare verifies the same authority without serializing
+// read-only OAuth preparation behind an exclusive organization row lock.
+func lockOAuthAuthorityShare(ctx context.Context, tx *ent.Tx, actor Actor, sessionID string) error {
+	return lockOAuthAuthorityWithMode(ctx, tx, actor, sessionID, "FOR SHARE OF o,s,u,m")
+}
+
+func lockOAuthAuthorityWithMode(ctx context.Context, tx *ent.Tx, actor Actor, sessionID, lockClause string) error {
 	found := false
 	err := tx.PlatformQuery(ctx, `SELECT s.id FROM session s JOIN "user" u ON u.id=s."userId"
         JOIN member m ON m."userId"=u.id AND m."organizationId"=$1
@@ -109,7 +119,7 @@ func lockOAuthAuthority(ctx context.Context, tx *ent.Tx, actor Actor, sessionID 
         WHERE s.id=$2 AND s."userId"=$3 AND s."expiresAt">$4 AND coalesce(u.banned,false)=false
         AND m.role IN ('owner','admin')
         AND NOT EXISTS (SELECT 1 FROM workspace_deletion d WHERE d."organizationId"=o.id AND d.status<>'CANCELLED')
-        FOR UPDATE OF o FOR SHARE OF s,u,m`, []any{actor.Organization, sessionID, actor.UserID, time.Now().UTC()}, func(row entsql.ColumnScanner) error {
+        `+lockClause, []any{actor.Organization, sessionID, actor.UserID, time.Now().UTC()}, func(row entsql.ColumnScanner) error {
 		var id string
 		if err := row.Scan(&id); err != nil {
 			return err

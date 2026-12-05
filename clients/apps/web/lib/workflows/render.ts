@@ -5,6 +5,7 @@ import type { TenantContext } from '@/lib/auth/access'
 import { backendSDK } from '@/lib/backend/sdk'
 import { BRAND_LOGO_ID } from '@/lib/brand/apply'
 import { type DesignDocument, patchDesignDocument } from '@/lib/design/document'
+import { type CanvasElement, canvasElementSchema } from '@/lib/editor/elements/schema'
 import { renderDesignForTenant } from '@/lib/design/render-design'
 import {
   createDesignRenderer,
@@ -24,6 +25,8 @@ export const workflowRenderRequestSchema = z.strictObject({
   nodeId: z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/),
   brandKitId: z.string().max(64).optional(),
   captureAssetId: z.string().min(1).max(64),
+  /** Optional prior capture asset ID for before/after comparison templates. */
+  baselineAssetId: z.string().min(1).max(64).optional(),
   headline: z.string().max(60),
   subheadline: z.string().max(100).optional(),
   templateIds: z
@@ -31,7 +34,7 @@ export const workflowRenderRequestSchema = z.strictObject({
     .min(1)
     .max(3),
   /** Which of the node's captures this is; part 0 keeps the node's original design names. */
-  part: z.number().int().min(0).max(2).optional(),
+  part: z.number().int().min(0).max(11).optional(),
   /** Normalized bounding box (0-1 viewport fractions) of the captured marker element. */
   focus: z
     .object({
@@ -39,6 +42,14 @@ export const workflowRenderRequestSchema = z.strictObject({
       y: z.number().min(0).max(1),
       w: z.number().min(0).max(1),
       h: z.number().min(0).max(1),
+    })
+    .optional(),
+  /** Optional normalized click point recorded during AI sequence navigation. */
+  clickPoint: z
+    .object({
+      x: z.number().min(0).max(1),
+      y: z.number().min(0).max(1),
+      stepNumber: z.number().int().min(1).max(20).optional(),
     })
     .optional(),
 })
@@ -61,6 +72,20 @@ export class WorkflowRenderUnavailableError extends Error {
   }
 }
 
+function isFlatRenderableDocument(document: DesignDocument): boolean {
+  if (document.mode === 'device') return false
+  const perspective = document.image.perspective
+  if (
+    perspective &&
+    ((perspective.rotateX ?? 0) !== 0 ||
+      (perspective.rotateY ?? 0) !== 0 ||
+      (perspective.rotateZ ?? 0) !== 0)
+  ) {
+    return false
+  }
+  return true
+}
+
 /**
  * Maps a normalized viewport marker box (`0..1` of the screenshot) into canvas
  * coordinates using the stage's own screenshot geometry. Skips device mockups
@@ -74,16 +99,7 @@ export function buildFocusAnnotation(
 ): DesignDocument['annotations'][number] | null {
   const area = focus.w * focus.h
   if (area <= 0.002 || area >= 0.72) return null
-  if (document.mode === 'device') return null
-  const perspective = document.image.perspective
-  if (
-    perspective &&
-    ((perspective.rotateX ?? 0) !== 0 ||
-      (perspective.rotateY ?? 0) !== 0 ||
-      (perspective.rotateZ ?? 0) !== 0)
-  ) {
-    return null
-  }
+  if (!isFlatRenderableDocument(document)) return null
   const box = screenshotBox(document, documentCanvasSize(document), imageAspect)
   if (!box) return null
   const left = box.cx - box.width / 2
@@ -105,6 +121,140 @@ export function buildFocusAnnotation(
     opacity: 0.9,
     radius: 0.04,
   }
+}
+
+const FOCUS_SHADOW = { blur: 16, color: 'rgba(0,0,0,0.38)', enabled: true, offsetX: 0, offsetY: 6 }
+
+/**
+ * Composes native Shots visual polish elements (dimmed spotlight, 2x zoom
+ * callout magnifier for compact UI changes, plus cursor click-ring and step
+ * badge for multi-step sequence captures) aligned to the screenshot geometry.
+ */
+export function buildFocusElements(
+  document: DesignDocument,
+  focus: WorkflowRenderRequest['focus'],
+  imageAspect: number | undefined,
+  accentColor: string,
+  clickPoint?: WorkflowRenderRequest['clickPoint']
+): CanvasElement[] {
+  if (!isFlatRenderableDocument(document)) return []
+  const canvasSize = documentCanvasSize(document)
+  const box = screenshotBox(document, canvasSize, imageAspect)
+  if (!box) return []
+  const canvasAspect = canvasSize.width / Math.max(1, canvasSize.height)
+  const left = box.cx - box.width / 2
+  const top = box.cy - box.height / 2
+  const clamp = (v: number, min = 0.04, max = 0.96) => Math.max(min, Math.min(max, v))
+  const elements: CanvasElement[] = []
+
+  if (focus) {
+    const area = focus.w * focus.h
+    if (area > 0.002 && area < 0.72) {
+      const fx = clamp(left + (focus.x + focus.w / 2) * box.width)
+      const fy = clamp(top + (focus.y + focus.h / 2) * box.height)
+      const fw = Math.min(0.92, Math.max(0.06, focus.w * box.width + 0.03))
+      const fh = Math.min(0.92, Math.max(0.06, focus.h * box.height + 0.03))
+
+      elements.push(
+        canvasElementSchema.parse({
+          id: 'capture-focus-spotlight',
+          type: 'spotlight',
+          x: fx,
+          y: fy,
+          width: fw,
+          height: fh,
+          props: {
+            color: '#000000',
+            dim: 0.34,
+            feather: 0.14,
+            radius: 0.08,
+            shape: 'rectangle',
+          },
+        })
+      )
+
+      // For compact UI changes (<22% of the viewport), add a 2x zoom callout lens
+      // positioned in the opposite quadrant with a connector line to the source.
+      if (area < 0.22) {
+        const calloutH = 0.28
+        const calloutW = Math.min(0.36, calloutH / Math.max(0.5, canvasAspect) * 1.35)
+        const srcX = clamp(focus.x + focus.w / 2, 0.05, 0.95)
+        const srcY = clamp(focus.y + focus.h / 2, 0.05, 0.95)
+        const targetX = srcX < 0.5 ? 0.78 : 0.22
+        const targetY = srcY < 0.55 ? 0.72 : 0.34
+        elements.push(
+          canvasElementSchema.parse({
+            id: 'capture-focus-callout',
+            type: 'callout',
+            x: targetX,
+            y: targetY,
+            width: calloutW,
+            height: calloutH,
+            props: {
+              borderColor: accentColor,
+              borderWidth: 4,
+              connector: true,
+              shadow: FOCUS_SHADOW,
+              shape: 'rounded',
+              radius: 0.08,
+              source: { x: srcX, y: srcY },
+              showSource: true,
+              zoom: 2,
+            },
+          })
+        )
+      }
+    }
+  }
+
+  if (clickPoint) {
+    const cx = clamp(left + clickPoint.x * box.width)
+    const cy = clamp(top + clickPoint.y * box.height)
+    const size = 0.055
+    elements.push(
+      canvasElementSchema.parse({
+        id: 'capture-click-cursor',
+        type: 'cursor',
+        x: cx,
+        y: cy,
+        width: size / Math.max(0.5, canvasAspect),
+        height: size,
+        props: {
+          click: { color: accentColor, enabled: true, size: 1.8 },
+          fill: '#111111',
+          kind: 'pointer',
+          shadow: { ...FOCUS_SHADOW, blur: 6, offsetY: 2 },
+          stroke: '#ffffff',
+        },
+      })
+    )
+    if (clickPoint.stepNumber) {
+      const badgeSize = 0.06
+      elements.push(
+        canvasElementSchema.parse({
+          id: `capture-step-badge-${clickPoint.stepNumber}`,
+          type: 'badge',
+          x: clamp(cx - 0.045),
+          y: clamp(cy - 0.045),
+          width: badgeSize / Math.max(0.5, canvasAspect),
+          height: badgeSize,
+          props: {
+            background: accentColor,
+            borderColor: '#ffffff',
+            borderWidth: 3,
+            color: '#ffffff',
+            fontScale: 0.55,
+            number: clickPoint.stepNumber,
+            numbering: 'numeric',
+            shadow: FOCUS_SHADOW,
+            shape: 'circle',
+          },
+        })
+      )
+    }
+  }
+
+  return elements
 }
 
 /**
@@ -135,7 +285,7 @@ export async function renderWorkflowCreatives(request: WorkflowRenderRequest) {
   })
   const [brandKitResult, captureAssetResult, existing] = await Promise.all([
     request.brandKitId ? backendSDK(tenant).listBrandKits() : Promise.resolve({ brandKits: [] }),
-    request.focus
+    request.focus || request.clickPoint
       ? backendSDK(tenant)
           .findAssets({ ids: [request.captureAssetId] })
           .catch(() => ({ assets: [] }))
@@ -160,6 +310,9 @@ export async function renderWorkflowCreatives(request: WorkflowRenderRequest) {
         let design = reused ? await getDesign(tenant, reused.id) : null
         if (!design) {
           let document = template.build({
+            baselineScreenshot: request.baselineAssetId
+              ? `asset:${request.baselineAssetId}`
+              : undefined,
             headline: request.headline,
             screenshot: `asset:${request.captureAssetId}`,
             subheadline: request.subheadline,
@@ -178,17 +331,19 @@ export async function renderWorkflowCreatives(request: WorkflowRenderRequest) {
                 },
               ],
             })
-          // Spotlight the changed marker region in transformed canvas coordinates.
-          if (request.focus) {
-            const focusAnnotation = buildFocusAnnotation(
+          const accent = kit?.accent ?? '#3b82f6'
+          // Spotlight + callout magnifier + click ring elements aligned to screenshot geometry.
+          if (request.focus || request.clickPoint) {
+            const focusElements = buildFocusElements(
               document,
               request.focus,
               captureAspect,
-              kit?.accent ?? '#3b82f6'
+              accent,
+              request.clickPoint
             )
-            if (focusAnnotation) {
+            if (focusElements.length > 0) {
               document = patchDesignDocument(document, {
-                annotations: [...document.annotations, focusAnnotation],
+                elements: [...(document.elements ?? []), ...focusElements],
               })
             }
           }

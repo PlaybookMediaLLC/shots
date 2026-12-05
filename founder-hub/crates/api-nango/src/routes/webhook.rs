@@ -100,9 +100,28 @@ fn handle_forward_webhook(state: &AppState, body: &str) -> Result<()> {
         .get(forward.provider_config_key.as_str())
     {
         let handler = handler.clone();
-        tokio::spawn(async move {
-            handler(forward.payload).await;
-        });
+        match state.webhook_tasks.clone().try_acquire_owned() {
+            Ok(permit) => {
+                tokio::spawn(async move {
+                    let _permit = permit;
+                    if tokio::time::timeout(
+                        std::time::Duration::from_secs(30),
+                        handler(forward.payload),
+                    )
+                    .await
+                    .is_err()
+                    {
+                        tracing::warn!("nango_forward_webhook_handler_timed_out");
+                    }
+                });
+            }
+            Err(_) => {
+                tracing::warn!("nango_forward_webhook_dropped_at_capacity");
+                return Err(NangoError::ServiceUnavailable(
+                    "Webhook worker capacity exceeded; retry later".to_string(),
+                ));
+            }
+        }
     } else {
         tracing::info!(
             provider_config_key = %forward.provider_config_key,
@@ -186,6 +205,7 @@ pub(crate) async fn handle_auth_webhook(state: &AppState, payload: NangoAuthWebh
                 state.nango.clone(),
                 payload.provider_config_key.clone(),
                 payload.connection_id.clone(),
+                state.webhook_tasks.clone(),
             );
         }
     }

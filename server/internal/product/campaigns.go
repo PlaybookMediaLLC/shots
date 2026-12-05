@@ -183,12 +183,33 @@ type CampaignListFilter struct {
 	Sort           string
 }
 
+// CampaignListPage is a cursor-paginated page of campaigns.
+type CampaignListPage struct {
+	Campaigns  []CampaignItem `json:"campaigns"`
+	NextCursor *string        `json:"nextCursor,omitempty"`
+}
+
 func (c *Configuration) ListCampaigns(ctx context.Context, actor Actor, filters ...CampaignListFilter) ([]CampaignItem, error) {
+	page, err := c.listCampaigns(ctx, actor, filters...)
+	if err != nil {
+		return nil, err
+	}
+	return page.Campaigns, nil
+}
+
+// ListCampaignsPage returns one bounded page of campaigns plus nextCursor when
+// more rows follow.
+func (c *Configuration) ListCampaignsPage(ctx context.Context, actor Actor, filter CampaignListFilter) (*CampaignListPage, error) {
+	return c.listCampaigns(ctx, actor, filter)
+}
+
+func (c *Configuration) listCampaigns(ctx context.Context, actor Actor, filters ...CampaignListFilter) (*CampaignListPage, error) {
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}
 	query := c.client.Campaign.Query().Where(campaign.OrganizationID(actor.OrganizationID))
 	order := campaign.FieldCreatedAt
+	pageLimit := 0
 	if len(filters) > 0 {
 		filter := filters[0]
 		if filter.Limit < 1 || filter.Limit > 100 {
@@ -226,11 +247,18 @@ func (c *Configuration) ListCampaigns(ctx context.Context, actor Actor, filters 
 					campaign.And(campaign.CreatedAtEQ(cursor.CreatedAt), campaign.IDLT(cursor.ID))))
 			}
 		}
-		query.Limit(filter.Limit)
+		pageLimit = filter.Limit
+		query.Limit(filter.Limit + 1)
 	}
 	rows, err := query.Order(ent.Desc(order), ent.Desc(campaign.FieldID)).All(ctx)
 	if err != nil {
 		return nil, err
+	}
+	var nextCursor *string
+	if pageLimit > 0 && len(rows) > pageLimit {
+		rows = rows[:pageLimit]
+		lastID := rows[len(rows)-1].ID
+		nextCursor = &lastID
 	}
 	releaseIDs := []string{}
 	for _, row := range rows {
@@ -238,10 +266,13 @@ func (c *Configuration) ListCampaigns(ctx context.Context, actor Actor, filters 
 			releaseIDs = append(releaseIDs, *row.ReleaseID)
 		}
 	}
-	releases, err := c.client.Release.Query().Where(release.IDIn(releaseIDs...), release.OrganizationID(actor.OrganizationID)).
-		Select(release.FieldID, release.FieldTitle).All(ctx)
-	if err != nil {
-		return nil, err
+	var releases []*ent.Release
+	if len(releaseIDs) > 0 {
+		releases, err = c.client.Release.Query().Where(release.IDIn(releaseIDs...), release.OrganizationID(actor.OrganizationID)).
+			Select(release.FieldID, release.FieldTitle).All(ctx)
+		if err != nil {
+			return nil, err
+		}
 	}
 	linked := make(map[string]*ent.Release, len(releases))
 	for _, row := range releases {
@@ -257,7 +288,7 @@ func (c *Configuration) ListCampaigns(ctx context.Context, actor Actor, filters 
 		}
 		items = append(items, item)
 	}
-	return items, nil
+	return &CampaignListPage{Campaigns: items, NextCursor: nextCursor}, nil
 }
 
 func (c *Configuration) GetCampaign(ctx context.Context, actor Actor, id string) (*CampaignDetail, error) {
@@ -503,24 +534,32 @@ func (c *Configuration) CreateCampaign(ctx context.Context, actor Actor, input C
 		return nil, err
 	}
 	angleIDs := make([]string, 0, len(input.Angles))
-	for position, angle := range input.Angles {
-		angleID := cuid.New()
-		if _, err := tx.ContentAngle.Create().SetID(angleID).SetOrganizationID(actor.OrganizationID).
-			SetCampaignID(id).SetTitle(angle.Title).SetHook(angle.Hook).SetPosition(position).Save(ctx); err != nil {
+	if len(input.Angles) > 0 {
+		angleCreates := make([]*ent.ContentAngleCreate, 0, len(input.Angles))
+		for position, angle := range input.Angles {
+			angleID := cuid.New()
+			angleCreates = append(angleCreates, tx.ContentAngle.Create().SetID(angleID).SetOrganizationID(actor.OrganizationID).
+				SetCampaignID(id).SetTitle(angle.Title).SetHook(angle.Hook).SetPosition(position))
+			angleIDs = append(angleIDs, angleID)
+		}
+		if err := tx.ContentAngle.CreateBulk(angleCreates...).Exec(ctx); err != nil {
 			return nil, err
 		}
-		angleIDs = append(angleIDs, angleID)
 	}
-	for _, post := range input.Posts {
-		createPost := tx.CampaignPost.Create().SetID(cuid.New()).SetOrganizationID(actor.OrganizationID).
-			SetCampaignID(id).SetChannel(post.Channel).SetCopy(post.Copy).SetStatus(campaignpost.StatusDRAFT)
-		if post.AngleIndex != nil {
-			createPost.SetAngleID(angleIDs[*post.AngleIndex])
+	if len(input.Posts) > 0 {
+		postCreates := make([]*ent.CampaignPostCreate, 0, len(input.Posts))
+		for _, post := range input.Posts {
+			createPost := tx.CampaignPost.Create().SetID(cuid.New()).SetOrganizationID(actor.OrganizationID).
+				SetCampaignID(id).SetChannel(post.Channel).SetCopy(post.Copy).SetStatus(campaignpost.StatusDRAFT)
+			if post.AngleIndex != nil {
+				createPost.SetAngleID(angleIDs[*post.AngleIndex])
+			}
+			if post.CallToAction != nil && *post.CallToAction != "" {
+				createPost.SetCallToAction(*post.CallToAction)
+			}
+			postCreates = append(postCreates, createPost)
 		}
-		if post.CallToAction != nil && *post.CallToAction != "" {
-			createPost.SetCallToAction(*post.CallToAction)
-		}
-		if _, err := createPost.Save(ctx); err != nil {
+		if err := tx.CampaignPost.CreateBulk(postCreates...).Exec(ctx); err != nil {
 			return nil, err
 		}
 	}

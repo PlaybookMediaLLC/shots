@@ -77,6 +77,12 @@ async fn download_vtt(
         },
         Err(_) => return Vec::new(),
     };
+    read_bounded_vtt(response).await
+}
+
+pub(super) async fn read_bounded_vtt(
+    mut response: reqwest::Response,
+) -> Vec<anlg_meeting_import::TranscriptSegment> {
     if !response.status().is_success() {
         return Vec::new();
     }
@@ -86,11 +92,18 @@ async fn download_vtt(
     {
         return Vec::new();
     }
-    let Ok(bytes) = response.bytes().await else {
-        return Vec::new();
-    };
-    if bytes.len() > MAX_VTT_BYTES {
-        return Vec::new();
+    let mut bytes = Vec::new();
+    loop {
+        match response.chunk().await {
+            Ok(Some(chunk)) => {
+                if bytes.len().saturating_add(chunk.len()) > MAX_VTT_BYTES {
+                    return Vec::new();
+                }
+                bytes.extend_from_slice(&chunk);
+            }
+            Ok(None) => break,
+            Err(_) => return Vec::new(),
+        }
     }
     let Ok(body) = std::str::from_utf8(&bytes) else {
         return Vec::new();

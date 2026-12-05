@@ -58,7 +58,7 @@ const cases: [string, DraftChannel, MediaFacts[], string][] = [
   ['linkedin quicktime', 'linkedin', [mov], 'Export it as MP4'],
   ['linkedin pdf attachment', 'linkedin', [row('application/pdf', 1000)], 'document option'],
   ['instagram empty', 'instagram', [], 'needs at least one'],
-  ['tiktok empty', 'tiktok', [], 'needs one video'],
+  ['tiktok empty', 'tiktok', [], 'needs at least one image or video'],
   ['instagram png is converted', 'instagram', [png], ''],
   ['instagram gif', 'instagram', [gif], 'animation'],
   ['instagram narrow', 'instagram', [row('image/jpeg', 1000, 300, 300)], 'at least 320 pixels'],
@@ -117,20 +117,31 @@ test('every destination names where its numbers come from and when they were rea
   }
 })
 
-test('video destinations require exactly one MP4 and refuse photos', () => {
-  for (const channel of ['tiktok', 'youtube'] as const) {
-    assert.equal(mediaProblems(channel, []).length > 0, true)
-    assert.equal(mediaProblems(channel, [{ mimeType: 'image/png' }]).length > 0, true)
-    assert.equal(mediaProblems(channel, [{ mimeType: 'image/*' }]).length > 0, true)
-    assert.equal(
-      mediaProblems(channel, [{ mimeType: 'video/mp4', durationMs: 5000, bytes: 1000 }]).length,
-      0
-    )
-    assert.equal(
-      mediaProblems(channel, [{ mimeType: 'video/mp4' }, { mimeType: 'video/mp4' }]).length > 0,
-      true
-    )
-  }
+test('youtube requires one MP4 and refuses photos; tiktok accepts one MP4 or JPEG/WebP photo carousels', () => {
+  assert.equal(mediaProblems('youtube', []).length > 0, true)
+  assert.equal(mediaProblems('youtube', [{ mimeType: 'image/png' }]).length > 0, true)
+  assert.equal(mediaProblems('youtube', [{ mimeType: 'image/*' }]).length > 0, true)
+  assert.equal(
+    mediaProblems('youtube', [{ mimeType: 'video/mp4', durationMs: 5000, bytes: 1000 }]).length,
+    0
+  )
+  assert.equal(
+    mediaProblems('youtube', [{ mimeType: 'video/mp4' }, { mimeType: 'video/mp4' }]).length > 0,
+    true
+  )
+
+  assert.equal(mediaProblems('tiktok', []).length > 0, true)
+  assert.equal(mediaProblems('tiktok', [photo, row('image/webp', 1000)]).length, 0)
+  assert.equal(mediaProblems('tiktok', [png]).length > 0, true)
+  assert.equal(mediaProblems('tiktok', [photo, mp4]).length > 0, true)
+  assert.equal(
+    mediaProblems('tiktok', [{ mimeType: 'video/mp4', durationMs: 5000, bytes: 1000 }]).length,
+    0
+  )
+  assert.equal(
+    mediaProblems('tiktok', [{ mimeType: 'video/mp4' }, { mimeType: 'video/mp4' }]).length > 0,
+    true
+  )
 })
 
 test('a pin is one image or video; a Facebook Page post is text, photos or one video', () => {

@@ -1007,6 +1007,77 @@ func TestContentBatches(t *testing.T) {
 		}
 	})
 
+	t.Run("batch validation isolates media fallback errors and enforces archived, approval, and prohibited-term gates", func(t *testing.T) {
+		batch, err := repo.CreateContentBatch(ctx, owner, ContentBatchInput{Title: "Gates"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		good := item("gates", 0, photos[0])
+		good.ChannelConnectionIDs = []string{linkedin}
+		badMedia := item("gates", 1, photos[0])
+		badMedia.ChannelConnectionIDs = []string{linkedin}
+		archivedItem := item("gates", 2, photos[0])
+		archivedItem.ChannelConnectionIDs = []string{linkedin}
+		batch, err = repo.AddContentBatchItems(ctx, owner, batch.ID, []ContentBatchItemInput{good, badMedia, archivedItem})
+		if err != nil {
+			t.Fatal(err)
+		}
+		draftAll(batch)
+		batch, err = repo.GetContentBatch(ctx, owner, batch.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// Archive the third draft.
+		if _, err := w.db.SQL.ExecContext(ctx, `UPDATE content_draft SET status='archived' WHERE id=$1`, *batch.Items[2].DraftID); err != nil {
+			t.Fatal(err)
+		}
+		// Item 1 references a nonexistent asset ID, triggering prepareDraftImages batch fallback;
+		// Item 0 must still succeed and Item 2 must report the archived refusal without triggering prep errors.
+		rows := []BatchValidationRow{
+			{
+				ItemID:  batch.Items[0].ID,
+				Version: batch.Items[0].Draft.Version,
+				Targets: []ContentDraftScheduleTarget{{ChannelConnectionID: linkedin, Caption: "Clean caption", AssetIDs: batch.Items[0].Draft.AssetIDs}},
+			},
+			{
+				ItemID:  batch.Items[1].ID,
+				Version: batch.Items[1].Draft.Version,
+				Targets: []ContentDraftScheduleTarget{{ChannelConnectionID: linkedin, Caption: "Missing asset", AssetIDs: []string{"cmissingasset000000000000"}}},
+			},
+			{
+				ItemID:  batch.Items[2].ID,
+				Version: batch.Items[2].Draft.Version,
+				Targets: []ContentDraftScheduleTarget{{ChannelConnectionID: linkedin, Caption: "Archived draft", AssetIDs: batch.Items[2].Draft.AssetIDs}},
+			},
+		}
+		results, err := repo.ValidateContentBatch(ctx, owner, batch.ID, rows)
+		if err != nil || len(results) != 3 {
+			t.Fatalf("gate results=%+v err=%v", results, err)
+		}
+		if !results[0].Valid || results[0].Error != "" {
+			t.Fatalf("valid item failed after sibling fallback: %+v", results[0])
+		}
+		if results[1].Valid || results[1].Error == "" {
+			t.Fatalf("missing asset item unexpectedly passed: %+v", results[1])
+		}
+		if results[2].Valid || !strings.Contains(results[2].Error, "Restore this draft") {
+			t.Fatalf("archived item error=%+v", results[2])
+		}
+		// Enabling workspace approval blocks unapproved drafts in batch validation.
+		reqApproval := true
+		if _, err := repo.UpdateContentDraftSettings(ctx, owner, ContentDraftSettingsUpdate{RequireApproval: &reqApproval}); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() {
+			off := false
+			_, _ = repo.UpdateContentDraftSettings(ctx, owner, ContentDraftSettingsUpdate{RequireApproval: &off})
+		})
+		approvalRes, err := repo.ValidateContentBatch(ctx, owner, batch.ID, rows[:1])
+		if err != nil || len(approvalRes) != 1 || approvalRes[0].Valid || !strings.Contains(approvalRes[0].Error, "approves drafts") {
+			t.Fatalf("approval gate result=%+v err=%v", approvalRes, err)
+		}
+	})
+
 	t.Run("another workspace and a private set cannot see the batch", func(t *testing.T) {
 		batches, err := repo.ListContentBatches(ctx, owner)
 		if err != nil || len(batches) < 4 {

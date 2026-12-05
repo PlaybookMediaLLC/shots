@@ -155,12 +155,12 @@ export async function runWorkspaceAssistantTurn(
   }
 ) {
   const backend = backendSDK(access)
-  const [paidDecision, workspace, limit] = await Promise.all([
-    backend.getFeatureDecision('workspace:paid'),
+  const [useDecision, workspace, limit] = await Promise.all([
+    backend.getFeatureDecision('workspace:use'),
     backend.getWorkspace(),
     checkRateLimit(`assistant-ai:${access.organizationId}`, ASSISTANT_AI_RATE_LIMIT),
   ])
-  if (!paidDecision.allowed || workspace.workspace?.workspaceSettings?.aiAgentEnabled === false) {
+  if (!useDecision.allowed || workspace.workspace?.workspaceSettings?.aiAgentEnabled === false) {
     throw new AssistantRefusal('AI is turned off for this workspace.', 403)
   }
 

@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	entsql "entgo.io/ent/dialect/sql"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/agentauthorization"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/apikey"
@@ -308,7 +309,8 @@ func (c *Configuration) TransferOwnership(ctx context.Context, actor Actor, memb
 		return err
 	}
 	defer tx.Rollback()
-	if err := lockWorkspaceMembership(ctx, tx, actor); err != nil {
+	requesterID, requesterRole, err := lockWorkspaceMembershipRow(ctx, tx, actor)
+	if err != nil {
 		return err
 	}
 	if err := NewConfiguration(tx.Client()).AuthorizeSensitive(ctx, actor); err != nil {
@@ -318,37 +320,42 @@ func (c *Configuration) TransferOwnership(ctx context.Context, actor Actor, memb
 		return err
 	}
 
-	requester, err := tx.Member.Query().Where(member.OrganizationID(actor.OrganizationID), member.UserID(actor.UserID)).Only(ctx)
-	if ent.IsNotFound(err) || (err == nil && requester.Role != "owner") {
+	if requesterID == "" || requesterRole != "owner" {
 		return forbidden("Only the workspace owner can transfer ownership.")
 	}
-	if err != nil {
+	var (
+		recipientID     string
+		recipientUserID string
+		recipientRole   string
+		recipientFound  bool
+	)
+	if err := tx.Client().PlatformQuery(ctx,
+		`SELECT id, "userId", role FROM member WHERE id=$1 AND "organizationId"=$2 FOR UPDATE`,
+		[]any{memberID, actor.OrganizationID},
+		func(row entsql.ColumnScanner) error {
+			recipientFound = true
+			return row.Scan(&recipientID, &recipientUserID, &recipientRole)
+		},
+	); err != nil {
 		return err
 	}
-	if _, err := tx.PlatformExec(ctx, `SELECT id FROM member WHERE id=$1 AND "organizationId"=$2 FOR UPDATE`, memberID, actor.OrganizationID); err != nil {
-		return err
-	}
-	recipient, err := tx.Member.Query().Where(member.ID(memberID), member.OrganizationID(actor.OrganizationID)).Only(ctx)
-	if ent.IsNotFound(err) {
+	if !recipientFound {
 		return notFound("Member not found.")
 	}
-	if err != nil {
-		return err
-	}
-	if recipient.ID == requester.ID {
+	if recipientID == requesterID {
 		return invalid("Choose another workspace member.")
 	}
-	if recipient.Role == "owner" {
+	if recipientRole == "owner" {
 		return conflict("This member is already an owner.")
 	}
-	count, err := tx.Member.Update().Where(member.ID(requester.ID), member.Role("owner")).SetRole("admin").Save(ctx)
+	count, err := tx.Member.Update().Where(member.ID(requesterID), member.Role("owner")).SetRole("admin").Save(ctx)
 	if err != nil {
 		return err
 	}
 	if count != 1 {
 		return conflict("Member role changed. Please retry.")
 	}
-	count, err = tx.Member.Update().Where(member.ID(recipient.ID), member.OrganizationID(actor.OrganizationID),
+	count, err = tx.Member.Update().Where(member.ID(recipientID), member.OrganizationID(actor.OrganizationID),
 		member.RoleNEQ("owner")).SetRole("owner").Save(ctx)
 	if err != nil {
 		return err
@@ -356,7 +363,7 @@ func (c *Configuration) TransferOwnership(ctx context.Context, actor Actor, memb
 	if count != 1 {
 		return conflict("Member role changed. Please retry.")
 	}
-	if err := recordProductActivity(ctx, tx, actor, "workspace.ownership_transferred", "product.workspace_ownership_transferred", "member", memberID, map[string]any{"affectedUserId": recipient.UserID}); err != nil {
+	if err := recordProductActivity(ctx, tx, actor, "workspace.ownership_transferred", "product.workspace_ownership_transferred", "member", memberID, map[string]any{"affectedUserId": recipientUserID}); err != nil {
 		return err
 	}
 	if err := tx.Commit(); err != nil {

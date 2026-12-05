@@ -1,10 +1,12 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import JSZip from 'jszip'
 import { trackEvent } from '@/lib/analytics'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
+import { startPostWithAssets } from '@/components/write/pending-draft'
 import { saveExportToWorkspace } from '@/lib/workspace/save-export'
 import { renderStoryOutput, downloadBlob } from '@/lib/creative-sets/delivery'
 import { outputDimensions, storyForOutput } from '@/lib/creative-sets/document'
@@ -170,6 +172,35 @@ export function StorySetExport({
       setBusy(false)
     }
   }
+  const router = useRouter()
+  async function postInPublish() {
+    setBusy(true)
+    setError(null)
+    try {
+      const assets: { id: string; mediaType: string }[] = []
+      for (const item of items) {
+        if (!item.result) continue
+        if (item.asset?.startsWith('asset:')) {
+          assets.push({ id: item.asset.slice('asset:'.length), mediaType: item.result.blob.type || 'image/png' })
+          continue
+        }
+        const uploaded = await saveExportToWorkspace({
+          blob: item.result.blob,
+          fileName: item.result.manifest.fileName,
+          trpcClient: session.client,
+        })
+        item.asset = `asset:${uploaded.assetId}`
+        assets.push({ id: uploaded.assetId, mediaType: item.result.blob.type || 'image/png' })
+      }
+      if (assets.length > 0) {
+        await startPostWithAssets(assets, (id) => router.push(`/publish/${encodeURIComponent(id)}`))
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not open Publish draft.')
+    } finally {
+      setBusy(false)
+    }
+  }
   return (
     <Dialog
       open
@@ -277,6 +308,14 @@ export function StorySetExport({
             disabled={!ready || busy || saved}
           >
             {saved ? 'Saved to assets' : 'Save to workspace assets'}
+          </Button>
+          <Button
+            variant="outline"
+            hidden={!canSave}
+            onClick={() => void postInPublish()}
+            disabled={!ready || busy}
+          >
+            Post in Publish
           </Button>
           <Button onClick={() => void zip()} disabled={!ready || busy}>
             Download ZIP

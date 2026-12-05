@@ -275,6 +275,7 @@ func (c *Configuration) checkPost(ctx context.Context, actor Actor, plan *postPl
 	if err := c.prepareDraftMedia(ctx, actor, &schedule, nil); err != nil {
 		return err
 	}
+	standings := c.prefetchAccountStandings(ctx, actor, &plan.setID, schedule.Targets, nil)
 	tx, err := c.client.Tx(ctx)
 	if err != nil {
 		return err
@@ -290,8 +291,9 @@ func (c *Configuration) checkPost(ctx context.Context, actor Actor, plan *postPl
 	if err := requireAllowedCopy(ctx, tx.Client(), actor.OrganizationID, &plan.setID, captions...); err != nil {
 		return err
 	}
-	_, _, err = c.draftTargetConnections(ctx, tx, &ent.ContentDraft{OrganizationID: actor.OrganizationID, SocialSetID: &plan.setID,
-		Kind: contentdraft.KindStandard}, schedule.Targets, nil)
+	bound := c.withClient(tx.Client())
+	_, _, err = bound.draftTargetConnections(ctx, tx, &ent.ContentDraft{OrganizationID: actor.OrganizationID, SocialSetID: &plan.setID,
+		Kind: contentdraft.KindStandard}, schedule.Targets, nil, standings)
 	return err
 }
 

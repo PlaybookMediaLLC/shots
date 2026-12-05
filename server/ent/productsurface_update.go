@@ -91,6 +91,44 @@ func (_u *ProductSurfaceUpdate) SetNillableEnvironment(v *string) *ProductSurfac
 	return _u
 }
 
+// SetEnvironmentProfileID sets the "environment_profile_id" field.
+func (_u *ProductSurfaceUpdate) SetEnvironmentProfileID(v string) *ProductSurfaceUpdate {
+	_u.mutation.SetEnvironmentProfileID(v)
+	return _u
+}
+
+// SetNillableEnvironmentProfileID sets the "environment_profile_id" field if the given value is not nil.
+func (_u *ProductSurfaceUpdate) SetNillableEnvironmentProfileID(v *string) *ProductSurfaceUpdate {
+	if v != nil {
+		_u.SetEnvironmentProfileID(*v)
+	}
+	return _u
+}
+
+// ClearEnvironmentProfileID clears the value of the "environment_profile_id" field.
+func (_u *ProductSurfaceUpdate) ClearEnvironmentProfileID() *ProductSurfaceUpdate {
+	_u.mutation.ClearEnvironmentProfileID()
+	return _u
+}
+
+// SetCodePathGlobs sets the "code_path_globs" field.
+func (_u *ProductSurfaceUpdate) SetCodePathGlobs(v []string) *ProductSurfaceUpdate {
+	_u.mutation.SetCodePathGlobs(v)
+	return _u
+}
+
+// AppendCodePathGlobs appends value to the "code_path_globs" field.
+func (_u *ProductSurfaceUpdate) AppendCodePathGlobs(v []string) *ProductSurfaceUpdate {
+	_u.mutation.AppendCodePathGlobs(v)
+	return _u
+}
+
+// ClearCodePathGlobs clears the value of the "code_path_globs" field.
+func (_u *ProductSurfaceUpdate) ClearCodePathGlobs() *ProductSurfaceUpdate {
+	_u.mutation.ClearCodePathGlobs()
+	return _u
+}
+
 // SetDescription sets the "description" field.
 func (_u *ProductSurfaceUpdate) SetDescription(v string) *ProductSurfaceUpdate {
 	_u.mutation.SetDescription(v)
@@ -246,6 +284,23 @@ func (_u *ProductSurfaceUpdate) sqlSave(ctx context.Context) (_node int, err err
 	if value, ok := _u.mutation.Environment(); ok {
 		_spec.SetField(productsurface.FieldEnvironment, field.TypeString, value)
 	}
+	if value, ok := _u.mutation.EnvironmentProfileID(); ok {
+		_spec.SetField(productsurface.FieldEnvironmentProfileID, field.TypeString, value)
+	}
+	if _u.mutation.EnvironmentProfileIDCleared() {
+		_spec.ClearField(productsurface.FieldEnvironmentProfileID, field.TypeString)
+	}
+	if value, ok := _u.mutation.CodePathGlobs(); ok {
+		_spec.SetField(productsurface.FieldCodePathGlobs, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedCodePathGlobs(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, productsurface.FieldCodePathGlobs, value)
+		})
+	}
+	if _u.mutation.CodePathGlobsCleared() {
+		_spec.ClearField(productsurface.FieldCodePathGlobs, field.TypeJSON)
+	}
 	if value, ok := _u.mutation.Description(); ok {
 		_spec.SetField(productsurface.FieldDescription, field.TypeString, value)
 	}
@@ -362,6 +417,44 @@ func (_u *ProductSurfaceUpdateOne) SetNillableEnvironment(v *string) *ProductSur
 	if v != nil {
 		_u.SetEnvironment(*v)
 	}
+	return _u
+}
+
+// SetEnvironmentProfileID sets the "environment_profile_id" field.
+func (_u *ProductSurfaceUpdateOne) SetEnvironmentProfileID(v string) *ProductSurfaceUpdateOne {
+	_u.mutation.SetEnvironmentProfileID(v)
+	return _u
+}
+
+// SetNillableEnvironmentProfileID sets the "environment_profile_id" field if the given value is not nil.
+func (_u *ProductSurfaceUpdateOne) SetNillableEnvironmentProfileID(v *string) *ProductSurfaceUpdateOne {
+	if v != nil {
+		_u.SetEnvironmentProfileID(*v)
+	}
+	return _u
+}
+
+// ClearEnvironmentProfileID clears the value of the "environment_profile_id" field.
+func (_u *ProductSurfaceUpdateOne) ClearEnvironmentProfileID() *ProductSurfaceUpdateOne {
+	_u.mutation.ClearEnvironmentProfileID()
+	return _u
+}
+
+// SetCodePathGlobs sets the "code_path_globs" field.
+func (_u *ProductSurfaceUpdateOne) SetCodePathGlobs(v []string) *ProductSurfaceUpdateOne {
+	_u.mutation.SetCodePathGlobs(v)
+	return _u
+}
+
+// AppendCodePathGlobs appends value to the "code_path_globs" field.
+func (_u *ProductSurfaceUpdateOne) AppendCodePathGlobs(v []string) *ProductSurfaceUpdateOne {
+	_u.mutation.AppendCodePathGlobs(v)
+	return _u
+}
+
+// ClearCodePathGlobs clears the value of the "code_path_globs" field.
+func (_u *ProductSurfaceUpdateOne) ClearCodePathGlobs() *ProductSurfaceUpdateOne {
+	_u.mutation.ClearCodePathGlobs()
 	return _u
 }
 
@@ -549,6 +642,23 @@ func (_u *ProductSurfaceUpdateOne) sqlSave(ctx context.Context) (_node *ProductS
 	}
 	if value, ok := _u.mutation.Environment(); ok {
 		_spec.SetField(productsurface.FieldEnvironment, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.EnvironmentProfileID(); ok {
+		_spec.SetField(productsurface.FieldEnvironmentProfileID, field.TypeString, value)
+	}
+	if _u.mutation.EnvironmentProfileIDCleared() {
+		_spec.ClearField(productsurface.FieldEnvironmentProfileID, field.TypeString)
+	}
+	if value, ok := _u.mutation.CodePathGlobs(); ok {
+		_spec.SetField(productsurface.FieldCodePathGlobs, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedCodePathGlobs(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, productsurface.FieldCodePathGlobs, value)
+		})
+	}
+	if _u.mutation.CodePathGlobsCleared() {
+		_spec.ClearField(productsurface.FieldCodePathGlobs, field.TypeJSON)
 	}
 	if value, ok := _u.mutation.Description(); ok {
 		_spec.SetField(productsurface.FieldDescription, field.TypeString, value)

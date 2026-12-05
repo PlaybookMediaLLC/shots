@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"slices"
 	"strconv"
 	"sync"
 	"time"
@@ -43,6 +44,7 @@ func New() (Store, error) {
 		return nil, err
 	}
 	opts.DialTimeout = 10 * time.Second
+	telemetry.ApplyRedisDefaults(opts)
 	c := goredis.NewClient(opts)
 	telemetry.InstrumentRedis("social", c)
 	return &client{c: c, owned: true}, nil
@@ -77,10 +79,8 @@ func (r *client) Get(ctx context.Context, key string) (string, bool, error) {
 	return value, err == nil, err
 }
 
-var takeScript = goredis.NewScript(`local value = redis.call('GET', KEYS[1]); if value then redis.call('DEL', KEYS[1]) end; return value`)
-
 func (r *client) Take(ctx context.Context, key string) (string, bool, error) {
-	value, err := takeScript.Run(ctx, r.c, []string{key}).Text()
+	value, err := r.c.GetDel(ctx, key).Result()
 	if errors.Is(err, goredis.Nil) {
 		return "", false, nil
 	}
@@ -89,6 +89,19 @@ func (r *client) Take(ctx context.Context, key string) (string, bool, error) {
 
 func (r *client) Set(ctx context.Context, key, value string, ttl time.Duration) error {
 	return r.c.Set(ctx, key, value, ttl).Err()
+}
+
+// SetMany writes multiple key-value pairs with a shared TTL in one pipelined round trip.
+func (r *client) SetMany(ctx context.Context, entries [][2]string, ttl time.Duration) error {
+	if len(entries) == 0 {
+		return nil
+	}
+	pipe := r.c.Pipeline()
+	for _, entry := range entries {
+		pipe.Set(ctx, entry[0], entry[1], ttl)
+	}
+	_, err := pipe.Exec(ctx)
+	return err
 }
 
 func (r *client) SetNX(ctx context.Context, key, value string, ttl time.Duration) (bool, error) {
@@ -134,8 +147,9 @@ type entry struct {
 
 // Memory is the in-memory stand-in (the original app's MockRedis), with expiry.
 type Memory struct {
-	mu   sync.Mutex
-	data map[string]*entry
+	mu        sync.Mutex
+	data      map[string]*entry
+	lastSweep time.Time
 }
 
 func NewMemory() *Memory { return &Memory{data: map[string]*entry{}} }
@@ -175,9 +189,71 @@ func (m *Memory) Take(_ context.Context, key string) (string, bool, error) {
 	return "", false, nil
 }
 
+const (
+	memorySweepThreshold = 1000
+	memorySweepInterval  = 5 * time.Second
+	memoryMaxEntries     = 50_000
+	memoryEvictBatch     = 1000
+)
+
+func (m *Memory) sweepLocked() {
+	if len(m.data) < memorySweepThreshold {
+		return
+	}
+	now := time.Now()
+	atCap := len(m.data) >= memoryMaxEntries
+	if !atCap && !m.lastSweep.IsZero() && now.Sub(m.lastSweep) < memorySweepInterval {
+		return
+	}
+	m.lastSweep = now
+	for k, e := range m.data {
+		if !e.expires.IsZero() && now.After(e.expires) {
+			delete(m.data, k)
+		}
+	}
+	if len(m.data) < memoryMaxEntries {
+		return
+	}
+	// Evict a bounded batch of soonest-expiring keys in O(N log N) rather than
+	// wiping all live locks, OAuth tokens, and persistent (ttl == 0) keys.
+	target := len(m.data) - memoryMaxEntries + memoryEvictBatch
+	type expiringKey struct {
+		key     string
+		expires time.Time
+	}
+	candidates := make([]expiringKey, 0, len(m.data))
+	for k, e := range m.data {
+		if !e.expires.IsZero() {
+			candidates = append(candidates, expiringKey{key: k, expires: e.expires})
+		}
+	}
+	slices.SortFunc(candidates, func(a, b expiringKey) int {
+		return a.expires.Compare(b.expires)
+	})
+	evicted := 0
+	for _, c := range candidates {
+		if evicted >= target {
+			break
+		}
+		delete(m.data, c.key)
+		evicted++
+	}
+	if evicted < target {
+		// Fallback only if remaining entries are non-expiring.
+		for k := range m.data {
+			delete(m.data, k)
+			evicted++
+			if evicted >= target {
+				break
+			}
+		}
+	}
+}
+
 func (m *Memory) Set(_ context.Context, key, value string, ttl time.Duration) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	m.sweepLocked()
 	m.data[key] = &entry{value: value, expires: expiry(ttl)}
 	return nil
 }
@@ -188,6 +264,7 @@ func (m *Memory) SetNX(_ context.Context, key, value string, ttl time.Duration) 
 	if m.live(key) != nil {
 		return false, nil
 	}
+	m.sweepLocked()
 	m.data[key] = &entry{value: value, expires: expiry(ttl)}
 	return true, nil
 }
@@ -206,6 +283,7 @@ func (m *Memory) RPush(_ context.Context, key string, values ...string) (int64, 
 	defer m.mu.Unlock()
 	e := m.live(key)
 	if e == nil {
+		m.sweepLocked()
 		e = &entry{}
 		m.data[key] = e
 	}
@@ -250,6 +328,7 @@ func (m *Memory) Incr(_ context.Context, key string, ttl time.Duration) (int64, 
 	defer m.mu.Unlock()
 	e := m.live(key)
 	if e == nil {
+		m.sweepLocked()
 		e = &entry{value: "0", expires: expiry(ttl)}
 		m.data[key] = e
 	}

@@ -108,23 +108,17 @@ func (c *Configuration) TransitionCampaign(ctx context.Context, actor Actor, id,
 	if len(roles) == 0 {
 		return nil, publishing.ErrConflict
 	}
-	if err := c.authorizeRoles(ctx, actor, roles...); err != nil {
+	bound := c.withClient(tx.Client())
+	if err := bound.authorizeRoles(ctx, actor, roles...); err != nil {
 		return nil, err
-	}
-	if to == campaign.StatusREADY_FOR_REVIEW {
-		posts, err := tx.CampaignPost.Query().Where(campaignpost.CampaignID(id),
-			campaignpost.OrganizationID(actor.OrganizationID)).Count(ctx)
-		if err != nil {
-			return nil, err
-		}
-		if posts == 0 {
-			return nil, publishing.ErrConflict
-		}
 	}
 	if to == campaign.StatusREADY_FOR_REVIEW || to == campaign.StatusAPPROVED {
 		posts, err := tx.CampaignPost.Query().Where(campaignpost.CampaignID(id), campaignpost.OrganizationID(actor.OrganizationID)).All(ctx)
 		if err != nil {
 			return nil, err
+		}
+		if to == campaign.StatusREADY_FOR_REVIEW && len(posts) == 0 {
+			return nil, publishing.ErrConflict
 		}
 		for _, post := range posts {
 			if err := validateCampaignPostReview(post); err != nil {

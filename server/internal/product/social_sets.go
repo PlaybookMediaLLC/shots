@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/postoptions"
 	"log/slog"
@@ -31,10 +32,12 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/schema"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/socialset"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/socialsetwritingsample"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/weeklydigestconfig"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publishing"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/upload"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/socialidentity"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/socialplatform"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/workspaceplan"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/workspaceroles"
 	"github.com/lucsky/cuid"
 )
@@ -123,8 +126,12 @@ type SocialSetRecord struct {
 	OwnerUserID                 *string                `json:"ownerUserId"`
 	PostingSlots                []schema.QueueSlot     `json:"postingSlots"`
 	PrimaryPlatform             *string                `json:"primaryPlatform"`
+	PublicBio                   *string                `json:"publicBio,omitempty"`
+	PublicEmailCapture          bool                   `json:"publicEmailCapture"`
+	PublicIndexable             bool                   `json:"publicIndexable"`
 	PublicProfile               bool                   `json:"publicProfile"`
 	PublicSlug                  string                 `json:"publicSlug"`
+	PublicWebsiteURL            *string                `json:"publicWebsiteUrl,omitempty"`
 	TimeZone                    string                 `json:"timeZone"`
 	UpdatedAt                   time.Time              `json:"updatedAt"`
 	Version                     int                    `json:"version"`
@@ -167,9 +174,13 @@ type SocialSetUpdate struct {
 	NaturalPostingWindowMinutes *int                `json:"naturalPostingWindowMinutes"`
 	PostingSlots                *[]schema.QueueSlot `json:"postingSlots"`
 	// PrimaryPlatform is one of the default platforms; empty clears it.
-	PrimaryPlatform *string `json:"primaryPlatform"`
-	PublicProfile   *bool   `json:"publicProfile"`
-	TimeZone        *string `json:"timeZone"`
+	PrimaryPlatform    *string `json:"primaryPlatform"`
+	PublicBio          *string `json:"publicBio"`
+	PublicEmailCapture *bool   `json:"publicEmailCapture"`
+	PublicIndexable    *bool   `json:"publicIndexable"`
+	PublicProfile      *bool   `json:"publicProfile"`
+	PublicWebsiteURL   *string `json:"publicWebsiteUrl"`
+	TimeZone           *string `json:"timeZone"`
 }
 
 // SocialSetVersionConflictError refuses a write made against an older version.
@@ -231,15 +242,25 @@ func (c *Configuration) visibleSocialSetIDs(ctx context.Context, actor Actor) ([
 	return ids, nil
 }
 
+// hiddenPrivateSocialSetIDs returns private social set IDs in actor's
+// organization that actor may not view (RFC 024: non-owner members and API
+// keys never see private social sets).
+func hiddenPrivateSocialSetIDs(ctx context.Context, client *ent.Client, actor Actor) ([]string, error) {
+	query := client.SocialSet.Query().Where(
+		socialset.OrganizationID(actor.OrganizationID),
+		socialset.VisibilityEQ(socialset.VisibilityPRIVATE),
+	)
+	if actor.IsSession() {
+		query.Where(socialset.Or(socialset.OwnerUserIDIsNil(), socialset.OwnerUserIDNEQ(actor.UserID)))
+	}
+	return query.IDs(ctx)
+}
+
 // VisibleConnections drops the accounts of private sets the actor does not
 // own: a private set's accounts are its owner's alone, and an API key sees no
 // private set (RFC 024).
 func (c *Configuration) VisibleConnections(ctx context.Context, actor Actor, connections []*ent.ChannelConnection) ([]*ent.ChannelConnection, error) {
-	query := c.client.SocialSet.Query().Where(socialset.OrganizationID(actor.OrganizationID), socialset.VisibilityEQ(socialset.VisibilityPRIVATE))
-	if actor.IsSession() {
-		query.Where(socialset.Or(socialset.OwnerUserIDIsNil(), socialset.OwnerUserIDNEQ(actor.UserID)))
-	}
-	hidden, err := query.IDs(ctx)
+	hidden, err := hiddenPrivateSocialSetIDs(ctx, c.client, actor)
 	if err != nil {
 		return nil, err
 	}
@@ -279,26 +300,38 @@ func (c *Configuration) defaultSocialSet(ctx context.Context, organizationID str
 	}
 	tx, err := c.client.Tx(ctx)
 	if err != nil {
+		if errors.Is(err, ent.ErrTxStarted) || strings.Contains(err.Error(), "cannot start a transaction within a transaction") {
+			return c.createDefaultSocialSet(ctx, c.client, organizationID, find)
+		}
 		return nil, err
 	}
 	defer tx.Rollback()
-	if _, err := tx.PlatformExec(ctx, `SELECT pg_advisory_xact_lock(hashtext('social-set-default:' || $1))`, organizationID); err != nil {
+	created, err := c.createDefaultSocialSet(ctx, tx.Client(), organizationID, find)
+	if err != nil {
 		return nil, err
 	}
-	found, err = find(tx.Client())
+	return created.Unwrap(), tx.Commit()
+}
+
+func (c *Configuration) createDefaultSocialSet(ctx context.Context, client *ent.Client, organizationID string, find func(*ent.Client) (*ent.SocialSet, error)) (*ent.SocialSet, error) {
+	if err := client.PlatformQuery(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('social-set-default:' || $1, 0))`, []any{organizationID}, func(entsql.ColumnScanner) error { return nil }); err != nil {
+		return nil, err
+	}
+	found, err := find(client)
 	if err == nil {
-		return found, tx.Commit()
+		return found, nil
 	}
 	if !ent.IsNotFound(err) {
 		return nil, err
 	}
-	workspace, err := tx.Organization.Query().Where(organization.ID(organizationID)).Only(ctx)
+	workspace, err := client.Organization.Query().Where(organization.ID(organizationID)).Only(ctx)
 	if err != nil {
 		return nil, err
 	}
-	_, zone := c.workspaceZone(ctx, organizationID)
+	bound := c.withClient(client)
+	_, zone := bound.workspaceZone(ctx, organizationID)
 	slots := defaultQueueSlots
-	if saved, err := tx.ContentDraftSettings.Query().Where(contentdraftsettings.ID(organizationID)).Only(ctx); err == nil {
+	if saved, err := client.ContentDraftSettings.Query().Where(contentdraftsettings.ID(organizationID)).Only(ctx); err == nil {
 		slots = saved.PostingSlots
 	} else if !ent.IsNotFound(err) {
 		return nil, err
@@ -307,7 +340,7 @@ func (c *Configuration) defaultSocialSet(ctx context.Context, organizationID str
 	if name == "" {
 		name = "Workspace"
 	}
-	created, err := tx.SocialSet.Create().SetID(cuid.New()).SetOrganizationID(organizationID).
+	created, err := client.SocialSet.Create().SetID(cuid.New()).SetOrganizationID(organizationID).
 		SetName(truncateRunes(name, socialSetNameLimit)).SetTimeZone(zone).SetPostingSlots(slots).
 		SetPublicSlug(randomSlug()).Save(ctx)
 	if err != nil {
@@ -315,7 +348,7 @@ func (c *Configuration) defaultSocialSet(ctx context.Context, organizationID str
 	}
 	// Adopt the accounts that belong to no set yet: the oldest of each
 	// platform, which also become the set's defaults for new drafts, in order.
-	orphans, err := tx.ChannelConnection.Query().Where(channelconnection.OrganizationID(organizationID),
+	orphans, err := client.ChannelConnection.Query().Where(channelconnection.OrganizationID(organizationID),
 		channelconnection.SocialSetIDIsNil(), channelconnection.StatusEQ(channelconnection.StatusACTIVE)).
 		Order(ent.Asc(channelconnection.FieldCreatedAt), ent.Asc(channelconnection.FieldID)).All(ctx)
 	if err != nil {
@@ -327,7 +360,7 @@ func (c *Configuration) defaultSocialSet(ctx context.Context, organizationID str
 			continue
 		}
 		// An account a concurrent connection placed in a set since the read stays there.
-		_, err := tx.ChannelConnection.UpdateOneID(connection.ID).Where(channelconnection.SocialSetIDIsNil()).SetSocialSetID(created.ID).Save(ctx)
+		_, err := client.ChannelConnection.UpdateOneID(connection.ID).Where(channelconnection.SocialSetIDIsNil()).SetSocialSetID(created.ID).Save(ctx)
 		if ent.IsNotFound(err) {
 			continue
 		}
@@ -337,12 +370,12 @@ func (c *Configuration) defaultSocialSet(ctx context.Context, organizationID str
 		platforms = append(platforms, socialplatform.Canonical(connection.Platform))
 	}
 	if len(platforms) > 0 {
-		if created, err = tx.SocialSet.UpdateOneID(created.ID).SetDefaultPlatforms(platforms).
+		if created, err = client.SocialSet.UpdateOneID(created.ID).SetDefaultPlatforms(platforms).
 			SetPrimaryPlatform(platforms[0]).Save(ctx); err != nil {
 			return nil, err
 		}
 	}
-	return created.Unwrap(), tx.Commit()
+	return created, nil
 }
 
 // accountHealth folds the product's status and the social service's
@@ -474,7 +507,7 @@ func BrowserAvatar(ctx context.Context, stored *string) *string {
 
 // workspaceAIEnabled reads the workspace AI switch.
 func (c *Configuration) workspaceAIEnabled(ctx context.Context, organizationID string) bool {
-	if c.requireWorkspaceFeature(ctx, organizationID, "workspace:paid") != nil {
+	if c.requireWorkspaceFeature(ctx, organizationID, "workspace:use") != nil {
 		return false
 	}
 	settings, err := c.client.WorkspaceSettings.Get(ctx, organizationID)
@@ -483,7 +516,8 @@ func (c *Configuration) workspaceAIEnabled(ctx context.Context, organizationID s
 
 func styleGuideEmpty(guide schema.StyleGuide) bool {
 	return guide.Tone == "" && guide.Audience == "" && guide.Formatting == "" && len(guide.Terminology) == 0 &&
-		len(guide.ProhibitedPhrases) == 0 && len(guide.Openings) == 0 && len(guide.Endings) == 0 && len(guide.PlatformGuidance) == 0
+		len(guide.ProhibitedPhrases) == 0 && len(guide.Openings) == 0 && len(guide.Endings) == 0 &&
+		len(guide.PlatformGuidance) == 0 && len(guide.MemoryRules) == 0 && len(guide.CustomPrompts) == 0 && guide.VoiceDNA == nil
 }
 
 func writingAssistantRecord(set *ent.SocialSet, samples int, aiEnabled bool) WritingAssistantRecord {
@@ -502,6 +536,10 @@ func writingAssistantRecord(set *ent.SocialSet, samples int, aiEnabled bool) Wri
 	guide := assistant.StyleGuide
 	guide.Terminology, guide.ProhibitedPhrases = nonNilStrings(guide.Terminology), nonNilStrings(guide.ProhibitedPhrases)
 	guide.Openings, guide.Endings = nonNilStrings(guide.Openings), nonNilStrings(guide.Endings)
+	guide.MemoryRules = nonNilStrings(guide.MemoryRules)
+	if guide.CustomPrompts == nil {
+		guide.CustomPrompts = []schema.CustomPrompt{}
+	}
 	if guide.PlatformGuidance == nil {
 		guide.PlatformGuidance = map[string]string{}
 	}
@@ -510,6 +548,9 @@ func writingAssistantRecord(set *ent.SocialSet, samples int, aiEnabled bool) Wri
 
 // socialSetRecords builds the records for sets, with their accounts and health.
 func (c *Configuration) socialSetRecords(ctx context.Context, actor Actor, sets []*ent.SocialSet) ([]SocialSetRecord, error) {
+	if len(sets) == 0 {
+		return []SocialSetRecord{}, nil
+	}
 	ids := make([]string, 0, len(sets))
 	for _, set := range sets {
 		ids = append(ids, set.ID)
@@ -521,16 +562,20 @@ func (c *Configuration) socialSetRecords(ctx context.Context, actor Actor, sets 
 	var aiEnabled bool
 	var side sync.WaitGroup
 	defer side.Wait()
-	if len(ids) > 0 {
-		side.Go(func() {
-			var rows []*ent.SocialSetWritingSample
-			rows, samplesErr = c.client.SocialSetWritingSample.Query().Where(socialsetwritingsample.SocialSetIDIn(ids...),
-				socialsetwritingsample.OrganizationID(actor.OrganizationID)).All(ctx)
-			for _, row := range rows {
-				samples[row.SocialSetID]++
-			}
-		})
-	}
+	side.Go(func() {
+		var rows []struct {
+			SocialSetID string `sql:"socialSetId"`
+			Count       int    `sql:"count"`
+		}
+		samplesErr = c.client.SocialSetWritingSample.Query().
+			Where(socialsetwritingsample.SocialSetIDIn(ids...), socialsetwritingsample.OrganizationID(actor.OrganizationID)).
+			GroupBy(socialsetwritingsample.FieldSocialSetID).
+			Aggregate(ent.Count()).
+			Scan(ctx, &rows)
+		for _, row := range rows {
+			samples[row.SocialSetID] = row.Count
+		}
+	})
 	side.Go(func() { aiEnabled = c.workspaceAIEnabled(ctx, actor.OrganizationID) })
 	connections, err := c.client.ChannelConnection.Query().Where(channelconnection.OrganizationID(actor.OrganizationID),
 		channelconnection.SocialSetIDIn(ids...), channelconnection.StatusEQ(channelconnection.StatusACTIVE)).
@@ -591,8 +636,10 @@ func (c *Configuration) socialSetRecords(ctx context.Context, actor Actor, sets 
 			DefaultPlatforms: nonNilStrings(set.DefaultPlatforms), EngagementDefaults: set.EngagementDefaults, ID: set.ID,
 			IsOwner: set.OwnerUserID != nil && actor.IsSession() && *set.OwnerUserID == actor.UserID, Name: set.Name,
 			NaturalPostingTimes: set.NaturalPostingTimes, NaturalPostingWindowMinutes: windowMinutes, NeedsAttention: attention, OwnerUserID: set.OwnerUserID,
-			PostingSlots: nonNilSlots(set.PostingSlots), PrimaryPlatform: set.PrimaryPlatform, PublicProfile: set.PublicProfile,
-			PublicSlug: set.PublicSlug, TimeZone: set.TimeZone, UpdatedAt: set.UpdatedAt, Version: set.Version,
+			PostingSlots: nonNilSlots(set.PostingSlots), PrimaryPlatform: set.PrimaryPlatform,
+			PublicBio: set.PublicBio, PublicEmailCapture: set.PublicEmailCapture, PublicIndexable: set.PublicIndexable,
+			PublicProfile: set.PublicProfile, PublicSlug: set.PublicSlug, PublicWebsiteURL: set.PublicWebsiteURL,
+			TimeZone: set.TimeZone, UpdatedAt: set.UpdatedAt, Version: set.Version,
 			Visibility: string(set.Visibility), WeeklySlotCount: len(set.PostingSlots),
 			WritingAssistant: writingAssistantRecord(set, samples[set.ID], aiEnabled)})
 	}
@@ -802,6 +849,25 @@ func (c *Configuration) CreateSocialSet(ctx context.Context, actor Actor, input 
 		return nil, err
 	}
 	defer tx.Rollback()
+	if _, err := workspaceplan.LockWorkspace(ctx, tx, actor.OrganizationID); err != nil {
+		return nil, err
+	}
+	plan, _, planErr := c.workspacePlan(ctx, actor.OrganizationID)
+	if planErr != nil {
+		return nil, planErr
+	}
+	if plan == "free" {
+		existingCount, err := tx.SocialSet.Query().Where(
+			socialset.OrganizationID(actor.OrganizationID),
+			socialset.DeletedAtIsNil(),
+		).Count(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if existingCount >= 1 {
+			return nil, &FeatureNotEntitledError{CurrentPlan: "free", Feature: "social-sets:multiple", RequiredPlan: "pro"}
+		}
+	}
 	create := tx.SocialSet.Create().SetID(cuid.New()).SetOrganizationID(actor.OrganizationID).SetName(name).SetColor(color).
 		SetVisibility(visibility).SetTimeZone(zone).SetPostingSlots(defaultQueueSlots).SetPublicSlug(randomSlug()).
 		SetCreatedByUserID(actor.UserID).SetOwnerUserID(actor.UserID)
@@ -862,6 +928,38 @@ func validEngagement(engagement schema.Engagement) (schema.Engagement, error) {
 	engagement.AutoPlug.Text = strings.TrimSpace(engagement.AutoPlug.Text)
 	if engagement.AutoPlug.Enabled && !fitsXPost(engagement.AutoPlug.Text, 0, nil) {
 		return engagement, invalid("The auto-plug needs text that fits in one X post.")
+	}
+	if len(engagement.PlugPresets) > 10 {
+		return engagement, invalid("Keep at most 10 auto-plug presets.")
+	}
+	presets := make([]schema.PlugPreset, 0, len(engagement.PlugPresets))
+	for _, preset := range engagement.PlugPresets {
+		name := strings.TrimSpace(preset.Name)
+		text := strings.TrimSpace(preset.Text)
+		if name == "" || utf8.RuneCountInString(name) > 60 {
+			return engagement, invalid("Name each plug preset with 1 to 60 characters.")
+		}
+		if text == "" || utf8.RuneCountInString(text) > 1000 {
+			return engagement, invalid("Each plug preset needs text of 1 to 1000 characters.")
+		}
+		atLikes := preset.AtLikes
+		if atLikes < 1 || atLikes > socialSetEngagementLikes {
+			atLikes = 20
+		}
+		metric := strings.TrimSpace(preset.Metric)
+		if metric != "" && metric != "likes" && metric != "reposts" {
+			return engagement, invalid("Plug preset metric must be likes or reposts.")
+		}
+		id := strings.TrimSpace(preset.ID)
+		if id == "" {
+			id = cuid.New()
+		}
+		presets = append(presets, schema.PlugPreset{ID: id, Name: name, Text: text, AtLikes: atLikes, Metric: metric})
+	}
+	engagement.PlugPresets = presets
+	engagement.UTMCampaignDefault = strings.TrimSpace(engagement.UTMCampaignDefault)
+	if utf8.RuneCountInString(engagement.UTMCampaignDefault) > 80 {
+		return engagement, invalid("Keep the default UTM campaign under 80 characters.")
 	}
 	return engagement, nil
 }
@@ -997,6 +1095,39 @@ func (c *Configuration) updateSocialSet(ctx context.Context, actor Actor, id str
 	if input.PublicProfile != nil {
 		update.SetPublicProfile(*input.PublicProfile)
 		changed = append(changed, "publicProfile")
+	}
+	if input.PublicBio != nil {
+		bio := strings.TrimSpace(*input.PublicBio)
+		if utf8.RuneCountInString(bio) > 400 {
+			return nil, invalid("Keep the public bio under 400 characters.")
+		}
+		if bio == "" {
+			update.ClearPublicBio()
+		} else {
+			update.SetPublicBio(bio)
+		}
+		changed = append(changed, "publicBio")
+	}
+	if input.PublicWebsiteURL != nil {
+		raw := strings.TrimSpace(*input.PublicWebsiteURL)
+		if raw == "" {
+			update.ClearPublicWebsiteURL()
+		} else {
+			parsed, err := url.Parse(raw)
+			if err != nil || (parsed.Scheme != "https" && parsed.Scheme != "http") || parsed.Host == "" || utf8.RuneCountInString(raw) > 300 {
+				return nil, invalid("Public website URL must be a valid http(s) URL under 300 characters.")
+			}
+			update.SetPublicWebsiteURL(raw)
+		}
+		changed = append(changed, "publicWebsiteUrl")
+	}
+	if input.PublicEmailCapture != nil {
+		update.SetPublicEmailCapture(*input.PublicEmailCapture)
+		changed = append(changed, "publicEmailCapture")
+	}
+	if input.PublicIndexable != nil {
+		update.SetPublicIndexable(*input.PublicIndexable)
+		changed = append(changed, "publicIndexable")
 	}
 	count, err := update.Save(ctx)
 	if err != nil {
@@ -1384,12 +1515,18 @@ func (c *Configuration) DeleteSocialSet(ctx context.Context, actor Actor, id, co
 	if !remaining && set.Visibility == socialset.VisibilityWORKSPACE {
 		return nil, conflict("A workspace keeps at least one shared social set. Create another before deleting this one.")
 	}
-	connections, err := tx.ChannelConnection.Query().Where(channelconnection.SocialSetID(set.ID)).IDs(ctx)
+	connections, err := tx.ChannelConnection.Query().Where(
+		channelconnection.OrganizationID(actor.OrganizationID),
+		channelconnection.SocialSetID(set.ID),
+	).IDs(ctx)
 	if err != nil {
 		return nil, err
 	}
-	live, err := tx.ScheduledPost.Query().Where(scheduledpost.OrganizationID(actor.OrganizationID), scheduledpost.Or(
-		scheduledpost.SocialSetID(set.ID), scheduledpost.ChannelConnectionIDIn(connections...)),
+	postPredicates := []predicate.ScheduledPost{scheduledpost.SocialSetID(set.ID)}
+	if len(connections) > 0 {
+		postPredicates = append(postPredicates, scheduledpost.ChannelConnectionIDIn(connections...))
+	}
+	live, err := tx.ScheduledPost.Query().Where(scheduledpost.OrganizationID(actor.OrganizationID), scheduledpost.Or(postPredicates...),
 		scheduledpost.StatusIn(scheduledpost.StatusDRAFT, scheduledpost.StatusSCHEDULED, scheduledpost.StatusPROCESSING,
 			scheduledpost.StatusUNKNOWN_DELIVERY)).Count(ctx)
 	if err != nil {
@@ -1398,27 +1535,60 @@ func (c *Configuration) DeleteSocialSet(ctx context.Context, actor Actor, id, co
 	if live > 0 {
 		return nil, conflict(fmt.Sprintf("This social set has %d queued or publishing posts. Cancel them first.", live))
 	}
-	if _, err := tx.ChannelConnection.Update().Where(channelconnection.SocialSetID(set.ID),
-		channelconnection.StatusEQ(channelconnection.StatusACTIVE)).SetStatus(channelconnection.StatusDISABLED).Save(ctx); err != nil {
+	if _, err := tx.ChannelConnection.Update().Where(
+		channelconnection.OrganizationID(actor.OrganizationID),
+		channelconnection.SocialSetID(set.ID),
+		channelconnection.StatusEQ(channelconnection.StatusACTIVE),
+	).SetStatus(channelconnection.StatusDISABLED).Save(ctx); err != nil {
 		return nil, err
 	}
-	open, err := tx.ContentDraft.Query().Where(contentdraft.SocialSetID(set.ID), contentdraft.StatusNEQ(contentdraft.StatusArchived)).All(ctx)
+	open, err := tx.ContentDraft.Query().Where(
+		contentdraft.OrganizationID(actor.OrganizationID),
+		contentdraft.SocialSetID(set.ID),
+		contentdraft.StatusNEQ(contentdraft.StatusArchived),
+	).Select(contentDraftRecordFields...).All(ctx)
 	if err != nil {
 		return nil, err
 	}
-	archived, err := tx.ContentDraft.Update().Where(contentdraft.SocialSetID(set.ID), contentdraft.StatusNEQ(contentdraft.StatusArchived)).
-		SetStatus(contentdraft.StatusArchived).AddVersion(1).Save(ctx)
+	archived, err := tx.ContentDraft.Update().Where(
+		contentdraft.OrganizationID(actor.OrganizationID),
+		contentdraft.SocialSetID(set.ID),
+		contentdraft.StatusNEQ(contentdraft.StatusArchived),
+	).SetStatus(contentdraft.StatusArchived).AddVersion(1).Save(ctx)
 	if err != nil {
 		return nil, err
 	}
-	for _, before := range open {
-		after, err := tx.ContentDraft.Get(ctx, before.ID)
+	if len(open) > 0 {
+		openIDs := make([]string, len(open))
+		for i, before := range open {
+			openIDs[i] = before.ID
+		}
+		afterRows, err := tx.ContentDraft.Query().Where(
+			contentdraft.OrganizationID(actor.OrganizationID),
+			contentdraft.IDIn(openIDs...),
+		).Select(contentDraftRecordFields...).All(ctx)
 		if err != nil {
 			return nil, err
 		}
-		if err := emitDraftChanges(ctx, tx, before, after); err != nil {
-			return nil, err
+		afterByID := make(map[string]*ent.ContentDraft, len(afterRows))
+		for _, row := range afterRows {
+			afterByID[row.ID] = row
 		}
+		for _, before := range open {
+			after := afterByID[before.ID]
+			if after == nil {
+				continue
+			}
+			if err := emitDraftChanges(ctx, tx, before, after); err != nil {
+				return nil, err
+			}
+		}
+	}
+	if _, err := tx.WeeklyDigestConfig.Update().Where(
+		weeklydigestconfig.OrganizationID(actor.OrganizationID),
+		weeklydigestconfig.SocialSetID(set.ID),
+	).SetEnabled(false).ClearNextRunAt().Save(ctx); err != nil {
+		return nil, err
 	}
 	if _, err := tx.SocialSet.UpdateOneID(set.ID).SetDeletedAt(time.Now().UTC()).SetPublicProfile(false).AddVersion(1).Save(ctx); err != nil {
 		return nil, err
@@ -1461,27 +1631,55 @@ func (c *Configuration) ListCopyableSocialSets(ctx context.Context, actor Actor)
 		return nil, err
 	}
 	memberships, err := c.client.Member.Query().Where(member.UserID(actor.UserID), member.OrganizationIDNEQ(actor.OrganizationID),
-		member.RoleIn(socialSetManageRoles...)).All(ctx)
+		member.RoleIn(socialSetManageRoles...)).Select(member.FieldOrganizationID).All(ctx)
 	if err != nil {
 		return nil, err
 	}
-	items := []CopyableSocialSet{}
+	if len(memberships) == 0 {
+		return []CopyableSocialSet{}, nil
+	}
+	orgIDs := make([]string, len(memberships))
+	for i, m := range memberships {
+		orgIDs[i] = m.OrganizationID
+	}
+	orgs, err := c.client.Organization.Query().Where(organization.IDIn(orgIDs...)).
+		Select(organization.FieldID, organization.FieldName).All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	orgNames := make(map[string]string, len(orgs))
+	validOrgIDs := make([]string, 0, len(orgs))
+	for _, org := range orgs {
+		orgNames[org.ID] = org.Name
+		validOrgIDs = append(validOrgIDs, org.ID)
+	}
+	if len(validOrgIDs) == 0 {
+		return []CopyableSocialSet{}, nil
+	}
+	allSets, err := c.client.SocialSet.Query().Where(
+		socialset.OrganizationIDIn(validOrgIDs...),
+		socialset.DeletedAtIsNil(),
+		socialset.Or(
+			socialset.VisibilityNEQ(socialset.VisibilityPRIVATE),
+			socialset.OwnerUserID(actor.UserID),
+		),
+	).Order(ent.Asc(socialset.FieldCreatedAt), ent.Asc(socialset.FieldID)).
+		Select(socialset.FieldID, socialset.FieldName, socialset.FieldOrganizationID).All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	setsByOrg := make(map[string][]*ent.SocialSet, len(validOrgIDs))
+	for _, set := range allSets {
+		setsByOrg[set.OrganizationID] = append(setsByOrg[set.OrganizationID], set)
+	}
+	items := make([]CopyableSocialSet, 0, len(allSets))
 	for _, membership := range memberships {
-		workspace, err := c.client.Organization.Get(ctx, membership.OrganizationID)
-		if ent.IsNotFound(err) {
+		name, ok := orgNames[membership.OrganizationID]
+		if !ok {
 			continue
 		}
-		if err != nil {
-			return nil, err
-		}
-		other := actor
-		other.OrganizationID = membership.OrganizationID
-		sets, err := c.visibleSocialSets(ctx, c.client, other)
-		if err != nil {
-			return nil, err
-		}
-		for _, set := range sets {
-			items = append(items, CopyableSocialSet{ID: set.ID, Name: set.Name, WorkspaceID: workspace.ID, WorkspaceName: workspace.Name})
+		for _, set := range setsByOrg[membership.OrganizationID] {
+			items = append(items, CopyableSocialSet{ID: set.ID, Name: set.Name, WorkspaceID: membership.OrganizationID, WorkspaceName: name})
 		}
 	}
 	return items, nil

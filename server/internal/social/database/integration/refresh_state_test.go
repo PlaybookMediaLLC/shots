@@ -285,3 +285,91 @@ func TestRefreshSweepContinuesAfterIndividualFailures(t *testing.T) {
 		}
 	}
 }
+
+func TestRefreshHoldsNoIdleTransactionDuringProviderCall(t *testing.T) {
+	f := setup(t, "fake")
+	row := f.connect(t, CreateOrUpdateIntegrationParams{Name: "Account", InternalID: "account", Provider: "fake", Token: "old", RefreshToken: "refresh"})
+	entered, release := make(chan struct{}), make(chan struct{})
+	defer func() {
+		select {
+		case <-release:
+		default:
+			close(release)
+		}
+	}()
+	f.providers["fake"].refresh = func() (*integrations.AuthTokenDetails, error) {
+		close(entered)
+		<-release
+		return &integrations.AuthTokenDetails{AccessToken: "fresh", RefreshToken: "fresh-refresh", ExpiresIn: 3600}, nil
+	}
+	done := make(chan error, 1)
+	go func() { _, err := f.service.refresh.Refresh(f.ctx, row, ""); done <- err }()
+	waitSignal(t, entered)
+
+	rows, err := f.client.QueryContext(f.ctx,
+		`SELECT COUNT(*)::int FROM pg_stat_activity WHERE datname = current_database() AND state = 'idle in transaction'`,
+	)
+	if err != nil {
+		close(release)
+		t.Fatal(err)
+	}
+	var idleInTx int
+	if rows.Next() {
+		err = rows.Scan(&idleInTx)
+	}
+	_ = rows.Close()
+	if err != nil {
+		close(release)
+		t.Fatal(err)
+	}
+	close(release)
+	if err := waitRefresh(t, done); err != nil {
+		t.Fatal(err)
+	}
+	if idleInTx != 0 {
+		t.Fatalf("expected 0 idle-in-transaction connections during provider refresh, got %d", idleInTx)
+	}
+}
+
+func TestRefreshLeaseExpiredTakeoverAndOwnerFencing(t *testing.T) {
+	f := setup(t, "fake")
+	row := f.connect(t, CreateOrUpdateIntegrationParams{Name: "Account", InternalID: "account", Provider: "fake", Token: "old", RefreshToken: "refresh"})
+	leaseKey := "social-refresh:" + row.OrganizationID + ":" + row.ProviderIdentifier + ":" + row.InternalID
+
+	// Seed an expired lease held by a crashed predecessor.
+	if _, err := f.client.ExecContext(f.ctx,
+		`INSERT INTO "SocialRefreshLease" ("leaseKey", "ownerToken", "expiresAt") VALUES ($1, $2, NOW() - INTERVAL '5 minutes')`,
+		leaseKey, "crashed-owner",
+	); err != nil {
+		t.Fatal(err)
+	}
+
+	unlock, err := f.service.repo.lockRefresh(f.ctx, row)
+	if err != nil {
+		t.Fatalf("expected takeover of expired lease, got %v", err)
+	}
+	defer unlock()
+
+	// A second concurrent acquisition while active must return ErrRefreshChanged.
+	if _, err := f.service.repo.lockRefresh(f.ctx, row); !errors.Is(err, ErrRefreshChanged) {
+		t.Fatalf("expected ErrRefreshChanged while lease active, got %v", err)
+	}
+
+	// A late unlock from the crashed owner cannot delete the current owner's lease.
+	if _, err := f.client.ExecContext(f.ctx,
+		`DELETE FROM "SocialRefreshLease" WHERE "leaseKey" = $1 AND "ownerToken" = $2`,
+		leaseKey, "crashed-owner",
+	); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.service.repo.lockRefresh(f.ctx, row); !errors.Is(err, ErrRefreshChanged) {
+		t.Fatalf("stale owner delete broke active lease fencing: %v", err)
+	}
+
+	unlock()
+	unlock2, err := f.service.repo.lockRefresh(f.ctx, row)
+	if err != nil {
+		t.Fatalf("expected re-acquisition after active owner unlocked, got %v", err)
+	}
+	unlock2()
+}

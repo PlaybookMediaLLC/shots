@@ -157,7 +157,7 @@ async fn download_transcript(
     let Some((origin, path)) = validate_zoom_download_url(download_url) else {
         return Vec::new();
     };
-    let response = match proxy.clone().base_url_override(origin).get(&path) {
+    let mut response = match proxy.clone().base_url_override(origin).get(&path) {
         Ok(request) => match request.timeout(TRANSCRIPT_DOWNLOAD_TIMEOUT).send().await {
             Ok(response) => response,
             Err(_) => return Vec::new(),
@@ -173,11 +173,18 @@ async fn download_transcript(
     {
         return Vec::new();
     }
-    let Ok(bytes) = response.bytes().await else {
-        return Vec::new();
-    };
-    if bytes.len() > MAX_TRANSCRIPT_BYTES {
-        return Vec::new();
+    let mut bytes = Vec::new();
+    loop {
+        match response.chunk().await {
+            Ok(Some(chunk)) => {
+                if bytes.len().saturating_add(chunk.len()) > MAX_TRANSCRIPT_BYTES {
+                    return Vec::new();
+                }
+                bytes.extend_from_slice(&chunk);
+            }
+            Ok(None) => break,
+            Err(_) => return Vec::new(),
+        }
     }
     let Ok(body) = std::str::from_utf8(&bytes) else {
         return Vec::new();

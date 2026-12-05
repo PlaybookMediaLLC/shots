@@ -78,12 +78,14 @@ export function PreviewPanel({
   items,
   target,
   onDescribe,
+  onMoveXLinkToReply,
   onSelect,
   initialChannel,
   selection,
 }: {
   initialChannel?: DraftChannel
   onDescribe?: (media: SerializedMedia) => void
+  onMoveXLinkToReply?: () => void
   onSelect: (selection: PreviewSelection) => void
   items: PreviewCard[]
   selection: PreviewSelection
@@ -137,6 +139,7 @@ export function PreviewPanel({
         <div className="px-4 pb-4 empty:hidden">
           <XLinksPreviewNotice
             captions={item.publication.serialized.posts.map((post) => post.caption)}
+            onMoveLinkToReply={onMoveXLinkToReply}
           />
         </div>
       ) : null}

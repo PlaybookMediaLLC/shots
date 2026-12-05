@@ -88,6 +88,11 @@ func surfaceCaptureRecord(row *ent.SurfaceCapture) SurfaceCaptureRecord {
 // is superseded, never removed, and the surface's freshness is updated.
 func recordCapture(ctx context.Context, tx *ent.Tx, actor Actor, surface *ent.ProductSurface, assetID string,
 	source surfacecapture.Source, sourceID, observedRevision *string) (*ent.SurfaceCapture, error) {
+	return recordCaptureWithMeta(ctx, tx, actor, surface, assetID, source, sourceID, observedRevision, nil)
+}
+
+func recordCaptureWithMeta(ctx context.Context, tx *ent.Tx, actor Actor, surface *ent.ProductSurface, assetID string,
+	source surfacecapture.Source, sourceID, observedRevision *string, qMeta *captureQualityMeta) (*ent.SurfaceCapture, error) {
 	now := time.Now().UTC()
 	// Locking the surface makes concurrent captures of it choose the current
 	// image one at a time, each adding to what the last one left.
@@ -110,6 +115,11 @@ func recordCapture(ctx context.Context, tx *ent.Tx, actor Actor, surface *ent.Pr
 	create := tx.SurfaceCapture.Create().SetID(cuid.New()).SetOrganizationID(surface.OrganizationID).
 		SetSurfaceID(surface.ID).SetAssetID(assetID).SetSource(source).SetNillableSourceID(sourceID).
 		SetNillableObservedRevision(observedRevision).SetCapturedAt(now)
+	if qMeta != nil && qMeta.phashHex != "" {
+		create.SetPhash(qMeta.phashHex).
+			SetNillableBaselineDiffRatio(qMeta.baselineDiffRatio).
+			SetNillableBaselineCaptureID(qMeta.baselineCaptureID)
+	}
 	if !current {
 		// History only: a newer deployment's image stays current.
 		create.SetSupersededAt(now)

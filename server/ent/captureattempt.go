@@ -58,6 +58,10 @@ type CaptureAttempt struct {
 	NavigationActions []map[string]string `json:"navigation_actions,omitempty"`
 	// FocusBox holds the value of the "focus_box" field.
 	FocusBox map[string]float64 `json:"focus_box,omitempty"`
+	// ClickPoints holds the value of the "click_points" field.
+	ClickPoints []map[string]float64 `json:"click_points,omitempty"`
+	// CacheHit holds the value of the "cache_hit" field.
+	CacheHit bool `json:"cache_hit,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
 	CreatedAt time.Time `json:"created_at,omitempty"`
 	// UpdatedAt holds the value of the "updated_at" field.
@@ -70,8 +74,10 @@ func (*CaptureAttempt) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case captureattempt.FieldNavigationActions, captureattempt.FieldFocusBox:
+		case captureattempt.FieldNavigationActions, captureattempt.FieldFocusBox, captureattempt.FieldClickPoints:
 			values[i] = new([]byte)
+		case captureattempt.FieldCacheHit:
+			values[i] = new(sql.NullBool)
 		case captureattempt.FieldRecipeVersion, captureattempt.FieldAttemptNumber, captureattempt.FieldFencingToken, captureattempt.FieldRefusedRequests:
 			values[i] = new(sql.NullInt64)
 		case captureattempt.FieldID, captureattempt.FieldOrganizationID, captureattempt.FieldReleaseID, captureattempt.FieldCaptureJobID, captureattempt.FieldRecipeID, captureattempt.FieldSourceURL, captureattempt.FieldProvider, captureattempt.FieldStatus, captureattempt.FieldFailureCode, captureattempt.FieldBrowserSessionID, captureattempt.FieldObservedRevision, captureattempt.FieldAssetID:
@@ -231,6 +237,20 @@ func (_m *CaptureAttempt) assignValues(columns []string, values []any) error {
 					return fmt.Errorf("unmarshal field focus_box: %w", err)
 				}
 			}
+		case captureattempt.FieldClickPoints:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field click_points", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.ClickPoints); err != nil {
+					return fmt.Errorf("unmarshal field click_points: %w", err)
+				}
+			}
+		case captureattempt.FieldCacheHit:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field cache_hit", values[i])
+			} else if value.Valid {
+				_m.CacheHit = value.Bool
+			}
 		case captureattempt.FieldCreatedAt:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field created_at", values[i])
@@ -354,6 +374,12 @@ func (_m *CaptureAttempt) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("focus_box=")
 	builder.WriteString(fmt.Sprintf("%v", _m.FocusBox))
+	builder.WriteString(", ")
+	builder.WriteString("click_points=")
+	builder.WriteString(fmt.Sprintf("%v", _m.ClickPoints))
+	builder.WriteString(", ")
+	builder.WriteString("cache_hit=")
+	builder.WriteString(fmt.Sprintf("%v", _m.CacheHit))
 	builder.WriteString(", ")
 	builder.WriteString("created_at=")
 	builder.WriteString(_m.CreatedAt.Format(time.ANSIC))

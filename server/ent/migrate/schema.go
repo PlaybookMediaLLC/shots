@@ -304,6 +304,37 @@ var (
 			},
 		},
 	}
+	// AttributionEventColumns holds the columns for the "attribution_event" table.
+	AttributionEventColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "organizationId", Type: field.TypeString},
+		{Name: "source", Type: field.TypeString},
+		{Name: "utmSource", Type: field.TypeString, Nullable: true},
+		{Name: "utmMedium", Type: field.TypeString, Nullable: true},
+		{Name: "utmCampaign", Type: field.TypeString, Nullable: true},
+		{Name: "shortLinkCode", Type: field.TypeString, Nullable: true},
+		{Name: "detail", Type: field.TypeString, Nullable: true},
+		{Name: "externalUserRef", Type: field.TypeString, Nullable: true},
+		{Name: "createdAt", Type: field.TypeTime},
+	}
+	// AttributionEventTable holds the schema information for the "attribution_event" table.
+	AttributionEventTable = &schema.Table{
+		Name:       "attribution_event",
+		Columns:    AttributionEventColumns,
+		PrimaryKey: []*schema.Column{AttributionEventColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "attributionevent_organizationId_createdAt",
+				Unique:  false,
+				Columns: []*schema.Column{AttributionEventColumns[1], AttributionEventColumns[9]},
+			},
+			{
+				Name:    "attributionevent_organizationId_source_createdAt",
+				Unique:  false,
+				Columns: []*schema.Column{AttributionEventColumns[1], AttributionEventColumns[2], AttributionEventColumns[9]},
+			},
+		},
+	}
 	// AudienceSubscriberColumns holds the columns for the "audience_subscriber" table.
 	AudienceSubscriberColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
@@ -776,6 +807,38 @@ var (
 			},
 		},
 	}
+	// CaptureActionCacheColumns holds the columns for the "capture_action_cache" table.
+	CaptureActionCacheColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "organizationId", Type: field.TypeString},
+		{Name: "recipeId", Type: field.TypeString},
+		{Name: "recipeHash", Type: field.TypeString},
+		{Name: "objectiveHash", Type: field.TypeString},
+		{Name: "compiledSteps", Type: field.TypeJSON},
+		{Name: "hitCount", Type: field.TypeInt, Default: 0},
+		{Name: "healCount", Type: field.TypeInt, Default: 0},
+		{Name: "lastVerifiedAt", Type: field.TypeTime, Nullable: true},
+		{Name: "createdAt", Type: field.TypeTime},
+		{Name: "updatedAt", Type: field.TypeTime},
+	}
+	// CaptureActionCacheTable holds the schema information for the "capture_action_cache" table.
+	CaptureActionCacheTable = &schema.Table{
+		Name:       "capture_action_cache",
+		Columns:    CaptureActionCacheColumns,
+		PrimaryKey: []*schema.Column{CaptureActionCacheColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "captureactioncache_organizationId_recipeId_recipeHash_objectiveHash",
+				Unique:  true,
+				Columns: []*schema.Column{CaptureActionCacheColumns[1], CaptureActionCacheColumns[2], CaptureActionCacheColumns[3], CaptureActionCacheColumns[4]},
+			},
+			{
+				Name:    "captureactioncache_organizationId_recipeId",
+				Unique:  false,
+				Columns: []*schema.Column{CaptureActionCacheColumns[1], CaptureActionCacheColumns[2]},
+			},
+		},
+	}
 	// CaptureColumns holds the columns for the "capture" table.
 	CaptureColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
@@ -799,6 +862,8 @@ var (
 		{Name: "assetId", Type: field.TypeString, Nullable: true},
 		{Name: "navigationActions", Type: field.TypeJSON, Nullable: true},
 		{Name: "focusBox", Type: field.TypeJSON, Nullable: true},
+		{Name: "clickPoints", Type: field.TypeJSON, Nullable: true},
+		{Name: "cacheHit", Type: field.TypeBool, Default: false},
 		{Name: "createdAt", Type: field.TypeTime},
 		{Name: "updatedAt", Type: field.TypeTime},
 	}
@@ -812,6 +877,30 @@ var (
 				Name:    "captureattempt_captureJobId_attemptNumber",
 				Unique:  true,
 				Columns: []*schema.Column{CaptureColumns[3], CaptureColumns[12]},
+			},
+			{
+				Name:    "captureattempt_status_startedAt",
+				Unique:  false,
+				Columns: []*schema.Column{CaptureColumns[8], CaptureColumns[9]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "status = 'RUNNING'",
+				},
+			},
+			{
+				Name:    "captureattempt_organizationId_status_startedAt",
+				Unique:  false,
+				Columns: []*schema.Column{CaptureColumns[1], CaptureColumns[8], CaptureColumns[9]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "status = 'RUNNING'",
+				},
+			},
+			{
+				Name:    "captureattempt_startedAt",
+				Unique:  false,
+				Columns: []*schema.Column{CaptureColumns[9]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "\"browserSessionId\" IS NOT NULL AND \"browserClosedAt\" IS NULL",
+				},
 			},
 		},
 	}
@@ -1013,6 +1102,8 @@ var (
 		{Name: "surfaceCaptureId", Type: field.TypeString, Nullable: true},
 		{Name: "assetId", Type: field.TypeString, Nullable: true},
 		{Name: "sequenceAssetIds", Type: field.TypeJSON, Nullable: true},
+		{Name: "targetOriginOverride", Type: field.TypeString, Nullable: true},
+		{Name: "motionClipAssetId", Type: field.TypeString, Nullable: true},
 		{Name: "resumeCount", Type: field.TypeInt, Default: 0},
 		{Name: "createdAt", Type: field.TypeTime},
 		{Name: "updatedAt", Type: field.TypeTime},
@@ -1031,7 +1122,7 @@ var (
 			{
 				Name:    "capturejob_organizationId_createdAt",
 				Unique:  false,
-				Columns: []*schema.Column{CaptureJobColumns[1], CaptureJobColumns[27]},
+				Columns: []*schema.Column{CaptureJobColumns[1], CaptureJobColumns[29]},
 			},
 			{
 				Name:    "capturejob_surfaceId",
@@ -1045,6 +1136,41 @@ var (
 				Name:    "capturejob_recipeId",
 				Unique:  false,
 				Columns: []*schema.Column{CaptureJobColumns[3]},
+			},
+		},
+	}
+	// CaptureQualityReportColumns holds the columns for the "capture_quality_report" table.
+	CaptureQualityReportColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "organizationId", Type: field.TypeString},
+		{Name: "captureAttemptId", Type: field.TypeString},
+		{Name: "pixelBlankPass", Type: field.TypeBool, Default: true},
+		{Name: "brokenImagesPass", Type: field.TypeBool, Default: true},
+		{Name: "httpErrorCount", Type: field.TypeInt, Default: 0},
+		{Name: "phashHex", Type: field.TypeString, Default: ""},
+		{Name: "baselineDiffRatio", Type: field.TypeFloat64, Nullable: true},
+		{Name: "baselineSurfaceCaptureId", Type: field.TypeString, Nullable: true},
+		{Name: "vlmRubric", Type: field.TypeJSON, Nullable: true},
+		{Name: "piiFindings", Type: field.TypeJSON, Nullable: true},
+		{Name: "passed", Type: field.TypeBool, Default: false},
+		{Name: "failureReasons", Type: field.TypeJSON, Nullable: true},
+		{Name: "createdAt", Type: field.TypeTime},
+	}
+	// CaptureQualityReportTable holds the schema information for the "capture_quality_report" table.
+	CaptureQualityReportTable = &schema.Table{
+		Name:       "capture_quality_report",
+		Columns:    CaptureQualityReportColumns,
+		PrimaryKey: []*schema.Column{CaptureQualityReportColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "capturequalityreport_captureAttemptId",
+				Unique:  true,
+				Columns: []*schema.Column{CaptureQualityReportColumns[2]},
+			},
+			{
+				Name:    "capturequalityreport_organizationId_createdAt",
+				Unique:  false,
+				Columns: []*schema.Column{CaptureQualityReportColumns[1], CaptureQualityReportColumns[13]},
 			},
 		},
 	}
@@ -1622,6 +1748,34 @@ var (
 			},
 		},
 	}
+	// ContentPillarColumns holds the columns for the "content_pillar" table.
+	ContentPillarColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "organizationId", Type: field.TypeString},
+		{Name: "socialSetId", Type: field.TypeString, Nullable: true},
+		{Name: "name", Type: field.TypeString},
+		{Name: "description", Type: field.TypeString, Default: ""},
+		{Name: "targetSharePct", Type: field.TypeInt, Default: 25},
+		{Name: "requiresProof", Type: field.TypeBool, Default: false},
+		{Name: "exampleAngles", Type: field.TypeJSON},
+		{Name: "active", Type: field.TypeBool, Default: true},
+		{Name: "sortOrder", Type: field.TypeInt, Default: 0},
+		{Name: "createdAt", Type: field.TypeTime},
+		{Name: "updatedAt", Type: field.TypeTime},
+	}
+	// ContentPillarTable holds the schema information for the "content_pillar" table.
+	ContentPillarTable = &schema.Table{
+		Name:       "content_pillar",
+		Columns:    ContentPillarColumns,
+		PrimaryKey: []*schema.Column{ContentPillarColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "contentpillar_organizationId_socialSetId_sortOrder",
+				Unique:  false,
+				Columns: []*schema.Column{ContentPillarColumns[1], ContentPillarColumns[2], ContentPillarColumns[9]},
+			},
+		},
+	}
 	// ConversationColumns holds the columns for the "conversation" table.
 	ConversationColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
@@ -1755,6 +1909,40 @@ var (
 			},
 		},
 	}
+	// CrossAccountQuoteColumns holds the columns for the "cross_account_quote" table.
+	CrossAccountQuoteColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "organizationId", Type: field.TypeString},
+		{Name: "rootScheduledPostId", Type: field.TypeString},
+		{Name: "quoteSocialSetId", Type: field.TypeString},
+		{Name: "quoteChannelConnectionId", Type: field.TypeString},
+		{Name: "platform", Type: field.TypeString},
+		{Name: "caption", Type: field.TypeString},
+		{Name: "delayMinutes", Type: field.TypeInt, Default: 20},
+		{Name: "status", Type: field.TypeEnum, Enums: []string{"PENDING", "SCHEDULED", "PUBLISHED", "CANCELLED", "FAILED"}, Default: "PENDING"},
+		{Name: "childScheduledPostId", Type: field.TypeString, Nullable: true},
+		{Name: "failureMessage", Type: field.TypeString, Nullable: true},
+		{Name: "createdAt", Type: field.TypeTime},
+		{Name: "updatedAt", Type: field.TypeTime},
+	}
+	// CrossAccountQuoteTable holds the schema information for the "cross_account_quote" table.
+	CrossAccountQuoteTable = &schema.Table{
+		Name:       "cross_account_quote",
+		Columns:    CrossAccountQuoteColumns,
+		PrimaryKey: []*schema.Column{CrossAccountQuoteColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "crossaccountquote_organizationId_rootScheduledPostId",
+				Unique:  false,
+				Columns: []*schema.Column{CrossAccountQuoteColumns[1], CrossAccountQuoteColumns[2]},
+			},
+			{
+				Name:    "crossaccountquote_status_createdAt",
+				Unique:  false,
+				Columns: []*schema.Column{CrossAccountQuoteColumns[8], CrossAccountQuoteColumns[11]},
+			},
+		},
+	}
 	// CustomerCommunicationColumns holds the columns for the "customer_communication" table.
 	CustomerCommunicationColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
@@ -1862,6 +2050,67 @@ var (
 				Name:    "design_organizationId_renderKey",
 				Unique:  false,
 				Columns: []*schema.Column{DesignColumns[1], DesignColumns[8]},
+			},
+		},
+	}
+	// EngagementOpportunityColumns holds the columns for the "engagement_opportunity" table.
+	EngagementOpportunityColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "organizationId", Type: field.TypeString},
+		{Name: "socialSetId", Type: field.TypeString, Nullable: true},
+		{Name: "topicId", Type: field.TypeString, Nullable: true},
+		{Name: "source", Type: field.TypeString},
+		{Name: "externalId", Type: field.TypeString},
+		{Name: "url", Type: field.TypeString},
+		{Name: "authorHandle", Type: field.TypeString, Default: ""},
+		{Name: "title", Type: field.TypeString, Default: ""},
+		{Name: "excerpt", Type: field.TypeString, Default: ""},
+		{Name: "relevanceScore", Type: field.TypeInt, Default: 50},
+		{Name: "status", Type: field.TypeEnum, Enums: []string{"NEW", "SAVED", "REPLIED", "DISMISSED"}, Default: "NEW"},
+		{Name: "draftedReply", Type: field.TypeString, Nullable: true},
+		{Name: "discoveredAt", Type: field.TypeTime},
+		{Name: "updatedAt", Type: field.TypeTime},
+	}
+	// EngagementOpportunityTable holds the schema information for the "engagement_opportunity" table.
+	EngagementOpportunityTable = &schema.Table{
+		Name:       "engagement_opportunity",
+		Columns:    EngagementOpportunityColumns,
+		PrimaryKey: []*schema.Column{EngagementOpportunityColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "engagementopportunity_organizationId_source_externalId",
+				Unique:  true,
+				Columns: []*schema.Column{EngagementOpportunityColumns[1], EngagementOpportunityColumns[4], EngagementOpportunityColumns[5]},
+			},
+			{
+				Name:    "engagementopportunity_organizationId_status_discoveredAt",
+				Unique:  false,
+				Columns: []*schema.Column{EngagementOpportunityColumns[1], EngagementOpportunityColumns[11], EngagementOpportunityColumns[13]},
+			},
+		},
+	}
+	// EngagementTopicColumns holds the columns for the "engagement_topic" table.
+	EngagementTopicColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "organizationId", Type: field.TypeString},
+		{Name: "socialSetId", Type: field.TypeString, Nullable: true},
+		{Name: "query", Type: field.TypeString},
+		{Name: "sources", Type: field.TypeJSON},
+		{Name: "active", Type: field.TypeBool, Default: true},
+		{Name: "lastPolledAt", Type: field.TypeTime, Nullable: true},
+		{Name: "createdAt", Type: field.TypeTime},
+		{Name: "updatedAt", Type: field.TypeTime},
+	}
+	// EngagementTopicTable holds the schema information for the "engagement_topic" table.
+	EngagementTopicTable = &schema.Table{
+		Name:       "engagement_topic",
+		Columns:    EngagementTopicColumns,
+		PrimaryKey: []*schema.Column{EngagementTopicColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "engagementtopic_organizationId_active",
+				Unique:  false,
+				Columns: []*schema.Column{EngagementTopicColumns[1], EngagementTopicColumns[5]},
 			},
 		},
 	}
@@ -2014,6 +2263,39 @@ var (
 				Name:    "evidenceversion_organizationId_assetId",
 				Unique:  false,
 				Columns: []*schema.Column{PlatformEvidenceVersionColumns[1], PlatformEvidenceVersionColumns[10]},
+			},
+		},
+	}
+	// FeatureFlagSourceColumns holds the columns for the "feature_flag_source" table.
+	FeatureFlagSourceColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "organizationId", Type: field.TypeString},
+		{Name: "sourceAppId", Type: field.TypeString, Nullable: true},
+		{Name: "provider", Type: field.TypeEnum, Enums: []string{"launchdarkly", "posthog"}},
+		{Name: "name", Type: field.TypeString},
+		{Name: "environment", Type: field.TypeString, Default: "production"},
+		{Name: "secretCiphertext", Type: field.TypeString},
+		{Name: "flagTagFilter", Type: field.TypeJSON, Nullable: true},
+		{Name: "enabled", Type: field.TypeBool, Default: true},
+		{Name: "createdByUserId", Type: field.TypeString},
+		{Name: "createdAt", Type: field.TypeTime},
+		{Name: "updatedAt", Type: field.TypeTime},
+	}
+	// FeatureFlagSourceTable holds the schema information for the "feature_flag_source" table.
+	FeatureFlagSourceTable = &schema.Table{
+		Name:       "feature_flag_source",
+		Columns:    FeatureFlagSourceColumns,
+		PrimaryKey: []*schema.Column{FeatureFlagSourceColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "featureflagsource_organizationId_name",
+				Unique:  true,
+				Columns: []*schema.Column{FeatureFlagSourceColumns[1], FeatureFlagSourceColumns[4]},
+			},
+			{
+				Name:    "featureflagsource_organizationId_sourceAppId",
+				Unique:  false,
+				Columns: []*schema.Column{FeatureFlagSourceColumns[1], FeatureFlagSourceColumns[2]},
 			},
 		},
 	}
@@ -2302,6 +2584,35 @@ var (
 				Name:    "githubrecoveryscan_organizationId_sourceAppId",
 				Unique:  true,
 				Columns: []*schema.Column{GithubRecoveryScanColumns[1], GithubRecoveryScanColumns[2]},
+			},
+		},
+	}
+	// GrowthBriefColumns holds the columns for the "growth_brief" table.
+	GrowthBriefColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "organizationId", Type: field.TypeString},
+		{Name: "socialSetId", Type: field.TypeString},
+		{Name: "periodStart", Type: field.TypeTime},
+		{Name: "periodEnd", Type: field.TypeTime},
+		{Name: "postsAnalyzed", Type: field.TypeInt, Default: 0},
+		{Name: "totalEngagements", Type: field.TypeFloat64, Default: 0},
+		{Name: "totalClicks", Type: field.TypeInt, Default: 0},
+		{Name: "attributedSignups", Type: field.TypeInt, Default: 0},
+		{Name: "topFormat", Type: field.TypeString, Default: ""},
+		{Name: "topPillar", Type: field.TypeString, Default: ""},
+		{Name: "insights", Type: field.TypeJSON},
+		{Name: "createdAt", Type: field.TypeTime},
+	}
+	// GrowthBriefTable holds the schema information for the "growth_brief" table.
+	GrowthBriefTable = &schema.Table{
+		Name:       "growth_brief",
+		Columns:    GrowthBriefColumns,
+		PrimaryKey: []*schema.Column{GrowthBriefColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "growthbrief_organizationId_socialSetId_createdAt",
+				Unique:  false,
+				Columns: []*schema.Column{GrowthBriefColumns[1], GrowthBriefColumns[2], GrowthBriefColumns[12]},
 			},
 		},
 	}
@@ -2981,6 +3292,12 @@ var (
 		{Name: "bootstrapSecretCiphertext", Type: field.TypeString, Nullable: true},
 		{Name: "revokedAt", Type: field.TypeTime, Nullable: true},
 		{Name: "lastAutoAuthenticatedAt", Type: field.TypeTime, Nullable: true},
+		{Name: "environmentProfileId", Type: field.TypeString, Nullable: true},
+		{Name: "runtimeProvider", Type: field.TypeString, Default: "cloudflare"},
+		{Name: "browserbaseContextId", Type: field.TypeString, Nullable: true},
+		{Name: "accessHeadersCiphertext", Type: field.TypeString, Nullable: true},
+		{Name: "authStrategy", Type: field.TypeString, Default: "live_view"},
+		{Name: "kmsKeyId", Type: field.TypeString, Nullable: true},
 		{Name: "createdAt", Type: field.TypeTime},
 		{Name: "updatedAt", Type: field.TypeTime},
 	}
@@ -3104,6 +3421,41 @@ var (
 			},
 		},
 	}
+	// PlatformCaptureSecretColumns holds the columns for the "platform_capture_secret" table.
+	PlatformCaptureSecretColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "organizationId", Type: field.TypeString},
+		{Name: "connectionId", Type: field.TypeString},
+		{Name: "kind", Type: field.TypeEnum, Enums: []string{"password_totp", "clerk_token", "supabase_admin"}},
+		{Name: "label", Type: field.TypeString},
+		{Name: "kmsKeyId", Type: field.TypeString, Nullable: true},
+		{Name: "ciphertext", Type: field.TypeString},
+		{Name: "loginRecipe", Type: field.TypeJSON, Nullable: true},
+		{Name: "revision", Type: field.TypeInt, Default: 1},
+		{Name: "rotatedAt", Type: field.TypeTime, Nullable: true},
+		{Name: "revokedAt", Type: field.TypeTime, Nullable: true},
+		{Name: "createdByUserId", Type: field.TypeString},
+		{Name: "createdAt", Type: field.TypeTime},
+		{Name: "updatedAt", Type: field.TypeTime},
+	}
+	// PlatformCaptureSecretTable holds the schema information for the "platform_capture_secret" table.
+	PlatformCaptureSecretTable = &schema.Table{
+		Name:       "platform_capture_secret",
+		Columns:    PlatformCaptureSecretColumns,
+		PrimaryKey: []*schema.Column{PlatformCaptureSecretColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "platformcapturesecret_organizationId_connectionId_kind",
+				Unique:  true,
+				Columns: []*schema.Column{PlatformCaptureSecretColumns[1], PlatformCaptureSecretColumns[2], PlatformCaptureSecretColumns[3]},
+			},
+			{
+				Name:    "platformcapturesecret_organizationId_connectionId",
+				Unique:  false,
+				Columns: []*schema.Column{PlatformCaptureSecretColumns[1], PlatformCaptureSecretColumns[2]},
+			},
+		},
+	}
 	// PlatformCreativeSetColumns holds the columns for the "platform_creative_set" table.
 	PlatformCreativeSetColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
@@ -3180,6 +3532,42 @@ var (
 		Name:       "platform_draft_import",
 		Columns:    PlatformDraftImportColumns,
 		PrimaryKey: []*schema.Column{PlatformDraftImportColumns[0]},
+	}
+	// PlatformEnvironmentProfileColumns holds the columns for the "platform_environment_profile" table.
+	PlatformEnvironmentProfileColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "organizationId", Type: field.TypeString},
+		{Name: "sourceAppId", Type: field.TypeString, Nullable: true},
+		{Name: "slug", Type: field.TypeString},
+		{Name: "name", Type: field.TypeString},
+		{Name: "runtimeProvider", Type: field.TypeEnum, Enums: []string{"cloudflare", "browserbase", "private_runner"}, Default: "cloudflare"},
+		{Name: "allowEphemeralPreviews", Type: field.TypeBool, Default: false},
+		{Name: "previewHostPatterns", Type: field.TypeJSON, Nullable: true},
+		{Name: "accessHeadersCiphertext", Type: field.TypeString, Nullable: true},
+		{Name: "headerHostScopes", Type: field.TypeJSON, Nullable: true},
+		{Name: "wafBypassHeaderName", Type: field.TypeString, Nullable: true},
+		{Name: "privateRunnerId", Type: field.TypeString, Nullable: true},
+		{Name: "createdByUserId", Type: field.TypeString},
+		{Name: "createdAt", Type: field.TypeTime},
+		{Name: "updatedAt", Type: field.TypeTime},
+	}
+	// PlatformEnvironmentProfileTable holds the schema information for the "platform_environment_profile" table.
+	PlatformEnvironmentProfileTable = &schema.Table{
+		Name:       "platform_environment_profile",
+		Columns:    PlatformEnvironmentProfileColumns,
+		PrimaryKey: []*schema.Column{PlatformEnvironmentProfileColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "platformenvironmentprofile_organizationId_slug",
+				Unique:  true,
+				Columns: []*schema.Column{PlatformEnvironmentProfileColumns[1], PlatformEnvironmentProfileColumns[3]},
+			},
+			{
+				Name:    "platformenvironmentprofile_organizationId_sourceAppId",
+				Unique:  false,
+				Columns: []*schema.Column{PlatformEnvironmentProfileColumns[1], PlatformEnvironmentProfileColumns[2]},
+			},
+		},
 	}
 	// PlatformFounderHubDeviceColumns holds the columns for the "platform_founder_hub_device" table.
 	PlatformFounderHubDeviceColumns = []*schema.Column{
@@ -3834,6 +4222,41 @@ var (
 			},
 		},
 	}
+	// PrivateRunnerNodeColumns holds the columns for the "private_runner_node" table.
+	PrivateRunnerNodeColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "organizationId", Type: field.TypeString},
+		{Name: "name", Type: field.TypeString},
+		{Name: "tokenHash", Type: field.TypeString},
+		{Name: "taskQueue", Type: field.TypeString},
+		{Name: "allowedHosts", Type: field.TypeJSON, Nullable: true},
+		{Name: "allowedCidrs", Type: field.TypeJSON, Nullable: true},
+		{Name: "status", Type: field.TypeEnum, Enums: []string{"ONLINE", "OFFLINE", "REVOKED"}, Default: "OFFLINE"},
+		{Name: "version", Type: field.TypeString, Nullable: true},
+		{Name: "lastHeartbeatAt", Type: field.TypeTime, Nullable: true},
+		{Name: "revokedAt", Type: field.TypeTime, Nullable: true},
+		{Name: "createdByUserId", Type: field.TypeString},
+		{Name: "createdAt", Type: field.TypeTime},
+		{Name: "updatedAt", Type: field.TypeTime},
+	}
+	// PrivateRunnerNodeTable holds the schema information for the "private_runner_node" table.
+	PrivateRunnerNodeTable = &schema.Table{
+		Name:       "private_runner_node",
+		Columns:    PrivateRunnerNodeColumns,
+		PrimaryKey: []*schema.Column{PrivateRunnerNodeColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "privaterunnernode_organizationId_name",
+				Unique:  true,
+				Columns: []*schema.Column{PrivateRunnerNodeColumns[1], PrivateRunnerNodeColumns[2]},
+			},
+			{
+				Name:    "privaterunnernode_taskQueue",
+				Unique:  true,
+				Columns: []*schema.Column{PrivateRunnerNodeColumns[4]},
+			},
+		},
+	}
 	// ProductProfileColumns holds the columns for the "product_profile" table.
 	ProductProfileColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
@@ -3873,6 +4296,8 @@ var (
 		{Name: "slug", Type: field.TypeString},
 		{Name: "url", Type: field.TypeString},
 		{Name: "environment", Type: field.TypeString, Default: "production"},
+		{Name: "environmentProfileId", Type: field.TypeString, Nullable: true},
+		{Name: "codePathGlobs", Type: field.TypeJSON, Nullable: true},
 		{Name: "description", Type: field.TypeString, Nullable: true},
 		{Name: "featureTags", Type: field.TypeJSON},
 		{Name: "screenshotAssetIds", Type: field.TypeJSON},
@@ -3900,7 +4325,7 @@ var (
 			{
 				Name:    "productsurface_organizationId_createdAt",
 				Unique:  false,
-				Columns: []*schema.Column{ProductSurfaceColumns[1], ProductSurfaceColumns[12]},
+				Columns: []*schema.Column{ProductSurfaceColumns[1], ProductSurfaceColumns[14]},
 			},
 		},
 	}
@@ -4942,6 +5367,82 @@ var (
 			},
 		},
 	}
+	// ShortLinkColumns holds the columns for the "short_link" table.
+	ShortLinkColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "organizationId", Type: field.TypeString},
+		{Name: "code", Type: field.TypeString},
+		{Name: "destinationUrl", Type: field.TypeString},
+		{Name: "draftId", Type: field.TypeString, Nullable: true},
+		{Name: "scheduledPostId", Type: field.TypeString, Nullable: true},
+		{Name: "platform", Type: field.TypeString, Nullable: true},
+		{Name: "utmSource", Type: field.TypeString, Nullable: true},
+		{Name: "utmMedium", Type: field.TypeString, Nullable: true},
+		{Name: "utmCampaign", Type: field.TypeString, Nullable: true},
+		{Name: "clickCount", Type: field.TypeInt, Default: 0},
+		{Name: "lastClickedAt", Type: field.TypeTime, Nullable: true},
+		{Name: "createdAt", Type: field.TypeTime},
+	}
+	// ShortLinkTable holds the schema information for the "short_link" table.
+	ShortLinkTable = &schema.Table{
+		Name:       "short_link",
+		Columns:    ShortLinkColumns,
+		PrimaryKey: []*schema.Column{ShortLinkColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "shortlink_code",
+				Unique:  true,
+				Columns: []*schema.Column{ShortLinkColumns[2]},
+			},
+			{
+				Name:    "shortlink_organizationId_createdAt",
+				Unique:  false,
+				Columns: []*schema.Column{ShortLinkColumns[1], ShortLinkColumns[12]},
+			},
+			{
+				Name:    "shortlink_organizationId_draftId",
+				Unique:  false,
+				Columns: []*schema.Column{ShortLinkColumns[1], ShortLinkColumns[4]},
+			},
+		},
+	}
+	// SocialInboxReplyColumns holds the columns for the "social_inbox_reply" table.
+	SocialInboxReplyColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "organizationId", Type: field.TypeString},
+		{Name: "socialSetId", Type: field.TypeString, Nullable: true},
+		{Name: "scheduledPostId", Type: field.TypeString, Nullable: true},
+		{Name: "channelConnectionId", Type: field.TypeString},
+		{Name: "platform", Type: field.TypeString},
+		{Name: "remoteCommentId", Type: field.TypeString},
+		{Name: "parentRemotePostId", Type: field.TypeString, Default: ""},
+		{Name: "authorHandle", Type: field.TypeString, Default: ""},
+		{Name: "authorName", Type: field.TypeString, Default: ""},
+		{Name: "body", Type: field.TypeString},
+		{Name: "remoteUrl", Type: field.TypeString, Nullable: true},
+		{Name: "status", Type: field.TypeEnum, Enums: []string{"UNREAD", "REPLIED", "ARCHIVED"}, Default: "UNREAD"},
+		{Name: "repliedAt", Type: field.TypeTime, Nullable: true},
+		{Name: "createdAt", Type: field.TypeTime},
+		{Name: "updatedAt", Type: field.TypeTime},
+	}
+	// SocialInboxReplyTable holds the schema information for the "social_inbox_reply" table.
+	SocialInboxReplyTable = &schema.Table{
+		Name:       "social_inbox_reply",
+		Columns:    SocialInboxReplyColumns,
+		PrimaryKey: []*schema.Column{SocialInboxReplyColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "socialinboxreply_organizationId_platform_remoteCommentId",
+				Unique:  true,
+				Columns: []*schema.Column{SocialInboxReplyColumns[1], SocialInboxReplyColumns[5], SocialInboxReplyColumns[6]},
+			},
+			{
+				Name:    "socialinboxreply_organizationId_status_createdAt",
+				Unique:  false,
+				Columns: []*schema.Column{SocialInboxReplyColumns[1], SocialInboxReplyColumns[12], SocialInboxReplyColumns[14]},
+			},
+		},
+	}
 	// SocialOauthStartColumns holds the columns for the "social_oauth_start" table.
 	SocialOauthStartColumns = []*schema.Column{
 		{Name: "state", Type: field.TypeString},
@@ -4994,6 +5495,10 @@ var (
 		{Name: "engagementDefaults", Type: field.TypeJSON},
 		{Name: "publicProfile", Type: field.TypeBool, Default: false},
 		{Name: "publicSlug", Type: field.TypeString},
+		{Name: "publicBio", Type: field.TypeString, Nullable: true},
+		{Name: "publicWebsiteUrl", Type: field.TypeString, Nullable: true},
+		{Name: "publicEmailCapture", Type: field.TypeBool, Default: false},
+		{Name: "publicIndexable", Type: field.TypeBool, Default: false},
 		{Name: "writingAssistant", Type: field.TypeJSON},
 		{Name: "version", Type: field.TypeInt, Default: 1},
 		{Name: "createdByUserId", Type: field.TypeString, Nullable: true},
@@ -5015,7 +5520,7 @@ var (
 			{
 				Name:    "socialset_organizationId_createdAt",
 				Unique:  false,
-				Columns: []*schema.Column{SocialSetColumns[1], SocialSetColumns[18]},
+				Columns: []*schema.Column{SocialSetColumns[1], SocialSetColumns[22]},
 			},
 		},
 	}
@@ -5281,6 +5786,9 @@ var (
 		{Name: "capturedAt", Type: field.TypeTime},
 		{Name: "supersededAt", Type: field.TypeTime, Nullable: true},
 		{Name: "observedRevision", Type: field.TypeString, Nullable: true},
+		{Name: "phash", Type: field.TypeString, Nullable: true},
+		{Name: "baselineDiffRatio", Type: field.TypeFloat64, Nullable: true},
+		{Name: "baselineCaptureId", Type: field.TypeString, Nullable: true},
 	}
 	// SurfaceCaptureTable holds the schema information for the "surface_capture" table.
 	SurfaceCaptureTable = &schema.Table{
@@ -5305,6 +5813,33 @@ var (
 				Annotation: &entsql.IndexAnnotation{
 					Where: "\"sourceId\" IS NOT NULL",
 				},
+			},
+		},
+	}
+	// SwipeItemColumns holds the columns for the "swipe_item" table.
+	SwipeItemColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "organizationId", Type: field.TypeString},
+		{Name: "socialSetId", Type: field.TypeString, Nullable: true},
+		{Name: "title", Type: field.TypeString, Default: ""},
+		{Name: "body", Type: field.TypeString},
+		{Name: "sourceUrl", Type: field.TypeString, Nullable: true},
+		{Name: "sourcePlatform", Type: field.TypeString, Nullable: true},
+		{Name: "authorHandle", Type: field.TypeString, Nullable: true},
+		{Name: "tags", Type: field.TypeJSON},
+		{Name: "createdByUserId", Type: field.TypeString, Nullable: true},
+		{Name: "createdAt", Type: field.TypeTime},
+	}
+	// SwipeItemTable holds the schema information for the "swipe_item" table.
+	SwipeItemTable = &schema.Table{
+		Name:       "swipe_item",
+		Columns:    SwipeItemColumns,
+		PrimaryKey: []*schema.Column{SwipeItemColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "swipeitem_organizationId_createdAt",
+				Unique:  false,
+				Columns: []*schema.Column{SwipeItemColumns[1], SwipeItemColumns[10]},
 			},
 		},
 	}
@@ -5701,6 +6236,78 @@ var (
 			},
 		},
 	}
+	// WeeklyDigestConfigColumns holds the columns for the "weekly_digest_config" table.
+	WeeklyDigestConfigColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "organizationId", Type: field.TypeString},
+		{Name: "socialSetId", Type: field.TypeString},
+		{Name: "enabled", Type: field.TypeBool, Default: false},
+		{Name: "dayOfWeek", Type: field.TypeInt, Default: 0},
+		{Name: "localTime", Type: field.TypeString, Default: "18:00"},
+		{Name: "timeZone", Type: field.TypeString, Default: "UTC"},
+		{Name: "postsPerWeek", Type: field.TypeInt, Default: 5},
+		{Name: "channels", Type: field.TypeJSON},
+		{Name: "includeGithubPrs", Type: field.TypeBool, Default: true},
+		{Name: "includeVoiceNotes", Type: field.TypeBool, Default: true},
+		{Name: "includeReleases", Type: field.TypeBool, Default: true},
+		{Name: "pausedUntil", Type: field.TypeTime, Nullable: true},
+		{Name: "lastRunAt", Type: field.TypeTime, Nullable: true},
+		{Name: "nextRunAt", Type: field.TypeTime, Nullable: true},
+		{Name: "createdAt", Type: field.TypeTime},
+		{Name: "updatedAt", Type: field.TypeTime},
+	}
+	// WeeklyDigestConfigTable holds the schema information for the "weekly_digest_config" table.
+	WeeklyDigestConfigTable = &schema.Table{
+		Name:       "weekly_digest_config",
+		Columns:    WeeklyDigestConfigColumns,
+		PrimaryKey: []*schema.Column{WeeklyDigestConfigColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "weeklydigestconfig_organizationId_socialSetId",
+				Unique:  true,
+				Columns: []*schema.Column{WeeklyDigestConfigColumns[1], WeeklyDigestConfigColumns[2]},
+			},
+			{
+				Name:    "weeklydigestconfig_enabled_nextRunAt",
+				Unique:  false,
+				Columns: []*schema.Column{WeeklyDigestConfigColumns[3], WeeklyDigestConfigColumns[14]},
+			},
+		},
+	}
+	// WeeklyDigestRunColumns holds the columns for the "weekly_digest_run" table.
+	WeeklyDigestRunColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "organizationId", Type: field.TypeString},
+		{Name: "socialSetId", Type: field.TypeString},
+		{Name: "isoYear", Type: field.TypeInt},
+		{Name: "isoWeek", Type: field.TypeInt},
+		{Name: "status", Type: field.TypeEnum, Enums: []string{"RUNNING", "READY_FOR_REVIEW", "SKIPPED", "FAILED"}, Default: "RUNNING"},
+		{Name: "signalCount", Type: field.TypeInt, Default: 0},
+		{Name: "draftIds", Type: field.TypeJSON},
+		{Name: "pillarBreakdown", Type: field.TypeJSON},
+		{Name: "summary", Type: field.TypeString, Default: ""},
+		{Name: "errorMessage", Type: field.TypeString, Nullable: true},
+		{Name: "createdAt", Type: field.TypeTime},
+		{Name: "updatedAt", Type: field.TypeTime},
+	}
+	// WeeklyDigestRunTable holds the schema information for the "weekly_digest_run" table.
+	WeeklyDigestRunTable = &schema.Table{
+		Name:       "weekly_digest_run",
+		Columns:    WeeklyDigestRunColumns,
+		PrimaryKey: []*schema.Column{WeeklyDigestRunColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "weeklydigestrun_organizationId_socialSetId_isoYear_isoWeek",
+				Unique:  true,
+				Columns: []*schema.Column{WeeklyDigestRunColumns[1], WeeklyDigestRunColumns[2], WeeklyDigestRunColumns[3], WeeklyDigestRunColumns[4]},
+			},
+			{
+				Name:    "weeklydigestrun_organizationId_socialSetId_createdAt",
+				Unique:  false,
+				Columns: []*schema.Column{WeeklyDigestRunColumns[1], WeeklyDigestRunColumns[2], WeeklyDigestRunColumns[11]},
+			},
+		},
+	}
 	// WorkspaceAddonColumns holds the columns for the "workspace_addon" table.
 	WorkspaceAddonColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
@@ -5903,6 +6510,7 @@ var (
 		ApprovalTable,
 		AssetTable,
 		AssistantThreadTable,
+		AttributionEventTable,
 		AudienceSubscriberTable,
 		AuditDrainTable,
 		AuditDrainDeliveryTable,
@@ -5919,12 +6527,14 @@ var (
 		CampaignPlanTable,
 		CampaignPostTable,
 		CampaignRevisionTable,
+		CaptureActionCacheTable,
 		CaptureTable,
 		CaptureAuthAttemptTable,
 		CaptureAuthRecipeVersionTable,
 		CaptureEmailAuthConfigTable,
 		CaptureInboundReceiptTable,
 		CaptureJobTable,
+		CaptureQualityReportTable,
 		CaptureRecipeTable,
 		ChannelConnectionTable,
 		PlatformClaimPathBindingTable,
@@ -5942,17 +6552,22 @@ var (
 		ContentDraftRevisionTable,
 		ContentDraftSettingsTable,
 		ContentDraftTagTable,
+		ContentPillarTable,
 		ConversationTable,
 		ConversationMessageTable,
 		CreativeTemplateTable,
 		CreativeVariantTable,
+		CrossAccountQuoteTable,
 		CustomerCommunicationTable,
 		DeploymentEventTable,
 		DesignTable,
+		EngagementOpportunityTable,
+		EngagementTopicTable,
 		EnrichmentRecordTable,
 		PlatformEvidenceClearanceTable,
 		PlatformEvidenceSourceTable,
 		PlatformEvidenceVersionTable,
+		FeatureFlagSourceTable,
 		FrontendActivationTable,
 		FrontendObservationTable,
 		FrontendSourceTable,
@@ -5962,6 +6577,7 @@ var (
 		GithubObservationTable,
 		GithubProductionPolicyTable,
 		GithubRecoveryScanTable,
+		GrowthBriefTable,
 		IdealCustomerProfileTable,
 		IntegrationConnectionTable,
 		InvitationTable,
@@ -5987,9 +6603,11 @@ var (
 		PlatformAutoDmDeliveryTable,
 		PlatformAutoDmOptOutTable,
 		PlatformAutoDmRecipientTable,
+		PlatformCaptureSecretTable,
 		PlatformCreativeSetTable,
 		PlatformCreativeSetVersionTable,
 		PlatformDraftImportTable,
+		PlatformEnvironmentProfileTable,
 		PlatformFounderHubDeviceTable,
 		PlatformFounderHubDeviceCommandTable,
 		PlatformFounderHubRevisionTable,
@@ -6017,6 +6635,7 @@ var (
 		PlatformWorkspaceCreationTable,
 		PostAutomationRunTable,
 		PostDeletionTable,
+		PrivateRunnerNodeTable,
 		ProductProfileTable,
 		ProductSurfaceTable,
 		ProjectTable,
@@ -6049,6 +6668,8 @@ var (
 		ScreenshotCacheTable,
 		SessionTable,
 		ShareLinkTable,
+		ShortLinkTable,
+		SocialInboxReplyTable,
 		SocialOauthStartTable,
 		SocialSetTable,
 		SocialSetWritingSampleTable,
@@ -6060,6 +6681,7 @@ var (
 		StoreReviewCommentTable,
 		SupportAccessGrantTable,
 		SurfaceCaptureTable,
+		SwipeItemTable,
 		UserTable,
 		UserAutomationEmailLogTable,
 		UserPreferenceTable,
@@ -6073,6 +6695,8 @@ var (
 		WebhookDeliveryTable,
 		WebhookDeliveryAttemptTable,
 		WebhookSubscriptionTable,
+		WeeklyDigestConfigTable,
+		WeeklyDigestRunTable,
 		WorkspaceAddonTable,
 		WorkspaceCreditGrantTable,
 		WorkspaceDeletionTable,
@@ -6111,6 +6735,9 @@ func init() {
 	}
 	AssistantThreadTable.Annotation = &entsql.Annotation{
 		Table: "assistant_thread",
+	}
+	AttributionEventTable.Annotation = &entsql.Annotation{
+		Table: "attribution_event",
 	}
 	AudienceSubscriberTable.Annotation = &entsql.Annotation{
 		Table: "audience_subscriber",
@@ -6160,6 +6787,9 @@ func init() {
 	CampaignRevisionTable.Annotation = &entsql.Annotation{
 		Table: "campaign_revision",
 	}
+	CaptureActionCacheTable.Annotation = &entsql.Annotation{
+		Table: "capture_action_cache",
+	}
 	CaptureTable.Annotation = &entsql.Annotation{
 		Table: "capture",
 	}
@@ -6177,6 +6807,9 @@ func init() {
 	}
 	CaptureJobTable.Annotation = &entsql.Annotation{
 		Table: "capture_job",
+	}
+	CaptureQualityReportTable.Annotation = &entsql.Annotation{
+		Table: "capture_quality_report",
 	}
 	CaptureRecipeTable.Annotation = &entsql.Annotation{
 		Table: "capture_recipe",
@@ -6229,6 +6862,9 @@ func init() {
 	ContentDraftTagTable.Annotation = &entsql.Annotation{
 		Table: "content_draft_tag",
 	}
+	ContentPillarTable.Annotation = &entsql.Annotation{
+		Table: "content_pillar",
+	}
 	ConversationTable.Annotation = &entsql.Annotation{
 		Table: "conversation",
 	}
@@ -6242,6 +6878,9 @@ func init() {
 	CreativeVariantTable.Annotation = &entsql.Annotation{
 		Table: "creative_variant",
 	}
+	CrossAccountQuoteTable.Annotation = &entsql.Annotation{
+		Table: "cross_account_quote",
+	}
 	CustomerCommunicationTable.Annotation = &entsql.Annotation{
 		Table: "customer_communication",
 	}
@@ -6250,6 +6889,12 @@ func init() {
 	}
 	DesignTable.Annotation = &entsql.Annotation{
 		Table: "design",
+	}
+	EngagementOpportunityTable.Annotation = &entsql.Annotation{
+		Table: "engagement_opportunity",
+	}
+	EngagementTopicTable.Annotation = &entsql.Annotation{
+		Table: "engagement_topic",
 	}
 	EnrichmentRecordTable.Annotation = &entsql.Annotation{
 		Table: "enrichment_record",
@@ -6262,6 +6907,9 @@ func init() {
 	}
 	PlatformEvidenceVersionTable.Annotation = &entsql.Annotation{
 		Table: "platform_evidence_version",
+	}
+	FeatureFlagSourceTable.Annotation = &entsql.Annotation{
+		Table: "feature_flag_source",
 	}
 	FrontendActivationTable.Annotation = &entsql.Annotation{
 		Table: "frontend_activation",
@@ -6289,6 +6937,9 @@ func init() {
 	}
 	GithubRecoveryScanTable.Annotation = &entsql.Annotation{
 		Table: "github_recovery_scan",
+	}
+	GrowthBriefTable.Annotation = &entsql.Annotation{
+		Table: "growth_brief",
 	}
 	IdealCustomerProfileTable.Annotation = &entsql.Annotation{
 		Table: "ideal_customer_profile",
@@ -6365,6 +7016,9 @@ func init() {
 	PlatformAutoDmRecipientTable.Annotation = &entsql.Annotation{
 		Table: "platform_auto_dm_recipient",
 	}
+	PlatformCaptureSecretTable.Annotation = &entsql.Annotation{
+		Table: "platform_capture_secret",
+	}
 	PlatformCreativeSetTable.Annotation = &entsql.Annotation{
 		Table: "platform_creative_set",
 	}
@@ -6373,6 +7027,9 @@ func init() {
 	}
 	PlatformDraftImportTable.Annotation = &entsql.Annotation{
 		Table: "platform_draft_import",
+	}
+	PlatformEnvironmentProfileTable.Annotation = &entsql.Annotation{
+		Table: "platform_environment_profile",
 	}
 	PlatformFounderHubDeviceTable.Annotation = &entsql.Annotation{
 		Table: "platform_founder_hub_device",
@@ -6454,6 +7111,9 @@ func init() {
 	}
 	PostDeletionTable.Annotation = &entsql.Annotation{
 		Table: "post_deletion",
+	}
+	PrivateRunnerNodeTable.Annotation = &entsql.Annotation{
+		Table: "private_runner_node",
 	}
 	ProductProfileTable.Annotation = &entsql.Annotation{
 		Table: "product_profile",
@@ -6553,6 +7213,12 @@ func init() {
 	ShareLinkTable.Annotation = &entsql.Annotation{
 		Table: "share_link",
 	}
+	ShortLinkTable.Annotation = &entsql.Annotation{
+		Table: "short_link",
+	}
+	SocialInboxReplyTable.Annotation = &entsql.Annotation{
+		Table: "social_inbox_reply",
+	}
 	SocialOauthStartTable.Annotation = &entsql.Annotation{
 		Table: "social_oauth_start",
 	}
@@ -6585,6 +7251,9 @@ func init() {
 	}
 	SurfaceCaptureTable.Annotation = &entsql.Annotation{
 		Table: "surface_capture",
+	}
+	SwipeItemTable.Annotation = &entsql.Annotation{
+		Table: "swipe_item",
 	}
 	UserTable.Annotation = &entsql.Annotation{
 		Table: "user",
@@ -6624,6 +7293,12 @@ func init() {
 	}
 	WebhookSubscriptionTable.Annotation = &entsql.Annotation{
 		Table: "webhook_subscription",
+	}
+	WeeklyDigestConfigTable.Annotation = &entsql.Annotation{
+		Table: "weekly_digest_config",
+	}
+	WeeklyDigestRunTable.Annotation = &entsql.Annotation{
+		Table: "weekly_digest_run",
 	}
 	WorkspaceAddonTable.Annotation = &entsql.Annotation{
 		Table: "workspace_addon",

@@ -9,6 +9,13 @@ Commands:
   posts create [options]               Write and schedule or publish a post (post:publish)
   drafts list [--json]                 List content drafts
   releases list [--json]               List workspace releases
+  share [--from-diff [ref]] [--text <copy>] [--set <id>] [--json]
+                                       Create an editable draft from a git diff or note (never auto-publishes)
+  analytics [--days <n>] [--json]      Show attribution summary & tracked short links (analytics:read)
+  engage [--status <open|saved|replied|dismissed>] [--json]
+                                       List public ICP discussions to reply to (analytics:read)
+  swipe [list | add <text> [--url <url>]] [--json]
+                                       List or save hooks & quotes in your Swipe File
   code <file> [options]                Turn code into a Shots Code Studio project
 
 Code options:
@@ -209,6 +216,132 @@ export function parseCommand(argv) {
     const modes = Number(options.publishNow) + Number(Boolean(options.scheduledFor)) + Number(options.queue)
     if (modes !== 1) throw new Error('Choose exactly one of --now, --at <ISO-8601>, or --queue.')
     return { command: 'posts:create', options }
+  }
+
+  if (command === 'share') {
+    const args = argv.slice(1)
+    /** @type {{ fromDiff: boolean, diffRef?: string, text?: string, socialSetId?: string, json: boolean }} */
+    const options = { fromDiff: false, json: false }
+    for (let i = 0; i < args.length; i++) {
+      const flag = args[i]
+      if (flag === '--help' || flag === '-h') return { command: 'help', options: {} }
+      if (flag === '--json') {
+        options.json = true
+        continue
+      }
+      if (flag === '--from-diff') {
+        options.fromDiff = true
+        const peek = args[i + 1]
+        if (peek && !peek.startsWith('-')) {
+          options.diffRef = peek.trim()
+          i++
+        }
+        continue
+      }
+      if (flag === '--text' || flag === '--set') {
+        const next = args[++i]
+        if (next === undefined || next.startsWith('--')) throw new Error(`${flag} needs a value.\n\n${USAGE}`)
+        if (flag === '--text') options.text = next
+        else options.socialSetId = next.trim()
+        continue
+      }
+      throw new Error(`Unknown option ${flag}.\n\n${USAGE}`)
+    }
+    if (!options.fromDiff && !options.text?.trim()) {
+      throw new Error('share requires --from-diff or --text <copy>.')
+    }
+    return { command: 'share', options }
+  }
+
+  if (command === 'analytics') {
+    const args = argv.slice(1)
+    /** @type {{ days: number, json: boolean }} */
+    const options = { days: 30, json: false }
+    for (let i = 0; i < args.length; i++) {
+      const flag = args[i]
+      if (flag === '--help' || flag === '-h') return { command: 'help', options: {} }
+      if (flag === '--json') {
+        options.json = true
+        continue
+      }
+      if (flag === '--days') {
+        const next = Number(args[++i])
+        if (!Number.isInteger(next) || next < 1 || next > 366) {
+          throw new Error('--days must be an integer between 1 and 366.')
+        }
+        options.days = next
+        continue
+      }
+      throw new Error(`Unknown option ${flag}.\n\n${USAGE}`)
+    }
+    return { command: 'analytics', options }
+  }
+
+  if (command === 'engage') {
+    const args = argv.slice(1)
+    /** @type {{ status: 'ALL' | 'NEW' | 'SAVED' | 'REPLIED' | 'DISMISSED', json: boolean }} */
+    const options = { status: 'NEW', json: false }
+    const STATUS_MAP = {
+      all: 'ALL',
+      dismissed: 'DISMISSED',
+      new: 'NEW',
+      open: 'NEW',
+      replied: 'REPLIED',
+      saved: 'SAVED',
+    }
+    for (let i = 0; i < args.length; i++) {
+      const flag = args[i]
+      if (flag === '--help' || flag === '-h') return { command: 'help', options: {} }
+      if (flag === '--json') {
+        options.json = true
+        continue
+      }
+      if (flag === '--status') {
+        const raw = args[++i]?.trim().toLowerCase()
+        const normalized = raw ? STATUS_MAP[raw] : undefined
+        if (!normalized) {
+          throw new Error('--status must be one of new, saved, replied, dismissed, or all.')
+        }
+        options.status = normalized
+        continue
+      }
+      throw new Error(`Unknown option ${flag}.\n\n${USAGE}`)
+    }
+    return { command: 'engage', options }
+  }
+
+  if (command === 'swipe') {
+    if (!sub || sub === 'list') {
+      const parsed = parseJsonOnlyFlags(sub === 'list' ? rest : argv.slice(1))
+      if (parsed.help) return { command: 'help', options: {} }
+      return { command: 'swipe:list', options: { json: parsed.json } }
+    }
+    if (sub === 'add') {
+      /** @type {{ content: string, sourceUrl?: string, json: boolean }} */
+      const options = { content: '', json: false }
+      for (let i = 0; i < rest.length; i++) {
+        const flag = rest[i]
+        if (flag === '--help' || flag === '-h') return { command: 'help', options: {} }
+        if (flag === '--json') {
+          options.json = true
+          continue
+        }
+        if (flag === '--url') {
+          const next = rest[++i]?.trim()
+          if (!next) throw new Error('--url needs a value.')
+          options.sourceUrl = next
+          continue
+        }
+        if (!options.content && !flag.startsWith('--')) {
+          options.content = flag
+          continue
+        }
+        throw new Error(`Unknown option ${flag}.\n\n${USAGE}`)
+      }
+      if (!options.content.trim()) throw new Error('swipe add requires <text>.')
+      return { command: 'swipe:add', options }
+    }
+    if (sub === '--help' || sub === '-h') return { command: 'help', options: {} }
   }
 
   throw new Error(USAGE)

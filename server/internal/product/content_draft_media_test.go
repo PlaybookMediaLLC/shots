@@ -1,7 +1,6 @@
 package product
 
 import (
-	"context"
 	"strings"
 	"testing"
 
@@ -57,7 +56,9 @@ func TestDraftMediaFollowsEachDestination(t *testing.T) {
 		{"linkedin unknown length", "linkedin", []*ent.Asset{legacy}, "couldn't read the length"},
 		{"linkedin pdf attachment", "linkedin", []*ent.Asset{mediaRow("application/pdf", 1000, 0, 0, 0)}, "document option"},
 		{"instagram empty", "instagram", nil, "needs at least one"},
-		{"tiktok empty", "tiktok", nil, "needs one video"},
+		{"tiktok empty", "tiktok", nil, "needs at least one image or video"},
+		{"tiktok photo carousel", "tiktok", many(photo, 3), ""},
+		{"tiktok photo and video", "tiktok", []*ent.Asset{photo, mp4}, "on its own"},
 		{"instagram png is converted", "instagram", []*ent.Asset{png}, ""},
 		{"instagram gif", "instagram", []*ent.Asset{gif}, "animation"},
 		{"instagram narrow", "instagram", []*ent.Asset{mediaRow("image/jpeg", 1000, 300, 300, 0)}, "at least 320 pixels"},
@@ -142,7 +143,7 @@ func TestOptionMediaFollowsEachDestination(t *testing.T) {
 		{"bluesky captions on photo rejected", "bluesky", &postoptions.PublishOptions{BlueskyCaptions: []postoptions.VideoCaptionTrack{{AssetID: "cap-1", Language: "en"}}}, []*ent.Asset{photo}, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if err := checkOptionMedia(context.Background(), nil, "org", tc.channel, tc.options, tc.rows); (err == nil) != tc.valid {
+			if err := checkOptionMedia(tc.channel, tc.options, tc.rows, nil); (err == nil) != tc.valid {
 				t.Fatalf("valid=%v error=%v", tc.valid, err)
 			}
 		})

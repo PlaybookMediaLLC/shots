@@ -236,3 +236,20 @@ func TestDetectContainerMemoryLimitAndApply(t *testing.T) {
 		}
 	})
 }
+
+func TestApplyDBPoolOverridesSplitsConnectionBudgets(t *testing.T) {
+	parent := []string{
+		"DB_MAX_OPEN_CONNS=15",
+		"WORKER_DB_MAX_OPEN_CONNS=6",
+		"WORKER_DB_MAX_IDLE_CONNS=3",
+		"API_DB_MAX_OPEN_CONNS=9",
+	}
+	worker := applyDBPoolOverrides([]string{"DB_MAX_OPEN_CONNS=15", "PORT=8081"}, parent, "WORKER_")
+	api := applyDBPoolOverrides([]string{"DB_MAX_OPEN_CONNS=15", "PORT=8082"}, parent, "API_")
+	if !hasEntry(worker, "DB_MAX_OPEN_CONNS=6") || !hasEntry(worker, "DB_MAX_IDLE_CONNS=3") || hasEntry(worker, "DB_MAX_OPEN_CONNS=15") {
+		t.Fatalf("unexpected worker pool env: %v", worker)
+	}
+	if !hasEntry(api, "DB_MAX_OPEN_CONNS=9") || hasEntry(api, "DB_MAX_OPEN_CONNS=15") {
+		t.Fatalf("unexpected api pool env: %v", api)
+	}
+}

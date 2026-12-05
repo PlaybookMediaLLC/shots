@@ -263,6 +263,9 @@ export default defineConfig([
       '**/*.tsbuildinfo',
       'apps/web/next-env.d.ts',
       'integrations/raycast/raycast-env.d.ts',
+      'integrations/browser-clipper/.output/**',
+      'integrations/browser-clipper/.wxt/**',
+      'integrations/browser-clipper/node_modules/**',
     ],
   },
 ]);

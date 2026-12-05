@@ -32,10 +32,14 @@ struct RequestBody<'a, T> {
 
 impl Client {
     pub fn new(api_key: impl Into<String>) -> Self {
+        Self::with_client(api_key, reqwest::Client::new())
+    }
+
+    pub fn with_client(api_key: impl Into<String>, client: reqwest::Client) -> Self {
         Self {
             api_key: api_key.into(),
             base_url: "https://openrouter.ai/api/v1".into(),
-            client: reqwest::Client::new(),
+            client,
         }
     }
 

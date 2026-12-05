@@ -167,18 +167,18 @@ test(
       signed,
     })
 
-    // There is no free plan: a workspace without a subscription can't touch its
-    // assets. Drop the plan to assert the gate, then restore it the way billing
-    // would so the deletion lifecycle can be exercised. Ownership resolves
-    // before the plan check, so this 403 proves the caller owns the asset.
-    await grantWorkspacePlan(organizationId, 'free')
+    // An inactive/paused workspace cannot mutate assets. Pause the subscription
+    // to assert the gate, then restore active Pro so the deletion lifecycle can
+    // be exercised. Ownership resolves before the plan check, so this 403 proves
+    // the caller owns the asset.
+    await grantWorkspacePlan(organizationId, 'pro', 'paused')
     expect(
       await requestJson(page, `/api/tenant/assets/${signed.asset.id}`, {}, 'DELETE')
     ).toMatchObject({
       body: { code: 'workspace_feature_not_entitled' },
       status: 403,
     })
-    await grantWorkspacePlan(organizationId, 'pro')
+    await grantWorkspacePlan(organizationId, 'pro', 'active')
 
     // The backend reads the entitlement on every check, so the grant applies at once.
     expect(

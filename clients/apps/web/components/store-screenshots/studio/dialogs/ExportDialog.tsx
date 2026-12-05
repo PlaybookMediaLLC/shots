@@ -1,6 +1,7 @@
 'use client'
 
 import * as React from 'react'
+import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import {
@@ -10,6 +11,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { startPostWithAssets } from '@/components/write/pending-draft'
+import { useTRPCClient } from '@/lib/trpc/react'
+import { saveExportToWorkspace } from '@/lib/workspace/save-export'
 import { countIssues, runChecks } from '@/lib/store-screenshots/compliance'
 import { evaluateSlide } from '@/lib/store-screenshots/engine/scene'
 import { ExportCancelledError, runExportJob, zipOutputs, type ExportFailure, type ExportOutput, type ExportProgress } from '@/lib/store-screenshots/export/job'
@@ -59,6 +63,9 @@ export function ExportDialog({ open, onOpenChange, strict = false, beforeExport,
   onExport?: (outputs: ExportOutput[], document: StoreDocument, signal: AbortSignal) => Promise<void>
 }): React.JSX.Element {
   const actions = useStudioActions()
+  const router = useRouter()
+  const trpcClient = useTRPCClient()
+  const [posting, setPosting] = React.useState(false)
   const document = useEditor((state) => state.document)
   const { measurer, resolveAsset, whenAssetsReady, fontsVersion } = useRenderServices()
   const allSlideIds = document.slides.map((slide) => slide.id)
@@ -66,6 +73,30 @@ export function ExportDialog({ open, onOpenChange, strict = false, beforeExport,
   const [progress, setProgress] = React.useState<ExportProgress | null>(null)
   const [result, setResult] = React.useState<{ outputs: ExportOutput[]; failures: ExportFailure[] } | null>(null)
   const abortRef = React.useRef<AbortController | null>(null)
+
+  const postInPublish = React.useCallback(async () => {
+    if (!result?.outputs.length) return
+    setPosting(true)
+    try {
+      const assets: { id: string; mediaType: string }[] = []
+      for (const output of result.outputs.slice(0, 10)) {
+        const uploaded = await saveExportToWorkspace({
+          blob: output.blob,
+          classification: 'export',
+          fileName: output.file.path.split('/').pop() || 'store-screenshot.png',
+          trpcClient,
+        })
+        assets.push({ id: uploaded.assetId, mediaType: output.blob.type || 'image/png' })
+      }
+      if (assets.length > 0) {
+        await startPostWithAssets(assets, (id) => router.push(`/publish/${encodeURIComponent(id)}`))
+      }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not open Publish draft.')
+    } finally {
+      setPosting(false)
+    }
+  }, [result, router, trpcClient])
   const files = React.useMemo(() => planExport(document, settings), [document, settings])
   const issues = React.useMemo(
     () =>
@@ -439,6 +470,11 @@ export function ExportDialog({ open, onOpenChange, strict = false, beforeExport,
               <Button variant="outline" onClick={() => onOpenChange(false)}>
                 Close
               </Button>
+              {result && result.outputs.length > 0 ? (
+                <Button variant="outline" disabled={posting} onClick={() => void postInPublish()}>
+                  {posting ? 'Preparing…' : 'Post in Publish'}
+                </Button>
+              ) : null}
               <Button disabled={files.length === 0} onClick={() => void start()}>
                 Export {files.length} {files.length === 1 ? 'file' : 'files'}
               </Button>

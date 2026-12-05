@@ -239,3 +239,37 @@ func TestChecksummedUploadSignsLengthAndChecksumAsHeaders(t *testing.T) {
 		t.Fatalf("open a missing object: %v", err)
 	}
 }
+
+func TestS3DeleteObjectsAndRead(t *testing.T) {
+	server := httptest.NewServer(gofakes3.New(s3mem.New(), gofakes3.WithAutoBucket(true)).Server())
+	defer server.Close()
+	store, err := NewS3Store(server.URL, server.URL, "us-east-1", "tenant-assets", "test-key", "test-secret")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	keys := []string{"org/org-1/cache/a.png", "org/org-1/cache/b.png"}
+	payload := bytes.Repeat([]byte("img"), 4096)
+	for _, k := range keys {
+		if err := store.Put(ctx, k, "image/png", bytes.NewReader(payload)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := store.Read(ctx, keys[0])
+	if err != nil || !bytes.Equal(got, payload) {
+		t.Fatalf("Read mismatch: len=%d err=%v", len(got), err)
+	}
+	// Empty slice is a no-op; missing keys do not fail batch delete.
+	if err := store.DeleteObjects(ctx, nil); err != nil {
+		t.Fatalf("empty DeleteObjects: %v", err)
+	}
+	if err := store.DeleteObjects(ctx, append(keys, "org/org-1/cache/missing.png")); err != nil {
+		t.Fatalf("DeleteObjects failed: %v", err)
+	}
+	for _, k := range keys {
+		exists, err := store.Exists(ctx, k)
+		if err != nil || exists {
+			t.Fatalf("expected %s deleted, exists=%v err=%v", k, exists, err)
+		}
+	}
+}

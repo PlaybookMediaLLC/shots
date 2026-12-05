@@ -175,16 +175,32 @@ func (c *Configuration) SelectReleaseSources(ctx context.Context, actor Actor, k
 	if err != nil {
 		return nil, err
 	}
+	obsIDs := make([]string, 0, len(bindings))
+	for _, binding := range bindings {
+		obsIDs = append(obsIDs, choices[binding.ID].ObservationID)
+	}
+	obsByKey := make(map[[2]string]*ent.ReleaseSourceObservation, len(obsIDs))
+	if len(obsIDs) > 0 {
+		obsRows, err := tx.ReleaseSourceObservation.Query().Where(
+			releasesourceobservation.OrganizationID(actor.OrganizationID),
+			releasesourceobservation.BindingIDIn(ids...),
+			releasesourceobservation.IDIn(sortedUnique(obsIDs)...),
+		).All(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, obs := range obsRows {
+			obsByKey[[2]string{obs.BindingID, obs.ID}] = obs
+		}
+	}
 	for _, binding := range bindings {
 		choice := choices[binding.ID]
 		if choice.ExpectedSequence != strconv.FormatInt(binding.LastEventSequence, 10) {
 			return nil, &SourceSelectionError{Reason: "SOURCE_CHANGED", BindingID: &binding.ID}
 		}
-		observation, err := tx.ReleaseSourceObservation.Query().Where(releasesourceobservation.OrganizationID(actor.OrganizationID), releasesourceobservation.BindingID(binding.ID), releasesourceobservation.ID(choice.ObservationID)).Only(ctx)
-		if ent.IsNotFound(err) {
+		observation := obsByKey[[2]string{binding.ID, choice.ObservationID}]
+		if observation == nil {
 			return nil, publishing.ErrNotFound
-		} else if err != nil {
-			return nil, err
 		}
 		associations, err := releaseSourceAssociations(ctx, tx, binding, observation.OccurredAt)
 		if err != nil {

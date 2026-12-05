@@ -24,6 +24,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publicnet"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/telemetry"
 )
 
@@ -44,8 +45,7 @@ func NewDrainSender(key []byte) *DrainSender {
 		if err != nil {
 			return fmt.Errorf("invalid drain address")
 		}
-		a = a.Unmap()
-		if !a.IsGlobalUnicast() || a.IsPrivate() || a.IsLoopback() || a.IsLinkLocalUnicast() || netip.MustParsePrefix("100.64.0.0/10").Contains(a) || netip.MustParsePrefix("198.18.0.0/15").Contains(a) {
+		if !publicnet.IsPublic(a) {
 			return fmt.Errorf("private drain address blocked")
 		}
 		return nil

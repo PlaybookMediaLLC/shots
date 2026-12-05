@@ -108,6 +108,21 @@ var toolTable = []struct {
 	{"listContentDraftActivity", readOnly, 0, listContentDraftActivity, ""},
 	{"listDraftComments", readOnly, 0, listDraftComments, ""},
 	{"mutateDraftComment", destructive, 0, mutateDraftComment, ""},
+	{"listEnvironments", readOnly, 0, listEnvironments, ""},
+	{"listProductSurfaces", readOnly, 0, listProductSurfaces, ""},
+	{"listCaptureRecipes", readOnly, 0, listCaptureRecipes, ""},
+	{"createCaptureJob", write, 0, createCaptureJob, ""},
+	{"getAccountAnalytics", readOnly, 0, getAccountAnalytics, ""},
+	{"listContentPillars", readOnly, 0, listContentPillars, ""},
+	{"runWeeklyProofDigest", write, 0, runWeeklyProofDigest,
+		"Generates a weekly proof-of-work digest from recent shipped releases and creates editable drafts in the social set for human review. Never approves or publishes automatically."},
+	{"listEngagementOpportunities", readOnly, 0, listEngagementOpportunities, ""},
+	{"listShortLinks", readOnly, 0, listShortLinks, ""},
+	{"createShortLink", write, 0, createShortLink, ""},
+	{"getAttributionSummary", readOnly, 0, getAttributionSummary, ""},
+	{"listGrowthBriefs", readOnly, 0, listGrowthBriefs, ""},
+	{"listSwipeItems", readOnly, 0, listSwipeItems, ""},
+	{"createSwipeItem", write, 0, createSwipeItem, ""},
 }
 
 func buildTools() ([]*shotsTool, error) {
@@ -283,9 +298,9 @@ func (s *Server) limit(ctx context.Context, bucket, keyID string, perMinute int)
 	return f
 }
 
-// authorize runs the checks requireTenantAccess runs for the REST operation,
-// in its order: scope, workspace:use, the declared feature, then the quota.
-func (s *Server) authorize(ctx context.Context, call principal, actor product.Actor, operation *shotsapi.Operation) error {
+// authorizeAccess runs the scope and plan-feature checks requireTenantAccess
+// runs for the REST operation, before arguments are parsed.
+func (s *Server) authorizeAccess(ctx context.Context, call principal, actor product.Actor, operation *shotsapi.Operation) error {
 	if !call.key.HasScope(operation.Scope) {
 		return failWith(http.StatusForbidden, fmt.Sprintf("This API key needs the %s scope.", operation.Scope))
 	}
@@ -293,15 +308,17 @@ func (s *Server) authorize(ctx context.Context, call principal, actor product.Ac
 	if operation.Entitlement.Feature != "workspace:use" {
 		features = append(features, operation.Entitlement.Feature)
 	}
-	if err := s.config.Product.CheckFeatures(ctx, actor, features...); err != nil {
-		return err
+	return s.config.Product.CheckFeatures(ctx, actor, features...)
+}
+
+// consumeQuota charges the operation's declared metered quota after argument
+// validation succeeds so malformed requests never consume workspace quota.
+func (s *Server) consumeQuota(ctx context.Context, actor product.Actor, operation *shotsapi.Operation) error {
+	if operation.Entitlement.Quota == "" {
+		return nil
 	}
-	if operation.Entitlement.Quota != "" {
-		if _, err := s.config.Product.ConsumeWorkspaceQuota(ctx, actor, operation.Entitlement.Quota, 1); err != nil {
-			return err
-		}
-	}
-	return nil
+	_, err := s.config.Product.ConsumeWorkspaceQuota(ctx, actor, operation.Entitlement.Quota, 1)
+	return err
 }
 
 // arguments decodes, defaults, and validates a call's arguments against the
@@ -352,11 +369,14 @@ func (s *Server) execute(ctx context.Context, call principal, tool *shotsTool, r
 	}
 	actor := call.key.Actor(call.requestID)
 	actor.Source = "mcp"
-	if err := s.authorize(ctx, call, actor, tool.operation); err != nil {
+	if err := s.authorizeAccess(ctx, call, actor, tool.operation); err != nil {
 		return refuse(err)
 	}
 	args, err := tool.arguments(raw)
 	if err != nil {
+		return refuse(err)
+	}
+	if err := s.consumeQuota(ctx, actor, tool.operation); err != nil {
 		return refuse(err)
 	}
 	output, err := tool.run(ctx, s, actor, args)
@@ -370,10 +390,15 @@ func (s *Server) execute(ctx context.Context, call principal, tool *shotsTool, r
 	if err != nil {
 		return refuse(err)
 	}
+	if tool.operation.OutputSchema == nil && tool.spec.OutputSchema == nil {
+		return &sdk.CallToolResult{Content: []sdk.Content{&sdk.TextContent{Text: string(data)}}}, 0
+	}
 	var value any
 	_ = json.Unmarshal(data, &value)
-	value = shotsapi.Project(value, tool.operation.OutputSchema)
-	data, _ = json.Marshal(value)
+	if tool.operation.OutputSchema != nil {
+		value = shotsapi.Project(value, tool.operation.OutputSchema)
+		data, _ = json.Marshal(value)
+	}
 	result := &sdk.CallToolResult{Content: []sdk.Content{&sdk.TextContent{Text: string(data)}}}
 	if tool.spec.OutputSchema != nil {
 		result.StructuredContent = value
@@ -545,15 +570,23 @@ func scheduleCampaignPost(ctx context.Context, s *Server, actor product.Actor, a
 
 func listScheduledPosts(ctx context.Context, s *Server, actor product.Actor, args map[string]any) (any, error) {
 	limit := intArg(args, "limit")
-	posts, err := s.config.Product.ListScheduledPosts(ctx, actor, limit)
+	fetchLimit := limit
+	if limit > 0 {
+		fetchLimit = limit + 1
+	}
+	posts, err := s.config.Product.ListScheduledPosts(ctx, actor, fetchLimit)
 	if err != nil {
 		return nil, err
+	}
+	hasMore := limit > 0 && len(posts) > limit
+	if hasMore {
+		posts = posts[:limit]
 	}
 	items := make([]any, 0, len(posts))
 	for _, post := range posts {
 		items = append(items, product.ScheduledPostView(post))
 	}
-	return map[string]any{"data": items, "pagination": map[string]any{"hasMore": len(posts) == limit, "nextCursor": nil}}, nil
+	return map[string]any{"data": items, "pagination": map[string]any{"hasMore": hasMore, "nextCursor": nil}}, nil
 }
 
 func createScheduledPost(ctx context.Context, s *Server, actor product.Actor, args map[string]any) (any, error) {
@@ -577,4 +610,71 @@ func cancelScheduledPost(ctx context.Context, s *Server, actor product.Actor, ar
 		return nil, err
 	}
 	return map[string]any{"scheduledPost": product.ScheduledPostView(post)}, nil
+}
+
+func listEnvironments(ctx context.Context, s *Server, actor product.Actor, _ map[string]any) (any, error) {
+	items, err := s.config.Product.ListEnvironmentProfiles(ctx, actor)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"environments": items}, nil
+}
+
+func listProductSurfaces(ctx context.Context, s *Server, actor product.Actor, _ map[string]any) (any, error) {
+	if err := s.config.Product.AuthorizeRead(ctx, actor); err != nil {
+		return nil, err
+	}
+	rows, err := s.config.Product.ListProductSurfaces(ctx, actor.OrganizationID)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]map[string]any, 0, len(rows))
+	for _, v := range rows {
+		globs := v.CodePathGlobs
+		if globs == nil {
+			globs = []string{}
+		}
+		tags := v.FeatureTags
+		if tags == nil {
+			tags = []string{}
+		}
+		assets := v.ScreenshotAssetIds
+		if assets == nil {
+			assets = []string{}
+		}
+		items = append(items, map[string]any{
+			"id": v.ID, "organizationId": v.OrganizationID, "name": v.Name, "slug": v.Slug, "url": v.URL,
+			"environment": v.Environment, "environmentProfileId": v.EnvironmentProfileID, "description": v.Description,
+			"featureTags": tags, "codePathGlobs": globs, "screenshotAssetIds": assets,
+			"lastCapturedAt": v.LastCapturedAt, "lastCaptureFailureCode": v.LastCaptureFailureCode,
+			"createdAt": v.CreatedAt, "updatedAt": v.UpdatedAt,
+		})
+	}
+	return map[string]any{"productSurfaces": items}, nil
+}
+
+func listCaptureRecipes(ctx context.Context, s *Server, actor product.Actor, _ map[string]any) (any, error) {
+	items, err := s.config.Product.ListCaptureRecipes(ctx, actor)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"recipes": items}, nil
+}
+
+func createCaptureJob(ctx context.Context, s *Server, actor product.Actor, args map[string]any) (any, error) {
+	var input struct {
+		RecipeID string `json:"recipeId"`
+		Test     bool   `json:"test"`
+	}
+	if err := decode(args, &input); err != nil || strings.TrimSpace(input.RecipeID) == "" {
+		return nil, failWith(http.StatusBadRequest, "Provide a valid recipeId.")
+	}
+	if input.Test {
+		return nil, failWith(http.StatusForbidden, "Test captures require a signed-in workspace admin session.")
+	}
+	job, err := s.config.Product.RequestCaptureJob(ctx, actor, input.RecipeID, product.CaptureJobRequest{Source: "agent"})
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"job": job}, nil
 }

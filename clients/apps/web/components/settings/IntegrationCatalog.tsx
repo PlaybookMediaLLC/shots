@@ -178,23 +178,66 @@ export function IntegrationCatalog({ canManage }: { canManage: boolean }) {
       status: connected('SLACK') ? 'connected' : missing('SLACK') ? 'not_configured' : 'available',
     },
     {
-      action: { href: '/settings/developers', label: 'Create a webhook' },
-      authorization: 'A webhook URL from Zapier, and an API key for actions.',
+      action: { href: '/settings/developers', label: 'API keys & webhooks' },
+      authorization: 'A workspace API key and HMAC-signed Shots webhook.',
       name: 'Zapier',
       purpose:
-        'There is no Shots app in Zapier. Zapier can still receive Shots events and call the Shots API.',
-      scopes: 'Webhooks deliver draft events; an API key with the scopes you pick lets a Zap act.',
-      setup:
-        "Point a Webhooks by Zapier Catch Hook at a Shots webhook, and use the API with Zapier's Webhooks action.",
-      status: 'not_available',
+        'Trigger Zaps on 8 draft lifecycle events and create or plan Shots drafts from any Zapier workflow (clients/integrations/zapier).',
+      scopes: 'draft:write, artifact:read (human review required before publishing).',
+      setup: 'Create an API key and webhook in Settings → Developers, then connect the Shots Zapier integration.',
+      status: 'available',
     },
     {
-      authorization: 'None today.',
+      action: { href: '/settings/developers', label: 'Create API key' },
+      authorization: 'A workspace API key with artifact:read and draft:write scopes.',
       name: 'Raycast',
-      purpose: 'There is no Shots extension for Raycast.',
-      scopes: '—',
-      setup: 'Not available.',
-      status: 'not_available',
+      purpose:
+        'Create drafts, browse recent drafts, check your publishing queue, and invoke Raycast AI tools directly from Raycast (clients/integrations/raycast).',
+      scopes: 'artifact:read, draft:write (human review required before publishing).',
+      setup: 'Install the Shots Raycast extension and paste a workspace API key from Settings → Developers.',
+      status: 'available',
+    },
+    {
+      action: { href: '/settings/developers', label: 'Create API key' },
+      authorization: 'A workspace API key stored locally via `shots setup`.',
+      name: 'Shots CLI',
+      purpose:
+        'Turn git diffs, PRs, and files into Code Studio visuals and multi-angle drafts, inspect analytics, and manage your queue from the terminal (clients/integrations/cli).',
+      scopes: 'draft:write, asset:write, artifact:read, analytics:read (and optional post:schedule).',
+      setup: 'Run `shots setup` with a workspace API key from Settings → Developers.',
+      status: 'available',
+    },
+    {
+      action: { href: '/settings/developers', label: 'Create API key' },
+      authorization: 'A workspace API key stored in VS Code SecretStorage.',
+      name: 'VS Code Extension',
+      purpose:
+        'Send code selections to Code Studio or draft social posts directly from your active git diff or selection without leaving the IDE (clients/integrations/vscode).',
+      scopes: 'asset:write, draft:write.',
+      setup: 'Run "Shots: Set API Key" in the VS Code Command Palette.',
+      status: 'available',
+    },
+    {
+      action: { href: '/settings/developers', label: 'Create API key' },
+      authorization:
+        'Optional workspace API key stored locally in Chrome/Firefox storage (local Markdown & Obsidian export work without an account).',
+      name: 'Browser Capture & Clipper',
+      purpose:
+        'Clip visible X posts/threads, LinkedIn, Bluesky, HN, Reddit, and web pages to Markdown, Obsidian, Swipe File, or Voice DNA, and capture authenticated product screenshots with client-side redaction into Studio or Release Evidence (clients/integrations/browser-clipper).',
+      scopes: 'draft:write, artifact:read, upload:sign, asset:write (zero background scraping or session replay).',
+      setup:
+        'Load the Chrome or Firefox MV3 extension from clients/integrations/browser-clipper and verify your workspace API key in Settings.',
+      status: 'available',
+    },
+    {
+      action: { href: '/publish', label: 'Open Publish' },
+      authorization: 'Browser session sign-in via deep link (`/?new=...`).',
+      name: 'Apple Shortcuts',
+      purpose:
+        'Capture ideas and quick threads from iOS or macOS straight into a Shots draft without storing an API key on-device (clients/integrations/shortcuts).',
+      scopes: 'Signed-in browser session.',
+      setup: 'Import the Shots Shortcut and point it at your workspace origin.',
+      status: 'available',
     },
   ]
 

@@ -421,43 +421,48 @@ func (s *Service) Token(ctx context.Context, org, connectionID string) (string, 
 }
 
 func (s *Service) installationToken(ctx context.Context, id, encrypted, health string, expires sql.NullTime) (string, error) {
+	token, _, err := s.installationTokenWithRotation(ctx, id, encrypted, health, expires)
+	return token, err
+}
+
+func (s *Service) installationTokenWithRotation(ctx context.Context, id, encrypted, health string, expires sql.NullTime) (string, bool, error) {
 	var err error
 	if health != "CONNECTED" {
-		return "", &slackError{Code: "reconnect_required"}
+		return "", false, &slackError{Code: "reconnect_required"}
 	}
 	clear, err := unseal(encrypted)
 	if err != nil {
-		return "", ErrUnavailable
+		return "", false, ErrUnavailable
 	}
 	var credentials slackCredentials
 	if json.Unmarshal(clear, &credentials) != nil || credentials.AccessToken == "" {
-		return "", ErrUnavailable
+		return "", false, ErrUnavailable
 	}
 	if !expires.Valid || time.Until(expires.Time) > 2*time.Minute {
-		return credentials.AccessToken, nil
+		return credentials.AccessToken, false, nil
 	}
 	if credentials.RefreshToken == "" {
 		if err = s.revokeInstallation(ctx, id); err != nil {
-			return "", err
+			return "", false, err
 		}
-		return "", &slackError{Code: "reconnect_required"}
+		return "", false, &slackError{Code: "reconnect_required"}
 	}
 	claim := cuid.New()
 	res, err := s.DB.ExecContext(ctx, `UPDATE platform_slack_installation SET refresh_claim=$2,refresh_started_at=now() WHERE id=$1 AND health='CONNECTED' AND refresh_claim='' AND encrypted_credentials=$3`, id, claim, encrypted)
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
 	n, err := res.RowsAffected()
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
 	if n != 1 {
 		// Stale ownership is not retried: rotating refresh tokens may already have been consumed.
 		err = s.failRefresh(ctx, id, "", "REFRESH_UNCERTAIN")
 		if err != nil {
-			return "", err
+			return "", false, err
 		}
-		return "", &slackError{Code: "refresh_in_progress", RetryAfter: 5 * time.Second}
+		return "", false, &slackError{Code: "refresh_in_progress", RetryAfter: 5 * time.Second}
 	}
 	grant, err := s.oauth(ctx, url.Values{"grant_type": {"refresh_token"}, "refresh_token": {credentials.RefreshToken}})
 	if err != nil {
@@ -470,40 +475,40 @@ func (s *Service) installationToken(ctx context.Context, id, encrypted, health s
 		if errors.As(err, &provider) && provider.RetryAfter > 0 {
 			_, dbErr := s.DB.ExecContext(ctx, `UPDATE platform_slack_installation SET refresh_claim='',refresh_started_at=NULL WHERE id=$1 AND refresh_claim=$2`, id, claim)
 			if dbErr != nil {
-				return "", dbErr
+				return "", true, dbErr
 			}
-			return "", err
+			return "", true, err
 		}
 		dbErr := s.failRefresh(ctx, id, claim, status)
 		if dbErr != nil {
-			return "", dbErr
+			return "", true, dbErr
 		}
-		return "", err
+		return "", true, err
 	}
 	if grant.RefreshToken == "" || grant.ExpiresIn <= 0 {
 		err = s.failRefresh(ctx, id, claim, "REFRESH_UNCERTAIN")
 		if err != nil {
-			return "", err
+			return "", true, err
 		}
-		return "", &slackError{Code: "invalid_refresh_response", Uncertain: true}
+		return "", true, &slackError{Code: "invalid_refresh_response", Uncertain: true}
 	}
 	raw, _ := json.Marshal(slackCredentials{grant.AccessToken, grant.RefreshToken})
 	sealed, err := seal(raw)
 	if err != nil {
-		return "", err
+		return "", true, err
 	}
 	res, err = s.DB.ExecContext(ctx, `UPDATE platform_slack_installation SET encrypted_credentials=$3,expires_at=$4,refresh_claim='',refresh_started_at=NULL,updated_at=now() WHERE id=$1 AND refresh_claim=$2 AND health='CONNECTED'`, id, claim, sealed, time.Now().Add(time.Duration(grant.ExpiresIn)*time.Second))
 	if err != nil {
-		return "", err
+		return "", true, err
 	}
 	n, err = res.RowsAffected()
 	if err != nil {
-		return "", err
+		return "", true, err
 	}
 	if n != 1 {
-		return "", &slackError{Code: "refresh_ownership_lost", Uncertain: true}
+		return "", true, &slackError{Code: "refresh_ownership_lost", Uncertain: true}
 	}
-	return grant.AccessToken, nil
+	return grant.AccessToken, true, nil
 }
 
 func safeSlackCode(code string) string {
@@ -696,8 +701,43 @@ func (s *Service) ValidateChannel(ctx context.Context, org, id, channel string) 
 func escapeSlack(text string) string {
 	return strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;").Replace(text)
 }
+func slackMessagePayload(d Delivery, e Envelope) map[string]any {
+	payload := map[string]any{
+		"channel":      d.Destination,
+		"text":         escapeSlack(e.Workspace + ": " + e.Text),
+		"parse":        "none",
+		"link_names":   false,
+		"unfurl_links": false,
+		"unfurl_media": false,
+	}
+	if d.Kind == "capture.needs_auth" && e.Href != "" {
+		payload["blocks"] = []map[string]any{
+			{
+				"type": "section",
+				"text": map[string]any{
+					"type": "mrkdwn",
+					"text": "*" + escapeSlack(e.Workspace) + "* · " + escapeSlack(e.Text) + "\nSigned-in captures are paused until an operator refreshes the test account session.",
+				},
+			},
+			{
+				"type": "actions",
+				"elements": []map[string]any{
+					{
+						"type":  "button",
+						"style": "primary",
+						"text":  map[string]any{"type": "plain_text", "text": "Reconnect test account"},
+						"url":   e.Href,
+					},
+				},
+			},
+		}
+	}
+	return payload
+}
+
 func (s *Service) sendSlack(ctx context.Context, d Delivery, e Envelope) (Outcome, error) {
-	result, err := s.pacedSlackCall(ctx, d.OrganizationID, d.connectionID, d.Destination, "chat.postMessage", map[string]any{"channel": d.Destination, "text": escapeSlack(e.Workspace + ": " + e.Text), "parse": "none", "link_names": false, "unfurl_links": false, "unfurl_media": false})
+	payload := slackMessagePayload(d, e)
+	result, err := s.pacedSlackCall(ctx, d.OrganizationID, d.connectionID, d.Destination, "chat.postMessage", payload)
 	if err != nil {
 		var provider *slackError
 		if errors.As(err, &provider) {

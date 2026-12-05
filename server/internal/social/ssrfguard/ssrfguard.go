@@ -16,3 +16,7 @@ var ErrBlocked = ssrf.ErrBlocked
 // rebinding and redirect hops are covered; it has no timeout or redirect cap,
 // so callers copy it and set their own.
 func Client() *http.Client { return ssrf.Client() }
+
+// PublicClient always enforces the public-IP dial check regardless of
+// DISABLE_SSRF_PROTECTION, for platform fetchers that should never allow bypass.
+func PublicClient() *http.Client { return ssrf.PublicClient() }

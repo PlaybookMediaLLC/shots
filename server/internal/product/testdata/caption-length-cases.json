@@ -10,7 +10,9 @@
     "threads": 500,
     "tiktok": 2000,
     "x": 280,
-    "youtube": 5000
+    "youtube": 5000,
+    "devto": 100000,
+    "hashnode": 10000
   },
   "cases": [
     {
@@ -27,7 +29,9 @@
         "threads": 5,
         "tiktok": 5,
         "x": 5,
-        "youtube": 5
+        "youtube": 5,
+        "devto": 5,
+        "hashnode": 5
       }
     },
     {
@@ -44,7 +48,9 @@
         "threads": 52,
         "tiktok": 52,
         "x": 28,
-        "youtube": 52
+        "youtube": 52,
+        "devto": 52,
+        "hashnode": 52
       }
     },
     {
@@ -61,7 +67,9 @@
         "threads": 15,
         "tiktok": 15,
         "x": 23,
-        "youtube": 15
+        "youtube": 15,
+        "devto": 15,
+        "hashnode": 15
       }
     },
     {
@@ -78,12 +86,14 @@
         "threads": 11,
         "tiktok": 11,
         "x": 23,
-        "youtube": 11
+        "youtube": 11,
+        "devto": 11,
+        "hashnode": 11
       }
     },
     {
       "label": "CJK weighs two on X",
-      "text": "日本語",
+      "text": "\u65e5\u672c\u8a9e",
       "lengths": {
         "bluesky": 3,
         "facebook": 3,
@@ -95,12 +105,14 @@
         "threads": 3,
         "tiktok": 3,
         "x": 6,
-        "youtube": 3
+        "youtube": 3,
+        "devto": 3,
+        "hashnode": 3
       }
     },
     {
       "label": "emoji",
-      "text": "🚀",
+      "text": "\ud83d\ude80",
       "lengths": {
         "bluesky": 1,
         "facebook": 2,
@@ -112,12 +124,14 @@
         "threads": 2,
         "tiktok": 2,
         "x": 2,
-        "youtube": 2
+        "youtube": 2,
+        "devto": 2,
+        "hashnode": 2
       }
     },
     {
       "label": "emoji with a skin tone",
-      "text": "👍🏽",
+      "text": "\ud83d\udc4d\ud83c\udffd",
       "lengths": {
         "bluesky": 1,
         "facebook": 4,
@@ -129,12 +143,14 @@
         "threads": 4,
         "tiktok": 4,
         "x": 2,
-        "youtube": 4
+        "youtube": 4,
+        "devto": 4,
+        "hashnode": 4
       }
     },
     {
       "label": "ZWJ family emoji",
-      "text": "👨‍👩‍👧",
+      "text": "\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67",
       "lengths": {
         "bluesky": 1,
         "facebook": 8,
@@ -146,12 +162,14 @@
         "threads": 8,
         "tiktok": 8,
         "x": 2,
-        "youtube": 8
+        "youtube": 8,
+        "devto": 8,
+        "hashnode": 8
       }
     },
     {
       "label": "a flag",
-      "text": "🇫🇷",
+      "text": "\ud83c\uddeb\ud83c\uddf7",
       "lengths": {
         "bluesky": 1,
         "facebook": 4,
@@ -163,12 +181,14 @@
         "threads": 4,
         "tiktok": 4,
         "x": 2,
-        "youtube": 4
+        "youtube": 4,
+        "devto": 4,
+        "hashnode": 4
       }
     },
     {
       "label": "two flags",
-      "text": "🇫🇷🇺🇸",
+      "text": "\ud83c\uddeb\ud83c\uddf7\ud83c\uddfa\ud83c\uddf8",
       "lengths": {
         "bluesky": 2,
         "facebook": 8,
@@ -180,12 +200,14 @@
         "threads": 8,
         "tiktok": 8,
         "x": 4,
-        "youtube": 8
+        "youtube": 8,
+        "devto": 8,
+        "hashnode": 8
       }
     },
     {
       "label": "keycap emoji",
-      "text": "#️⃣",
+      "text": "#\ufe0f\u20e3",
       "lengths": {
         "bluesky": 1,
         "facebook": 3,
@@ -197,12 +219,14 @@
         "threads": 3,
         "tiktok": 3,
         "x": 2,
-        "youtube": 3
+        "youtube": 3,
+        "devto": 3,
+        "hashnode": 3
       }
     },
     {
       "label": "punctuation X weighs one",
-      "text": "café — “quoted”",
+      "text": "caf\u00e9 \u2014 \u201cquoted\u201d",
       "lengths": {
         "bluesky": 15,
         "facebook": 15,
@@ -214,12 +238,14 @@
         "threads": 15,
         "tiktok": 15,
         "x": 15,
-        "youtube": 15
+        "youtube": 15,
+        "devto": 15,
+        "hashnode": 15
       }
     },
     {
       "label": "combining acute, normalized on X",
-      "text": "café",
+      "text": "cafe\u0301",
       "lengths": {
         "bluesky": 4,
         "facebook": 5,
@@ -231,12 +257,14 @@
         "threads": 5,
         "tiktok": 5,
         "x": 4,
-        "youtube": 5
+        "youtube": 5,
+        "devto": 5,
+        "hashnode": 5
       }
     },
     {
       "label": "stacked combining marks",
-      "text": "Z͑ͫ̓ͪ",
+      "text": "Z\u0351\u036b\u0343\u036a",
       "lengths": {
         "bluesky": 1,
         "facebook": 5,
@@ -248,12 +276,14 @@
         "threads": 5,
         "tiktok": 5,
         "x": 5,
-        "youtube": 5
+        "youtube": 5,
+        "devto": 5,
+        "hashnode": 5
       }
     },
     {
       "label": "Devanagari conjunct (Unicode 15.1)",
-      "text": "नमस्ते",
+      "text": "\u0928\u092e\u0938\u094d\u0924\u0947",
       "lengths": {
         "bluesky": 3,
         "facebook": 6,
@@ -265,7 +295,9 @@
         "threads": 6,
         "tiktok": 6,
         "x": 6,
-        "youtube": 6
+        "youtube": 6,
+        "devto": 6,
+        "hashnode": 6
       }
     },
     {
@@ -282,7 +314,9 @@
         "threads": 29,
         "tiktok": 29,
         "x": 29,
-        "youtube": 29
+        "youtube": 29,
+        "devto": 29,
+        "hashnode": 29
       }
     },
     {
@@ -299,7 +333,9 @@
         "threads": 4,
         "tiktok": 4,
         "x": 4,
-        "youtube": 4
+        "youtube": 4,
+        "devto": 4,
+        "hashnode": 4
       }
     },
     {
@@ -316,12 +352,14 @@
         "threads": 9,
         "tiktok": 9,
         "x": 5,
-        "youtube": 9
+        "youtube": 9,
+        "devto": 9,
+        "hashnode": 9
       }
     },
     {
       "label": "multiline post with a link and an emoji",
-      "text": "Launch day 🚀\n\nhttps://shots.example.com/launch?utm_source=x&utm_medium=social\nThanks!",
+      "text": "Launch day \ud83d\ude80\n\nhttps://shots.example.com/launch?utm_source=x&utm_medium=social\nThanks!",
       "lengths": {
         "bluesky": 85,
         "facebook": 86,
@@ -333,7 +371,9 @@
         "threads": 86,
         "tiktok": 86,
         "x": 46,
-        "youtube": 86
+        "youtube": 86,
+        "devto": 86,
+        "hashnode": 86
       }
     },
     {
@@ -350,7 +390,9 @@
         "threads": 18,
         "tiktok": 18,
         "x": 18,
-        "youtube": 18
+        "youtube": 18,
+        "devto": 18,
+        "hashnode": 18
       }
     },
     {
@@ -367,7 +409,9 @@
         "threads": 13,
         "tiktok": 13,
         "x": 23,
-        "youtube": 13
+        "youtube": 13,
+        "devto": 13,
+        "hashnode": 13
       }
     },
     {
@@ -384,7 +428,9 @@
         "threads": 58,
         "tiktok": 58,
         "x": 23,
-        "youtube": 58
+        "youtube": 58,
+        "devto": 58,
+        "hashnode": 58
       }
     },
     {
@@ -401,7 +447,9 @@
         "threads": 25,
         "tiktok": 25,
         "x": 25,
-        "youtube": 25
+        "youtube": 25,
+        "devto": 25,
+        "hashnode": 25
       }
     },
     {
@@ -418,7 +466,9 @@
         "threads": 34,
         "tiktok": 34,
         "x": 23,
-        "youtube": 34
+        "youtube": 34,
+        "devto": 34,
+        "hashnode": 34
       }
     },
     {
@@ -435,7 +485,9 @@
         "threads": 43,
         "tiktok": 43,
         "x": 23,
-        "youtube": 43
+        "youtube": 43,
+        "devto": 43,
+        "hashnode": 43
       }
     },
     {
@@ -452,12 +504,14 @@
         "threads": 20,
         "tiktok": 20,
         "x": 20,
-        "youtube": 20
+        "youtube": 20,
+        "devto": 20,
+        "hashnode": 20
       }
     },
     {
       "label": "accents around a link and a remote mention",
-      "text": "Ünïcode https://x.com/é then @bob@ex.org.",
+      "text": "\u00dcn\u00efcode https://x.com/\u00e9 then @bob@ex.org.",
       "lengths": {
         "bluesky": 41,
         "facebook": 41,
@@ -469,12 +523,14 @@
         "threads": 41,
         "tiktok": 41,
         "x": 49,
-        "youtube": 41
+        "youtube": 41,
+        "devto": 41,
+        "hashnode": 41
       }
     },
     {
       "label": "a capitalized remote mention with a Unicode domain before a link",
-      "text": "@Abcd@bü.example https://x.com",
+      "text": "@Abcd@b\u00fc.example https://x.com",
       "lengths": {
         "bluesky": 30,
         "facebook": 30,
@@ -486,12 +542,14 @@
         "threads": 30,
         "tiktok": 30,
         "x": 40,
-        "youtube": 30
+        "youtube": 30,
+        "devto": 30,
+        "hashnode": 30
       }
     },
     {
-      "label": "no mention after a letter or =, or before :// or ＠",
-      "text": "é@a@b.org =@a@b.org @a@b.org://x @a@b.org＠x",
+      "label": "no mention after a letter or =, or before :// or \uff20",
+      "text": "\u00e9@a@b.org =@a@b.org @a@b.org://x @a@b.org\uff20x",
       "lengths": {
         "bluesky": 43,
         "facebook": 43,
@@ -503,12 +561,14 @@
         "threads": 43,
         "tiktok": 43,
         "x": 44,
-        "youtube": 43
+        "youtube": 43,
+        "devto": 43,
+        "hashnode": 43
       }
     },
     {
       "label": "no mention after a letter number or a circled letter",
-      "text": "Ⅻ@a@b.org ⓐ@a@b.org",
+      "text": "\u216b@a@b.org \u24d0@a@b.org",
       "lengths": {
         "bluesky": 19,
         "facebook": 19,
@@ -520,7 +580,9 @@
         "threads": 19,
         "tiktok": 19,
         "x": 21,
-        "youtube": 19
+        "youtube": 19,
+        "devto": 19,
+        "hashnode": 19
       }
     },
     {
@@ -537,7 +599,9 @@
         "threads": 514,
         "tiktok": 514,
         "x": 514,
-        "youtube": 514
+        "youtube": 514,
+        "devto": 514,
+        "hashnode": 514
       }
     },
     {
@@ -554,12 +618,14 @@
         "threads": 29,
         "tiktok": 29,
         "x": 29,
-        "youtube": 29
+        "youtube": 29,
+        "devto": 29,
+        "hashnode": 29
       }
     },
     {
-      "label": "İ is not the letter i in a link's query",
-      "text": "https://tr.wikipedia.org/w/index.php?search=İstanbul",
+      "label": "\u0130 is not the letter i in a link's query",
+      "text": "https://tr.wikipedia.org/w/index.php?search=\u0130stanbul",
       "lengths": {
         "bluesky": 52,
         "facebook": 52,
@@ -571,12 +637,14 @@
         "threads": 52,
         "tiktok": 52,
         "x": 31,
-        "youtube": 52
+        "youtube": 52,
+        "devto": 52,
+        "hashnode": 52
       }
     },
     {
-      "label": "İ before a protocol is not the letter i",
-      "text": "İhttps://example.com/a/long/path",
+      "label": "\u0130 before a protocol is not the letter i",
+      "text": "\u0130https://example.com/a/long/path",
       "lengths": {
         "bluesky": 32,
         "facebook": 32,
@@ -588,7 +656,9 @@
         "threads": 32,
         "tiktok": 32,
         "x": 24,
-        "youtube": 32
+        "youtube": 32,
+        "devto": 32,
+        "hashnode": 32
       }
     },
     {
@@ -605,12 +675,14 @@
         "threads": 29,
         "tiktok": 29,
         "x": 29,
-        "youtube": 29
+        "youtube": 29,
+        "devto": 29,
+        "hashnode": 29
       }
     },
     {
       "label": "a Greek capital iota continues a link's path",
-      "text": "https://el.wikipedia.org/wiki/Ιστορία",
+      "text": "https://el.wikipedia.org/wiki/\u0399\u03c3\u03c4\u03bf\u03c1\u03af\u03b1",
       "lengths": {
         "bluesky": 37,
         "facebook": 37,
@@ -622,7 +694,9 @@
         "threads": 37,
         "tiktok": 37,
         "x": 29,
-        "youtube": 37
+        "youtube": 37,
+        "devto": 37,
+        "hashnode": 37
       }
     },
     {
@@ -639,7 +713,9 @@
         "threads": 41,
         "tiktok": 41,
         "x": 40,
-        "youtube": 41
+        "youtube": 41,
+        "devto": 41,
+        "hashnode": 41
       }
     }
   ]

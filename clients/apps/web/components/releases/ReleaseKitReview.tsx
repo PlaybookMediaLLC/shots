@@ -658,20 +658,29 @@ export function ReleaseKitReview({
                 </Label>
               </div>
             ))}
-            <Button
-              disabled={!writable || !kit.readiness.canExportApproved || !audiences.length}
-              onClick={() =>
-                void run(`kits/${kit.id}/exports`, () =>
-                  requestKitExportSchema.parse({
-                    expectedRevision: qualification.revision,
-                    manifestSha256: kit.readiness.manifestHash,
-                    audienceIds: audiences,
-                  })
-                )
-              }
-            >
-              Prepare approved ZIP
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                disabled={!writable || !kit.readiness.canExportApproved || !audiences.length}
+                onClick={() =>
+                  void run(`kits/${kit.id}/exports`, () =>
+                    requestKitExportSchema.parse({
+                      expectedRevision: qualification.revision,
+                      manifestSha256: kit.readiness.manifestHash,
+                      audienceIds: audiences,
+                    })
+                  )
+                }
+              >
+                Prepare approved ZIP
+              </Button>
+              <Button asChild variant="outline">
+                <a
+                  href={`/campaigns?releaseId=${encodeURIComponent(releaseId)}&kitId=${encodeURIComponent(kit.id)}`}
+                >
+                  Send to Campaign / Publish
+                </a>
+              </Button>
+            </div>
             {activeExport && exported.isPending ? (
               <p role="status">Loading export…</p>
             ) : exported.isError ? (

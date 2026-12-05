@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -168,6 +169,35 @@ func (a *App) InstallationToken(ctx context.Context, installationID int64) (stri
 	a.mu.Lock()
 	if a.tokens == nil {
 		a.tokens = map[int64]cachedToken{}
+	}
+	const (
+		maxCachedTokens = 2048
+		evictBatchSize  = 200
+	)
+	if len(a.tokens) >= maxCachedTokens {
+		cutoff := a.now()
+		for id, tok := range a.tokens {
+			if !cutoff.Before(tok.expires.Add(-5 * time.Minute)) {
+				delete(a.tokens, id)
+			}
+		}
+		if len(a.tokens) >= maxCachedTokens {
+			type tokenEntry struct {
+				id      int64
+				expires time.Time
+			}
+			entries := make([]tokenEntry, 0, len(a.tokens))
+			for id, tok := range a.tokens {
+				entries = append(entries, tokenEntry{id: id, expires: tok.expires})
+			}
+			slices.SortFunc(entries, func(x, y tokenEntry) int {
+				return x.expires.Compare(y.expires)
+			})
+			limit := min(evictBatchSize, len(entries))
+			for _, e := range entries[:limit] {
+				delete(a.tokens, e.id)
+			}
+		}
 	}
 	a.tokens[installationID] = cachedToken{value: out.Token, expires: out.ExpiresAt}
 	a.mu.Unlock()

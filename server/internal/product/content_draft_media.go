@@ -20,7 +20,7 @@ import (
 
 var draftChannelLabels = map[string]string{
 	"tiktok": "TikTok", "youtube": "YouTube", "x": "X", "linkedin": "LinkedIn", "instagram": "Instagram", "threads": "Threads", "bluesky": "Bluesky", "mastodon": "Mastodon",
-	"facebook": "Facebook", "pinterest": "Pinterest", "gmb": "Google Business",
+	"facebook": "Facebook", "pinterest": "Pinterest", "gmb": "Google Business", "devto": "Dev.to", "hashnode": "Hashnode",
 }
 
 // draftMediaLimit is how many attachments one post on a channel takes.
@@ -47,27 +47,49 @@ func formatNames(types []string) string {
 	return strings.Join(names, ", ")
 }
 
-// draftMediaRows loads a post's assets in their order.
-func draftMediaRows(ctx context.Context, client *ent.Client, organizationID string, ids []string) ([]*ent.Asset, error) {
+// loadDraftAssetsMap batch-loads uploaded workspace assets by ID so target,
+// capability, and reply validators share one SQL query per schedule.
+func loadDraftAssetsMap(ctx context.Context, client *ent.Client, organizationID string, ids []string) (map[string]*ent.Asset, error) {
+	byID := make(map[string]*ent.Asset, len(ids))
 	if len(ids) == 0 {
-		return nil, nil
+		return byID, nil
 	}
 	rows, err := client.Asset.Query().Where(asset.IDIn(ids...), asset.OrganizationID(organizationID), asset.StatusEQ(asset.StatusUPLOADED)).All(ctx)
 	if err != nil {
 		return nil, err
 	}
-	byID := make(map[string]*ent.Asset, len(rows))
 	for _, row := range rows {
 		byID[row.ID] = row
 	}
+	return byID, nil
+}
+
+// draftMediaRowsFromMap returns a post's assets in order from a preloaded map.
+func draftMediaRowsFromMap(ids []string, byID map[string]*ent.Asset) ([]*ent.Asset, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
 	ordered := make([]*ent.Asset, 0, len(ids))
 	for _, id := range ids {
-		if byID[id] == nil {
+		row := byID[id]
+		if row == nil {
 			return nil, invalid("Every attachment must be an uploaded asset of this workspace.")
 		}
-		ordered = append(ordered, byID[id])
+		ordered = append(ordered, row)
 	}
 	return ordered, nil
+}
+
+// draftMediaRows loads a post's assets in their order.
+func draftMediaRows(ctx context.Context, client *ent.Client, organizationID string, ids []string) ([]*ent.Asset, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	byID, err := loadDraftAssetsMap(ctx, client, organizationID, ids)
+	if err != nil {
+		return nil, err
+	}
+	return draftMediaRowsFromMap(ids, byID)
 }
 
 // checkDraftMedia checks one post's attachments, in order, for a channel.
@@ -199,7 +221,7 @@ func checkMedia(label string, rules medialimits.Destination, rows []*ent.Asset) 
 // for Instagram's reel settings, a photo or a reel to tag accounts on, a
 // required cover image for Pinterest video pins, a cover or thumbnail its
 // destination takes, and native caption tracks against destination rules.
-func checkOptionMedia(ctx context.Context, client *ent.Client, organizationID, channel string, options *postoptions.PublishOptions, rows []*ent.Asset) error {
+func checkOptionMedia(channel string, options *postoptions.PublishOptions, rows []*ent.Asset, uploadedAssets map[string]*ent.Asset) error {
 	singleVideo := len(rows) == 1 && strings.HasPrefix(rows[0].MediaType, "video/")
 	if channel == "pinterest" && singleVideo {
 		if options == nil || options.Pinterest == nil || options.Pinterest.CoverAssetID == "" {
@@ -236,7 +258,7 @@ func checkOptionMedia(ctx context.Context, client *ent.Client, organizationID, c
 		}
 	}
 	if id := postoptions.CoverAssetForOptions(options); id != "" {
-		covers, err := draftMediaRows(ctx, client, organizationID, []string{id})
+		covers, err := draftMediaRowsFromMap([]string{id}, uploadedAssets)
 		if err != nil {
 			return err
 		}
@@ -249,7 +271,7 @@ func checkOptionMedia(ctx context.Context, client *ent.Client, organizationID, c
 		for i, track := range tracks {
 			ids[i] = track.AssetID
 		}
-		captionRows, err := draftMediaRows(ctx, client, organizationID, ids)
+		captionRows, err := draftMediaRowsFromMap(ids, uploadedAssets)
 		if err != nil {
 			return err
 		}

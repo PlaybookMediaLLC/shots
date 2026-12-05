@@ -53,6 +53,7 @@ export const FULL_SUITE_PATTERNS = [
   /^clients\/apps\/web\/middleware\.ts$/,
   /^clients\/apps\/web\/next\.config\.ts$/,
   /^clients\/apps\/web\/playwright\.config\.ts$/,
+  /^clients\/apps\/web\/scripts\/check-bundle-budget\.mjs$/,
   /^clients\/apps\/web\/lib\/(auth|billing|tenant|workspace|core|api)\//,
   /^clients\/apps\/web\/test\/e2e\/framework\//,
 ]
@@ -69,6 +70,7 @@ export const CI_CONFIG_PATTERNS = [
   /(^|\/)Dockerfile[^/]*$/,
   /(^|\/)package-lock\.json$/,
   /^server\/go\.(mod|sum)$/,
+  /^clients\/apps\/web\/scripts\/check-bundle-budget\.mjs$/,
 ]
 
 /** Tier C. Prose only: nothing the browser suite can observe. */

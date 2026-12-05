@@ -46,9 +46,11 @@ func main() {
 		BackgroundActivityContext:          ctx,
 		WorkerStopTimeout:                  30 * time.Second,
 	})
-	videoprocessing.Register(w, &videoprocessing.Activities{
+	videoActivities := &videoprocessing.Activities{
 		FFmpegPath: os.Getenv("FFMPEG_PATH"),
-	})
+	}
+	videoprocessing.Register(w, videoActivities)
+	videoprocessing.RegisterMotion(w, videoActivities)
 
 	logger.Info("starting isolated video-worker", "taskQueue", videoprocessing.TaskQueue)
 	if err := w.Run(worker.InterruptCh()); err != nil {

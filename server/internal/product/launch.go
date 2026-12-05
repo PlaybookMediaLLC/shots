@@ -613,13 +613,6 @@ func (c *Configuration) SaveLaunchPosts(ctx context.Context, actor Actor, campai
 	if err := mutableCampaign(ctx, tx, actor, campaignID); err != nil {
 		return nil, err
 	}
-	exists, err := tx.Campaign.Query().Where(campaign.ID(campaignID), campaign.OrganizationID(actor.OrganizationID)).Exist(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if !exists {
-		return nil, launchNotFound("Campaign")
-	}
 	texts := make([]string, 0, 3*len(input.Posts))
 	for _, post := range input.Posts {
 		texts = append(texts, post.Title, post.Copy, post.CallToAction)
@@ -762,13 +755,6 @@ func (c *Configuration) CreateLaunchRevision(ctx context.Context, actor Actor, c
 	defer tx.Rollback()
 	if err := mutableCampaign(ctx, tx, actor, campaignID); err != nil {
 		return nil, err
-	}
-	exists, err := tx.Campaign.Query().Where(campaign.ID(campaignID), campaign.OrganizationID(actor.OrganizationID)).Exist(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if !exists {
-		return nil, launchNotFound("Campaign")
 	}
 	now := time.Now().UTC()
 	row, err := tx.CampaignRevision.Create().SetID(cuid.New()).SetOrganizationID(actor.OrganizationID).SetCampaignID(campaignID).
@@ -1347,7 +1333,7 @@ func (c *Configuration) startLaunchRun(ctx context.Context, actor Actor, campaig
 		}
 	}
 	now := time.Now().UTC()
-	if campaignID != nil {
+	if campaignID != nil && kind == "conversation" {
 		exists, err := tx.Campaign.Query().Where(campaign.ID(*campaignID), campaign.OrganizationID(actor.OrganizationID)).Exist(ctx)
 		if err != nil {
 			return nil, err

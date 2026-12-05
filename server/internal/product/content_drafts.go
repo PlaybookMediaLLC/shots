@@ -443,10 +443,89 @@ func contentDraftVisible(ctx context.Context, client *ent.Client, actor Actor, d
 	return socialSetVisible(set, actor), nil
 }
 
-// visibleContentDraft loads a draft of the workspace that actor may see; any
-// other draft, including one in someone else's private set, is not found.
+// contentDraftRecordFields selects every column contentDraftRecord reads while
+// excluding the up-to-5 MiB binary collabState blob (which only LoadCollabState
+// reads).
+var contentDraftRecordFields = []string{
+	contentdraft.FieldID,
+	contentdraft.FieldOrganizationID,
+	contentdraft.FieldTitle,
+	contentdraft.FieldBody,
+	contentdraft.FieldPlainText,
+	contentdraft.FieldAssetIds,
+	contentdraft.FieldChannelConnectionIds,
+	contentdraft.FieldDiscussions,
+	contentdraft.FieldChannelText,
+	contentdraft.FieldStatus,
+	contentdraft.FieldReviewStatus,
+	contentdraft.FieldApprovedVersion,
+	contentdraft.FieldReviewedByUserID,
+	contentdraft.FieldReviewNote,
+	contentdraft.FieldShareToken,
+	contentdraft.FieldGuestComments,
+	contentdraft.FieldCalendarVersion,
+	contentdraft.FieldVersion,
+	contentdraft.FieldSocialSetID,
+	contentdraft.FieldPrimaryPlatform,
+	contentdraft.FieldNaturalPostingTime,
+	contentdraft.FieldProcessVideosOnServer,
+	contentdraft.FieldEngagement,
+	contentdraft.FieldPlannedFor,
+	contentdraft.FieldKind,
+	contentdraft.FieldTarget,
+	contentdraft.FieldPlatformVersions,
+	contentdraft.FieldArticle,
+	contentdraft.FieldScratchpad,
+	contentdraft.FieldSuppressSlackOnPublish,
+	contentdraft.FieldTagIds,
+	contentdraft.FieldPinnedAt,
+	contentdraft.FieldPlanTimeZone,
+	contentdraft.FieldSourceDraftID,
+	contentdraft.FieldSourceVoiceRevisionID,
+	contentdraft.FieldCampaignID,
+	contentdraft.FieldReleaseID,
+	contentdraft.FieldCampaignPostID,
+	contentdraft.FieldCollabGeneration,
+	contentdraft.FieldCreatedByUserID,
+	contentdraft.FieldUpdatedByUserID,
+	contentdraft.FieldCreatedAt,
+	contentdraft.FieldUpdatedAt,
+}
+
+// visibleContentDraft loads a draft of the workspace that actor may see without
+// fetching the binary Yjs collabState blob; any other draft, including one in
+// someone else's private set, is not found.
 func visibleContentDraft(ctx context.Context, client *ent.Client, actor Actor, id string) (*ent.ContentDraft, error) {
-	draft, err := client.ContentDraft.Query().Where(contentdraft.ID(id), contentdraft.OrganizationID(actor.OrganizationID)).Only(ctx)
+	draft, err := client.ContentDraft.Query().
+		Where(contentdraft.ID(id), contentdraft.OrganizationID(actor.OrganizationID)).
+		Select(contentDraftRecordFields...).Only(ctx)
+	if ent.IsNotFound(err) {
+		return nil, publishing.ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	visible, err := contentDraftVisible(ctx, client, actor, draft)
+	if err != nil {
+		return nil, err
+	}
+	if !visible {
+		return nil, publishing.ErrNotFound
+	}
+	return draft, nil
+}
+
+// visibleContentDraftMeta verifies visibility and returns only the lightweight
+// identity/generation columns without fetching body, discussions, or collabState.
+func visibleContentDraftMeta(ctx context.Context, client *ent.Client, actor Actor, id string) (*ent.ContentDraft, error) {
+	draft, err := client.ContentDraft.Query().
+		Where(contentdraft.ID(id), contentdraft.OrganizationID(actor.OrganizationID)).
+		Select(
+			contentdraft.FieldID,
+			contentdraft.FieldOrganizationID,
+			contentdraft.FieldSocialSetID,
+			contentdraft.FieldCollabGeneration,
+		).Only(ctx)
 	if ent.IsNotFound(err) {
 		return nil, publishing.ErrNotFound
 	}
@@ -1273,7 +1352,7 @@ func (c *Configuration) ListContentDrafts(ctx context.Context, actor Actor, quer
 	pageFilters := append(append([]predicate.ContentDraft(nil), filters...), contentdraft.PinnedAtIsNil())
 	tasks := []func(context.Context) error{
 		func(ctx context.Context) error {
-			rows := c.client.ContentDraft.Query().Where(pageFilters...)
+			rows := c.client.ContentDraft.Query().Where(pageFilters...).Select(contentDraftRecordFields...)
 			if cursorPred != nil {
 				rows.Where(cursorPred)
 			}
@@ -1300,6 +1379,7 @@ func (c *Configuration) ListContentDrafts(ctx context.Context, actor Actor, quer
 		tasks = append(tasks, func(ctx context.Context) error {
 			var err error
 			pinned, err = c.client.ContentDraft.Query().Where(pinnedFilters...).
+				Select(contentDraftRecordFields...).
 				Order(ent.Desc(contentdraft.FieldPinnedAt), ent.Desc(contentdraft.FieldID)).Limit(50).All(ctx)
 			return err
 		})

@@ -81,7 +81,7 @@ func first(ss ...string) string {
 }
 func state(s string) string {
 	switch strings.ToLower(s) {
-	case "success", "succeeded", "ready", "completed":
+	case "success", "succeeded", "ready", "completed", "live":
 		return "success"
 	case "error", "failed", "failure":
 		return "failure"
@@ -91,6 +91,14 @@ func state(s string) string {
 		return "skipped"
 	}
 	return "pending"
+}
+
+func webhookEventKey(provider, deploymentID string, body []byte) string {
+	fp := Fingerprint(body)
+	if deploymentID == "" {
+		return provider + ":" + fp
+	}
+	return provider + ":" + deploymentID + ":" + fp
 }
 
 func NormalizeWebhook(provider string, body []byte) (Observation, error) {
@@ -166,6 +174,79 @@ func NormalizeWebhook(provider string, body []byte) (Observation, error) {
 		o.Production = "pending"
 		o.URL = SafeURL(str(m, "admin_url"))
 		o.Evidence = append(o.Evidence, "Signed Netlify notification; publication requires a fresh site's published_deploy observation.")
+	case "gitlab":
+		proj := obj(m, "project")
+		o.Kind = first(str(m, "object_kind"), "deployment")
+		o.ProjectID = first(str(proj, "id"), str(proj, "path_with_namespace"))
+		o.AccountID = first(str(proj, "namespace"), o.ProjectID)
+		o.DeploymentID = first(str(m, "deployment_id"), str(obj(m, "object_attributes"), "id"), str(m, "id"))
+		o.Environment = first(str(m, "environment"), "production")
+		o.Revision = first(str(m, "short_sha"), str(obj(m, "commit"), "id"))
+		o.URL = SafeURL(first(str(m, "environment_external_url"), str(m, "deployable_url"), str(proj, "web_url")))
+		o.Status = state(first(str(m, "status"), str(obj(m, "object_attributes"), "status")))
+		o.OccurredAt = stamp(m, "status_changed_at")
+		if o.OccurredAt.IsZero() {
+			o.OccurredAt = time.Now().UTC()
+		}
+		if o.Status == "success" {
+			o.Build = "success"
+			if strings.EqualFold(o.Environment, "production") {
+				o.Production = "active"
+			}
+		}
+		o.Key = webhookEventKey("gitlab", o.DeploymentID, body)
+	case "railway", "render", "fly":
+		data := obj(m, "data")
+		if len(data) == 0 {
+			data = m
+		}
+		dep := obj(m, "deployment")
+		o.Kind = first(str(m, "type"), str(m, "event"), provider+".deployment")
+		o.ProjectID = first(str(obj(m, "project"), "id"), str(data, "serviceId"), str(m, "serviceId"), str(data, "app"), str(m, "projectId"))
+		o.AccountID = first(str(obj(m, "team"), "id"), str(data, "organization"), o.ProjectID)
+		o.DeploymentID = first(str(dep, "id"), str(data, "deployId"), str(data, "id"), str(m, "id"))
+		o.Environment = first(str(obj(m, "environment"), "name"), str(data, "environment"), "production")
+		o.Revision = first(str(dep, "commitSha"), str(obj(dep, "meta"), "commitHash"), str(data, "commit"), str(data, "commitId"), str(data, "sha"))
+		o.URL = SafeURL(first(str(data, "url"), str(data, "serviceUrl"), str(dep, "url")))
+		o.Status = state(first(str(m, "status"), str(data, "status"), str(dep, "status")))
+		if provider == "render" && o.Status == "pending" && strings.EqualFold(o.Kind, "deploy_live") {
+			o.Status = "success"
+		}
+		o.OccurredAt = stamp(m, "timestamp")
+		if o.OccurredAt.IsZero() {
+			o.OccurredAt = stamp(data, "createdAt")
+		}
+		if o.OccurredAt.IsZero() {
+			o.OccurredAt = time.Now().UTC()
+		}
+		if o.Status == "success" {
+			o.Build = "success"
+			if strings.EqualFold(o.Environment, "production") {
+				o.Production = "active"
+			}
+		}
+		o.Key = webhookEventKey(provider, o.DeploymentID, body)
+	case "linear":
+		data := obj(m, "data")
+		o.Kind = first(str(m, "type"), "Project") + "." + first(str(m, "action"), "update")
+		o.AccountID = first(str(m, "organizationId"), "linear")
+		o.ProjectID = first(str(data, "teamId"), str(data, "id"))
+		o.DeploymentID = first(str(data, "id"), str(m, "webhookId"))
+		o.Environment = "production"
+		o.URL = SafeURL(str(m, "url"))
+		st := strings.ToLower(first(str(data, "state"), str(obj(data, "state"), "type")))
+		if st == "completed" || str(data, "completedAt") != "" {
+			o.Status = "success"
+			o.Build = "success"
+			o.Production = "active"
+		} else {
+			o.Status = "pending"
+		}
+		o.OccurredAt = stamp(m, "createdAt")
+		if o.OccurredAt.IsZero() {
+			o.OccurredAt = time.Now().UTC()
+		}
+		o.Key = webhookEventKey("linear", o.DeploymentID, body)
 	default:
 		return Observation{}, ErrPayload
 	}

@@ -15,6 +15,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releasekit"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publishing"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/releasekits"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/webhooks"
 	"github.com/lucsky/cuid"
 )
 
@@ -41,6 +42,9 @@ func lockKitDependencies(ctx context.Context, tx *ent.Tx, org, releaseID, revisi
 	ids := []string{}
 	for _, p := range pins {
 		ids = append(ids, p.EvidenceVersionIds...)
+	}
+	if len(ids) == 0 {
+		return nil
 	}
 	return lockEvidenceHeads(ctx, tx, org, sortedUnique(ids))
 }
@@ -113,7 +117,8 @@ func checkKitNativeCurrent(ctx context.Context, tx *ent.Tx, org string, s releas
 		if _, err := tx.PlatformExec(ctx, `SELECT id FROM content_draft WHERE "organizationId"=$1 AND id=$2 FOR SHARE`, org, s.SourceID); err != nil {
 			return err
 		}
-		row, err := tx.ContentDraft.Query().Where(contentdraft.OrganizationID(org), contentdraft.ID(s.SourceID)).Only(ctx)
+		row, err := tx.ContentDraft.Query().Where(contentdraft.OrganizationID(org), contentdraft.ID(s.SourceID)).
+			Select(contentdraft.FieldID, contentdraft.FieldVersion).Only(ctx)
 		if ent.IsNotFound(err) {
 			return publishing.ErrNotFound
 		}
@@ -127,7 +132,8 @@ func checkKitNativeCurrent(ctx context.Context, tx *ent.Tx, org string, s releas
 		if _, err := tx.PlatformExec(ctx, `SELECT id FROM platform_creative_set WHERE "organizationId"=$1 AND id=$2 FOR SHARE`, org, s.SourceID); err != nil {
 			return err
 		}
-		row, err := tx.PlatformCreativeSet.Query().Where(platformcreativeset.OrganizationID(org), platformcreativeset.ID(s.SourceID), platformcreativeset.Archived(false)).Only(ctx)
+		row, err := tx.PlatformCreativeSet.Query().Where(platformcreativeset.OrganizationID(org), platformcreativeset.ID(s.SourceID), platformcreativeset.Archived(false)).
+			Select(platformcreativeset.FieldID, platformcreativeset.FieldRevision).Only(ctx)
 		if ent.IsNotFound(err) {
 			return publishing.ErrNotFound
 		}
@@ -138,16 +144,33 @@ func checkKitNativeCurrent(ctx context.Context, tx *ent.Tx, org string, s releas
 			return qualificationConflict("NATIVE_REVISION_CONFLICT", 0)
 		}
 	}
+	if len(s.Assets) == 0 {
+		return nil
+	}
+	assetIDs := make([]string, len(s.Assets))
+	for i, pin := range s.Assets {
+		assetIDs[i] = pin.ID
+	}
+	uniqueAssetIDs := sortedUnique(assetIDs)
+	if _, err := tx.PlatformExec(ctx, `SELECT id FROM asset WHERE "organizationId"=$1 AND id = ANY($2::text[]) ORDER BY id FOR SHARE`, org, uniqueAssetIDs); err != nil {
+		return err
+	}
+	rows, err := tx.Asset.Query().Where(
+		asset.OrganizationID(org),
+		asset.IDIn(uniqueAssetIDs...),
+		asset.StatusEQ(asset.StatusUPLOADED),
+	).Select(asset.FieldID, asset.FieldSha256).All(ctx)
+	if err != nil {
+		return err
+	}
+	byID := make(map[string]*ent.Asset, len(rows))
+	for _, row := range rows {
+		byID[row.ID] = row
+	}
 	for _, pin := range s.Assets {
-		if _, err := tx.PlatformExec(ctx, `SELECT id FROM asset WHERE "organizationId"=$1 AND id=$2 FOR SHARE`, org, pin.ID); err != nil {
-			return err
-		}
-		row, err := tx.Asset.Query().Where(asset.OrganizationID(org), asset.ID(pin.ID), asset.StatusEQ(asset.StatusUPLOADED)).Only(ctx)
-		if ent.IsNotFound(err) {
+		row := byID[pin.ID]
+		if row == nil {
 			return qualificationConflict("EVIDENCE_UNAVAILABLE", 0)
-		}
-		if err != nil {
-			return err
 		}
 		if optionalString(row.Sha256) != pin.SHA256 {
 			return qualificationConflict("SOURCE_CHANGED", 0)
@@ -241,6 +264,13 @@ func (c *Configuration) DecideReleaseKit(ctx context.Context, actor Actor, relea
 		}
 		if state == kitrevision.StateAPPROVED {
 			if err := tx.ReleaseKit.UpdateOneID(revision.KitID).SetApprovedRevisionID(revisionID).Exec(ctx); err != nil {
+				return nil, err
+			}
+			if err := webhooks.Emit(ctx, tx, webhooks.NewEnvelope(actor.OrganizationID, webhooks.ReleaseKitApproved, nil, webhooks.Resource{ID: revision.KitID, Type: "release_kit"}, map[string]any{
+				"releaseId":  releaseID,
+				"revisionId": revisionID,
+				"decisionId": decision.ID,
+			})); err != nil {
 				return nil, err
 			}
 		}

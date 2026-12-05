@@ -347,6 +347,13 @@ func (f *fakeConfiguration) GetEntitlementSummary(context.Context, product.Actor
 func (f *fakeConfiguration) GetFeatureDecision(context.Context, product.Actor, string) (*product.FeatureDecision, error) {
 	return &product.FeatureDecision{Allowed: true, CurrentPlan: "free", RequiredPlan: "free"}, nil
 }
+func (f *fakeConfiguration) GetFeatureDecisions(_ context.Context, _ product.Actor, features []string) (map[string]*product.FeatureDecision, error) {
+	decisions := make(map[string]*product.FeatureDecision, len(features))
+	for _, feature := range features {
+		decisions[feature] = &product.FeatureDecision{Allowed: true, CurrentPlan: "free", RequiredPlan: "free"}
+	}
+	return decisions, nil
+}
 func (f *fakeConfiguration) ListCreativeTemplates(context.Context, product.Actor) ([]product.CreativeTemplateRecord, error) {
 	return []product.CreativeTemplateRecord{}, nil
 }
@@ -1042,5 +1049,56 @@ func TestAgentRevokeClientAndCurrentAPIKeyInfo(t *testing.T) {
 	handler.ServeHTTP(meResp, meReq)
 	if meResp.Code != http.StatusOK || meResp.Header().Get("Cache-Control") != "no-store" || !strings.Contains(meResp.Body.String(), `"id":"key-42"`) || !strings.Contains(meResp.Body.String(), `"slug":"acme"`) {
 		t.Fatalf("GET /v1/api-keys/me status=%d cc=%q body=%s", meResp.Code, meResp.Header().Get("Cache-Control"), meResp.Body.String())
+	}
+}
+
+func (f *fakeConfiguration) ListCampaignsPage(_ context.Context, _ product.Actor, filter product.CampaignListFilter) (*product.CampaignListPage, error) {
+	next := "c123456789012345678901234"
+	page := &product.CampaignListPage{
+		Campaigns: []product.CampaignItem{{ID: "c123456789012345678901234", Name: "Launch"}},
+	}
+	if filter.Limit == 1 && filter.Cursor == "" {
+		page.NextCursor = &next
+	}
+	return page, nil
+}
+
+func TestBatchFeatureDecisionsCampaignPaginationAndStatusRecorder(t *testing.T) {
+	config := &fakeConfiguration{}
+	handler := NewWithConfiguration(&fakeStore{}, &fakeScheduler{}, &fakeVerifier{}, "secret", config)
+
+	// 1. Batch feature check returns decisions map in one round trip and rejects unknown fields.
+	batchResp := configurationRequest(handler, http.MethodPost, "/v1/entitlements/features:batchCheck", `{"features":["workspace:use","campaign:workflow"]}`)
+	if batchResp.Code != http.StatusOK || !strings.Contains(batchResp.Body.String(), `"workspace:use"`) || !strings.Contains(batchResp.Body.String(), `"campaign:workflow"`) {
+		t.Fatalf("batchCheck expected 200 with decisions, got %d body=%s", batchResp.Code, batchResp.Body.String())
+	}
+	badBatchResp := configurationRequest(handler, http.MethodPost, "/v1/entitlements/features:batchCheck", `{"features":["workspace:use"],"bogus":true}`)
+	if badBatchResp.Code != http.StatusBadRequest {
+		t.Fatalf("unknown-field batchCheck expected 400, got %d body=%s", badBatchResp.Code, badBatchResp.Body.String())
+	}
+
+	// 2. Paginated GET /v1/campaigns returns nextCursor when more pages exist and omits it on last page.
+	page1 := configurationRequest(handler, http.MethodGet, "/v1/campaigns?limit=1", "")
+	if page1.Code != http.StatusOK || !strings.Contains(page1.Body.String(), `"nextCursor":"c123456789012345678901234"`) {
+		t.Fatalf("page1 expected nextCursor, got %d body=%s", page1.Code, page1.Body.String())
+	}
+	page2 := configurationRequest(handler, http.MethodGet, "/v1/campaigns?limit=1&cursor=c123456789012345678901234", "")
+	if page2.Code != http.StatusOK || strings.Contains(page2.Body.String(), `"nextCursor"`) {
+		t.Fatalf("page2 expected no nextCursor, got %d body=%s", page2.Code, page2.Body.String())
+	}
+
+	// 3. statusRecorder preserves the first status code across duplicate WriteHeader calls
+	//    and responseWriterFromContext unwraps nested wrappers for http.MaxBytesReader.
+	raw := httptest.NewRecorder()
+	rec := &statusRecorder{ResponseWriter: raw, status: http.StatusOK}
+	rec.WriteHeader(http.StatusCreated)
+	rec.WriteHeader(http.StatusInternalServerError)
+	if rec.status != http.StatusCreated {
+		t.Fatalf("expected statusRecorder to keep first status 201, got %d", rec.status)
+	}
+	nested := &statusRecorder{ResponseWriter: rec, status: http.StatusOK}
+	ctx := context.WithValue(context.Background(), responseWriterContextKey{}, nested)
+	if unwrapped := responseWriterFromContext(ctx); unwrapped != raw {
+		t.Fatalf("expected responseWriterFromContext to unwrap to raw writer, got %T", unwrapped)
 	}
 }

@@ -152,16 +152,15 @@ func (c *Configuration) GetWeeklyGoalProgress(ctx context.Context, actor Actor, 
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}
-	if err := requireNotDenied(ctx, c.client, actor, "workspace:read"); err != nil {
-		return nil, err
-	}
-	if err := requireNotDenied(ctx, c.client, actor, "artifact:read"); err != nil {
+	if err := requireNotDeniedAll(ctx, c.client, actor, "workspace:read", "artifact:read"); err != nil {
 		return nil, err
 	}
 	if weekStart != "sunday" {
 		weekStart = "monday"
 	}
-	settings, err := c.client.WorkspaceSettings.Query().Where(workspacesettings.ID(actor.OrganizationID)).Only(ctx)
+	settings, err := c.client.WorkspaceSettings.Query().
+		Where(workspacesettings.ID(actor.OrganizationID)).
+		Select(workspacesettings.FieldTimeZone, workspacesettings.FieldWeeklyPostingGoal).Only(ctx)
 	if err != nil && !ent.IsNotFound(err) {
 		return nil, err
 	}

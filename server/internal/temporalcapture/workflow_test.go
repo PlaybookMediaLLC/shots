@@ -8,7 +8,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/capture/browser"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/capture/privaterunner"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/product"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/videoprocessing"
 	"github.com/stretchr/testify/mock"
 	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/testsuite"
@@ -147,6 +150,219 @@ func TestDeploymentWorkflowRetriesTransientAndFinalizesOnLastAttempt(t *testing.
 		env.ExecuteWorkflow(DeploymentWorkflow, Input{OrganizationID: "org", ID: "dep-3"})
 		if env.GetWorkflowError() == nil || calls != 1 {
 			t.Fatalf("expected 1 non-retryable attempt, got calls=%d err=%v", calls, env.GetWorkflowError())
+		}
+	})
+}
+
+func TestBootstrapAndVaultWorkflowsExecuteSingleActivity(t *testing.T) {
+	t.Run("BootstrapWorkflow runs BootstrapActivity", func(t *testing.T) {
+		suite := &testsuite.WorkflowTestSuite{}
+		env := suite.NewTestWorkflowEnvironment()
+		var got Input
+		env.RegisterActivityWithOptions(func(_ context.Context, input Input) error {
+			got = input
+			return nil
+		}, activity.RegisterOptions{Name: BootstrapActivity})
+		env.ExecuteWorkflow(BootstrapWorkflow, Input{OrganizationID: "org_1", ID: "conn_1"})
+		if !env.IsWorkflowCompleted() || env.GetWorkflowError() != nil || got.OrganizationID != "org_1" || got.ID != "conn_1" {
+			t.Fatalf("BootstrapWorkflow failed: completed=%v err=%v got=%+v", env.IsWorkflowCompleted(), env.GetWorkflowError(), got)
+		}
+	})
+
+	t.Run("VaultWorkflow runs VaultActivity", func(t *testing.T) {
+		suite := &testsuite.WorkflowTestSuite{}
+		env := suite.NewTestWorkflowEnvironment()
+		var got Input
+		env.RegisterActivityWithOptions(func(_ context.Context, input Input) error {
+			got = input
+			return nil
+		}, activity.RegisterOptions{Name: VaultActivity})
+		env.ExecuteWorkflow(VaultWorkflow, Input{OrganizationID: "org_2", ID: "conn_2"})
+		if !env.IsWorkflowCompleted() || env.GetWorkflowError() != nil || got.OrganizationID != "org_2" || got.ID != "conn_2" {
+			t.Fatalf("VaultWorkflow failed: completed=%v err=%v got=%+v", env.IsWorkflowCompleted(), env.GetWorkflowError(), got)
+		}
+	})
+}
+
+func TestJobWorkflowDispatchesPrivateRunnerAndCompletes(t *testing.T) {
+	suite := &testsuite.WorkflowTestSuite{}
+	env := suite.NewTestWorkflowEnvironment()
+
+	var sawRunnerTask privaterunner.Task
+	var sawComplete PrivateCompleteInput
+	env.RegisterActivityWithOptions(func(_ context.Context, input Input) (*product.CaptureJobOutcome, error) {
+		return &product.CaptureJobOutcome{
+			Done: false,
+			PrivateDispatch: &product.PrivateCaptureDispatch{
+				TaskQueue:     "private-runner-org-r1",
+				RunnerID:      "r1",
+				AttemptID:     "att-1",
+				FencingToken:  7,
+				StagingObjKey: "private-capture/org/att-1.png",
+				Task: privaterunner.Task{
+					JobID:        input.ID,
+					AttemptID:    "att-1",
+					TargetOrigin: "https://internal.vpc.local",
+					UploadURL:    "https://r2.example.test/upload",
+				},
+			},
+		}, nil
+	}, activity.RegisterOptions{Name: RunActivity})
+	env.RegisterActivityWithOptions(func(_ context.Context, task privaterunner.Task) (*privaterunner.Result, error) {
+		sawRunnerTask = task
+		return &privaterunner.Result{Uploaded: true, SourcePath: "/dashboard"}, nil
+	}, activity.RegisterOptions{Name: privaterunner.ActivityName})
+	env.RegisterActivityWithOptions(func(_ context.Context, in PrivateCompleteInput) (*product.CaptureJobOutcome, error) {
+		sawComplete = in
+		return &product.CaptureJobOutcome{Done: true}, nil
+	}, activity.RegisterOptions{Name: CompletePrivateActivity})
+
+	env.ExecuteWorkflow(JobWorkflow, Input{OrganizationID: "org", ID: "job-priv"})
+	if !env.IsWorkflowCompleted() || env.GetWorkflowError() != nil {
+		t.Fatalf("private runner JobWorkflow failed: completed=%v err=%v", env.IsWorkflowCompleted(), env.GetWorkflowError())
+	}
+	if sawRunnerTask.JobID != "job-priv" || !sawComplete.Result.Uploaded || sawComplete.Dispatch.RunnerID != "r1" {
+		t.Fatalf("unexpected dispatch/completion payloads: task=%+v complete=%+v", sawRunnerTask, sawComplete)
+	}
+}
+
+func TestMotionClipOrchestratorWorkflowCompletesAsset(t *testing.T) {
+	suite := &testsuite.WorkflowTestSuite{}
+	env := suite.NewTestWorkflowEnvironment()
+
+	var completed MotionClipCompleteInput
+	env.RegisterActivityWithOptions(func(_ context.Context, _ videoprocessing.MotionClipRequest) (videoprocessing.TranscodeResult, error) {
+		return videoprocessing.TranscodeResult{OutputBytes: 409600, Width: 1920, Height: 1080, DurationMs: 6400}, nil
+	}, activity.RegisterOptions{Name: videoprocessing.MotionActivityName})
+	env.RegisterActivityWithOptions(func(_ context.Context, in MotionClipCompleteInput) error {
+		completed = in
+		return nil
+	}, activity.RegisterOptions{Name: CompleteMotionClipActivity})
+
+	env.ExecuteWorkflow(MotionClipOrchestratorWorkflow, MotionClipOrchestratorInput{
+		OrganizationID: "org-1",
+		AssetID:        "asset-mp4",
+		Request: videoprocessing.MotionClipRequest{
+			JobID:          "job-1",
+			OrganizationID: "org-1",
+			FrameURLs:      []string{"https://r2.example.test/frame1.png"},
+			OutputPutURL:   "https://r2.example.test/out.mp4",
+		},
+	})
+	if !env.IsWorkflowCompleted() || env.GetWorkflowError() != nil {
+		t.Fatalf("MotionClipOrchestratorWorkflow failed: err=%v", env.GetWorkflowError())
+	}
+	if !completed.Ready || completed.AssetID != "asset-mp4" || completed.SizeBytes != 409600 {
+		t.Fatalf("unexpected completion input: %+v", completed)
+	}
+}
+
+func TestJobWorkflowPrivateRunnerActivityErrorReportsProviderUnavailable(t *testing.T) {
+	suite := &testsuite.WorkflowTestSuite{}
+	env := suite.NewTestWorkflowEnvironment()
+
+	var sawComplete PrivateCompleteInput
+	env.RegisterActivityWithOptions(func(_ context.Context, input Input) (*product.CaptureJobOutcome, error) {
+		return &product.CaptureJobOutcome{
+			Done: false,
+			PrivateDispatch: &product.PrivateCaptureDispatch{
+				TaskQueue:     "platform-capture-private:org:r1",
+				RunnerID:      "r1",
+				AttemptID:     "att-err",
+				FencingToken:  3,
+				StagingObjKey: "private-capture/org/att-err.png",
+				Task:          privaterunner.Task{JobID: input.ID, AttemptID: "att-err"},
+			},
+		}, nil
+	}, activity.RegisterOptions{Name: RunActivity})
+	env.RegisterActivityWithOptions(func(_ context.Context, _ privaterunner.Task) (*privaterunner.Result, error) {
+		return nil, errors.New("runner worker crashed")
+	}, activity.RegisterOptions{Name: privaterunner.ActivityName})
+	env.RegisterActivityWithOptions(func(_ context.Context, in PrivateCompleteInput) (*product.CaptureJobOutcome, error) {
+		sawComplete = in
+		return &product.CaptureJobOutcome{Done: true}, nil
+	}, activity.RegisterOptions{Name: CompletePrivateActivity})
+
+	env.ExecuteWorkflow(JobWorkflow, Input{OrganizationID: "org", ID: "job-priv-err"})
+	if !env.IsWorkflowCompleted() || env.GetWorkflowError() != nil {
+		t.Fatalf("expected graceful private runner failure completion, err=%v", env.GetWorkflowError())
+	}
+	if sawComplete.Result.FailureCode != "provider_unavailable" || sawComplete.Result.Uploaded {
+		t.Fatalf("expected FailureCode=provider_unavailable, got %+v", sawComplete.Result)
+	}
+}
+
+func TestMotionClipOrchestratorWorkflowFailureAndZeroBytesMarkAssetFailed(t *testing.T) {
+	t.Run("FFmpeg activity error marks asset Ready=false", func(t *testing.T) {
+		suite := &testsuite.WorkflowTestSuite{}
+		env := suite.NewTestWorkflowEnvironment()
+		var completed MotionClipCompleteInput
+		env.RegisterActivityWithOptions(func(_ context.Context, _ videoprocessing.MotionClipRequest) (videoprocessing.TranscodeResult, error) {
+			return videoprocessing.TranscodeResult{}, errors.New("ffmpeg exited 1")
+		}, activity.RegisterOptions{Name: videoprocessing.MotionActivityName})
+		env.RegisterActivityWithOptions(func(_ context.Context, in MotionClipCompleteInput) error {
+			completed = in
+			return nil
+		}, activity.RegisterOptions{Name: CompleteMotionClipActivity})
+		env.ExecuteWorkflow(MotionClipOrchestratorWorkflow, MotionClipOrchestratorInput{OrganizationID: "org-1", AssetID: "asset-err"})
+		if env.GetWorkflowError() == nil {
+			t.Fatal("expected workflow error when FFmpeg activity fails")
+		}
+		if completed.AssetID != "asset-err" || completed.Ready {
+			t.Fatalf("expected Ready=false completion, got %+v", completed)
+		}
+	})
+
+	t.Run("zero-byte transcode output marks asset Ready=false", func(t *testing.T) {
+		suite := &testsuite.WorkflowTestSuite{}
+		env := suite.NewTestWorkflowEnvironment()
+		var completed MotionClipCompleteInput
+		env.RegisterActivityWithOptions(func(_ context.Context, _ videoprocessing.MotionClipRequest) (videoprocessing.TranscodeResult, error) {
+			return videoprocessing.TranscodeResult{OutputBytes: 0}, nil
+		}, activity.RegisterOptions{Name: videoprocessing.MotionActivityName})
+		env.RegisterActivityWithOptions(func(_ context.Context, in MotionClipCompleteInput) error {
+			completed = in
+			return nil
+		}, activity.RegisterOptions{Name: CompleteMotionClipActivity})
+		env.ExecuteWorkflow(MotionClipOrchestratorWorkflow, MotionClipOrchestratorInput{OrganizationID: "org-1", AssetID: "asset-zero"})
+		if env.GetWorkflowError() != nil {
+			t.Fatalf("unexpected error: %v", env.GetWorkflowError())
+		}
+		if completed.AssetID != "asset-zero" || completed.Ready {
+			t.Fatalf("zero-byte output must mark Ready=false, got %+v", completed)
+		}
+	})
+}
+
+func TestVaultWorkflowRetriesTransientAndStopsOnNeedsAuth(t *testing.T) {
+	t.Run("retries transient contention error and succeeds", func(t *testing.T) {
+		suite := &testsuite.WorkflowTestSuite{}
+		env := suite.NewTestWorkflowEnvironment()
+		attempts := 0
+		env.RegisterActivityWithOptions(func(_ context.Context, _ Input) error {
+			attempts++
+			if attempts == 1 {
+				return safeError(&browser.Failure{Code: browser.ProviderUnavailable})
+			}
+			return nil
+		}, activity.RegisterOptions{Name: VaultActivity})
+		env.ExecuteWorkflow(VaultWorkflow, Input{OrganizationID: "org-1", ID: "conn-1"})
+		if env.GetWorkflowError() != nil || attempts != 2 {
+			t.Fatalf("expected 2 attempts and success, got attempts=%d err=%v", attempts, env.GetWorkflowError())
+		}
+	})
+
+	t.Run("fails fast on NeedsAuth credential rejection", func(t *testing.T) {
+		suite := &testsuite.WorkflowTestSuite{}
+		env := suite.NewTestWorkflowEnvironment()
+		attempts := 0
+		env.RegisterActivityWithOptions(func(_ context.Context, _ Input) error {
+			attempts++
+			return safeError(&browser.Failure{Code: browser.NeedsAuth})
+		}, activity.RegisterOptions{Name: VaultActivity})
+		env.ExecuteWorkflow(VaultWorkflow, Input{OrganizationID: "org-1", ID: "conn-2"})
+		if env.GetWorkflowError() == nil || attempts != 1 {
+			t.Fatalf("expected 1 non-retryable attempt on NeedsAuth, got attempts=%d err=%v", attempts, env.GetWorkflowError())
 		}
 	})
 }

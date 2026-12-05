@@ -206,6 +206,49 @@ func TestAuthStoreRunsBetterAuthOperations(t *testing.T) {
 	if expired := tokens(); len(expired) != 0 {
 		t.Fatalf("expired session tokens joined = %#v", expired)
 	}
+	// Multi-parent joins push per-parent limits via ROW_NUMBER() and enforce
+	// the same OAuth session guard across every parent in the chunk.
+	for _, suffix := range []string{"s2", "s3"} {
+		run(Request{Op: "create", Model: "session", Data: map[string]any{
+			"id": id + suffix, "token": id + suffix + "token", "userId": id + "a", "expiresAt": "2030-01-01T00:00:00.000Z",
+			"createdAt": "2026-10-14T12:00:00.000Z", "updatedAt": "2026-10-14T12:00:00.000Z",
+		}})
+	}
+	run(Request{Op: "create", Model: "session", Data: map[string]any{
+		"id": id + "sb", "token": id + "sbtoken", "userId": id + "b", "expiresAt": "2030-01-01T00:00:00.000Z",
+		"createdAt": "2026-10-14T12:00:00.000Z", "updatedAt": "2026-10-14T12:00:00.000Z",
+	}})
+	capped := run(Request{
+		Op: "findMany", Model: "user",
+		Join:  map[string]Join{"session": {Limit: 2, On: JoinOn{From: "id", To: "userId"}, Relation: "one-to-many"}},
+		Where: []Where{{Field: "id", Operator: "starts_with", Value: id}},
+		SortBy: &struct {
+			Direction string `json:"direction"`
+			Field     string `json:"field"`
+		}{Direction: "asc", Field: "createdAt"},
+	})
+	adaCapped, _ := capped.Rows[0]["session"].([]map[string]any)
+	bobCapped, _ := capped.Rows[1]["session"].([]map[string]any)
+	if len(adaCapped) != 2 || len(bobCapped) != 1 {
+		t.Fatalf("multi-parent per-parent join limit failed: ada=%d bob=%d", len(adaCapped), len(bobCapped))
+	}
+	if _, err := db.SQL.ExecContext(ctx, `INSERT INTO "oauthAccessToken" (id,token,"clientId","sessionId","userId","expiresAt","createdAt",scopes) VALUES ($1,$1,$2,$3,$4,'2030-01-01',now(),'[]')`, id+"tb", clientID, id+"sb", id+"b"); err != nil {
+		t.Fatal(err)
+	}
+	multiTokens := run(Request{
+		Op: "findMany", Model: "user",
+		Join:  toTokens,
+		Where: []Where{{Field: "id", Operator: "starts_with", Value: id}},
+		SortBy: &struct {
+			Direction string `json:"direction"`
+			Field     string `json:"field"`
+		}{Direction: "asc", Field: "createdAt"},
+	})
+	adaTokens, _ := multiTokens.Rows[0]["oauthAccessToken"].([]map[string]any)
+	bobTokens, _ := multiTokens.Rows[1]["oauthAccessToken"].([]map[string]any)
+	if len(adaTokens) != 0 || len(bobTokens) != 1 || bobTokens[0]["id"] != id+"tb" {
+		t.Fatalf("multi-parent OAuth token session guard failed: ada=%#v bob=%#v", adaTokens, bobTokens)
+	}
 	for _, join := range []map[string]Join{
 		{"campaign": {Limit: 1, On: JoinOn{From: "userId", To: "id"}, Relation: "one-to-one"}},
 		{"user": {Limit: 1, On: JoinOn{From: "userId", To: "id; DROP TABLE user"}, Relation: "one-to-one"}},

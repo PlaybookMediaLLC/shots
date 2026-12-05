@@ -259,10 +259,10 @@ func newProtectedApp(t *testing.T) *protectedApp {
 		case "/idb-app":
 			// A single-page app whose session lives only in IndexedDB: no cookie, no local storage.
 			fmt.Fprint(w, `<body><script>
-const open = indexedDB.open('auth', 1);
-open.onupgradeneeded = () => open.result.createObjectStore('kv');
-open.onsuccess = () => {
-  const store = open.result.transaction('kv', 'readwrite').objectStore('kv');
+const req = indexedDB.open('auth', 1);
+req.onupgradeneeded = () => req.result.createObjectStore('kv');
+req.onsuccess = () => {
+  const store = req.result.transaction('kv', 'readwrite').objectStore('kv');
   if (location.hash === '#sign-in') store.put('idb-token', 'token');
   store.get('token').onsuccess = (event) => {
     if (event.target.result) document.body.insertAdjacentHTML('beforeend', '<header><div data-testid="account">acme-demo</div></header><div data-testid="ready">Ready</div>');
@@ -834,9 +834,9 @@ func TestRealBrowserProvesTheAccountWithoutASelector(t *testing.T) {
 	failed(t, err, NeedsAuth)
 }
 
-// Only cookies and local storage are portable. An app whose session lives in
-// IndexedDB fails honestly at sign-in instead of saving a session that cannot work.
-func TestRealBrowserRefusesAnIndexedDBOnlySession(t *testing.T) {
+// IndexedDB-only sessions (used by Firebase Auth, Amplify, and MSAL) are
+// exported with origin scoping and restored deterministically before navigation.
+func TestRealBrowserExportsAndRestoresIndexedDBOnlySession(t *testing.T) {
 	a := newProtectedApp(t)
 	b := localBrowser(t)
 	target := a.target()
@@ -850,8 +850,17 @@ func TestRealBrowserRefusesAnIndexedDBOnlySession(t *testing.T) {
 	if err := page.Context(ctx).WaitElementsMoreThan("[data-testid=account]", 0); err != nil {
 		t.Fatalf("the app did not sign in: %v", err)
 	}
-	_, err = ExportConnected(ctx, b, target)
-	failed(t, err, SessionRestoreFailed)
+	state, err := ExportConnected(ctx, b, target)
+	if err != nil {
+		t.Fatalf("expected IndexedDB export to succeed: %v", err)
+	}
+	if len(state.IndexedDB) == 0 {
+		t.Fatalf("expected IndexedDB snapshot to be populated, got %+v", state)
+	}
+	if err := Verify(ctx, b, target, state); err != nil {
+		raw, _ := json.Marshal(state.IndexedDB)
+		t.Fatalf("expected Verify with IndexedDB-only state to succeed: %v (exported=%s)", err, string(raw))
+	}
 }
 
 func TestRealBrowserFreshSessionCapture(t *testing.T) {

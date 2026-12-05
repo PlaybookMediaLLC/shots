@@ -14,11 +14,15 @@ import (
 	entsql "entgo.io/ent/dialect/sql"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/asset"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/channelconnection"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentbatch"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentbatchitem"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentdraft"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/scheduledpost"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/schema"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/brand"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/socialidentity"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/thread"
 	"github.com/lucsky/cuid"
 )
 
@@ -269,45 +273,88 @@ func (c *Configuration) batchWithItems(ctx context.Context, actor Actor, row *en
 		return nil, err
 	}
 	var draftIDs []string
+	seenDrafts := map[string]struct{}{}
 	for _, item := range items {
-		if item.DraftID != nil {
-			draftIDs = append(draftIDs, *item.DraftID)
+		if item.DraftID != nil && *item.DraftID != "" {
+			if _, ok := seenDrafts[*item.DraftID]; !ok {
+				seenDrafts[*item.DraftID] = struct{}{}
+				draftIDs = append(draftIDs, *item.DraftID)
+			}
 		}
 	}
-	drafts, err := c.client.ContentDraft.Query().Where(contentdraft.OrganizationID(actor.OrganizationID), contentdraft.IDIn(draftIDs...)).All(ctx)
-	if err != nil {
-		return nil, err
-	}
 	draftsByID := map[string]*ent.ContentDraft{}
-	for _, draft := range drafts {
-		draftsByID[draft.ID] = draft
+	if len(draftIDs) > 0 {
+		drafts, err := c.client.ContentDraft.Query().
+			Where(contentdraft.OrganizationID(actor.OrganizationID), contentdraft.IDIn(draftIDs...)).
+			Select(
+				contentdraft.FieldID,
+				contentdraft.FieldApprovedVersion,
+				contentdraft.FieldAssetIds,
+				contentdraft.FieldChannelConnectionIds,
+				contentdraft.FieldPlainText,
+				contentdraft.FieldReviewStatus,
+				contentdraft.FieldStatus,
+				contentdraft.FieldTitle,
+				contentdraft.FieldVersion,
+			).All(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, draft := range drafts {
+			draftsByID[draft.ID] = draft
+		}
 	}
 	var assetIDs []string
+	seenAssets := map[string]struct{}{}
+	addAssetID := func(id string) {
+		if id == "" {
+			return
+		}
+		if _, ok := seenAssets[id]; !ok {
+			seenAssets[id] = struct{}{}
+			assetIDs = append(assetIDs, id)
+		}
+	}
 	for _, item := range items {
 		// Once drafted, the draft's attachments are the item's: the composer may have changed them.
 		if item.DraftID != nil && draftsByID[*item.DraftID] != nil {
 			item.Media = draftMedia(item.Media, draftsByID[*item.DraftID].AssetIds)
 		}
 		for _, media := range item.Media {
-			assetIDs = append(assetIDs, media.AssetID, media.UploadAssetID)
+			addAssetID(media.AssetID)
+			addAssetID(media.UploadAssetID)
 		}
 	}
-	assets, err := c.client.Asset.Query().Where(asset.OrganizationID(actor.OrganizationID), asset.IDIn(assetIDs...)).All(ctx)
-	if err != nil {
-		return nil, err
-	}
 	assetsByID := map[string]*ent.Asset{}
-	for _, row := range assets {
-		assetsByID[row.ID] = row
-	}
-	posts, err := c.client.ScheduledPost.Query().Where(scheduledpost.OrganizationID(actor.OrganizationID), scheduledpost.ContentDraftIDIn(draftIDs...)).
-		WithChannelConnection().Order(ent.Asc(scheduledpost.FieldCreatedAt), ent.Asc(scheduledpost.FieldID)).All(ctx)
-	if err != nil {
-		return nil, err
+	if len(assetIDs) > 0 {
+		assets, err := c.client.Asset.Query().
+			Where(asset.OrganizationID(actor.OrganizationID), asset.IDIn(assetIDs...)).
+			Select(
+				asset.FieldID,
+				asset.FieldStatus,
+				asset.FieldMediaType,
+				asset.FieldBytes,
+				asset.FieldWidth,
+				asset.FieldHeight,
+				asset.FieldDurationMs,
+			).All(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, row := range assets {
+			assetsByID[row.ID] = row
+		}
 	}
 	postsByDraft := map[string][]ContentDraftPost{}
-	for _, post := range posts {
-		postsByDraft[*post.ContentDraftID] = append(postsByDraft[*post.ContentDraftID], contentDraftPost(post, post.Edges.ChannelConnection.Platform))
+	if len(draftIDs) > 0 {
+		posts, err := c.client.ScheduledPost.Query().Where(scheduledpost.OrganizationID(actor.OrganizationID), scheduledpost.ContentDraftIDIn(draftIDs...)).
+			WithChannelConnection().Order(ent.Asc(scheduledpost.FieldCreatedAt), ent.Asc(scheduledpost.FieldID)).All(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, post := range posts {
+			postsByDraft[*post.ContentDraftID] = append(postsByDraft[*post.ContentDraftID], contentDraftPost(post, post.Edges.ChannelConnection.Platform))
+		}
 	}
 	record := batchRecord(row, set, len(items))
 	record.Items = make([]ContentBatchItemRecord, 0, len(items))
@@ -534,6 +581,196 @@ func batchItemFingerprint(input ContentBatchItemInput) string {
 	return fmt.Sprintf("%x", sha256.Sum256(encoded))
 }
 
+// batchItemPreload holds workspace assets and social-set channels prefetched
+// once for a multi-item batch add or bulk update.
+type batchItemPreload struct {
+	assetsByID    map[string]*ent.Asset
+	setChannelIDs map[string]bool
+}
+
+func collectBatchAssetIDs(media []schema.BatchMedia, grid *schema.BatchGrid, dst *[]string, seen map[string]struct{}) {
+	add := func(id string) {
+		if id == "" || !contentDraftRefPattern.MatchString(id) {
+			return
+		}
+		if _, ok := seen[id]; !ok {
+			seen[id] = struct{}{}
+			*dst = append(*dst, id)
+		}
+	}
+	for _, entry := range media {
+		add(entry.AssetID)
+		add(entry.UploadAssetID)
+	}
+	if grid != nil {
+		for _, slot := range grid.Slots {
+			add(slot.AssetID)
+		}
+		add(grid.MusicAssetID)
+		add(grid.ClosingAssetID)
+	}
+}
+
+func loadBatchItemPreload(ctx context.Context, client *ent.Client, organizationID, setID string, assetIDs, channelIDs []string) (*batchItemPreload, error) {
+	p := &batchItemPreload{
+		assetsByID:    make(map[string]*ent.Asset, len(assetIDs)),
+		setChannelIDs: make(map[string]bool, len(channelIDs)),
+	}
+	if len(assetIDs) > 0 {
+		rows, err := client.Asset.Query().Where(asset.IDIn(assetIDs...), asset.OrganizationID(organizationID)).All(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, row := range rows {
+			p.assetsByID[row.ID] = row
+		}
+	}
+	if len(channelIDs) > 0 {
+		rows, err := client.ChannelConnection.Query().
+			Where(channelconnection.IDIn(channelIDs...), channelconnection.OrganizationID(organizationID), channelconnection.SocialSetID(setID)).
+			Select(channelconnection.FieldID).Strings(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, id := range rows {
+			p.setChannelIDs[id] = true
+		}
+	}
+	return p, nil
+}
+
+func checkBatchMediaPreloaded(p *batchItemPreload, media []schema.BatchMedia, staged bool) error {
+	if len(media) > contentDraftAssetLimit {
+		return invalid(fmt.Sprintf("An item takes up to %d attachments.", contentDraftAssetLimit))
+	}
+	for _, entry := range media {
+		switch {
+		case entry.AssetID != "":
+			if entry.FileName != "" && !validAssetSegment(entry.FileName) || entry.UploadAssetID != "" || !contentDraftRefPattern.MatchString(entry.AssetID) {
+				return invalid("Each attachment is an uploaded asset or a selected file.")
+			}
+			row := p.assetsByID[entry.AssetID]
+			if row == nil || row.Status != asset.StatusUPLOADED {
+				return invalid("Every attachment must be an uploaded asset of this workspace.")
+			}
+		case staged && entry.FileName != "":
+			if !validAssetSegment(entry.FileName) || len(entry.FileName) > 128 || entry.Bytes < 1 ||
+				entry.UploadAssetID != "" && !contentDraftRefPattern.MatchString(entry.UploadAssetID) {
+				return invalid("Each selected file needs a plain name and a size.")
+			}
+			if entry.UploadAssetID != "" && p.assetsByID[entry.UploadAssetID] == nil {
+				return invalid("A selected file's upload is not in this workspace.")
+			}
+		default:
+			return invalid("Each attachment is an uploaded asset or a selected file.")
+		}
+	}
+	return nil
+}
+
+func checkTemplateAssetPreloaded(p *batchItemPreload, id string, types []string, minMs, maxMs int, problem string) error {
+	row := p.assetsByID[id]
+	if row == nil {
+		return invalid("Every attachment must be an uploaded asset of this workspace.")
+	}
+	if types == nil && !probedVideo[row.MediaType] || types != nil && !slices.Contains(types, row.MediaType) {
+		return invalid(problem)
+	}
+	if maxMs > 0 {
+		if row.DurationMs == nil {
+			return invalid(problem)
+		}
+		if length := (*row.DurationMs + 50) / 100 * 100; length < minMs || length > maxMs {
+			return invalid(problem)
+		}
+	}
+	return nil
+}
+
+func checkBatchGridPreloaded(p *batchItemPreload, grid *schema.BatchGrid) error {
+	headline := utf8.RuneCountInString(strings.TrimSpace(grid.Headline))
+	slots, headlineLimit := batchGridSlots, batchGridHeadlineLimit
+	switch grid.Kind {
+	case "":
+		if grid.HideHeadline || grid.TextPosition != "" || grid.ClosingAssetID != "" {
+			return invalid("A grid video has no image-only mode, text position or closing clip.")
+		}
+	case batchTemplateSingle:
+		slots = 1
+		if grid.TextPosition != "" || grid.ClosingAssetID != "" {
+			return invalid("A fade-in video has no text position or closing clip.")
+		}
+	case batchTemplateUGC:
+		slots, headlineLimit = 1, batchUGCTextLimit
+		if grid.HideHeadline || !slices.Contains([]string{"", "top", "middle", "bottom"}, grid.TextPosition) {
+			return invalid("A UGC video's text is at the top, middle or bottom.")
+		}
+	default:
+		return invalid("Choose a grid, fade-in or UGC video.")
+	}
+	if headline > headlineLimit || headline == 0 && !grid.HideHeadline {
+		return invalid(fmt.Sprintf("A video needs text of 1 to %d characters.", headlineLimit))
+	}
+	if len(grid.Slots) != slots {
+		return invalid(fmt.Sprintf("This video takes %d images or clips.", slots))
+	}
+	if grid.MusicStartMs < 0 || grid.MusicStartMs > batchMusicStartLimit || grid.MusicStartMs > 0 && grid.MusicAssetID == "" {
+		return invalid("Music starts within its first 10 minutes.")
+	}
+	assets := []schema.BatchMedia{}
+	for _, slot := range grid.Slots {
+		if utf8.RuneCountInString(slot.Topic) > batchGridTopicLimit {
+			return invalid(fmt.Sprintf("A grid label is at most %d characters.", batchGridTopicLimit))
+		}
+		if slot.AssetID != "" {
+			assets = append(assets, schema.BatchMedia{AssetID: slot.AssetID})
+		}
+	}
+	if grid.MusicAssetID != "" {
+		assets = append(assets, schema.BatchMedia{AssetID: grid.MusicAssetID})
+	}
+	if grid.ClosingAssetID != "" {
+		assets = append(assets, schema.BatchMedia{AssetID: grid.ClosingAssetID})
+	}
+	if err := checkBatchMediaPreloaded(p, assets, false); err != nil {
+		return err
+	}
+	if grid.MusicAssetID != "" {
+		if err := checkTemplateAssetPreloaded(p, grid.MusicAssetID, batchTemplateAudioTypes, 0, 0, "Music must be an MP3, M4A, AAC, WAV, Ogg or WebM audio file."); err != nil {
+			return err
+		}
+	}
+	media := grid.Slots[0].AssetID
+	switch {
+	case media == "":
+	case grid.Kind == batchTemplateSingle:
+		if err := checkTemplateAssetPreloaded(p, media, batchTemplateImageTypes, 0, 0, "The image must be a JPEG, PNG or WebP file."); err != nil {
+			return err
+		}
+	case grid.Kind == batchTemplateUGC:
+		if err := checkTemplateAssetPreloaded(p, media, nil, 3000, 60000, "The clip must be an MP4 or MOV video of 3 to 60 seconds."); err != nil {
+			return err
+		}
+	}
+	if grid.ClosingAssetID != "" {
+		return checkTemplateAssetPreloaded(p, grid.ClosingAssetID, nil, 3000, 15000, "The closing clip must be an MP4 or MOV video of 3 to 15 seconds.")
+	}
+	return nil
+}
+
+func checkBatchChannelsPreloaded(p *batchItemPreload, ids []string) ([]string, error) {
+	unique, err := uniqueIDs(ids, contentDraftChannelLimit, "channel")
+	if err != nil || len(unique) == 0 {
+		return unique, err
+	}
+	for _, id := range unique {
+		if !p.setChannelIDs[id] {
+			return nil, invalid("Every channel must be an account of the draft's social set.")
+		}
+	}
+	return unique, nil
+}
+
 // AddContentBatchItems stages items at the end of a batch. A retried item
 // (same import key and content) returns as it is; the same key with other
 // content is refused. A batch holds at most contentBatchItemLimit items.
@@ -570,7 +807,29 @@ func (c *Configuration) AddContentBatchItems(ctx context.Context, actor Actor, b
 		byKey[item.ImportKey] = item
 		position = max(position, item.Position+1)
 	}
-	added := 0
+	var (
+		assetIDs   []string
+		channelIDs []string
+		seenAsset  = map[string]struct{}{}
+		seenChan   = map[string]struct{}{}
+	)
+	for _, input := range items {
+		collectBatchAssetIDs(input.Media, input.Grid, &assetIDs, seenAsset)
+		for _, chID := range input.ChannelConnectionIDs {
+			if contentDraftRefPattern.MatchString(chID) {
+				if _, ok := seenChan[chID]; !ok {
+					seenChan[chID] = struct{}{}
+					channelIDs = append(channelIDs, chID)
+				}
+			}
+		}
+	}
+	preload, err := loadBatchItemPreload(ctx, tx.Client(), actor.OrganizationID, set.ID, assetIDs, channelIDs)
+	if err != nil {
+		return nil, err
+	}
+	builders := make([]*ent.ContentBatchItemCreate, 0, len(items))
+	addedFingerprints := make(map[string]string, len(items))
 	for _, input := range items {
 		if len(input.ImportKey) < 16 || len(input.ImportKey) > 128 || strings.TrimSpace(input.ImportKey) != input.ImportKey {
 			return nil, invalid("Each item needs an import key of 16 to 128 characters.")
@@ -582,26 +841,32 @@ func (c *Configuration) AddContentBatchItems(ctx context.Context, actor Actor, b
 			}
 			continue
 		}
+		if prevFP, dup := addedFingerprints[input.ImportKey]; dup {
+			if prevFP != fingerprint {
+				return nil, conflict("An item key was already used for a different item. Reload the batch.")
+			}
+			continue
+		}
 		if utf8.RuneCountInString(input.SourceKey) > 255 || !utf8.ValidString(input.SourceKey) {
 			return nil, invalid("Each item's source name is at most 255 characters.")
 		}
 		if _, err := contentDraftText(input.Caption); err != nil {
 			return nil, err
 		}
-		if err := checkBatchMedia(ctx, tx.Client(), actor.OrganizationID, input.Media, true); err != nil {
+		if err := checkBatchMediaPreloaded(preload, input.Media, true); err != nil {
 			return nil, err
 		}
 		if err := checkBatchTiming(input.Timing); err != nil {
 			return nil, err
 		}
 		if input.Grid != nil {
-			if err := checkBatchGrid(ctx, tx.Client(), actor.OrganizationID, input.Grid); err != nil {
+			if err := checkBatchGridPreloaded(preload, input.Grid); err != nil {
 				return nil, err
 			}
 		}
 		channels := []string{}
 		if len(input.ChannelConnectionIDs) > 0 {
-			if channels, err = contentDraftChannels(ctx, tx, actor.OrganizationID, &set.ID, input.ChannelConnectionIDs); err != nil {
+			if channels, err = checkBatchChannelsPreloaded(preload, input.ChannelConnectionIDs); err != nil {
 				return nil, err
 			}
 		}
@@ -615,18 +880,17 @@ func (c *Configuration) AddContentBatchItems(ctx context.Context, actor Actor, b
 		if input.Grid != nil {
 			create.SetGrid(input.Grid)
 		}
-		item, err := create.Save(ctx)
-		if err != nil {
-			return nil, err
-		}
-		byKey[item.ImportKey] = item
+		builders = append(builders, create)
+		addedFingerprints[input.ImportKey] = fingerprint
 		position++
-		added++
 	}
-	if len(existing)+added > contentBatchItemLimit {
+	if len(existing)+len(builders) > contentBatchItemLimit {
 		return nil, invalid(fmt.Sprintf("A batch holds up to %d posts. Start another batch for the rest.", contentBatchItemLimit))
 	}
-	if added > 0 {
+	if len(builders) > 0 {
+		if _, err := tx.ContentBatchItem.CreateBulk(builders...).Save(ctx); err != nil {
+			return nil, err
+		}
 		if err := tx.ContentBatch.UpdateOneID(row.ID).Exec(ctx); err != nil {
 			return nil, err
 		}
@@ -640,6 +904,13 @@ func (c *Configuration) AddContentBatchItems(ctx context.Context, actor Actor, b
 // batchItem loads an item of a batch the actor may see, for writing.
 func (c *Configuration) batchItem(ctx context.Context, tx *ent.Tx, actor Actor, batchID, itemID string) (*ent.ContentBatch, *ent.SocialSet, *ent.ContentBatchItem, error) {
 	row, set, err := visibleBatch(ctx, tx.Client(), actor, batchID)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	if _, err := tx.PlatformExec(ctx, `SELECT id FROM content_batch WHERE id=$1 FOR UPDATE`, row.ID); err != nil {
+		return nil, nil, nil, err
+	}
+	row, set, err = visibleBatch(ctx, tx.Client(), actor, row.ID)
 	if err != nil {
 		return nil, nil, nil, err
 	}
@@ -666,6 +937,36 @@ func lockedBatchItem(ctx context.Context, tx *ent.Tx, actor Actor, batchID, item
 	return item, err
 }
 
+// lockedBatchItems locks and loads multiple items of a batch in sorted ID order
+// using two batched statements instead of 2*N sequential queries.
+func lockedBatchItems(ctx context.Context, tx *ent.Tx, actor Actor, batchID string, sortedIDs []string) (map[string]*ent.ContentBatchItem, error) {
+	for _, id := range sortedIDs {
+		if !contentDraftRefPattern.MatchString(id) {
+			return nil, notFound("Item not found.")
+		}
+	}
+	if len(sortedIDs) == 0 {
+		return map[string]*ent.ContentBatchItem{}, nil
+	}
+	if _, err := tx.PlatformExec(ctx, `SELECT id FROM content_batch_item WHERE id = ANY($1::text[]) AND "batchId"=$2 ORDER BY id FOR UPDATE`,
+		"{"+strings.Join(sortedIDs, ",")+"}", batchID); err != nil {
+		return nil, err
+	}
+	rows, err := tx.ContentBatchItem.Query().Where(contentbatchitem.IDIn(sortedIDs...), contentbatchitem.BatchID(batchID),
+		contentbatchitem.OrganizationID(actor.OrganizationID)).All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	byID := make(map[string]*ent.ContentBatchItem, len(rows))
+	for _, row := range rows {
+		byID[row.ID] = row
+	}
+	if len(byID) != len(sortedIDs) {
+		return nil, notFound("Item not found.")
+	}
+	return byID, nil
+}
+
 // UpdateContentBatchItem changes a staged item, or a drafted item's time and order.
 func (c *Configuration) UpdateContentBatchItem(ctx context.Context, actor Actor, batchID, itemID string, input ContentBatchItemUpdate) (*ContentBatchItemRecord, error) {
 	if err := c.authorizeContentDrafts(ctx, actor, true); err != nil {
@@ -680,7 +981,7 @@ func (c *Configuration) UpdateContentBatchItem(ctx context.Context, actor Actor,
 	if err != nil {
 		return nil, err
 	}
-	if err := applyBatchItemUpdate(ctx, tx, actor, set, item, input); err != nil {
+	if err := applyBatchItemUpdate(ctx, tx, actor, set, item, input, nil); err != nil {
 		return nil, err
 	}
 	if err := tx.ContentBatch.UpdateOneID(row.ID).Exec(ctx); err != nil {
@@ -693,7 +994,7 @@ func (c *Configuration) UpdateContentBatchItem(ctx context.Context, actor Actor,
 }
 
 // applyBatchItemUpdate checks and writes one item's changes inside a transaction.
-func applyBatchItemUpdate(ctx context.Context, tx *ent.Tx, actor Actor, set *ent.SocialSet, item *ent.ContentBatchItem, input ContentBatchItemUpdate) error {
+func applyBatchItemUpdate(ctx context.Context, tx *ent.Tx, actor Actor, set *ent.SocialSet, item *ent.ContentBatchItem, input ContentBatchItemUpdate, preload *batchItemPreload) error {
 	update := tx.ContentBatchItem.UpdateOneID(item.ID)
 	if item.DraftID != nil && (input.Caption != nil || input.Media != nil || input.ChannelConnectionIDs != nil || input.Grid != nil) {
 		return conflict("This item is a draft now. Edit its content in its draft.")
@@ -702,7 +1003,13 @@ func applyBatchItemUpdate(ctx context.Context, tx *ent.Tx, actor Actor, set *ent
 		if item.Grid == nil {
 			return conflict("This item is not a grid video.")
 		}
-		if err := checkBatchGrid(ctx, tx.Client(), actor.OrganizationID, input.Grid); err != nil {
+		var err error
+		if preload != nil {
+			err = checkBatchGridPreloaded(preload, input.Grid)
+		} else {
+			err = checkBatchGrid(ctx, tx.Client(), actor.OrganizationID, input.Grid)
+		}
+		if err != nil {
 			return err
 		}
 		if item.Grid.Kind != input.Grid.Kind {
@@ -721,7 +1028,13 @@ func applyBatchItemUpdate(ctx context.Context, tx *ent.Tx, actor Actor, set *ent
 		update.SetCaption(*input.Caption)
 	}
 	if input.Media != nil {
-		if err := checkBatchMedia(ctx, tx.Client(), actor.OrganizationID, *input.Media, true); err != nil {
+		var err error
+		if preload != nil {
+			err = checkBatchMediaPreloaded(preload, *input.Media, true)
+		} else {
+			err = checkBatchMedia(ctx, tx.Client(), actor.OrganizationID, *input.Media, true)
+		}
+		if err != nil {
 			return err
 		}
 		update.SetMedia(*input.Media)
@@ -730,7 +1043,12 @@ func applyBatchItemUpdate(ctx context.Context, tx *ent.Tx, actor Actor, set *ent
 		channels := []string{}
 		if len(*input.ChannelConnectionIDs) > 0 {
 			var err error
-			if channels, err = contentDraftChannels(ctx, tx, actor.OrganizationID, &set.ID, *input.ChannelConnectionIDs); err != nil {
+			if preload != nil {
+				channels, err = checkBatchChannelsPreloaded(preload, *input.ChannelConnectionIDs)
+			} else {
+				channels, err = contentDraftChannels(ctx, tx, actor.OrganizationID, &set.ID, *input.ChannelConnectionIDs)
+			}
+			if err != nil {
 				return err
 			}
 		}
@@ -768,6 +1086,34 @@ func (c *Configuration) UpdateContentBatchItems(ctx context.Context, actor Actor
 	}
 	// Locks are taken in ID order so two bulk updates of a batch cannot deadlock.
 	ordered := slices.SortedFunc(slices.Values(patches), func(a, b ContentBatchItemPatch) int { return strings.Compare(a.ItemID, b.ItemID) })
+	sortedIDs := make([]string, len(ordered))
+	var (
+		assetIDs   []string
+		channelIDs []string
+		seenAsset  = map[string]struct{}{}
+		seenChan   = map[string]struct{}{}
+	)
+	for i, patch := range ordered {
+		if i > 0 && ordered[i-1].ItemID == patch.ItemID {
+			return nil, invalid("Change each item once.")
+		}
+		sortedIDs[i] = patch.ItemID
+		var media []schema.BatchMedia
+		if patch.Media != nil {
+			media = *patch.Media
+		}
+		collectBatchAssetIDs(media, patch.Grid, &assetIDs, seenAsset)
+		if patch.ChannelConnectionIDs != nil {
+			for _, chID := range *patch.ChannelConnectionIDs {
+				if contentDraftRefPattern.MatchString(chID) {
+					if _, ok := seenChan[chID]; !ok {
+						seenChan[chID] = struct{}{}
+						channelIDs = append(channelIDs, chID)
+					}
+				}
+			}
+		}
+	}
 	tx, err := c.client.Tx(ctx)
 	if err != nil {
 		return nil, err
@@ -777,18 +1123,26 @@ func (c *Configuration) UpdateContentBatchItems(ctx context.Context, actor Actor
 	if err != nil {
 		return nil, err
 	}
+	if _, err := tx.PlatformExec(ctx, `SELECT id FROM content_batch WHERE id=$1 FOR UPDATE`, row.ID); err != nil {
+		return nil, err
+	}
+	row, set, err = visibleBatch(ctx, tx.Client(), actor, row.ID)
+	if err != nil {
+		return nil, err
+	}
 	if row.ArchivedAt != nil {
 		return nil, conflict("This batch is closed. Start a new batch.")
 	}
-	for i, patch := range ordered {
-		if i > 0 && ordered[i-1].ItemID == patch.ItemID {
-			return nil, invalid("Change each item once.")
-		}
-		item, err := lockedBatchItem(ctx, tx, actor, row.ID, patch.ItemID)
-		if err != nil {
-			return nil, err
-		}
-		if err := applyBatchItemUpdate(ctx, tx, actor, set, item, patch.ContentBatchItemUpdate); err != nil {
+	itemsByID, err := lockedBatchItems(ctx, tx, actor, row.ID, sortedIDs)
+	if err != nil {
+		return nil, err
+	}
+	preload, err := loadBatchItemPreload(ctx, tx.Client(), actor.OrganizationID, set.ID, assetIDs, channelIDs)
+	if err != nil {
+		return nil, err
+	}
+	for _, patch := range ordered {
+		if err := applyBatchItemUpdate(ctx, tx, actor, set, itemsByID[patch.ItemID], patch.ContentBatchItemUpdate, preload); err != nil {
 			return nil, err
 		}
 	}
@@ -941,6 +1295,9 @@ func (c *Configuration) ValidateContentBatch(ctx context.Context, actor Actor, b
 	if err := c.authorizeDecision(ctx, actor, "owner", "admin", "publisher"); err != nil {
 		return nil, err
 	}
+	if err := c.requireWorkspaceFeature(ctx, actor.OrganizationID, contentDraftFeature); err != nil {
+		return nil, err
+	}
 	if len(rows) > contentBatchItemLimit {
 		return nil, invalid(fmt.Sprintf("Check up to %d items at a time.", contentBatchItemLimit))
 	}
@@ -948,11 +1305,26 @@ func (c *Configuration) ValidateContentBatch(ctx context.Context, actor Actor, b
 	if err != nil {
 		return nil, err
 	}
-	items := map[string]ContentBatchItemRecord{}
+	items := make(map[string]ContentBatchItemRecord, len(batch.Items))
 	for _, item := range batch.Items {
 		items[item.ID] = item
 	}
-	results := []BatchValidationResult{}
+
+	type resolvedRow struct {
+		item      ContentBatchItemRecord
+		at        *time.Time
+		zone      string
+		timingErr string
+		targets   []ContentDraftScheduleTarget
+		version   int
+	}
+	resolvedRows := make([]resolvedRow, 0, len(rows))
+	draftIDs := make([]string, 0, len(rows))
+	seenDraft := make(map[string]struct{}, len(rows))
+	allTargets := make([]ContentDraftScheduleTarget, 0, len(rows))
+	connIDSet := map[string]struct{}{}
+	connIDs := []string{}
+	now := time.Now()
 	for _, row := range rows {
 		item, ok := items[row.ItemID]
 		if !ok {
@@ -968,7 +1340,7 @@ func (c *Configuration) ValidateContentBatch(ctx context.Context, actor Actor, b
 			switch {
 			case err != nil:
 				timingErr = err.Error()
-			case !resolved.After(time.Now().Add(time.Minute)):
+			case !resolved.After(now.Add(time.Minute)):
 				timingErr = "Pick a time in the future."
 			default:
 				at = &resolved
@@ -981,17 +1353,358 @@ func (c *Configuration) ValidateContentBatch(ctx context.Context, actor Actor, b
 		default:
 			timingErr = "Choose a time or the queue for this item."
 		}
-		for _, target := range row.Targets {
-			result := BatchValidationResult{ChannelConnectionID: target.ChannelConnectionID, ItemID: item.ID, ScheduledFor: at, TimeZone: zone}
+		clonedTargets := slices.Clone(row.Targets)
+		for i := range clonedTargets {
+			clonedTargets[i].AssetIDs = slices.Clone(clonedTargets[i].AssetIDs)
+			clonedTargets[i].Replies = slices.Clone(clonedTargets[i].Replies)
+			for j := range clonedTargets[i].Replies {
+				clonedTargets[i].Replies[j].AssetIDs = slices.Clone(clonedTargets[i].Replies[j].AssetIDs)
+			}
+		}
+		resolvedRows = append(resolvedRows, resolvedRow{
+			item: item, at: at, zone: zone, timingErr: timingErr, targets: clonedTargets, version: row.Version,
+		})
+		if item.DraftID != nil && timingErr == "" {
+			if _, ok := seenDraft[*item.DraftID]; !ok {
+				seenDraft[*item.DraftID] = struct{}{}
+				draftIDs = append(draftIDs, *item.DraftID)
+			}
+			for _, t := range clonedTargets {
+				allTargets = append(allTargets, t)
+				if contentDraftRefPattern.MatchString(t.ChannelConnectionID) {
+					if _, ok := connIDSet[t.ChannelConnectionID]; !ok {
+						connIDSet[t.ChannelConnectionID] = struct{}{}
+						connIDs = append(connIDs, t.ChannelConnectionID)
+					}
+				}
+			}
+		}
+	}
+
+	// Preload drafts (only validation fields, excluding collabState/body blobs),
+	// prepare provider image derivatives & video probes, and prefetch external
+	// account standings once for the batch.
+	batchDraftFields := []string{
+		contentdraft.FieldID,
+		contentdraft.FieldOrganizationID,
+		contentdraft.FieldAssetIds,
+		contentdraft.FieldStatus,
+		contentdraft.FieldReviewStatus,
+		contentdraft.FieldApprovedVersion,
+		contentdraft.FieldVersion,
+		contentdraft.FieldSocialSetID,
+		contentdraft.FieldKind,
+	}
+	draftsByID := make(map[string]*ent.ContentDraft, len(draftIDs))
+	if len(draftIDs) > 0 {
+		loadedDrafts, err := c.client.ContentDraft.Query().
+			Where(contentdraft.IDIn(draftIDs...), contentdraft.OrganizationID(actor.OrganizationID)).
+			Select(batchDraftFields...).
+			All(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, d := range loadedDrafts {
+			draftsByID[d.ID] = d
+		}
+	}
+
+	// Check actor visibility before touching S3 derivatives or external APIs so
+	// invisible/private-set or archived drafts never trigger side effects.
+	visibleSetsSlice, err := c.visibleSocialSetIDs(ctx, actor)
+	if err != nil {
+		return nil, err
+	}
+	preVisibleSets := make(map[string]bool, len(visibleSetsSlice))
+	for _, setID := range visibleSetsSlice {
+		preVisibleSets[setID] = true
+	}
+
+	// Prepare derivatives per target only when visible, non-archived, version
+	// matches, and target passes basic shape validation, sharing
+	// prepareDraftImages's S3/asset batching.
+	prepErrByKey := map[[2]int]error{}
+	var targetsToPrepare []ContentDraftScheduleTarget
+	type prepRef struct {
+		rowIdx    int
+		targetIdx int
+	}
+	var prepRefs []prepRef
+	cloneTarget := func(src ContentDraftScheduleTarget) ContentDraftScheduleTarget {
+		dst := src
+		if src.AssetIDs != nil {
+			dst.AssetIDs = slices.Clone(src.AssetIDs)
+		}
+		if len(src.Replies) > 0 {
+			dst.Replies = make([]thread.Reply, len(src.Replies))
+			for i, reply := range src.Replies {
+				replyCopy := reply
+				if reply.AssetIDs != nil {
+					replyCopy.AssetIDs = slices.Clone(reply.AssetIDs)
+				}
+				dst.Replies[i] = replyCopy
+			}
+		}
+		return dst
+	}
+	for rIdx := range resolvedRows {
+		r := &resolvedRows[rIdx]
+		if r.item.DraftID == nil || r.timingErr != "" {
+			continue
+		}
+		d := draftsByID[*r.item.DraftID]
+		if d == nil || d.Status == contentdraft.StatusArchived || d.Version != r.version {
+			continue
+		}
+		if d.SocialSetID != nil && !preVisibleSets[*d.SocialSetID] {
+			continue
+		}
+		for tIdx := range r.targets {
+			input := ScheduleContentDraftInput{Version: r.version, Targets: []ContentDraftScheduleTarget{r.targets[tIdx]}, ScheduledFor: *r.at}
+			if err := validateDraftTargets(input); err != nil {
+				prepErrByKey[[2]int{rIdx, tIdx}] = err
+				continue
+			}
+			t := cloneTarget(r.targets[tIdx])
+			if t.AssetIDs == nil {
+				t.AssetIDs = slices.Clone(d.AssetIds)
+			}
+			targetsToPrepare = append(targetsToPrepare, t)
+			prepRefs = append(prepRefs, prepRef{rowIdx: rIdx, targetIdx: tIdx})
+		}
+	}
+	if len(targetsToPrepare) > 0 {
+		// Try batch preparation first; if any target fails (e.g., missing asset
+		// or unknown connection), fall back per target so one bad row never hides
+		// valid results for other rows.
+		batchPrepared := make([]ContentDraftScheduleTarget, len(targetsToPrepare))
+		for i, t := range targetsToPrepare {
+			batchPrepared[i] = cloneTarget(t)
+		}
+		if err := c.prepareDraftImages(ctx, actor, batchPrepared, nil); err == nil {
+			if probeErr := c.probeDraftVideos(ctx, actor.OrganizationID, batchPrepared, nil); probeErr == nil {
+				for idx, ref := range prepRefs {
+					resolvedRows[ref.rowIdx].targets[ref.targetIdx] = batchPrepared[idx]
+				}
+			} else {
+				for idx, ref := range prepRefs {
+					single := []ContentDraftScheduleTarget{cloneTarget(batchPrepared[idx])}
+					if err := c.probeDraftVideos(ctx, actor.OrganizationID, single, nil); err != nil {
+						prepErrByKey[[2]int{ref.rowIdx, ref.targetIdx}] = err
+					} else {
+						resolvedRows[ref.rowIdx].targets[ref.targetIdx] = single[0]
+					}
+				}
+			}
+		} else {
+			for _, ref := range prepRefs {
+				r := &resolvedRows[ref.rowIdx]
+				d := draftsByID[*r.item.DraftID]
+				input := ScheduleContentDraftInput{Version: r.version, Targets: []ContentDraftScheduleTarget{cloneTarget(r.targets[ref.targetIdx])}, ScheduledFor: *r.at}
+				if err := c.prepareDraftMedia(ctx, actor, &input, d.AssetIds); err != nil {
+					prepErrByKey[[2]int{ref.rowIdx, ref.targetIdx}] = err
+				} else {
+					resolvedRows[ref.rowIdx].targets[ref.targetIdx] = input.Targets[0]
+				}
+			}
+		}
+	}
+
+	var standingTargets []ContentDraftScheduleTarget
+	for rIdx := range resolvedRows {
+		r := &resolvedRows[rIdx]
+		if r.item.DraftID == nil || r.timingErr != "" {
+			continue
+		}
+		d := draftsByID[*r.item.DraftID]
+		if d == nil || d.Status == contentdraft.StatusArchived || d.Version != r.version {
+			continue
+		}
+		if d.SocialSetID != nil && !preVisibleSets[*d.SocialSetID] {
+			continue
+		}
+		for tIdx, t := range r.targets {
+			if prepErrByKey[[2]int{rIdx, tIdx}] != nil {
+				continue
+			}
+			if t.AssetIDs == nil {
+				t.AssetIDs = d.AssetIds
+			}
+			standingTargets = append(standingTargets, t)
+		}
+	}
+	standings := c.prefetchAccountStandings(ctx, actor, nil, standingTargets, nil)
+
+	// Open ONE read-only rolled-back transaction to validate every (item, target)
+	// against a shared preloaded cache of drafts, connections, assets, health,
+	// approval settings, and prohibited terms.
+	tx, err := c.client.Tx(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+
+	txDrafts := make(map[string]*ent.ContentDraft, len(draftIDs))
+	allAssetIDs := []string{}
+	seenAsset := map[string]struct{}{}
+	addAssets := func(ids []string) {
+		for _, id := range ids {
+			if id == "" {
+				continue
+			}
+			if _, ok := seenAsset[id]; !ok {
+				seenAsset[id] = struct{}{}
+				allAssetIDs = append(allAssetIDs, id)
+			}
+		}
+	}
+	if len(draftIDs) > 0 {
+		rows, err := tx.ContentDraft.Query().
+			Where(contentdraft.IDIn(draftIDs...), contentdraft.OrganizationID(actor.OrganizationID)).
+			Select(batchDraftFields...).
+			All(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, d := range rows {
+			txDrafts[d.ID] = d
+			addAssets(d.AssetIds)
+		}
+	}
+	for _, r := range resolvedRows {
+		for _, t := range r.targets {
+			addAssets(collectTargetAssetIDs([]ContentDraftScheduleTarget{t}, nil))
+		}
+	}
+
+	connsByID := make(map[string]*ent.ChannelConnection, len(connIDs))
+	loadedConns := make([]*ent.ChannelConnection, 0, len(connIDs))
+	if len(connIDs) > 0 {
+		connRows, err := tx.ChannelConnection.Query().
+			Where(channelconnection.IDIn(connIDs...), channelconnection.OrganizationID(actor.OrganizationID)).
+			All(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, conn := range connRows {
+			connsByID[conn.ID] = conn
+			loadedConns = append(loadedConns, conn)
+		}
+	}
+	uploadedAssets, err := loadDraftAssetsMap(ctx, tx.Client(), actor.OrganizationID, allAssetIDs)
+	if err != nil {
+		return nil, err
+	}
+	healthByID, err := connectionHealth(ctx, tx.Client(), actor.OrganizationID, loadedConns)
+	if err != nil {
+		return nil, err
+	}
+	targetCache := &draftTargetCache{
+		connections:  connsByID,
+		assets:       uploadedAssets,
+		health:       healthByID,
+		xCaps:        map[string]*socialidentity.XCapabilities{},
+		blueskyCaps:  map[string]*socialidentity.BlueskyCapabilities{},
+		mastodonCaps: map[string]mastodonCapabilities{},
+	}
+
+	bound := c.withClient(tx.Client())
+	draftSettings, err := bound.draftSettings(ctx, actor.OrganizationID)
+	if err != nil {
+		return nil, err
+	}
+	baseTerms, err := loadWorkspaceProhibitedTerms(ctx, tx.Client(), actor.OrganizationID)
+	if err != nil {
+		return nil, err
+	}
+	termsBySet := map[string][]brand.ProhibitedTerm{}
+	visibleSetCache := map[string]bool{}
+	isDraftVisible := func(d *ent.ContentDraft) (bool, error) {
+		if d.SocialSetID == nil {
+			return true, nil
+		}
+		if ok, cached := visibleSetCache[*d.SocialSetID]; cached {
+			return ok, nil
+		}
+		ok, err := contentDraftVisible(ctx, tx.Client(), actor, d)
+		if err != nil {
+			return false, err
+		}
+		visibleSetCache[*d.SocialSetID] = ok
+		return ok, nil
+	}
+	termsForSet := func(setID *string) ([]brand.ProhibitedTerm, error) {
+		if setID == nil || *setID == "" {
+			return baseTerms, nil
+		}
+		if cached, ok := termsBySet[*setID]; ok {
+			return cached, nil
+		}
+		terms, err := appendSocialSetProhibitedTerms(ctx, tx.Client(), actor.OrganizationID, baseTerms, setID)
+		if err != nil {
+			return nil, err
+		}
+		termsBySet[*setID] = terms
+		return terms, nil
+	}
+
+	results := make([]BatchValidationResult, 0, len(allTargets))
+	for rIdx, r := range resolvedRows {
+		for tIdx, target := range r.targets {
+			result := BatchValidationResult{ChannelConnectionID: target.ChannelConnectionID, ItemID: r.item.ID, ScheduledFor: r.at, TimeZone: r.zone}
 			switch {
-			case item.DraftID == nil:
+			case r.item.DraftID == nil:
 				result.Error = "Save this item as a draft first."
-			case timingErr != "":
-				result.Error = timingErr
+			case r.timingErr != "":
+				result.Error = r.timingErr
 			default:
-				input := ScheduleContentDraftInput{Version: row.Version, Targets: []ContentDraftScheduleTarget{target}, ScheduledFor: *at}
-				if err := c.ValidateContentDraftSchedule(ctx, actor, *item.DraftID, input); err != nil {
+				if err := prepErrByKey[[2]int{rIdx, tIdx}]; err != nil {
 					result.Error = err.Error()
+				} else {
+					input := ScheduleContentDraftInput{Version: r.version, Targets: []ContentDraftScheduleTarget{target}, ScheduledFor: *r.at}
+					if err := validateDraftTargets(input); err != nil {
+						result.Error = err.Error()
+					} else if err := func() error {
+						draft := txDrafts[*r.item.DraftID]
+						if draft == nil {
+							return notFound("Draft not found.")
+						}
+						visible, err := isDraftVisible(draft)
+						if err != nil {
+							return err
+						}
+						if !visible {
+							return notFound("Draft not found.")
+						}
+						if draft.Status == contentdraft.StatusArchived {
+							return conflict("Restore this draft before scheduling.")
+						}
+						if draft.Version != r.version {
+							return &ContentDraftVersionConflictError{Current: draft.Version}
+						}
+						if draftSettings.RequireApproval {
+							approved := draft.ReviewStatus == contentdraft.ReviewStatusApproved &&
+								draft.ApprovedVersion != nil && *draft.ApprovedVersion == draft.Version
+							if !approved {
+								return conflict("This workspace approves drafts before they are scheduled. Ask for review, then schedule once it is approved.")
+							}
+						}
+						if _, _, err := bound.draftTargetConnectionsWithCache(ctx, tx, draft, input.Targets, draft.AssetIds, standings, targetCache); err != nil {
+							return err
+						}
+						captions := make([]string, 0, 1+len(target.Replies))
+						captions = append(captions, target.Caption)
+						for _, reply := range target.Replies {
+							captions = append(captions, reply.Caption)
+						}
+						terms, err := termsForSet(draft.SocialSetID)
+						if err != nil {
+							return err
+						}
+						return requireAllowedCopyTerms(terms, captions...)
+					}(); err != nil {
+						result.Error = err.Error()
+					}
 				}
 			}
 			result.Valid = result.Error == ""

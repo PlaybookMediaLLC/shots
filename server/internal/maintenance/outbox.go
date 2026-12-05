@@ -104,7 +104,7 @@ func (s *Store) Outbox(ctx context.Context) (int, error) {
 // are kept, because notification receipts read their scope from them and
 // idempotent intake (releases, reviews, comments) finds earlier requests by
 // their keys. The outbox_event_retention index has the same predicate.
-const prunableOutbox = `"deliveredAt" IS NOT NULL AND "deadLetteredAt" IS NULL AND (type LIKE 'webhook.%' OR type IN ('github.observation','capture_job.dispatch','capture_connection.finish','release_automation.dispatch','release_automation.cancel','asset.deleted'))`
+const prunableOutbox = `"deliveredAt" IS NOT NULL AND "deadLetteredAt" IS NULL AND (type LIKE 'webhook.%' OR type IN ('github.observation','capture_job.dispatch','capture_connection.finish','capture_auth.dispatch','capture_auth.email','capture_bootstrap.dispatch','capture_vault.dispatch','release_automation.dispatch','release_automation.cancel','asset.deleted'))`
 
 const retentionBatch = 1000
 
@@ -118,8 +118,15 @@ func (s *Store) OutboxRetention(ctx context.Context) (int, error) {
 // deleteBatches runs a delete limited to retentionBatch rows by its $1 until a
 // batch deletes fewer, and reports how many rows it deleted.
 func (s *Store) deleteBatches(ctx context.Context, statement string) (int, error) {
+	return s.deleteBatchesBounded(ctx, statement, 0)
+}
+
+func (s *Store) deleteBatchesBounded(ctx context.Context, statement string, maxBatches int) (int, error) {
 	deleted := 0
-	for {
+	for batch := 0; maxBatches <= 0 || batch < maxBatches; batch++ {
+		if ctx.Err() != nil {
+			return deleted, ctx.Err()
+		}
 		result, err := s.DB.ExecContext(ctx, statement, retentionBatch)
 		if err != nil {
 			return deleted, err
@@ -133,6 +140,7 @@ func (s *Store) deleteBatches(ctx context.Context, statement string) (int, error
 			return deleted, nil
 		}
 	}
+	return deleted, nil
 }
 
 // productEvent reports whether the product handles an event's side effect.
@@ -140,7 +148,8 @@ func productEvent(kind string) bool {
 	switch kind {
 	case "source_change.collected", "release.ingested", "source_app.connected", "deployment.succeeded",
 		"campaign_posts.submitted", "campaign_posts.decided", "release_automation.dispatch", "release_automation.cancel", "github.observation",
-		"capture_job.dispatch", "capture_connection.finish", "release_readiness.kit_prepare_requested", "release_readiness.export_requested":
+		"capture_job.dispatch", "capture_connection.finish", "capture_auth.dispatch", "capture_auth.email", "capture_bootstrap.dispatch", "capture_vault.dispatch",
+		"release_readiness.kit_prepare_requested", "release_readiness.export_requested":
 		return true
 	}
 	return false

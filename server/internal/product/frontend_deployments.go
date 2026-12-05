@@ -88,22 +88,42 @@ func (c *Configuration) FrontendSources(ctx context.Context, actor Actor) ([]Fro
 	if err != nil {
 		return nil, err
 	}
-	out := []FrontendSourceRecord{}
+	if len(rows) == 0 {
+		return []FrontendSourceRecord{}, nil
+	}
+	ids := make([]string, len(rows))
+	for i, s := range rows {
+		ids[i] = s.ID
+	}
+	sources, err := c.client.SourceApp.Query().Where(sourceapp.IDIn(ids...), sourceapp.OrganizationID(actor.OrganizationID)).
+		Select(sourceapp.FieldID, sourceapp.FieldName).All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	names := make(map[string]string, len(sources))
+	for _, src := range sources {
+		names[src.ID] = src.Name
+	}
+	out := make([]FrontendSourceRecord, 0, len(rows))
 	for _, s := range rows {
-		src, err := c.client.SourceApp.Query().Where(sourceapp.ID(s.ID), sourceapp.OrganizationID(actor.OrganizationID)).Only(ctx)
-		if err != nil {
-			return nil, err
+		name, ok := names[s.ID]
+		if !ok {
+			return nil, publishing.ErrNotFound
 		}
-		out = append(out, frontendRecord(s, src.Name))
+		out = append(out, frontendRecord(s, name))
 	}
 	return out, nil
+}
+
+func isWebhookOnlyFrontendProvider(provider string) bool {
+	return slices.Contains([]string{"gitlab", "railway", "render", "fly", "linear"}, provider)
 }
 
 func (c *Configuration) SaveFrontendSource(ctx context.Context, actor Actor, in FrontendSourceInput) (*FrontendSourceRecord, error) {
 	if err := c.authorizeAutomationAdmin(ctx, actor); err != nil {
 		return nil, err
 	}
-	if fd.ValidatePolicy(in.Policy) != nil || !slices.Contains([]string{"github", "vercel", "netlify", "cloudflare_pages", "cloudflare_workers"}, in.Provider) || in.Name == "" || len(in.Name) > 160 || in.AccountID == "" || in.ProjectID == "" || len(in.AccountID) > 100 || len(in.ProjectID) > 200 || len(in.Token) > 8000 || len(in.Secret) > 8000 || strings.ContainsAny(in.AccountID+in.ProjectID, "/\\?#\r\n") {
+	if fd.ValidatePolicy(in.Policy) != nil || !slices.Contains([]string{"github", "vercel", "netlify", "cloudflare_pages", "cloudflare_workers", "gitlab", "railway", "render", "fly", "linear"}, in.Provider) || in.Name == "" || len(in.Name) > 160 || in.AccountID == "" || in.ProjectID == "" || len(in.AccountID) > 100 || len(in.ProjectID) > 200 || len(in.Token) > 8000 || len(in.Secret) > 8000 || strings.ContainsAny(in.AccountID+in.ProjectID, "/\\?#\r\n") {
 		return nil, ErrInvalidInput
 	}
 	if in.ID == "" {
@@ -117,7 +137,7 @@ func (c *Configuration) SaveFrontendSource(ctx context.Context, actor Actor, in 
 	token, secret := "", ""
 	var err error
 	if in.Token != "" {
-		token, err = webhooks.Seal(c.webhookKey, in.Token)
+		token, err = webhooks.SealForTenant(c.webhookKey, actor.OrganizationID, "frontend_token", in.Token)
 		if err != nil {
 			return nil, err
 		}
@@ -126,12 +146,12 @@ func (c *Configuration) SaveFrontendSource(ctx context.Context, actor Actor, in 
 		if len(in.Secret) < 16 {
 			return nil, invalid("Use a webhook secret of at least 16 characters.")
 		}
-		secret, err = webhooks.Seal(c.webhookKey, in.Secret)
+		secret, err = webhooks.SealForTenant(c.webhookKey, actor.OrganizationID, "frontend_secret", in.Secret)
 		if err != nil {
 			return nil, err
 		}
 	}
-	if in.Token != "" {
+	if in.Token != "" && !isWebhookOnlyFrontendProvider(in.Provider) {
 		if err := (fd.Client{HTTP: c.frontendHTTP}).Verify(ctx, in.Provider, in.AccountID, in.ProjectID, in.Token); err != nil {
 			return nil, invalid("Provider project access could not be verified; check the account, project and read permissions.")
 		}
@@ -203,13 +223,18 @@ func (c *Configuration) SaveFrontendSource(ctx context.Context, actor Actor, in 
 		if in.Revision != 0 {
 			return nil, publishing.ErrConflict
 		}
-		if in.Provider != "github" && token == "" {
+		webhookOnly := isWebhookOnlyFrontendProvider(in.Provider)
+		if in.Provider != "github" && !webhookOnly && token == "" {
 			return nil, invalid("A read-only provider token is required for verification and recovery.")
 		}
-		if (in.Provider == "vercel" || in.Provider == "netlify") && secret == "" {
+		if (in.Provider == "vercel" || in.Provider == "netlify" || webhookOnly) && secret == "" {
 			return nil, invalid("Configure the provider webhook signing secret.")
 		}
-		saved, err = tx.FrontendSource.Create().SetID(source.ID).SetOrganizationID(actor.OrganizationID).SetGithubSourceID(in.GitHubSourceID).SetProvider(in.Provider).SetAccountID(in.AccountID).SetProjectID(in.ProjectID).SetPolicy(in.Policy).SetEnabled(in.Enabled).SetEncryptedToken(token).SetEncryptedSecret(secret).SetBaselineAt(now).SetEffectiveAt(now).Save(ctx)
+		create := tx.FrontendSource.Create().SetID(source.ID).SetOrganizationID(actor.OrganizationID).SetGithubSourceID(in.GitHubSourceID).SetProvider(in.Provider).SetAccountID(in.AccountID).SetProjectID(in.ProjectID).SetPolicy(in.Policy).SetEnabled(in.Enabled).SetEncryptedToken(token).SetEncryptedSecret(secret).SetBaselineAt(now).SetEffectiveAt(now)
+		if webhookOnly {
+			create.SetHealth("webhooks_only")
+		}
+		saved, err = create.Save(ctx)
 	} else {
 		if in.Revision != prior.Revision {
 			return nil, publishing.ErrConflict
@@ -291,7 +316,7 @@ func (c *Configuration) AcceptFrontendWebhook(ctx context.Context, id, signature
 	if err != nil {
 		return err
 	}
-	secret, err := webhooks.Open(c.webhookKey, s.EncryptedSecret)
+	secret, err := webhooks.OpenForTenant(c.webhookKey, s.OrganizationID, "frontend_secret", s.EncryptedSecret)
 	if err != nil {
 		return err
 	}

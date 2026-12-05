@@ -199,6 +199,36 @@ func LastAutoAuthenticatedAt(v time.Time) predicate.PlatformAppConnection {
 	return predicate.PlatformAppConnection(sql.FieldEQ(FieldLastAutoAuthenticatedAt, v))
 }
 
+// EnvironmentProfileID applies equality check predicate on the "environment_profile_id" field. It's identical to EnvironmentProfileIDEQ.
+func EnvironmentProfileID(v string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldEQ(FieldEnvironmentProfileID, v))
+}
+
+// RuntimeProvider applies equality check predicate on the "runtime_provider" field. It's identical to RuntimeProviderEQ.
+func RuntimeProvider(v string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldEQ(FieldRuntimeProvider, v))
+}
+
+// BrowserbaseContextID applies equality check predicate on the "browserbase_context_id" field. It's identical to BrowserbaseContextIDEQ.
+func BrowserbaseContextID(v string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldEQ(FieldBrowserbaseContextID, v))
+}
+
+// AccessHeadersCiphertext applies equality check predicate on the "access_headers_ciphertext" field. It's identical to AccessHeadersCiphertextEQ.
+func AccessHeadersCiphertext(v string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldEQ(FieldAccessHeadersCiphertext, v))
+}
+
+// AuthStrategy applies equality check predicate on the "auth_strategy" field. It's identical to AuthStrategyEQ.
+func AuthStrategy(v string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldEQ(FieldAuthStrategy, v))
+}
+
+// KmsKeyID applies equality check predicate on the "kms_key_id" field. It's identical to KmsKeyIDEQ.
+func KmsKeyID(v string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldEQ(FieldKmsKeyID, v))
+}
+
 // CreatedAt applies equality check predicate on the "created_at" field. It's identical to CreatedAtEQ.
 func CreatedAt(v time.Time) predicate.PlatformAppConnection {
 	return predicate.PlatformAppConnection(sql.FieldEQ(FieldCreatedAt, v))
@@ -1927,6 +1957,436 @@ func LastAutoAuthenticatedAtIsNil() predicate.PlatformAppConnection {
 // LastAutoAuthenticatedAtNotNil applies the NotNil predicate on the "last_auto_authenticated_at" field.
 func LastAutoAuthenticatedAtNotNil() predicate.PlatformAppConnection {
 	return predicate.PlatformAppConnection(sql.FieldNotNull(FieldLastAutoAuthenticatedAt))
+}
+
+// EnvironmentProfileIDEQ applies the EQ predicate on the "environment_profile_id" field.
+func EnvironmentProfileIDEQ(v string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldEQ(FieldEnvironmentProfileID, v))
+}
+
+// EnvironmentProfileIDNEQ applies the NEQ predicate on the "environment_profile_id" field.
+func EnvironmentProfileIDNEQ(v string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldNEQ(FieldEnvironmentProfileID, v))
+}
+
+// EnvironmentProfileIDIn applies the In predicate on the "environment_profile_id" field.
+func EnvironmentProfileIDIn(vs ...string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldIn(FieldEnvironmentProfileID, vs...))
+}
+
+// EnvironmentProfileIDNotIn applies the NotIn predicate on the "environment_profile_id" field.
+func EnvironmentProfileIDNotIn(vs ...string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldNotIn(FieldEnvironmentProfileID, vs...))
+}
+
+// EnvironmentProfileIDGT applies the GT predicate on the "environment_profile_id" field.
+func EnvironmentProfileIDGT(v string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldGT(FieldEnvironmentProfileID, v))
+}
+
+// EnvironmentProfileIDGTE applies the GTE predicate on the "environment_profile_id" field.
+func EnvironmentProfileIDGTE(v string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldGTE(FieldEnvironmentProfileID, v))
+}
+
+// EnvironmentProfileIDLT applies the LT predicate on the "environment_profile_id" field.
+func EnvironmentProfileIDLT(v string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldLT(FieldEnvironmentProfileID, v))
+}
+
+// EnvironmentProfileIDLTE applies the LTE predicate on the "environment_profile_id" field.
+func EnvironmentProfileIDLTE(v string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldLTE(FieldEnvironmentProfileID, v))
+}
+
+// EnvironmentProfileIDContains applies the Contains predicate on the "environment_profile_id" field.
+func EnvironmentProfileIDContains(v string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldContains(FieldEnvironmentProfileID, v))
+}
+
+// EnvironmentProfileIDHasPrefix applies the HasPrefix predicate on the "environment_profile_id" field.
+func EnvironmentProfileIDHasPrefix(v string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldHasPrefix(FieldEnvironmentProfileID, v))
+}
+
+// EnvironmentProfileIDHasSuffix applies the HasSuffix predicate on the "environment_profile_id" field.
+func EnvironmentProfileIDHasSuffix(v string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldHasSuffix(FieldEnvironmentProfileID, v))
+}
+
+// EnvironmentProfileIDIsNil applies the IsNil predicate on the "environment_profile_id" field.
+func EnvironmentProfileIDIsNil() predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldIsNull(FieldEnvironmentProfileID))
+}
+
+// EnvironmentProfileIDNotNil applies the NotNil predicate on the "environment_profile_id" field.
+func EnvironmentProfileIDNotNil() predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldNotNull(FieldEnvironmentProfileID))
+}
+
+// EnvironmentProfileIDEqualFold applies the EqualFold predicate on the "environment_profile_id" field.
+func EnvironmentProfileIDEqualFold(v string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldEqualFold(FieldEnvironmentProfileID, v))
+}
+
+// EnvironmentProfileIDContainsFold applies the ContainsFold predicate on the "environment_profile_id" field.
+func EnvironmentProfileIDContainsFold(v string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldContainsFold(FieldEnvironmentProfileID, v))
+}
+
+// RuntimeProviderEQ applies the EQ predicate on the "runtime_provider" field.
+func RuntimeProviderEQ(v string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldEQ(FieldRuntimeProvider, v))
+}
+
+// RuntimeProviderNEQ applies the NEQ predicate on the "runtime_provider" field.
+func RuntimeProviderNEQ(v string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldNEQ(FieldRuntimeProvider, v))
+}
+
+// RuntimeProviderIn applies the In predicate on the "runtime_provider" field.
+func RuntimeProviderIn(vs ...string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldIn(FieldRuntimeProvider, vs...))
+}
+
+// RuntimeProviderNotIn applies the NotIn predicate on the "runtime_provider" field.
+func RuntimeProviderNotIn(vs ...string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldNotIn(FieldRuntimeProvider, vs...))
+}
+
+// RuntimeProviderGT applies the GT predicate on the "runtime_provider" field.
+func RuntimeProviderGT(v string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldGT(FieldRuntimeProvider, v))
+}
+
+// RuntimeProviderGTE applies the GTE predicate on the "runtime_provider" field.
+func RuntimeProviderGTE(v string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldGTE(FieldRuntimeProvider, v))
+}
+
+// RuntimeProviderLT applies the LT predicate on the "runtime_provider" field.
+func RuntimeProviderLT(v string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldLT(FieldRuntimeProvider, v))
+}
+
+// RuntimeProviderLTE applies the LTE predicate on the "runtime_provider" field.
+func RuntimeProviderLTE(v string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldLTE(FieldRuntimeProvider, v))
+}
+
+// RuntimeProviderContains applies the Contains predicate on the "runtime_provider" field.
+func RuntimeProviderContains(v string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldContains(FieldRuntimeProvider, v))
+}
+
+// RuntimeProviderHasPrefix applies the HasPrefix predicate on the "runtime_provider" field.
+func RuntimeProviderHasPrefix(v string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldHasPrefix(FieldRuntimeProvider, v))
+}
+
+// RuntimeProviderHasSuffix applies the HasSuffix predicate on the "runtime_provider" field.
+func RuntimeProviderHasSuffix(v string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldHasSuffix(FieldRuntimeProvider, v))
+}
+
+// RuntimeProviderEqualFold applies the EqualFold predicate on the "runtime_provider" field.
+func RuntimeProviderEqualFold(v string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldEqualFold(FieldRuntimeProvider, v))
+}
+
+// RuntimeProviderContainsFold applies the ContainsFold predicate on the "runtime_provider" field.
+func RuntimeProviderContainsFold(v string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldContainsFold(FieldRuntimeProvider, v))
+}
+
+// BrowserbaseContextIDEQ applies the EQ predicate on the "browserbase_context_id" field.
+func BrowserbaseContextIDEQ(v string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldEQ(FieldBrowserbaseContextID, v))
+}
+
+// BrowserbaseContextIDNEQ applies the NEQ predicate on the "browserbase_context_id" field.
+func BrowserbaseContextIDNEQ(v string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldNEQ(FieldBrowserbaseContextID, v))
+}
+
+// BrowserbaseContextIDIn applies the In predicate on the "browserbase_context_id" field.
+func BrowserbaseContextIDIn(vs ...string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldIn(FieldBrowserbaseContextID, vs...))
+}
+
+// BrowserbaseContextIDNotIn applies the NotIn predicate on the "browserbase_context_id" field.
+func BrowserbaseContextIDNotIn(vs ...string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldNotIn(FieldBrowserbaseContextID, vs...))
+}
+
+// BrowserbaseContextIDGT applies the GT predicate on the "browserbase_context_id" field.
+func BrowserbaseContextIDGT(v string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldGT(FieldBrowserbaseContextID, v))
+}
+
+// BrowserbaseContextIDGTE applies the GTE predicate on the "browserbase_context_id" field.
+func BrowserbaseContextIDGTE(v string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldGTE(FieldBrowserbaseContextID, v))
+}
+
+// BrowserbaseContextIDLT applies the LT predicate on the "browserbase_context_id" field.
+func BrowserbaseContextIDLT(v string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldLT(FieldBrowserbaseContextID, v))
+}
+
+// BrowserbaseContextIDLTE applies the LTE predicate on the "browserbase_context_id" field.
+func BrowserbaseContextIDLTE(v string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldLTE(FieldBrowserbaseContextID, v))
+}
+
+// BrowserbaseContextIDContains applies the Contains predicate on the "browserbase_context_id" field.
+func BrowserbaseContextIDContains(v string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldContains(FieldBrowserbaseContextID, v))
+}
+
+// BrowserbaseContextIDHasPrefix applies the HasPrefix predicate on the "browserbase_context_id" field.
+func BrowserbaseContextIDHasPrefix(v string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldHasPrefix(FieldBrowserbaseContextID, v))
+}
+
+// BrowserbaseContextIDHasSuffix applies the HasSuffix predicate on the "browserbase_context_id" field.
+func BrowserbaseContextIDHasSuffix(v string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldHasSuffix(FieldBrowserbaseContextID, v))
+}
+
+// BrowserbaseContextIDIsNil applies the IsNil predicate on the "browserbase_context_id" field.
+func BrowserbaseContextIDIsNil() predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldIsNull(FieldBrowserbaseContextID))
+}
+
+// BrowserbaseContextIDNotNil applies the NotNil predicate on the "browserbase_context_id" field.
+func BrowserbaseContextIDNotNil() predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldNotNull(FieldBrowserbaseContextID))
+}
+
+// BrowserbaseContextIDEqualFold applies the EqualFold predicate on the "browserbase_context_id" field.
+func BrowserbaseContextIDEqualFold(v string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldEqualFold(FieldBrowserbaseContextID, v))
+}
+
+// BrowserbaseContextIDContainsFold applies the ContainsFold predicate on the "browserbase_context_id" field.
+func BrowserbaseContextIDContainsFold(v string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldContainsFold(FieldBrowserbaseContextID, v))
+}
+
+// AccessHeadersCiphertextEQ applies the EQ predicate on the "access_headers_ciphertext" field.
+func AccessHeadersCiphertextEQ(v string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldEQ(FieldAccessHeadersCiphertext, v))
+}
+
+// AccessHeadersCiphertextNEQ applies the NEQ predicate on the "access_headers_ciphertext" field.
+func AccessHeadersCiphertextNEQ(v string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldNEQ(FieldAccessHeadersCiphertext, v))
+}
+
+// AccessHeadersCiphertextIn applies the In predicate on the "access_headers_ciphertext" field.
+func AccessHeadersCiphertextIn(vs ...string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldIn(FieldAccessHeadersCiphertext, vs...))
+}
+
+// AccessHeadersCiphertextNotIn applies the NotIn predicate on the "access_headers_ciphertext" field.
+func AccessHeadersCiphertextNotIn(vs ...string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldNotIn(FieldAccessHeadersCiphertext, vs...))
+}
+
+// AccessHeadersCiphertextGT applies the GT predicate on the "access_headers_ciphertext" field.
+func AccessHeadersCiphertextGT(v string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldGT(FieldAccessHeadersCiphertext, v))
+}
+
+// AccessHeadersCiphertextGTE applies the GTE predicate on the "access_headers_ciphertext" field.
+func AccessHeadersCiphertextGTE(v string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldGTE(FieldAccessHeadersCiphertext, v))
+}
+
+// AccessHeadersCiphertextLT applies the LT predicate on the "access_headers_ciphertext" field.
+func AccessHeadersCiphertextLT(v string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldLT(FieldAccessHeadersCiphertext, v))
+}
+
+// AccessHeadersCiphertextLTE applies the LTE predicate on the "access_headers_ciphertext" field.
+func AccessHeadersCiphertextLTE(v string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldLTE(FieldAccessHeadersCiphertext, v))
+}
+
+// AccessHeadersCiphertextContains applies the Contains predicate on the "access_headers_ciphertext" field.
+func AccessHeadersCiphertextContains(v string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldContains(FieldAccessHeadersCiphertext, v))
+}
+
+// AccessHeadersCiphertextHasPrefix applies the HasPrefix predicate on the "access_headers_ciphertext" field.
+func AccessHeadersCiphertextHasPrefix(v string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldHasPrefix(FieldAccessHeadersCiphertext, v))
+}
+
+// AccessHeadersCiphertextHasSuffix applies the HasSuffix predicate on the "access_headers_ciphertext" field.
+func AccessHeadersCiphertextHasSuffix(v string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldHasSuffix(FieldAccessHeadersCiphertext, v))
+}
+
+// AccessHeadersCiphertextIsNil applies the IsNil predicate on the "access_headers_ciphertext" field.
+func AccessHeadersCiphertextIsNil() predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldIsNull(FieldAccessHeadersCiphertext))
+}
+
+// AccessHeadersCiphertextNotNil applies the NotNil predicate on the "access_headers_ciphertext" field.
+func AccessHeadersCiphertextNotNil() predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldNotNull(FieldAccessHeadersCiphertext))
+}
+
+// AccessHeadersCiphertextEqualFold applies the EqualFold predicate on the "access_headers_ciphertext" field.
+func AccessHeadersCiphertextEqualFold(v string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldEqualFold(FieldAccessHeadersCiphertext, v))
+}
+
+// AccessHeadersCiphertextContainsFold applies the ContainsFold predicate on the "access_headers_ciphertext" field.
+func AccessHeadersCiphertextContainsFold(v string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldContainsFold(FieldAccessHeadersCiphertext, v))
+}
+
+// AuthStrategyEQ applies the EQ predicate on the "auth_strategy" field.
+func AuthStrategyEQ(v string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldEQ(FieldAuthStrategy, v))
+}
+
+// AuthStrategyNEQ applies the NEQ predicate on the "auth_strategy" field.
+func AuthStrategyNEQ(v string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldNEQ(FieldAuthStrategy, v))
+}
+
+// AuthStrategyIn applies the In predicate on the "auth_strategy" field.
+func AuthStrategyIn(vs ...string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldIn(FieldAuthStrategy, vs...))
+}
+
+// AuthStrategyNotIn applies the NotIn predicate on the "auth_strategy" field.
+func AuthStrategyNotIn(vs ...string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldNotIn(FieldAuthStrategy, vs...))
+}
+
+// AuthStrategyGT applies the GT predicate on the "auth_strategy" field.
+func AuthStrategyGT(v string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldGT(FieldAuthStrategy, v))
+}
+
+// AuthStrategyGTE applies the GTE predicate on the "auth_strategy" field.
+func AuthStrategyGTE(v string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldGTE(FieldAuthStrategy, v))
+}
+
+// AuthStrategyLT applies the LT predicate on the "auth_strategy" field.
+func AuthStrategyLT(v string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldLT(FieldAuthStrategy, v))
+}
+
+// AuthStrategyLTE applies the LTE predicate on the "auth_strategy" field.
+func AuthStrategyLTE(v string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldLTE(FieldAuthStrategy, v))
+}
+
+// AuthStrategyContains applies the Contains predicate on the "auth_strategy" field.
+func AuthStrategyContains(v string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldContains(FieldAuthStrategy, v))
+}
+
+// AuthStrategyHasPrefix applies the HasPrefix predicate on the "auth_strategy" field.
+func AuthStrategyHasPrefix(v string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldHasPrefix(FieldAuthStrategy, v))
+}
+
+// AuthStrategyHasSuffix applies the HasSuffix predicate on the "auth_strategy" field.
+func AuthStrategyHasSuffix(v string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldHasSuffix(FieldAuthStrategy, v))
+}
+
+// AuthStrategyEqualFold applies the EqualFold predicate on the "auth_strategy" field.
+func AuthStrategyEqualFold(v string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldEqualFold(FieldAuthStrategy, v))
+}
+
+// AuthStrategyContainsFold applies the ContainsFold predicate on the "auth_strategy" field.
+func AuthStrategyContainsFold(v string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldContainsFold(FieldAuthStrategy, v))
+}
+
+// KmsKeyIDEQ applies the EQ predicate on the "kms_key_id" field.
+func KmsKeyIDEQ(v string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldEQ(FieldKmsKeyID, v))
+}
+
+// KmsKeyIDNEQ applies the NEQ predicate on the "kms_key_id" field.
+func KmsKeyIDNEQ(v string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldNEQ(FieldKmsKeyID, v))
+}
+
+// KmsKeyIDIn applies the In predicate on the "kms_key_id" field.
+func KmsKeyIDIn(vs ...string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldIn(FieldKmsKeyID, vs...))
+}
+
+// KmsKeyIDNotIn applies the NotIn predicate on the "kms_key_id" field.
+func KmsKeyIDNotIn(vs ...string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldNotIn(FieldKmsKeyID, vs...))
+}
+
+// KmsKeyIDGT applies the GT predicate on the "kms_key_id" field.
+func KmsKeyIDGT(v string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldGT(FieldKmsKeyID, v))
+}
+
+// KmsKeyIDGTE applies the GTE predicate on the "kms_key_id" field.
+func KmsKeyIDGTE(v string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldGTE(FieldKmsKeyID, v))
+}
+
+// KmsKeyIDLT applies the LT predicate on the "kms_key_id" field.
+func KmsKeyIDLT(v string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldLT(FieldKmsKeyID, v))
+}
+
+// KmsKeyIDLTE applies the LTE predicate on the "kms_key_id" field.
+func KmsKeyIDLTE(v string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldLTE(FieldKmsKeyID, v))
+}
+
+// KmsKeyIDContains applies the Contains predicate on the "kms_key_id" field.
+func KmsKeyIDContains(v string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldContains(FieldKmsKeyID, v))
+}
+
+// KmsKeyIDHasPrefix applies the HasPrefix predicate on the "kms_key_id" field.
+func KmsKeyIDHasPrefix(v string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldHasPrefix(FieldKmsKeyID, v))
+}
+
+// KmsKeyIDHasSuffix applies the HasSuffix predicate on the "kms_key_id" field.
+func KmsKeyIDHasSuffix(v string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldHasSuffix(FieldKmsKeyID, v))
+}
+
+// KmsKeyIDIsNil applies the IsNil predicate on the "kms_key_id" field.
+func KmsKeyIDIsNil() predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldIsNull(FieldKmsKeyID))
+}
+
+// KmsKeyIDNotNil applies the NotNil predicate on the "kms_key_id" field.
+func KmsKeyIDNotNil() predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldNotNull(FieldKmsKeyID))
+}
+
+// KmsKeyIDEqualFold applies the EqualFold predicate on the "kms_key_id" field.
+func KmsKeyIDEqualFold(v string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldEqualFold(FieldKmsKeyID, v))
+}
+
+// KmsKeyIDContainsFold applies the ContainsFold predicate on the "kms_key_id" field.
+func KmsKeyIDContainsFold(v string) predicate.PlatformAppConnection {
+	return predicate.PlatformAppConnection(sql.FieldContainsFold(FieldKmsKeyID, v))
 }
 
 // CreatedAtEQ applies the EQ predicate on the "created_at" field.

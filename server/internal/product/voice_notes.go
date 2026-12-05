@@ -254,8 +254,10 @@ func (c *Configuration) ListVoiceNotes(ctx context.Context, actor Actor, query V
 	if err := c.openVoiceNotes(ctx, actor); err != nil {
 		return nil, err
 	}
-	if query.Limit < 1 || query.Limit > 50 {
+	if query.Limit < 1 {
 		query.Limit = 20
+	} else if query.Limit > 50 {
+		query.Limit = 50
 	}
 	rows := c.client.VoiceNote.Query().Where(voicenote.OrganizationID(actor.OrganizationID), voicenote.OwnerUserID(actor.UserID),
 		voicenote.DeletedAtIsNil())

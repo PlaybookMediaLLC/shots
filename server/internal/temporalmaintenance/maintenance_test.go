@@ -391,6 +391,10 @@ func TestScheduleReconciliationPreservesPauseSkipsNoOpsAndDeletesRetired(t *test
 			if got.Spec.TimeZoneName != "UTC" || got.Spec.CronExpressions[0] != "5 4 * * *" || got.Policy.CatchupWindow != 24*time.Hour {
 				t.Fatal(got.Spec)
 			}
+		case "platform-maintenance-ephemeral-retention":
+			if got.Spec.TimeZoneName != "UTC" || got.Spec.CronExpressions[0] != "35 4 * * *" || got.Policy.CatchupWindow != 24*time.Hour {
+				t.Fatal(got.Spec)
+			}
 		case "platform-maintenance-workspace-cleanup":
 			want := client.ScheduleIntervalSpec{Every: time.Hour, Offset: 0}
 			if len(got.Spec.Intervals) != 1 || got.Spec.Intervals[0] != want || got.Policy.CatchupWindow != 24*time.Hour {

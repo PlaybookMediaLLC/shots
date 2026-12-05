@@ -5,7 +5,6 @@
 package telegram
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -87,41 +86,54 @@ type file struct {
 // no file and multipart otherwise, and decodes `result` into out.
 func call(ctx context.Context, method string, params url.Values, files []file, out any) error {
 	endpoint := apiURL + "/bot" + os.Getenv("TELEGRAM_TOKEN") + "/" + method
-	var body bytes.Buffer
+	var reqBody io.Reader
 	contentType := "application/x-www-form-urlencoded"
 	if len(files) == 0 {
-		body.WriteString(params.Encode())
+		reqBody = strings.NewReader(params.Encode())
 	} else {
-		w := multipart.NewWriter(&body)
-		for k, vs := range params {
-			for _, v := range vs {
-				if err := w.WriteField(k, v); err != nil {
-					return err
+		pr, pw := io.Pipe()
+		w := multipart.NewWriter(pw)
+		contentType = w.FormDataContentType()
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			var writeErr error
+			for k, vs := range params {
+				for _, v := range vs {
+					if writeErr = w.WriteField(k, v); writeErr != nil {
+						pw.CloseWithError(writeErr)
+						return
+					}
 				}
 			}
-		}
-		for _, f := range files {
-			data, err := os.ReadFile(f.path)
-			if err != nil {
-				return err
+			for _, f := range files {
+				fh, err := os.Open(f.path)
+				if err != nil {
+					pw.CloseWithError(err)
+					return
+				}
+				h := textproto.MIMEHeader{}
+				h.Set("Content-Disposition", fmt.Sprintf(`form-data; name="%s"; filename="%s"`, f.field, f.filename))
+				h.Set("Content-Type", f.contentType)
+				part, err := w.CreatePart(h)
+				if err == nil {
+					_, err = io.Copy(part, fh)
+				}
+				_ = fh.Close()
+				if err != nil {
+					pw.CloseWithError(err)
+					return
+				}
 			}
-			h := textproto.MIMEHeader{}
-			h.Set("Content-Disposition", fmt.Sprintf(`form-data; name="%s"; filename="%s"`, f.field, f.filename))
-			h.Set("Content-Type", f.contentType)
-			part, err := w.CreatePart(h)
-			if err != nil {
-				return err
-			}
-			if _, err := part.Write(data); err != nil {
-				return err
-			}
-		}
-		if err := w.Close(); err != nil {
-			return err
-		}
-		contentType = w.FormDataContentType()
+			pw.CloseWithError(w.Close())
+		}()
+		defer func() {
+			_ = pr.Close()
+			<-done
+		}()
+		reqBody = pr
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, &body)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, reqBody)
 	if err != nil {
 		return err
 	}
@@ -273,10 +285,14 @@ func (p *Provider) GetBotID(ctx context.Context, query BotIDQuery) (*BotIDResult
 		}
 		chatIDText := strconv.FormatInt(chatID, 10)
 		if !p.BotIsAdmin(ctx, chatID, me.ID) {
-			go call(context.Background(), "sendMessage", url.Values{ //nolint:errcheck // fire and forget, like the TS
-				"chat_id": {chatIDText},
-				"text":    {"Connection Successful. I don't have admin privileges to delete these messages, please go ahead and remove them yourself."},
-			}, nil, nil)
+			go func() {
+				bgCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+				defer cancel()
+				_ = call(bgCtx, "sendMessage", url.Values{
+					"chat_id": {chatIDText},
+					"text":    {"Connection Successful. I don't have admin privileges to delete these messages, please go ahead and remove them yourself."},
+				}, nil, nil)
+			}()
 		} else {
 			// Delete the message that triggered the connection
 			if err := call(ctx, "deleteMessage", url.Values{"chat_id": {chatIDText}, "message_id": {strconv.FormatInt(connectMessageID, 10)}}, nil, nil); err != nil {
@@ -287,7 +303,9 @@ func (p *Provider) GetBotID(ctx context.Context, query BotIDQuery) (*BotIDResult
 				return nil, err
 			}
 			time.AfterFunc(deleteSuccessWait, func() {
-				if call(context.Background(), "deleteMessage", url.Values{"chat_id": {chatIDText}, "message_id": {strconv.FormatInt(success.MessageID, 10)}}, nil, nil) == nil {
+				bgCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+				defer cancel()
+				if call(bgCtx, "deleteMessage", url.Values{"chat_id": {chatIDText}, "message_id": {strconv.FormatInt(success.MessageID, 10)}}, nil, nil) == nil {
 					log.Println("Success message deleted.")
 				}
 			})

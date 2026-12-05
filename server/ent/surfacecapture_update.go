@@ -101,6 +101,15 @@ func (_u *SurfaceCaptureUpdate) sqlSave(ctx context.Context) (_node int, err err
 	if _u.mutation.ObservedRevisionCleared() {
 		_spec.ClearField(surfacecapture.FieldObservedRevision, field.TypeString)
 	}
+	if _u.mutation.PhashCleared() {
+		_spec.ClearField(surfacecapture.FieldPhash, field.TypeString)
+	}
+	if _u.mutation.BaselineDiffRatioCleared() {
+		_spec.ClearField(surfacecapture.FieldBaselineDiffRatio, field.TypeFloat64)
+	}
+	if _u.mutation.BaselineCaptureIDCleared() {
+		_spec.ClearField(surfacecapture.FieldBaselineCaptureID, field.TypeString)
+	}
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{surfacecapture.Label}
@@ -223,6 +232,15 @@ func (_u *SurfaceCaptureUpdateOne) sqlSave(ctx context.Context) (_node *SurfaceC
 	}
 	if _u.mutation.ObservedRevisionCleared() {
 		_spec.ClearField(surfacecapture.FieldObservedRevision, field.TypeString)
+	}
+	if _u.mutation.PhashCleared() {
+		_spec.ClearField(surfacecapture.FieldPhash, field.TypeString)
+	}
+	if _u.mutation.BaselineDiffRatioCleared() {
+		_spec.ClearField(surfacecapture.FieldBaselineDiffRatio, field.TypeFloat64)
+	}
+	if _u.mutation.BaselineCaptureIDCleared() {
+		_spec.ClearField(surfacecapture.FieldBaselineCaptureID, field.TypeString)
 	}
 	_node = &SurfaceCapture{config: _u.config}
 	_spec.Assign = _node.assignValues

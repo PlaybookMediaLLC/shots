@@ -1,15 +1,15 @@
 import { SETTINGS_SECTIONS } from '@/components/workspace/settings-sections'
 import { db, expect, grantWorkspacePlan, openWorkspaceSetting, test } from './framework'
 
-// There is no free plan: a workspace without a subscription can only choose
-// one. Each test starts on Pro and drops the workspace to `free`, as a
-// cancelled subscription leaves it, then checks the app says so instead of
-// offering screens that fail with the API's raw refusal.
+// An inactive (paused/lapsed) subscription cannot use workspace features until
+// restored. Each test starts on Pro and pauses the subscription, then checks
+// the app explains the plan state instead of offering screens that fail with
+// raw API refusals.
 test.use({ workspaceOptions: { plan: 'pro' } })
 
-test.describe('a workspace without a plan', () => {
+test.describe('a workspace without an active plan', () => {
   test.beforeEach(async ({ workspace }) => {
-    await grantWorkspacePlan(workspace.id, 'free')
+    await grantWorkspacePlan(workspace.id, 'pro', 'paused')
   })
 
   test('navigation marks what needs a plan and search runs no refused query', async ({
@@ -124,7 +124,7 @@ test('a plan that lapses while the app is open: New post explains it instead of 
 }) => {
   // The shell was drawn on Pro, so Post still opens the quick composer.
   await app.open('/home')
-  await grantWorkspacePlan(workspace.id, 'free')
+  await grantWorkspacePlan(workspace.id, 'pro', 'paused')
   await page.getByRole('button', { exact: true, name: 'New' }).click()
   await page.getByRole('menuitem', { exact: true, name: 'Post' }).click()
   const draft = page.getByRole('region', { name: 'New post' })

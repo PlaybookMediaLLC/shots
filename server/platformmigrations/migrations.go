@@ -51,31 +51,12 @@ func Apply(ctx context.Context, db *sql.DB) error {
 	return socialmigrations.Apply(ctx, db)
 }
 
-const noTransactionDirective = "-- +migrate no-transaction"
-
 func isNoTransaction(script string) bool {
-	firstLine, _, _ := strings.Cut(strings.TrimLeft(script, "\r\n \t"), "\n")
-	return strings.TrimSpace(firstLine) == noTransactionDirective
+	return socialmigrations.IsNoTransaction(script)
 }
 
 func splitStatements(script string) []string {
-	raw := strings.Split(script, ";")
-	out := make([]string, 0, len(raw))
-	for _, part := range raw {
-		var lines []string
-		for _, line := range strings.Split(part, "\n") {
-			trimmed := strings.TrimSpace(line)
-			if trimmed == "" || strings.HasPrefix(trimmed, "--") {
-				continue
-			}
-			lines = append(lines, line)
-		}
-		stmt := strings.TrimSpace(strings.Join(lines, "\n"))
-		if stmt != "" {
-			out = append(out, stmt)
-		}
-	}
-	return out
+	return socialmigrations.SplitStatements(script)
 }
 
 func applyOne(ctx context.Context, db *sql.DB, name string) error {

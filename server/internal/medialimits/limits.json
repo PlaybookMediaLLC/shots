@@ -444,10 +444,11 @@
       "verifiedOn": "2026-11-28"
     },
     "tiktok": {
-      "maxMedia": 1,
+      "maxMedia": 35,
       "requiresMedia": true,
       "mixed": false,
-      "images": [],
+      "images": ["image/jpeg", "image/webp"],
+      "imageMaxBytes": 20971520,
       "video": {
         "formats": ["video/mp4"],
         "alone": true,
@@ -610,6 +611,20 @@
         "https://support.google.com/business/answer/6103862"
       ],
       "verifiedOn": "2026-11-28"
+    },
+    "devto": {
+      "maxMedia": 1,
+      "mixed": false,
+      "images": ["image/jpeg", "image/png", "image/webp"],
+      "docs": ["https://developers.forem.com/api/v1#tag/articles/operation/createArticle"],
+      "verifiedOn": "2026-12-03"
+    },
+    "hashnode": {
+      "maxMedia": 1,
+      "mixed": false,
+      "images": ["image/jpeg", "image/png", "image/webp"],
+      "docs": ["https://apidocs.hashnode.com/#mutation-publishPost"],
+      "verifiedOn": "2026-12-03"
     }
   }
 }

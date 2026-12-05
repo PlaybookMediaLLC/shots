@@ -33,13 +33,37 @@ func mutableCampaign(ctx context.Context, tx *ent.Tx, actor Actor, id string) er
 }
 
 func mutableReleaseCampaigns(ctx context.Context, tx *ent.Tx, actor Actor, releaseID string) error {
-	rows, err := tx.Campaign.Query().Where(campaign.ReleaseID(releaseID), campaign.OrganizationID(actor.OrganizationID)).Order(ent.Asc(campaign.FieldID)).All(ctx)
+	if _, err := tx.PlatformExec(ctx, `SELECT id FROM campaign WHERE "releaseId"=$1 AND "organizationId"=$2 ORDER BY id FOR NO KEY UPDATE`, releaseID, actor.OrganizationID); err != nil {
+		return err
+	}
+	rows, err := tx.Campaign.Query().Where(campaign.ReleaseID(releaseID), campaign.OrganizationID(actor.OrganizationID)).
+		Order(ent.Asc(campaign.FieldID)).Select(campaign.FieldID, campaign.FieldStatus).All(ctx)
 	if err != nil {
 		return err
 	}
-	for _, row := range rows {
-		if err := mutableCampaign(ctx, tx, actor, row.ID); err != nil {
-			return err
+	if len(rows) == 0 {
+		return nil
+	}
+	ids := make([]string, len(rows))
+	for i, row := range rows {
+		if row.Status == campaign.StatusARCHIVED {
+			return conflict("Restore this archived campaign before making changes.")
+		}
+		ids[i] = row.ID
+	}
+	count, err := tx.Campaign.Update().Where(
+		campaign.IDIn(ids...),
+		campaign.OrganizationID(actor.OrganizationID),
+		campaign.StatusNEQ(campaign.StatusARCHIVED),
+	).SetUpdatedAt(time.Now().UTC()).Save(ctx)
+	if err != nil {
+		return err
+	}
+	if count != len(ids) {
+		for _, id := range ids {
+			if err := mutableCampaign(ctx, tx, actor, id); err != nil {
+				return err
+			}
 		}
 	}
 	return nil

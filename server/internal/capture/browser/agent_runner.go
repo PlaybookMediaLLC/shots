@@ -3,7 +3,10 @@ package browser
 import (
 	"bytes"
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	goimage "image"
 	_ "image/png"
@@ -13,8 +16,11 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
 	"time"
+
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publicnet"
 )
 
 const (
@@ -40,9 +46,18 @@ func isLoopbackHost(host string) bool {
 	return h == "localhost" || h == "127.0.0.1" || h == "::1"
 }
 
+func signAgentPayload(token string, now time.Time, body []byte) string {
+	stamp := strconv.FormatInt(now.Unix(), 10)
+	mac := hmac.New(sha256.New, []byte(token))
+	mac.Write([]byte(stamp + "."))
+	mac.Write(body)
+	return "t=" + stamp + ",v1=" + hex.EncodeToString(mac.Sum(nil))
+}
+
 // AgentRunnerFromEnvironment wraps Runner when PLATFORM_CAPTURE_AGENT_URL is set.
-// Non-loopback endpoints require HTTPS and a bearer token (PLATFORM_CAPTURE_AGENT_TOKEN)
-// so decrypted customer session state is never transmitted over plaintext or unauthenticated hops.
+// Non-loopback endpoints require HTTPS, public-IP SSRF transport, and a bearer
+// token (PLATFORM_CAPTURE_AGENT_TOKEN) so decrypted customer session state is
+// never transmitted over plaintext, private networks, or unauthenticated hops.
 func AgentRunnerFromEnvironment(provider Provider) *AgentRunner {
 	base := Runner{Provider: provider}
 	endpoint := strings.TrimSpace(os.Getenv("PLATFORM_CAPTURE_AGENT_URL"))
@@ -67,12 +82,17 @@ func AgentRunnerFromEnvironment(provider Provider) *AgentRunner {
 	default:
 		return nil
 	}
+	var transport http.RoundTripper
+	if !loopback {
+		transport = publicnet.Transport()
+	}
 	return &AgentRunner{
 		Runner:     base,
 		AgentURL:   strings.TrimRight(endpoint, "/"),
 		AgentToken: token,
 		HTTP: &http.Client{
-			Timeout: agentCallTimeout,
+			Timeout:   agentCallTimeout,
+			Transport: transport,
 			CheckRedirect: func(*http.Request, []*http.Request) error {
 				return http.ErrUseLastResponse
 			},
@@ -81,15 +101,16 @@ func AgentRunnerFromEnvironment(provider Provider) *AgentRunner {
 }
 
 type externalAgentRequest struct {
-	SessionID        string   `json:"sessionId"`
-	Origin           string   `json:"origin"`
-	Hosts            []string `json:"hosts"`
-	ProtectedPath    string   `json:"protectedPath"`
-	IdentitySelector string   `json:"identitySelector,omitempty"`
-	ExpectedAccount  string   `json:"expectedAccount"`
-	ExpectedRevision string   `json:"expectedRevision,omitempty"`
-	Recipe           Recipe   `json:"recipe"`
-	State            *State   `json:"state,omitempty"`
+	SessionID        string         `json:"sessionId"`
+	Origin           string         `json:"origin"`
+	Hosts            []string       `json:"hosts"`
+	AccessHeaders    []AccessHeader `json:"accessHeaders,omitempty"`
+	ProtectedPath    string         `json:"protectedPath"`
+	IdentitySelector string         `json:"identitySelector,omitempty"`
+	ExpectedAccount  string         `json:"expectedAccount"`
+	ExpectedRevision string         `json:"expectedRevision,omitempty"`
+	Recipe           Recipe         `json:"recipe"`
+	State            *State         `json:"state,omitempty"`
 }
 
 type externalAgentSequence struct {
@@ -150,8 +171,14 @@ func sanitizeAgentActions(raw []NavigationAction) []NavigationAction {
 // focus box against the same browser invariants, and falls back to built-in CDP
 // Runner.Run when declined or unavailable.
 func (a *AgentRunner) Run(ctx context.Context, sessionID string, input RunInput) (*RunResult, error) {
+	return a.RunForRuntime(ctx, "", sessionID, input)
+}
+
+// RunForRuntime routes external managed agent runs and falls back to the exact
+// runtime requested by the connection or environment profile.
+func (a *AgentRunner) RunForRuntime(ctx context.Context, runtime, sessionID string, input RunInput) (*RunResult, error) {
 	if a.AgentURL == "" || input.Recipe.Navigation == nil {
-		return a.Runner.Run(ctx, sessionID, input)
+		return a.Runner.RunForRuntime(ctx, runtime, sessionID, input)
 	}
 	if err := input.Target.Validate(); err != nil {
 		return nil, &Failure{Code: RecipeInvalid}
@@ -172,8 +199,9 @@ func (a *AgentRunner) Run(ctx context.Context, sessionID string, input RunInput)
 	}
 	body, err := json.Marshal(externalAgentRequest{
 		SessionID:        sessionID,
-		Origin:           input.Target.Origin,
+		Origin:           input.Target.EffectiveOrigin(),
 		Hosts:            input.Target.Hosts,
+		AccessHeaders:    input.Target.AccessHeaders,
 		ProtectedPath:    input.Target.ProtectedPath,
 		IdentitySelector: input.Target.IdentitySelector,
 		ExpectedAccount:  input.Target.ExpectedAccount,
@@ -182,17 +210,18 @@ func (a *AgentRunner) Run(ctx context.Context, sessionID string, input RunInput)
 		State:            input.State,
 	})
 	if err != nil {
-		return a.Runner.Run(ctx, sessionID, input)
+		return a.Runner.RunForRuntime(ctx, runtime, sessionID, input)
 	}
 	reqCtx, cancel := context.WithTimeout(ctx, agentCallTimeout)
 	defer cancel()
 	req, err := http.NewRequestWithContext(reqCtx, http.MethodPost, a.AgentURL+"/v1/capture/run", bytes.NewReader(body))
 	if err != nil {
-		return a.Runner.Run(ctx, sessionID, input)
+		return a.Runner.RunForRuntime(ctx, runtime, sessionID, input)
 	}
 	req.Header.Set("Content-Type", "application/json")
 	if a.AgentToken != "" {
 		req.Header.Set("Authorization", "Bearer "+a.AgentToken)
+		req.Header.Set("x-shots-agent-signature", signAgentPayload(a.AgentToken, time.Now().UTC(), body))
 	}
 	httpClient := a.HTTP
 	if httpClient == nil {
@@ -208,25 +237,25 @@ func (a *AgentRunner) Run(ctx context.Context, sessionID string, input RunInput)
 		if ctx.Err() != nil {
 			return nil, &Failure{Code: ProviderUnavailable}
 		}
-		return a.Runner.Run(ctx, sessionID, input)
+		return a.Runner.RunForRuntime(ctx, runtime, sessionID, input)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500 {
-		return a.Runner.Run(ctx, sessionID, input)
+		return a.Runner.RunForRuntime(ctx, runtime, sessionID, input)
 	}
 	if resp.StatusCode != http.StatusOK {
 		slog.Warn("external capture agent rejected request; falling back to built-in CDP runner", "status", resp.StatusCode)
-		return a.Runner.Run(ctx, sessionID, input)
+		return a.Runner.RunForRuntime(ctx, runtime, sessionID, input)
 	}
 	scale := input.Recipe.Viewport.DeviceScale()
 	shots := max(1, input.Recipe.SequenceShots)
 	limit := min(int64(agentMaxBodyBytes), int64(shots)*int64(maxImageBytes*scale)*4/3+agentBodyAllowance)
 	var out externalAgentResponse
 	if err := json.NewDecoder(io.LimitReader(resp.Body, limit)).Decode(&out); err != nil {
-		return a.Runner.Run(ctx, sessionID, input)
+		return a.Runner.RunForRuntime(ctx, runtime, sessionID, input)
 	}
 	if out.Fallback {
-		return a.Runner.Run(ctx, sessionID, input)
+		return a.Runner.RunForRuntime(ctx, runtime, sessionID, input)
 	}
 	if input.ExpectedRevision != "" {
 		if strings.TrimSpace(out.ObservedRevision) == "" {

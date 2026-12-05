@@ -65,6 +65,7 @@ next-env.d.ts
 !/clients/apps/web/scripts/pilot-report.ts
 !/clients/apps/web/scripts/public-images.py
 !/clients/apps/web/scripts/stripe-price-cutover.ts
+!/clients/apps/web/scripts/check-bundle-budget.mjs
 
 /clients/apps/web/lib/generated/prisma
 /server/.social-gate-bin/

@@ -173,7 +173,9 @@ func (c *Configuration) ListReleases(ctx context.Context, actor Actor, limit int
 		if utf8.RuneCountInString(search) > 200 || strings.ContainsRune(search, 0) {
 			return nil, ErrInvalidInput
 		}
-		query.Where(release.TitleContainsFold(search))
+		if search != "" {
+			query.Where(release.TitleContainsFold(search))
+		}
 	}
 	rows, err := query.Order(ent.Desc(release.FieldUpdatedAt), ent.Desc(release.FieldID)).Limit(limit).All(ctx)
 	if err != nil {

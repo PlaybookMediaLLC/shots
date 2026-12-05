@@ -38,6 +38,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/socialconnect"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/telemetry"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/temporalbatches"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/temporalcapture"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/temporalonboarding"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/temporalpublishing"
 	"github.com/getsentry/sentry-go"
@@ -100,8 +101,10 @@ func main() {
 		slog.Error("invalid capture session key")
 		os.Exit(1)
 	}
-	if provider := browser.FromEnvironment(); provider != nil && captureKeys != nil {
+	if provider := browser.RouterFromEnvironment(); provider != nil && captureKeys != nil {
 		configuration.WithAuthenticatedCapture(browser.Runner{Provider: provider}, captureKeys)
+	} else if captureKeys != nil {
+		configuration.WithAuthenticatedCapture(nil, captureKeys)
 	}
 	// Unattended email sign-in (RFC 007A): setup, tests and the Resend webhook.
 	emailAuth, err := emailauth.SettingsFromEnvironment()
@@ -157,6 +160,7 @@ func main() {
 			os.Exit(1)
 		}
 		redisOpts.DialTimeout = 10 * time.Second
+		telemetry.ApplyRedisDefaults(redisOpts)
 		sharedRedis = goredis.NewClient(redisOpts)
 		telemetry.InstrumentRedis("product-api", sharedRedis)
 		defer sharedRedis.Close()
@@ -176,6 +180,7 @@ func main() {
 	}
 
 	configuration.WithBatchRuns(&temporalbatches.Client{Temporal: temporalClient})
+	configuration.WithMotionClipDispatcher(&temporalcapture.Client{Temporal: temporalClient})
 	configuration.WithPostDeletions(scheduler)
 	temporalonboarding.InitSentry("publishing-backend")
 	defer sentry.Flush(2 * time.Second)
@@ -206,8 +211,10 @@ func main() {
 				FastPath: &onboarding.FastPath{Fetcher: onboarding.NewFetcher(), Model: model}, Store: configuration})), false),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       60 * time.Second,
-		WriteTimeout:      30 * time.Second,
-		IdleTimeout:       60 * time.Second,
+		// Above ReadTimeout so slow bodies or heavy endpoints are bounded by route
+		// context deadlines rather than prematurely severed mid-response.
+		WriteTimeout: 65 * time.Second,
+		IdleTimeout:  60 * time.Second,
 	}
 	servers := []*http.Server{server}
 	if port := os.Getenv("PUBLIC_PORT"); port != "" {
@@ -239,7 +246,7 @@ func main() {
 	go func() {
 		defer close(drained)
 		<-ctx.Done()
-		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		// Both ports stop accepting at once and drain within the same budget.
 		var wait sync.WaitGroup
@@ -253,7 +260,7 @@ func main() {
 		slog.Error("backend stopped", "error", err)
 		os.Exit(1)
 	}
-	// ListenAndServe returns as Shutdown starts: wait up to 10 seconds for
+	// ListenAndServe returns as Shutdown starts: wait up to 30 seconds for
 	// open requests, so their spans are flushed and the database closes after
 	// them. A longer request (an MCP call can take 60 s) is cut off.
 	<-drained
@@ -274,6 +281,7 @@ func publicHandler(configuration *product.Configuration, limiter product.QuotaCo
 	}
 	mux := http.NewServeMux()
 	mux.Handle(media.ProviderDeliveryPath, objects.ProviderDeliveryHandler())
+	mux.Handle("POST /v1/private-runners/{id}/heartbeat", httpapi.PrivateRunnerHeartbeatHandler(configuration))
 	mux.Handle("/", httpx.Compress(server.Handler(httpapi.NewAgentOAuth(clients, configuration))))
 	return mux, nil
 }

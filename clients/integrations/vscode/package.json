@@ -16,11 +16,14 @@
   "contributes": {
     "commands": [
       { "command": "shots.sendSelection", "title": "Send selection to Shots", "category": "Shots" },
+      { "command": "shots.draftFromSelection", "title": "Draft social post from selection", "category": "Shots" },
+      { "command": "shots.draftFromGitDiff", "title": "Draft social post from git diff", "category": "Shots" },
       { "command": "shots.setApiKey", "title": "Set API key", "category": "Shots" }
     ],
     "menus": {
       "editor/context": [
-        { "command": "shots.sendSelection", "group": "9_cutcopypaste@9" }
+        { "command": "shots.sendSelection", "group": "9_cutcopypaste@9" },
+        { "command": "shots.draftFromSelection", "group": "9_cutcopypaste@10" }
       ]
     },
     "configuration": {

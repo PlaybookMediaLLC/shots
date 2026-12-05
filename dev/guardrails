@@ -1,0 +1,267 @@
+#!/usr/bin/env bash
+# Unified local guardrail runner for fast, safe iteration ("vibe coding").
+#
+# Modes:
+#   ./dev/guardrails [fast]       Static guardrails, secret scan, format, lint, typecheck,
+#                                 client unit/server tests, Go vet/fmt/static/migration tests, RFCs.
+#   ./dev/guardrails queries      Real-PostgreSQL query budget, N+1, EXPLAIN index, and migration
+#                                 idempotency tests (auto-starts ephemeral Docker Postgres if needed).
+#   ./dev/guardrails bundle       Production Next.js build (unless --skip-build) + bundle budget gate.
+#   ./dev/guardrails full         fast + queries + bundle + Go race detector + OpenAPI drift check.
+#   ./dev/guardrails pre-push     Diff-scoped fast gate used by .githooks/pre-push.
+
+set -euo pipefail
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT_DIR"
+
+step() {
+  printf '\n==> %s\n' "$1"
+}
+
+run_secret_scan() {
+  step "Secret leak scan"
+  node dev/secret-scan.mjs "$@"
+}
+
+run_client_fast() {
+  step "Client format, lint (--max-warnings=0), typecheck, and unit/guardrail tests"
+  (
+    cd "$ROOT_DIR/clients"
+    npm run build:sdk
+    npm run quality:check
+  )
+}
+
+run_go_fast() {
+  step "Go ci-check (fmt-check, vet), static guardrails, migration safety linter, and query budget tests"
+  (
+    cd "$ROOT_DIR/server"
+    make ci-check
+    go test -count=1 ./internal/database/dbtest ./platformmigrations
+    go test -count=1 ./internal/httpapi -run 'TestServerStaticGuardrails'
+  )
+}
+
+run_rfcs() {
+  step "RFC consistency verification"
+  python3 dev/verify-rfcs.py
+}
+
+GUARDRAILS_PG_CONTAINER=""
+
+cleanup_guardrails_pg() {
+  if [[ -n "${GUARDRAILS_PG_CONTAINER:-}" ]]; then
+    docker rm -f "$GUARDRAILS_PG_CONTAINER" >/dev/null 2>&1 || true
+    GUARDRAILS_PG_CONTAINER=""
+  fi
+}
+
+run_queries() {
+  step "PostgreSQL query performance, N+1 invariance, EXPLAIN index checks, and migration idempotency"
+  local pub_url="${PUBLISHING_TEST_DATABASE_URL:-}"
+  local mig_url="${PLATFORM_MIGRATION_TEST_DATABASE_URL:-}"
+
+  trap cleanup_guardrails_pg EXIT
+  trap 'cleanup_guardrails_pg; exit 130' INT
+  trap 'cleanup_guardrails_pg; exit 143' TERM
+
+  if [[ -z "$pub_url" || -z "$mig_url" ]]; then
+    if ! command -v docker >/dev/null 2>&1 || ! docker info >/dev/null 2>&1; then
+      echo "Docker is unavailable and PUBLISHING_TEST_DATABASE_URL / PLATFORM_MIGRATION_TEST_DATABASE_URL are unset." >&2
+      echo "Set those env vars to a local Postgres 16 test instance or start Docker." >&2
+      exit 1
+    fi
+    local port_binding="127.0.0.1::5432"
+    if [[ -n "${GUARDRAILS_PG_PORT:-}" ]]; then
+      port_binding="127.0.0.1:${GUARDRAILS_PG_PORT}:5432"
+    fi
+    GUARDRAILS_PG_CONTAINER="shots-guardrails-pg-$$"
+    echo "Starting ephemeral Postgres 16 container ($GUARDRAILS_PG_CONTAINER)..."
+    docker run --rm --detach --name "$GUARDRAILS_PG_CONTAINER" \
+      -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=postgres \
+      -p "$port_binding" \
+      postgres:16-bookworm >/dev/null
+
+    local host_port
+    host_port="$(docker port "$GUARDRAILS_PG_CONTAINER" 5432/tcp | head -n 1 | awk -F: '{print $NF}')"
+    if [[ -z "$host_port" ]]; then
+      echo "Failed to resolve host port for $GUARDRAILS_PG_CONTAINER" >&2
+      docker logs "$GUARDRAILS_PG_CONTAINER" >&2 || true
+      cleanup_guardrails_pg
+      exit 1
+    fi
+
+    local ready=false
+    for _ in $(seq 1 30); do
+      if docker exec "$GUARDRAILS_PG_CONTAINER" pg_isready -h 127.0.0.1 -p 5432 -U postgres -d postgres >/dev/null 2>&1; then
+        ready=true
+        break
+      fi
+      sleep 1
+    done
+    if [[ "$ready" != true ]]; then
+      echo "Ephemeral Postgres container $GUARDRAILS_PG_CONTAINER did not become ready on TCP 127.0.0.1:$host_port within 30s:" >&2
+      docker logs "$GUARDRAILS_PG_CONTAINER" >&2 || true
+      cleanup_guardrails_pg
+      exit 1
+    fi
+
+    if [[ -z "$pub_url" ]]; then
+      docker exec "$GUARDRAILS_PG_CONTAINER" psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 \
+        -c 'CREATE DATABASE query_perf_test' >/dev/null
+      pub_url="postgresql://postgres:postgres@127.0.0.1:${host_port}/query_perf_test?sslmode=disable"
+      (
+        cd "$ROOT_DIR/server"
+        DATABASE_URL="$pub_url" go run ./cmd/platform-migrate
+      )
+    fi
+    if [[ -z "$mig_url" ]]; then
+      docker exec "$GUARDRAILS_PG_CONTAINER" psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 \
+        -c 'CREATE DATABASE platform_migration_test' >/dev/null
+      mig_url="postgresql://postgres:postgres@127.0.0.1:${host_port}/platform_migration_test?sslmode=disable"
+    fi
+  fi
+
+  (
+    cd "$ROOT_DIR/server"
+    PLATFORM_MIGRATION_TEST_DATABASE_URL="$mig_url" \
+      go test -v -count=1 ./platformmigrations
+    PUBLISHING_TEST_DATABASE_URL="$pub_url" \
+      go test -v -count=1 ./internal/product -run 'TestHotQueriesEnforceQueryCountNPlusOneAndLatencyBudgets|TestDatabaseIndexesAreValidAndHotQueriesUseIndexes'
+  )
+
+  cleanup_guardrails_pg
+  trap - INT TERM
+}
+
+run_bundle() {
+  local skip_build=false
+  local skip_sdk=false
+  for arg in "$@"; do
+    case "$arg" in
+      --skip-build) skip_build=true ;;
+      --skip-sdk) skip_sdk=true ;;
+    esac
+  done
+  if [[ "$skip_build" == false ]]; then
+    step "Building production Next.js bundle"
+    (
+      cd "$ROOT_DIR/clients"
+      if [[ "$skip_sdk" == false ]]; then
+        npm run build:sdk
+      fi
+      NODE_OPTIONS=--max-old-space-size=4096 npm run build
+    )
+  fi
+  step "Enforcing Next.js production bundle budgets"
+  (
+    cd "$ROOT_DIR/clients/apps/web"
+    npm run check:bundle
+  )
+}
+
+run_pre_push() {
+  if [[ "${SHOTS_SKIP_PRE_PUSH:-0}" == "1" ]]; then
+    echo "SHOTS_SKIP_PRE_PUSH=1 set; skipping pre-push guardrails."
+    exit 0
+  fi
+
+  local base=""
+  if git rev-parse --verify --quiet origin/develop >/dev/null 2>&1; then
+    base="origin/develop"
+  elif git rev-parse --verify --quiet HEAD~1 >/dev/null 2>&1; then
+    base="HEAD~1"
+  fi
+
+  local changed=""
+  local diff_known=false
+  if [[ -n "$base" ]]; then
+    changed="$(git diff --name-only "$base...HEAD" || true)"
+    diff_known=true
+    run_secret_scan --diff "$base"
+    if [[ -z "$changed" ]]; then
+      echo "No committed changes relative to $base; skipping area checks."
+      return 0
+    fi
+  else
+    run_secret_scan
+  fi
+
+  if [[ "$diff_known" == false ]] || grep -qE '^(clients/|\.github/workflows/|dev/|Makefile$)' <<<"$changed"; then
+    step "Pre-push client guardrails (format, cached lint, boundary/guardrail tests)"
+    (
+      cd "$ROOT_DIR/clients"
+      npm run format:check
+      npm run lint -- --max-warnings=0 --cache-strategy content
+      cd apps/web
+      npx tsx --test \
+        test/web-database-boundary.test.ts \
+        test/api-platform-boundary.test.ts \
+        test/vibe-guardrails.test.ts \
+        test/bundle-budget.test.ts \
+        test/runtime-guard.test.ts \
+        test/ci-gates.test.ts \
+        test/e2e-plan.test.ts
+    )
+  fi
+
+  if [[ "$diff_known" == false ]] || grep -qE '^(server/|Makefile$|\.github/workflows/)' <<<"$changed"; then
+    run_go_fast
+  fi
+
+  if grep -qE '^docs/rfcs/' <<<"$changed"; then
+    run_rfcs
+  fi
+}
+
+mode="${1:-fast}"
+shift || true
+
+case "$mode" in
+  fast)
+    run_secret_scan
+    run_client_fast
+    run_go_fast
+    run_rfcs
+    echo ""
+    echo "All fast guardrails passed."
+    ;;
+  queries)
+    run_queries
+    echo ""
+    echo "All PostgreSQL query performance and migration guardrails passed."
+    ;;
+  bundle)
+    run_bundle "$@"
+    echo ""
+    echo "Bundle budget guardrails passed."
+    ;;
+  full)
+    run_secret_scan
+    run_client_fast
+    run_go_fast
+    run_rfcs
+    run_queries
+    step "Go race detector suite"
+    (cd "$ROOT_DIR/server" && make race)
+    step "OpenAPI and typed client drift check"
+    (
+      cd "$ROOT_DIR/clients"
+      npm run api:generate
+      git diff --exit-code -- ../server/internal/shotsapi packages/shots-api-client/src
+    )
+    run_bundle --skip-sdk
+    echo ""
+    echo "All full guardrails passed."
+    ;;
+  pre-push)
+    run_pre_push
+    echo ""
+    echo "Pre-push guardrails passed."
+    ;;
+  *)
+    echo "Usage: dev/guardrails [fast|queries|bundle|full|pre-push]" >&2
+    exit 2
+    ;;
+esac

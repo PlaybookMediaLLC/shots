@@ -35,6 +35,10 @@ const (
 	// its capture ran. It schedules the same finish activity as any failure, so
 	// histories without it replay unchanged.
 	SupersededError = "ReleaseAutomationSuperseded"
+	// CapturePendingError signals that a capture job is still in flight; new
+	// workflows wait on CaptureCompletedSignal instead of blind polling backoff.
+	CapturePendingError    = "ReleaseAutomationCapturePending"
+	CaptureCompletedSignal = "capture-completed"
 	// deploymentKindChange gates skipping redeploys and rollbacks, which drops
 	// commands a run collected before the change would have scheduled.
 	deploymentKindChange = "deployment-kind"
@@ -250,6 +254,55 @@ func execute(ctx workflow.Context, input Input, finish *Finish) error {
 			// captures, one at a time per workspace, so wait out their 30-minute deadline.
 			if node.Action.MatchRelease {
 				attempts = 20
+			}
+			if workflow.GetVersion(ctx, "capture-signal-wait-v1", workflow.DefaultVersion, 1) >= 1 {
+				signalCh := workflow.GetSignalChannel(ctx, CaptureCompletedSignal)
+				waitCtx := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{
+					StartToCloseTimeout: 3 * time.Minute,
+					RetryPolicy: &temporal.RetryPolicy{
+						InitialInterval:        5 * time.Second,
+						MaximumInterval:        30 * time.Second,
+						MaximumAttempts:        3,
+						NonRetryableErrorTypes: []string{StoppedError, PermanentError, SupersededError, CapturePendingError},
+					},
+				})
+				var lastErr error
+				waitBudget := time.Duration(attempts-1) * 90 * time.Second
+				deadline := workflow.Now(ctx).Add(waitBudget)
+				maxRounds := max(attempts*5, int32(60))
+				for round := int32(0); round < maxRounds; round++ {
+					lastErr = workflow.ExecuteActivity(waitCtx, NodeActivity, step).Get(ctx, nil)
+					if lastErr == nil {
+						break
+					}
+					var app *temporal.ApplicationError
+					if !temporalError(lastErr, &app) || app.Type() != CapturePendingError {
+						return lastErr
+					}
+					remaining := deadline.Sub(workflow.Now(ctx))
+					if remaining <= 0 || round == maxRounds-1 {
+						return lastErr
+					}
+					timerCtx, cancelTimer := workflow.WithCancel(ctx)
+					timer := workflow.NewTimer(timerCtx, min(90*time.Second, remaining))
+					sel := workflow.NewSelector(ctx)
+					sel.AddReceive(signalCh, func(c workflow.ReceiveChannel, _ bool) {
+						var ignored string
+						c.Receive(ctx, &ignored)
+						// Drain any extra queued signals so the next round sees current state.
+						for c.ReceiveAsync(&ignored) {
+						}
+						cancelTimer()
+					})
+					sel.AddFuture(timer, func(workflow.Future) {})
+					sel.Select(ctx)
+					cancelTimer()
+				}
+				if lastErr != nil {
+					return lastErr
+				}
+				id = automation.Next(selected.Graph, id, branch)
+				continue
 			}
 			nodeCtx = workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: 3 * time.Minute, RetryPolicy: &temporal.RetryPolicy{InitialInterval: 15 * time.Second, MaximumInterval: 2 * time.Minute, MaximumAttempts: attempts, NonRetryableErrorTypes: []string{StoppedError, PermanentError}}})
 		}

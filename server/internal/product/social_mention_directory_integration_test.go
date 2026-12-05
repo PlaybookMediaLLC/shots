@@ -25,7 +25,10 @@ func TestMentionDirectorySurvivesDraftDeletionAndBoundsSearch(t *testing.T) {
 	mention := func(id, label, kind string) any {
 		return map[string]any{"type": "social_mention", "platform": "linkedin", "kind": kind, "providerId": id, "label": label, "children": []any{map[string]any{"text": ""}}}
 	}
-	children := []any{mention("urn:li:person:abc_123", "Anne 100%", "person")}
+	children := []any{
+		mention("urn:li:person:abc_123", "Anne 100%", "person"),
+		mention("urn:li:person:abcX123", "Anne 1000", "person"),
+	}
 	for i := 1; i <= 35; i++ {
 		children = append(children, mention(fmt.Sprintf("urn:li:organization:%d", i), fmt.Sprintf("Company %02d", i), "organization"))
 	}
@@ -54,7 +57,11 @@ func TestMentionDirectorySurvivesDraftDeletionAndBoundsSearch(t *testing.T) {
 	}
 	people, err := fresh.LookupPeopleMentions(ctx, owner, set.ID, "100%")
 	if err != nil || len(people) != 1 || people[0].Label != "Anne 100%" {
-		t.Fatalf("literal search=%+v err=%v", people, err)
+		t.Fatalf("literal percent search=%+v err=%v", people, err)
+	}
+	people, err = fresh.LookupPeopleMentions(ctx, owner, set.ID, "abc_123")
+	if err != nil || len(people) != 1 || people[0].ProviderID != "urn:li:person:abc_123" {
+		t.Fatalf("literal underscore search=%+v err=%v", people, err)
 	}
 	if found, err := fresh.LookupMentions(ctx, owner, other.ID, "linkedin", ""); err != nil || len(found) != 0 {
 		t.Fatalf("set isolation=%+v err=%v", found, err)

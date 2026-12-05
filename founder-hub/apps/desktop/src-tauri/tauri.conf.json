@@ -83,16 +83,16 @@
       "dmg": {
         "background": "assets/dmg-background-stable.png",
         "windowSize": {
-          "width": 660,
-          "height": 430
+          "width": 600,
+          "height": 310
         },
         "appPosition": {
-          "x": 177,
-          "y": 200
+          "x": 170,
+          "y": 130
         },
         "applicationFolderPosition": {
-          "x": 483,
-          "y": 200
+          "x": 430,
+          "y": 130
         }
       },
       "files": {

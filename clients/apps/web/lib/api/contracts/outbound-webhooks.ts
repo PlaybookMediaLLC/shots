@@ -21,6 +21,9 @@ export const webhookEventSchema = z.enum([
   'draft.deleted',
   'post.completed',
   'connection.needs_reconnect',
+  'capture.intervention_requested',
+  'capture.updated',
+  'release_kit.approved',
 ])
 
 /** An outbound webhook, without its secret. */

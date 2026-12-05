@@ -9,6 +9,7 @@ import (
 	"unicode/utf16"
 
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/approval"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaign"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaignpost"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/channelconnection"
@@ -140,11 +141,16 @@ func (c *Configuration) validateScheduleCampaignPost(ctx context.Context, db *en
 		return nil, conflict(fmt.Sprintf("This %s post is %d characters with the call to action; the limit is %d.", post.Channel, length, limit))
 	}
 	// The term list may have changed since the copy was approved.
-	if err := requireAllowedCopy(ctx, db, actor.OrganizationID, nil,
-		optionalText(post.Title), post.Copy, optionalText(post.CallToAction)); err != nil {
+	baseTerms, err := loadWorkspaceProhibitedTerms(ctx, db, actor.OrganizationID)
+	if err != nil {
+		return nil, err
+	}
+	copyTexts := []string{optionalText(post.Title), post.Copy, optionalText(post.CallToAction)}
+	if err := requireAllowedCopyTerms(baseTerms, copyTexts...); err != nil {
 		return nil, err
 	}
 	variantID := post.CreativeVariantID
+	variantApproved := false
 	if input.CreativeVariantID != nil {
 		variant, err := db.CreativeVariant.Query().Where(creativevariant.ID(*input.CreativeVariantID),
 			creativevariant.OrganizationID(actor.OrganizationID), creativevariant.StatusEQ(creativevariant.StatusAPPROVED),
@@ -164,6 +170,7 @@ func (c *Configuration) validateScheduleCampaignPost(ctx context.Context, db *en
 			return nil, publishing.ErrNotFound
 		}
 		variantID = &variant.ID
+		variantApproved = true
 	}
 	if variantID == nil {
 		return nil, conflict("Approve a visual for this post before scheduling it.")
@@ -183,9 +190,14 @@ func (c *Configuration) validateScheduleCampaignPost(ctx context.Context, db *en
 		return nil, conflict("This channel cannot publish a " + post.Channel + " post.")
 	}
 	// The account's social set adds the phrases its voice avoids.
-	if err := requireAllowedCopy(ctx, db, actor.OrganizationID, connection.SocialSetID,
-		optionalText(post.Title), post.Copy, optionalText(post.CallToAction)); err != nil {
-		return nil, err
+	if connection.SocialSetID != nil && *connection.SocialSetID != "" {
+		terms, err := appendSocialSetProhibitedTerms(ctx, db, actor.OrganizationID, baseTerms, connection.SocialSetID)
+		if err != nil {
+			return nil, err
+		}
+		if err := requireAllowedCopyTerms(terms, copyTexts...); err != nil {
+			return nil, err
+		}
 	}
 	scheduledAt := time.Time{}
 	if input.ScheduledAt != nil {
@@ -207,7 +219,23 @@ func (c *Configuration) validateScheduleCampaignPost(ctx context.Context, db *en
 	if !scheduledAt.After(time.Now()) {
 		return nil, ErrInvalidInput
 	}
-	eligible, err := publishing.NewRepository(db).IsEligible(ctx, actor.OrganizationID, *variantID, input.ChannelConnectionID)
+	if connection.Provider != "social" || connection.Status != channelconnection.StatusACTIVE {
+		return nil, publishing.ErrNotEligible
+	}
+	var eligible bool
+	if variantApproved {
+		eligible, err = db.Approval.Query().Where(
+			approval.VariantID(*variantID),
+			approval.StatusEQ(approval.StatusAPPROVED),
+		).Exist(ctx)
+	} else {
+		eligible, err = db.CreativeVariant.Query().Where(
+			creativevariant.ID(*variantID),
+			creativevariant.OrganizationID(actor.OrganizationID),
+			creativevariant.StatusEQ(creativevariant.StatusAPPROVED),
+			creativevariant.HasApprovalWith(approval.StatusEQ(approval.StatusAPPROVED)),
+		).Exist(ctx)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -230,7 +258,8 @@ func (c *Configuration) ScheduleCampaignPost(ctx context.Context, actor Actor, c
 	if input.ChannelConnectionID == "" {
 		return nil, ErrInvalidInput
 	}
-	camp, err := c.client.Campaign.Query().Where(campaign.ID(campaignID), campaign.OrganizationID(actor.OrganizationID)).Only(ctx)
+	camp, err := c.client.Campaign.Query().Where(campaign.ID(campaignID), campaign.OrganizationID(actor.OrganizationID)).
+		Select(campaign.FieldStatus).Only(ctx)
 	if ent.IsNotFound(err) {
 		return nil, publishing.ErrNotFound
 	}

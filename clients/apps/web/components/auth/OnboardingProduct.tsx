@@ -67,6 +67,9 @@ export function OnboardingProduct({
   initialRun: StoredOnboardingRun | null
 }) {
   const trpcClient = useTRPCClient()
+  const [goal, setGoal] = useState<'audience' | 'launches'>(
+    campaignsEnabled ? 'launches' : 'audience'
+  )
   const [profile, setProfile] = useState(initialProfile)
   const [icp, setIcp] = useState(initialIcp)
   const [pages, setPages] = useState<string[]>(
@@ -121,8 +124,8 @@ export function OnboardingProduct({
     trackOnboarding('onboarding_profile_confirmed', {
       extracted: stage.kind === 'review' && stage.extracted,
     })
-    if (!campaignsEnabled) {
-      window.location.assign('/')
+    if (goal === 'audience' || !campaignsEnabled) {
+      window.location.assign('/publish?onboarding=audience')
       return
     }
     setStage({ error: null, kind: 'launching' })
@@ -236,9 +239,51 @@ export function OnboardingProduct({
   return (
     <div className="flex flex-1 flex-col gap-8 px-6 py-10">
       <form className="mx-auto flex w-full max-w-md flex-col gap-6" onSubmit={readSite}>
-        <Heading lead="Paste your product’s URL. Shots reads your site and drafts what it is, who it is for, and what it does.">
+        <Heading lead="Choose your starting workflow, then paste your URL so Shots learns your product and ideal customer.">
           Your product
         </Heading>
+        <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Starting workflow">
+          <Button
+            aria-checked={goal === 'audience'}
+            className="h-auto flex-col items-start gap-1 rounded-lg px-3 py-2.5 text-left"
+            onClick={() => setGoal('audience')}
+            role="radio"
+            type="button"
+            variant={goal === 'audience' ? 'default' : 'outline'}
+          >
+            <span className="text-xs font-medium">Grow my audience</span>
+            <span className="text-[11px] font-normal opacity-80">
+              Connect socials, voice &amp; write
+            </span>
+          </Button>
+          <Button
+            aria-checked={goal === 'launches'}
+            className="h-auto flex-col items-start gap-1 rounded-lg px-3 py-2.5 text-left"
+            onClick={() => setGoal('launches')}
+            role="radio"
+            type="button"
+            variant={goal === 'launches' ? 'default' : 'outline'}
+          >
+            <span className="text-xs font-medium">Team release launches</span>
+            <span className="text-[11px] font-normal opacity-80">
+              Specs, release kits &amp; campaigns
+            </span>
+          </Button>
+        </div>
+        {goal === 'audience' ? (
+          <div className="flex items-center justify-between rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-xs text-neutral-300">
+            <span>Just want to connect X or LinkedIn and write?</span>
+            <Button
+              type="button"
+              variant="link"
+              size="sm"
+              className="h-auto px-1 text-xs text-white"
+              onClick={() => window.location.assign('/publish?onboarding=audience')}
+            >
+              Skip to Publish →
+            </Button>
+          </div>
+        ) : null}
         <div className="space-y-2">
           <Label className="text-ui-lg font-medium text-neutral-300" htmlFor="product-site-url">
             Product URL

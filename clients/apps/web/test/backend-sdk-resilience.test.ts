@@ -129,4 +129,45 @@ test('ScreenshotStudioBackendSDK retries transport errors, never retries Timeout
     const res = await streamSdk.readAssetDownload('asset-1', 'tok-1', undefined, '"etag-1"')
     assert.equal(res.status, status)
   }
+
+  for (const status of [413, 422, 500, 502, 504] as const) {
+    const statusSdk = new ScreenshotStudioBackendSDK(
+      'https://backend.example',
+      'secret',
+      scope,
+      async () => new Response(JSON.stringify({ error: `status ${status}` }), { status })
+    )
+    await assert.rejects(
+      statusSdk.listScheduledPosts(5),
+      (err) => err instanceof BackendSDKError && err.status === status
+    )
+  }
+
+  let batchCall: { method: string | undefined; url: string; body: unknown } | null = null
+  const batchSdk = new ScreenshotStudioBackendSDK(
+    'https://backend.example',
+    'secret',
+    scope,
+    async (input, init) => {
+      batchCall = {
+        body: typeof init?.body === 'string' ? JSON.parse(init.body) : null,
+        method: init?.method,
+        url: String(input),
+      }
+      return Response.json({
+        decisions: {
+          'content:drafts': { allowed: true, currentPlan: 'pro', requiredPlan: 'pro' },
+          'workspace:use': { allowed: true, currentPlan: 'pro', requiredPlan: 'pro' },
+        },
+      })
+    }
+  )
+  const decisions = await batchSdk.batchFeatureDecisions(['workspace:use', 'content:drafts'])
+  assert.deepEqual(batchCall, {
+    body: { features: ['workspace:use', 'content:drafts'] },
+    method: 'POST',
+    url: 'https://backend.example/v1/entitlements/features:batchCheck',
+  })
+  assert.equal(decisions['workspace:use']?.allowed, true)
+  assert.equal(decisions['content:drafts']?.allowed, true)
 })

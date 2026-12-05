@@ -8,12 +8,14 @@ import { documentedContracts } from '@/lib/api/contracts'
 import * as ai from '@/lib/api/contracts/ai'
 import * as approvals from '@/lib/api/contracts/approvals'
 import * as assets from '@/lib/api/contracts/assets'
+import * as audienceGrowth from '@/lib/api/contracts/audience-growth'
 import * as audit from '@/lib/api/contracts/audit'
 import * as authKey from '@/lib/api/contracts/auth-key'
 import * as billing from '@/lib/api/contracts/billing'
 import * as blueskyConnections from '@/lib/api/contracts/bluesky-connections'
 import * as campaigns from '@/lib/api/contracts/campaigns'
 import * as canvases from '@/lib/api/contracts/canvases'
+import * as capturePlatform from '@/lib/api/contracts/capture-platform'
 import * as codeProjects from '@/lib/api/contracts/code-projects'
 import * as contentDrafts from '@/lib/api/contracts/content-drafts'
 import * as posts from '@/lib/api/contracts/posts'
@@ -87,6 +89,7 @@ const contracts = new Map<string, RouteContract>(
     blueskyConnections,
     campaigns,
     canvases,
+    capturePlatform,
     codeProjects,
     contentDraftPlatform,
     draftMedia,
@@ -141,6 +144,7 @@ const contracts = new Map<string, RouteContract>(
     voice,
     voiceActions,
     videoStudio,
+    audienceGrowth,
   ]
     .flatMap((module) => Object.entries(module))
     .filter(([, value]) => routeContractSchema.safeParse(value).success)
@@ -261,9 +265,19 @@ test('a contract that declares access binds it, and the spec publishes it', () =
 
 test('outbound webhook events match Go webhooks.EventTypes and currentApiKeyInfoSchema parses Go payloads', () => {
   const goEvents = readFileSync(join(ROOT, '../../../server/internal/webhooks/events.go'), 'utf8')
-  for (const event of outboundWebhooks.webhookEventSchema.options) {
-    assert.ok(goEvents.includes(`"${event}"`), `Go webhooks/events.go missing ${event}`)
-  }
+  const goEventConsts = new Map(
+    Array.from(goEvents.matchAll(/^\s*(\w+)\s*=\s*"([^"]+)"/gm), (m) => [m[1], m[2]])
+  )
+  const eventTypesBlock = goEvents.match(/var EventTypes = \[\]string\{([\s\S]*?)\}/)?.[1] ?? ''
+  const goListed = Array.from(eventTypesBlock.matchAll(/\b([A-Z]\w+)\b/g))
+    .map((m) => goEventConsts.get(m[1]))
+    .filter((v): v is string => Boolean(v))
+  assert.ok(goListed.length > 0, 'failed to parse Go webhooks.EventTypes')
+  assert.deepEqual(
+    [...outboundWebhooks.webhookEventSchema.options].sort(),
+    [...goListed].sort(),
+    'TypeScript webhookEventSchema must stay in bidirectional parity with Go webhooks.EventTypes'
+  )
   const parsed = authKey.currentApiKeyInfoSchema.parse({
     key: {
       expiresAt: null,

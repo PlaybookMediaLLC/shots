@@ -149,6 +149,11 @@ func AssetID(v string) predicate.CaptureAttempt {
 	return predicate.CaptureAttempt(sql.FieldEQ(FieldAssetID, v))
 }
 
+// CacheHit applies equality check predicate on the "cache_hit" field. It's identical to CacheHitEQ.
+func CacheHit(v bool) predicate.CaptureAttempt {
+	return predicate.CaptureAttempt(sql.FieldEQ(FieldCacheHit, v))
+}
+
 // CreatedAt applies equality check predicate on the "created_at" field. It's identical to CreatedAtEQ.
 func CreatedAt(v time.Time) predicate.CaptureAttempt {
 	return predicate.CaptureAttempt(sql.FieldEQ(FieldCreatedAt, v))
@@ -1207,6 +1212,26 @@ func FocusBoxIsNil() predicate.CaptureAttempt {
 // FocusBoxNotNil applies the NotNil predicate on the "focus_box" field.
 func FocusBoxNotNil() predicate.CaptureAttempt {
 	return predicate.CaptureAttempt(sql.FieldNotNull(FieldFocusBox))
+}
+
+// ClickPointsIsNil applies the IsNil predicate on the "click_points" field.
+func ClickPointsIsNil() predicate.CaptureAttempt {
+	return predicate.CaptureAttempt(sql.FieldIsNull(FieldClickPoints))
+}
+
+// ClickPointsNotNil applies the NotNil predicate on the "click_points" field.
+func ClickPointsNotNil() predicate.CaptureAttempt {
+	return predicate.CaptureAttempt(sql.FieldNotNull(FieldClickPoints))
+}
+
+// CacheHitEQ applies the EQ predicate on the "cache_hit" field.
+func CacheHitEQ(v bool) predicate.CaptureAttempt {
+	return predicate.CaptureAttempt(sql.FieldEQ(FieldCacheHit, v))
+}
+
+// CacheHitNEQ applies the NEQ predicate on the "cache_hit" field.
+func CacheHitNEQ(v bool) predicate.CaptureAttempt {
+	return predicate.CaptureAttempt(sql.FieldNEQ(FieldCacheHit, v))
 }
 
 // CreatedAtEQ applies the EQ predicate on the "created_at" field.

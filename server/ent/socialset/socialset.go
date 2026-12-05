@@ -43,6 +43,14 @@ const (
 	FieldPublicProfile = "publicProfile"
 	// FieldPublicSlug holds the string denoting the public_slug field in the database.
 	FieldPublicSlug = "publicSlug"
+	// FieldPublicBio holds the string denoting the public_bio field in the database.
+	FieldPublicBio = "publicBio"
+	// FieldPublicWebsiteURL holds the string denoting the public_website_url field in the database.
+	FieldPublicWebsiteURL = "publicWebsiteUrl"
+	// FieldPublicEmailCapture holds the string denoting the public_email_capture field in the database.
+	FieldPublicEmailCapture = "publicEmailCapture"
+	// FieldPublicIndexable holds the string denoting the public_indexable field in the database.
+	FieldPublicIndexable = "publicIndexable"
 	// FieldWritingAssistant holds the string denoting the writing_assistant field in the database.
 	FieldWritingAssistant = "writingAssistant"
 	// FieldVersion holds the string denoting the version field in the database.
@@ -76,6 +84,10 @@ var Columns = []string{
 	FieldEngagementDefaults,
 	FieldPublicProfile,
 	FieldPublicSlug,
+	FieldPublicBio,
+	FieldPublicWebsiteURL,
+	FieldPublicEmailCapture,
+	FieldPublicIndexable,
 	FieldWritingAssistant,
 	FieldVersion,
 	FieldCreatedByUserID,
@@ -113,6 +125,10 @@ var (
 	DefaultEngagementDefaults schema.Engagement
 	// DefaultPublicProfile holds the default value on creation for the "public_profile" field.
 	DefaultPublicProfile bool
+	// DefaultPublicEmailCapture holds the default value on creation for the "public_email_capture" field.
+	DefaultPublicEmailCapture bool
+	// DefaultPublicIndexable holds the default value on creation for the "public_indexable" field.
+	DefaultPublicIndexable bool
 	// DefaultWritingAssistant holds the default value on creation for the "writing_assistant" field.
 	DefaultWritingAssistant schema.WritingAssistant
 	// DefaultVersion holds the default value on creation for the "version" field.
@@ -212,6 +228,26 @@ func ByPublicProfile(opts ...sql.OrderTermOption) OrderOption {
 // ByPublicSlug orders the results by the public_slug field.
 func ByPublicSlug(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldPublicSlug, opts...).ToFunc()
+}
+
+// ByPublicBio orders the results by the public_bio field.
+func ByPublicBio(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldPublicBio, opts...).ToFunc()
+}
+
+// ByPublicWebsiteURL orders the results by the public_website_url field.
+func ByPublicWebsiteURL(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldPublicWebsiteURL, opts...).ToFunc()
+}
+
+// ByPublicEmailCapture orders the results by the public_email_capture field.
+func ByPublicEmailCapture(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldPublicEmailCapture, opts...).ToFunc()
+}
+
+// ByPublicIndexable orders the results by the public_indexable field.
+func ByPublicIndexable(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldPublicIndexable, opts...).ToFunc()
 }
 
 // ByVersion orders the results by the version field.

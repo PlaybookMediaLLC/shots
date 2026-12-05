@@ -166,19 +166,53 @@ export type SocialAccount = z.output<typeof socialAccountSchema>
 /** One X follow-up a new draft starts with. */
 export type EngagementRule = { atLikes: number; enabled: boolean; text?: string }
 
-/** A set's default X follow-ups. */
-export type Engagement = { autoPlug: EngagementRule; autoRepost: EngagementRule }
+/** One reusable Auto-Plug CTA preset saved on a SocialSet. */
+export type PlugPreset = {
+  atLikes: number
+  id: string
+  metric?: string
+  name: string
+  text: string
+}
+
+/** A set's default X follow-ups and growth settings. */
+export type Engagement = {
+  autoPlug: EngagementRule
+  autoRepost: EngagementRule
+  autoUtm?: boolean
+  plugPresets?: PlugPreset[]
+  utmCampaignDefault?: string
+}
+
+/** Measurable structural voice traits extracted from past posts. */
+export type VoiceDNA = {
+  medianWords?: number
+  neverSays?: string[]
+  perspectiveRatio?: string
+  punctuationStyle?: string
+  rhetoricalFrames?: string[]
+}
+
+/** Reusable slash-command writing prompt saved on a SocialSet. */
+export type CustomPrompt = {
+  id: string
+  instruction: string
+  label: string
+}
 
 /** How a set writes; it refines the workspace brand voice. */
 export type StyleGuide = {
   audience: string
+  customPrompts?: CustomPrompt[]
   endings: string[]
   formatting: string
+  memoryRules?: string[]
   openings: string[]
   platformGuidance: Record<string, string>
   prohibitedPhrases: string[]
   terminology: string[]
   tone: string
+  voiceDna?: VoiceDNA | null
 }
 
 /** A set's Writing Assistant with its derived status. */
@@ -208,8 +242,12 @@ export type SocialSet = {
   ownerUserId: string | null
   postingSlots: QueueSlot[]
   primaryPlatform: string | null
+  publicBio?: string | null
+  publicEmailCapture?: boolean
+  publicIndexable?: boolean
   publicProfile: boolean
   publicSlug: string
+  publicWebsiteUrl?: string | null
   timeZone: string
   updatedAt: string
   version: number
@@ -245,7 +283,11 @@ export type SocialSetUpdate = {
   postingSlots?: QueueSlot[]
   /** An empty string clears it. */
   primaryPlatform?: string
+  publicBio?: string
+  publicEmailCapture?: boolean
+  publicIndexable?: boolean
   publicProfile?: boolean
+  publicWebsiteUrl?: string
   timeZone?: string
 }
 
@@ -277,6 +319,7 @@ export type WritingContext = {
   ctaConventions?: string
   endings: string[]
   formatting: string
+  memoryRules?: string[]
   openings: string[]
   platformGuidance: string
   /** From the brand profile. */
@@ -293,9 +336,18 @@ export type WritingContext = {
   tagline?: string
   terminology: string[]
   tone: string
+  voiceDna?: VoiceDNA | null
 }
 
-/** A set's public profile: nothing but public identity. */
+/** One published post item shown on a public profile hub. */
+export type PublicPostItem = {
+  caption: string
+  platform: string
+  publishedAt: string
+  url?: string | null
+}
+
+/** A set's public profile: nothing but public identity and already-published showcase. */
 export type PublicProfile = {
   accounts: {
     avatarUrl: string | null
@@ -303,8 +355,13 @@ export type PublicProfile = {
     handle: string | null
     platform: string
   }[]
+  bio?: string | null
   color: string
+  emailCapture?: boolean
+  indexable?: boolean
   name: string
+  recentPosts?: PublicPostItem[]
+  websiteUrl?: string | null
 }
 
 /** An outbound webhook, without its secret. */

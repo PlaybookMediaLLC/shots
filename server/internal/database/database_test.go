@@ -89,3 +89,46 @@ func TestSessionTimeoutSQLPreservesDSNAndBoundsSubMillisecond(t *testing.T) {
 		t.Fatalf("DSN options=-c statement_timeout must suppress statement_timeout only, got %q", got)
 	}
 }
+
+func TestQueryExecModeHonorsEnvPoolerAndDSN(t *testing.T) {
+	t.Setenv("DB_QUERY_EXEC_MODE", "")
+	t.Setenv("DB_POOLER_MODE", "")
+	cfg := PoolConfigFromEnv(15, 10)
+	if cfg.QueryExecMode != 0 || cfg.TransactionPooler {
+		t.Fatalf("expected unset query exec mode by default, got %+v", cfg)
+	}
+
+	t.Setenv("DB_POOLER_MODE", "transaction")
+	cfg = PoolConfigFromEnv(15, 10)
+	if cfg.QueryExecMode != pgx.QueryExecModeCacheDescribe || !cfg.TransactionPooler {
+		t.Fatalf("expected DB_POOLER_MODE=transaction to select QueryExecModeCacheDescribe, got %+v", cfg)
+	}
+	if got := sessionTimeoutSQL(&pgx.ConnConfig{}, cfg); got != "" {
+		t.Fatalf("expected TransactionPooler to skip autocommit session SET, got %q", got)
+	}
+
+	t.Setenv("DB_QUERY_EXEC_MODE", "simple_protocol")
+	if got := PoolConfigFromEnv(15, 10).QueryExecMode; got != pgx.QueryExecModeSimpleProtocol {
+		t.Fatalf("expected explicit DB_QUERY_EXEC_MODE to override DB_POOLER_MODE, got %v", got)
+	}
+
+	dsn := "postgres://user:pass@localhost:5432/db"
+	connCfg, err := pgx.ParseConfig(dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	applyQueryExecMode(connCfg, dsn, pgx.QueryExecModeCacheDescribe)
+	if connCfg.DefaultQueryExecMode != pgx.QueryExecModeCacheDescribe {
+		t.Fatalf("expected QueryExecModeCacheDescribe applied, got %v", connCfg.DefaultQueryExecMode)
+	}
+
+	explicitDSN := "postgres://user:pass@localhost:5432/db?default_query_exec_mode=describe_exec"
+	explicitCfg, err := pgx.ParseConfig(explicitDSN)
+	if err != nil {
+		t.Fatal(err)
+	}
+	applyQueryExecMode(explicitCfg, explicitDSN, pgx.QueryExecModeCacheDescribe)
+	if explicitCfg.DefaultQueryExecMode != pgx.QueryExecModeDescribeExec {
+		t.Fatalf("DSN default_query_exec_mode must take precedence, got %v", explicitCfg.DefaultQueryExecMode)
+	}
+}

@@ -177,6 +177,62 @@ func (_c *SocialSetCreate) SetPublicSlug(v string) *SocialSetCreate {
 	return _c
 }
 
+// SetPublicBio sets the "public_bio" field.
+func (_c *SocialSetCreate) SetPublicBio(v string) *SocialSetCreate {
+	_c.mutation.SetPublicBio(v)
+	return _c
+}
+
+// SetNillablePublicBio sets the "public_bio" field if the given value is not nil.
+func (_c *SocialSetCreate) SetNillablePublicBio(v *string) *SocialSetCreate {
+	if v != nil {
+		_c.SetPublicBio(*v)
+	}
+	return _c
+}
+
+// SetPublicWebsiteURL sets the "public_website_url" field.
+func (_c *SocialSetCreate) SetPublicWebsiteURL(v string) *SocialSetCreate {
+	_c.mutation.SetPublicWebsiteURL(v)
+	return _c
+}
+
+// SetNillablePublicWebsiteURL sets the "public_website_url" field if the given value is not nil.
+func (_c *SocialSetCreate) SetNillablePublicWebsiteURL(v *string) *SocialSetCreate {
+	if v != nil {
+		_c.SetPublicWebsiteURL(*v)
+	}
+	return _c
+}
+
+// SetPublicEmailCapture sets the "public_email_capture" field.
+func (_c *SocialSetCreate) SetPublicEmailCapture(v bool) *SocialSetCreate {
+	_c.mutation.SetPublicEmailCapture(v)
+	return _c
+}
+
+// SetNillablePublicEmailCapture sets the "public_email_capture" field if the given value is not nil.
+func (_c *SocialSetCreate) SetNillablePublicEmailCapture(v *bool) *SocialSetCreate {
+	if v != nil {
+		_c.SetPublicEmailCapture(*v)
+	}
+	return _c
+}
+
+// SetPublicIndexable sets the "public_indexable" field.
+func (_c *SocialSetCreate) SetPublicIndexable(v bool) *SocialSetCreate {
+	_c.mutation.SetPublicIndexable(v)
+	return _c
+}
+
+// SetNillablePublicIndexable sets the "public_indexable" field if the given value is not nil.
+func (_c *SocialSetCreate) SetNillablePublicIndexable(v *bool) *SocialSetCreate {
+	if v != nil {
+		_c.SetPublicIndexable(*v)
+	}
+	return _c
+}
+
 // SetWritingAssistant sets the "writing_assistant" field.
 func (_c *SocialSetCreate) SetWritingAssistant(v schema.WritingAssistant) *SocialSetCreate {
 	_c.mutation.SetWritingAssistant(v)
@@ -338,6 +394,14 @@ func (_c *SocialSetCreate) defaults() {
 		v := socialset.DefaultPublicProfile
 		_c.mutation.SetPublicProfile(v)
 	}
+	if _, ok := _c.mutation.PublicEmailCapture(); !ok {
+		v := socialset.DefaultPublicEmailCapture
+		_c.mutation.SetPublicEmailCapture(v)
+	}
+	if _, ok := _c.mutation.PublicIndexable(); !ok {
+		v := socialset.DefaultPublicIndexable
+		_c.mutation.SetPublicIndexable(v)
+	}
 	if _, ok := _c.mutation.WritingAssistant(); !ok {
 		v := socialset.DefaultWritingAssistant
 		_c.mutation.SetWritingAssistant(v)
@@ -403,6 +467,12 @@ func (_c *SocialSetCreate) check() error {
 	}
 	if _, ok := _c.mutation.PublicSlug(); !ok {
 		return &ValidationError{Name: "public_slug", err: errors.New(`ent: missing required field "SocialSet.public_slug"`)}
+	}
+	if _, ok := _c.mutation.PublicEmailCapture(); !ok {
+		return &ValidationError{Name: "public_email_capture", err: errors.New(`ent: missing required field "SocialSet.public_email_capture"`)}
+	}
+	if _, ok := _c.mutation.PublicIndexable(); !ok {
+		return &ValidationError{Name: "public_indexable", err: errors.New(`ent: missing required field "SocialSet.public_indexable"`)}
 	}
 	if _, ok := _c.mutation.WritingAssistant(); !ok {
 		return &ValidationError{Name: "writing_assistant", err: errors.New(`ent: missing required field "SocialSet.writing_assistant"`)}
@@ -506,6 +576,22 @@ func (_c *SocialSetCreate) createSpec() (*SocialSet, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.PublicSlug(); ok {
 		_spec.SetField(socialset.FieldPublicSlug, field.TypeString, value)
 		_node.PublicSlug = value
+	}
+	if value, ok := _c.mutation.PublicBio(); ok {
+		_spec.SetField(socialset.FieldPublicBio, field.TypeString, value)
+		_node.PublicBio = &value
+	}
+	if value, ok := _c.mutation.PublicWebsiteURL(); ok {
+		_spec.SetField(socialset.FieldPublicWebsiteURL, field.TypeString, value)
+		_node.PublicWebsiteURL = &value
+	}
+	if value, ok := _c.mutation.PublicEmailCapture(); ok {
+		_spec.SetField(socialset.FieldPublicEmailCapture, field.TypeBool, value)
+		_node.PublicEmailCapture = value
+	}
+	if value, ok := _c.mutation.PublicIndexable(); ok {
+		_spec.SetField(socialset.FieldPublicIndexable, field.TypeBool, value)
+		_node.PublicIndexable = value
 	}
 	if value, ok := _c.mutation.WritingAssistant(); ok {
 		_spec.SetField(socialset.FieldWritingAssistant, field.TypeJSON, value)

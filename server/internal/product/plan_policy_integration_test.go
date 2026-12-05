@@ -91,8 +91,8 @@ func TestDowngradeKeepsWhatExistsAndRefusesMore(t *testing.T) {
 	expired := time.Now().Add(-time.Hour)
 	version := 1
 	for _, change := range []EntitlementSyncInput{
-		// What Stripe reports for a cancelled, unpaid or paused subscription.
-		{EventID: "cancel-" + f.id, EventType: "test.cancelled", OrganizationID: f.org, Plan: "free", Provider: "test", Status: "active"},
+		// A paused subscription stops new seats, accounts, and posts while keeping existing state.
+		{EventID: "pause-" + f.id, EventType: "test.paused", OrganizationID: f.org, Plan: "pro", Provider: "test", Status: "paused"},
 		// A failed payment whose grace period has run out; no event marks the end.
 		{EventID: "lapse-" + f.id, EventType: "test.past_due", OrganizationID: f.org, Plan: "pro", Provider: "test", Status: "past_due", GraceUntil: &expired},
 	} {

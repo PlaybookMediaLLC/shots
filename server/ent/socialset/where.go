@@ -114,6 +114,26 @@ func PublicSlug(v string) predicate.SocialSet {
 	return predicate.SocialSet(sql.FieldEQ(FieldPublicSlug, v))
 }
 
+// PublicBio applies equality check predicate on the "public_bio" field. It's identical to PublicBioEQ.
+func PublicBio(v string) predicate.SocialSet {
+	return predicate.SocialSet(sql.FieldEQ(FieldPublicBio, v))
+}
+
+// PublicWebsiteURL applies equality check predicate on the "public_website_url" field. It's identical to PublicWebsiteURLEQ.
+func PublicWebsiteURL(v string) predicate.SocialSet {
+	return predicate.SocialSet(sql.FieldEQ(FieldPublicWebsiteURL, v))
+}
+
+// PublicEmailCapture applies equality check predicate on the "public_email_capture" field. It's identical to PublicEmailCaptureEQ.
+func PublicEmailCapture(v bool) predicate.SocialSet {
+	return predicate.SocialSet(sql.FieldEQ(FieldPublicEmailCapture, v))
+}
+
+// PublicIndexable applies equality check predicate on the "public_indexable" field. It's identical to PublicIndexableEQ.
+func PublicIndexable(v bool) predicate.SocialSet {
+	return predicate.SocialSet(sql.FieldEQ(FieldPublicIndexable, v))
+}
+
 // Version applies equality check predicate on the "version" field. It's identical to VersionEQ.
 func Version(v int) predicate.SocialSet {
 	return predicate.SocialSet(sql.FieldEQ(FieldVersion, v))
@@ -692,6 +712,176 @@ func PublicSlugEqualFold(v string) predicate.SocialSet {
 // PublicSlugContainsFold applies the ContainsFold predicate on the "public_slug" field.
 func PublicSlugContainsFold(v string) predicate.SocialSet {
 	return predicate.SocialSet(sql.FieldContainsFold(FieldPublicSlug, v))
+}
+
+// PublicBioEQ applies the EQ predicate on the "public_bio" field.
+func PublicBioEQ(v string) predicate.SocialSet {
+	return predicate.SocialSet(sql.FieldEQ(FieldPublicBio, v))
+}
+
+// PublicBioNEQ applies the NEQ predicate on the "public_bio" field.
+func PublicBioNEQ(v string) predicate.SocialSet {
+	return predicate.SocialSet(sql.FieldNEQ(FieldPublicBio, v))
+}
+
+// PublicBioIn applies the In predicate on the "public_bio" field.
+func PublicBioIn(vs ...string) predicate.SocialSet {
+	return predicate.SocialSet(sql.FieldIn(FieldPublicBio, vs...))
+}
+
+// PublicBioNotIn applies the NotIn predicate on the "public_bio" field.
+func PublicBioNotIn(vs ...string) predicate.SocialSet {
+	return predicate.SocialSet(sql.FieldNotIn(FieldPublicBio, vs...))
+}
+
+// PublicBioGT applies the GT predicate on the "public_bio" field.
+func PublicBioGT(v string) predicate.SocialSet {
+	return predicate.SocialSet(sql.FieldGT(FieldPublicBio, v))
+}
+
+// PublicBioGTE applies the GTE predicate on the "public_bio" field.
+func PublicBioGTE(v string) predicate.SocialSet {
+	return predicate.SocialSet(sql.FieldGTE(FieldPublicBio, v))
+}
+
+// PublicBioLT applies the LT predicate on the "public_bio" field.
+func PublicBioLT(v string) predicate.SocialSet {
+	return predicate.SocialSet(sql.FieldLT(FieldPublicBio, v))
+}
+
+// PublicBioLTE applies the LTE predicate on the "public_bio" field.
+func PublicBioLTE(v string) predicate.SocialSet {
+	return predicate.SocialSet(sql.FieldLTE(FieldPublicBio, v))
+}
+
+// PublicBioContains applies the Contains predicate on the "public_bio" field.
+func PublicBioContains(v string) predicate.SocialSet {
+	return predicate.SocialSet(sql.FieldContains(FieldPublicBio, v))
+}
+
+// PublicBioHasPrefix applies the HasPrefix predicate on the "public_bio" field.
+func PublicBioHasPrefix(v string) predicate.SocialSet {
+	return predicate.SocialSet(sql.FieldHasPrefix(FieldPublicBio, v))
+}
+
+// PublicBioHasSuffix applies the HasSuffix predicate on the "public_bio" field.
+func PublicBioHasSuffix(v string) predicate.SocialSet {
+	return predicate.SocialSet(sql.FieldHasSuffix(FieldPublicBio, v))
+}
+
+// PublicBioIsNil applies the IsNil predicate on the "public_bio" field.
+func PublicBioIsNil() predicate.SocialSet {
+	return predicate.SocialSet(sql.FieldIsNull(FieldPublicBio))
+}
+
+// PublicBioNotNil applies the NotNil predicate on the "public_bio" field.
+func PublicBioNotNil() predicate.SocialSet {
+	return predicate.SocialSet(sql.FieldNotNull(FieldPublicBio))
+}
+
+// PublicBioEqualFold applies the EqualFold predicate on the "public_bio" field.
+func PublicBioEqualFold(v string) predicate.SocialSet {
+	return predicate.SocialSet(sql.FieldEqualFold(FieldPublicBio, v))
+}
+
+// PublicBioContainsFold applies the ContainsFold predicate on the "public_bio" field.
+func PublicBioContainsFold(v string) predicate.SocialSet {
+	return predicate.SocialSet(sql.FieldContainsFold(FieldPublicBio, v))
+}
+
+// PublicWebsiteURLEQ applies the EQ predicate on the "public_website_url" field.
+func PublicWebsiteURLEQ(v string) predicate.SocialSet {
+	return predicate.SocialSet(sql.FieldEQ(FieldPublicWebsiteURL, v))
+}
+
+// PublicWebsiteURLNEQ applies the NEQ predicate on the "public_website_url" field.
+func PublicWebsiteURLNEQ(v string) predicate.SocialSet {
+	return predicate.SocialSet(sql.FieldNEQ(FieldPublicWebsiteURL, v))
+}
+
+// PublicWebsiteURLIn applies the In predicate on the "public_website_url" field.
+func PublicWebsiteURLIn(vs ...string) predicate.SocialSet {
+	return predicate.SocialSet(sql.FieldIn(FieldPublicWebsiteURL, vs...))
+}
+
+// PublicWebsiteURLNotIn applies the NotIn predicate on the "public_website_url" field.
+func PublicWebsiteURLNotIn(vs ...string) predicate.SocialSet {
+	return predicate.SocialSet(sql.FieldNotIn(FieldPublicWebsiteURL, vs...))
+}
+
+// PublicWebsiteURLGT applies the GT predicate on the "public_website_url" field.
+func PublicWebsiteURLGT(v string) predicate.SocialSet {
+	return predicate.SocialSet(sql.FieldGT(FieldPublicWebsiteURL, v))
+}
+
+// PublicWebsiteURLGTE applies the GTE predicate on the "public_website_url" field.
+func PublicWebsiteURLGTE(v string) predicate.SocialSet {
+	return predicate.SocialSet(sql.FieldGTE(FieldPublicWebsiteURL, v))
+}
+
+// PublicWebsiteURLLT applies the LT predicate on the "public_website_url" field.
+func PublicWebsiteURLLT(v string) predicate.SocialSet {
+	return predicate.SocialSet(sql.FieldLT(FieldPublicWebsiteURL, v))
+}
+
+// PublicWebsiteURLLTE applies the LTE predicate on the "public_website_url" field.
+func PublicWebsiteURLLTE(v string) predicate.SocialSet {
+	return predicate.SocialSet(sql.FieldLTE(FieldPublicWebsiteURL, v))
+}
+
+// PublicWebsiteURLContains applies the Contains predicate on the "public_website_url" field.
+func PublicWebsiteURLContains(v string) predicate.SocialSet {
+	return predicate.SocialSet(sql.FieldContains(FieldPublicWebsiteURL, v))
+}
+
+// PublicWebsiteURLHasPrefix applies the HasPrefix predicate on the "public_website_url" field.
+func PublicWebsiteURLHasPrefix(v string) predicate.SocialSet {
+	return predicate.SocialSet(sql.FieldHasPrefix(FieldPublicWebsiteURL, v))
+}
+
+// PublicWebsiteURLHasSuffix applies the HasSuffix predicate on the "public_website_url" field.
+func PublicWebsiteURLHasSuffix(v string) predicate.SocialSet {
+	return predicate.SocialSet(sql.FieldHasSuffix(FieldPublicWebsiteURL, v))
+}
+
+// PublicWebsiteURLIsNil applies the IsNil predicate on the "public_website_url" field.
+func PublicWebsiteURLIsNil() predicate.SocialSet {
+	return predicate.SocialSet(sql.FieldIsNull(FieldPublicWebsiteURL))
+}
+
+// PublicWebsiteURLNotNil applies the NotNil predicate on the "public_website_url" field.
+func PublicWebsiteURLNotNil() predicate.SocialSet {
+	return predicate.SocialSet(sql.FieldNotNull(FieldPublicWebsiteURL))
+}
+
+// PublicWebsiteURLEqualFold applies the EqualFold predicate on the "public_website_url" field.
+func PublicWebsiteURLEqualFold(v string) predicate.SocialSet {
+	return predicate.SocialSet(sql.FieldEqualFold(FieldPublicWebsiteURL, v))
+}
+
+// PublicWebsiteURLContainsFold applies the ContainsFold predicate on the "public_website_url" field.
+func PublicWebsiteURLContainsFold(v string) predicate.SocialSet {
+	return predicate.SocialSet(sql.FieldContainsFold(FieldPublicWebsiteURL, v))
+}
+
+// PublicEmailCaptureEQ applies the EQ predicate on the "public_email_capture" field.
+func PublicEmailCaptureEQ(v bool) predicate.SocialSet {
+	return predicate.SocialSet(sql.FieldEQ(FieldPublicEmailCapture, v))
+}
+
+// PublicEmailCaptureNEQ applies the NEQ predicate on the "public_email_capture" field.
+func PublicEmailCaptureNEQ(v bool) predicate.SocialSet {
+	return predicate.SocialSet(sql.FieldNEQ(FieldPublicEmailCapture, v))
+}
+
+// PublicIndexableEQ applies the EQ predicate on the "public_indexable" field.
+func PublicIndexableEQ(v bool) predicate.SocialSet {
+	return predicate.SocialSet(sql.FieldEQ(FieldPublicIndexable, v))
+}
+
+// PublicIndexableNEQ applies the NEQ predicate on the "public_indexable" field.
+func PublicIndexableNEQ(v bool) predicate.SocialSet {
+	return predicate.SocialSet(sql.FieldNEQ(FieldPublicIndexable, v))
 }
 
 // VersionEQ applies the EQ predicate on the "version" field.

@@ -3,6 +3,7 @@ package product
 import (
 	"context"
 	"maps"
+	"net/mail"
 	"regexp"
 	"slices"
 	"strconv"
@@ -11,11 +12,15 @@ import (
 	"unicode/utf8"
 
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/audiencesubscriber"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/brandprofile"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/channelconnection"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/scheduledpost"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/schema"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/socialset"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/socialsetwritingsample"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/workspacedeletion"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/postoptions"
 	"github.com/lucsky/cuid"
 )
 
@@ -76,10 +81,12 @@ type WritingContext struct {
 	SocialHandles      map[string]string `json:"socialHandles"`
 	SocialSetName      string            `json:"socialSetName"`
 	// Source says whether the set's assistant shaped the context: brand or social_set.
-	Source      string   `json:"source"`
-	Tagline     string   `json:"tagline"`
-	Terminology []string `json:"terminology"`
-	Tone        string   `json:"tone"`
+	Source      string           `json:"source"`
+	Tagline     string           `json:"tagline"`
+	Terminology []string         `json:"terminology"`
+	Tone        string           `json:"tone"`
+	VoiceDNA    *schema.VoiceDNA `json:"voiceDna,omitempty"`
+	MemoryRules []string         `json:"memoryRules,omitempty"`
 }
 
 func trimList(values []string, items, length int, what string) ([]string, error) {
@@ -132,10 +139,57 @@ func validStyleGuide(guide schema.StyleGuide) (schema.StyleGuide, error) {
 	if guide.Endings, err = trimList(guide.Endings, 10, 280, "example ending"); err != nil {
 		return guide, err
 	}
+	if guide.MemoryRules, err = trimList(guide.MemoryRules, 30, 240, "memory rule"); err != nil {
+		return guide, err
+	}
+	if len(guide.CustomPrompts) > 15 {
+		return guide, invalid("Keep at most 15 custom prompts.")
+	}
+	prompts := make([]schema.CustomPrompt, 0, len(guide.CustomPrompts))
+	for _, prompt := range guide.CustomPrompts {
+		label, err := trimText(prompt.Label, 60, "custom prompt label")
+		if err != nil {
+			return guide, err
+		}
+		instruction, err := trimText(prompt.Instruction, 500, "custom prompt instruction")
+		if err != nil {
+			return guide, err
+		}
+		if label == "" || instruction == "" {
+			return guide, invalid("Each custom prompt needs a label and instruction.")
+		}
+		id := strings.TrimSpace(prompt.ID)
+		if id == "" {
+			id = cuid.New()
+		} else if utf8.RuneCountInString(id) > 64 {
+			return guide, invalid("Custom prompt ID is too long.")
+		}
+		prompts = append(prompts, schema.CustomPrompt{ID: id, Label: label, Instruction: instruction})
+	}
+	guide.CustomPrompts = prompts
+	if guide.VoiceDNA != nil {
+		dna := *guide.VoiceDNA
+		if dna.MedianWords < 0 || dna.MedianWords > 5000 {
+			return guide, invalid("Voice DNA median words must be between 0 and 5000.")
+		}
+		if dna.PunctuationStyle, err = trimText(dna.PunctuationStyle, 200, "punctuation style"); err != nil {
+			return guide, err
+		}
+		if dna.PerspectiveRatio, err = trimText(dna.PerspectiveRatio, 100, "perspective ratio"); err != nil {
+			return guide, err
+		}
+		if dna.RhetoricalFrames, err = trimList(dna.RhetoricalFrames, 10, 120, "rhetorical frame"); err != nil {
+			return guide, err
+		}
+		if dna.NeverSays, err = trimList(dna.NeverSays, 20, 80, "negative voice constraint"); err != nil {
+			return guide, err
+		}
+		guide.VoiceDNA = &dna
+	}
 	guidance := map[string]string{}
 	for platform, text := range guide.PlatformGuidance {
 		if _, ok := draftChannelLimits[platform]; !ok {
-			return guide, invalid("Platform guidance is for x, linkedin, instagram, threads, bluesky or mastodon.")
+			return guide, invalid("Platform guidance must name a supported draft channel.")
 		}
 		if text, err = trimText(text, 600, "platform guidance"); err != nil {
 			return guide, err
@@ -398,6 +452,14 @@ func mergeWritingContext(brand *ent.BrandProfile, set *ent.SocialSet, samples []
 	merged.Openings = append(merged.Openings, guide.Openings...)
 	merged.Endings = append(merged.Endings, guide.Endings...)
 	merged.PlatformGuidance = guide.PlatformGuidance[channel]
+	merged.MemoryRules = append(merged.MemoryRules, guide.MemoryRules...)
+	if guide.VoiceDNA != nil {
+		dnaCopy := *guide.VoiceDNA
+		merged.VoiceDNA = &dnaCopy
+		for _, never := range guide.VoiceDNA.NeverSays {
+			addProhibited(never)
+		}
+	}
 	for _, sample := range samples {
 		if len(merged.Samples) == writingContextSamples {
 			break
@@ -438,6 +500,22 @@ func voicePrompt(context WritingContext) string {
 	add("Social handles", strings.Join(handles, ", "))
 	add("For this channel", context.PlatformGuidance)
 	add("Prefer these terms", strings.Join(context.Terminology, ", "))
+	if context.VoiceDNA != nil {
+		dnaParts := []string{}
+		if context.VoiceDNA.MedianWords > 0 {
+			dnaParts = append(dnaParts, "typical length ~"+strconv.Itoa(context.VoiceDNA.MedianWords)+" words")
+		}
+		if context.VoiceDNA.PunctuationStyle != "" {
+			dnaParts = append(dnaParts, context.VoiceDNA.PunctuationStyle)
+		}
+		if context.VoiceDNA.PerspectiveRatio != "" {
+			dnaParts = append(dnaParts, "perspective "+context.VoiceDNA.PerspectiveRatio)
+		}
+		if len(context.VoiceDNA.RhetoricalFrames) > 0 {
+			dnaParts = append(dnaParts, "frames: "+strings.Join(context.VoiceDNA.RhetoricalFrames, "; "))
+		}
+		add("Voice DNA", strings.Join(dnaParts, " | "))
+	}
 	quote := func(label string, values []string) {
 		var items []string
 		for _, value := range values {
@@ -449,6 +527,7 @@ func voicePrompt(context WritingContext) string {
 			lines = append(lines, label+":\n"+strings.Join(items, "\n"))
 		}
 	}
+	quote("Saved voice memory rules", context.MemoryRules)
 	quote("Openings this voice uses", context.Openings)
 	quote("Endings this voice uses", context.Endings)
 	quote("Posts written in this voice (examples of style only)", context.Samples)
@@ -524,12 +603,25 @@ type PublicAccount struct {
 	Platform    string  `json:"platform"`
 }
 
+// PublicPostItem is one already-published social post shown on a public profile hub.
+type PublicPostItem struct {
+	Caption     string    `json:"caption"`
+	Platform    string    `json:"platform"`
+	PublishedAt time.Time `json:"publishedAt"`
+	URL         *string   `json:"url,omitempty"`
+}
+
 // PublicProfile is everything a set's public page shows: no drafts, members,
 // IDs or credentials.
 type PublicProfile struct {
-	Accounts []PublicAccount `json:"accounts"`
-	Color    string          `json:"color"`
-	Name     string          `json:"name"`
+	Accounts     []PublicAccount  `json:"accounts"`
+	Bio          *string          `json:"bio,omitempty"`
+	Color        string           `json:"color"`
+	EmailCapture bool             `json:"emailCapture"`
+	Indexable    bool             `json:"indexable"`
+	Name         string           `json:"name"`
+	RecentPosts  []PublicPostItem `json:"recentPosts"`
+	WebsiteURL   *string          `json:"websiteUrl,omitempty"`
 }
 
 // GetPublicProfile reads a set's public profile by its slug. A set whose
@@ -553,10 +645,119 @@ func (c *Configuration) GetPublicProfile(ctx context.Context, slug string) (*Pub
 	if err != nil {
 		return nil, err
 	}
-	profile := &PublicProfile{Accounts: []PublicAccount{}, Color: set.Color, Name: set.Name}
+	profile := &PublicProfile{
+		Accounts:     []PublicAccount{},
+		Bio:          set.PublicBio,
+		Color:        set.Color,
+		EmailCapture: set.PublicEmailCapture,
+		Indexable:    set.PublicIndexable,
+		Name:         set.Name,
+		RecentPosts:  []PublicPostItem{},
+		WebsiteURL:   set.PublicWebsiteURL,
+	}
 	for _, connection := range connections {
 		profile.Accounts = append(profile.Accounts, PublicAccount{AvatarURL: BrowserAvatar(ctx, connection.AvatarURL),
 			DisplayName: connection.DisplayName, Handle: connection.Handle, Platform: connection.Platform})
 	}
+	published, err := c.client.ScheduledPost.Query().Where(
+		scheduledpost.OrganizationID(set.OrganizationID),
+		scheduledpost.SocialSetID(set.ID),
+		scheduledpost.StatusEQ(scheduledpost.StatusPUBLISHED),
+	).WithChannelConnection().Order(ent.Desc(scheduledpost.FieldPublishedAt), ent.Desc(scheduledpost.FieldScheduledFor)).Limit(10).All(ctx)
+	if err == nil {
+		for _, post := range published {
+			caption := strings.TrimSpace(post.Caption)
+			if caption == "" {
+				continue
+			}
+			platform := ""
+			if post.Edges.ChannelConnection != nil {
+				platform = post.Edges.ChannelConnection.Platform
+			}
+			at := post.ScheduledFor
+			if post.PublishedAt != nil {
+				at = *post.PublishedAt
+			}
+			var postURL *string
+			if post.RemotePostID != nil && platform != "" {
+				postURL = postoptions.LivePostURL(platform, post.RemotePostID)
+			}
+			profile.RecentPosts = append(profile.RecentPosts, PublicPostItem{
+				Caption:     truncateRunes(caption, 280),
+				Platform:    platform,
+				PublishedAt: at,
+				URL:         postURL,
+			})
+		}
+	}
 	return profile, nil
+}
+
+// SubscribePublicProfile adds a visitor's email to the social set's workspace
+// audience when the set has both publicProfile and publicEmailCapture enabled.
+// It never resurrects a previously unsubscribed email address.
+func (c *Configuration) SubscribePublicProfile(ctx context.Context, slug, rawEmail string, rawName *string) (*AudienceAddition, error) {
+	if len(slug) != 24 || strings.Trim(slug, "0123456789abcdef") != "" {
+		return nil, notFound("Profile not found.")
+	}
+	email := strings.ToLower(strings.TrimSpace(rawEmail))
+	address, err := mail.ParseAddress(email)
+	if err != nil || address.Address != email || len(email) > 320 {
+		return nil, invalid("Enter a valid email address.")
+	}
+	var name *string
+	if rawName != nil {
+		trimmed := strings.TrimSpace(*rawName)
+		if utf8.RuneCountInString(trimmed) > 200 {
+			return nil, invalid("Name is too long.")
+		}
+		if trimmed != "" {
+			name = &trimmed
+		}
+	}
+	set, err := c.client.SocialSet.Query().Where(
+		socialset.PublicSlug(slug),
+		socialset.PublicProfile(true),
+		socialset.PublicEmailCapture(true),
+		socialset.DeletedAtIsNil(),
+	).Only(ctx)
+	if ent.IsNotFound(err) {
+		return nil, notFound("Profile not found.")
+	}
+	if err != nil {
+		return nil, err
+	}
+	deleting, err := c.client.WorkspaceDeletion.Query().Where(
+		workspacedeletion.OrganizationID(set.OrganizationID),
+		workspacedeletion.StatusNEQ(workspacedeletion.StatusCANCELLED),
+	).Exist(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if deleting {
+		return nil, notFound("Profile not found.")
+	}
+	exists, err := c.client.AudienceSubscriber.Query().Where(
+		audiencesubscriber.OrganizationID(set.OrganizationID),
+		audiencesubscriber.Email(email),
+	).Exist(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if exists {
+		return &AudienceAddition{Added: 0, Skipped: 1}, nil
+	}
+	_, err = c.client.AudienceSubscriber.Create().
+		SetID(cuid.New()).
+		SetOrganizationID(set.OrganizationID).
+		SetEmail(email).
+		SetNillableName(name).
+		Save(ctx)
+	if ent.IsConstraintError(err) {
+		return &AudienceAddition{Added: 0, Skipped: 1}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &AudienceAddition{Added: 1, Skipped: 0}, nil
 }

@@ -167,10 +167,20 @@ func (s *Store) deliverCommunication(ctx context.Context, id, org string, runDea
 	if err != nil {
 		return 0, err
 	}
-	// gen_random_uuid generates IDs only; Prisma cuid fields accept arbitrary strings.
-	_, err = s.DB.ExecContext(ctx, `INSERT INTO communication_recipient (id,"organizationId","customerCommunicationId","subscriberId",email) SELECT gen_random_uuid()::text,$1,$2,id,email FROM audience_subscriber WHERE "organizationId"=$1 AND "unsubscribedAt" IS NULL AND "suppressedAt" IS NULL ON CONFLICT ("customerCommunicationId",email) DO NOTHING`, org, id)
-	if err != nil {
+	// Seed the recipient snapshot once per communication. Multi-chunk sends
+	// resume from undelivered rows and re-check subscriber consent on each chunk,
+	// so repeating the full audience INSERT ... ON CONFLICT scan on every 500-item
+	// chunk would be O(N^2).
+	var seeded bool
+	if err = s.DB.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM communication_recipient WHERE "customerCommunicationId"=$1 AND "organizationId"=$2)`, id, org).Scan(&seeded); err != nil {
 		return 0, err
+	}
+	if !seeded {
+		// gen_random_uuid generates IDs only; Prisma cuid fields accept arbitrary strings.
+		_, err = s.DB.ExecContext(ctx, `INSERT INTO communication_recipient (id,"organizationId","customerCommunicationId","subscriberId",email) SELECT gen_random_uuid()::text,$1,$2,id,email FROM audience_subscriber WHERE "organizationId"=$1 AND "unsubscribedAt" IS NULL AND "suppressedAt" IS NULL ON CONFLICT ("customerCommunicationId",email) DO NOTHING`, org, id)
+		if err != nil {
+			return 0, err
+		}
 	}
 	attempt := cuid.New()
 	var number int

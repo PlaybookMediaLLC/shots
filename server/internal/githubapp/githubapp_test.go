@@ -67,6 +67,55 @@ func TestAppJWTAndCachedInstallationTokens(t *testing.T) {
 	}
 }
 
+func TestInstallationTokenCacheEvictsExpiredAndSoonestExpiring(t *testing.T) {
+	now := time.Date(2026, 10, 17, 12, 0, 0, 0, time.UTC)
+	app, _ := testApp(t, func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]any{"token": "ghs_new", "expires_at": now.Add(time.Hour)})
+	})
+	app.Now = func() time.Time { return now }
+
+	// Case 1: expired tokens are swept when hitting cap, keeping fresh entries.
+	app.mu.Lock()
+	app.tokens = make(map[int64]cachedToken, 2048)
+	for i := int64(1); i <= 2047; i++ {
+		app.tokens[i] = cachedToken{value: "expired", expires: now.Add(2 * time.Minute)}
+	}
+	app.tokens[9999] = cachedToken{value: "fresh", expires: now.Add(30 * time.Minute)}
+	app.mu.Unlock()
+
+	tok, err := app.InstallationToken(context.Background(), 50000)
+	if err != nil || tok != "ghs_new" {
+		t.Fatalf("tok=%q err=%v", tok, err)
+	}
+	app.mu.Lock()
+	if len(app.tokens) != 2 || app.tokens[9999].value != "fresh" || app.tokens[50000].value != "ghs_new" {
+		t.Fatalf("unexpected cache after expired sweep: len=%d", len(app.tokens))
+	}
+	app.mu.Unlock()
+
+	// Case 2: all-fresh cache evicts the soonest-expiring batch and keeps the longest-lived.
+	app.mu.Lock()
+	app.tokens = make(map[int64]cachedToken, 2048)
+	for i := int64(1); i <= 2048; i++ {
+		app.tokens[i] = cachedToken{value: "v", expires: now.Add(10*time.Minute + time.Duration(i)*time.Second)}
+	}
+	app.mu.Unlock()
+
+	tok, err = app.InstallationToken(context.Background(), 60000)
+	if err != nil || tok != "ghs_new" {
+		t.Fatalf("tok=%q err=%v", tok, err)
+	}
+	app.mu.Lock()
+	_, earliestExists := app.tokens[1]
+	_, latestExists := app.tokens[2048]
+	_, mintedExists := app.tokens[60000]
+	size := len(app.tokens)
+	app.mu.Unlock()
+	if earliestExists || !latestExists || !mintedExists || size >= 2048 {
+		t.Fatalf("unexpected batch eviction: earliest=%v latest=%v minted=%v size=%d", earliestExists, latestExists, mintedExists, size)
+	}
+}
+
 func TestUserVerificationAndRepositoryReads(t *testing.T) {
 	app, _ := testApp(t, func(w http.ResponseWriter, r *http.Request) {
 		switch {

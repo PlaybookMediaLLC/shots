@@ -146,6 +146,10 @@ export const routeContractMetaSchema = z.object({
   path: z.string().regex(/^\/api\//),
   /** A human-shell endpoint: refuses API keys and logs as `playbook.shell_request`. */
   shell: z.boolean().default(false),
+  /** Public cookie-free endpoint (e.g. embeddable widgets) exempt from cross-origin cookie CSRF rejection. */
+  cookieFree: z.boolean().default(false),
+  /** Emit Access-Control-Allow-Origin: * on all responses (including validation errors). */
+  allowCors: z.boolean().default(false),
   /** The default success status. */
   status: httpSuccessStatusSchema.default(200),
   summary: z.string().min(1),

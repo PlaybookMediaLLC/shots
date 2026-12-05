@@ -26,11 +26,15 @@ func (s *Service) SocialSlackCall(ctx context.Context, socialOrg, id, method str
 	if err != nil {
 		return nil, err
 	}
-	if err = s.importSocialSlack(ctx, org, socialOrg, id); err != nil {
-		return nil, err
-	}
 	var connectionID string
-	if err = s.DB.QueryRowContext(ctx, `SELECT id FROM platform_slack_connection WHERE "organizationId"=$1 AND legacy_social_id=$2`, org, id).Scan(&connectionID); err != nil {
+	err = s.DB.QueryRowContext(ctx, `SELECT id FROM platform_slack_connection WHERE "organizationId"=$1 AND legacy_social_id=$2`, org, id).Scan(&connectionID)
+	if errors.Is(err, sql.ErrNoRows) {
+		if err = s.importSocialSlack(ctx, org, socialOrg, id); err != nil {
+			return nil, err
+		}
+		err = s.DB.QueryRowContext(ctx, `SELECT id FROM platform_slack_connection WHERE "organizationId"=$1 AND legacy_social_id=$2`, org, id).Scan(&connectionID)
+	}
+	if err != nil {
 		return nil, err
 	}
 	id = connectionID
@@ -52,26 +56,22 @@ func (s *Service) SocialSlackCall(ctx context.Context, socialOrg, id, method str
 	return s.connectionCall(ctx, org, id, method, payload)
 }
 func (s *Service) importSocialSlack(ctx context.Context, org, socialOrg, id string) error {
-	tx, err := s.DB.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	var token, team, name string
-	var refresh sql.NullString
-	var expires sql.NullTime
-	err = tx.QueryRowContext(ctx, `SELECT token,"internalId",name,"refreshToken","tokenExpiration" FROM "Integration" WHERE id=$1 AND "organizationId"=$2 AND "providerIdentifier"='slack' AND NOT disabled AND "deletedAt" IS NULL FOR UPDATE`, id, socialOrg).Scan(&token, &team, &name, &refresh, &expires)
-	if err != nil {
-		return err
-	}
 	var exists bool
-	if err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM platform_slack_connection WHERE legacy_social_id=$1 AND "organizationId"=$2)`, id, org).Scan(&exists); err != nil {
+	if err := s.DB.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM platform_slack_connection WHERE legacy_social_id=$1 AND "organizationId"=$2)`, id, org).Scan(&exists); err != nil {
 		return err
 	}
 	if exists {
 		return nil
 	}
-	if token, err = credentialcipher.Open(token, "integration.token"); err != nil {
+	var rawToken, team, name string
+	var refresh sql.NullString
+	var expires sql.NullTime
+	err := s.DB.QueryRowContext(ctx, `SELECT token,"internalId",name,"refreshToken","tokenExpiration" FROM "Integration" WHERE id=$1 AND "organizationId"=$2 AND "providerIdentifier"='slack' AND NOT disabled AND "deletedAt" IS NULL`, id, socialOrg).Scan(&rawToken, &team, &name, &refresh, &expires)
+	if err != nil {
+		return err
+	}
+	token, err := credentialcipher.Open(rawToken, "integration.token")
+	if err != nil {
 		return err
 	}
 	if refresh.Valid {
@@ -100,6 +100,25 @@ func (s *Service) importSocialSlack(ctx context.Context, org, socialOrg, id stri
 	encrypted, err := seal(raw)
 	if err != nil {
 		return err
+	}
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var currentRawToken, currentTeam string
+	err = tx.QueryRowContext(ctx, `SELECT token,"internalId" FROM "Integration" WHERE id=$1 AND "organizationId"=$2 AND "providerIdentifier"='slack' AND NOT disabled AND "deletedAt" IS NULL FOR UPDATE`, id, socialOrg).Scan(&currentRawToken, &currentTeam)
+	if err != nil {
+		return err
+	}
+	if err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM platform_slack_connection WHERE legacy_social_id=$1 AND "organizationId"=$2)`, id, org).Scan(&exists); err != nil {
+		return err
+	}
+	if exists {
+		return nil
+	}
+	if currentRawToken != rawToken || currentTeam != team {
+		return &slackError{Code: "reconnect_required"}
 	}
 	installation := cuid.New()
 	_, err = tx.ExecContext(ctx, `INSERT INTO platform_slack_installation(id,app_id,team_id,team_name,encrypted_credentials,scopes,expires_at) VALUES($1,$2,$3,$4,$5,'["channels:read","chat:write","groups:read","channels:join","chat:write.customize"]',$6)`, installation, "legacy-social:"+id, team, name, encrypted, expires)

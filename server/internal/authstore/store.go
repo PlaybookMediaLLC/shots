@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"sort"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -376,9 +377,7 @@ func (s *Store) Execute(ctx context.Context, request Request) (*Result, error) {
 	q := &query{columns: schema[request.Model], table: quote(request.Model)}
 	if (request.Model == "oauthRefreshToken" || request.Model == "oauthAccessToken") &&
 		(request.Op == "findOne" || request.Op == "findMany" || request.Op == "count") {
-		q.guard = fmt.Sprintf(`EXISTS (SELECT 1 FROM "session" s JOIN "user" u ON u.id=s."userId"
-			WHERE s.id=%[1]s."sessionId" AND s."userId"=%[1]s."userId" AND s."expiresAt">now()
-			AND (NOT coalesce(u.banned,false) OR u."banExpires"<now()))`, q.table)
+		q.guard = oauthTokenGuard(q.table)
 	}
 	switch request.Op {
 	case "create":
@@ -427,9 +426,11 @@ func (s *Store) Execute(ctx context.Context, request Request) (*Result, error) {
 			}
 			return s.joined(ctx, request, result)
 		}
-		if request.Limit > 0 {
-			statement += fmt.Sprintf(" LIMIT %d", request.Limit)
+		limit := request.Limit
+		if limit <= 0 {
+			limit = defaultFindManyLimit
 		}
+		statement += fmt.Sprintf(" LIMIT %d", limit)
 		if request.Offset > 0 {
 			statement += fmt.Sprintf(" OFFSET %d", request.Offset)
 		}
@@ -508,8 +509,9 @@ func (s *Store) Execute(ctx context.Context, request Request) (*Result, error) {
 }
 
 // joined nests each join's rows under its model name. Every join is an
-// ordinary read of that model through Execute, so its scoping and guards apply,
-// batched per joined model via IN (...) instead of N+1 sequential queries.
+// ordinary read of that model through Execute (or a SQL-bounded chunked read
+// with the exact same scoping and guards), batched per joined model via IN (...)
+// instead of N+1 sequential queries.
 func (s *Store) joined(ctx context.Context, request Request, result *Result) (*Result, error) {
 	rows := result.Rows
 	if request.Op == "findOne" {
@@ -562,17 +564,17 @@ func (s *Store) joined(ctx context.Context, request Request, result *Result) (*R
 				grouped[key] = found.Rows
 			}
 		} else if len(values) > 1 {
+			perParentLimit := join.Limit
+			if one {
+				perParentLimit = 1
+			}
 			for start := 0; start < len(values); start += joinChunkSize {
 				chunk := values[start:min(start+joinChunkSize, len(values))]
-				found, err := s.Execute(ctx, Request{
-					Model: model,
-					Op:    "findMany",
-					Where: []Where{{Field: join.On.To, Operator: "in", Value: chunk}},
-				})
+				foundRows, err := s.joinedChunk(ctx, model, join.On.To, chunk, perParentLimit)
 				if err != nil {
 					return nil, err
 				}
-				for _, item := range found.Rows {
+				for _, item := range foundRows {
 					key := fmt.Sprint(item[join.On.To])
 					if one {
 						if len(grouped[key]) == 0 {
@@ -580,7 +582,7 @@ func (s *Store) joined(ctx context.Context, request Request, result *Result) (*R
 						}
 						continue
 					}
-					if join.Limit > 0 && len(grouped[key]) >= join.Limit {
+					if perParentLimit > 0 && len(grouped[key]) >= perParentLimit {
 						continue
 					}
 					grouped[key] = append(grouped[key], item)
@@ -612,6 +614,67 @@ func (s *Store) joined(ctx context.Context, request Request, result *Result) (*R
 		}
 	}
 	return result, nil
+}
+
+const defaultFindManyLimit = 10000
+
+func oauthTokenGuard(table string) string {
+	return fmt.Sprintf(`EXISTS (SELECT 1 FROM "session" s JOIN "user" u ON u.id=s."userId"
+			WHERE s.id=%[1]s."sessionId" AND s."userId"=%[1]s."userId" AND s."expiresAt">now()
+			AND (NOT coalesce(u.banned,false) OR u."banExpires"<now()))`, table)
+}
+
+// joinedChunk loads joined child rows for a chunk of parent keys, enforcing the
+// same table allowlist, SCIM scoping, and OAuth token session guards as Execute
+// while pushing per-parent limits into SQL via ROW_NUMBER() windowing.
+func (s *Store) joinedChunk(ctx context.Context, model, toField string, chunk []any, perParentLimit int) ([]map[string]any, error) {
+	req, err := scopeSCIMRequest(Request{
+		Model: model,
+		Op:    "findMany",
+		Where: []Where{{Field: toField, Operator: "in", Value: chunk}},
+	})
+	if err != nil {
+		return nil, err
+	}
+	if !tables[req.Model] {
+		return nil, fmt.Errorf("%w: model %q", ErrInvalid, req.Model)
+	}
+	schema, err := s.schema(ctx)
+	if err != nil {
+		return nil, err
+	}
+	q := &query{columns: schema[req.Model], table: quote(req.Model)}
+	if req.Model == "oauthRefreshToken" || req.Model == "oauthAccessToken" {
+		q.guard = oauthTokenGuard(q.table)
+	}
+	filter, err := q.filter(req.Where)
+	if err != nil {
+		return nil, err
+	}
+	effectiveLimit := perParentLimit
+	if effectiveLimit <= 0 {
+		effectiveLimit = defaultFindManyLimit
+	}
+	partitionCol, err := q.field(toField)
+	if err != nil {
+		return nil, err
+	}
+	colNames := make([]string, 0, len(q.columns))
+	for name := range q.columns {
+		colNames = append(colNames, name)
+	}
+	sort.Strings(colNames)
+	quotedCols := make([]string, len(colNames))
+	for i, name := range colNames {
+		quotedCols[i] = quote(name)
+	}
+	colList := strings.Join(quotedCols, ", ")
+	q.args = append(q.args, effectiveLimit)
+	statement := fmt.Sprintf(
+		"SELECT %[1]s FROM (SELECT %[1]s, ROW_NUMBER() OVER (PARTITION BY %[2]s) AS _authstore_rn FROM %[3]s WHERE %[4]s) AS _authstore_j WHERE _authstore_rn <= $%[5]d",
+		colList, partitionCol, q.table, filter, len(q.args),
+	)
+	return s.rows(ctx, statement, q.args)
 }
 
 func (s *Store) affected(ctx context.Context, statement string, args []any) (*Result, error) {

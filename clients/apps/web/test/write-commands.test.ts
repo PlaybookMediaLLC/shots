@@ -92,9 +92,10 @@ test('an empty post offers no AI command, because each one acts on written words
 })
 
 test('tables and math are left out where the platform refuses images', () => {
-  const tiktok = ids(commandsFor(context({ channel: 'tiktok' })))
-  assert.ok(!tiktok.includes('insert-table'))
-  assert.ok(!tiktok.includes('insert-math'))
+  const youtube = ids(commandsFor(context({ channel: 'youtube' })))
+  assert.ok(!youtube.includes('insert-table'))
+  assert.ok(!youtube.includes('insert-math'))
+  assert.ok(ids(commandsFor(context({ channel: 'tiktok' }))).includes('insert-table'))
   assert.ok(ids(commandsFor(context())).includes('insert-table'))
 })
 

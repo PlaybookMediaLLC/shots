@@ -366,6 +366,90 @@ func (_c *PlatformAppConnectionCreate) SetNillableLastAutoAuthenticatedAt(v *tim
 	return _c
 }
 
+// SetEnvironmentProfileID sets the "environment_profile_id" field.
+func (_c *PlatformAppConnectionCreate) SetEnvironmentProfileID(v string) *PlatformAppConnectionCreate {
+	_c.mutation.SetEnvironmentProfileID(v)
+	return _c
+}
+
+// SetNillableEnvironmentProfileID sets the "environment_profile_id" field if the given value is not nil.
+func (_c *PlatformAppConnectionCreate) SetNillableEnvironmentProfileID(v *string) *PlatformAppConnectionCreate {
+	if v != nil {
+		_c.SetEnvironmentProfileID(*v)
+	}
+	return _c
+}
+
+// SetRuntimeProvider sets the "runtime_provider" field.
+func (_c *PlatformAppConnectionCreate) SetRuntimeProvider(v string) *PlatformAppConnectionCreate {
+	_c.mutation.SetRuntimeProvider(v)
+	return _c
+}
+
+// SetNillableRuntimeProvider sets the "runtime_provider" field if the given value is not nil.
+func (_c *PlatformAppConnectionCreate) SetNillableRuntimeProvider(v *string) *PlatformAppConnectionCreate {
+	if v != nil {
+		_c.SetRuntimeProvider(*v)
+	}
+	return _c
+}
+
+// SetBrowserbaseContextID sets the "browserbase_context_id" field.
+func (_c *PlatformAppConnectionCreate) SetBrowserbaseContextID(v string) *PlatformAppConnectionCreate {
+	_c.mutation.SetBrowserbaseContextID(v)
+	return _c
+}
+
+// SetNillableBrowserbaseContextID sets the "browserbase_context_id" field if the given value is not nil.
+func (_c *PlatformAppConnectionCreate) SetNillableBrowserbaseContextID(v *string) *PlatformAppConnectionCreate {
+	if v != nil {
+		_c.SetBrowserbaseContextID(*v)
+	}
+	return _c
+}
+
+// SetAccessHeadersCiphertext sets the "access_headers_ciphertext" field.
+func (_c *PlatformAppConnectionCreate) SetAccessHeadersCiphertext(v string) *PlatformAppConnectionCreate {
+	_c.mutation.SetAccessHeadersCiphertext(v)
+	return _c
+}
+
+// SetNillableAccessHeadersCiphertext sets the "access_headers_ciphertext" field if the given value is not nil.
+func (_c *PlatformAppConnectionCreate) SetNillableAccessHeadersCiphertext(v *string) *PlatformAppConnectionCreate {
+	if v != nil {
+		_c.SetAccessHeadersCiphertext(*v)
+	}
+	return _c
+}
+
+// SetAuthStrategy sets the "auth_strategy" field.
+func (_c *PlatformAppConnectionCreate) SetAuthStrategy(v string) *PlatformAppConnectionCreate {
+	_c.mutation.SetAuthStrategy(v)
+	return _c
+}
+
+// SetNillableAuthStrategy sets the "auth_strategy" field if the given value is not nil.
+func (_c *PlatformAppConnectionCreate) SetNillableAuthStrategy(v *string) *PlatformAppConnectionCreate {
+	if v != nil {
+		_c.SetAuthStrategy(*v)
+	}
+	return _c
+}
+
+// SetKmsKeyID sets the "kms_key_id" field.
+func (_c *PlatformAppConnectionCreate) SetKmsKeyID(v string) *PlatformAppConnectionCreate {
+	_c.mutation.SetKmsKeyID(v)
+	return _c
+}
+
+// SetNillableKmsKeyID sets the "kms_key_id" field if the given value is not nil.
+func (_c *PlatformAppConnectionCreate) SetNillableKmsKeyID(v *string) *PlatformAppConnectionCreate {
+	if v != nil {
+		_c.SetKmsKeyID(*v)
+	}
+	return _c
+}
+
 // SetCreatedAt sets the "created_at" field.
 func (_c *PlatformAppConnectionCreate) SetCreatedAt(v time.Time) *PlatformAppConnectionCreate {
 	_c.mutation.SetCreatedAt(v)
@@ -451,6 +535,14 @@ func (_c *PlatformAppConnectionCreate) defaults() {
 		v := platformappconnection.DefaultLeaseToken
 		_c.mutation.SetLeaseToken(v)
 	}
+	if _, ok := _c.mutation.RuntimeProvider(); !ok {
+		v := platformappconnection.DefaultRuntimeProvider
+		_c.mutation.SetRuntimeProvider(v)
+	}
+	if _, ok := _c.mutation.AuthStrategy(); !ok {
+		v := platformappconnection.DefaultAuthStrategy
+		_c.mutation.SetAuthStrategy(v)
+	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
 		v := platformappconnection.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
@@ -509,6 +601,12 @@ func (_c *PlatformAppConnectionCreate) check() error {
 	}
 	if _, ok := _c.mutation.CreatedByUserID(); !ok {
 		return &ValidationError{Name: "created_by_user_id", err: errors.New(`ent: missing required field "PlatformAppConnection.created_by_user_id"`)}
+	}
+	if _, ok := _c.mutation.RuntimeProvider(); !ok {
+		return &ValidationError{Name: "runtime_provider", err: errors.New(`ent: missing required field "PlatformAppConnection.runtime_provider"`)}
+	}
+	if _, ok := _c.mutation.AuthStrategy(); !ok {
+		return &ValidationError{Name: "auth_strategy", err: errors.New(`ent: missing required field "PlatformAppConnection.auth_strategy"`)}
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
 		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "PlatformAppConnection.created_at"`)}
@@ -674,6 +772,30 @@ func (_c *PlatformAppConnectionCreate) createSpec() (*PlatformAppConnection, *sq
 	if value, ok := _c.mutation.LastAutoAuthenticatedAt(); ok {
 		_spec.SetField(platformappconnection.FieldLastAutoAuthenticatedAt, field.TypeTime, value)
 		_node.LastAutoAuthenticatedAt = &value
+	}
+	if value, ok := _c.mutation.EnvironmentProfileID(); ok {
+		_spec.SetField(platformappconnection.FieldEnvironmentProfileID, field.TypeString, value)
+		_node.EnvironmentProfileID = &value
+	}
+	if value, ok := _c.mutation.RuntimeProvider(); ok {
+		_spec.SetField(platformappconnection.FieldRuntimeProvider, field.TypeString, value)
+		_node.RuntimeProvider = value
+	}
+	if value, ok := _c.mutation.BrowserbaseContextID(); ok {
+		_spec.SetField(platformappconnection.FieldBrowserbaseContextID, field.TypeString, value)
+		_node.BrowserbaseContextID = &value
+	}
+	if value, ok := _c.mutation.AccessHeadersCiphertext(); ok {
+		_spec.SetField(platformappconnection.FieldAccessHeadersCiphertext, field.TypeString, value)
+		_node.AccessHeadersCiphertext = &value
+	}
+	if value, ok := _c.mutation.AuthStrategy(); ok {
+		_spec.SetField(platformappconnection.FieldAuthStrategy, field.TypeString, value)
+		_node.AuthStrategy = value
+	}
+	if value, ok := _c.mutation.KmsKeyID(); ok {
+		_spec.SetField(platformappconnection.FieldKmsKeyID, field.TypeString, value)
+		_node.KmsKeyID = &value
 	}
 	if value, ok := _c.mutation.CreatedAt(); ok {
 		_spec.SetField(platformappconnection.FieldCreatedAt, field.TypeTime, value)

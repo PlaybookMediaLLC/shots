@@ -12,6 +12,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/apikey"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/member"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/user"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/activity"
 )
 
@@ -81,8 +82,12 @@ func recordDiscussionActivity(ctx context.Context, tx *ent.Tx, actor Actor, draf
 	if err != nil {
 		return err
 	}
+	if len(before.Threads) == 0 && len(after.Threads) == 0 {
+		next["users"] = map[string]any{}
+		return nil
+	}
 	// Full-document API writes cannot acquire comment authority implicitly.
-	if actor.Kind == "api_key" && (len(before.Threads) > 0 || len(after.Threads) > 0) && !reflect.DeepEqual(before.Threads, after.Threads) {
+	if actor.Kind == "api_key" && !reflect.DeepEqual(before.Threads, after.Threads) {
 		if err = NewConfiguration(tx.Client()).authorizeDraftComments(ctx, actor); err != nil {
 			return err
 		}
@@ -98,13 +103,13 @@ func recordDiscussionActivity(ctx context.Context, tx *ent.Tx, actor Actor, draf
 			oldThread[comment.ID] = thread.ID
 		}
 	}
-	members, err := tx.Member.Query().Where(member.OrganizationID(actor.OrganizationID)).All(ctx)
+	memberUserIDs, err := tx.Member.Query().Where(member.OrganizationID(actor.OrganizationID)).Select(member.FieldUserID).Strings(ctx)
 	if err != nil {
 		return err
 	}
-	eligible := map[string]bool{}
-	for _, m := range members {
-		eligible[m.UserID] = true
+	eligible := make(map[string]bool, len(memberUserIDs))
+	for _, uid := range memberUserIDs {
+		eligible[uid] = true
 	}
 	seen := map[string]bool{}
 	for _, thread := range after.Threads {
@@ -174,15 +179,20 @@ func recordDiscussionActivity(ctx context.Context, tx *ent.Tx, actor Actor, draf
 	}
 	// Display names come from the same verified users as authors, not caller-supplied profile maps.
 	users := map[string]any{}
-	for userID := range eligible {
-		person, err := tx.User.Get(ctx, userID)
+	if len(memberUserIDs) > 0 {
+		people, err := tx.User.Query().Where(user.IDIn(memberUserIDs...)).
+			Select(user.FieldID, user.FieldName, user.FieldImage).All(ctx)
 		if err != nil {
 			return err
 		}
-		users[userID] = map[string]any{"id": person.ID, "name": person.Name, "avatarUrl": person.Image}
+		for _, person := range people {
+			users[person.ID] = map[string]any{"id": person.ID, "name": person.Name, "avatarUrl": person.Image}
+		}
 	}
 	// Rebuild key author names from server records on every human or agent save.
 	// Removed keys retain an explicit attribution without retaining their secret.
+	keyIDs := []string{}
+	seenKeys := map[string]struct{}{}
 	for _, thread := range after.Threads {
 		ids := []string{thread.UserID}
 		for _, comment := range thread.Comments {
@@ -193,20 +203,33 @@ func recordDiscussionActivity(ctx context.Context, tx *ent.Tx, actor Actor, draf
 			if !ok {
 				continue
 			}
-			if _, exists := users[id]; exists {
+			if _, exists := seenKeys[keyID]; exists {
 				continue
 			}
+			seenKeys[keyID] = struct{}{}
+			keyIDs = append(keyIDs, keyID)
+		}
+	}
+	if len(keyIDs) > 0 {
+		keys, keyErr := tx.Apikey.Query().
+			Where(apikey.IDIn(keyIDs...), apikey.ReferenceID(actor.OrganizationID)).
+			Select(apikey.FieldID, apikey.FieldName).All(ctx)
+		if keyErr != nil {
+			return keyErr
+		}
+		keysByID := make(map[string]*ent.Apikey, len(keys))
+		for _, key := range keys {
+			keysByID[key.ID] = key
+		}
+		for _, keyID := range keyIDs {
 			name := "Removed API key"
-			key, keyErr := tx.Apikey.Query().Where(apikey.ID(keyID), apikey.ReferenceID(actor.OrganizationID)).Only(ctx)
-			if keyErr != nil && !ent.IsNotFound(keyErr) {
-				return keyErr
-			}
-			if key != nil {
+			if key := keysByID[keyID]; key != nil {
 				name = "API key"
 				if key.Name != nil && strings.TrimSpace(*key.Name) != "" {
 					name = *key.Name + " (API key)"
 				}
 			}
+			id := "api-key:" + keyID
 			users[id] = map[string]any{"id": id, "name": name, "avatarUrl": nil}
 		}
 	}

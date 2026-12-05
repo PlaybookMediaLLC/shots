@@ -364,6 +364,234 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/capture/connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List authenticated capture connections
+         * @description Lists authenticated app capture connections without exposing stored sessions, access headers, or vault secrets. Requires `artifact:read`.
+         */
+        get: operations["listCaptureConnections"];
+        put?: never;
+        /**
+         * Create an authenticated capture connection
+         * @description Creates an authenticated app capture connection bound to an environment, host allowlist, and browser runtime. Requires a signed-in workspace admin session.
+         */
+        post: operations["createCaptureConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/capture/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List authenticated capture jobs
+         * @description Lists recent authenticated capture jobs with safe status phases, focus boxes, and linked asset IDs. Requires `artifact:read`.
+         */
+        get: operations["listCaptureJobs"];
+        put?: never;
+        /**
+         * Queue an authenticated capture job
+         * @description Queues an authenticated screenshot capture job for an active recipe version (requires `source:write` or a workspace session). Setting `test: true` to validate a draft recipe requires a signed-in workspace admin session.
+         */
+        post: operations["createCaptureJob"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/capture/recipes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List authenticated capture recipes
+         * @description Lists immutable authenticated capture recipe versions in the workspace. Requires `artifact:read`.
+         */
+        get: operations["listCaptureRecipes"];
+        put?: never;
+        /**
+         * Create a capture recipe version
+         * @description Creates a new draft capture recipe version bound to a product surface and authenticated connection. Requires a signed-in workspace admin session.
+         */
+        post: operations["createCaptureRecipe"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/environments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List workspace environment profiles
+         * @description Lists reusable staging, production, and preview environment profiles without exposing write-only access headers. Requires `artifact:read`.
+         */
+        get: operations["listEnvironments"];
+        put?: never;
+        /**
+         * Create a workspace environment profile
+         * @description Creates a reusable staging, production, or ephemeral preview environment profile with optional AWS KMS encrypted access headers. Requires a signed-in workspace admin session.
+         */
+        post: operations["createEnvironment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/environments/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a workspace environment profile
+         * @description Deletes a workspace environment profile and clears its encrypted access headers. Requires a signed-in workspace admin session.
+         */
+        delete: operations["deleteEnvironment"];
+        options?: never;
+        head?: never;
+        /**
+         * Update a workspace environment profile
+         * @description Updates an environment profile in place, including its runtime provider, PR preview patterns, and write-only access headers. Requires a signed-in workspace admin session.
+         */
+        patch: operations["updateEnvironment"];
+        trace?: never;
+    };
+    "/api/v1/capture/connections/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update an authenticated capture connection
+         * @description Updates mutable settings on an authenticated capture connection (hosts, protected path, runtime, auth strategy, BYOK KMS key, or access headers). Origin and expected account stay immutable. Requires a signed-in workspace admin session.
+         */
+        patch: operations["updateCaptureConnection"];
+        trace?: never;
+    };
+    "/api/v1/surfaces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List workspace product surfaces
+         * @description Lists tracked product surfaces with their target URLs, environment bindings, feature tags, and repository code-path globs. Requires `artifact:read`.
+         */
+        get: operations["listProductSurfaces"];
+        put?: never;
+        /**
+         * Create a workspace product surface
+         * @description Creates a tracked product surface with environment binding, feature tags, and optional code-path globs for diff-to-surface routing. Requires a signed-in workspace admin session.
+         */
+        post: operations["createProductSurface"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/surfaces/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a workspace product surface
+         * @description Deletes a workspace product surface. Requires a signed-in workspace admin session.
+         */
+        delete: operations["deleteProductSurface"];
+        options?: never;
+        head?: never;
+        /**
+         * Update a workspace product surface
+         * @description Updates a workspace product surface, including its environment, feature tags, and code-path globs. Requires a signed-in workspace admin session.
+         */
+        patch: operations["updateProductSurface"];
+        trace?: never;
+    };
+    "/api/v1/capture/probe-url": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Probe a staging or app URL for protection and runtime
+         * @description Safely probes a staging or production URL to detect Vercel Deployment Protection, Cloudflare Access, WAF challenges, or private VPC networks and pre-fill onboarding settings. Requires a signed-in workspace admin session.
+         */
+        post: operations["probeCaptureUrl"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/capture/jobs/{id}/motion-clip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Render a branded MP4 launch clip from a capture job
+         * @description Queues server-side branded MP4 launch clip rendering on the isolated video worker from a completed capture job. Requires `source:write` or a workspace session.
+         */
+        post: operations["requestCaptureMotionClip"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/github/sources/{sourceId}/production": {
         parameters: {
             query?: never;
@@ -2464,6 +2692,154 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/social-sets/{id}/pillars": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List content pillars for a social set
+         * @description Lists structured audience-growth content pillars for a visible social set.
+         */
+        get: operations["listContentPillars"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/social-sets/{id}/weekly-digest/run-now": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run weekly proof digest now
+         * @description Gathers the past 7 days of real shipping signals and generates 3-5 review-ready draft posts aligned with active content pillars. Never auto-approves or auto-publishes.
+         */
+        post: operations["runWeeklyProofDigest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/swipe-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List workspace swipe file items
+         * @description Lists saved inspiration snippets, hooks, and bookmarked posts in the workspace Swipe File.
+         */
+        get: operations["listSwipeItems"];
+        put?: never;
+        /**
+         * Save a swipe file item
+         * @description Saves an inspiration quote, hook, or bookmarked post into the workspace Swipe File.
+         */
+        post: operations["createSwipeItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/engage/opportunities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List engagement opportunities
+         * @description Lists compliant public conversations surfaced across Hacker News, Bluesky, and Reddit for human-reviewed helpful replies. Never posts automated replies.
+         */
+        get: operations["listEngagementOpportunities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/short-links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List tracked short links
+         * @description Lists workspace-scoped tracked short links and click counts.
+         */
+        get: operations["listShortLinks"];
+        put?: never;
+        /**
+         * Create a tracked short link
+         * @description Creates a tracked redirect link with automatic UTM query parameters.
+         */
+        post: operations["createShortLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/attribution/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get social attribution summary
+         * @description Returns short-link clicks by platform and attributed signups by source.
+         */
+        get: operations["getAttributionSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/social-sets/{id}/growth-briefs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List inspectable weekly growth briefs
+         * @description Lists inspectable weekly growth briefs with evidence-backed format, cadence, and attribution insights (RFC 040).
+         */
+        get: operations["listGrowthBriefs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/openapi.json": {
         parameters: {
             query?: never;
@@ -2931,6 +3307,551 @@ export interface components {
             manifestSha256: string;
             audienceIds: string[];
         };
+        CreateCaptureConnectionRequest: {
+            name: string;
+            sourceAppId?: string;
+            /** @enum {string} */
+            environment: "production" | "staging" | "demo" | "development";
+            origin: string;
+            hosts: string[];
+            loginHosts: string[];
+            protectedPath: string;
+            identitySelector: "" | string;
+            expectedAccount: string;
+            bootstrapUrl?: string;
+            bootstrapSecret?: string;
+            environmentProfileId?: string;
+            /** @enum {string} */
+            runtimeProvider?: "cloudflare" | "browserbase" | "private_runner";
+            /** @enum {string} */
+            authStrategy?: "live_view" | "bootstrap_hmac" | "password_totp" | "email_otp" | "clerk_token" | "supabase_admin" | "browserbase_context";
+            kmsKeyId?: string;
+            accessHeaders?: {
+                name: string;
+                value: string;
+                targetHosts: string[];
+            }[];
+            assignTestEmail?: boolean;
+        };
+        CaptureConnectionResponse: {
+            connection: {
+                name: string;
+                sourceAppId: string | null;
+                /** @enum {string} */
+                environment: "production" | "staging" | "demo" | "development";
+                origin: string;
+                hosts: string[];
+                loginHosts: string[];
+                protectedPath: string;
+                identitySelector: "" | string;
+                expectedAccount: string;
+                bootstrapUrl?: string | null;
+                environmentProfileId?: string | null;
+                /** @enum {string} */
+                runtimeProvider?: "cloudflare" | "browserbase" | "private_runner";
+                /** @enum {string} */
+                authStrategy?: "live_view" | "bootstrap_hmac" | "password_totp" | "email_otp" | "clerk_token" | "supabase_admin" | "browserbase_context";
+                kmsKeyId?: string | null;
+                id: string;
+                /** @enum {string} */
+                status: "CONNECTING" | "READY" | "NEEDS_AUTH" | "REVOKED";
+                generation: number;
+                validatedAt: string | null;
+                stateExpiresAt: string | null;
+                connectPhase: string | null;
+                failureCode: string | null;
+                discoveredRoutes?: {
+                    path: string;
+                    label: string;
+                }[];
+                hasBootstrap?: boolean;
+                hasBrowserbaseContext?: boolean;
+                hasAccessHeaders?: boolean;
+                revokedAt: string | null;
+                createdAt: string;
+                updatedAt: string;
+            };
+        };
+        CreateCaptureJobRequest: {
+            recipeId: string;
+            test?: boolean;
+        };
+        CaptureJobResponse: {
+            job: {
+                id: string;
+                recipeId: string;
+                recipeVersion: number;
+                /** @enum {string} */
+                kind: "test" | "manual" | "agent" | "deployment";
+                /** @enum {string} */
+                phase: "QUEUED" | "WAITING_DEPLOYMENT" | "RUNNING" | "NEEDS_AUTH" | "SUCCEEDED" | "FAILED" | "CANCELLED";
+                surfaceId: string | null;
+                connectionId: string | null;
+                deploymentEventId: string | null;
+                expectedRevision: string | null;
+                surfaceCaptureId: string | null;
+                assetId: string | null;
+                failureCode: string | null;
+                attempts: number;
+                createdAt: string;
+                updatedAt: string;
+                releaseChange?: string | null;
+                navigationActions?: {
+                    kind: string;
+                    path: string;
+                }[];
+                focusBox?: {
+                    x: number;
+                    y: number;
+                    w: number;
+                    h: number;
+                };
+                sequenceAssetIds?: string[];
+                targetOriginOverride?: string | null;
+                motionClipAssetId?: string | null;
+            };
+        };
+        CreateCaptureRecipeRequest: {
+            name: string;
+            surfaceId: string;
+            connectionId: string;
+            definition: {
+                /** @constant */
+                schemaVersion: 1;
+                viewport: {
+                    width: number;
+                    height: number;
+                    scale?: 1 | 2;
+                };
+                steps: {
+                    /** @enum {string} */
+                    kind: "NAVIGATE" | "WAIT_FOR" | "SELECT_TAB";
+                    path?: string;
+                    selector?: string;
+                    timeoutMs?: number;
+                }[];
+                markers: string[];
+                forbidden?: string[];
+                masks?: string[];
+                optionalMasks?: string[];
+                /** @enum {string} */
+                maskStyle?: "solid" | "blur";
+                /** @enum {string} */
+                colorScheme?: "light" | "dark";
+                verifyWithVision?: boolean;
+                suppressOverlays?: boolean;
+                freezeAnimations?: boolean;
+                failIfContains?: string[];
+                hygieneRules?: {
+                    selector: string;
+                    replaceText?: string;
+                    hide?: boolean;
+                }[];
+                sequenceShots?: number;
+                version?: {
+                    path?: string;
+                    selector?: string;
+                };
+                allowedPostPaths?: string[];
+                /** @enum {string} */
+                crop?: "marker";
+                navigation?: {
+                    objective: string;
+                    maxSteps: number;
+                    creditLimit: number;
+                    useVision?: boolean;
+                    allowSearchFill?: boolean;
+                };
+            };
+        };
+        CaptureRecipeResponse: {
+            recipe: {
+                id: string;
+                name: string;
+                version: number;
+                /** @enum {string} */
+                status: "DRAFT" | "ACTIVE" | "ARCHIVED";
+                surfaceId: string | null;
+                connectionId: string | null;
+                hash: string | null;
+                definition: {
+                    /** @constant */
+                    schemaVersion: 1;
+                    viewport: {
+                        width: number;
+                        height: number;
+                        scale?: 1 | 2;
+                    };
+                    steps: {
+                        /** @enum {string} */
+                        kind: "NAVIGATE" | "WAIT_FOR" | "SELECT_TAB";
+                        path?: string;
+                        selector?: string;
+                        timeoutMs?: number;
+                    }[];
+                    markers: string[];
+                    forbidden?: string[];
+                    masks?: string[];
+                    optionalMasks?: string[];
+                    /** @enum {string} */
+                    maskStyle?: "solid" | "blur";
+                    /** @enum {string} */
+                    colorScheme?: "light" | "dark";
+                    verifyWithVision?: boolean;
+                    suppressOverlays?: boolean;
+                    freezeAnimations?: boolean;
+                    failIfContains?: string[];
+                    hygieneRules?: {
+                        selector: string;
+                        replaceText?: string;
+                        hide?: boolean;
+                    }[];
+                    sequenceShots?: number;
+                    version?: {
+                        path?: string;
+                        selector?: string;
+                    };
+                    allowedPostPaths?: string[];
+                    /** @enum {string} */
+                    crop?: "marker";
+                    navigation?: {
+                        objective: string;
+                        maxSteps: number;
+                        creditLimit: number;
+                        useVision?: boolean;
+                        allowSearchFill?: boolean;
+                    };
+                };
+                testedAt: string | null;
+                createdAt: string;
+            };
+        };
+        CreateEnvironmentProfileRequest: {
+            sourceAppId?: string;
+            slug: string;
+            name: string;
+            /** @enum {string} */
+            runtimeProvider?: "cloudflare" | "browserbase" | "private_runner";
+            allowEphemeralPreviews?: boolean;
+            previewHostPatterns?: string[];
+            accessHeaders?: {
+                name: string;
+                value: string;
+                targetHosts: string[];
+            }[];
+            wafBypassHeaderName?: string;
+            privateRunnerId?: string;
+        };
+        EnvironmentProfileResponse: {
+            environment: {
+                id: string;
+                sourceAppId?: string | null;
+                slug: string;
+                name: string;
+                /** @enum {string} */
+                runtimeProvider: "cloudflare" | "browserbase" | "private_runner";
+                allowEphemeralPreviews: boolean;
+                previewHostPatterns: string[];
+                headerHostScopes: string[];
+                hasAccessHeaders: boolean;
+                wafBypassHeaderName?: string | null;
+                privateRunnerId?: string | null;
+                createdAt: string;
+                updatedAt: string;
+            };
+        };
+        DeleteEnvironmentProfileResponse: {
+            /** @constant */
+            deleted: true;
+        };
+        CaptureConnectionListResponse: {
+            available: boolean;
+            connections: {
+                name: string;
+                sourceAppId: string | null;
+                /** @enum {string} */
+                environment: "production" | "staging" | "demo" | "development";
+                origin: string;
+                hosts: string[];
+                loginHosts: string[];
+                protectedPath: string;
+                identitySelector: "" | string;
+                expectedAccount: string;
+                bootstrapUrl?: string | null;
+                environmentProfileId?: string | null;
+                /** @enum {string} */
+                runtimeProvider?: "cloudflare" | "browserbase" | "private_runner";
+                /** @enum {string} */
+                authStrategy?: "live_view" | "bootstrap_hmac" | "password_totp" | "email_otp" | "clerk_token" | "supabase_admin" | "browserbase_context";
+                kmsKeyId?: string | null;
+                id: string;
+                /** @enum {string} */
+                status: "CONNECTING" | "READY" | "NEEDS_AUTH" | "REVOKED";
+                generation: number;
+                validatedAt: string | null;
+                stateExpiresAt: string | null;
+                connectPhase: string | null;
+                failureCode: string | null;
+                discoveredRoutes?: {
+                    path: string;
+                    label: string;
+                }[];
+                hasBootstrap?: boolean;
+                hasBrowserbaseContext?: boolean;
+                hasAccessHeaders?: boolean;
+                revokedAt: string | null;
+                createdAt: string;
+                updatedAt: string;
+            }[];
+        };
+        CaptureJobListResponse: {
+            jobs: {
+                id: string;
+                recipeId: string;
+                recipeVersion: number;
+                /** @enum {string} */
+                kind: "test" | "manual" | "agent" | "deployment";
+                /** @enum {string} */
+                phase: "QUEUED" | "WAITING_DEPLOYMENT" | "RUNNING" | "NEEDS_AUTH" | "SUCCEEDED" | "FAILED" | "CANCELLED";
+                surfaceId: string | null;
+                connectionId: string | null;
+                deploymentEventId: string | null;
+                expectedRevision: string | null;
+                surfaceCaptureId: string | null;
+                assetId: string | null;
+                failureCode: string | null;
+                attempts: number;
+                createdAt: string;
+                updatedAt: string;
+                releaseChange?: string | null;
+                navigationActions?: {
+                    kind: string;
+                    path: string;
+                }[];
+                focusBox?: {
+                    x: number;
+                    y: number;
+                    w: number;
+                    h: number;
+                };
+                sequenceAssetIds?: string[];
+                targetOriginOverride?: string | null;
+                motionClipAssetId?: string | null;
+            }[];
+        };
+        CaptureRecipeListResponse: {
+            recipes: {
+                id: string;
+                name: string;
+                version: number;
+                /** @enum {string} */
+                status: "DRAFT" | "ACTIVE" | "ARCHIVED";
+                surfaceId: string | null;
+                connectionId: string | null;
+                hash: string | null;
+                definition: {
+                    /** @constant */
+                    schemaVersion: 1;
+                    viewport: {
+                        width: number;
+                        height: number;
+                        scale?: 1 | 2;
+                    };
+                    steps: {
+                        /** @enum {string} */
+                        kind: "NAVIGATE" | "WAIT_FOR" | "SELECT_TAB";
+                        path?: string;
+                        selector?: string;
+                        timeoutMs?: number;
+                    }[];
+                    markers: string[];
+                    forbidden?: string[];
+                    masks?: string[];
+                    optionalMasks?: string[];
+                    /** @enum {string} */
+                    maskStyle?: "solid" | "blur";
+                    /** @enum {string} */
+                    colorScheme?: "light" | "dark";
+                    verifyWithVision?: boolean;
+                    suppressOverlays?: boolean;
+                    freezeAnimations?: boolean;
+                    failIfContains?: string[];
+                    hygieneRules?: {
+                        selector: string;
+                        replaceText?: string;
+                        hide?: boolean;
+                    }[];
+                    sequenceShots?: number;
+                    version?: {
+                        path?: string;
+                        selector?: string;
+                    };
+                    allowedPostPaths?: string[];
+                    /** @enum {string} */
+                    crop?: "marker";
+                    navigation?: {
+                        objective: string;
+                        maxSteps: number;
+                        creditLimit: number;
+                        useVision?: boolean;
+                        allowSearchFill?: boolean;
+                    };
+                };
+                testedAt: string | null;
+                createdAt: string;
+            }[];
+        };
+        EnvironmentProfileListResponse: {
+            environments: {
+                id: string;
+                sourceAppId?: string | null;
+                slug: string;
+                name: string;
+                /** @enum {string} */
+                runtimeProvider: "cloudflare" | "browserbase" | "private_runner";
+                allowEphemeralPreviews: boolean;
+                previewHostPatterns: string[];
+                headerHostScopes: string[];
+                hasAccessHeaders: boolean;
+                wafBypassHeaderName?: string | null;
+                privateRunnerId?: string | null;
+                createdAt: string;
+                updatedAt: string;
+            }[];
+        };
+        UpdateCaptureConnectionRequest: {
+            name?: string;
+            hosts?: string[];
+            loginHosts?: string[];
+            protectedPath?: string;
+            identitySelector?: "" | string;
+            bootstrapUrl?: string;
+            bootstrapSecret?: string;
+            clearBootstrap?: boolean;
+            environmentProfileId?: string;
+            /** @enum {string} */
+            runtimeProvider?: "cloudflare" | "browserbase" | "private_runner";
+            /** @enum {string} */
+            authStrategy?: "live_view" | "bootstrap_hmac" | "password_totp" | "email_otp" | "clerk_token" | "supabase_admin" | "browserbase_context";
+            kmsKeyId?: string;
+            accessHeaders?: {
+                name: string;
+                value: string;
+                targetHosts: string[];
+            }[];
+            clearAccessHeaders?: boolean;
+        };
+        UpdateEnvironmentProfileRequest: {
+            name?: string;
+            /** @enum {string} */
+            runtimeProvider?: "cloudflare" | "browserbase" | "private_runner";
+            allowEphemeralPreviews?: boolean;
+            previewHostPatterns?: string[];
+            accessHeaders?: {
+                name: string;
+                value: string;
+                targetHosts: string[];
+            }[];
+            clearAccessHeaders?: boolean;
+            wafBypassHeaderName?: string;
+            privateRunnerId?: string;
+        };
+        CreateProductSurfaceRequest: {
+            description?: string;
+            /**
+             * @default production
+             * @enum {string}
+             */
+            environment: "production" | "staging" | "demo" | "development";
+            /** @default [] */
+            featureTags: string[];
+            name: string;
+            /** @default [] */
+            screenshotAssetIds: string[];
+            /** @default [] */
+            codePathGlobs: string[];
+            /** Format: uri */
+            url: string;
+        };
+        ProductSurfaceResponse: {
+            productSurface: {
+                id: string;
+                organizationId: string;
+                name: string;
+                slug: string;
+                url: string;
+                /** @enum {string} */
+                environment: "production" | "staging" | "demo" | "development";
+                environmentProfileId?: string | null;
+                description: string | null;
+                featureTags: string[];
+                codePathGlobs?: string[];
+                screenshotAssetIds: string[];
+                lastCapturedAt: string | null;
+                lastCaptureFailureCode: string | null;
+                createdAt: string;
+                updatedAt: string;
+            };
+        };
+        DeleteProductSurfaceResponse: {
+            /** @constant */
+            deleted: true;
+        };
+        ProductSurfaceListResponse: {
+            productSurfaces: {
+                id: string;
+                organizationId: string;
+                name: string;
+                slug: string;
+                url: string;
+                /** @enum {string} */
+                environment: "production" | "staging" | "demo" | "development";
+                environmentProfileId?: string | null;
+                description: string | null;
+                featureTags: string[];
+                codePathGlobs?: string[];
+                screenshotAssetIds: string[];
+                lastCapturedAt: string | null;
+                lastCaptureFailureCode: string | null;
+                createdAt: string;
+                updatedAt: string;
+            }[];
+        };
+        ProbeCaptureUrlRequest: {
+            url: string;
+        };
+        CaptureProbeResponse: {
+            probe: {
+                url: string;
+                reachable: boolean;
+                statusCode: number;
+                /** @enum {string} */
+                detectedProtection: "none" | "vercel_protection" | "cloudflare_access" | "waf_challenge" | "private_network" | "unreachable";
+                /** @enum {string} */
+                recommendedRuntime: "cloudflare" | "browserbase" | "private_runner";
+                recommendedHeaderType?: string;
+                recommendedHeaderName?: string;
+                summary: string;
+                setupSnippet?: string;
+            };
+        };
+        MotionClipRequestResponse: {
+            jobId: string;
+            workflowId: string;
+            assetId: string;
+            status: string;
+        };
+        UpdateProductSurfaceRequest: {
+            description?: string;
+            /** @enum {string} */
+            environment?: "production" | "staging" | "demo" | "development";
+            featureTags?: string[];
+            name?: string;
+            screenshotAssetIds?: string[];
+            codePathGlobs?: string[];
+            /** Format: uri */
+            url?: string;
+        };
         CalendarResult: {
             drafts: {
                 assetIds: string[];
@@ -3039,7 +3960,7 @@ export interface components {
                             [key: string]: unknown;
                         }[];
                         /** @enum {string} */
-                        channel: "x" | "linkedin" | "instagram" | "threads" | "bluesky" | "mastodon" | "tiktok" | "youtube" | "facebook" | "pinterest" | "gmb";
+                        channel: "x" | "linkedin" | "instagram" | "threads" | "bluesky" | "mastodon" | "tiktok" | "youtube" | "facebook" | "pinterest" | "gmb" | "devto" | "hashnode";
                         forkedFromVersion?: number;
                         /** @enum {string} */
                         mode: "synced" | "manual";
@@ -4657,7 +5578,7 @@ export interface components {
                             [key: string]: unknown;
                         }[];
                         /** @enum {string} */
-                        channel: "x" | "linkedin" | "instagram" | "threads" | "bluesky" | "mastodon" | "tiktok" | "youtube" | "facebook" | "pinterest" | "gmb";
+                        channel: "x" | "linkedin" | "instagram" | "threads" | "bluesky" | "mastodon" | "tiktok" | "youtube" | "facebook" | "pinterest" | "gmb" | "devto" | "hashnode";
                         forkedFromVersion?: number;
                         /** @enum {string} */
                         mode: "synced" | "manual";
@@ -4909,7 +5830,7 @@ export interface components {
                             [key: string]: unknown;
                         }[];
                         /** @enum {string} */
-                        channel: "x" | "linkedin" | "instagram" | "threads" | "bluesky" | "mastodon" | "tiktok" | "youtube" | "facebook" | "pinterest" | "gmb";
+                        channel: "x" | "linkedin" | "instagram" | "threads" | "bluesky" | "mastodon" | "tiktok" | "youtube" | "facebook" | "pinterest" | "gmb" | "devto" | "hashnode";
                         forkedFromVersion?: number;
                         /** @enum {string} */
                         mode: "synced" | "manual";
@@ -5067,7 +5988,7 @@ export interface components {
                         [key: string]: unknown;
                     }[];
                     /** @enum {string} */
-                    channel: "x" | "linkedin" | "instagram" | "threads" | "bluesky" | "mastodon" | "tiktok" | "youtube" | "facebook" | "pinterest" | "gmb";
+                    channel: "x" | "linkedin" | "instagram" | "threads" | "bluesky" | "mastodon" | "tiktok" | "youtube" | "facebook" | "pinterest" | "gmb" | "devto" | "hashnode";
                     forkedFromVersion?: number;
                     /** @enum {string} */
                     mode: "synced" | "manual";
@@ -5222,7 +6143,7 @@ export interface components {
             /** @enum {string} */
             kind?: "standard" | "reply" | "quote" | "repurpose" | "article";
             /** @enum {string} */
-            primaryPlatform?: "x" | "linkedin" | "instagram" | "threads" | "bluesky" | "mastodon" | "tiktok" | "youtube" | "facebook" | "pinterest" | "gmb";
+            primaryPlatform?: "x" | "linkedin" | "instagram" | "threads" | "bluesky" | "mastodon" | "tiktok" | "youtube" | "facebook" | "pinterest" | "gmb" | "devto" | "hashnode";
             /** Format: uuid */
             releaseId?: string;
             scratchpad?: string;
@@ -5336,7 +6257,7 @@ export interface components {
                         [key: string]: unknown;
                     }[];
                     /** @enum {string} */
-                    channel: "x" | "linkedin" | "instagram" | "threads" | "bluesky" | "mastodon" | "tiktok" | "youtube" | "facebook" | "pinterest" | "gmb";
+                    channel: "x" | "linkedin" | "instagram" | "threads" | "bluesky" | "mastodon" | "tiktok" | "youtube" | "facebook" | "pinterest" | "gmb" | "devto" | "hashnode";
                     forkedFromVersion?: number;
                     /** @enum {string} */
                     mode: "synced" | "manual";
@@ -5493,7 +6414,7 @@ export interface components {
                         [key: string]: unknown;
                     }[];
                     /** @enum {string} */
-                    channel: "x" | "linkedin" | "instagram" | "threads" | "bluesky" | "mastodon" | "tiktok" | "youtube" | "facebook" | "pinterest" | "gmb";
+                    channel: "x" | "linkedin" | "instagram" | "threads" | "bluesky" | "mastodon" | "tiktok" | "youtube" | "facebook" | "pinterest" | "gmb" | "devto" | "hashnode";
                     forkedFromVersion?: number;
                     /** @enum {string} */
                     mode: "synced" | "manual";
@@ -5649,7 +6570,7 @@ export interface components {
             /** @enum {string} */
             status?: "draft" | "archived";
             naturalPostingTime?: boolean;
-            primaryPlatform?: ("x" | "linkedin" | "instagram" | "threads" | "bluesky" | "mastodon" | "tiktok" | "youtube" | "facebook" | "pinterest" | "gmb") | "";
+            primaryPlatform?: ("x" | "linkedin" | "instagram" | "threads" | "bluesky" | "mastodon" | "tiktok" | "youtube" | "facebook" | "pinterest" | "gmb" | "devto" | "hashnode") | "";
             plannedFor?: string | "";
         };
         ContentDraftPostList: {
@@ -5915,7 +6836,7 @@ export interface components {
                             [key: string]: unknown;
                         }[];
                         /** @enum {string} */
-                        channel: "x" | "linkedin" | "instagram" | "threads" | "bluesky" | "mastodon" | "tiktok" | "youtube" | "facebook" | "pinterest" | "gmb";
+                        channel: "x" | "linkedin" | "instagram" | "threads" | "bluesky" | "mastodon" | "tiktok" | "youtube" | "facebook" | "pinterest" | "gmb" | "devto" | "hashnode";
                         forkedFromVersion?: number;
                         /** @enum {string} */
                         mode: "synced" | "manual";
@@ -6450,6 +7371,157 @@ export interface components {
                 failureReason: string | null;
                 expiresAt: string | null;
             } | null;
+        };
+        ContentPillarList: {
+            items: {
+                active: boolean;
+                createdAt: string;
+                description: string;
+                exampleAngles: string[];
+                id: string;
+                name: string;
+                requiresProof: boolean;
+                socialSetId: string | null;
+                sortOrder: number;
+                targetSharePct: number;
+                updatedAt: string;
+            }[];
+        };
+        WeeklyDigestRun: {
+            createdAt: string;
+            draftIds: string[];
+            errorMessage?: string | null;
+            id: string;
+            isoWeek: number;
+            isoYear: number;
+            pillarBreakdown: {
+                [key: string]: number;
+            };
+            signalCount: number;
+            socialSetId: string;
+            /** @enum {string} */
+            status: "RUNNING" | "READY_FOR_REVIEW" | "SKIPPED" | "FAILED";
+            summary: string;
+        };
+        SwipeItemList: {
+            items: {
+                authorHandle?: string | null;
+                content: string;
+                createdAt: string;
+                id: string;
+                platform?: string | null;
+                socialSetId?: string | null;
+                sourceUrl?: string | null;
+                tags: string[];
+                title: string;
+            }[];
+        };
+        SwipeItem: {
+            authorHandle?: string | null;
+            content: string;
+            createdAt: string;
+            id: string;
+            platform?: string | null;
+            socialSetId?: string | null;
+            sourceUrl?: string | null;
+            tags: string[];
+            title: string;
+        };
+        EngagementOpportunityList: {
+            items: {
+                authorHandle: string;
+                discoveredAt: string;
+                draftedReply?: string | null;
+                excerpt: string;
+                externalId: string;
+                id: string;
+                relevanceScore: number;
+                socialSetId?: string | null;
+                source: string;
+                /** @enum {string} */
+                status: "NEW" | "SAVED" | "REPLIED" | "DISMISSED";
+                title: string;
+                topicId?: string | null;
+                url: string;
+            }[];
+        };
+        ShortLinkList: {
+            items: {
+                clickCount: number;
+                code: string;
+                createdAt: string;
+                destinationUrl: string;
+                draftId?: string | null;
+                id: string;
+                lastClickedAt?: string | null;
+                platform?: string | null;
+                scheduledPostId?: string | null;
+                utmCampaign?: string | null;
+                utmMedium?: string | null;
+                utmSource?: string | null;
+            }[];
+        };
+        ShortLink: {
+            clickCount: number;
+            code: string;
+            createdAt: string;
+            destinationUrl: string;
+            draftId?: string | null;
+            id: string;
+            lastClickedAt?: string | null;
+            platform?: string | null;
+            scheduledPostId?: string | null;
+            utmCampaign?: string | null;
+            utmMedium?: string | null;
+            utmSource?: string | null;
+        };
+        AttributionSummary: {
+            attributedSignups: number;
+            clicksByPlatform: {
+                [key: string]: number;
+            };
+            organizationId: string;
+            signupsBySource: {
+                [key: string]: number;
+            };
+            topLinks: {
+                clickCount: number;
+                code: string;
+                createdAt: string;
+                destinationUrl: string;
+                draftId?: string | null;
+                id: string;
+                lastClickedAt?: string | null;
+                platform?: string | null;
+                scheduledPostId?: string | null;
+                utmCampaign?: string | null;
+                utmMedium?: string | null;
+                utmSource?: string | null;
+            }[];
+            totalClicks: number;
+            totalShortLinks: number;
+        };
+        GrowthBriefList: {
+            items: {
+                attributedSignups: number;
+                createdAt: string;
+                id: string;
+                insights: {
+                    applied: boolean;
+                    evidence: string;
+                    id: string;
+                    suggestedRule?: string;
+                    title: string;
+                }[];
+                periodEnd: string;
+                periodStart: string;
+                postsAnalyzed: number;
+                socialSetId: string;
+                topFormat: string;
+                topPillar: string;
+                totalClicks: number;
+                totalEngagements: number;
+            }[];
         };
         /** @description Every failing request returns this envelope. `code` is stable and safe to branch on; `error` and `message` carry the same human-readable text. */
         Error: {
@@ -8212,6 +9284,1033 @@ export interface operations {
             };
         };
     };
+    listCaptureConnections: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Capture connections returned. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptureConnectionListResponse"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The API key lacks the required workspace scope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description A required dependency is unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createCaptureConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCaptureConnectionRequest"];
+            };
+        };
+        responses: {
+            /** @description Capture connection created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptureConnectionResponse"];
+                };
+            };
+            /** @description The connection definition is invalid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The API key lacks the required workspace scope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description A connection with that name already exists. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description A required dependency is unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listCaptureJobs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Capture jobs returned. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptureJobListResponse"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The API key lacks the required workspace scope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description A required dependency is unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createCaptureJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCaptureJobRequest"];
+            };
+        };
+        responses: {
+            /** @description Capture job queued. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptureJobResponse"];
+                };
+            };
+            /** @description The capture job request is invalid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Test captures require a signed-in workspace admin session. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The recipe is archived or its connection was revoked. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description A required dependency is unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listCaptureRecipes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Capture recipes returned. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptureRecipeListResponse"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The API key lacks the required workspace scope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description A required dependency is unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createCaptureRecipe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCaptureRecipeRequest"];
+            };
+        };
+        responses: {
+            /** @description Capture recipe version created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptureRecipeResponse"];
+                };
+            };
+            /** @description The recipe definition is invalid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The API key lacks the required workspace scope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The connection was revoked or the recipe version conflicted. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description A required dependency is unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listEnvironments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Environment profiles returned. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvironmentProfileListResponse"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The API key lacks the required workspace scope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description A required dependency is unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createEnvironment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateEnvironmentProfileRequest"];
+            };
+        };
+        responses: {
+            /** @description Environment profile created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvironmentProfileResponse"];
+                };
+            };
+            /** @description The environment profile input is invalid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The API key lacks the required workspace scope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description An environment profile with that slug already exists. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description A required dependency is unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteEnvironment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Environment profile deleted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeleteEnvironmentProfileResponse"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The API key lacks the required workspace scope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No environment profile with that ID exists in the workspace. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description A required dependency is unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    updateEnvironment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateEnvironmentProfileRequest"];
+            };
+        };
+        responses: {
+            /** @description Environment profile updated. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvironmentProfileResponse"];
+                };
+            };
+            /** @description The update input is invalid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The API key lacks the required workspace scope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No environment profile with that ID exists in the workspace. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description A required dependency is unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    updateCaptureConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateCaptureConnectionRequest"];
+            };
+        };
+        responses: {
+            /** @description Capture connection updated. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptureConnectionResponse"];
+                };
+            };
+            /** @description The update input is invalid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The API key lacks the required workspace scope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No capture connection with that ID exists in the workspace. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description A required dependency is unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listProductSurfaces: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Product surfaces returned. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductSurfaceListResponse"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The API key lacks the required workspace scope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description A required dependency is unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createProductSurface: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateProductSurfaceRequest"];
+            };
+        };
+        responses: {
+            /** @description Product surface created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductSurfaceResponse"];
+                };
+            };
+            /** @description The product surface definition is invalid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The API key lacks the required workspace scope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description A required dependency is unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteProductSurface: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Product surface deleted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeleteProductSurfaceResponse"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The API key lacks the required workspace scope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No product surface with that ID exists in the workspace. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description A required dependency is unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    updateProductSurface: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateProductSurfaceRequest"];
+            };
+        };
+        responses: {
+            /** @description Product surface updated. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductSurfaceResponse"];
+                };
+            };
+            /** @description The update input is invalid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The API key lacks the required workspace scope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No product surface with that ID exists in the workspace. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description A required dependency is unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    probeCaptureUrl: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProbeCaptureUrlRequest"];
+            };
+        };
+        responses: {
+            /** @description URL probe result returned. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptureProbeResponse"];
+                };
+            };
+            /** @description The URL is invalid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The API key lacks the required workspace scope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description A required dependency is unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    requestCaptureMotionClip: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Motion clip workflow queued. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MotionClipRequestResponse"];
+                };
+            };
+            /** @description Capture job is not completed or has no verified frames. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The API key lacks the required workspace scope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No capture job with that ID exists in the workspace. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description A required dependency is unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     getGitHubProduction: {
         parameters: {
             query?: {
@@ -8893,6 +10992,15 @@ export interface operations {
                                     enabled: boolean;
                                     text?: string;
                                 };
+                                autoUtm?: boolean;
+                                plugPresets?: {
+                                    atLikes: number;
+                                    id: string;
+                                    metric?: string;
+                                    name: string;
+                                    text: string;
+                                }[];
+                                utmCampaignDefault?: string;
                             };
                             id: string;
                             isOwner: boolean;
@@ -8906,8 +11014,12 @@ export interface operations {
                                 weekday: number;
                             }[];
                             primaryPlatform: string | null;
+                            publicBio?: string | null;
+                            publicEmailCapture?: boolean;
+                            publicIndexable?: boolean;
                             publicProfile: boolean;
                             publicSlug: string;
+                            publicWebsiteUrl?: string | null;
                             timeZone: string;
                             updatedAt: string;
                             version: number;
@@ -8921,8 +11033,14 @@ export interface operations {
                                 status: "not_configured" | "in_progress" | "configured" | "disabled" | "attention";
                                 styleGuide: {
                                     audience: string;
+                                    customPrompts?: {
+                                        id: string;
+                                        instruction: string;
+                                        label: string;
+                                    }[];
                                     endings: string[];
                                     formatting: string;
+                                    memoryRules?: string[];
                                     openings: string[];
                                     platformGuidance: {
                                         [key: string]: string;
@@ -8930,6 +11048,13 @@ export interface operations {
                                     prohibitedPhrases: string[];
                                     terminology: string[];
                                     tone: string;
+                                    voiceDna?: {
+                                        medianWords?: number;
+                                        neverSays?: string[];
+                                        perspectiveRatio?: string;
+                                        punctuationStyle?: string;
+                                        rhetoricalFrames?: string[];
+                                    } | null;
                                 };
                             };
                         }[];
@@ -9098,6 +11223,15 @@ export interface operations {
                                 enabled: boolean;
                                 text?: string;
                             };
+                            autoUtm?: boolean;
+                            plugPresets?: {
+                                atLikes: number;
+                                id: string;
+                                metric?: string;
+                                name: string;
+                                text: string;
+                            }[];
+                            utmCampaignDefault?: string;
                         };
                         id: string;
                         isOwner: boolean;
@@ -9111,8 +11245,12 @@ export interface operations {
                             weekday: number;
                         }[];
                         primaryPlatform: string | null;
+                        publicBio?: string | null;
+                        publicEmailCapture?: boolean;
+                        publicIndexable?: boolean;
                         publicProfile: boolean;
                         publicSlug: string;
+                        publicWebsiteUrl?: string | null;
                         timeZone: string;
                         updatedAt: string;
                         version: number;
@@ -9126,8 +11264,14 @@ export interface operations {
                             status: "not_configured" | "in_progress" | "configured" | "disabled" | "attention";
                             styleGuide: {
                                 audience: string;
+                                customPrompts?: {
+                                    id: string;
+                                    instruction: string;
+                                    label: string;
+                                }[];
                                 endings: string[];
                                 formatting: string;
+                                memoryRules?: string[];
                                 openings: string[];
                                 platformGuidance: {
                                     [key: string]: string;
@@ -9135,6 +11279,13 @@ export interface operations {
                                 prohibitedPhrases: string[];
                                 terminology: string[];
                                 tone: string;
+                                voiceDna?: {
+                                    medianWords?: number;
+                                    neverSays?: string[];
+                                    perspectiveRatio?: string;
+                                    punctuationStyle?: string;
+                                    rhetoricalFrames?: string[];
+                                } | null;
                             };
                         };
                     };
@@ -9336,6 +11487,15 @@ export interface operations {
                                 enabled: boolean;
                                 text?: string;
                             };
+                            autoUtm?: boolean;
+                            plugPresets?: {
+                                atLikes: number;
+                                id: string;
+                                metric?: string;
+                                name: string;
+                                text: string;
+                            }[];
+                            utmCampaignDefault?: string;
                         };
                         id: string;
                         isOwner: boolean;
@@ -9349,8 +11509,12 @@ export interface operations {
                             weekday: number;
                         }[];
                         primaryPlatform: string | null;
+                        publicBio?: string | null;
+                        publicEmailCapture?: boolean;
+                        publicIndexable?: boolean;
                         publicProfile: boolean;
                         publicSlug: string;
+                        publicWebsiteUrl?: string | null;
                         timeZone: string;
                         updatedAt: string;
                         version: number;
@@ -9364,8 +11528,14 @@ export interface operations {
                             status: "not_configured" | "in_progress" | "configured" | "disabled" | "attention";
                             styleGuide: {
                                 audience: string;
+                                customPrompts?: {
+                                    id: string;
+                                    instruction: string;
+                                    label: string;
+                                }[];
                                 endings: string[];
                                 formatting: string;
+                                memoryRules?: string[];
                                 openings: string[];
                                 platformGuidance: {
                                     [key: string]: string;
@@ -9373,6 +11543,13 @@ export interface operations {
                                 prohibitedPhrases: string[];
                                 terminology: string[];
                                 tone: string;
+                                voiceDna?: {
+                                    medianWords?: number;
+                                    neverSays?: string[];
+                                    perspectiveRatio?: string;
+                                    punctuationStyle?: string;
+                                    rhetoricalFrames?: string[];
+                                } | null;
                             };
                         };
                     };
@@ -14551,7 +16728,7 @@ export interface operations {
                                         [key: string]: unknown;
                                     }[];
                                     /** @enum {string} */
-                                    channel: "x" | "linkedin" | "instagram" | "threads" | "bluesky" | "mastodon" | "tiktok" | "youtube" | "facebook" | "pinterest" | "gmb";
+                                    channel: "x" | "linkedin" | "instagram" | "threads" | "bluesky" | "mastodon" | "tiktok" | "youtube" | "facebook" | "pinterest" | "gmb" | "devto" | "hashnode";
                                     forkedFromVersion?: number;
                                     /** @enum {string} */
                                     mode: "synced" | "manual";
@@ -14889,7 +17066,7 @@ export interface operations {
                                         [key: string]: unknown;
                                     }[];
                                     /** @enum {string} */
-                                    channel: "x" | "linkedin" | "instagram" | "threads" | "bluesky" | "mastodon" | "tiktok" | "youtube" | "facebook" | "pinterest" | "gmb";
+                                    channel: "x" | "linkedin" | "instagram" | "threads" | "bluesky" | "mastodon" | "tiktok" | "youtube" | "facebook" | "pinterest" | "gmb" | "devto" | "hashnode";
                                     forkedFromVersion?: number;
                                     /** @enum {string} */
                                     mode: "synced" | "manual";
@@ -18525,6 +20702,477 @@ export interface operations {
             };
             /** @description The proposal can no longer be confirmed. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description A required dependency is unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listContentPillars: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Content pillars. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContentPillarList"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The API key lacks the required workspace scope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description A required dependency is unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    runWeeklyProofDigest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    force?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Generated digest batch ready for review. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeeklyDigestRun"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The API key lacks the required workspace scope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description A required dependency is unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listSwipeItems: {
+        parameters: {
+            query?: {
+                limit?: number;
+                socialSetId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Swipe items. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SwipeItemList"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The API key lacks the required workspace scope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description A required dependency is unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createSwipeItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    authorHandle?: string | null;
+                    content: string;
+                    platform?: string | null;
+                    socialSetId?: string | null;
+                    sourceUrl?: string | null;
+                    tags?: string[];
+                    title?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved swipe item. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SwipeItem"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The API key lacks the required workspace scope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description A required dependency is unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listEngagementOpportunities: {
+        parameters: {
+            query?: {
+                limit?: number;
+                status?: "ALL" | "NEW" | "SAVED" | "REPLIED" | "DISMISSED";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Surfaced engagement opportunities. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EngagementOpportunityList"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The API key lacks the required workspace scope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description A required dependency is unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listShortLinks: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Short links. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShortLinkList"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The API key lacks the required workspace scope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description A required dependency is unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createShortLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    destinationUrl: string;
+                    draftId?: string | null;
+                    platform?: string | null;
+                    scheduledPostId?: string | null;
+                    utmCampaign?: string | null;
+                    utmMedium?: string | null;
+                    utmSource?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Created short link. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShortLink"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The API key lacks the required workspace scope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description A required dependency is unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getAttributionSummary: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Attribution summary. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttributionSummary"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The API key lacks the required workspace scope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description A required dependency is unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listGrowthBriefs: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Growth briefs. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GrowthBriefList"];
+                };
+            };
+            /** @description Authentication is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The API key lacks the required workspace scope. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -54,6 +54,10 @@ const (
 	FieldNavigationActions = "navigationActions"
 	// FieldFocusBox holds the string denoting the focus_box field in the database.
 	FieldFocusBox = "focusBox"
+	// FieldClickPoints holds the string denoting the click_points field in the database.
+	FieldClickPoints = "clickPoints"
+	// FieldCacheHit holds the string denoting the cache_hit field in the database.
+	FieldCacheHit = "cacheHit"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
 	FieldCreatedAt = "createdAt"
 	// FieldUpdatedAt holds the string denoting the updated_at field in the database.
@@ -85,6 +89,8 @@ var Columns = []string{
 	FieldAssetID,
 	FieldNavigationActions,
 	FieldFocusBox,
+	FieldClickPoints,
+	FieldCacheHit,
 	FieldCreatedAt,
 	FieldUpdatedAt,
 }
@@ -104,6 +110,8 @@ var (
 	DefaultFencingToken int64
 	// DefaultRefusedRequests holds the default value on creation for the "refused_requests" field.
 	DefaultRefusedRequests int
+	// DefaultCacheHit holds the default value on creation for the "cache_hit" field.
+	DefaultCacheHit bool
 	// DefaultCreatedAt holds the default value on creation for the "created_at" field.
 	DefaultCreatedAt func() time.Time
 	// DefaultUpdatedAt holds the default value on creation for the "updated_at" field.
@@ -237,6 +245,11 @@ func ByRefusedRequests(opts ...sql.OrderTermOption) OrderOption {
 // ByAssetID orders the results by the asset_id field.
 func ByAssetID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldAssetID, opts...).ToFunc()
+}
+
+// ByCacheHit orders the results by the cache_hit field.
+func ByCacheHit(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldCacheHit, opts...).ToFunc()
 }
 
 // ByCreatedAt orders the results by the created_at field.

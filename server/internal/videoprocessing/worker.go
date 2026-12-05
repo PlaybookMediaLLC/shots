@@ -298,7 +298,8 @@ func (a *Activities) Run(ctx context.Context, req TranscodeRequest) (TranscodeRe
 	started := time.Now()
 	timeout := a.Timeout
 	if timeout <= 0 {
-		timeout = 5 * time.Minute
+		// Align with Workflow's 10-minute StartToCloseTimeout, leaving a 30s grace window.
+		timeout = 9*time.Minute + 30*time.Second
 	}
 	runCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
@@ -368,14 +369,23 @@ func (a *Activities) Run(ctx context.Context, req TranscodeRequest) (TranscodeRe
 	} else {
 		args = ffmpegArgs(inputPath, outputPath, req.Profile)
 	}
+	stderrTail := newTailBuffer(8 << 10)
 	cmd := exec.CommandContext(runCtx, bin, args...)
 	cmd.Env = []string{"PATH=/usr/local/bin:/usr/bin:/bin"}
 	cmd.Stdout = io.Discard
-	cmd.Stderr = io.Discard
+	cmd.Stderr = stderrTail
 	if err := cmd.Run(); err != nil {
 		if runCtx.Err() != nil {
 			// Worker shutdown or activity timeout is retryable; do not misclassify as corrupt media.
 			return TranscodeResult{}, runCtx.Err()
+		}
+		detail := strings.TrimSpace(stderrTail.String())
+		if detail != "" {
+			return TranscodeResult{}, temporal.NewNonRetryableApplicationError(
+				fmt.Sprintf("video transcode failed: %v: %s", err, detail),
+				"VIDEO_PROCESSING_FAILED",
+				err,
+			)
 		}
 		return TranscodeResult{}, temporal.NewNonRetryableApplicationError(
 			fmt.Sprintf("video transcode failed: %v", err),
@@ -528,11 +538,39 @@ func downloadFile(ctx context.Context, client *http.Client, rawURL, dest string,
 		_ = f.Close()
 		return temporal.NewNonRetryableApplicationError("source video exceeds maximum size", "VIDEO_PROCESSING_FAILED", nil)
 	}
-	if err := f.Sync(); err != nil {
-		_ = f.Close()
-		return err
-	}
 	return f.Close()
+}
+
+// tailBuffer keeps at most cap bytes of the most recent writes for bounded
+// error diagnostics without letting noisy subprocess output grow unbounded.
+type tailBuffer struct {
+	cap int
+	buf []byte
+}
+
+func newTailBuffer(capacity int) *tailBuffer {
+	return &tailBuffer{cap: capacity}
+}
+
+func (b *tailBuffer) Write(p []byte) (int, error) {
+	n := len(p)
+	if b.cap <= 0 || n == 0 {
+		return n, nil
+	}
+	if n >= b.cap {
+		b.buf = append(b.buf[:0], p[n-b.cap:]...)
+		return n, nil
+	}
+	if excess := len(b.buf) + n - b.cap; excess > 0 {
+		copy(b.buf, b.buf[excess:])
+		b.buf = b.buf[:len(b.buf)-excess]
+	}
+	b.buf = append(b.buf, p...)
+	return n, nil
+}
+
+func (b *tailBuffer) String() string {
+	return string(b.buf)
 }
 
 func uploadFile(ctx context.Context, client *http.Client, rawURL, src string, size int64) error {
@@ -547,11 +585,15 @@ func uploadFile(ctx context.Context, client *http.Client, rawURL, src string, si
 	}
 	req.ContentLength = size
 	req.Header.Set("Content-Type", "video/mp4")
+	req.Header.Set("If-None-Match", "*")
 	res, err := client.Do(req)
 	if err != nil {
 		return redactHTTPError("upload derivative", err)
 	}
-	defer res.Body.Close()
+	defer func() {
+		_, _ = io.Copy(io.Discard, io.LimitReader(res.Body, 4096))
+		_ = res.Body.Close()
+	}()
 	if res.StatusCode < 200 || res.StatusCode >= 300 {
 		return fmt.Errorf("upload derivative returned %d", res.StatusCode)
 	}

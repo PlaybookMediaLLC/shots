@@ -25,6 +25,8 @@ func (ProductSurface) Fields() []ent.Field {
 		field.String("slug").StorageKey("slug").Immutable(),
 		field.String("url").StorageKey("url"),
 		field.String("environment").StorageKey("environment").Default("production"),
+		field.String("environment_profile_id").StorageKey("environmentProfileId").Optional().Nillable(),
+		field.JSON("code_path_globs", []string{}).StorageKey("codePathGlobs").Optional(),
 		field.String("description").StorageKey("description").Optional().Nillable(),
 		field.JSON("feature_tags", []string{}).StorageKey("featureTags"),
 		// Compatibility copy of the newest captures (at most 50); surface_capture is the record.
@@ -62,6 +64,10 @@ func (SurfaceCapture) Fields() []ent.Field {
 		field.Time("superseded_at").StorageKey("supersededAt").Optional().Nillable(),
 		// ObservedRevision is the commit the app reported just before this capture.
 		field.String("observed_revision").StorageKey("observedRevision").Optional().Nillable().Immutable(),
+		// Perceptual dHash and baseline delta enable Before/After marketing comparisons.
+		field.String("phash").StorageKey("phash").Optional().Nillable().Immutable(),
+		field.Float("baseline_diff_ratio").StorageKey("baselineDiffRatio").Optional().Nillable().Immutable(),
+		field.String("baseline_capture_id").StorageKey("baselineCaptureId").Optional().Nillable().Immutable(),
 	}
 }
 func (SurfaceCapture) Indexes() []ent.Index {

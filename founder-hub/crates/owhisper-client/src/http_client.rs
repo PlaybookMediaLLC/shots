@@ -1,12 +1,21 @@
+use std::sync::LazyLock;
+use std::time::Duration;
+
 use reqwest_middleware::{ClientBuilder, ClientWithMiddleware};
 use reqwest_tracing::TracingMiddleware;
 
+static SHARED_CLIENT: LazyLock<ClientWithMiddleware> =
+    LazyLock::new(|| create_client_with_headers(&[]));
+
 pub fn create_client() -> ClientWithMiddleware {
-    create_client_with_headers(&[])
+    SHARED_CLIENT.clone()
 }
 
 pub fn create_client_with_headers(extra_headers: &[(String, String)]) -> ClientWithMiddleware {
-    let mut builder = reqwest::Client::builder();
+    let mut builder = reqwest::Client::builder()
+        .connect_timeout(Duration::from_secs(10))
+        .read_timeout(Duration::from_secs(300))
+        .pool_idle_timeout(Duration::from_secs(90));
     if !extra_headers.is_empty() {
         let mut headers = reqwest::header::HeaderMap::new();
         for (name, value) in extra_headers {

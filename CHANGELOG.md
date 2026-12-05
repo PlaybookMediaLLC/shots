@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.58.1](https://github.com/PlaybookMediaLLC/shots/compare/v2.58.0...v2.58.1) (2026-12-01)
+
+
+### Bug Fixes
+
+* **ci:** exempt Founder Hub Release Please PRs from video evidence ([#701](https://github.com/PlaybookMediaLLC/shots/issues/701)) ([0f3d653](https://github.com/PlaybookMediaLLC/shots/commit/0f3d653cead0b7ae86632c13f88ac2a901cbaffe))
+
 ## [2.58.0](https://github.com/PlaybookMediaLLC/shots/compare/v2.57.0...v2.58.0) (2026-11-30)
 
 

@@ -48,8 +48,23 @@ func (c *Configuration) CollectDueAnalytics(ctx context.Context) (int, error) {
 	if err != nil {
 		return 0, err
 	}
+	connIDs := make([]string, len(connections))
+	for i, conn := range connections {
+		connIDs[i] = conn.ID
+	}
+	existingStates := make(map[string]*ent.AnalyticsAccount, len(connIDs))
+	if len(connIDs) > 0 {
+		states, err := c.client.AnalyticsAccount.Query().Where(analyticsaccount.IDIn(connIDs...)).All(ctx)
+		if err != nil {
+			return 0, err
+		}
+		for _, st := range states {
+			existingStates[st.ID] = st
+		}
+	}
 	featureEligible := map[string]bool{}
 	due := make([]*ent.ChannelConnection, 0, min(len(connections), 20))
+	now := time.Now()
 	for _, connection := range connections {
 		if ctx.Err() != nil {
 			return 0, ctx.Err()
@@ -72,18 +87,25 @@ func (c *Configuration) CollectDueAnalytics(ctx context.Context) (int, error) {
 				return 0, featErr
 			}
 		}
+		state := existingStates[connection.ID]
 		if !ok {
 			// Defer ineligible connections so a stable ordered batch cannot starve paid workspaces.
-			if _, e := c.analyticsState(ctx, connection); e == nil {
-				_, _ = c.client.AnalyticsAccount.UpdateOneID(connection.ID).SetNextCheckAt(time.Now().Add(24 * time.Hour)).Save(ctx)
+			if state == nil {
+				state, _ = c.analyticsState(ctx, connection)
+			}
+			if state != nil {
+				_, _ = c.client.AnalyticsAccount.UpdateOneID(connection.ID).SetNextCheckAt(now.Add(24 * time.Hour)).Save(ctx)
 			}
 			continue
 		}
-		state, e := c.analyticsState(ctx, connection)
-		if e != nil {
-			return 0, e
+		if state == nil {
+			var e error
+			state, e = c.analyticsState(ctx, connection)
+			if e != nil {
+				return 0, e
+			}
 		}
-		if state.NextCheckAt.After(time.Now()) {
+		if state.NextCheckAt.After(now) {
 			continue
 		}
 		due = append(due, connection)
@@ -280,9 +302,21 @@ func analyticsPollInterval(age time.Duration) time.Duration {
 }
 
 func (c *Configuration) importAnalyticsPost(ctx context.Context, connection *ent.ChannelConnection, post ImportedAnalyticsPost, source *string) (*ent.AnalyticsPost, error) {
-	row, err := c.client.AnalyticsPost.Query().Where(analyticspost.ConnectionID(connection.ID), analyticspost.RemoteID(post.ID), analyticspost.OrganizationID(connection.OrganizationID)).Only(ctx)
-	if err != nil && !ent.IsNotFound(err) {
-		return nil, err
+	return c.importAnalyticsPostCached(ctx, connection, post, source, nil, nil)
+}
+
+func (c *Configuration) importAnalyticsPostCached(ctx context.Context, connection *ent.ChannelConnection, post ImportedAnalyticsPost, source *string, preloaded map[string]*ent.AnalyticsPost, canonicalUpdatedAt *time.Time) (*ent.AnalyticsPost, error) {
+	var (
+		row *ent.AnalyticsPost
+		err error
+	)
+	if preloaded != nil {
+		row = preloaded[post.ID]
+	} else {
+		row, err = c.client.AnalyticsPost.Query().Where(analyticspost.ConnectionID(connection.ID), analyticspost.RemoteID(post.ID), analyticspost.OrganizationID(connection.OrganizationID)).Only(ctx)
+		if err != nil && !ent.IsNotFound(err) {
+			return nil, err
+		}
 	}
 	if row != nil {
 		update := c.client.AnalyticsPost.UpdateOneID(row.ID)
@@ -304,15 +338,28 @@ func (c *Configuration) importAnalyticsPost(ctx context.Context, connection *ent
 		if source != nil && row.ScheduledPostID == nil {
 			update.SetScheduledPostID(*source)
 		}
-		return update.Save(ctx)
+		if canonicalUpdatedAt != nil {
+			update.SetCanonicalUpdatedAt(*canonicalUpdatedAt)
+		}
+		saved, err := update.Save(ctx)
+		if err == nil && preloaded != nil {
+			preloaded[post.ID] = saved
+		}
+		return saved, err
 	}
-	create := c.client.AnalyticsPost.Create().SetID(cuid.New()).SetOrganizationID(connection.OrganizationID).SetConnectionID(connection.ID).SetRemoteID(post.ID).SetExcerpt(post.Text).SetURL(post.URL).SetPublishedAt(post.At.UTC()).SetIsReply(post.IsReply).SetThreadPosition(post.Position).SetNillableScheduledPostID(source)
+	create := c.client.AnalyticsPost.Create().SetID(cuid.New()).SetOrganizationID(connection.OrganizationID).SetConnectionID(connection.ID).SetRemoteID(post.ID).SetExcerpt(post.Text).SetURL(post.URL).SetPublishedAt(post.At.UTC()).SetIsReply(post.IsReply).SetThreadPosition(post.Position).SetNillableScheduledPostID(source).SetNillableCanonicalUpdatedAt(canonicalUpdatedAt)
 	if post.ThreadRootID != "" {
 		create.SetThreadRootID(post.ThreadRootID)
 	}
 	row, err = create.Save(ctx)
 	if ent.IsConstraintError(err) {
-		return c.client.AnalyticsPost.Query().Where(analyticspost.ConnectionID(connection.ID), analyticspost.RemoteID(post.ID)).Only(ctx)
+		row, err = c.client.AnalyticsPost.Query().Where(analyticspost.ConnectionID(connection.ID), analyticspost.RemoteID(post.ID)).Only(ctx)
+		if err == nil && canonicalUpdatedAt != nil {
+			row, err = c.client.AnalyticsPost.UpdateOneID(row.ID).SetCanonicalUpdatedAt(*canonicalUpdatedAt).Save(ctx)
+		}
+	}
+	if err == nil && preloaded != nil && row != nil {
+		preloaded[post.ID] = row
 	}
 	return row, err
 }
@@ -341,6 +388,41 @@ func (c *Configuration) importCanonicalAnalyticsPosts(ctx context.Context, conne
 	}).Order(ent.Asc(scheduledpost.FieldUpdatedAt), ent.Asc(scheduledpost.FieldID)).Limit(200).WithAttempts().All(ctx)
 	if err != nil {
 		return err
+	}
+	if len(posts) == 0 {
+		return nil
+	}
+	remoteIDs := make([]string, 0, len(posts))
+	seenRemote := make(map[string]struct{}, len(posts))
+	for _, post := range posts {
+		if post.RemotePostID != nil && *post.RemotePostID != "" {
+			if _, ok := seenRemote[*post.RemotePostID]; !ok {
+				seenRemote[*post.RemotePostID] = struct{}{}
+				remoteIDs = append(remoteIDs, *post.RemotePostID)
+			}
+		}
+		for _, receipt := range post.ThreadProgress.Receipts {
+			if receipt.RemoteID != "" {
+				if _, ok := seenRemote[receipt.RemoteID]; !ok {
+					seenRemote[receipt.RemoteID] = struct{}{}
+					remoteIDs = append(remoteIDs, receipt.RemoteID)
+				}
+			}
+		}
+	}
+	existingByRemote := make(map[string]*ent.AnalyticsPost, len(remoteIDs))
+	if len(remoteIDs) > 0 {
+		existing, err := c.client.AnalyticsPost.Query().Where(
+			analyticspost.OrganizationID(connection.OrganizationID),
+			analyticspost.ConnectionID(connection.ID),
+			analyticspost.RemoteIDIn(remoteIDs...),
+		).All(ctx)
+		if err != nil {
+			return err
+		}
+		for _, row := range existing {
+			existingByRemote[row.RemoteID] = row
+		}
 	}
 	for _, post := range posts {
 		if post.RemotePostID == nil || *post.RemotePostID == "" {
@@ -372,10 +454,8 @@ func (c *Configuration) importCanonicalAnalyticsPosts(ctx context.Context, conne
 		if len(post.Replies) > 0 {
 			remote.ThreadRootID = *post.RemotePostID
 		}
-		row, e := c.importAnalyticsPost(ctx, connection, remote, &post.ID)
-		if e != nil {
-			return e
-		}
+		updatedAt := post.UpdatedAt
+		var validReplies []ImportedAnalyticsPost
 		for _, receipt := range post.ThreadProgress.Receipts {
 			if receipt.RemoteID == "" || receipt.PublishedAt.IsZero() || receipt.Position < 1 || receipt.Position > len(post.Replies) {
 				continue
@@ -384,7 +464,19 @@ func (c *Configuration) importCanonicalAnalyticsPosts(ctx context.Context, conne
 			if link := livePostURL(connection.Platform, &receipt.RemoteID); link != nil {
 				reply.URL = *link
 			}
-			if _, e := c.importAnalyticsPost(ctx, connection, reply, &post.ID); e != nil {
+			validReplies = append(validReplies, reply)
+		}
+		hasFollowUp := len(validReplies) > 0 || (post.MetricsAt != nil && len(post.Metrics) > 0)
+		var inlineUpdatedAt *time.Time
+		if !hasFollowUp {
+			inlineUpdatedAt = &updatedAt
+		}
+		row, e := c.importAnalyticsPostCached(ctx, connection, remote, &post.ID, existingByRemote, inlineUpdatedAt)
+		if e != nil {
+			return e
+		}
+		for _, reply := range validReplies {
+			if _, e := c.importAnalyticsPostCached(ctx, connection, reply, &post.ID, existingByRemote, nil); e != nil {
 				return e
 			}
 		}
@@ -393,8 +485,11 @@ func (c *Configuration) importCanonicalAnalyticsPosts(ctx context.Context, conne
 				return e
 			}
 		}
-		if _, e := c.client.AnalyticsPost.UpdateOneID(row.ID).SetCanonicalUpdatedAt(post.UpdatedAt).Save(ctx); e != nil {
-			return e
+		if hasFollowUp {
+			if err := c.client.AnalyticsPost.UpdateOneID(row.ID).SetCanonicalUpdatedAt(updatedAt).Exec(ctx); err != nil {
+				return err
+			}
+			row.CanonicalUpdatedAt = &updatedAt
 		}
 	}
 	return nil

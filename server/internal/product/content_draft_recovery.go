@@ -56,17 +56,19 @@ func namesOtherAccount(connection *ent.ChannelConnection, name string) bool {
 
 // draftPostForRecovery loads a draft post the actor may see, for a publisher.
 func (c *Configuration) draftPostForRecovery(ctx context.Context, tx *ent.Tx, actor Actor, postID string) (*ent.ScheduledPost, error) {
-	return c.draftPostWithAccess(ctx, tx, actor, postID, c.authorizeScheduling)
+	bound := c.withClient(tx.Client())
+	return bound.draftPostWithAccess(ctx, tx, actor, postID, bound.authorizeScheduling)
 }
 
 // draftPostWithAccess loads a draft post of the actor's workspace after
 // authorize, for an action on a post that is already scheduled or live.
 func (c *Configuration) draftPostWithAccess(ctx context.Context, tx *ent.Tx, actor Actor, postID string,
 	authorize func(context.Context, Actor) error) (*ent.ScheduledPost, error) {
+	bound := c.withClient(tx.Client())
 	if err := authorize(ctx, actor); err != nil {
 		return nil, err
 	}
-	if err := c.requireWorkspaceFeature(ctx, actor.OrganizationID, contentDraftFeature); err != nil {
+	if err := bound.requireWorkspaceFeature(ctx, actor.OrganizationID, contentDraftFeature); err != nil {
 		return nil, err
 	}
 	post, err := tx.ScheduledPost.Query().Where(scheduledpost.ID(postID), scheduledpost.OrganizationID(actor.OrganizationID),
@@ -77,7 +79,7 @@ func (c *Configuration) draftPostWithAccess(ctx context.Context, tx *ent.Tx, act
 	if err != nil {
 		return nil, err
 	}
-	if _, err := c.loadDraft(ctx, actor, *post.ContentDraftID); err != nil {
+	if _, err := bound.loadDraft(ctx, actor, *post.ContentDraftID); err != nil {
 		return nil, err
 	}
 	return post, nil

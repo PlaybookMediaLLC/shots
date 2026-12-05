@@ -209,6 +209,34 @@ func TestReceiveFile(t *testing.T) {
 	if file, _, err := ReceiveFile(context.Background(), storage, req, "file"); file != nil || err != nil {
 		t.Errorf("not multipart: %v %v", file, err)
 	}
+
+	tooMany := build(func(w *multipart.Writer) {
+		p, _ := w.CreateFormFile("file", "a.png")
+		p.Write(pngHeader)
+		for range 65 {
+			_ = w.WriteField("dup", "v")
+		}
+	})
+	req = httptest.NewRequest("POST", "/", tooMany)
+	req.Header.Set("Content-Type", "multipart/form-data; boundary="+boundaryOf(tooMany))
+	storage = &memStorage{}
+	_, _, err = ReceiveFile(context.Background(), storage, req, "file")
+	if got := message(t, err); got != "Too many form fields" || len(storage.removed) != 1 {
+		t.Errorf("too many duplicate fields: %q removed=%v", got, storage.removed)
+	}
+
+	tooBig := build(func(w *multipart.Writer) {
+		p, _ := w.CreateFormFile("file", "a.png")
+		p.Write(pngHeader)
+		_ = w.WriteField("note", strings.Repeat("x", (64<<10)+1))
+	})
+	req = httptest.NewRequest("POST", "/", tooBig)
+	req.Header.Set("Content-Type", "multipart/form-data; boundary="+boundaryOf(tooBig))
+	storage = &memStorage{}
+	_, _, err = ReceiveFile(context.Background(), storage, req, "file")
+	if got := message(t, err); got != "Form field too large" || len(storage.removed) != 1 {
+		t.Errorf("oversized field: %q removed=%v", got, storage.removed)
+	}
 }
 
 func boundaryOf(body *bytes.Buffer) string {

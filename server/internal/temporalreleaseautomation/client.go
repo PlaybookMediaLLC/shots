@@ -53,6 +53,18 @@ func (c *Client) Cancel(ctx context.Context, base string, attempt int) error {
 	return err
 }
 
+// SignalCaptureCompleted wakes a waiting ReleaseAutomationWorkflow immediately
+// (including recovered runs with recoveryAttempt > 0) when one of its
+// CaptureJobs transitions to a terminal or parked state.
+func (c *Client) SignalCaptureCompleted(ctx context.Context, _, runID string, recoveryAttempt int, jobID string) error {
+	err := c.Temporal.SignalWorkflow(ctx, workflowID("release-automation-"+runID, recoveryAttempt), "", CaptureCompletedSignal, jobID)
+	var missing *serviceerror.NotFound
+	if errors.As(err, &missing) {
+		return nil
+	}
+	return err
+}
+
 func (c *Client) startKit(ctx context.Context, id, name string, input KitInput) error {
 	_, err := c.Temporal.ExecuteWorkflow(ctx, client.StartWorkflowOptions{
 		ID:                       id,

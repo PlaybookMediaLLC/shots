@@ -1,6 +1,7 @@
 import 'server-only'
 
 import { createPrivateKey, randomUUID } from 'node:crypto'
+import { BackendSDKError } from 'screenshot-studio-backend-sdk'
 import type { StoreProvider } from '@/lib/api/contracts/store-publishing'
 import type { TenantContext } from '@/lib/auth/access'
 import { backendSDK, storeBackend, type StoreReviewPayload } from '@/lib/backend/sdk'
@@ -129,12 +130,34 @@ export async function readSharedReview(token: string) {
       claim.shareTokenId
     )
     const sdk = backendSDK(tenant)
-    const slides = await Promise.all(
-      review.slides.map(async (slide) => ({
-        ...slide,
-        url: (await sdk.signAssetDownload(slide.assetId)).downloadUrl,
-      }))
-    )
+    const uniqueAssetIds = [...new Set(review.slides.map((slide) => slide.assetId))]
+    const signedUrls: Record<string, string> = {}
+    for (let i = 0; i < uniqueAssetIds.length; i += 100) {
+      const chunk = uniqueAssetIds.slice(i, i + 100)
+      try {
+        const { urls } = await sdk.signAssetDownloads(chunk)
+        Object.assign(signedUrls, urls)
+      } catch (error) {
+        if (error instanceof BackendSDKError && error.status === 404) {
+          const singleResults = await Promise.all(
+            chunk.map(async (assetId) => {
+              const { downloadUrl } = await sdk.signAssetDownload(assetId)
+              return [assetId, downloadUrl] as const
+            })
+          )
+          for (const [assetId, url] of singleResults) {
+            signedUrls[assetId] = url
+          }
+        } else {
+          throw error
+        }
+      }
+    }
+    const slides = review.slides.map((slide) => {
+      const url = signedUrls[slide.assetId]
+      if (!url) throw new StoreScreenshotsError('Review slide asset is unavailable.', 404)
+      return { ...slide, url }
+    })
     return {
       id: review.id,
       name: review.name,

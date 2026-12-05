@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -26,6 +27,8 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/capturejob"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/capturerecipe"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformappconnection"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformcapturesecret"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformenvironmentprofile"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/productsurface"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releaseautomationrun"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releasesourceevent"
@@ -125,36 +128,55 @@ var ErrAuthenticatedCaptureUnavailable = errors.New("authenticated capture is no
 
 // CaptureConnectionRecord is a connection without any session material.
 type CaptureConnectionRecord struct {
-	ID               string              `json:"id"`
-	Name             string              `json:"name"`
-	SourceAppID      *string             `json:"sourceAppId"`
-	Environment      string              `json:"environment"`
-	Origin           string              `json:"origin"`
-	Hosts            []string            `json:"hosts"`
-	LoginHosts       []string            `json:"loginHosts"`
-	ProtectedPath    string              `json:"protectedPath"`
-	IdentitySelector string              `json:"identitySelector"`
-	ExpectedAccount  string              `json:"expectedAccount"`
-	Status           string              `json:"status"`
-	Generation       int                 `json:"generation"`
-	ValidatedAt      *time.Time          `json:"validatedAt"`
-	StateExpiresAt   *time.Time          `json:"stateExpiresAt"`
-	ConnectPhase     *string             `json:"connectPhase"`
-	FailureCode      *string             `json:"failureCode"`
-	DiscoveredRoutes []map[string]string `json:"discoveredRoutes,omitempty"`
-	BootstrapURL     *string             `json:"bootstrapUrl,omitempty"`
-	HasBootstrap     bool                `json:"hasBootstrap,omitempty"`
-	RevokedAt        *time.Time          `json:"revokedAt"`
-	CreatedAt        time.Time           `json:"createdAt"`
-	UpdatedAt        time.Time           `json:"updatedAt"`
+	ID                    string              `json:"id"`
+	Name                  string              `json:"name"`
+	SourceAppID           *string             `json:"sourceAppId"`
+	Environment           string              `json:"environment"`
+	EnvironmentProfileID  *string             `json:"environmentProfileId,omitempty"`
+	RuntimeProvider       string              `json:"runtimeProvider"`
+	HasBrowserbaseContext bool                `json:"hasBrowserbaseContext,omitempty"`
+	AuthStrategy          string              `json:"authStrategy"`
+	KmsKeyID              *string             `json:"kmsKeyId,omitempty"`
+	HasAccessHeaders      bool                `json:"hasAccessHeaders,omitempty"`
+	Origin                string              `json:"origin"`
+	Hosts                 []string            `json:"hosts"`
+	LoginHosts            []string            `json:"loginHosts"`
+	ProtectedPath         string              `json:"protectedPath"`
+	IdentitySelector      string              `json:"identitySelector"`
+	ExpectedAccount       string              `json:"expectedAccount"`
+	Status                string              `json:"status"`
+	Generation            int                 `json:"generation"`
+	ValidatedAt           *time.Time          `json:"validatedAt"`
+	StateExpiresAt        *time.Time          `json:"stateExpiresAt"`
+	ConnectPhase          *string             `json:"connectPhase"`
+	FailureCode           *string             `json:"failureCode"`
+	DiscoveredRoutes      []map[string]string `json:"discoveredRoutes,omitempty"`
+	BootstrapURL          *string             `json:"bootstrapUrl,omitempty"`
+	HasBootstrap          bool                `json:"hasBootstrap,omitempty"`
+	RevokedAt             *time.Time          `json:"revokedAt"`
+	CreatedAt             time.Time           `json:"createdAt"`
+	UpdatedAt             time.Time           `json:"updatedAt"`
 }
 
 func captureConnectionRecord(row *ent.PlatformAppConnection) CaptureConnectionRecord {
-	return CaptureConnectionRecord{ID: row.ID, Name: row.Name, SourceAppID: row.SourceAppID, Environment: row.Environment, Origin: row.Origin, Hosts: row.Hosts, LoginHosts: row.LoginHosts,
+	rp := string(row.RuntimeProvider)
+	if rp == "" {
+		rp = browser.RuntimeCloudflare
+	}
+	strat := string(row.AuthStrategy)
+	if strat == "" {
+		strat = "live_view"
+	}
+	return CaptureConnectionRecord{
+		ID: row.ID, Name: row.Name, SourceAppID: row.SourceAppID, Environment: row.Environment,
+		EnvironmentProfileID: row.EnvironmentProfileID, RuntimeProvider: rp, HasBrowserbaseContext: row.BrowserbaseContextID != nil && *row.BrowserbaseContextID != "",
+		AuthStrategy: strat, KmsKeyID: row.KmsKeyID, HasAccessHeaders: row.AccessHeadersCiphertext != nil && *row.AccessHeadersCiphertext != "",
+		Origin: row.Origin, Hosts: row.Hosts, LoginHosts: row.LoginHosts,
 		ProtectedPath: row.ProtectedPath, IdentitySelector: row.IdentitySelector, ExpectedAccount: row.ExpectedAccount, Status: string(row.Status), Generation: row.Generation,
 		ValidatedAt: row.ValidatedAt, StateExpiresAt: row.StateExpiresAt, ConnectPhase: row.ConnectPhase, FailureCode: row.FailureCode,
 		DiscoveredRoutes: row.DiscoveredRoutes, BootstrapURL: row.BootstrapURL, HasBootstrap: row.BootstrapURL != nil && row.BootstrapSecretCiphertext != nil,
-		RevokedAt: row.RevokedAt, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt}
+		RevokedAt: row.RevokedAt, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
+	}
 }
 
 func captureTarget(row *ent.PlatformAppConnection) browser.Target {
@@ -168,17 +190,22 @@ func captureBinding(row *ent.PlatformAppConnection) sessionstate.Binding {
 // CreateCaptureConnectionInput describes the app. Origins and the expected
 // account never change on a connection: new authority needs a new connection.
 type CreateCaptureConnectionInput struct {
-	Name             string   `json:"name"`
-	SourceAppID      *string  `json:"sourceAppId"`
-	Environment      string   `json:"environment"`
-	Origin           string   `json:"origin"`
-	Hosts            []string `json:"hosts"`
-	LoginHosts       []string `json:"loginHosts"`
-	ProtectedPath    string   `json:"protectedPath"`
-	IdentitySelector string   `json:"identitySelector"`
-	ExpectedAccount  string   `json:"expectedAccount"`
-	BootstrapURL     *string  `json:"bootstrapUrl,omitempty"`
-	BootstrapSecret  *string  `json:"bootstrapSecret,omitempty"`
+	Name                 string                 `json:"name"`
+	SourceAppID          *string                `json:"sourceAppId"`
+	Environment          string                 `json:"environment"`
+	EnvironmentProfileID *string                `json:"environmentProfileId,omitempty"`
+	RuntimeProvider      string                 `json:"runtimeProvider,omitempty"`
+	AuthStrategy         string                 `json:"authStrategy,omitempty"`
+	KmsKeyID             *string                `json:"kmsKeyId,omitempty"`
+	AccessHeaders        []browser.AccessHeader `json:"accessHeaders,omitempty"`
+	Origin               string                 `json:"origin"`
+	Hosts                []string               `json:"hosts"`
+	LoginHosts           []string               `json:"loginHosts"`
+	ProtectedPath        string                 `json:"protectedPath"`
+	IdentitySelector     string                 `json:"identitySelector"`
+	ExpectedAccount      string                 `json:"expectedAccount"`
+	BootstrapURL         *string                `json:"bootstrapUrl,omitempty"`
+	BootstrapSecret      *string                `json:"bootstrapSecret,omitempty"`
 	// AssignTestEmail makes the expected account a new Shots test address
 	// that can receive sign-in emails (RFC 007A). ExpectedAccount must be empty.
 	AssignTestEmail bool `json:"assignTestEmail,omitempty"`
@@ -199,6 +226,46 @@ func (c *Configuration) CreateCaptureConnection(ctx context.Context, actor Actor
 	if input.LoginHosts == nil {
 		input.LoginHosts = []string{}
 	}
+	runtime := strings.ToLower(strings.TrimSpace(input.RuntimeProvider))
+	if runtime == "" {
+		runtime = browser.RuntimeCloudflare
+	}
+	if !browser.ValidRuntimeProvider(runtime) {
+		return nil, invalid("Runtime provider must be cloudflare, browserbase, or private_runner.")
+	}
+	authStrategy := strings.ToLower(strings.TrimSpace(input.AuthStrategy))
+	if authStrategy == "" {
+		if input.AssignTestEmail {
+			authStrategy = "email_otp"
+		} else if input.BootstrapURL != nil && strings.TrimSpace(*input.BootstrapURL) != "" {
+			authStrategy = "bootstrap_hmac"
+		} else {
+			authStrategy = "live_view"
+		}
+	}
+	switch authStrategy {
+	case "live_view", "bootstrap_hmac", "password_totp", "email_otp", "clerk_token", "supabase_admin", "browserbase_context":
+	default:
+		return nil, invalid("Unsupported auth strategy.")
+	}
+	kmsKey := ""
+	if input.KmsKeyID != nil && strings.TrimSpace(*input.KmsKeyID) != "" {
+		kmsKey = strings.TrimSpace(*input.KmsKeyID)
+		if !kmsKeyPattern.MatchString(kmsKey) {
+			return nil, invalid("KMS key ID must be a valid AWS KMS ARN, alias, or UUID.")
+		}
+	}
+	var normalizedAccessHeaders []browser.AccessHeader
+	if len(input.AccessHeaders) > 0 {
+		var hErr error
+		normalizedAccessHeaders, _, hErr = validateAccessHeaders(input.AccessHeaders)
+		if hErr != nil {
+			return nil, hErr
+		}
+		if c.captureKeys == nil {
+			return nil, ErrAuthenticatedCaptureUnavailable
+		}
+	}
 	testLocalPart := ""
 	var err error
 	if input.AssignTestEmail {
@@ -214,7 +281,7 @@ func (c *Configuration) CreateCaptureConnection(ctx context.Context, actor Actor
 		input.ExpectedAccount = testLocalPart + "@" + c.emailAuth.Domain
 	}
 	target := browser.Target{Origin: strings.TrimRight(strings.TrimSpace(input.Origin), "/"), Hosts: input.Hosts, ProtectedPath: input.ProtectedPath, IdentitySelector: input.IdentitySelector, ExpectedAccount: input.ExpectedAccount}
-	if err := target.Validate(); err != nil {
+	if err := target.ValidateWithPrivateMode(runtime == browser.RuntimePrivateRunner); err != nil {
 		return nil, invalid(err.Error())
 	}
 	if len(input.LoginHosts)+len(input.Hosts) > browser.MaxHosts+10 {
@@ -232,6 +299,44 @@ func (c *Configuration) CreateCaptureConnection(ctx context.Context, actor Actor
 	if bootstrapURL != nil && c.captureKeys == nil {
 		return nil, ErrAuthenticatedCaptureUnavailable
 	}
+	// Provision persistent Browserbase Context when runtime is browserbase and configured.
+	var bbContextID string
+	if runtime == browser.RuntimeBrowserbase {
+		if rr, ok := c.captureRunner.(runtimeCaptureRunner); ok {
+			if ctxID, ctxErr := rr.CreateContext(ctx, runtime); ctxErr == nil && ctxID != "" {
+				bbContextID = ctxID
+			}
+		}
+	}
+	connID := cuid.New()
+	var sealedBootstrap string
+	if bootstrapURL != nil {
+		var sErr error
+		sealedBootstrap, sErr = c.captureKeys.SealBootstrapContext(ctx, []byte(bootstrapSecret), sessionstate.Binding{Organization: actor.OrganizationID, Connection: connID, Environment: input.Environment}, kmsKey)
+		if sErr != nil {
+			return nil, sErr
+		}
+	}
+	var sealedAccessHeaders string
+	if len(normalizedAccessHeaders) > 0 {
+		rawHdrs, mErr := json.Marshal(normalizedAccessHeaders)
+		if mErr != nil {
+			return nil, mErr
+		}
+		defer clear(rawHdrs)
+		var sErr error
+		sealedAccessHeaders, sErr = c.captureKeys.SealPurpose(ctx, rawHdrs, sessionstate.Binding{
+			Organization: actor.OrganizationID,
+			Connection:   connID,
+			Environment:  input.Environment,
+			Generation:   0,
+		}, sessionstate.PurposeAccessHeaders, kmsKey)
+		if sErr != nil {
+			return nil, sErr
+		}
+	}
+	envProfID := TrimOptional(input.EnvironmentProfileID)
+
 	tx, err := c.client.Tx(ctx)
 	if err != nil {
 		return nil, err
@@ -246,16 +351,37 @@ func (c *Configuration) CreateCaptureConnection(ctx context.Context, actor Actor
 			return nil, publishing.ErrNotFound
 		}
 	}
-	connID := cuid.New()
-	create := tx.PlatformAppConnection.Create().SetID(connID).SetOrganizationID(actor.OrganizationID).SetNillableSourceAppID(input.SourceAppID).SetName(input.Name).
-		SetEnvironment(input.Environment).SetOrigin(target.Origin).SetHosts(input.Hosts).SetLoginHosts(input.LoginHosts).SetProtectedPath(input.ProtectedPath).
-		SetIdentitySelector(input.IdentitySelector).SetExpectedAccount(input.ExpectedAccount).SetCreatedByUserID(actor.UserID)
-	if bootstrapURL != nil {
-		sealed, err := c.captureKeys.SealBootstrap([]byte(bootstrapSecret), sessionstate.Binding{Organization: actor.OrganizationID, Connection: connID, Environment: input.Environment})
+	if envProfID != nil {
+		owned, err := tx.PlatformEnvironmentProfile.Query().Where(
+			platformenvironmentprofile.ID(*envProfID),
+			platformenvironmentprofile.OrganizationID(actor.OrganizationID),
+		).Exist(ctx)
 		if err != nil {
 			return nil, err
 		}
-		create.SetBootstrapURL(*bootstrapURL).SetBootstrapSecretCiphertext(sealed)
+		if !owned {
+			return nil, publishing.ErrNotFound
+		}
+	}
+	create := tx.PlatformAppConnection.Create().SetID(connID).SetOrganizationID(actor.OrganizationID).SetNillableSourceAppID(input.SourceAppID).SetName(input.Name).
+		SetEnvironment(input.Environment).SetOrigin(target.Origin).SetHosts(input.Hosts).SetLoginHosts(input.LoginHosts).SetProtectedPath(input.ProtectedPath).
+		SetIdentitySelector(input.IdentitySelector).SetExpectedAccount(input.ExpectedAccount).SetCreatedByUserID(actor.UserID).
+		SetRuntimeProvider(runtime).
+		SetAuthStrategy(authStrategy)
+	if envProfID != nil {
+		create.SetEnvironmentProfileID(*envProfID)
+	}
+	if bbContextID != "" {
+		create.SetBrowserbaseContextID(bbContextID)
+	}
+	if kmsKey != "" {
+		create.SetKmsKeyID(kmsKey)
+	}
+	if bootstrapURL != nil {
+		create.SetBootstrapURL(*bootstrapURL).SetBootstrapSecretCiphertext(sealedBootstrap)
+	}
+	if sealedAccessHeaders != "" {
+		create.SetAccessHeadersCiphertext(sealedAccessHeaders)
 	}
 	row, err := create.Save(ctx)
 	if ent.IsConstraintError(err) {
@@ -322,16 +448,37 @@ func (c *Configuration) StartCaptureConnect(ctx context.Context, actor Actor, id
 	if row.Status == platformappconnection.StatusREVOKED {
 		return nil, publishing.ErrInvalidState
 	}
-	session, err := c.captureRunner.Allocate(ctx, append(slices.Clone(row.Hosts), row.LoginHosts...), captureLoginKeep)
+	runtime, target, err := c.resolveCaptureRuntimeAndTarget(ctx, row, "")
 	if err != nil {
 		return nil, captureProviderError(err)
 	}
-	closeNew := func() { _ = c.captureRunner.Close(context.WithoutCancel(ctx), session) }
-	if err := c.captureRunner.OpenLogin(ctx, session, captureTarget(row)); err != nil {
+	hosts := append(slices.Clone(target.Hosts), row.LoginHosts...)
+	var session string
+	if rr, ok := c.captureRunner.(runtimeCaptureRunner); ok {
+		opts := browser.AllocateOptions{
+			Hosts:          hosts,
+			KeepAlive:      captureLoginKeep,
+			PersistContext: row.BrowserbaseContextID != nil && *row.BrowserbaseContextID != "",
+			StickyProxy:    runtime == browser.RuntimeBrowserbase,
+		}
+		if row.BrowserbaseContextID != nil {
+			opts.ContextID = *row.BrowserbaseContextID
+		}
+		session, err = rr.AllocateForRuntime(ctx, runtime, opts)
+	} else {
+		session, err = c.captureRunner.Allocate(ctx, hosts, captureLoginKeep)
+	}
+	if err != nil {
+		return nil, captureProviderError(err)
+	}
+	closeNew := func() {
+		_ = c.closeForRuntime(context.WithoutCancel(ctx), runtime, session)
+	}
+	if err := c.openLoginForRuntime(ctx, runtime, session, target); err != nil {
 		closeNew()
 		return nil, captureProviderError(err)
 	}
-	link, err := c.captureRunner.LiveView(ctx, session, captureLiveViewStart)
+	link, err := c.liveViewForRuntime(ctx, runtime, session, captureLiveViewStart)
 	if err != nil {
 		closeNew()
 		return nil, captureProviderError(err)
@@ -354,7 +501,11 @@ func (c *Configuration) StartCaptureConnect(ctx context.Context, actor Actor, id
 		err = publishing.ErrInvalidState
 	}
 	if err == nil {
-		err = locked.Update().SetConnectIntentID(intent).SetConnectUserID(actor.UserID).SetConnectSessionID(session).SetConnectExpiresAt(expires).SetConnectPhase("OPEN").ClearFailureCode().Exec(ctx)
+		upd := locked.Update().SetConnectIntentID(intent).SetConnectUserID(actor.UserID).SetConnectSessionID(session).SetConnectExpiresAt(expires).SetConnectPhase("OPEN").ClearFailureCode()
+		if locked.BrowserbaseContextID != nil && *locked.BrowserbaseContextID != "" {
+			upd.SetLeaseJobID("write:connect:" + intent).SetLeaseExpiresAt(expires)
+		}
+		err = upd.Exec(ctx)
 	}
 	// A person signing in always wins over an automatic email sign-in.
 	var autoSessions []string
@@ -372,7 +523,7 @@ func (c *Configuration) StartCaptureConnect(ctx context.Context, actor Actor, id
 		return nil, err
 	}
 	if locked.ConnectSessionID != nil {
-		_ = c.captureRunner.Close(context.WithoutCancel(ctx), *locked.ConnectSessionID)
+		_ = c.closeForRuntime(context.WithoutCancel(ctx), runtime, *locked.ConnectSessionID)
 	}
 	c.closeAuthSessions(ctx, autoSessions)
 	return &CaptureConnectStart{IntentID: intent, LiveViewURL: link, ExpiresAt: expires}, nil
@@ -422,7 +573,8 @@ func (c *Configuration) RefreshCaptureConnect(ctx context.Context, actor Actor, 
 	if row.Status == platformappconnection.StatusREVOKED || row.ConnectPhase == nil || *row.ConnectPhase != "OPEN" || row.ConnectIntentID == nil || row.ConnectSessionID == nil || row.ConnectExpiresAt == nil || !row.ConnectExpiresAt.After(time.Now()) {
 		return nil, publishing.ErrConflict
 	}
-	link, err := c.captureRunner.LiveView(ctx, *row.ConnectSessionID, min(captureLiveViewStart, time.Until(*row.ConnectExpiresAt)))
+	runtime := c.resolveConnectionRuntime(ctx, row)
+	link, err := c.liveViewForRuntime(ctx, runtime, *row.ConnectSessionID, min(captureLiveViewStart, time.Until(*row.ConnectExpiresAt)))
 	if err != nil {
 		return nil, captureProviderError(err)
 	}
@@ -497,19 +649,36 @@ func (c *Configuration) CompleteCaptureConnection(ctx context.Context, org, id s
 		return nil
 	}
 	intent, session := *row.ConnectIntentID, *row.ConnectSessionID
-	target := captureTarget(row)
 	cleanup := context.WithoutCancel(ctx)
-	state, discovered, err := c.captureRunner.ExportWithRoutes(ctx, session, target)
-	_ = c.captureRunner.Close(cleanup, session)
+	runtime, target, err := c.resolveCaptureRuntimeAndTarget(ctx, row, "")
+	if err != nil {
+		_ = c.closeForRuntime(cleanup, c.resolveConnectionRuntime(ctx, row), session)
+		return c.failCaptureConnection(cleanup, org, id, intent, captureProviderError(err))
+	}
+	state, discovered, err := c.exportWithRoutesForRuntime(ctx, runtime, session, target)
+	_ = c.closeForRuntime(cleanup, runtime, session)
 	if err != nil {
 		return c.failCaptureConnection(cleanup, org, id, intent, captureSignInFailure(err, browser.SignInIncomplete))
 	}
-	fresh, err := c.captureRunner.Allocate(ctx, row.Hosts, 3*time.Minute)
+	var fresh string
+	if rr, ok := c.captureRunner.(runtimeCaptureRunner); ok {
+		opts := browser.AllocateOptions{
+			Hosts:          target.Hosts,
+			KeepAlive:      3 * time.Minute,
+			PersistContext: false,
+		}
+		if row.BrowserbaseContextID != nil {
+			opts.ContextID = *row.BrowserbaseContextID
+		}
+		fresh, err = rr.AllocateForRuntime(ctx, runtime, opts)
+	} else {
+		fresh, err = c.captureRunner.Allocate(ctx, target.Hosts, 3*time.Minute)
+	}
 	if err != nil {
 		return c.failCaptureConnection(cleanup, org, id, intent, err)
 	}
-	err = c.captureRunner.Verify(ctx, fresh, target, state)
-	_ = c.captureRunner.Close(cleanup, fresh)
+	err = c.verifyForRuntime(ctx, runtime, fresh, target, state)
+	_ = c.closeForRuntime(cleanup, runtime, fresh)
 	if err != nil {
 		return c.failCaptureConnection(cleanup, org, id, intent, captureSignInFailure(err, browser.SessionRestoreFailed))
 	}
@@ -523,11 +692,13 @@ func (c *Configuration) CompleteCaptureConnection(ctx context.Context, org, id s
 }
 
 type commitConnectionOptions struct {
-	auditAction       string
-	discovered        []browser.DiscoveredRoute
-	expectedIntent    *string
-	rejectActiveLease bool
-	resealedBootstrap *string
+	auditAction        string
+	discovered         []browser.DiscoveredRoute
+	expectedIntent     *string
+	expectedGeneration *int
+	unattendedAutoAuth bool
+	rejectActiveLease  bool
+	resealedBootstrap  *string
 	// emailAuth fences an unattended email sign-in's commit to its attempt.
 	emailAuth *emailAuthCommit
 }
@@ -537,97 +708,148 @@ func (c *Configuration) commitVerifiedConnectionState(ctx context.Context, actor
 	if err != nil {
 		return nil, nil, err
 	}
-	tx, err := c.client.Tx(ctx)
-	if err != nil {
-		return nil, nil, err
-	}
-	defer tx.Rollback()
-	locked, err := lockCaptureConnection(ctx, tx, org, id)
-	if err != nil {
-		return nil, nil, err
-	}
-	now := time.Now().UTC()
-	if opts.emailAuth != nil {
-		current, err := c.checkEmailAuthCommit(ctx, tx, locked, opts.emailAuth, now)
+	defer clear(body)
+
+	// Seal session state via KMS OUTSIDE the DB transaction so external KMS
+	// latency never holds PostgreSQL row locks. Retry once if a concurrent update
+	// changed generation or KmsKeyID between our snapshot read and row lock.
+	for attempt := 0; attempt < 2; attempt++ {
+		snap, err := c.client.PlatformAppConnection.Query().Where(
+			platformappconnection.ID(id),
+			platformappconnection.OrganizationID(org),
+		).Only(ctx)
+		if ent.IsNotFound(err) {
+			return nil, nil, publishing.ErrNotFound
+		}
 		if err != nil {
 			return nil, nil, err
 		}
-		if !current {
-			// Replaced, revoked or cancelled while verifying: nothing is saved.
-			return nil, nil, tx.Commit()
+		if snap.Status == platformappconnection.StatusREVOKED && opts.emailAuth == nil && opts.expectedIntent == nil && opts.expectedGeneration == nil {
+			return nil, nil, publishing.ErrInvalidState
 		}
-	} else if opts.expectedIntent != nil {
-		// Revoked or replaced while verifying: this sign-in no longer counts.
-		if locked.Status == platformappconnection.StatusREVOKED || locked.ConnectIntentID == nil || *locked.ConnectIntentID != *opts.expectedIntent || locked.ConnectPhase == nil || *locked.ConnectPhase != "FINISHING" {
-			return nil, nil, tx.Commit()
+		candGen := snap.Generation
+		if snap.ValidatedAt != nil {
+			candGen++
 		}
-	} else if locked.Status == platformappconnection.StatusREVOKED {
-		return nil, nil, publishing.ErrInvalidState
-	}
-	if opts.rejectActiveLease && locked.LeaseJobID != nil && locked.LeaseExpiresAt != nil && locked.LeaseExpiresAt.After(now) {
-		return nil, nil, conflict("A capture job is currently using this connection. Try again when it finishes.")
-	}
-	var oldSession *string
-	if opts.expectedIntent == nil && locked.ConnectSessionID != nil && *locked.ConnectSessionID != "" {
-		s := *locked.ConnectSessionID
-		oldSession = &s
-	}
-	generation := locked.Generation
-	if locked.ValidatedAt != nil {
-		generation++
-	}
-	binding := captureBinding(locked)
-	binding.Generation = generation
-	sealed, err := c.captureKeys.Seal(body, binding)
-	if err != nil {
-		return nil, nil, err
-	}
-	update := locked.Update().SetStatus(platformappconnection.StatusREADY).SetStateCiphertext(sealed).SetGeneration(generation).AddStateRevision(1).ClearConnectIntentID().ClearConnectUserID().ClearConnectSessionID().ClearConnectExpiresAt().ClearConnectPhase().ClearFailureCode().
-		ClearLeaseJobID().ClearLeaseExpiresAt()
-	// Only a person's Live View sign-in renews the 30-day human anchor. An
-	// email sign-in, automatic or a test, may set it only when none exists.
-	if opts.emailAuth != nil && locked.ValidatedAt != nil {
-		// An automatic sign-in renews the session but never the person's
-		// authorization: ValidatedAt and its 30-day cap stay where they were.
-		expires := now.Add(c.captureStateAge)
-		if limit := locked.ValidatedAt.Add(captureStateAbsoluteAge); expires.After(limit) {
-			expires = limit
+		candKMS := ""
+		if snap.KmsKeyID != nil {
+			candKMS = *snap.KmsKeyID
 		}
-		update.SetStateExpiresAt(expires).SetLastAutoAuthenticatedAt(now)
-	} else {
-		// A person's sign-in, or the first test of a never-authorized connection.
-		update.SetValidatedAt(now).SetStateExpiresAt(now.Add(c.captureStateAge))
+		binding := captureBinding(snap)
+		binding.Generation = candGen
+		sealed, err := c.captureKeys.SealContext(ctx, body, binding, candKMS)
+		if err != nil {
+			if errors.Is(err, sessionstate.ErrUnavailable) {
+				return nil, nil, &browser.Failure{Code: browser.ProviderUnavailable}
+			}
+			return nil, nil, err
+		}
+
+		tx, err := c.client.Tx(ctx)
+		if err != nil {
+			return nil, nil, err
+		}
+		locked, err := lockCaptureConnection(ctx, tx, org, id)
+		if err != nil {
+			_ = tx.Rollback()
+			return nil, nil, err
+		}
+		now := time.Now().UTC()
 		if opts.emailAuth != nil {
-			update.SetLastAutoAuthenticatedAt(now)
+			current, err := c.checkEmailAuthCommit(ctx, tx, locked, opts.emailAuth, now)
+			if err != nil {
+				_ = tx.Rollback()
+				return nil, nil, err
+			}
+			if !current {
+				// Replaced, revoked or cancelled while verifying: nothing is saved.
+				return nil, nil, tx.Commit()
+			}
+		} else if opts.expectedIntent != nil {
+			// Revoked or replaced while verifying: this sign-in no longer counts.
+			if locked.Status == platformappconnection.StatusREVOKED || locked.ConnectIntentID == nil || *locked.ConnectIntentID != *opts.expectedIntent || locked.ConnectPhase == nil || *locked.ConnectPhase != "FINISHING" {
+				return nil, nil, tx.Commit()
+			}
+		} else if opts.expectedGeneration != nil {
+			// Revoked or superseded by another sign-in while unattended recovery ran.
+			if locked.Status == platformappconnection.StatusREVOKED || locked.Generation != *opts.expectedGeneration {
+				return nil, nil, tx.Commit()
+			}
+		} else if locked.Status == platformappconnection.StatusREVOKED {
+			_ = tx.Rollback()
+			return nil, nil, publishing.ErrInvalidState
 		}
-	}
-	if opts.resealedBootstrap != nil {
-		update.SetBootstrapSecretCiphertext(*opts.resealedBootstrap)
-	}
-	if len(opts.discovered) > 0 {
-		routes := make([]map[string]string, 0, len(opts.discovered))
-		for _, r := range opts.discovered {
-			routes = append(routes, map[string]string{"path": r.Path, "label": r.Label})
+		if opts.rejectActiveLease && locked.LeaseJobID != nil && locked.LeaseExpiresAt != nil && locked.LeaseExpiresAt.After(now) {
+			_ = tx.Rollback()
+			return nil, nil, conflict("A capture job is currently using this connection. Try again when it finishes.")
 		}
-		update.SetDiscoveredRoutes(routes)
+		generation := locked.Generation
+		if locked.ValidatedAt != nil {
+			generation++
+		}
+		lockedKMS := ""
+		if locked.KmsKeyID != nil {
+			lockedKMS = *locked.KmsKeyID
+		}
+		if generation != candGen || lockedKMS != candKMS {
+			_ = tx.Rollback()
+			continue
+		}
+		var oldSession *string
+		if opts.expectedIntent == nil && locked.ConnectSessionID != nil && *locked.ConnectSessionID != "" {
+			s := *locked.ConnectSessionID
+			oldSession = &s
+		}
+		update := locked.Update().SetStatus(platformappconnection.StatusREADY).SetStateCiphertext(sealed).SetGeneration(generation).AddStateRevision(1).ClearConnectIntentID().ClearConnectUserID().ClearConnectSessionID().ClearConnectExpiresAt().ClearConnectPhase().ClearFailureCode().
+			ClearLeaseJobID().ClearLeaseExpiresAt()
+		// Only a person's Live View sign-in renews the 30-day human anchor. Unattended
+		// recovery (email, bootstrap, or vault) preserves ValidatedAt when present.
+		unattended := opts.emailAuth != nil || opts.unattendedAutoAuth
+		if unattended && locked.ValidatedAt != nil {
+			expires := now.Add(c.captureStateAge)
+			if limit := locked.ValidatedAt.Add(captureStateAbsoluteAge); expires.After(limit) {
+				expires = limit
+			}
+			update.SetStateExpiresAt(expires).SetLastAutoAuthenticatedAt(now)
+		} else {
+			update.SetValidatedAt(now).SetStateExpiresAt(now.Add(c.captureStateAge))
+			if unattended {
+				update.SetLastAutoAuthenticatedAt(now)
+			}
+		}
+		if opts.resealedBootstrap != nil {
+			update.SetBootstrapSecretCiphertext(*opts.resealedBootstrap)
+		}
+		if len(opts.discovered) > 0 {
+			routes := make([]map[string]string, 0, len(opts.discovered))
+			for _, r := range opts.discovered {
+				routes = append(routes, map[string]string{"path": r.Path, "label": r.Label})
+			}
+			update.SetDiscoveredRoutes(routes)
+		}
+		updated, err := update.Save(ctx)
+		if err != nil {
+			_ = tx.Rollback()
+			return nil, nil, err
+		}
+		if err := appendConfigurationAudit(ctx, tx, actor, opts.auditAction, "platform_app_connection", id, map[string]any{"generation": generation}); err != nil {
+			_ = tx.Rollback()
+			return nil, nil, err
+		}
+		if err := resumeCaptureJobs(ctx, tx, org, id, generation); err != nil {
+			_ = tx.Rollback()
+			return nil, nil, err
+		}
+		if err := resumeBlockedAutomationRuns(ctx, tx, org, locked.SourceAppID); err != nil {
+			_ = tx.Rollback()
+			return nil, nil, err
+		}
+		if err := tx.Commit(); err != nil {
+			return nil, nil, err
+		}
+		return updated, oldSession, nil
 	}
-	updated, err := update.Save(ctx)
-	if err != nil {
-		return nil, nil, err
-	}
-	if err := appendConfigurationAudit(ctx, tx, actor, opts.auditAction, "platform_app_connection", id, map[string]any{"generation": generation}); err != nil {
-		return nil, nil, err
-	}
-	if err := resumeCaptureJobs(ctx, tx, org, id, generation); err != nil {
-		return nil, nil, err
-	}
-	if err := resumeBlockedAutomationRuns(ctx, tx, org, locked.SourceAppID); err != nil {
-		return nil, nil, err
-	}
-	if err := tx.Commit(); err != nil {
-		return nil, nil, err
-	}
-	return updated, oldSession, nil
+	return nil, nil, publishing.ErrConflict
 }
 
 // resumeBlockedAutomationRuns automatically re-queues recent release automation
@@ -746,10 +968,14 @@ func (c *Configuration) BootstrapCaptureConnection(ctx context.Context, actor Ac
 		return nil, invalid("This connection has no session bootstrap endpoint configured.")
 	}
 	bootstrapBinding := sessionstate.Binding{Organization: row.OrganizationID, Connection: row.ID, Environment: row.Environment}
-	secretBytes, staleSecret, err := c.captureKeys.OpenBootstrap(*row.BootstrapSecretCiphertext, bootstrapBinding)
+	secretBytes, staleSecret, err := c.captureKeys.OpenBootstrapContext(ctx, *row.BootstrapSecretCiphertext, bootstrapBinding)
 	if err != nil {
+		if errors.Is(err, sessionstate.ErrUnavailable) {
+			return nil, &browser.Failure{Code: browser.ProviderUnavailable}
+		}
 		return nil, err
 	}
+	defer clear(secretBytes)
 	reqBody, err := json.Marshal(map[string]string{
 		"connectionId":    row.ID,
 		"environment":     row.Environment,
@@ -759,26 +985,45 @@ func (c *Configuration) BootstrapCaptureConnection(ctx context.Context, actor Ac
 	if err != nil {
 		return nil, err
 	}
-	target := captureTarget(row)
+	runtime, target, err := c.resolveCaptureRuntimeAndTarget(ctx, row, "")
+	if err != nil {
+		return nil, captureProviderError(err)
+	}
 	state, err := fetchBootstrapState(ctx, bootstrapHTTPClient, *row.BootstrapURL, secretBytes, reqBody, target)
 	if err != nil {
 		return nil, err
 	}
 	verifyCtx, cancelVerify := context.WithTimeout(ctx, 55*time.Second)
 	defer cancelVerify()
-	fresh, err := c.captureRunner.Allocate(verifyCtx, row.Hosts, 2*time.Minute)
+	var fresh string
+	if rr, ok := c.captureRunner.(runtimeCaptureRunner); ok {
+		opts := browser.AllocateOptions{Hosts: target.Hosts, KeepAlive: 2 * time.Minute, PersistContext: false}
+		if row.BrowserbaseContextID != nil {
+			opts.ContextID = *row.BrowserbaseContextID
+		}
+		fresh, err = rr.AllocateForRuntime(verifyCtx, runtime, opts)
+	} else {
+		fresh, err = c.captureRunner.Allocate(verifyCtx, target.Hosts, 2*time.Minute)
+	}
 	if err != nil {
 		return nil, captureProviderError(err)
 	}
-	verifyErr := c.captureRunner.Verify(verifyCtx, fresh, target, state)
-	_ = c.captureRunner.Close(context.WithoutCancel(ctx), fresh)
+	verifyErr := c.verifyForRuntime(verifyCtx, runtime, fresh, target, state)
+	_ = c.closeForRuntime(context.WithoutCancel(ctx), runtime, fresh)
 	if verifyErr != nil {
 		return nil, captureSignInFailure(verifyErr, browser.SessionRestoreFailed)
 	}
 	var resealed *string
 	if staleSecret {
-		nextSealed, err := c.captureKeys.SealBootstrap(secretBytes, bootstrapBinding)
+		kmsKey := ""
+		if row.KmsKeyID != nil {
+			kmsKey = *row.KmsKeyID
+		}
+		nextSealed, err := c.captureKeys.SealBootstrapContext(ctx, secretBytes, bootstrapBinding, kmsKey)
 		if err != nil {
+			if errors.Is(err, sessionstate.ErrUnavailable) {
+				return nil, &browser.Failure{Code: browser.ProviderUnavailable}
+			}
 			return nil, err
 		}
 		resealed = &nextSealed
@@ -796,6 +1041,176 @@ func (c *Configuration) BootstrapCaptureConnection(ctx context.Context, actor Ac
 	}
 	record := captureConnectionRecord(updated)
 	return &record, nil
+}
+
+const (
+	// EventCaptureBootstrapDispatch starts an unattended session bootstrap
+	// renewal workflow for a connection with a configured BootstrapURL.
+	EventCaptureBootstrapDispatch = "capture_bootstrap.dispatch"
+	captureBootstrapCooldown      = 5 * time.Minute
+)
+
+type captureBootstrapDispatcher interface {
+	StartCaptureBootstrap(ctx context.Context, org, connectionID string) error
+}
+
+func (c *Configuration) dispatchCaptureBootstrap(ctx context.Context, org, connectionID string) error {
+	if dispatcher, ok := c.captureDispatcher.(captureBootstrapDispatcher); ok && dispatcher != nil {
+		return dispatcher.StartCaptureBootstrap(ctx, org, connectionID)
+	}
+	return c.RunCaptureBootstrapRecovery(ctx, org, connectionID)
+}
+
+// admitBootstrapRecovery enqueues an unattended session bootstrap refresh when
+// a job parks on needs_auth and the connection has an approved BootstrapURL.
+// Returns true when bootstrap recovery was admitted so callers skip redundant
+// email-auth recovery.
+func (c *Configuration) admitBootstrapRecovery(ctx context.Context, tx *ent.Tx, job *ent.CaptureJob) (bool, error) {
+	if !c.CaptureAvailable() || job.AppConnectionID == nil {
+		return false, nil
+	}
+	conn, err := tx.PlatformAppConnection.Query().Where(
+		platformappconnection.ID(*job.AppConnectionID),
+		platformappconnection.OrganizationID(job.OrganizationID),
+	).Only(ctx)
+	if err != nil {
+		return false, ent.MaskNotFound(err)
+	}
+	now := time.Now().UTC()
+	if conn.Status == platformappconnection.StatusREVOKED || conn.BootstrapURL == nil || conn.BootstrapSecretCiphertext == nil {
+		return false, nil
+	}
+	if conn.ConnectPhase != nil && conn.ConnectExpiresAt != nil && conn.ConnectExpiresAt.After(now) {
+		return false, nil
+	}
+	if conn.LastAutoAuthenticatedAt != nil && now.Sub(*conn.LastAutoAuthenticatedAt) < captureBootstrapCooldown {
+		return false, nil
+	}
+	window := fmt.Sprintf("%d:%d", conn.Generation, now.Unix()/int64(captureBootstrapCooldown/time.Second))
+	inserted, err := captureOutboxIfAbsent(ctx, tx, job.OrganizationID, EventCaptureBootstrapDispatch, "platform_app_connection", conn.ID, window)
+	if err != nil {
+		return false, err
+	}
+	if inserted {
+		actor := Actor{OrganizationID: job.OrganizationID, Kind: "service", Display: "capture", RequestID: job.ID}
+		if err := appendConfigurationAudit(ctx, tx, actor, "product.capture_bootstrap_recovery_started", "platform_app_connection", conn.ID, map[string]any{"captureJobId": job.ID}); err != nil {
+			return false, err
+		}
+	}
+	return true, nil
+}
+
+// RunCaptureBootstrapRecovery performs one unattended bootstrap renewal from
+// Temporal: fetches short-lived demo state from the customer's signed
+// BootstrapURL, proves it in a fresh browser, seals it, and resumes parked
+// capture jobs and release automation runs.
+func (c *Configuration) RunCaptureBootstrapRecovery(ctx context.Context, org, id string) error {
+	if !c.CaptureAvailable() {
+		return ErrAuthenticatedCaptureUnavailable
+	}
+	row, err := c.client.PlatformAppConnection.Query().Where(
+		platformappconnection.ID(id),
+		platformappconnection.OrganizationID(org),
+	).Only(ctx)
+	if ent.IsNotFound(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	now := time.Now().UTC()
+	if row.Status == platformappconnection.StatusREVOKED || row.BootstrapURL == nil || row.BootstrapSecretCiphertext == nil {
+		return nil
+	}
+	if row.ConnectPhase != nil && row.ConnectExpiresAt != nil && row.ConnectExpiresAt.After(now) {
+		return nil
+	}
+	if row.LeaseJobID != nil && row.LeaseExpiresAt != nil && row.LeaseExpiresAt.After(now) {
+		return nil
+	}
+	// Record attempt timestamp early so a failing customer endpoint respects cooldown.
+	if err := c.client.PlatformAppConnection.UpdateOneID(row.ID).SetLastAutoAuthenticatedAt(now).Exec(ctx); err != nil {
+		return err
+	}
+	bootstrapBinding := sessionstate.Binding{Organization: row.OrganizationID, Connection: row.ID, Environment: row.Environment}
+	secretBytes, staleSecret, err := c.captureKeys.OpenBootstrapContext(ctx, *row.BootstrapSecretCiphertext, bootstrapBinding)
+	if err != nil {
+		if errors.Is(err, sessionstate.ErrUnavailable) {
+			return &browser.Failure{Code: browser.ProviderUnavailable}
+		}
+		return nil
+	}
+	defer clear(secretBytes)
+	reqBody, err := json.Marshal(map[string]string{
+		"connectionId":    row.ID,
+		"environment":     row.Environment,
+		"expectedAccount": row.ExpectedAccount,
+		"organizationId":  row.OrganizationID,
+	})
+	if err != nil {
+		return err
+	}
+	runtime, target, err := c.resolveCaptureRuntimeAndTarget(ctx, row, "")
+	if err != nil {
+		return captureProviderError(err)
+	}
+	state, err := fetchBootstrapState(ctx, bootstrapHTTPClient, *row.BootstrapURL, secretBytes, reqBody, target)
+	if err != nil {
+		_ = c.client.PlatformAppConnection.UpdateOneID(row.ID).SetFailureCode(string(browser.SessionRestoreFailed)).Exec(context.WithoutCancel(ctx))
+		return nil
+	}
+	verifyCtx, cancelVerify := context.WithTimeout(ctx, 55*time.Second)
+	defer cancelVerify()
+	var fresh string
+	if rr, ok := c.captureRunner.(runtimeCaptureRunner); ok {
+		opts := browser.AllocateOptions{Hosts: target.Hosts, KeepAlive: 2 * time.Minute, PersistContext: false}
+		if row.BrowserbaseContextID != nil {
+			opts.ContextID = *row.BrowserbaseContextID
+		}
+		fresh, err = rr.AllocateForRuntime(verifyCtx, runtime, opts)
+	} else {
+		fresh, err = c.captureRunner.Allocate(verifyCtx, target.Hosts, 2*time.Minute)
+	}
+	if err != nil {
+		return captureProviderError(err)
+	}
+	verifyErr := c.verifyForRuntime(verifyCtx, runtime, fresh, target, state)
+	_ = c.closeForRuntime(context.WithoutCancel(ctx), runtime, fresh)
+	if verifyErr != nil {
+		_ = c.client.PlatformAppConnection.UpdateOneID(row.ID).SetFailureCode(string(browser.SessionRestoreFailed)).Exec(context.WithoutCancel(ctx))
+		return nil
+	}
+	var resealed *string
+	if staleSecret {
+		kmsKey := ""
+		if row.KmsKeyID != nil {
+			kmsKey = *row.KmsKeyID
+		}
+		nextSealed, err := c.captureKeys.SealBootstrapContext(ctx, secretBytes, bootstrapBinding, kmsKey)
+		if err != nil {
+			if errors.Is(err, sessionstate.ErrUnavailable) {
+				return &browser.Failure{Code: browser.ProviderUnavailable}
+			}
+			return err
+		}
+		resealed = &nextSealed
+	}
+	actor := Actor{OrganizationID: org, Kind: "service", Display: "capture-bootstrap", RequestID: id}
+	expectedGen := row.Generation
+	_, oldSession, err := c.commitVerifiedConnectionState(ctx, actor, org, id, state, commitConnectionOptions{
+		auditAction:        "product.capture_connection_auto_bootstrapped",
+		expectedGeneration: &expectedGen,
+		unattendedAutoAuth: true,
+		rejectActiveLease:  true,
+		resealedBootstrap:  resealed,
+	})
+	if err != nil {
+		return err
+	}
+	if oldSession != nil {
+		_ = c.captureRunner.Close(context.WithoutCancel(ctx), *oldSession)
+	}
+	return nil
 }
 
 func captureSignInFailure(err error, stage browser.Code) error {
@@ -828,6 +1243,9 @@ func (c *Configuration) failCaptureConnection(ctx context.Context, org, id, inte
 		return tx.Commit()
 	}
 	update := locked.Update().SetFailureCode(code).ClearConnectIntentID().ClearConnectUserID().ClearConnectSessionID().ClearConnectExpiresAt().ClearConnectPhase()
+	if locked.LeaseJobID != nil && *locked.LeaseJobID == "write:connect:"+intent {
+		update.ClearLeaseJobID().ClearLeaseExpiresAt()
+	}
 	if locked.Status == platformappconnection.StatusCONNECTING {
 		update.SetStatus(platformappconnection.StatusNEEDS_AUTH)
 	}
@@ -864,8 +1282,14 @@ func (c *Configuration) RevokeCaptureConnection(ctx context.Context, actor Actor
 	sessions = append(sessions, open...)
 	if row.Status != platformappconnection.StatusREVOKED {
 		now := time.Now().UTC()
-		if err := row.Update().SetStatus(platformappconnection.StatusREVOKED).AddGeneration(1).ClearStateCiphertext().ClearBootstrapSecretCiphertext().ClearValidatedAt().ClearStateExpiresAt().ClearConnectIntentID().
+		if err := row.Update().SetStatus(platformappconnection.StatusREVOKED).AddGeneration(1).ClearStateCiphertext().ClearBootstrapSecretCiphertext().ClearAccessHeadersCiphertext().ClearValidatedAt().ClearStateExpiresAt().ClearConnectIntentID().
 			ClearConnectUserID().ClearConnectSessionID().ClearConnectExpiresAt().ClearConnectPhase().ClearLeaseJobID().ClearLeaseExpiresAt().AddLeaseToken(1).SetRevokedAt(now).Exec(ctx); err != nil {
+			return err
+		}
+		if _, err := tx.PlatformCaptureSecret.Delete().Where(
+			platformcapturesecret.OrganizationID(actor.OrganizationID),
+			platformcapturesecret.ConnectionID(id),
+		).Exec(ctx); err != nil {
 			return err
 		}
 		if err := tx.CaptureJob.Update().Where(capturejob.OrganizationID(actor.OrganizationID), capturejob.AppConnectionID(id), capturejob.PhaseNotIn(capturejob.PhaseSUCCEEDED, capturejob.PhaseFAILED, capturejob.PhaseCANCELLED)).

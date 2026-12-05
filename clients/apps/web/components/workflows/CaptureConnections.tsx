@@ -5,6 +5,7 @@ import { ConfirmDialog } from '@/components/settings/ConfirmDialog'
 import { Group, Pill, Row, Section } from '@/components/platform-ui'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
+import { Disclosure, DisclosureContent, DisclosureTrigger } from '@/components/ui/disclosure'
 import { Input } from '@/components/ui/input'
 import {
   Select,
@@ -15,57 +16,84 @@ import {
 } from '@/components/ui/select'
 import { getErrorMessage } from '@/components/workspace/settings-client'
 import {
+  captureAuthStrategySchema,
   captureConnectionCreateSchema,
   captureEnvironmentSchema,
+  captureRuntimeProviderSchema,
+  updateCaptureConnectionSchema,
+  type CaptureAuthStrategy,
   type CaptureConnection,
   type CaptureConnectStart,
+  type CaptureRuntimeProvider,
+  type EnvironmentProfile,
 } from '@/lib/api/contracts/capture'
 import { captureFailureMessage } from '@/lib/tenant/surface-freshness'
 import { useTRPCClient } from '@/lib/trpc/react'
 import {
+  CAPTURE_AUTH_STRATEGIES,
   CAPTURE_CONNECTION_STATUS,
   CAPTURE_ENVIRONMENTS,
+  CAPTURE_RUNTIME_PROVIDERS,
   captureConnectionInput,
   type CaptureConnectionForm,
 } from '@/lib/workflows/capture'
-import { CaptureError, CaptureField, useCaptureAction } from './capture-ui'
+import { CaptureError, CaptureField, EMPTY_OPTION, useCaptureAction } from './capture-ui'
 import { CaptureEmailAuthPanel } from './CaptureEmailAuthPanel'
 import { SignInPanel } from './CaptureSignInPanel'
+import { CaptureVaultPanel } from './CaptureVaultPanel'
 import { automationSelectClass } from './ConditionEditor'
 import { relativeTime } from './workflow-ui'
 
-/** Radix selects cannot hold an empty value. */
-const EMPTY_OPTION = '__empty_option__'
-
 const blankConnection: CaptureConnectionForm = {
   assignTestEmail: false,
+  authStrategy: 'live_view',
   bootstrapSecret: '',
   bootstrapUrl: '',
-  environment: 'production',
+  environment: 'staging',
+  environmentProfileId: '',
   expectedAccount: '',
   hosts: '',
   identitySelector: '',
+  kmsKeyId: '',
   loginHosts: '',
   name: '',
   origin: '',
   protectedPath: '',
+  runtimeProvider: 'browserbase',
   sourceAppId: '',
 }
 
 function ConnectionRow({
   canManage,
   connection,
+  environments,
   onChanged,
   sourceName,
 }: {
   canManage: boolean
   connection: CaptureConnection
+  environments: EnvironmentProfile[]
   onChanged: () => Promise<void>
   sourceName?: string
 }) {
   const client = useTRPCClient()
   // The sign-in link is a bearer credential: it lives here only, and goes when finished.
   const [start, setStart] = useState<CaptureConnectStart | null>(null)
+  const [editing, setEditing] = useState(false)
+  const [editName, setEditName] = useState(connection.name)
+  const [editHosts, setEditHosts] = useState(connection.hosts.join(', '))
+  const [editLoginHosts, setEditLoginHosts] = useState(connection.loginHosts.join(', '))
+  const [editProtectedPath, setEditProtectedPath] = useState(connection.protectedPath)
+  const [editIdentitySelector, setEditIdentitySelector] = useState(connection.identitySelector)
+  const [editRuntime, setEditRuntime] = useState<CaptureRuntimeProvider>(
+    connection.runtimeProvider ?? 'browserbase'
+  )
+  const [editAuthStrategy, setEditAuthStrategy] = useState<CaptureAuthStrategy>(
+    connection.authStrategy ?? 'live_view'
+  )
+  const [editEnvProfileId, setEditEnvProfileId] = useState(connection.environmentProfileId ?? '')
+  const [editKmsKeyId, setEditKmsKeyId] = useState(connection.kmsKeyId ?? '')
+
   const { busy, error, run } = useCaptureAction()
   const status = CAPTURE_CONNECTION_STATUS[connection.status]
   const finishing = connection.connectPhase === 'FINISHING'
@@ -91,6 +119,26 @@ function ConnectionRow({
       await client.capture.bootstrapConnection.mutate({ id: connection.id })
       await onChanged()
     })
+  const saveEdit = () =>
+    run(async () => {
+      const patch = updateCaptureConnectionSchema.safeParse({
+        authStrategy: editAuthStrategy,
+        environmentProfileId: editEnvProfileId,
+        hosts: editHosts.split(/[\s,]+/).filter(Boolean),
+        identitySelector: editIdentitySelector.trim(),
+        kmsKeyId: editKmsKeyId.trim(),
+        loginHosts: editLoginHosts.split(/[\s,]+/).filter(Boolean),
+        name: editName.trim(),
+        protectedPath: editProtectedPath.trim(),
+        runtimeProvider: editRuntime,
+      })
+      if (!patch.success) {
+        throw new Error(patch.error.issues[0]?.message ?? 'Check the connection settings.')
+      }
+      await client.capture.updateConnection.mutate({ id: connection.id, ...patch.data })
+      setEditing(false)
+      await onChanged()
+    })
   return (
     <Row>
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -99,6 +147,17 @@ function ConnectionRow({
             <h3 className="text-ui-lg text-foreground">{connection.name}</h3>
             <Pill tone={status.tone}>{status.label}</Pill>
             <Pill>{CAPTURE_ENVIRONMENTS[connection.environment]}</Pill>
+            {connection.runtimeProvider ? (
+              <Pill tone="blue">{CAPTURE_RUNTIME_PROVIDERS[connection.runtimeProvider]}</Pill>
+            ) : null}
+            {connection.hasBrowserbaseContext ? (
+              <Pill tone="green">Persistent Context</Pill>
+            ) : null}
+            {connection.authStrategy && connection.authStrategy !== 'live_view' ? (
+              <Pill>{CAPTURE_AUTH_STRATEGIES[connection.authStrategy]}</Pill>
+            ) : null}
+            {connection.kmsKeyId ? <Pill tone="blue">BYOK AWS KMS</Pill> : null}
+            {connection.hasAccessHeaders ? <Pill tone="green">Access Headers</Pill> : null}
           </div>
           <p className="truncate text-xs text-muted-foreground">
             {connection.origin} · {sourceName ?? 'No repository'} · {connection.expectedAccount}
@@ -111,6 +170,14 @@ function ConnectionRow({
         </div>
         {canManage && connection.status !== 'REVOKED' ? (
           <div className="flex flex-wrap gap-2">
+            <Button
+              disabled={busy}
+              onClick={() => setEditing((prev) => !prev)}
+              type="button"
+              variant="outline"
+            >
+              {editing ? 'Close edit' : 'Edit'}
+            </Button>
             {open && !start ? (
               <Button
                 disabled={busy}
@@ -159,6 +226,125 @@ function ConnectionRow({
           </div>
         ) : null}
       </div>
+      {editing && canManage ? (
+        <form
+          className="mt-3 space-y-3 rounded-lg border bg-muted/20 p-4"
+          onSubmit={(event) => {
+            event.preventDefault()
+            void saveEdit()
+          }}
+        >
+          <p className="text-xs text-muted-foreground">
+            Update hosts, runtime, environment profile, or AWS KMS key in place. Changing approved
+            hosts rotates session generation automatically. Origin and expected account stay locked.
+          </p>
+          <div className="grid gap-3 md:grid-cols-2">
+            <CaptureField label="Connection name">
+              <Input
+                onChange={(event) => setEditName(event.target.value)}
+                required
+                value={editName}
+              />
+            </CaptureField>
+            <CaptureField label="Browser runtime">
+              <Select
+                onValueChange={(next) => setEditRuntime(next as CaptureRuntimeProvider)}
+                value={editRuntime}
+              >
+                <SelectTrigger className={automationSelectClass}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {captureRuntimeProviderSchema.options.map((opt) => (
+                    <SelectItem key={opt} value={opt}>
+                      {CAPTURE_RUNTIME_PROVIDERS[opt]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </CaptureField>
+            <CaptureField label="Environment profile">
+              <Select
+                onValueChange={(next) => setEditEnvProfileId(next === EMPTY_OPTION ? '' : next)}
+                value={editEnvProfileId || EMPTY_OPTION}
+              >
+                <SelectTrigger className={automationSelectClass}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={EMPTY_OPTION}>None</SelectItem>
+                  {environments.map((env) => (
+                    <SelectItem key={env.id} value={env.id}>
+                      {env.name} ({env.slug})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </CaptureField>
+            <CaptureField label="Auth recovery strategy">
+              <Select
+                onValueChange={(next) => setEditAuthStrategy(next as CaptureAuthStrategy)}
+                value={editAuthStrategy}
+              >
+                <SelectTrigger className={automationSelectClass}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {captureAuthStrategySchema.options.map((opt) => (
+                    <SelectItem key={opt} value={opt}>
+                      {CAPTURE_AUTH_STRATEGIES[opt]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </CaptureField>
+            <CaptureField label="Approved hosts">
+              <Input
+                onChange={(event) => setEditHosts(event.target.value)}
+                required
+                value={editHosts}
+              />
+            </CaptureField>
+            <CaptureField label="Sign-in hosts">
+              <Input
+                onChange={(event) => setEditLoginHosts(event.target.value)}
+                value={editLoginHosts}
+              />
+            </CaptureField>
+            <CaptureField label="Protected path">
+              <Input
+                onChange={(event) => setEditProtectedPath(event.target.value)}
+                required
+                value={editProtectedPath}
+              />
+            </CaptureField>
+            <CaptureField label="Account element selector (optional)">
+              <Input
+                onChange={(event) => setEditIdentitySelector(event.target.value)}
+                value={editIdentitySelector}
+              />
+            </CaptureField>
+            <CaptureField
+              hint="Optional tenant BYOK AWS KMS Key ARN or alias."
+              label="AWS KMS Key ID (optional)"
+            >
+              <Input
+                onChange={(event) => setEditKmsKeyId(event.target.value)}
+                placeholder="arn:aws:kms:us-east-1:123456789012:key/..."
+                value={editKmsKeyId}
+              />
+            </CaptureField>
+          </div>
+          <div className="flex gap-2">
+            <Button disabled={busy} size="sm" type="submit">
+              {busy ? 'Saving…' : 'Save changes'}
+            </Button>
+            <Button onClick={() => setEditing(false)} size="sm" type="button" variant="outline">
+              Cancel
+            </Button>
+          </div>
+        </form>
+      ) : null}
       {start && open ? (
         <SignInPanel
           busy={busy}
@@ -174,10 +360,31 @@ function ConnectionRow({
         </p>
       ) : null}
       {connection.discoveredRoutes?.length ? (
-        <div className="space-y-1 pt-1">
-          <p className="text-xs font-medium text-muted-foreground">
-            Discovered routes from sign-in ({connection.discoveredRoutes.length})
-          </p>
+        <div className="space-y-2 pt-1">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs font-medium text-muted-foreground">
+              Discovered routes from sign-in ({connection.discoveredRoutes.length})
+            </p>
+            {canManage ? (
+              <Button
+                disabled={busy}
+                onClick={() =>
+                  void run(async () => {
+                    await client.capture.batchCreateSurfaces.mutate({
+                      connectionId: connection.id,
+                      routes: (connection.discoveredRoutes ?? []).slice(0, 10),
+                    })
+                    await onChanged()
+                  })
+                }
+                size="sm"
+                type="button"
+                variant="outline"
+              >
+                {busy ? 'Creating…' : 'Create pages & draft recipes'}
+              </Button>
+            ) : null}
+          </div>
           <div className="flex flex-wrap gap-1.5">
             {connection.discoveredRoutes.slice(0, 12).map((route) => (
               <Pill key={route.path}>
@@ -191,7 +398,14 @@ function ConnectionRow({
         <p className="text-sm text-destructive">{captureFailureMessage(connection.failureCode)}</p>
       ) : null}
       {connection.status !== 'REVOKED' ? (
-        <CaptureEmailAuthPanel canManage={canManage} connection={connection} onChanged={onChanged} />
+        <>
+          <CaptureVaultPanel canManage={canManage} connection={connection} onChanged={onChanged} />
+          <CaptureEmailAuthPanel
+            canManage={canManage}
+            connection={connection}
+            onChanged={onChanged}
+          />
+        </>
       ) : null}
       <CaptureError message={error} />
     </Row>
@@ -199,19 +413,29 @@ function ConnectionRow({
 }
 
 function ConnectionForm({
+  environments,
   onChanged,
   sources,
 }: {
+  environments: EnvironmentProfile[]
   onChanged: () => Promise<void>
   sources: { id: string; name: string }[]
 }) {
   const client = useTRPCClient()
   const [form, setForm] = useState(blankConnection)
   const { busy, error, run } = useCaptureAction()
-  const set = (key: Exclude<keyof CaptureConnectionForm, 'assignTestEmail'>, value: string) =>
-    setForm((old) => ({ ...old, [key]: value }))
+  const set = (
+    key: Exclude<
+      keyof CaptureConnectionForm,
+      'assignTestEmail' | 'runtimeProvider' | 'authStrategy'
+    >,
+    value: string
+  ) => setForm((old) => ({ ...old, [key]: value }))
   const text = (
-    key: Exclude<keyof CaptureConnectionForm, 'assignTestEmail'>,
+    key: Exclude<
+      keyof CaptureConnectionForm,
+      'assignTestEmail' | 'runtimeProvider' | 'authStrategy'
+    >,
     label: string,
     hint: string,
     required = true
@@ -242,8 +466,9 @@ function ConnectionForm({
     >
       <h3 className="font-medium">Add a connection</h3>
       <p className="text-sm text-muted-foreground">
-        Use a dedicated demo account with the least access that still shows the screens. Anyone who
-        can run a capture sees what this account sees.
+        Use a dedicated demo or staging test account with least-privilege access. Browserbase
+        provisions a dedicated persistent context encrypted with AWS KMS so sessions survive across
+        deployments.
       </p>
       <div className="grid gap-4 md:grid-cols-2">
         {text('name', 'Name', 'Shown in this workspace only.')}
@@ -267,6 +492,49 @@ function ConnectionForm({
             </SelectContent>
           </Select>
         </CaptureField>
+        <CaptureField
+          hint="Browserbase provisions a persistent context; Private VPC Runner runs inside your firewall."
+          label="Browser runtime"
+        >
+          <Select
+            onValueChange={(next) =>
+              setForm((old) => ({ ...old, runtimeProvider: next as CaptureRuntimeProvider }))
+            }
+            value={form.runtimeProvider ?? 'browserbase'}
+          >
+            <SelectTrigger className={automationSelectClass}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {captureRuntimeProviderSchema.options.map((option) => (
+                <SelectItem key={option} value={option}>
+                  {CAPTURE_RUNTIME_PROVIDERS[option]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </CaptureField>
+        <CaptureField
+          hint="Optional profile supplying preview host patterns and origin-scoped access headers."
+          label="Environment profile"
+        >
+          <Select
+            onValueChange={(next) => set('environmentProfileId', next === EMPTY_OPTION ? '' : next)}
+            value={form.environmentProfileId || EMPTY_OPTION}
+          >
+            <SelectTrigger className={automationSelectClass}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={EMPTY_OPTION}>None</SelectItem>
+              {environments.map((env) => (
+                <SelectItem key={env.id} value={env.id}>
+                  {env.name} ({CAPTURE_RUNTIME_PROVIDERS[env.runtimeProvider]})
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </CaptureField>
         <CaptureField hint="Whose deployments this connection captures." label="Repository">
           <Select
             onValueChange={(next) => set('sourceAppId', next === EMPTY_OPTION ? '' : next)}
@@ -285,11 +553,33 @@ function ConnectionForm({
             </SelectContent>
           </Select>
         </CaptureField>
-        {text('origin', 'App address', 'https://app.example.com, with no path.')}
+        <CaptureField
+          hint="How Shots restores an expired session automatically (can also add Vault credentials after creation)."
+          label="Auth recovery strategy"
+        >
+          <Select
+            onValueChange={(next) =>
+              setForm((old) => ({ ...old, authStrategy: next as CaptureAuthStrategy }))
+            }
+            value={form.authStrategy ?? 'live_view'}
+          >
+            <SelectTrigger className={automationSelectClass}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {captureAuthStrategySchema.options.map((option) => (
+                <SelectItem key={option} value={option}>
+                  {CAPTURE_AUTH_STRATEGIES[option]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </CaptureField>
+        {text('origin', 'App address', 'https://staging.example.com, with no path.')}
         {text(
           'hosts',
           'Approved hosts',
-          'The app, its API and its CDN, separated by commas. app.example.com or *.example.com.'
+          'The app, its API and its CDN, separated by commas. staging.example.com or *.example.com.'
         )}
         {text(
           'loginHosts',
@@ -300,7 +590,7 @@ function ConnectionForm({
         {text(
           'protectedPath',
           'Protected path',
-          'A page only a signed-in user reaches: /settings.'
+          'A page only a signed-in user reaches: /dashboard.'
         )}
         <CaptureField
           hint="Shots makes a test address that receives the app’s one-time sign-in emails, so Shots can sign in again by itself. Not for SSO, MFA, or password sign-in."
@@ -310,7 +600,11 @@ function ConnectionForm({
             <Checkbox
               checked={form.assignTestEmail ?? false}
               onCheckedChange={(checked) =>
-                setForm((old) => ({ ...old, assignTestEmail: checked === true, expectedAccount: '' }))
+                setForm((old) => ({
+                  ...old,
+                  assignTestEmail: checked === true,
+                  expectedAccount: '',
+                }))
               }
             />
             Use a Shots test email address
@@ -330,6 +624,12 @@ function ConnectionForm({
           false
         )}
         {text(
+          'kmsKeyId',
+          'AWS KMS Key ARN override (optional)',
+          'Optional customer-managed AWS KMS Key ARN or alias for tenant BYOK encryption.',
+          false
+        )}
+        {text(
           'bootstrapUrl',
           'Session bootstrap URL (optional)',
           'An https endpoint on an approved host that returns short-lived demo session cookies/localStorage for unattended renewal.',
@@ -337,7 +637,7 @@ function ConnectionForm({
         )}
         {form.bootstrapUrl?.trim() ? (
           <CaptureField
-            hint="HMAC-SHA256 signing secret (at least 16 characters), encrypted at rest and never shown again."
+            hint="HMAC-SHA256 signing secret (at least 16 characters), encrypted via AWS KMS and never shown again."
             label="Bootstrap signing secret"
           >
             <Input
@@ -349,6 +649,23 @@ function ConnectionForm({
           </CaptureField>
         ) : null}
       </div>
+      <Disclosure>
+        <DisclosureTrigger className="text-xs font-medium text-muted-foreground hover:text-foreground">
+          Need a Better Auth, Clerk, or Supabase session bootstrap snippet?
+        </DisclosureTrigger>
+        <DisclosureContent className="mt-2 space-y-2 rounded-md border bg-muted/20 p-3 text-xs">
+          <p className="text-muted-foreground">
+            Verify <code className="font-mono">X-Shots-Signature</code> with HMAC-SHA256 over the
+            timestamp and raw body, then mint a short-lived demo session (Better Auth{' '}
+            <code className="font-mono">auth.api.signInEmail</code>, Clerk Sign-In Token, or
+            Supabase <code className="font-mono">generateLink</code>) and return cookies:
+          </p>
+          <pre className="overflow-x-auto rounded bg-background p-2 font-mono text-[11px]">{`// POST /api/internal/shots-bootstrap (staging only)
+const sig = crypto.createHmac('sha256', process.env.SHOTS_BOOTSTRAP_SECRET!)
+  .update(req.headers.get('x-shots-timestamp') + '.' + rawBody).digest('hex')
+// Return { cookies: [{ name, value, domain, path: '/', httpOnly: true, secure: true }] }`}</pre>
+        </DisclosureContent>
+      </Disclosure>
       <p className="text-xs text-muted-foreground">
         A connection&apos;s address and account never change: new access needs a new connection.
       </p>
@@ -364,18 +681,20 @@ function ConnectionForm({
 export function CaptureConnections({
   canManage,
   connections,
+  environments = [],
   onChanged,
   sources,
 }: {
   canManage: boolean
   connections: CaptureConnection[]
+  environments?: EnvironmentProfile[]
   onChanged: () => Promise<void>
   sources: { id: string; name: string }[]
 }) {
   return (
     <Section
-      title="Connections"
-      description="A person signs in once in an isolated browser. Shots keeps the encrypted session, never the password."
+      title="Connections & test accounts"
+      description="Sign in once via Browserbase Live View, store write-only test credentials in the AWS KMS vault, or connect Clerk / Supabase / signed bootstrap endpoints for unattended session renewal."
     >
       {connections.length === 0 ? (
         <p className="text-sm text-muted-foreground">No connections yet.</p>
@@ -385,6 +704,7 @@ export function CaptureConnections({
             <ConnectionRow
               canManage={canManage}
               connection={connection}
+              environments={environments}
               key={connection.id}
               onChanged={onChanged}
               sourceName={sources.find((source) => source.id === connection.sourceAppId)?.name}
@@ -392,7 +712,9 @@ export function CaptureConnections({
           ))}
         </Group>
       )}
-      {canManage ? <ConnectionForm onChanged={onChanged} sources={sources} /> : null}
+      {canManage ? (
+        <ConnectionForm environments={environments} onChanged={onChanged} sources={sources} />
+      ) : null}
     </Section>
   )
 }

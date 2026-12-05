@@ -513,7 +513,7 @@ func TestContentDraftScheduleReliability(t *testing.T) {
 				t.Fatal("review did not reach its serialization boundary")
 			case <-tick.C:
 				var waiting bool
-				err := db.SQL.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM pg_locks WHERE locktype='advisory' AND NOT granted AND objid=((hashtext('content-draft-schedule:' || $1)::bigint & 4294967295)::oid))`, draft.ID).Scan(&waiting)
+				err := db.SQL.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM pg_locks WHERE locktype='advisory' AND NOT granted AND classid=(((hashtextextended('content-draft-schedule:' || $1, 0) >> 32) & 4294967295)::oid) AND objid=((hashtextextended('content-draft-schedule:' || $1, 0) & 4294967295)::oid))`, draft.ID).Scan(&waiting)
 				if err != nil {
 					t.Fatal(err)
 				}

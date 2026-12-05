@@ -12,6 +12,29 @@ import {
   type RequestKitExportInput,
 } from './release-kits.ts'
 export * from './release-kits.ts'
+import type {
+  AttributionEventInput,
+  AttributionSummary,
+  ContentPillar,
+  ContentPillarInput,
+  CreateShortLinkInput,
+  CrossAccountQuote,
+  CrossAccountQuoteInput,
+  EngagementOpportunity,
+  EngagementTopic,
+  EngagementTopicInput,
+  EvergreenWinner,
+  GrowthBrief,
+  ShortLink,
+  SocialInboxReply,
+  SwipeItem,
+  SwipeItemInput,
+  VoiceDNAExtractionResult,
+  WeeklyDigestConfig,
+  WeeklyDigestConfigInput,
+  WeeklyDigestRun,
+} from './audience-growth.ts'
+export * from './audience-growth.ts'
 import {
   readinessMutationSchema,
   releaseEvidencePageSchema,
@@ -243,10 +266,27 @@ import type {
   SaveCaptureEmailAuthRecipeInput,
   CaptureJob,
   CaptureOverview,
+  CaptureQualityReport,
   CaptureRecipe,
   CaptureRecipeInput,
+  CaptureSecret,
+  CreateEnvironmentProfileInput,
+  CreateFeatureFlagSourceInput,
+  EnvironmentProfile,
+  FeatureFlagSource,
+  PrivateRunner,
+  BatchDiscoveredRouteInput,
+  BatchDiscoveredSurfacesResult,
+  CaptureProbeResult,
+  MotionClipRequestResult,
   ProposeCaptureRecipeInput,
   ProposedCaptureRecipe,
+  RegisterPrivateRunnerInput,
+  RegisterPrivateRunnerResult,
+  UpdateCaptureConnectionInput,
+  UpdateEnvironmentProfileInput,
+  UpsertCaptureSecretInput,
+  VaultLoginRecipe,
 } from './capture.js'
 export type * from './capture.js'
 import type {
@@ -528,8 +568,11 @@ export type ProductSurface = {
   slug: string
   url: string
   environment: 'production' | 'staging' | 'demo' | 'development'
+  environmentProfileId?: string | null
   description: string | null
   featureTags: string[]
+  /** Repository code-path globs mapping changed files to this product surface. */
+  codePathGlobs?: string[]
   /** The newest capture assets, at most 50; `listSurfaceCaptures` is the record. */
   screenshotAssetIds: string[]
   lastCapturedAt: string | null
@@ -759,6 +802,7 @@ export type CampaignPublishDraftInput = {
 }
 
 export type CreateProductSurfaceInput = {
+  codePathGlobs?: string[]
   description?: string
   environment: ProductSurface['environment']
   featureTags: string[]
@@ -1913,7 +1957,7 @@ export type BackendXLinksAddonSummary = {
   nextSlotAt: string | null
   priceMonthlyUsd: number
   remaining: number | null
-  status: 'active' | 'canceling' | 'off' | 'past_due' | 'paused'
+  status: 'active' | 'canceling' | 'included' | 'off' | 'past_due' | 'paused'
   used: number
   windowDays: number
 }
@@ -2515,7 +2559,7 @@ export type WorkspaceDeletion = {
 export class BackendSDKError extends Error {
   constructor(
     message: string,
-    readonly status: 400 | 401 | 403 | 404 | 409 | 429 | 503,
+    readonly status: 400 | 401 | 403 | 404 | 409 | 413 | 422 | 429 | 500 | 502 | 503 | 504,
     /** The backend's error body, e.g. a quota's limit and reset time. */
     readonly details: Record<string, unknown> = {},
     options?: ErrorOptions
@@ -2574,16 +2618,23 @@ export type BackendStorePublishingCredential = {
 
 const DEFAULT_REQUEST_TIMEOUT_MS = 15_000
 const HEAVY_REQUEST_TIMEOUT_MS = 60_000
+const LONG_UPLOAD_OR_AUDIO_TIMEOUT_MS = 310_000
+const CAPTURE_BOOTSTRAP_TIMEOUT_MS = 100_000
 const MAX_GET_RETRIES = 2
 const RETRYABLE_STATUSES = new Set([502, 503, 504])
 const HEAVY_PATH_PREFIXES = [
   'v1/assets/',
-  'v1/release-kits/',
-  'v1/onboarding/',
+  'v1/releases/',
+  'v1/onboarding-runs/',
   'v1/capture',
-  'v1/ai/',
-  'v1/voice-commands',
-  'v1/workflows/',
+  'v1/voice/',
+  'v1/analytics/',
+  'v1/social-analytics/',
+  'v1/design-renders/',
+  'v1/content-batches/',
+  'v1/github/',
+  'v1/launch/',
+  'v1/store-publishing/',
 ]
 
 function defaultTimeoutForRequest(path: string, responseType?: 'bytes' | 'response'): number {
@@ -2737,7 +2788,9 @@ export class ScreenshotStudioBackendSDK {
       const error = (await response.json().catch(() => null)) as
         ({ error?: string } & Record<string, unknown>) | null
       const status =
-        ([400, 401, 403, 404, 409, 429] as const).find((value) => value === response.status) ?? 503
+        ([400, 401, 403, 404, 409, 413, 422, 429, 500, 502, 503, 504] as const).find(
+          (value) => value === response.status
+        ) ?? 503
       throw new BackendSDKError(error?.error ?? 'Publishing request failed.', status, error ?? {})
     }
     return (
@@ -3346,6 +3399,7 @@ export class ScreenshotStudioBackendSDK {
     return this.request<{ asset: BackendAsset }>(`v1/assets/${encodeURIComponent(id)}/complete`, {
       body: { ...(sha256 ? { sha256 } : {}), ...(partSha256 ? { partSha256 } : {}) },
       method: 'POST',
+      timeoutMs: LONG_UPLOAD_OR_AUDIO_TIMEOUT_MS,
     })
   }
 
@@ -4260,7 +4314,7 @@ export class ScreenshotStudioBackendSDK {
   async completeVoiceRun(id: string, runIndex: number) {
     return this.request<unknown>(
       `v1/voice/notes/${encodeURIComponent(id)}/runs/${runIndex}/complete`,
-      { method: 'POST' }
+      { method: 'POST', timeoutMs: LONG_UPLOAD_OR_AUDIO_TIMEOUT_MS }
     )
   }
   async getVoiceRunAudio(id: string, runIndex: number) {
@@ -5479,6 +5533,15 @@ export class ScreenshotStudioBackendSDK {
     )
   }
 
+  /** Evaluates multiple plan feature flags in one backend round trip. */
+  async batchFeatureDecisions(features: string[]) {
+    const result = await this.request<{ decisions: Record<string, BackendFeatureDecision> }>(
+      'v1/entitlements/features:batchCheck',
+      { body: { features }, method: 'POST' }
+    )
+    return result.decisions
+  }
+
   /** Better Auth adapter operations. Service-authenticated; no principal applies. */
   async authStore(request: AuthStoreRequest) {
     return this.request<AuthStoreResult>('v1/internal/auth-store', {
@@ -5607,6 +5670,19 @@ export class ScreenshotStudioBackendSDK {
   async scheduleAnnouncement(input: BackendScheduleAnnouncementInput) {
     return this.request<{ announcement: BackendAnnouncement; created: boolean }>(
       'v1/announcements',
+      { body: input, method: 'POST' }
+    )
+  }
+
+  async scheduleEmailBroadcast(input: {
+    bodyMarkdown: string
+    ctaUrl?: string
+    idempotencyKey: string
+    scheduledFor?: Date | string
+    subject: string
+  }) {
+    return this.request<{ announcement: BackendAnnouncement; created: boolean }>(
+      'v1/announcements/broadcast',
       { body: input, method: 'POST' }
     )
   }
@@ -6012,7 +6088,7 @@ export class ScreenshotStudioBackendSDK {
   async bootstrapCaptureConnection(id: string) {
     return this.request<{ connection: CaptureConnection }>(
       `v1/capture/connections/${encodeURIComponent(id)}/bootstrap`,
-      { method: 'POST' }
+      { method: 'POST', timeoutMs: CAPTURE_BOOTSTRAP_TIMEOUT_MS }
     )
   }
 
@@ -6097,6 +6173,176 @@ export class ScreenshotStudioBackendSDK {
     return this.request<{ revoked: true }>(
       `v1/capture/connections/${encodeURIComponent(id)}/revoke`,
       { method: 'POST' }
+    )
+  }
+
+  /** Lists workspace staging/production/preview environment profiles. */
+  async listEnvironmentProfiles() {
+    return this.request<{ environments: EnvironmentProfile[] }>('v1/environments')
+  }
+
+  /** Creates a reusable staging, production, or preview environment profile. */
+  async createEnvironmentProfile(input: CreateEnvironmentProfileInput) {
+    return this.request<{ environment: EnvironmentProfile }>('v1/environments', {
+      body: input,
+      method: 'POST',
+    })
+  }
+
+  /** Updates an existing environment profile in place. */
+  async updateEnvironmentProfile(id: string, input: UpdateEnvironmentProfileInput) {
+    return this.request<{ environment: EnvironmentProfile }>(
+      `v1/environments/${encodeURIComponent(id)}`,
+      {
+        body: input,
+        method: 'PATCH',
+      }
+    )
+  }
+
+  /** Deletes an environment profile owned by the workspace. */
+  async deleteEnvironmentProfile(id: string) {
+    return this.request<{ deleted: true }>(`v1/environments/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    })
+  }
+
+  /** Updates mutable settings on an existing authenticated capture connection. */
+  async updateCaptureConnection(id: string, input: UpdateCaptureConnectionInput) {
+    return this.request<{ connection: CaptureConnection }>(
+      `v1/capture/connections/${encodeURIComponent(id)}`,
+      {
+        body: input,
+        method: 'PATCH',
+      }
+    )
+  }
+
+  /** Lists write-only AWS KMS credential vault metadata for a connection (never raw secrets). */
+  async listCaptureSecrets(connectionId: string) {
+    return this.request<{ secrets: CaptureSecret[] }>(
+      `v1/capture/connections/${encodeURIComponent(connectionId)}/secrets`
+    )
+  }
+
+  /** Stores or rotates a write-only AWS KMS envelope-encrypted test-account credential. */
+  async upsertCaptureSecret(connectionId: string, input: UpsertCaptureSecretInput) {
+    return this.request<{ secret: CaptureSecret }>(
+      `v1/capture/connections/${encodeURIComponent(connectionId)}/secrets`,
+      {
+        body: input,
+        method: 'POST',
+      }
+    )
+  }
+
+  /** Immediately revokes and wipes a stored vault credential. */
+  async revokeCaptureSecret(connectionId: string, secretId: string) {
+    return this.request<{ revoked: true }>(
+      `v1/capture/connections/${encodeURIComponent(connectionId)}/secrets/${encodeURIComponent(secretId)}`,
+      { method: 'DELETE' }
+    )
+  }
+
+  /** Inspects the connection's login screen and proposes CSS selectors for Zero-LLM login. */
+  async discoverConnectionLogin(connectionId: string) {
+    return this.request<{ loginRecipe: VaultLoginRecipe }>(
+      `v1/capture/connections/${encodeURIComponent(connectionId)}/discover-login`,
+      { method: 'POST' }
+    )
+  }
+
+  /** Fetches the Stage-1/Stage-2 quality and PII verification report for one attempt. */
+  async getCaptureQualityReport(attemptId: string) {
+    return this.request<{ report: CaptureQualityReport }>(
+      `v1/capture/quality/${encodeURIComponent(attemptId)}`
+    )
+  }
+
+  /** Lists quality and PII verification reports for all attempts of a capture job. */
+  async listCaptureJobQualityReports(jobId: string) {
+    return this.request<{ reports: CaptureQualityReport[] }>(
+      `v1/capture/jobs/${encodeURIComponent(jobId)}/quality`
+    )
+  }
+
+  /** Safely probes a staging or production URL to detect Vercel/CF Access/WAF/private networks. */
+  async probeCaptureUrl(url: string) {
+    return this.request<{ probe: CaptureProbeResult }>('v1/capture/probe-url', {
+      body: { url },
+      method: 'POST',
+    })
+  }
+
+  /** Batch-converts discovered app routes into linked ProductSurfaces + DRAFT CaptureRecipes. */
+  async batchCreateDiscoveredSurfaces(connectionId: string, routes: BatchDiscoveredRouteInput[]) {
+    return this.request<BatchDiscoveredSurfacesResult>(
+      `v1/capture/connections/${encodeURIComponent(connectionId)}/batch-surfaces`,
+      {
+        body: { routes },
+        method: 'POST',
+      }
+    )
+  }
+
+  /** Queues server-side branded MP4 launch clip rendering from a completed capture job. */
+  async requestCaptureMotionClip(jobId: string) {
+    return this.request<MotionClipRequestResult>(
+      `v1/capture/jobs/${encodeURIComponent(jobId)}/motion-clip`,
+      { method: 'POST' }
+    )
+  }
+
+  /** Lists registered customer-hosted outbound-only VPC shots-runner nodes. */
+  async listPrivateRunners() {
+    return this.request<{ runners: PrivateRunner[] }>('v1/private-runners')
+  }
+
+  /** Registers an outbound-only VPC runner and returns its one-time bearer token. */
+  async registerPrivateRunner(input: RegisterPrivateRunnerInput) {
+    return this.request<RegisterPrivateRunnerResult>('v1/private-runners', {
+      body: input,
+      method: 'POST',
+    })
+  }
+
+  /** Revokes a private VPC runner immediately. */
+  async revokePrivateRunner(id: string) {
+    return this.request<{ revoked: true }>(
+      `v1/private-runners/${encodeURIComponent(id)}/revoke`,
+      { method: 'POST' }
+    )
+  }
+
+  /** Lists LaunchDarkly and PostHog feature-flag rollout intake sources. */
+  async listFeatureFlagSources() {
+    return this.request<{ sources: FeatureFlagSource[] }>('v1/feature-flag-sources')
+  }
+
+  /** Creates a LaunchDarkly or PostHog feature-flag rollout webhook source. */
+  async createFeatureFlagSource(input: CreateFeatureFlagSourceInput) {
+    return this.request<{ source: FeatureFlagSource }>('v1/feature-flag-sources', {
+      body: input,
+      method: 'POST',
+    })
+  }
+
+  /** Deletes a feature-flag rollout webhook source. */
+  async deleteFeatureFlagSource(id: string) {
+    return this.request<{ deleted: true }>(
+      `v1/feature-flag-sources/${encodeURIComponent(id)}`,
+      { method: 'DELETE' }
+    )
+  }
+
+  /** Facade-only: forwards a signed LaunchDarkly or PostHog rollout webhook to Go. */
+  async acceptFeatureFlagWebhook(id: string, signature: string, body: string) {
+    return this.request<{ accepted: boolean }>(
+      `v1/internal/feature-flag-webhooks/${encodeURIComponent(id)}`,
+      {
+        body: { signature, body },
+        method: 'POST',
+      }
     )
   }
 
@@ -6846,6 +7092,226 @@ export class ScreenshotStudioBackendSDK {
     return this.request<{ deleted: boolean }>(
       `v1/store-publishing/credentials/${encodeURIComponent(id)}`,
       { method: 'DELETE' }
+    )
+  }
+
+  // --- Phase 1-3 Audience Growth Engine ---
+
+  async listContentPillars(socialSetId: string) {
+    return this.request<{ items: ContentPillar[] }>(
+      `v1/social-sets/${encodeURIComponent(socialSetId)}/pillars`
+    )
+  }
+
+  async seedContentPillars(socialSetId: string) {
+    return this.request<{ items: ContentPillar[] }>(
+      `v1/social-sets/${encodeURIComponent(socialSetId)}/pillars/seed`,
+      { method: 'POST' }
+    )
+  }
+
+  async createContentPillar(socialSetId: string, input: ContentPillarInput) {
+    return this.request<ContentPillar>(
+      `v1/social-sets/${encodeURIComponent(socialSetId)}/pillars`,
+      { body: input, method: 'POST' }
+    )
+  }
+
+  async updateContentPillar(
+    socialSetId: string,
+    pillarId: string,
+    input: Partial<ContentPillarInput>
+  ) {
+    return this.request<ContentPillar>(
+      `v1/social-sets/${encodeURIComponent(socialSetId)}/pillars/${encodeURIComponent(pillarId)}`,
+      { body: input, method: 'PATCH' }
+    )
+  }
+
+  async deleteContentPillar(socialSetId: string, pillarId: string) {
+    return this.request<{ deleted: boolean }>(
+      `v1/social-sets/${encodeURIComponent(socialSetId)}/pillars/${encodeURIComponent(pillarId)}`,
+      { method: 'DELETE' }
+    )
+  }
+
+  async getWeeklyDigestConfig(socialSetId: string) {
+    return this.request<WeeklyDigestConfig>(
+      `v1/social-sets/${encodeURIComponent(socialSetId)}/weekly-digest`
+    )
+  }
+
+  async upsertWeeklyDigestConfig(socialSetId: string, input: WeeklyDigestConfigInput) {
+    return this.request<WeeklyDigestConfig>(
+      `v1/social-sets/${encodeURIComponent(socialSetId)}/weekly-digest`,
+      { body: input, method: 'PUT' }
+    )
+  }
+
+  async listWeeklyDigestRuns(socialSetId: string, limit = 10) {
+    return this.request<{ items: WeeklyDigestRun[] }>(
+      `v1/social-sets/${encodeURIComponent(socialSetId)}/weekly-digest/runs?limit=${limit}`
+    )
+  }
+
+  async runWeeklyProofDigest(socialSetId: string, force = true) {
+    return this.request<WeeklyDigestRun>(
+      `v1/social-sets/${encodeURIComponent(socialSetId)}/weekly-digest/run-now`,
+      { body: { force }, method: 'POST' }
+    )
+  }
+
+  async extractVoiceDNA(socialSetId: string, apply = false) {
+    return this.request<VoiceDNAExtractionResult>(
+      `v1/social-sets/${encodeURIComponent(socialSetId)}/writing-assistant/extract-voice`,
+      { body: { apply }, method: 'POST' }
+    )
+  }
+
+  async listSwipeItems(socialSetId?: string, limit = 50) {
+    const query = new URLSearchParams({ limit: String(limit) })
+    if (socialSetId) query.set('socialSetId', socialSetId)
+    return this.request<{ items: SwipeItem[] }>(`v1/swipe-items?${query.toString()}`)
+  }
+
+  async createSwipeItem(input: SwipeItemInput) {
+    return this.request<SwipeItem>('v1/swipe-items', { body: input, method: 'POST' })
+  }
+
+  async deleteSwipeItem(itemId: string) {
+    return this.request<{ deleted: boolean }>(`v1/swipe-items/${encodeURIComponent(itemId)}`, {
+      method: 'DELETE',
+    })
+  }
+
+  async listEngagementTopics() {
+    return this.request<{ items: EngagementTopic[] }>('v1/engage/topics')
+  }
+
+  async createEngagementTopic(input: EngagementTopicInput) {
+    return this.request<EngagementTopic>('v1/engage/topics', { body: input, method: 'POST' })
+  }
+
+  async deleteEngagementTopic(topicId: string) {
+    return this.request<{ deleted: boolean }>(`v1/engage/topics/${encodeURIComponent(topicId)}`, {
+      method: 'DELETE',
+    })
+  }
+
+  async listEngagementOpportunities(status = '', limit = 40) {
+    const query = new URLSearchParams({ limit: String(limit) })
+    if (status) query.set('status', status)
+    return this.request<{ items: EngagementOpportunity[] }>(
+      `v1/engage/opportunities?${query.toString()}`
+    )
+  }
+
+  async updateEngagementOpportunity(
+    itemId: string,
+    input: { draftedReply?: string | null; status?: EngagementOpportunity['status'] }
+  ) {
+    return this.request<EngagementOpportunity>(
+      `v1/engage/opportunities/${encodeURIComponent(itemId)}`,
+      { body: input, method: 'PATCH' }
+    )
+  }
+
+  async scanEngagementTopics(topicId?: string) {
+    return this.request<{ items: EngagementOpportunity[] }>('v1/engage/scan', {
+      body: topicId ? { topicId } : {},
+      method: 'POST',
+    })
+  }
+
+  async listSocialInboxReplies(status = '', limit = 50) {
+    const query = new URLSearchParams({ limit: String(limit) })
+    if (status) query.set('status', status)
+    return this.request<{ items: SocialInboxReply[] }>(`v1/engage/inbox?${query.toString()}`)
+  }
+
+  async updateSocialInboxReply(itemId: string, status: SocialInboxReply['status']) {
+    return this.request<SocialInboxReply>(`v1/engage/inbox/${encodeURIComponent(itemId)}`, {
+      body: { status },
+      method: 'PATCH',
+    })
+  }
+
+  async listCrossAccountQuotes(rootScheduledPostId: string) {
+    return this.request<{ items: CrossAccountQuote[] }>(
+      `v1/scheduled-posts/${encodeURIComponent(rootScheduledPostId)}/cross-quotes`
+    )
+  }
+
+  async createCrossAccountQuote(rootScheduledPostId: string, input: CrossAccountQuoteInput) {
+    return this.request<CrossAccountQuote>(
+      `v1/scheduled-posts/${encodeURIComponent(rootScheduledPostId)}/cross-quotes`,
+      { body: input, method: 'POST' }
+    )
+  }
+
+  async deleteCrossAccountQuote(rootScheduledPostId: string, quoteId: string) {
+    return this.request<{ deleted: boolean }>(
+      `v1/scheduled-posts/${encodeURIComponent(rootScheduledPostId)}/cross-quotes/${encodeURIComponent(quoteId)}`,
+      { method: 'DELETE' }
+    )
+  }
+
+  async listEvergreenWinners(socialSetId: string, minAgeDays = 30, limit = 10) {
+    return this.request<{ items: EvergreenWinner[] }>(
+      `v1/social-sets/${encodeURIComponent(socialSetId)}/evergreen-winners?minAgeDays=${minAgeDays}&limit=${limit}`
+    )
+  }
+
+  async subscribePublicProfile(slug: string, input: { email: string; name?: string | null }) {
+    return this.request<{ added: number; skipped: number }>(
+      `v1/internal/public-profiles/${encodeURIComponent(slug)}/subscribe`,
+      { body: input, method: 'POST' }
+    )
+  }
+
+  async listShortLinks(limit = 50) {
+    return this.request<{ items: ShortLink[] }>(`v1/short-links?limit=${limit}`)
+  }
+
+  async createShortLink(input: CreateShortLinkInput) {
+    return this.request<ShortLink>('v1/short-links', { body: input, method: 'POST' })
+  }
+
+  async resolveShortLinkClick(code: string) {
+    return this.request<{ destinationUrl: string }>(
+      `v1/internal/short-links/${encodeURIComponent(code)}/click`,
+      { method: 'POST' }
+    )
+  }
+
+  async recordAttributionEvent(orgId: string, input: AttributionEventInput) {
+    return this.request<{ recorded: boolean }>(
+      `v1/internal/attribution/${encodeURIComponent(orgId)}`,
+      { body: input, method: 'POST' }
+    )
+  }
+
+  async getAttributionSummary(days = 30) {
+    return this.request<AttributionSummary>(`v1/attribution/summary?days=${days}`)
+  }
+
+  async listGrowthBriefs(socialSetId: string, limit = 8) {
+    return this.request<{ items: GrowthBrief[] }>(
+      `v1/social-sets/${encodeURIComponent(socialSetId)}/growth-briefs?limit=${limit}`
+    )
+  }
+
+  async generateGrowthBrief(socialSetId: string, days = 30) {
+    return this.request<GrowthBrief>(
+      `v1/social-sets/${encodeURIComponent(socialSetId)}/growth-briefs/generate`,
+      { body: { days }, method: 'POST' }
+    )
+  }
+
+  async applyGrowthInsight(socialSetId: string, briefId: string, insightId: string) {
+    return this.request<GrowthBrief>(
+      `v1/social-sets/${encodeURIComponent(socialSetId)}/growth-briefs/${encodeURIComponent(briefId)}/insights/${encodeURIComponent(insightId)}/apply`,
+      { method: 'POST' }
     )
   }
 }

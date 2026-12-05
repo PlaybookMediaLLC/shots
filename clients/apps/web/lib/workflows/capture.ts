@@ -18,6 +18,30 @@ export const CAPTURE_ENVIRONMENTS: Record<CaptureConnection['environment'], stri
   development: 'Development',
 }
 
+/** Browser runtime executing authenticated captures. */
+export const CAPTURE_RUNTIME_PROVIDERS: Record<
+  NonNullable<CaptureConnection['runtimeProvider']>,
+  string
+> = {
+  browserbase: 'Browserbase',
+  cloudflare: 'Cloudflare Browser Run',
+  private_runner: 'Private VPC Runner',
+}
+
+/** Authentication recovery strategy configured on a connection. */
+export const CAPTURE_AUTH_STRATEGIES: Record<
+  NonNullable<CaptureConnection['authStrategy']>,
+  string
+> = {
+  live_view: 'Interactive Live View',
+  browserbase_context: 'Browserbase Persistent Context',
+  bootstrap_hmac: 'Signed Session Bootstrap',
+  password_totp: 'AWS KMS Vault (Password + TOTP)',
+  email_otp: 'Email Magic Link / OTP',
+  clerk_token: 'Clerk Sign-In Token',
+  supabase_admin: 'Supabase Admin Link',
+}
+
 /** A connection's state, for the person deciding whether to sign in again. */
 export const CAPTURE_CONNECTION_STATUS = {
   CONNECTING: { label: 'Waiting for sign-in', tone: 'gray' },
@@ -102,23 +126,33 @@ function selectorList(text: string) {
 /** A connection form's text, before it is parsed. */
 export type CaptureConnectionForm = Omit<
   CaptureConnectionCreate,
-  'hosts' | 'loginHosts' | 'sourceAppId'
+  'hosts' | 'loginHosts' | 'sourceAppId' | 'environmentProfileId' | 'accessHeaders'
 > & {
   hosts: string
   loginHosts: string
   sourceAppId: string
+  environmentProfileId?: string
 }
 
 /** A connection form as the backend's input. */
 export function captureConnectionInput(form: CaptureConnectionForm) {
   const bootstrapUrl = (form.bootstrapUrl ?? '').trim()
   const bootstrapSecret = (form.bootstrapSecret ?? '').trim()
-  const { bootstrapUrl: _u, bootstrapSecret: _s, ...rest } = form
+  const kmsKeyId = (form.kmsKeyId ?? '').trim()
+  const {
+    bootstrapUrl: _u,
+    bootstrapSecret: _s,
+    environmentProfileId,
+    kmsKeyId: _k,
+    ...rest
+  } = form
   return {
     ...rest,
     hosts: hostList(form.hosts),
     loginHosts: hostList(form.loginHosts),
     sourceAppId: form.sourceAppId || undefined,
+    environmentProfileId: environmentProfileId || undefined,
+    ...(kmsKeyId ? { kmsKeyId } : {}),
     ...(bootstrapUrl ? { bootstrapUrl, bootstrapSecret } : {}),
   }
 }

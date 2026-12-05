@@ -272,7 +272,16 @@ test('the in-app plan page follows the theme like the rest of the app', () => {
 test('Campaigns lists Deliveries only where content drafts are rolled out', () => {
   assert.deepEqual(
     publishLinks('?set=a').map((item) => item.label),
-    ['Posts', 'Calendar', 'Bulk tools', 'Analyze', 'Link checks']
+    [
+      'Posts',
+      'Weekly digest',
+      'Calendar',
+      'Engage',
+      'Email',
+      'Bulk tools',
+      'Analyze',
+      'Link checks',
+    ]
   )
   assert.deepEqual(
     campaignLinks(true).map((item) => item.label),
@@ -369,8 +378,13 @@ test('the plan locks an area as the sidebar shows it, for the sidebar and the pr
   assert.equal(areaLocked('publish', plan(true, false, true)), true)
   // Without the rollout, Publish opens link checks, which every plan has.
   assert.equal(areaLocked('publish', plan(false, false, false)), false)
-  // The paid areas need a paid plan; Settings never locks.
-  for (const area of ['create', 'campaigns', 'library', 'automate', 'activity'] as const) {
+  // Starter Free Sandbox unlocks Create and Library alongside Publish/Home;
+  // Campaigns, Automate, and Activity still require a paid plan.
+  for (const area of ['create', 'library'] as const) {
+    assert.equal(areaLocked(area, plan(true, true, false)), false, area)
+    assert.equal(areaLocked(area, plan(true, true, true)), false, area)
+  }
+  for (const area of ['campaigns', 'automate', 'activity'] as const) {
     assert.equal(areaLocked(area, plan(true, true, false)), true, area)
     assert.equal(areaLocked(area, plan(true, true, true)), false, area)
   }

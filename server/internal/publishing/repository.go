@@ -21,6 +21,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/channelconnection"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentdraft"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/creativevariant"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/crossaccountquote"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/postautomationrun"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/publicationattempt"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/scheduledpost"
@@ -341,7 +342,9 @@ func (r *Repository) ListRecoverablePostsAfter(ctx context.Context, since, dueBe
 			),
 		))
 	}
-	posts, err := query.Order(ent.Asc(scheduledpost.FieldScheduledFor), ent.Asc(scheduledpost.FieldID)).Limit(limit).All(ctx)
+	posts, err := query.
+		Select(scheduledpost.FieldID, scheduledpost.FieldOrganizationID, scheduledpost.FieldScheduledFor).
+		Order(ent.Asc(scheduledpost.FieldScheduledFor), ent.Asc(scheduledpost.FieldID)).Limit(limit).All(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -405,6 +408,12 @@ func (r *Repository) CancelScheduledPost(ctx context.Context, actor Actor, id st
 		if err := reopenCancelledDraft(ctx, tx, post); err != nil {
 			return nil, err
 		}
+		if err := cancelPendingCrossAccountQuotes(ctx, tx, post.OrganizationID, post.ID, "Root post was cancelled."); err != nil {
+			return nil, err
+		}
+		if err := syncChildCrossAccountQuoteStatus(ctx, tx, post.OrganizationID, post.ID, crossaccountquote.StatusCANCELLED, "Quote post was cancelled."); err != nil {
+			return nil, err
+		}
 		if err := emitPublishGroupSummary(ctx, tx, post.OrganizationID, post.ID); err != nil {
 			return nil, err
 		}
@@ -451,7 +460,7 @@ func (r *Repository) Claim(ctx context.Context, id, runID string, now time.Time)
 func (r *Repository) PostScheduledFor(ctx context.Context, organizationID, id string) (time.Time, error) {
 	post, err := r.client.ScheduledPost.Query().Where(
 		scheduledpost.ID(id), scheduledpost.OrganizationID(organizationID),
-	).Only(ctx)
+	).Select(scheduledpost.FieldScheduledFor).Only(ctx)
 	if err != nil {
 		return time.Time{}, err
 	}
@@ -623,10 +632,37 @@ func (r *Repository) loadDraftPublishJob(ctx context.Context, post *ent.Schedule
 	if len(ids) == 0 && post.AssetID != nil {
 		ids = []string{*post.AssetID}
 	}
-	// A missing image cancels the post rather than publishing it without one.
-	assets, missing, err := r.draftMedia(ctx, post.OrganizationID, ids)
-	if err != nil || missing {
+	options := post.PublishOptions
+	optionAssetIDs := []string{options.DocumentAssetID, options.ArticleCoverAssetID, postoptions.CoverAssetForOptions(&options)}
+	captionTracks := postoptions.CaptionTracksForOptions(&options)
+	allAssetIDs := make([]string, 0, len(ids)+len(optionAssetIDs)+len(captionTracks))
+	allAssetIDs = append(allAssetIDs, ids...)
+	allAssetIDs = append(allAssetIDs, optionAssetIDs...)
+	for _, track := range captionTracks {
+		allAssetIDs = append(allAssetIDs, track.AssetID)
+	}
+	for _, reply := range post.Replies {
+		allAssetIDs = append(allAssetIDs, reply.AssetIDs...)
+	}
+	mediaByID, err := r.loadDraftMediaMap(ctx, post.OrganizationID, allAssetIDs)
+	if err != nil {
 		return inactive, err
+	}
+	resolveMedia := func(wanted []string) ([]MediaAsset, bool) {
+		out := make([]MediaAsset, 0, len(wanted))
+		for _, id := range wanted {
+			m, ok := mediaByID[id]
+			if !ok {
+				return nil, true
+			}
+			out = append(out, m)
+		}
+		return out, false
+	}
+	// A missing image cancels the post rather than publishing it without one.
+	assets, missing := resolveMedia(ids)
+	if missing {
+		return inactive, nil
 	}
 	job.Assets = assets
 	job.AutoActions, job.Poll, job.Options = post.AutoActions, post.Poll, post.PublishOptions
@@ -636,53 +672,46 @@ func (r *Repository) loadDraftPublishJob(ctx context.Context, post *ent.Schedule
 	// A document or cover that was deleted cancels the post too. A YouTube
 	// thumbnail or caption track does not: they run as follow-ups so their
 	// absence never blocks publishing the video itself.
-	options := post.PublishOptions
 	thumbnail := options.YouTube != nil && options.YouTube.ThumbnailAssetID != ""
-	for _, id := range []string{options.DocumentAssetID, options.ArticleCoverAssetID, postoptions.CoverAssetForOptions(&options)} {
+	for _, id := range optionAssetIDs {
 		if id == "" {
 			continue
 		}
-		media, missing, err := r.draftMedia(ctx, post.OrganizationID, []string{id})
-		if err != nil {
-			return inactive, err
-		}
-		if missing && thumbnail && id == options.YouTube.ThumbnailAssetID {
-			continue
-		}
-		if missing {
+		m, ok := mediaByID[id]
+		if !ok {
+			if thumbnail && id == options.YouTube.ThumbnailAssetID {
+				continue
+			}
 			return inactive, nil
 		}
 		if id == options.DocumentAssetID {
-			job.Document = &media[0]
+			job.Document = &m
 		} else {
-			job.Cover = &media[0]
+			job.Cover = &m
 		}
 	}
 	ytCaptions := options.YouTube != nil && len(options.YouTube.Captions) > 0
-	for _, track := range postoptions.CaptionTracksForOptions(&options) {
+	for _, track := range captionTracks {
 		if track.AssetID == "" {
 			continue
 		}
-		media, missing, err := r.draftMedia(ctx, post.OrganizationID, []string{track.AssetID})
-		if err != nil {
-			return inactive, err
-		}
-		if missing {
+		m, ok := mediaByID[track.AssetID]
+		if !ok {
 			if ytCaptions {
 				continue
 			}
 			return inactive, nil
 		}
 		job.Captions = append(job.Captions, CaptionAsset{
-			MediaAsset: media[0],
+			MediaAsset: m,
 			Language:   track.Language,
 			Name:       track.Name,
 		})
 	}
 	for _, reply := range post.Replies {
-		media, missing, err := r.draftMedia(ctx, post.OrganizationID, reply.AssetIDs)
-		if err != nil || missing {
-			return inactive, err
+		media, missing := resolveMedia(reply.AssetIDs)
+		if missing {
+			return inactive, nil
 		}
 		job.Replies = append(job.Replies, PublishReply{Assets: media, Caption: reply.Caption, Options: reply.Options, Poll: reply.Poll})
 	}
@@ -697,19 +726,32 @@ func (r *Repository) RecordThread(ctx context.Context, postID string, progress p
 	return r.client.ScheduledPost.UpdateOneID(postID).SetThreadProgress(progress).Exec(ctx)
 }
 
-// draftMedia loads a draft post's images in order; missing reports one that
-// is gone from the workspace.
-func (r *Repository) draftMedia(ctx context.Context, organizationID string, ids []string) ([]MediaAsset, bool, error) {
-	media := make([]MediaAsset, 0, len(ids))
+// loadDraftMediaMap loads all distinct uploaded assets for a draft post in one
+// query so multi-image threads never trigger N+1 asset lookups.
+func (r *Repository) loadDraftMediaMap(ctx context.Context, organizationID string, ids []string) (map[string]MediaAsset, error) {
+	unique := make([]string, 0, len(ids))
+	seen := make(map[string]struct{}, len(ids))
 	for _, id := range ids {
-		row, err := r.client.Asset.Query().Where(asset.ID(id), asset.OrganizationID(organizationID),
-			asset.StatusEQ(asset.StatusUPLOADED)).Only(ctx)
-		if ent.IsNotFound(err) {
-			return nil, true, nil
+		if id == "" {
+			continue
 		}
-		if err != nil {
-			return nil, false, err
+		if _, ok := seen[id]; !ok {
+			seen[id] = struct{}{}
+			unique = append(unique, id)
 		}
+	}
+	result := make(map[string]MediaAsset, len(unique))
+	if len(unique) == 0 {
+		return result, nil
+	}
+	rows, err := r.client.Asset.Query().
+		Where(asset.IDIn(unique...), asset.OrganizationID(organizationID), asset.StatusEQ(asset.StatusUPLOADED)).
+		Select(asset.FieldID, asset.FieldAltText, asset.FieldWidth, asset.FieldHeight, asset.FieldDurationMs, asset.FieldMediaType, asset.FieldObjectKey).
+		All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, row := range rows {
 		alt := ""
 		if row.AltText != nil {
 			alt = *row.AltText
@@ -721,9 +763,17 @@ func (r *Repository) draftMedia(ctx context.Context, organizationID string, ids 
 		if row.Height != nil {
 			height = *row.Height
 		}
-		media = append(media, MediaAsset{DurationMs: row.DurationMs, Width: width, Height: height, AssetID: row.ID, Alt: alt, MediaType: row.MediaType, ObjectKey: row.ObjectKey})
+		result[row.ID] = MediaAsset{
+			DurationMs: row.DurationMs,
+			Width:      width,
+			Height:     height,
+			AssetID:    row.ID,
+			Alt:        alt,
+			MediaType:  row.MediaType,
+			ObjectKey:  row.ObjectKey,
+		}
 	}
-	return media, false, nil
+	return result, nil
 }
 
 // workspaceActive reports whether the workspace is not being deleted.
@@ -839,6 +889,12 @@ func (r *Repository) FailUnknown(ctx context.Context, postID, runID string, _ in
 	if err := EmitPostCompleted(ctx, tx, post.OrganizationID, post.ID, "unknown_delivery", "", FailureUnknownDelivery); err != nil {
 		return err
 	}
+	if err := cancelPendingCrossAccountQuotes(ctx, tx, post.OrganizationID, post.ID, "Root post entered unknown delivery state."); err != nil {
+		return err
+	}
+	if err := syncChildCrossAccountQuoteStatus(ctx, tx, post.OrganizationID, post.ID, crossaccountquote.StatusFAILED, FailureUnknownDelivery); err != nil {
+		return err
+	}
 	if err := emitPublishGroupSummary(ctx, tx, post.OrganizationID, post.ID); err != nil {
 		return err
 	}
@@ -931,7 +987,126 @@ func (r *Repository) Complete(ctx context.Context, post *ent.ScheduledPost, atte
 	if err := EmitPostCompleted(ctx, tx, live.OrganizationID, live.ID, "published", providerPostID, ""); err != nil {
 		return err
 	}
+	if err := syncChildCrossAccountQuoteStatus(ctx, tx, live.OrganizationID, live.ID, crossaccountquote.StatusPUBLISHED, ""); err != nil {
+		return err
+	}
+	if err := schedulePendingCrossAccountQuotes(ctx, tx, live, providerPostID); err != nil {
+		return err
+	}
 	return tx.Commit()
+}
+
+func cancelPendingCrossAccountQuotes(ctx context.Context, tx *ent.Tx, organizationID, rootPostID, reason string) error {
+	update := tx.CrossAccountQuote.Update().Where(
+		crossaccountquote.OrganizationID(organizationID),
+		crossaccountquote.RootScheduledPostID(rootPostID),
+		crossaccountquote.StatusEQ(crossaccountquote.StatusPENDING),
+	).SetStatus(crossaccountquote.StatusCANCELLED)
+	if strings.TrimSpace(reason) != "" {
+		update = update.SetFailureMessage(reason)
+	}
+	_, err := update.Save(ctx)
+	return err
+}
+
+func syncChildCrossAccountQuoteStatus(ctx context.Context, tx *ent.Tx, organizationID, childPostID string, status crossaccountquote.Status, failureMessage string) error {
+	update := tx.CrossAccountQuote.Update().Where(
+		crossaccountquote.OrganizationID(organizationID),
+		crossaccountquote.ChildScheduledPostID(childPostID),
+	).SetStatus(status)
+	if strings.TrimSpace(failureMessage) != "" {
+		update = update.SetFailureMessage(failureMessage)
+	}
+	_, err := update.Save(ctx)
+	return err
+}
+
+// schedulePendingCrossAccountQuotes materializes delayed child ScheduledPost
+// rows for any PENDING cross-account quotes attached to a freshly published
+// root post. RecoveryActivities.DispatchDue picks up the child posts at
+// publishedAt + delayMinutes with zero workflow-replay risk.
+func schedulePendingCrossAccountQuotes(ctx context.Context, tx *ent.Tx, live *ent.ScheduledPost, providerPostID string) error {
+	quotes, err := tx.CrossAccountQuote.Query().Where(
+		crossaccountquote.OrganizationID(live.OrganizationID),
+		crossaccountquote.RootScheduledPostID(live.ID),
+		crossaccountquote.StatusEQ(crossaccountquote.StatusPENDING),
+	).All(ctx)
+	if err != nil || len(quotes) == 0 {
+		return err
+	}
+	liveURL := postoptions.PostURL(platformOf(live), &providerPostID, live.ThreadProgress)
+	now := time.Now().UTC()
+	for _, q := range quotes {
+		// Verify target channel connection is still active in the same org.
+		active, err := tx.ChannelConnection.Query().Where(
+			channelconnection.ID(q.QuoteChannelConnectionID),
+			channelconnection.OrganizationID(live.OrganizationID),
+			channelconnection.StatusEQ(channelconnection.StatusACTIVE),
+		).Exist(ctx)
+		if err != nil {
+			return err
+		}
+		if !active {
+			if _, err := tx.CrossAccountQuote.UpdateOneID(q.ID).
+				SetStatus(crossaccountquote.StatusFAILED).
+				SetFailureMessage("Target quote account is no longer active.").
+				Save(ctx); err != nil {
+				return err
+			}
+			continue
+		}
+		caption := strings.TrimSpace(q.Caption)
+		if liveURL != nil && *liveURL != "" && !strings.Contains(caption, *liveURL) {
+			caption = caption + "\n\n" + *liveURL
+		}
+		delay := q.DelayMinutes
+		if delay < 1 {
+			delay = 1
+		}
+		dueAt := now.Add(time.Duration(delay) * time.Minute)
+		childDraft, err := tx.ContentDraft.Create().
+			SetID(cuid.New()).
+			SetOrganizationID(live.OrganizationID).
+			SetSocialSetID(q.QuoteSocialSetID).
+			SetTitle("Cross-account quote").
+			SetBody([]any{map[string]any{"type": "p", "children": []any{map[string]any{"text": caption}}}}).
+			SetPlainText(caption).
+			SetAssetIds([]string{}).
+			SetChannelConnectionIds([]string{q.QuoteChannelConnectionID}).
+			SetStatus(contentdraft.StatusScheduled).
+			SetReviewStatus(contentdraft.ReviewStatusApproved).
+			SetNillableCreatedByUserID(live.ScheduledByUserID).
+			SetNillableUpdatedByUserID(live.ScheduledByUserID).
+			Save(ctx)
+		if err != nil {
+			return err
+		}
+		child, err := tx.ScheduledPost.Create().
+			SetID(cuid.New()).
+			SetOrganizationID(live.OrganizationID).
+			SetContentDraftID(childDraft.ID).
+			SetSocialSetID(q.QuoteSocialSetID).
+			SetChannelConnectionID(q.QuoteChannelConnectionID).
+			SetNillableScheduledByUserID(live.ScheduledByUserID).
+			SetCaption(caption).
+			SetScheduledFor(dueAt).
+			SetStatus(scheduledpost.StatusSCHEDULED).
+			SetIdempotencyKey("cross_quote_" + q.ID).
+			SetXLinksStrippedCount(0).
+			SetCreatedAt(now).
+			SetUpdatedAt(now).
+			Save(ctx)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.CrossAccountQuote.UpdateOneID(q.ID).
+			SetStatus(crossaccountquote.StatusSCHEDULED).
+			SetChildScheduledPostID(child.ID).
+			Save(ctx); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (r *Repository) Fail(ctx context.Context, post *ent.ScheduledPost, attempt Attempt, failureCode string, retryAt *time.Time, runID string) error {
@@ -1003,6 +1178,12 @@ func (r *Repository) Fail(ctx context.Context, post *ent.ScheduledPost, attempt 
 		if err := EmitPostCompleted(ctx, tx, post.OrganizationID, post.ID, "failed", "", failureCode); err != nil {
 			return err
 		}
+		if err := cancelPendingCrossAccountQuotes(ctx, tx, post.OrganizationID, post.ID, "Root post failed to publish."); err != nil {
+			return err
+		}
+		if err := syncChildCrossAccountQuoteStatus(ctx, tx, post.OrganizationID, post.ID, crossaccountquote.StatusFAILED, failureCode); err != nil {
+			return err
+		}
 		if err := emitPublishGroupSummary(ctx, tx, post.OrganizationID, post.ID); err != nil {
 			return err
 		}
@@ -1034,6 +1215,12 @@ func (r *Repository) CancelIneligible(ctx context.Context, post *ent.ScheduledPo
 		EntityType: "scheduled_post", Organization: post.OrganizationID, Outcome: auditlog.OutcomeSUCCEEDED,
 		Metadata: map[string]any{"reason": reason},
 	}); err != nil {
+		return err
+	}
+	if err := cancelPendingCrossAccountQuotes(ctx, tx, post.OrganizationID, post.ID, "Root post was ineligible to publish."); err != nil {
+		return err
+	}
+	if err := syncChildCrossAccountQuoteStatus(ctx, tx, post.OrganizationID, post.ID, crossaccountquote.StatusCANCELLED, reason); err != nil {
 		return err
 	}
 	if err := emitPublishGroupSummary(ctx, tx, post.OrganizationID, post.ID); err != nil {
@@ -1076,6 +1263,12 @@ func (r *Repository) FailUnsent(ctx context.Context, post *ent.ScheduledPost, co
 	if err := EmitPostCompleted(ctx, tx, post.OrganizationID, post.ID, completedStatus, "", code); err != nil {
 		return err
 	}
+	if err := cancelPendingCrossAccountQuotes(ctx, tx, post.OrganizationID, post.ID, "Root post was not sent."); err != nil {
+		return err
+	}
+	if err := syncChildCrossAccountQuoteStatus(ctx, tx, post.OrganizationID, post.ID, crossaccountquote.StatusFAILED, code); err != nil {
+		return err
+	}
 	if err := emitPublishGroupSummary(ctx, tx, post.OrganizationID, post.ID); err != nil {
 		return err
 	}
@@ -1089,6 +1282,7 @@ func (r *Repository) FailUnsent(ctx context.Context, post *ent.ScheduledPost, co
 func (r *Repository) ListStalledPosts(ctx context.Context, before time.Time, limit int) ([]StalledPost, error) {
 	posts, err := r.client.ScheduledPost.Query().Where(scheduledpost.StatusEQ(scheduledpost.StatusPROCESSING),
 		scheduledpost.UpdatedAtLT(before), scheduledpost.TriggerRunIDNotNil()).
+		Select(scheduledpost.FieldID, scheduledpost.FieldOrganizationID, scheduledpost.FieldTriggerRunID).
 		Order(func(s *entsql.Selector) { s.OrderExpr(entsql.Expr("random()")) }).Limit(limit).All(ctx)
 	if err != nil {
 		return nil, err
@@ -1227,17 +1421,20 @@ func (r *Repository) PlanAutomations(ctx context.Context, organizationID, postID
 	for _, row := range rows {
 		statuses[row.Key] = string(row.Status)
 	}
+	builders := make([]*ent.PostAutomationRunCreate, 0, len(receipts))
 	for _, receipt := range receipts {
 		if _, exists := statuses[receipt.Key]; exists {
 			continue
 		}
-		if err := tx.PostAutomationRun.Create().
+		builders = append(builders, tx.PostAutomationRun.Create().
 			SetID(cuid.New()).SetOrganizationID(organizationID).SetScheduledPostID(postID).
-			SetKey(receipt.Key).SetKind(postautomationrun.Kind(receipt.Kind)).SetDueAt(receipt.DueAt).
-			Exec(ctx); err != nil {
+			SetKey(receipt.Key).SetKind(postautomationrun.Kind(receipt.Kind)).SetDueAt(receipt.DueAt))
+		statuses[receipt.Key] = string(postautomationrun.StatusPending)
+	}
+	if len(builders) > 0 {
+		if err := tx.PostAutomationRun.CreateBulk(builders...).Exec(ctx); err != nil {
 			return nil, err
 		}
-		statuses[receipt.Key] = string(postautomationrun.StatusPending)
 	}
 	if err := tx.Commit(); err != nil {
 		return nil, err

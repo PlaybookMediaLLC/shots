@@ -1497,8 +1497,31 @@ func (c *Configuration) ReclaimCaptureAuthResources(ctx context.Context) error {
 			slog.Warn("capture email sign-in browser not closed", "attempt", attempt.ID)
 		}
 	}
-	_, err = c.client.CaptureInboundReceipt.Delete().Where(captureinboundreceipt.ExpiresAtLT(now)).Exec(ctx)
-	return err
+	const receiptPurgeBatch = 500
+	const maxReceiptBatches = 10
+	for range maxReceiptBatches {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		ids, err := c.client.CaptureInboundReceipt.Query().
+			Where(captureinboundreceipt.ExpiresAtLT(now)).
+			Order(ent.Asc(captureinboundreceipt.FieldExpiresAt)).
+			Limit(receiptPurgeBatch).
+			IDs(ctx)
+		if err != nil {
+			return err
+		}
+		if len(ids) == 0 {
+			return nil
+		}
+		if _, err := c.client.CaptureInboundReceipt.Delete().Where(captureinboundreceipt.IDIn(ids...)).Exec(ctx); err != nil {
+			return err
+		}
+		if len(ids) < receiptPurgeBatch {
+			return nil
+		}
+	}
+	return nil
 }
 
 // dispatchCaptureAuth starts an attempt's workflow from the outbox.

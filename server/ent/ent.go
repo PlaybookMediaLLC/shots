@@ -21,6 +21,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/approval"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/asset"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/assistantthread"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/attributionevent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/audiencesubscriber"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/auditdrain"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/auditdraindelivery"
@@ -37,12 +38,14 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaignplan"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaignpost"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaignrevision"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/captureactioncache"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/captureattempt"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/captureauthattempt"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/captureauthrecipeversion"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/captureemailauthconfig"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/captureinboundreceipt"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/capturejob"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/capturequalityreport"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/capturerecipe"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/channelconnection"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/claimpathbinding"
@@ -60,17 +63,22 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentdraftrevision"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentdraftsettings"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentdrafttag"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentpillar"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/conversation"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/conversationmessage"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/creativetemplate"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/creativevariant"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/crossaccountquote"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/customercommunication"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/deploymentevent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/design"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/engagementopportunity"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/engagementtopic"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/enrichmentrecord"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/evidenceclearance"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/evidencesource"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/evidenceversion"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/featureflagsource"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/frontendactivation"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/frontendobservation"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/frontendsource"
@@ -80,6 +88,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/githubobservation"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/githubproductionpolicy"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/githubrecoveryscan"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/growthbrief"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/idealcustomerprofile"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/integrationconnection"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/invitation"
@@ -105,9 +114,11 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformautodmdelivery"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformautodmoptout"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformautodmrecipient"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformcapturesecret"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformcreativeset"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformcreativesetversion"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformdraftimport"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformenvironmentprofile"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformfounderhubdevice"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformfounderhubdevicecommand"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformfounderhubrevision"
@@ -135,6 +146,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformworkspacecreation"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/postautomationrun"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/postdeletion"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/privaterunnernode"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/productprofile"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/productsurface"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/project"
@@ -168,6 +180,8 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/screenshotcache"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/session"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/sharelink"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/shortlink"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/socialinboxreply"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/socialoauthstart"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/socialset"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/socialsetwritingsample"
@@ -179,6 +193,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/storereviewcomment"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/supportaccessgrant"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/surfacecapture"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/swipeitem"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/user"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/userautomationemaillog"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/userpreference"
@@ -192,6 +207,8 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/webhookdelivery"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/webhookdeliveryattempt"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/webhooksubscription"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/weeklydigestconfig"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/weeklydigestrun"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/workspaceaddon"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/workspacecreditgrant"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/workspacedeletion"
@@ -268,6 +285,7 @@ func checkColumn(t, c string) error {
 			approval.Table:                        approval.ValidColumn,
 			asset.Table:                           asset.ValidColumn,
 			assistantthread.Table:                 assistantthread.ValidColumn,
+			attributionevent.Table:                attributionevent.ValidColumn,
 			audiencesubscriber.Table:              audiencesubscriber.ValidColumn,
 			auditdrain.Table:                      auditdrain.ValidColumn,
 			auditdraindelivery.Table:              auditdraindelivery.ValidColumn,
@@ -284,12 +302,14 @@ func checkColumn(t, c string) error {
 			campaignplan.Table:                    campaignplan.ValidColumn,
 			campaignpost.Table:                    campaignpost.ValidColumn,
 			campaignrevision.Table:                campaignrevision.ValidColumn,
+			captureactioncache.Table:              captureactioncache.ValidColumn,
 			captureattempt.Table:                  captureattempt.ValidColumn,
 			captureauthattempt.Table:              captureauthattempt.ValidColumn,
 			captureauthrecipeversion.Table:        captureauthrecipeversion.ValidColumn,
 			captureemailauthconfig.Table:          captureemailauthconfig.ValidColumn,
 			captureinboundreceipt.Table:           captureinboundreceipt.ValidColumn,
 			capturejob.Table:                      capturejob.ValidColumn,
+			capturequalityreport.Table:            capturequalityreport.ValidColumn,
 			capturerecipe.Table:                   capturerecipe.ValidColumn,
 			channelconnection.Table:               channelconnection.ValidColumn,
 			claimpathbinding.Table:                claimpathbinding.ValidColumn,
@@ -307,17 +327,22 @@ func checkColumn(t, c string) error {
 			contentdraftrevision.Table:            contentdraftrevision.ValidColumn,
 			contentdraftsettings.Table:            contentdraftsettings.ValidColumn,
 			contentdrafttag.Table:                 contentdrafttag.ValidColumn,
+			contentpillar.Table:                   contentpillar.ValidColumn,
 			conversation.Table:                    conversation.ValidColumn,
 			conversationmessage.Table:             conversationmessage.ValidColumn,
 			creativetemplate.Table:                creativetemplate.ValidColumn,
 			creativevariant.Table:                 creativevariant.ValidColumn,
+			crossaccountquote.Table:               crossaccountquote.ValidColumn,
 			customercommunication.Table:           customercommunication.ValidColumn,
 			deploymentevent.Table:                 deploymentevent.ValidColumn,
 			design.Table:                          design.ValidColumn,
+			engagementopportunity.Table:           engagementopportunity.ValidColumn,
+			engagementtopic.Table:                 engagementtopic.ValidColumn,
 			enrichmentrecord.Table:                enrichmentrecord.ValidColumn,
 			evidenceclearance.Table:               evidenceclearance.ValidColumn,
 			evidencesource.Table:                  evidencesource.ValidColumn,
 			evidenceversion.Table:                 evidenceversion.ValidColumn,
+			featureflagsource.Table:               featureflagsource.ValidColumn,
 			frontendactivation.Table:              frontendactivation.ValidColumn,
 			frontendobservation.Table:             frontendobservation.ValidColumn,
 			frontendsource.Table:                  frontendsource.ValidColumn,
@@ -327,6 +352,7 @@ func checkColumn(t, c string) error {
 			githubobservation.Table:               githubobservation.ValidColumn,
 			githubproductionpolicy.Table:          githubproductionpolicy.ValidColumn,
 			githubrecoveryscan.Table:              githubrecoveryscan.ValidColumn,
+			growthbrief.Table:                     growthbrief.ValidColumn,
 			idealcustomerprofile.Table:            idealcustomerprofile.ValidColumn,
 			integrationconnection.Table:           integrationconnection.ValidColumn,
 			invitation.Table:                      invitation.ValidColumn,
@@ -352,9 +378,11 @@ func checkColumn(t, c string) error {
 			platformautodmdelivery.Table:          platformautodmdelivery.ValidColumn,
 			platformautodmoptout.Table:            platformautodmoptout.ValidColumn,
 			platformautodmrecipient.Table:         platformautodmrecipient.ValidColumn,
+			platformcapturesecret.Table:           platformcapturesecret.ValidColumn,
 			platformcreativeset.Table:             platformcreativeset.ValidColumn,
 			platformcreativesetversion.Table:      platformcreativesetversion.ValidColumn,
 			platformdraftimport.Table:             platformdraftimport.ValidColumn,
+			platformenvironmentprofile.Table:      platformenvironmentprofile.ValidColumn,
 			platformfounderhubdevice.Table:        platformfounderhubdevice.ValidColumn,
 			platformfounderhubdevicecommand.Table: platformfounderhubdevicecommand.ValidColumn,
 			platformfounderhubrevision.Table:      platformfounderhubrevision.ValidColumn,
@@ -382,6 +410,7 @@ func checkColumn(t, c string) error {
 			platformworkspacecreation.Table:       platformworkspacecreation.ValidColumn,
 			postautomationrun.Table:               postautomationrun.ValidColumn,
 			postdeletion.Table:                    postdeletion.ValidColumn,
+			privaterunnernode.Table:               privaterunnernode.ValidColumn,
 			productprofile.Table:                  productprofile.ValidColumn,
 			productsurface.Table:                  productsurface.ValidColumn,
 			project.Table:                         project.ValidColumn,
@@ -414,6 +443,8 @@ func checkColumn(t, c string) error {
 			screenshotcache.Table:                 screenshotcache.ValidColumn,
 			session.Table:                         session.ValidColumn,
 			sharelink.Table:                       sharelink.ValidColumn,
+			shortlink.Table:                       shortlink.ValidColumn,
+			socialinboxreply.Table:                socialinboxreply.ValidColumn,
 			socialoauthstart.Table:                socialoauthstart.ValidColumn,
 			socialset.Table:                       socialset.ValidColumn,
 			socialsetwritingsample.Table:          socialsetwritingsample.ValidColumn,
@@ -425,6 +456,7 @@ func checkColumn(t, c string) error {
 			storereviewcomment.Table:              storereviewcomment.ValidColumn,
 			supportaccessgrant.Table:              supportaccessgrant.ValidColumn,
 			surfacecapture.Table:                  surfacecapture.ValidColumn,
+			swipeitem.Table:                       swipeitem.ValidColumn,
 			user.Table:                            user.ValidColumn,
 			userautomationemaillog.Table:          userautomationemaillog.ValidColumn,
 			userpreference.Table:                  userpreference.ValidColumn,
@@ -438,6 +470,8 @@ func checkColumn(t, c string) error {
 			webhookdelivery.Table:                 webhookdelivery.ValidColumn,
 			webhookdeliveryattempt.Table:          webhookdeliveryattempt.ValidColumn,
 			webhooksubscription.Table:             webhooksubscription.ValidColumn,
+			weeklydigestconfig.Table:              weeklydigestconfig.ValidColumn,
+			weeklydigestrun.Table:                 weeklydigestrun.ValidColumn,
 			workspaceaddon.Table:                  workspaceaddon.ValidColumn,
 			workspacecreditgrant.Table:            workspacecreditgrant.ValidColumn,
 			workspacedeletion.Table:               workspacedeletion.ValidColumn,

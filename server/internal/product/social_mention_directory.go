@@ -42,6 +42,8 @@ func rememberDraftMentions(ctx context.Context, tx *ent.Tx, draft *ent.ContentDr
 	return err
 }
 
+var likePatternReplacer = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
+
 // mentionDirectory searches all remembered identities, returning a bounded page
 // of recent matches. The caller has already checked visibility of this exact set.
 func (c *Configuration) mentionDirectory(ctx context.Context, actor Actor, setID, query, kind string) ([]Mention, error) {
@@ -53,16 +55,24 @@ func (c *Configuration) mentionDirectory(ctx context.Context, actor Actor, setID
 		}
 	}
 	out := []Mention{}
-	err := c.client.PlatformQuery(ctx, `SELECT kind,label,"providerId" FROM platform_social_mention
- WHERE "organizationId"=$1 AND "socialSetId"=$2 AND kind=$3
- AND ($4='' OR strpos(lower(label),lower($4))>0 OR strpos(lower("providerId"),lower($4))>0)
- ORDER BY "lastUsedAt" DESC,"providerId" ASC LIMIT 30`, []any{actor.OrganizationID, setID, kind, query}, func(row entsql.ColumnScanner) error {
+	scan := func(row entsql.ColumnScanner) error {
 		var item Mention
 		if err := row.Scan(&item.Kind, &item.Label, &item.ProviderID); err != nil {
 			return err
 		}
 		out = append(out, item)
 		return nil
-	})
+	}
+	if query == "" {
+		err := c.client.PlatformQuery(ctx, `SELECT kind,label,"providerId" FROM platform_social_mention
+ WHERE "organizationId"=$1 AND "socialSetId"=$2 AND kind=$3
+ ORDER BY "lastUsedAt" DESC,"providerId" ASC LIMIT 30`, []any{actor.OrganizationID, setID, kind}, scan)
+		return out, err
+	}
+	pattern := "%" + likePatternReplacer.Replace(query) + "%"
+	err := c.client.PlatformQuery(ctx, `SELECT kind,label,"providerId" FROM platform_social_mention
+ WHERE "organizationId"=$1 AND "socialSetId"=$2 AND kind=$3
+ AND (label ILIKE $4 ESCAPE '\' OR "providerId" ILIKE $4 ESCAPE '\')
+ ORDER BY "lastUsedAt" DESC,"providerId" ASC LIMIT 30`, []any{actor.OrganizationID, setID, kind, pattern}, scan)
 	return out, err
 }

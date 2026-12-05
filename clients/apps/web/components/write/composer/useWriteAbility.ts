@@ -226,7 +226,16 @@ export function useWriteAbility({
     placeholder: 'Ask to tighten, adapt, or generate 3 AI video covers for this draft',
     quickActions: [
       { id: 'tighten', label: 'Tighten', prompt: 'Tighten the first post for this platform.' },
-      { id: 'hooks', label: 'Hooks', prompt: 'Offer a stronger opening post.' },
+      {
+        id: 'hooks',
+        label: '4-Angle Hooks',
+        prompt: 'Offer 4 distinct opening hooks (Story, Proof, Contrast, Tactical) in my voice.',
+      },
+      {
+        id: 'comments',
+        label: 'Address comments',
+        prompt: 'Address open review comments on this draft and propose an updated revision.',
+      },
       ...(isThumbnailChannel(channel)
         ? [
             {

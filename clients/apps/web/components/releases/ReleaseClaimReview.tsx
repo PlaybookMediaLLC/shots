@@ -1,7 +1,8 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useInfiniteQuery } from '@tanstack/react-query'
+import { z } from 'zod'
 import {
   createReleaseEvidenceSchema,
   importReleaseSpecClaimsSchema,
@@ -86,6 +87,11 @@ export function ReleaseClaimReview({
   const [error, setError] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const [accessDraft, setAccessDraft] = useState<string | null>(null)
+  const [prefilledAsset, setPrefilledAsset] = useState<{
+    assetId: string
+    sourceUrl?: string
+  } | null>(null)
+  const consumedAttachRef = useRef(false)
   const claims = useInfiniteQuery({
     queryKey: ['release-claims', workspaceId, userId, releaseId, qualification.revision],
     initialPageParam: undefined as string | undefined,
@@ -121,6 +127,26 @@ export function ReleaseClaimReview({
     !evidence.isPending &&
     !claims.isError &&
     !evidence.isError
+
+  useEffect(() => {
+    if (consumedAttachRef.current || !writable || !canEdit || mode !== 'view') return
+    const params = new URLSearchParams(window.location.search)
+    const rawAssetId = params.get('attachAssetId')?.trim()
+    if (!rawAssetId || !z.uuid().safeParse(rawAssetId).success) return
+    const rawSourceUrl = params.get('attachSourceUrl')?.trim()
+    const safeSourceUrl =
+      rawSourceUrl && rawSourceUrl.length <= 500 && /^https?:\/\//i.test(rawSourceUrl)
+        ? rawSourceUrl
+        : undefined
+    consumedAttachRef.current = true
+    setPrefilledAsset({ assetId: rawAssetId, sourceUrl: safeSourceUrl })
+    setMode('evidence')
+    params.delete('attachAssetId')
+    params.delete('attachSourceUrl')
+    const nextUrl = new URL(window.location.href)
+    nextUrl.search = params.toString()
+    window.history.replaceState(null, '', nextUrl)
+  }, [writable, canEdit, mode])
   const reviewer = canDecide && qualification.current?.facts.factReviewerUserId === userId
   useUnsavedSettings(dirty || pending !== null)
   useEffect(() => {
@@ -146,6 +172,7 @@ export function ReleaseClaimReview({
       setMode('view')
       setAccessDraft(null)
       setSelected(null)
+      setPrefilledAsset(null)
       setDirty(false)
       setMessage('Saved. The recorded version and its review history are retained.')
       return true
@@ -178,6 +205,7 @@ export function ReleaseClaimReview({
     setMode('view')
     setAccessDraft(null)
     setSelected(null)
+    setPrefilledAsset(null)
     setDirty(false)
     setError(null)
   }
@@ -192,6 +220,7 @@ export function ReleaseClaimReview({
     setMode('view')
     setAccessDraft(null)
     setSelected(null)
+    setPrefilledAsset(null)
     setStale(false)
     const { releaseQualificationSchema } = await import('screenshot-studio-backend-sdk')
     const current = await settingsRequest(`${base}/qualification`, releaseQualificationSchema, {
@@ -335,8 +364,11 @@ export function ReleaseClaimReview({
         ) : null}
         {mode === 'evidence' ? (
           <EvidenceForm
+            key={prefilledAsset?.assetId ?? 'manual'}
             qualification={qualification}
             disabled={!writable || !canEdit}
+            initialAssetId={prefilledAsset?.assetId}
+            initialSourceUrl={prefilledAsset?.sourceUrl}
             onDirty={() => setDirty(true)}
             onSubmit={(body) =>
               attempt(() => run('evidence', createReleaseEvidenceSchema.parse(body)))
@@ -643,16 +675,20 @@ function EvidenceView({ item }: { item: ReleaseEvidence }) {
 function EvidenceForm({
   qualification,
   disabled,
+  initialAssetId,
+  initialSourceUrl,
   onDirty,
   onSubmit,
 }: {
   qualification: ReleaseQualification
   disabled: boolean
+  initialAssetId?: string
+  initialSourceUrl?: string
   onDirty: () => void
   onSubmit: (body: unknown) => Promise<void>
 }) {
-  const [kind, setKind] = useState('TEXT')
-  const [assetId, setAssetId] = useState<string | null>(null)
+  const [kind, setKind] = useState(initialAssetId ? 'ASSET' : 'TEXT')
+  const [assetId, setAssetId] = useState<string | null>(initialAssetId ?? null)
   const [picker, setPicker] = useState<'original' | 'redaction' | null>(null)
   const [redactionAssetId, setRedactionAssetId] = useState<string | null>(null)
   const [sourceId, setSourceId] = useState('')
@@ -826,7 +862,13 @@ function EvidenceForm({
           </>
         ) : null}
         <Label htmlFor="evidence-purpose">Why this source is relevant</Label>
-        <Textarea id="evidence-purpose" name="purpose" required maxLength={1000} />
+        <Textarea
+          id="evidence-purpose"
+          name="purpose"
+          defaultValue={initialSourceUrl ? `Captured from ${initialSourceUrl}` : ''}
+          required
+          maxLength={1000}
+        />
         <p className="text-sm text-muted-foreground">
           New evidence is private. AI content cannot confirm itself. The assigned reviewer must
           decide whether the source supports a claim.
