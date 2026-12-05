@@ -5,6 +5,8 @@ import { id } from "~/shared/utils";
 export const AUTH_SIGN_OUT_REQUEST_EVENT = "anlg:auth-sign-out-request";
 export const AUTH_SIGN_OUT_RESULT_EVENT = "anlg:auth-sign-out-result";
 export const AUTH_SIGN_OUT_COMMITTED_EVENT = "anlg:auth-sign-out-committed";
+export const AUTH_SIGN_IN_COMMITTED_EVENT = "anlg:auth-sign-in-committed";
+export const AUTH_CALLBACK_FAILED_EVENT = "anlg:auth-callback-failed";
 const AUTH_SIGN_OUT_TIMEOUT_MS = 10_000;
 
 export type AuthSignOutRequestPayload = {

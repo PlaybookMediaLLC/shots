@@ -54,11 +54,20 @@ html[data-rounded-window] #root {
 }
 
 @theme {
-  /* Same faces as Shots: variable Inter (optical sizes) and Geist Mono. */
+  /* Same faces as Shots: variable Inter (optical sizes), Georgia, and Geist Mono. */
   --font-sans:
     "Inter Variable", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
     sans-serif;
+  --font-serif: Georgia, serif;
   --font-mono: "Geist Mono Variable", Menlo, monospace;
+
+  /* Shots tracking scale (clients/apps/web/app/globals.css). */
+  --tracking-tighter: calc(var(--tracking-normal, -0.01em) - 0.05em);
+  --tracking-tight: calc(var(--tracking-normal, -0.01em) - 0.025em);
+  --tracking-normal: var(--tracking-normal, -0.01em);
+  --tracking-wide: calc(var(--tracking-normal, -0.01em) + 0.025em);
+  --tracking-wider: calc(var(--tracking-normal, -0.01em) + 0.05em);
+  --tracking-widest: calc(var(--tracking-normal, -0.01em) + 0.1em);
 
   /* Capsule radii still read as pills/circles; remap to a control squircle. */
   --radius-full: 0.5rem;
@@ -79,10 +88,19 @@ html[data-rounded-window] #root {
   --color-muted-foreground: hsl(var(--muted-foreground));
   --color-accent: hsl(var(--accent));
   --color-accent-foreground: hsl(var(--accent-foreground));
+  --color-destructive: hsl(var(--destructive));
+  --color-destructive-foreground: hsl(var(--destructive-foreground));
   --color-popover: hsl(var(--popover));
   --color-popover-foreground: hsl(var(--popover-foreground));
 
+  --color-sidebar: hsl(var(--sidebar-background));
+  --color-sidebar-foreground: hsl(var(--sidebar-foreground));
+  --color-sidebar-primary: hsl(var(--sidebar-primary));
+  --color-sidebar-primary-foreground: hsl(var(--sidebar-primary-foreground));
   --color-sidebar-accent: hsl(var(--sidebar-accent));
+  --color-sidebar-accent-foreground: hsl(var(--sidebar-accent-foreground));
+  --color-sidebar-border: hsl(var(--sidebar-border));
+  --color-sidebar-ring: hsl(var(--sidebar-ring));
 
   --kbd-press-shadow-outer: rgba(0, 0, 0, 0.1);
   --kbd-press-shadow-inset: rgba(255, 255, 255, 0.8);

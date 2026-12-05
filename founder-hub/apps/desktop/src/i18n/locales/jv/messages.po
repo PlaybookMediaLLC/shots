@@ -541,10 +541,6 @@ msgstr ""
 msgid "Analyzing structure..."
 msgstr ""
 
-#: src/sidebar/settings-nav-groups.ts
-msgid "Anarlog CLI"
-msgstr ""
-
 #: src/templates/template-icon-picker.tsx
 msgid "Animals & Nature"
 msgstr ""
@@ -1158,6 +1154,7 @@ msgstr ""
 msgid "Clone"
 msgstr ""
 
+#: src/auth/shots-auth-gate.tsx
 #: src/changelog/index.tsx
 #: src/main/windows-title-bar.tsx
 #: src/main/windows-window-controls.tsx
@@ -1579,6 +1576,10 @@ msgstr ""
 msgid "Could not clear the selected model"
 msgstr ""
 
+#: src/shared/hooks/useDeeplinkHandler.ts
+msgid "Could not complete sign-in. Try signing in again."
+msgstr ""
+
 #: src/auth/connect-local-library-dialog.tsx
 msgid "Could not connect this library. Your local notes are unchanged. Try again."
 msgstr ""
@@ -1779,6 +1780,9 @@ msgid "Couldn't open device add-ons. Try again."
 msgstr ""
 
 #: src/auth/context.tsx
+#: src/auth/shots-auth-gate.tsx
+#: src/onboarding/account/before-login.tsx
+#: src/onboarding/index.tsx
 #: src/settings/referrals.tsx
 msgid "Couldn't open sign-in. Try again."
 msgstr ""
@@ -2453,6 +2457,7 @@ msgstr ""
 msgid "Finish checkout in your browser to unlock more, then return to Shots Founder Hub."
 msgstr ""
 
+#: src/auth/shots-auth-gate.tsx
 #: src/settings/general/account.tsx
 #: src/settings/referrals.tsx
 msgid "Finish in your browser, then return to Shots Founder Hub."
@@ -3133,6 +3138,10 @@ msgstr ""
 
 #: src/settings/stats/badge-collection.tsx
 msgid "Living Library"
+msgstr ""
+
+#: src/auth/shots-auth-gate.tsx
+msgid "Loading"
 msgstr ""
 
 #: src/templates/auto-form.tsx
@@ -4040,6 +4049,10 @@ msgstr ""
 
 #: src/onboarding/index.tsx
 msgid "Open your first note"
+msgstr ""
+
+#: src/auth/shots-auth-gate.tsx
+msgid "Opening browser…"
 msgstr ""
 
 #: src/settings/ai/llm/subscriptions/connect.tsx
@@ -4967,11 +4980,8 @@ msgstr ""
 msgid "Send message"
 msgstr ""
 
-#: src/sidebar/settings-nav-groups.ts
-msgid "Send sanitized crash and error reports to help improve Anarlog."
-msgstr ""
-
 #: src/settings/privacy/index.tsx
+#: src/sidebar/settings-nav-groups.ts
 msgid "Send sanitized crash and error reports to help improve Shots Founder Hub."
 msgstr ""
 
@@ -5169,6 +5179,7 @@ msgid "Shots Founder Hub can read meeting details"
 msgstr ""
 
 #: src/settings/developers/cli.tsx
+#: src/sidebar/settings-nav-groups.ts
 msgid "Shots Founder Hub CLI"
 msgstr ""
 
@@ -5417,6 +5428,7 @@ msgstr ""
 msgid "Sign in to Shots"
 msgstr ""
 
+#: src/auth/shots-auth-gate.tsx
 #: src/settings/general/account.tsx
 #: src/settings/general/billing.tsx
 msgid "Sign in to Shots Founder Hub"
@@ -5446,12 +5458,24 @@ msgstr ""
 msgid "Sign in with GitHub Copilot and enter the code below."
 msgstr ""
 
+#: src/auth/shots-auth-gate.tsx
+msgid "Sign in with Shots"
+msgstr ""
+
 #: src/settings/ai/llm/subscriptions/connect.tsx
 msgid "Sign in with SuperGrok or X Premium+ and enter the code below."
 msgstr ""
 
 #: src/settings/ai/llm/subscriptions/connect.tsx
 msgid "Sign in with your Claude account. After you authorize, copy the code and we'll finish connecting."
+msgstr ""
+
+#: src/auth/shots-auth-gate.tsx
+msgid "Sign in with your Shots account to access your notes, transcripts, and synced workspace."
+msgstr ""
+
+#: src/auth/shots-auth-gate.tsx
+msgid "Sign in with your Shots account to access your workspace."
 msgstr ""
 
 #: src/onboarding/index.tsx
@@ -5469,6 +5493,10 @@ msgstr ""
 
 #: src/settings/general/account.tsx
 msgid "Sign out of Shots Founder Hub?"
+msgstr ""
+
+#: src/shared/hooks/useDeeplinkHandler.ts
+msgid "Sign-in was canceled or failed. Try signing in again."
 msgstr ""
 
 #: src/onboarding/account/after-login.tsx
@@ -5591,10 +5619,6 @@ msgstr ""
 msgid "Start a Pro trial or add your own LLM API key to generate a summary from this transcript."
 msgstr ""
 
-#: src/sidebar/settings-nav-groups.ts
-msgid "Start Anarlog at login"
-msgstr ""
-
 #: src/settings/general/billing.tsx
 msgid "Start free trial"
 msgstr ""
@@ -5612,6 +5636,7 @@ msgid "Start Recording"
 msgstr ""
 
 #: src/settings/general/app-settings.tsx
+#: src/sidebar/settings-nav-groups.ts
 msgid "Start Shots Founder Hub at login"
 msgstr "Mulai Shots Founder Hub nalika mlebu"
 
