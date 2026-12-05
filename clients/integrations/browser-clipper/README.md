@@ -48,3 +48,13 @@ npm run zip:firefox    # Firefox AMO archive -> .output/shots-browser-clipper-*-
 2. Open `chrome://extensions` and enable **Developer mode**.
 3. Click **Load unpacked** and select `clients/integrations/browser-clipper/.output/chrome-mv3`.
 4. Optional: create a workspace API key in Shots under **Settings → Agents & API keys** and click **Save & Verify Key** in the extension Settings panel.
+
+## Chrome Web Store CI/CD Release
+
+Chrome Web Store publishing is automated by [.github/workflows/publish-chrome-extension.yml](../../../.github/workflows/publish-chrome-extension.yml) and [scripts/publish-cws.ts](scripts/publish-cws.ts) using the Chrome Web Store API v2 with keyless Google Cloud Workload Identity Federation (`sa-chrome-webstore@shots-founder-hub-prod.iam.gserviceaccount.com`):
+
+- **Pull requests** touching `clients/integrations/browser-clipper/**` run `typecheck`, `test`, `zip`, and version/archive integrity checks.
+- **Pushes to `main`** touching `clients/integrations/browser-clipper/**` check the live item status via `:fetchStatus`, skip cleanly if the current `package.json` version is already published or pending review, and otherwise upload `.output/shots-browser-clipper-<version>-chrome.zip` and submit it for review (`DEFAULT_PUBLISH`).
+- **Manual runs (`workflow_dispatch` on `main`)** support `check` (status dry-run), `upload-only` (draft upload), `publish`, and `staged-publish`.
+- **Releasing a new version:** bump `version` in `clients/integrations/browser-clipper/package.json` (1–4 dot-separated integers) and merge to `main`.
+- **GitHub environment:** `chrome-web-store` (restricted to `main`) stores `CHROME_WEBSTORE_PUBLISHER_ID` and `CHROME_WEBSTORE_ITEM_ID` as environment variables; no static OAuth tokens or service account keys are stored.
