@@ -2,23 +2,23 @@ Origin: Shots Founder Hub
 Label: Shots Founder Hub
 Suite: stable
 Codename: stable
-Version: 1.7.0
-Date: Sat, 05 Dec 2026 06:09:01 GMT
+Version: 1.7.1
+Date: Sat, 05 Dec 2026 18:25:33 GMT
 Architectures: amd64 arm64
 Components: main
 Description: Shots Founder Hub stable desktop releases
 MD5Sum:
- 9e54df02a2108c1fa5ca3b9195e18b71 670 main/binary-amd64/Packages
- e388b6446dc118c31de1f658a4db992b 447 main/binary-amd64/Packages.gz
- 732877a6e369e628d57a40f0a938b72a 670 main/binary-arm64/Packages
- a4ad738ca8720c54e718b08c7a821d3c 447 main/binary-arm64/Packages.gz
+ 2a38e2a5518efbf47c741139609ae196 670 main/binary-amd64/Packages
+ 64e53af2dbc8addaea788ad0e0682834 448 main/binary-amd64/Packages.gz
+ 0e30843f86f4a243f8ddd8b778a01b0a 670 main/binary-arm64/Packages
+ eaf0dfcc5bc9db76eb5155c8636e9511 446 main/binary-arm64/Packages.gz
 SHA1:
- 38d22c0d5a52ef51d30b17ac86b19deb8745ee80 670 main/binary-amd64/Packages
- 04b305ea111d699120942114eed3d7f6b0bc0f2d 447 main/binary-amd64/Packages.gz
- 260ec0ff12a3a374e7eeb702e64836d2849b7ae8 670 main/binary-arm64/Packages
- 7d5943d956b9606911e50eb14ca0a6387cb26222 447 main/binary-arm64/Packages.gz
+ 28df097ad97f871bfdcdd0959d0f7c2dfd11f899 670 main/binary-amd64/Packages
+ 972d9409fc6c88ea838e12c7dca2ec69958bbc3d 448 main/binary-amd64/Packages.gz
+ 3a61ba20faee49beb8fb0b0f97b6543d58c32bcd 670 main/binary-arm64/Packages
+ bea6a01e9e96b9581ef8788b33a4d2471c4da89f 446 main/binary-arm64/Packages.gz
 SHA256:
- c0879a0acd2ce3c936acb8cad67572bc81045aac32277798c7b4c7e5c4db6f17 670 main/binary-amd64/Packages
- e3a8ffc7efbe69c6f15f0dfa8488fb7dd4b8a861fd4c28744947828fc777d216 447 main/binary-amd64/Packages.gz
- 72330a9d618e30878eac7ee3fcca2b3311570c6b41f474a109f8efdfdba9bfac 670 main/binary-arm64/Packages
- 383f59e0d6e4c0c5746888cd4b812e4b26eafd4f1cd79e4da5e2b662e143da94 447 main/binary-arm64/Packages.gz
+ e685d3b574164ffb4f3f335ccea83bca6de33f024a9fbc1da6f1266a6d32a410 670 main/binary-amd64/Packages
+ b8fc0c7b7f99d69101ade046f601f7c6d8497c33561324c4ccb04d29707d5ea5 448 main/binary-amd64/Packages.gz
+ 8a5e89c3518488a3dec8414a493be9b8e1368dc4bf486c019e4e067896173493 670 main/binary-arm64/Packages
+ c93909ba18a98fd2fe540591c334fe6794484d3acda940842341a1789d6a6f08 446 main/binary-arm64/Packages.gz
