@@ -58,24 +58,37 @@ export function getAuthSecret(): string {
   return getAuthEnvironment().BETTER_AUTH_SECRET ?? developmentSecret
 }
 
+const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]'])
+
+function isAllowedServiceUrl(url: URL, expectedPath: string): boolean {
+  const protocolOk =
+    url.protocol === 'https:' || (url.protocol === 'http:' && LOOPBACK_HOSTS.has(url.hostname))
+  const noExtras = !url.username && !url.password && !url.search && !url.hash
+  return protocolOk && noExtras && url.pathname === expectedPath
+}
+
 export function getFounderHubMcpUrl(): string | undefined {
   const configured = process.env.FOUNDER_HUB_MCP_URL
   if (!configured) return undefined
   const url = new URL(configured)
-  const local = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
-  if (
-    (url.protocol !== 'https:' && !(url.protocol === 'http:' && local)) ||
-    url.username ||
-    url.password ||
-    url.search ||
-    url.hash ||
-    url.pathname !== '/mcp'
-  ) {
+  if (!isAllowedServiceUrl(url, '/mcp')) {
     throw new Error(
       'FOUNDER_HUB_MCP_URL must be an HTTPS /mcp URL, or loopback HTTP for development.'
     )
   }
   return url.toString()
+}
+
+export function getDocSyncUrl(): string | undefined {
+  const configured = process.env.PLATFORM_DOCSYNC_URL?.trim()
+  if (!configured) return undefined
+  const url = new URL(configured)
+  if (!isAllowedServiceUrl(url, '/')) {
+    throw new Error(
+      'PLATFORM_DOCSYNC_URL must be an HTTPS host root origin, or loopback HTTP for development.'
+    )
+  }
+  return url.origin
 }
 
 export function getTrustedOrigins(): string[] {

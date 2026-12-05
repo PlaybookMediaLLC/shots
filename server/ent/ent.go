@@ -72,6 +72,11 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/customercommunication"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/deploymentevent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/design"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/docsourceconnection"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/docsyncbinding"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/docsyncconflict"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/docsyncidempotency"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/docsyncitem"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/engagementopportunity"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/engagementtopic"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/enrichmentrecord"
@@ -336,6 +341,11 @@ func checkColumn(t, c string) error {
 			customercommunication.Table:           customercommunication.ValidColumn,
 			deploymentevent.Table:                 deploymentevent.ValidColumn,
 			design.Table:                          design.ValidColumn,
+			docsourceconnection.Table:             docsourceconnection.ValidColumn,
+			docsyncbinding.Table:                  docsyncbinding.ValidColumn,
+			docsyncconflict.Table:                 docsyncconflict.ValidColumn,
+			docsyncidempotency.Table:              docsyncidempotency.ValidColumn,
+			docsyncitem.Table:                     docsyncitem.ValidColumn,
 			engagementopportunity.Table:           engagementopportunity.ValidColumn,
 			engagementtopic.Table:                 engagementtopic.ValidColumn,
 			enrichmentrecord.Table:                enrichmentrecord.ValidColumn,

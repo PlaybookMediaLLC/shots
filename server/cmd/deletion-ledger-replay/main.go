@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/docsync"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/maintenance"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/media"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/product"
@@ -41,12 +42,30 @@ func main() {
 		log.Fatal(err)
 	}
 	defer db.Close()
-	voice := product.NewConfiguration(db.Client).WithObjectStore(store)
-	replayed, err := (&maintenance.Store{DB: db.SQL, Events: voice}).ReplayDeletions(ctx, records, restoredTo)
+	replayed, err := newReplayStore(db, store).ReplayDeletions(ctx, records, restoredTo)
 	if err != nil {
 		log.Fatalf("replayed %d of %d ledger entries, then: %v", replayed, len(records), err)
 	}
 	log.Printf("ledger entries=%d deleted_again=%d", len(records), replayed)
+}
+
+func newReplayStore(db *database.Database, store *media.S3Store) *maintenance.Store {
+	var (
+		sqlDB   = db.SQL
+		voice   maintenance.ProductEvents
+		objects docsync.ObjectStore
+	)
+	if db.Client != nil {
+		voice = product.NewConfiguration(db.Client).WithObjectStore(store)
+	}
+	if store != nil {
+		objects = store
+	}
+	return &maintenance.Store{
+		DB:      sqlDB,
+		Events:  voice,
+		DocSync: docsync.NewService(docsync.Config{DB: sqlDB, Objects: objects}),
+	}
 }
 
 type ledgerStore interface {
