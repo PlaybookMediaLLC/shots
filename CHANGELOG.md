@@ -1,5 +1,19 @@
 # Changelog
 
+## [2.59.0](https://github.com/PlaybookMediaLLC/shots/compare/v2.58.1...v2.59.0) (2026-12-05)
+
+
+### Features
+
+* **web:** add Shots Founder Hub cross-platform download page ([e71a80b](https://github.com/PlaybookMediaLLC/shots/commit/e71a80b4687cb084ac23bdf4a0c9e9d0937c5cba))
+* **web:** add Shots Founder Hub cross-platform download page ([231ca7f](https://github.com/PlaybookMediaLLC/shots/commit/231ca7f6686ca4f6508d79dfbea839160656ab5a))
+
+
+### Bug Fixes
+
+* **server:** avoid exclusive source_app lock during GitHub webhook bursts ([fc57d33](https://github.com/PlaybookMediaLLC/shots/commit/fc57d332b14aea23e4016d5a64577af3cae7d371))
+* **server:** avoid exclusive source_app lock during GitHub webhook bursts ([b65cf73](https://github.com/PlaybookMediaLLC/shots/commit/b65cf73db49c1e8b0bc91666fadac2d06f4c45c5))
+
 ## [2.58.1](https://github.com/PlaybookMediaLLC/shots/compare/v2.58.0...v2.58.1) (2026-12-01)
 
 

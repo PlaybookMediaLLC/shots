@@ -350,15 +350,14 @@ func (c *Configuration) frontendObservationTx(ctx context.Context, org, id strin
 		return err
 	}
 	defer tx.Rollback()
-	source, err := lockAutomationSource(ctx, tx, org, id)
+	source, err := shareAutomationSource(ctx, tx, org, id)
 	if err != nil {
 		return err
 	}
 	if source.Status != sourceapp.StatusACTIVE {
 		return publishing.ErrNotFound
 	}
-	_, err = tx.FrontendSource.Update().Where(frontendsource.ID(id), frontendsource.OrganizationID(org)).AddRevision(0).Save(ctx)
-	if err != nil {
+	if _, err := tx.PlatformExec(ctx, `SELECT id FROM frontend_source WHERE id=$1 AND "organizationId"=$2 FOR NO KEY UPDATE`, id, org); err != nil {
 		return err
 	}
 	s, err := tx.FrontendSource.Query().Where(frontendsource.ID(id), frontendsource.OrganizationID(org)).Only(ctx)
@@ -690,30 +689,34 @@ func frontendWorkflowEvent(a *ent.FrontendActivation) ra.Event {
 
 // acceptGitHubFrontend observes the same authenticated envelope for each opted-in
 // source. Other GitHub families continue through the existing release pipeline.
-func (c *Configuration) acceptGitHubFrontend(ctx context.Context, in AcceptGitHubEventInput) (GitHubEventAcceptance, error) {
+func (c *Configuration) acceptGitHubFrontend(ctx context.Context, in AcceptGitHubEventInput, sources []*WebhookSource) (GitHubEventAcceptance, error) {
 	result := GitHubEventAcceptance{}
 	if !slices.Contains([]string{"deployment_status", "workflow_run", "workflow_job", "check_run", "status"}, in.EventName) {
 		return result, nil
 	}
-	var header struct {
-		Installation struct {
-			ID int64 `json:"id"`
-		} `json:"installation"`
-		Repository struct {
-			ID json.Number `json:"id"`
-		} `json:"repository"`
+	if sources == nil {
+		var header struct {
+			Installation struct {
+				ID int64 `json:"id"`
+			} `json:"installation"`
+			Repository struct {
+				ID json.Number `json:"id"`
+			} `json:"repository"`
+		}
+		if len(in.Body) > ra.MaxGitHubPayloadBytes || json.Unmarshal(in.Body, &header) != nil {
+			return result, ErrInvalidInput
+		}
+		var err error
+		sources, err = c.GitHubSources(ctx, header.Installation.ID, header.Repository.ID.String())
+		if err != nil {
+			return result, err
+		}
 	}
-	if len(in.Body) > ra.MaxGitHubPayloadBytes || json.Unmarshal(in.Body, &header) != nil {
-		return result, ErrInvalidInput
+	if len(sources) == 0 {
+		return result, nil
 	}
-	sources, err := c.GitHubSources(ctx, header.Installation.ID, header.Repository.ID.String())
-	if err != nil {
-		return result, err
-	}
-	origin, err := c.githubDeliveryOrigin(ctx, in.DeliveryID)
-	if err != nil {
-		return result, err
-	}
+	origin := ""
+	var normalized *fd.Observation
 	for _, source := range sources {
 		linked, err := c.client.FrontendSource.Query().Where(frontendsource.OrganizationID(source.OrganizationID), frontendsource.Or(frontendsource.ID(source.ID), frontendsource.GithubSourceID(source.ID))).All(ctx)
 		if err != nil {
@@ -722,10 +725,20 @@ func (c *Configuration) acceptGitHubFrontend(ctx context.Context, in AcceptGitHu
 		if len(linked) == 0 {
 			continue
 		}
-		o, err := fd.NormalizeGitHub(in.EventName, in.DeliveryID, in.Body)
-		if err != nil {
-			return result, ErrInvalidInput
+		if origin == "" {
+			origin, err = c.githubDeliveryOrigin(ctx, in.DeliveryID)
+			if err != nil {
+				return result, err
+			}
 		}
+		if normalized == nil {
+			o, err := fd.NormalizeGitHub(in.EventName, in.DeliveryID, in.Body)
+			if err != nil {
+				return result, ErrInvalidInput
+			}
+			normalized = &o
+		}
+		o := *normalized
 		for _, frontend := range linked {
 			seen, e := c.client.FrontendObservation.Query().Where(frontendobservation.OrganizationID(source.OrganizationID), frontendobservation.SourceID(frontend.ID), frontendobservation.EventKey(o.Key)).Exist(ctx)
 			if e != nil {

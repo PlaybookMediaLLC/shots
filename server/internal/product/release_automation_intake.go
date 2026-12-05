@@ -80,19 +80,25 @@ func (c *Configuration) AcceptGitHubEvent(ctx context.Context, input AcceptGitHu
 			event = &automation.Event{RepositoryID: evidence.RepositoryID}
 		}
 	}
-	frontend, err := c.acceptGitHubFrontend(ctx, input)
+	var sources []*WebhookSource
+	if event != nil {
+		sources, err = c.GitHubSources(ctx, installation, event.RepositoryID)
+		if err != nil {
+			return nil, err
+		}
+		if len(sources) == 0 {
+			return &GitHubEventAcceptance{}, nil
+		}
+	}
+	frontend, err := c.acceptGitHubFrontend(ctx, input, sources)
 	if err != nil {
 		return nil, err
 	}
 	if event == nil {
 		return &frontend, nil
 	}
-	sources, err := c.GitHubSources(ctx, installation, event.RepositoryID)
-	if err != nil {
-		return nil, err
-	}
 	slices.SortFunc(sources, func(a, b *WebhookSource) int { return strings.Compare(a.ID, b.ID) })
-	for attempt := 0; attempt < 3; attempt++ {
+	for attempt := 0; attempt < 5; attempt++ {
 		result, err := c.acceptGitHubEvent(ctx, input.DeliveryID, *event, sources, evidence)
 		if ent.IsConstraintError(err) {
 			continue
@@ -121,7 +127,7 @@ func (c *Configuration) acceptGitHubEvent(ctx context.Context, delivery string, 
 		event.Origin = "historical"
 	}
 	for _, candidate := range sources {
-		source, err := lockAutomationSource(ctx, tx, candidate.OrganizationID, candidate.ID)
+		source, err := shareAutomationSource(ctx, tx, candidate.OrganizationID, candidate.ID)
 		if err != nil {
 			return nil, err
 		}

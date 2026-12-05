@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	entsql "entgo.io/ent/dialect/sql"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/githubdeliveryrecovery"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/githubinstallation"
@@ -20,7 +21,10 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/githubrecoveryscan"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/outboxevent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releaseautomationrun"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releasesourcebinding"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/sourceapp"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/githubapp"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publishing"
 	automation "github.com/PlaybookMediaLLC/screenshot-studio/services/internal/releaseautomation"
 )
 
@@ -579,5 +583,160 @@ func TestProductionHistoryRedactsLegacyURLWithoutRewritingSnapshot(t *testing.T)
 	view := automationEvent(row)
 	if view.Snapshot.URL != "https://app.example.com/" || !strings.Contains(row.Snapshot.URL, "access_token") {
 		t.Fatal("unsafe public projection or modified history")
+	}
+}
+
+func workflowJobDelivery(t *testing.T, installation int64, jobID int, delivery string) AcceptGitHubEventInput {
+	t.Helper()
+	body, err := os.ReadFile("../releaseautomation/testdata/workflow-job.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var payload map[string]any
+	if err := json.Unmarshal(body, &payload); err != nil {
+		t.Fatal(err)
+	}
+	payload["installation"].(map[string]any)["id"] = installation
+	job := payload["workflow_job"].(map[string]any)
+	job["id"] = jobID
+	job["completed_at"] = time.Now().Add(time.Second).UTC().Format(time.RFC3339Nano)
+	encoded, err := json.Marshal(payload)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return AcceptGitHubEventInput{DeliveryID: delivery, EventName: "workflow_job", Body: encoded}
+}
+
+func TestGitHubWebhookAdmissionsShareSourceLockWithoutSerializing(t *testing.T) {
+	f, _, _, _ := productionWorkspace(t)
+	enableSourceSelection(t, f.testWorkspace)
+	before := f.db.Client.SourceApp.GetX(f.ctx, f.source.ID)
+
+	ctx, cancel := context.WithTimeout(f.ctx, 10*time.Second)
+	defer cancel()
+	held, err := f.db.Client.Tx(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer held.Rollback()
+	if _, err := shareAutomationSource(ctx, held, f.org, f.source.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	const jobBurst = 16
+	const prBurst = 4
+	var wg sync.WaitGroup
+	errs := make(chan error, jobBurst+prBurst)
+	for i := 0; i < jobBurst; i++ {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			_, err := f.repo.AcceptGitHubEvent(ctx, workflowJobDelivery(t, f.installation, 7000+i, fmt.Sprintf("burst-job-%d", i)))
+			errs <- err
+		}(i)
+	}
+	for i := 0; i < prBurst; i++ {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			payload, _ := json.Marshal(map[string]any{
+				"action":       "closed",
+				"installation": map[string]any{"id": f.installation},
+				"repository":   map[string]any{"id": 1001, "full_name": "acme/app", "default_branch": "main"},
+				"pull_request": map[string]any{"id": 8000 + i, "number": 100 + i, "title": fmt.Sprintf("PR %d", 100+i), "body": "Ship", "html_url": fmt.Sprintf("https://github.com/acme/app/pull/%d", 100+i), "merged": true, "merged_at": time.Now().UTC().Format(time.RFC3339Nano), "base": map[string]any{"ref": "main"}},
+			})
+			_, err := f.repo.AcceptGitHubEvent(ctx, AcceptGitHubEventInput{DeliveryID: fmt.Sprintf("burst-pr-%d", i), EventName: "pull_request", Body: payload})
+			errs <- err
+		}(i)
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		if err != nil {
+			t.Fatalf("concurrent webhook admission failed while shared source lock was held: %v", err)
+		}
+	}
+	if err := held.Commit(); err != nil {
+		t.Fatal(err)
+	}
+
+	after := f.db.Client.SourceApp.GetX(f.ctx, f.source.ID)
+	if !after.UpdatedAt.Equal(before.UpdatedAt) {
+		t.Fatalf("webhook admission mutated source_app updatedAt: before=%s after=%s", before.UpdatedAt, after.UpdatedAt)
+	}
+	if n := f.db.Client.GitHubObservation.Query().Where(githubobservation.OrganizationID(f.org)).CountX(f.ctx); n != jobBurst {
+		t.Fatalf("observations=%d, want %d", n, jobBurst)
+	}
+	if n := f.db.Client.ReleaseSourceBinding.Query().Where(releasesourcebinding.OrganizationID(f.org)).CountX(f.ctx); n != prBurst {
+		t.Fatalf("bindings=%d, want %d", n, prBurst)
+	}
+}
+
+func TestGitHubWebhookAdmissionStillFencesExclusiveSourceCommands(t *testing.T) {
+	f, _, _, _ := productionWorkspace(t)
+	ctx, cancel := context.WithTimeout(f.ctx, 10*time.Second)
+	defer cancel()
+
+	command, err := f.db.Client.Tx(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer command.Rollback()
+	if _, err := lockAutomationSource(ctx, command, f.org, f.source.ID); err != nil {
+		t.Fatal(err)
+	}
+	var blocker int
+	if err := command.PlatformQuery(ctx, `SELECT pg_backend_pid()`, nil, func(row entsql.ColumnScanner) error { return row.Scan(&blocker) }); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() {
+		_, err := f.repo.AcceptGitHubEvent(ctx, workflowJobDelivery(t, f.installation, 7999, "fenced-by-command"))
+		done <- err
+	}()
+	ticker := time.NewTicker(10 * time.Millisecond)
+	defer ticker.Stop()
+	for {
+		var waiting bool
+		if err := f.db.SQL.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE $1=ANY(pg_blocking_pids(pid)))`, blocker).Scan(&waiting); err != nil {
+			t.Fatal(err)
+		}
+		if waiting {
+			break
+		}
+		select {
+		case err := <-done:
+			t.Fatalf("webhook admission did not wait for exclusive source command: %v", err)
+		case <-ctx.Done():
+			t.Fatal(ctx.Err())
+		case <-ticker.C:
+		}
+	}
+	if err := command.SourceApp.UpdateOneID(f.source.ID).SetStatus(sourceapp.StatusARCHIVED).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := command.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-done; !errors.Is(err, publishing.ErrInvalidState) {
+		t.Fatalf("fenced webhook admission error=%v, want %v", err, publishing.ErrInvalidState)
+	}
+}
+
+func TestGitHubWebhookUnwatchedRepositorySkipsWithoutError(t *testing.T) {
+	f, _, _, _ := productionWorkspace(t)
+	accepted, err := f.repo.AcceptGitHubEvent(f.ctx, workflowJobDelivery(t, f.installation+999, 9001, "unwatched-job"))
+	if err != nil || accepted == nil || accepted.Handled != 0 || accepted.Duplicates != 0 {
+		t.Fatalf("unwatched workflow_job=%+v err=%v", accepted, err)
+	}
+	checkBody, _ := json.Marshal(map[string]any{
+		"action":       "completed",
+		"installation": map[string]any{"id": f.installation + 999},
+		"repository":   map[string]any{"id": 999999, "full_name": "acme/unwatched"},
+		"check_run":    map[string]any{"id": 1, "name": "ci", "head_sha": "abc123", "status": "completed", "conclusion": "success", "completed_at": time.Now().UTC().Format(time.RFC3339Nano), "app": map[string]any{"id": 44}},
+	})
+	accepted, err = f.repo.AcceptGitHubEvent(f.ctx, AcceptGitHubEventInput{DeliveryID: "unwatched-check", EventName: "check_run", Body: checkBody})
+	if err != nil || accepted == nil || accepted.Handled != 0 || accepted.Duplicates != 0 {
+		t.Fatalf("unwatched check_run=%+v err=%v", accepted, err)
 	}
 }

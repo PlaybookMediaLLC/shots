@@ -271,6 +271,13 @@ export function Navigation({ brandName = 'Shots' }: NavigationProps) {
             Product
           </Link>
 
+          <Link
+            href="/founder-hub"
+            className="text-[15px] text-muted-foreground hover:text-foreground transition-colors"
+          >
+            Founder Hub
+          </Link>
+
           <div
             className="relative"
             onMouseEnter={scheduleOpenResources}
@@ -457,6 +464,13 @@ export function Navigation({ brandName = 'Shots' }: NavigationProps) {
               </div>
             ))}
             <div className="my-2 h-px bg-foreground/10" />
+            <Link
+              href="/founder-hub"
+              onClick={() => setMobileMenuOpen(false)}
+              className="rounded-md px-3 py-2.5 text-[15px] font-medium text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
+            >
+              Founder Hub
+            </Link>
             <Link
               href="/guides"
               onClick={() => setMobileMenuOpen(false)}

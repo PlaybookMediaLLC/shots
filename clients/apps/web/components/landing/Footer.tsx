@@ -13,6 +13,7 @@ interface FooterProps {
 }
 
 const navCol1 = [
+  { href: "/founder-hub", label: "Founder Hub desktop" },
   { href: "/editor", label: "Screenshot Editor" },
   { href: "/create/store", label: "App store screenshots" },
   { href: "/code", label: "Code to image" },

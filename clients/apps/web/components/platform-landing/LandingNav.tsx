@@ -5,7 +5,12 @@ import Link from 'next/link'
 import { ArrowDownIcon as ArrowDown01Icon } from '@phosphor-icons/react/dist/ssr/ArrowDown'
 import { ArrowRightIcon as ArrowRight01Icon } from '@phosphor-icons/react/dist/ssr/ArrowRight'
 import { ListIcon as Menu01Icon } from '@phosphor-icons/react/dist/ssr/List'
-import { navGroupSchema, pagesInGroup, type NavGroup } from '@/lib/marketing/platform-pages'
+import {
+  navGroupSchema,
+  pagesInGroup,
+  PLATFORM_PAGES,
+  type NavGroup,
+} from '@/lib/marketing/platform-pages'
 import { cn } from '@/lib/utils'
 import { SessionLinks } from './SessionLinks'
 import { CONTAINER, MONO, MUTED } from './primitives'
@@ -102,9 +107,17 @@ export function LandingNav() {
             <li>
               <Link
                 className="rounded-full px-3 py-2 text-white/55 transition-colors duration-150 hover:text-white"
+                href="/founder-hub"
+              >
+                {PLATFORM_PAGES['/founder-hub'].label}
+              </Link>
+            </li>
+            <li>
+              <Link
+                className="rounded-full px-3 py-2 text-white/55 transition-colors duration-150 hover:text-white"
                 href="/pricing"
               >
-                Pricing
+                {PLATFORM_PAGES['/pricing'].label}
               </Link>
             </li>
           </ul>
@@ -149,9 +162,15 @@ export function LandingNav() {
                 <div className="border-t border-white/[0.06] pt-2">
                   <Link
                     className="block rounded-lg px-3 py-2 text-[15px] text-white/80 hover:bg-white/[0.05] hover:text-white"
+                    href="/founder-hub"
+                  >
+                    {PLATFORM_PAGES['/founder-hub'].label}
+                  </Link>
+                  <Link
+                    className="block rounded-lg px-3 py-2 text-[15px] text-white/80 hover:bg-white/[0.05] hover:text-white"
                     href="/pricing"
                   >
-                    Pricing
+                    {PLATFORM_PAGES['/pricing'].label}
                   </Link>
                   <SessionLinks placement="menu" />
                 </div>
