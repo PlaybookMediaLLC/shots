@@ -287,6 +287,7 @@ export function BackgroundSection() {
               >
                 <img
                   src={shadowUrl}
+                  crossOrigin="anonymous"
                   alt={`Shadow ${index + 1}`}
                   className="w-full h-full object-cover"
                   loading="lazy"

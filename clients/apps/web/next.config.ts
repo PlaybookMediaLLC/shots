@@ -260,7 +260,7 @@ const nextConfig: NextConfig = {
               permanent: true,
             },
             ...Object.entries(publicImages).map(([source, key]) => ({
-              source,
+              source: source.split('/').map(encodeURIComponent).join('/'),
               destination: `${configuredR2Url}/${key.split('/').map(encodeURIComponent).join('/')}`,
               permanent: false,
             })),

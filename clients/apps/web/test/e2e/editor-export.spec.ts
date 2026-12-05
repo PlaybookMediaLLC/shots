@@ -1,4 +1,4 @@
-import { expect, type Page, test } from './framework'
+import { expect, getE2EUrl, openEditor, type Page, quietProductToursIn, test } from './framework'
 
 test.use({ workspaceOptions: { plan: 'pro' } })
 
@@ -38,6 +38,59 @@ test(
     expect((await download).suggestedFilename()).toMatch(/\.png$/)
   }
 )
+
+test('cached shadow and object thumbnails remain readable by the canvas and PNG export', async ({
+  browser,
+  page,
+}) => {
+  // A fresh context keeps the real browser cache: the CDN header fixture uses
+  // routing, which disables it and would hide a non-CORS thumbnail response.
+  const context = await browser.newContext({
+    baseURL: getE2EUrl('/'),
+    // This context needs neither synthetic client headers nor CDN routing.
+    extraHTTPHeaders: {},
+    storageState: await page.context().storageState(),
+    viewport: { width: 1600, height: 1000 },
+  })
+  try {
+    await quietProductToursIn(context)
+    const editor = await context.newPage()
+    await openEditor(editor)
+    await uploadImage(editor)
+    await editor.getByRole('button', { name: 'BG', exact: true }).click()
+    const shadow = editor.getByRole('button', { name: 'Shadow 1', exact: true })
+    await shadow.locator('img').evaluate((image: HTMLImageElement) => image.decode())
+    await shadow.click()
+    const overlays = editor
+      .locator('[data-html-canvas="true"]:visible')
+      .getByRole('img', { name: /^(Shadow overlay|Overlay)$/ })
+    await expect(overlays).toHaveCount(1)
+
+    await editor.getByRole('button', { name: 'Layers', exact: true }).click()
+    const objects = editor.getByRole('button', { name: '3D Objects', exact: true })
+    if ((await objects.getAttribute('aria-expanded')) !== 'true') await objects.click()
+    const cube = editor.getByRole('button', { name: 'Click to add', exact: true }).nth(1)
+    await cube.locator('img').evaluate((image: HTMLImageElement) => image.decode())
+    await cube.click()
+    await expect(overlays).toHaveCount(2)
+    for (const overlay of await overlays.all()) {
+      expect(
+        await overlay.evaluate(
+          (image: HTMLImageElement) => image.complete && image.naturalWidth > 0
+        )
+      ).toBe(true)
+    }
+
+    await editor.getByRole('button', { name: 'Export', exact: true }).click()
+    await editor.getByRole('button', { name: 'PNG', exact: true }).click()
+    const download = editor.waitForEvent('download')
+    await editor.getByRole('button', { name: 'Export as PNG', exact: true }).click()
+    expect(await (await download).failure()).toBeNull()
+    expect((await download).suggestedFilename()).toMatch(/\.png$/)
+  } finally {
+    await context.close()
+  }
+})
 
 test('an authenticated user can prepare a social aspect ratio, style it, and clear the draft', async ({
   app,
