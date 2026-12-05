@@ -63,6 +63,9 @@ test('isR2AssetUrl and getResizedImageUrl reject spoofed hosts and third-party U
   process.env.NEXT_PUBLIC_R2_PUBLIC_URL = 'https://assets.example/'
   assert.equal(isR2AssetUrl('https://assets.example/static/a.webp'), true)
   assert.equal(isR2AssetUrl('/r2-assets/static/a.webp'), true)
+  assert.equal(isR2AssetUrl('/overlay-shadow/023.webp'), true)
+  assert.equal(isR2AssetUrl('/overlay-shadow/023.webp?v=2'), true)
+  assert.equal(isR2AssetUrl('/custom.webp'), false)
   assert.equal(isR2AssetUrl('https://assets.example.evil.com/static/a.webp'), false)
   assert.equal(isR2AssetUrl('https://evil.example/static/a.webp'), false)
 
@@ -79,6 +82,9 @@ test('isR2AssetUrl and getResizedImageUrl reject spoofed hosts and third-party U
     getResizedImageUrl('https://assets.example.evil.com/static/a.webp', 64),
     'https://assets.example.evil.com/static/a.webp'
   )
+
+  delete process.env.NEXT_PUBLIC_R2_PUBLIC_URL
+  assert.equal(isR2AssetUrl('/overlay-shadow/023.webp'), false)
 })
 
 test('custom background URLs are unchanged', () => {
