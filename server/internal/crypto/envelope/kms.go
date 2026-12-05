@@ -57,7 +57,14 @@ type AWSKMSProvider struct {
 // is configured. Supports PLATFORM_CAPTURE_AWS_ACCESS_KEY_ID/SECRET_ACCESS_KEY
 // or standard AWS_ACCESS_KEY_ID/AWS_SECRET_ACCESS_KEY(+AWS_SESSION_TOKEN).
 func AWSKMSFromEnvironment() (*AWSKMSProvider, error) {
-	keyID := strings.TrimSpace(os.Getenv("PLATFORM_CAPTURE_AWS_KMS_KEY_ID"))
+	return AWSKMSFromEnvironmentWithKey("PLATFORM_CAPTURE_AWS_KMS_KEY_ID")
+}
+
+// AWSKMSFromEnvironmentWithKey loads AWS KMS settings using keyEnv as the KMS
+// key ID environment variable while sharing region, credentials, and endpoint
+// configuration.
+func AWSKMSFromEnvironmentWithKey(keyEnv string) (*AWSKMSProvider, error) {
+	keyID := strings.TrimSpace(os.Getenv(keyEnv))
 	if keyID == "" {
 		return nil, nil
 	}
@@ -73,7 +80,7 @@ func AWSKMSFromEnvironment() (*AWSKMSProvider, error) {
 	secretKey := firstNonEmpty(os.Getenv("PLATFORM_CAPTURE_AWS_SECRET_ACCESS_KEY"), os.Getenv("AWS_SECRET_ACCESS_KEY"))
 	sessionToken := firstNonEmpty(os.Getenv("PLATFORM_CAPTURE_AWS_SESSION_TOKEN"), os.Getenv("AWS_SESSION_TOKEN"))
 	if accessKey == "" || secretKey == "" {
-		return nil, fmt.Errorf("%w: AWS credentials are required when PLATFORM_CAPTURE_AWS_KMS_KEY_ID is set", ErrInvalidConfig)
+		return nil, fmt.Errorf("%w: AWS credentials are required when %s is set", ErrInvalidConfig, keyEnv)
 	}
 	customEndpoint := strings.TrimSpace(os.Getenv("PLATFORM_CAPTURE_AWS_KMS_ENDPOINT"))
 	endpoint := customEndpoint

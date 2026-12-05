@@ -186,6 +186,21 @@ type DeploymentEvent func(*sql.Selector)
 // Design is the predicate function for design builders.
 type Design func(*sql.Selector)
 
+// DocSourceConnection is the predicate function for docsourceconnection builders.
+type DocSourceConnection func(*sql.Selector)
+
+// DocSyncBinding is the predicate function for docsyncbinding builders.
+type DocSyncBinding func(*sql.Selector)
+
+// DocSyncConflict is the predicate function for docsyncconflict builders.
+type DocSyncConflict func(*sql.Selector)
+
+// DocSyncIdempotency is the predicate function for docsyncidempotency builders.
+type DocSyncIdempotency func(*sql.Selector)
+
+// DocSyncItem is the predicate function for docsyncitem builders.
+type DocSyncItem func(*sql.Selector)
+
 // EngagementOpportunity is the predicate function for engagementopportunity builders.
 type EngagementOpportunity func(*sql.Selector)
 

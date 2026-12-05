@@ -10,6 +10,7 @@ RACE_PACKAGES := \
 	./internal/authstore \
 	./internal/database \
 	./internal/database/dbtest \
+	./internal/docsync \
 	./internal/enrichment \
 	./internal/httpapi \
 	./internal/maintenance \
@@ -21,6 +22,7 @@ RACE_PACKAGES := \
 	./internal/social/tenantpublishing \
 	./internal/socialapi \
 	./internal/socialconnect \
+	./internal/temporaldocsync \
 	./internal/temporalmaintenance \
 	./internal/temporalonboarding \
 	./internal/temporalpublishing

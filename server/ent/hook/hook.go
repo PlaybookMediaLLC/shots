@@ -729,6 +729,66 @@ func (f DesignFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, erro
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.DesignMutation", m)
 }
 
+// The DocSourceConnectionFunc type is an adapter to allow the use of ordinary
+// function as DocSourceConnection mutator.
+type DocSourceConnectionFunc func(context.Context, *ent.DocSourceConnectionMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f DocSourceConnectionFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.DocSourceConnectionMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.DocSourceConnectionMutation", m)
+}
+
+// The DocSyncBindingFunc type is an adapter to allow the use of ordinary
+// function as DocSyncBinding mutator.
+type DocSyncBindingFunc func(context.Context, *ent.DocSyncBindingMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f DocSyncBindingFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.DocSyncBindingMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.DocSyncBindingMutation", m)
+}
+
+// The DocSyncConflictFunc type is an adapter to allow the use of ordinary
+// function as DocSyncConflict mutator.
+type DocSyncConflictFunc func(context.Context, *ent.DocSyncConflictMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f DocSyncConflictFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.DocSyncConflictMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.DocSyncConflictMutation", m)
+}
+
+// The DocSyncIdempotencyFunc type is an adapter to allow the use of ordinary
+// function as DocSyncIdempotency mutator.
+type DocSyncIdempotencyFunc func(context.Context, *ent.DocSyncIdempotencyMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f DocSyncIdempotencyFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.DocSyncIdempotencyMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.DocSyncIdempotencyMutation", m)
+}
+
+// The DocSyncItemFunc type is an adapter to allow the use of ordinary
+// function as DocSyncItem mutator.
+type DocSyncItemFunc func(context.Context, *ent.DocSyncItemMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f DocSyncItemFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.DocSyncItemMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.DocSyncItemMutation", m)
+}
+
 // The EngagementOpportunityFunc type is an adapter to allow the use of ordinary
 // function as EngagementOpportunity mutator.
 type EngagementOpportunityFunc func(context.Context, *ent.EngagementOpportunityMutation) (ent.Value, error)

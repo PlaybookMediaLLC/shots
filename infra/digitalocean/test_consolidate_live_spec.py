@@ -98,8 +98,12 @@ class ConsolidateLiveSpecTest(unittest.TestCase):
                 "PLATFORM_CAPTURE_AUTH_RATE_PER_CONNECTION", "PLATFORM_CAPTURE_AUTH_MAX_ACTIVE_GLOBAL",
                 "PLATFORM_CAPTURE_AWS_KMS_KEY_ID", "PLATFORM_CAPTURE_AWS_KMS_REGION",
                 "PLATFORM_CAPTURE_AWS_ACCESS_KEY_ID", "PLATFORM_CAPTURE_AWS_SECRET_ACCESS_KEY",
-                "PLATFORM_CAPTURE_BROWSERBASE_API_KEY", "PLATFORM_CAPTURE_BROWSERBASE_PROJECT_ID")
-        keys = (*keys, "NANGO_API_KEY")
+                "PLATFORM_CAPTURE_BROWSERBASE_API_KEY", "PLATFORM_CAPTURE_BROWSERBASE_PROJECT_ID",
+                "NANGO_API_KEY",
+                "PLATFORM_DOCSYNC_ENCRYPTION_KEY", "PLATFORM_DOCSYNC_ENCRYPTION_PREVIOUS_KEY",
+                "PLATFORM_DOCSYNC_AWS_KMS_KEY_ID",
+                "NOTION_CLIENT_ID", "NOTION_CLIENT_SECRET", "NOTION_WEBHOOK_SECRET",
+                "GOOGLE_DRIVE_CLIENT_ID", "GOOGLE_DRIVE_CLIENT_SECRET")
         secrets = {key: "fixture-" + key for key in keys}
         secrets.update({key: "fixture" for key in ("R2_ENDPOINT", "R2_BUCKET_NAME", "R2_ACCESS_KEY_ID",
                                                   "R2_SECRET_ACCESS_KEY", "REDIS_URL")})
@@ -409,6 +413,50 @@ class ConsolidateLiveSpecTest(unittest.TestCase):
         self.base["spec"]["ingress"]["rules"].append({"component": {"name": "storage"}})
         result = cutover.consolidate(self.base, self.digest)
         self.assertEqual([rule["component"]["name"] for rule in result["ingress"]["rules"]], ["screenshot-studio-backend", "web"])
+
+    def test_docsync_host_and_casa_perimeter_follow_infisical(self):
+        secrets = {key: "infisical-" + key for key in
+                   "SOCIAL_TEMPORAL_API_KEY PLATFORM_SOCIAL_ENCRYPTION_KEY DATABASE_URL MIGRATION_DATABASE_URL TEMPORAL_API_KEY AUDIT_RETENTION_DATABASE_URL AUDIT_DRAIN_ENCRYPTION_KEY RESEND_API_KEY STORAGE_SERVICE_KEY BETTER_AUTH_SECRET PUBLISHING_SERVICE_TOKEN R2_ENDPOINT R2_BUCKET_NAME R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY REDIS_URL".split()}
+        live = cutover.consolidate(self.base, self.digest, secrets)
+        self.assertFalse(any(cutover.is_docsync_rule(rule) for rule in live["ingress"]["rules"]))
+        enabled = dict(
+            secrets,
+            PLATFORM_DOCSYNC_URL="https://dante-sync.example.com/",
+            PLATFORM_DOCSYNC_ENCRYPTION_KEY="docsync-key",
+            PLATFORM_DOCSYNC_AWS_KMS_KEY_ID="arn:aws:kms:us-east-1:123456789012:key/docsync",
+            GOOGLE_DRIVE_CLIENT_ID="gdrive-id",
+            GOOGLE_DRIVE_CLIENT_SECRET="gdrive-secret",
+            NOTION_CLIENT_ID="notion-id",
+            NOTION_CLIENT_SECRET="notion-secret",
+        )
+        spec = cutover.consolidate(live, self.digest, enabled)
+        services = {item["name"]: item for item in spec["services"]}
+        backend_envs = {item["key"]: item for item in services["screenshot-studio-backend"]["envs"]}
+        web_envs = {item["key"]: item for item in services["web"]["envs"]}
+        self.assertEqual(backend_envs["TENANT_PLATFORM_DOCSYNC_URL"]["value"], "https://dante-sync.example.com")
+        self.assertEqual(web_envs["PLATFORM_DOCSYNC_URL"]["value"], "https://dante-sync.example.com")
+        # Next.js never receives Google Drive or Notion OAuth/encryption/KMS secrets.
+        for forbidden in ("GOOGLE_DRIVE_CLIENT_SECRET", "NOTION_CLIENT_SECRET", "PLATFORM_DOCSYNC_ENCRYPTION_KEY", "PLATFORM_DOCSYNC_AWS_KMS_KEY_ID"):
+            self.assertNotIn(forbidden, web_envs)
+            self.assertNotIn("TENANT_" + forbidden, web_envs)
+            self.assertEqual(backend_envs["TENANT_" + forbidden]["type"], "SECRET")
+        rules = spec["ingress"]["rules"]
+        docsync_rules = rules[:len(cutover.DOCSYNC_PATH_PREFIXES)]
+        self.assertEqual([rule["match"]["path"]["prefix"] for rule in docsync_rules], list(cutover.DOCSYNC_PATH_PREFIXES))
+        for rule in docsync_rules:
+            self.assertEqual(rule["match"]["authority"], {"exact": "dante-sync.example.com"})
+            self.assertEqual(rule["component"], {"name": "screenshot-studio-backend", "preserve_path_prefix": True})
+        self.assertIn({"domain": "dante-sync.example.com", "type": "ALIAS"}, spec["domains"])
+        # Idempotent re-run.
+        self.assertEqual(cutover.consolidate(spec, self.digest, enabled), spec)
+        # Removing PLATFORM_DOCSYNC_URL removes the alias domain and routes cleanly.
+        removed = cutover.consolidate(spec, self.digest, secrets)
+        self.assertEqual(removed["domains"], [{"domain": "shots.example.com"}])
+        self.assertFalse(any(cutover.is_docsync_rule(rule) for rule in removed["ingress"]["rules"]))
+        self.assertNotIn("PLATFORM_DOCSYNC_URL", {item["key"] for item in removed["services"][0]["envs"]})
+        for bad_url in ("http://dante-sync.example.com", "https://dante-sync.example.com/v1", "https://user@dante-sync.example.com", "https://shots.example.com"):
+            with self.assertRaisesRegex(ValueError, "PLATFORM_DOCSYNC_URL"):
+                cutover.consolidate(live, self.digest, dict(secrets, PLATFORM_DOCSYNC_URL=bad_url))
 
 
 if __name__ == "__main__":

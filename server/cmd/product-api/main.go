@@ -21,6 +21,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/collab"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/config"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/docsync"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/githubapp"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/httpapi"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/mcp"
@@ -39,6 +40,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/telemetry"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/temporalbatches"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/temporalcapture"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/temporaldocsync"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/temporalonboarding"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/temporalpublishing"
 	"github.com/getsentry/sentry-go"
@@ -216,11 +218,20 @@ func main() {
 		WriteTimeout: 65 * time.Second,
 		IdleTimeout:  60 * time.Second,
 	}
+	var docSyncObjects docsync.ObjectStore
+	if objects != nil {
+		docSyncObjects = objects
+	}
+	docSyncService, err := docsync.NewServiceFromEnvironment(db.SQL, docSyncObjects, &temporaldocsync.Client{Temporal: temporalClient})
+	if err != nil {
+		slog.Error("invalid docsync configuration", "error", err)
+		os.Exit(1)
+	}
 	servers := []*http.Server{server}
 	if port := os.Getenv("PUBLIC_PORT"); port != "" {
-		handler, err := publicHandler(configuration, limiter, agentClients, objects)
+		handler, err := publicHandler(configuration, limiter, agentClients, objects, docSyncService)
 		if err != nil {
-			slog.Error("MCP server unavailable", "error", err)
+			slog.Error("public listener unavailable", "error", err)
 			os.Exit(1)
 		}
 		public := &http.Server{
@@ -235,7 +246,7 @@ func main() {
 		}
 		servers = append(servers, public)
 		go func() {
-			slog.Info("public MCP listener", "port", port)
+			slog.Info("public listener", "port", port)
 			if err := public.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 				slog.Error("public listener stopped", "error", err)
 				os.Exit(1)
@@ -267,21 +278,32 @@ func main() {
 }
 
 // publicHandler is all the public port serves: the MCP server (RFC 026), its
-// OAuth endpoints, well-known documents, and signed provider media delivery.
-// The product API stays on the internal port.
-func publicHandler(configuration *product.Configuration, limiter product.QuotaCounter, clients httpapi.AgentClientRegistry, objects *media.S3Store) (http.Handler, error) {
-	// The metadata names PLATFORM_MCP_URL, and client secrets are sealed with
-	// JWT_SECRET, the key the social backend registered them with.
-	if os.Getenv("PLATFORM_MCP_URL") == "" || os.Getenv("JWT_SECRET") == "" {
-		return nil, errors.New("PUBLIC_PORT requires PLATFORM_MCP_URL and JWT_SECRET")
-	}
-	server, err := mcp.New(mcp.Config{Product: configuration, Capture: capture.FromEnvironment(), Limiter: limiter})
-	if err != nil {
-		return nil, err
-	}
+// OAuth endpoints, well-known documents, signed provider media delivery, and
+// direct Dante DocSync API + webhook routes (keeping Next.js out of the Google
+// CASA data plane). The internal product API stays on the internal port.
+func publicHandler(configuration *product.Configuration, limiter product.QuotaCounter, clients httpapi.AgentClientRegistry, objects *media.S3Store, docSync *docsync.Service) (http.Handler, error) {
 	mux := http.NewServeMux()
-	mux.Handle(media.ProviderDeliveryPath, objects.ProviderDeliveryHandler())
+	if objects != nil {
+		mux.Handle(media.ProviderDeliveryPath, objects.ProviderDeliveryHandler())
+	}
 	mux.Handle("POST /v1/private-runners/{id}/heartbeat", httpapi.PrivateRunnerHeartbeatHandler(configuration))
-	mux.Handle("/", httpx.Compress(server.Handler(httpapi.NewAgentOAuth(clients, configuration))))
+	if docSync != nil {
+		compressedDocSync := httpx.Compress(docSync.Handler())
+		mux.Handle("/v1/docsync/", compressedDocSync)
+		mux.Handle("/webhooks/notion", compressedDocSync)
+		mux.Handle("/webhooks/gdrive", compressedDocSync)
+	}
+	if os.Getenv("PLATFORM_MCP_URL") != "" || os.Getenv("PLATFORM_DOCSYNC_URL") == "" {
+		// The metadata names PLATFORM_MCP_URL, and client secrets are sealed with
+		// JWT_SECRET, the key the social backend registered them with.
+		if os.Getenv("PLATFORM_MCP_URL") == "" || os.Getenv("JWT_SECRET") == "" {
+			return nil, errors.New("PUBLIC_PORT requires PLATFORM_MCP_URL and JWT_SECRET")
+		}
+		server, err := mcp.New(mcp.Config{Product: configuration, Capture: capture.FromEnvironment(), Limiter: limiter})
+		if err != nil {
+			return nil, err
+		}
+		mux.Handle("/", httpx.Compress(server.Handler(httpapi.NewAgentOAuth(clients, configuration))))
+	}
 	return mux, nil
 }

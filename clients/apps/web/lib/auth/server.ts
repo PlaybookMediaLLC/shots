@@ -11,6 +11,7 @@ import { refreshOAuthToken } from './oauth-refresh'
 import {
   getAuthBaseUrl,
   getAuthSecret,
+  getDocSyncUrl,
   getFounderHubMcpUrl,
   getBetterAuthInfrastructure,
   getSocialProviderCredentials,
@@ -36,6 +37,12 @@ const twitter = getSocialProviderCredentials('TWITTER')
 const infrastructure = getBetterAuthInfrastructure()
 const founderHubAudience = new URL('/api/founder-hub', getAuthBaseUrl()).toString()
 const founderHubMcp = getFounderHubMcpUrl()
+const docSyncAudience = getDocSyncUrl() ?? new URL('/v1/docsync', getAuthBaseUrl()).toString()
+const validOAuthAudiences = [
+  founderHubAudience,
+  ...(founderHubMcp ? [founderHubMcp] : []),
+  docSyncAudience,
+]
 const connectorScopes = [
   'openid',
   'profile',
@@ -99,7 +106,7 @@ const provider = betterAuth({
       jwks: { keyPairConfig: { alg: 'ES256' } },
       jwt: {
         issuer: new URL('/api/auth', getAuthBaseUrl()).toString(),
-        audience: founderHubMcp ? [founderHubAudience, founderHubMcp] : founderHubAudience,
+        audience: validOAuthAudiences,
       },
     }),
     oauthProvider({
@@ -114,9 +121,10 @@ const provider = betterAuth({
         'offline_access',
         'founder-hub',
         'founder-hub:meetings:read',
+        'docsync',
       ],
       grantTypes: ['authorization_code', 'refresh_token'],
-      validAudiences: founderHubMcp ? [founderHubAudience, founderHubMcp] : [founderHubAudience],
+      validAudiences: validOAuthAudiences,
       accessTokenExpiresIn: 300,
       codeExpiresIn: 600,
       allowDynamicClientRegistration: !!founderHubMcp,
@@ -124,8 +132,13 @@ const provider = betterAuth({
       clientRegistrationDefaultScopes: connectorScopes,
       clientRegistrationAllowedScopes: connectorScopes,
       clientPrivileges: async () => false,
-      customAccessTokenClaims: async ({ user }) => {
-        if (!user) throw new Error('Founder Hub requires a user.')
+      customAccessTokenClaims: async ({ user, scopes }) => {
+        if (!user) throw new Error('OAuth token requires a user.')
+        const needsFounderHub =
+          scopes.includes('founder-hub') || scopes.includes('founder-hub:meetings:read')
+        if (!needsFounderHub) {
+          return {}
+        }
         const profile = await serviceBackend().getFounderHubProfile(user.id)
         const paid = profile.workspaces.some(
           (workspace) =>
