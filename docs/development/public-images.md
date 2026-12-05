@@ -20,3 +20,5 @@ After adding or changing an image under `clients/apps/web/public/`, run these co
 `NEXT_PUBLIC_R2_PUBLIC_URL` enables production delivery and must be set at build time. `publicImageUrl()` returns a direct, content-versioned R2 URL with a one-year immutable browser cache. CORS allows canvas and video exports to read these images. Existing saved local image paths (including encoded filenames) and `/r2-assets/…` links redirect to the CDN. Changing an image changes its URL, so cached old versions cannot hide an update.
 
 Production Docker builds omit the manifest-listed public images when R2 is configured. Local builds without R2 keep serving bundled files. Fonts and other runtime assets remain bundled. Publish images before deploying; keep old immutable objects so existing saved projects remain usable.
+
+Server-generated product shots use the same mockup catalog as the editor. The compositor fetches CDN frames and screen masks as bytes before passing them to Sharp; local development paths still work without R2. Failed downloads surface as tool errors instead of producing a missing or blank device frame.

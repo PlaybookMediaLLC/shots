@@ -53,12 +53,26 @@ function requireHex(value: string, field: string): string {
   return value
 }
 
+// Sources come only from the built-in catalog; production omits its local image files.
+async function loadMockupImage(src: string): Promise<Buffer | string> {
+  if (!/^https?:\/\//.test(src)) return path.join(publicDirectory, src)
+  const response = await fetch(src, { redirect: 'error', signal: AbortSignal.timeout(10_000) })
+  if (!response.ok) {
+    await response.body?.cancel()
+    throw new Error(`The device mockup could not be loaded (HTTP ${response.status}).`)
+  }
+  return Buffer.from(await response.arrayBuffer())
+}
+
 /** The device with the screenshot masked into its screen, at native frame size. */
 async function renderDevice(mockupId: ProductShotMockup, screenshot: Uint8Array) {
   const asset = getMockupDefinition(mockupId)?.asset
   if (!asset) throw new Error(`Unknown mockup ${mockupId}.`)
-  const framePath = path.join(publicDirectory, asset.src)
-  const frame = await sharp(framePath).metadata()
+  const [frameImage, maskImage] = await Promise.all([
+    loadMockupImage(asset.src),
+    asset.maskSrc ? loadMockupImage(asset.maskSrc) : undefined,
+  ])
+  const frame = await sharp(frameImage).metadata()
   const frameWidth = frame.width ?? 0
   const frameHeight = frame.height ?? 0
   const screen = asset.maskScreen ?? asset.screen
@@ -68,8 +82,8 @@ async function renderDevice(mockupId: ProductShotMockup, screenshot: Uint8Array)
   const height = Math.round(screen.height * frameHeight)
 
   let content = sharp(screenshot).resize(width, height, { fit: 'cover', position: 'top' })
-  if (asset.maskSrc) {
-    const mask = await sharp(path.join(publicDirectory, asset.maskSrc))
+  if (maskImage) {
+    const mask = await sharp(maskImage)
       .resize(width, height, { fit: 'fill' })
       .toBuffer()
     content = sharp(await content.png().toBuffer()).composite([{ blend: 'dest-in', input: mask }])
@@ -85,7 +99,7 @@ async function renderDevice(mockupId: ProductShotMockup, screenshot: Uint8Array)
   })
     .composite([
       { input: await content.png().toBuffer(), left, top },
-      { input: framePath, left: 0, top: 0 },
+      { input: frameImage, left: 0, top: 0 },
     ])
     .png()
     .toBuffer()
