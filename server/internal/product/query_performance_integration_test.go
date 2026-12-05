@@ -340,6 +340,8 @@ func TestDatabaseIndexesAreValidAndHotQueriesUseIndexes(t *testing.T) {
 
 	// 2. Critical performance indexes exist (including 20261127090000 and 20261204000001/02).
 	requiredIndexes := []string{
+		"member_organizationId_userId_key",
+		"member_userId_idx",
 		"asset_pending_failed_updatedAt_idx",
 		"asset_org_uploaded_bytes_idx",
 		"asset_org_status_createdAt_id_idx",
@@ -387,6 +389,37 @@ func TestDatabaseIndexesAreValidAndHotQueriesUseIndexes(t *testing.T) {
 		}
 	}
 
+	// Refresh visibility maps on tables whose covering/index-only plans depend
+	// on all-visible pages (earlier tests in the shared DB insert rows without
+	// vacuuming, which otherwise makes an Index Only Scan tie with a plain
+	// Index Scan on another index). Retry briefly in case a concurrently
+	// sharded package holds a transient snapshot pinning OldestXmin.
+	const vacuumMaxAttempts = 20
+	for attempt := 1; attempt <= vacuumMaxAttempts; attempt++ {
+		if _, err := db.SQL.ExecContext(ctx, `VACUUM asset, webhook_delivery`); err != nil {
+			t.Fatalf("vacuum covering-index tables: %v", err)
+		}
+		var unvisible int
+		if err := db.SQL.QueryRowContext(ctx, `
+			SELECT COUNT(*)::int
+			FROM pg_class
+			WHERE relnamespace = 'public'::regnamespace
+			  AND relname IN ('asset', 'webhook_delivery')
+			  AND relpages > 0
+			  AND relallvisible < relpages
+		`).Scan(&unvisible); err != nil {
+			t.Fatalf("check visibility maps after vacuum: %v", err)
+		}
+		if unvisible == 0 {
+			break
+		}
+		if attempt == vacuumMaxAttempts {
+			t.Logf("warning: %d covering-index table(s) still had relallvisible < relpages after %d vacuum attempts", unvisible, vacuumMaxAttempts)
+			break
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+
 	// 3. EXPLAIN index-viability checks on high-traffic queries.
 	// Using enable_seqscan = off inside a read-only transaction proves that the
 	// exact expected secondary index covers each predicate and ordering without
@@ -394,11 +427,13 @@ func TestDatabaseIndexesAreValidAndHotQueriesUseIndexes(t *testing.T) {
 	const probeOrg = "org_explain_probe"
 	const probeUser = "user_explain_probe"
 	hotQueries := []struct {
-		name          string
-		query         string
-		args          []any
-		expectedIndex string
-		maxExecMS     float64
+		name             string
+		query            string
+		args             []any
+		expectedIndex    string
+		alternateIndexes []string
+		requireIndexOnly bool
+		maxExecMS        float64
 	}{
 		{
 			name:          "scheduled_post_due_sweep",
@@ -448,11 +483,12 @@ func TestDatabaseIndexesAreValidAndHotQueriesUseIndexes(t *testing.T) {
 			maxExecMS:     50,
 		},
 		{
-			name:          "asset_uploaded_bytes_covering",
-			query:         `SELECT COALESCE(SUM("bytes"), 0) FROM asset WHERE "organizationId" = $1 AND "status" <> 'DELETED'`,
-			args:          []any{probeOrg},
-			expectedIndex: "asset_org_uploaded_bytes_idx",
-			maxExecMS:     50,
+			name:             "asset_uploaded_bytes_covering",
+			query:            `SELECT COALESCE(SUM("bytes"), 0) FROM asset WHERE "organizationId" = $1 AND "status" <> 'DELETED'`,
+			args:             []any{probeOrg},
+			expectedIndex:    "asset_org_uploaded_bytes_idx",
+			requireIndexOnly: true,
+			maxExecMS:        50,
 		},
 		{
 			name:          "outbox_undelivered_sweep",
@@ -461,11 +497,12 @@ func TestDatabaseIndexesAreValidAndHotQueriesUseIndexes(t *testing.T) {
 			maxExecMS:     50,
 		},
 		{
-			name:          "webhook_delivery_sending_check",
-			query:         `SELECT 1 FROM webhook_delivery WHERE "subscriptionId" = $1 AND status = 'SENDING' LIMIT 1`,
-			args:          []any{probeOrg},
-			expectedIndex: "webhook_delivery_subscription_sending_idx",
-			maxExecMS:     50,
+			name:             "webhook_delivery_sending_check",
+			query:            `SELECT 1 FROM webhook_delivery WHERE "subscriptionId" = $1 AND status = 'SENDING' LIMIT 1`,
+			args:             []any{probeOrg},
+			expectedIndex:    "webhook_delivery_subscription_sending_idx",
+			requireIndexOnly: true,
+			maxExecMS:        50,
 		},
 		{
 			name:          "webhook_delivery_pending_due",
@@ -506,15 +543,41 @@ func TestDatabaseIndexesAreValidAndHotQueriesUseIndexes(t *testing.T) {
 			maxExecMS:     50,
 		},
 		{
-			name:          "member_org_user_lookup",
-			query:         `SELECT id, role FROM member WHERE "organizationId" = $1 AND "userId" = $2`,
-			args:          []any{probeOrg, probeUser},
+			name:          "member_org_list_lookup",
+			query:         `SELECT id, role FROM member WHERE "organizationId" = $1`,
+			args:          []any{probeOrg},
 			expectedIndex: "member_organizationId_userId_key",
 			maxExecMS:     50,
 		},
 		{
+			// Range predicate + ORDER BY "userId" ASC pairs with enable_sort = off
+			// so an empty-table full scan of member_organizationId_userId_key
+			// (where "userId" is column 2) cannot tie with member_userId_idx.
+			name:          "member_user_list_lookup",
+			query:         `SELECT id, role FROM member WHERE "userId" >= $1 ORDER BY "userId" ASC LIMIT 24`,
+			args:          []any{probeUser},
+			expectedIndex: "member_userId_idx",
+			maxExecMS:     50,
+		},
+		{
+			// When test tables have ~1 membership per user, the narrower
+			// single-column member_userId_idx estimates the same 1 row at
+			// lower B-tree page cost than member_organizationId_userId_key.
+			// Both are valid secondary index lookups; member_org_list_lookup
+			// and member_user_list_lookup strictly prove each index.
+			name:             "member_org_user_lookup",
+			query:            `SELECT id, role FROM member WHERE "organizationId" = $1 AND "userId" = $2`,
+			args:             []any{probeOrg, probeUser},
+			expectedIndex:    "member_organizationId_userId_key",
+			alternateIndexes: []string{"member_userId_idx"},
+			maxExecMS:        50,
+		},
+		{
+			// ORDER BY "updatedAt" ASC pairs with enable_sort = off to break
+			// empty/small-table planner cost ties against
+			// customer_communication_channel_status_scheduledFor_idx.
 			name:          "customer_communication_processing_recovery",
-			query:         `SELECT id FROM customer_communication WHERE status = 'PROCESSING' AND "updatedAt" < now() - interval '15 minutes'`,
+			query:         `SELECT id FROM customer_communication WHERE status = 'PROCESSING' AND "updatedAt" < now() - interval '15 minutes' ORDER BY "updatedAt" ASC`,
 			expectedIndex: "customer_communication_processing_updatedAt_idx",
 			maxExecMS:     50,
 		},
@@ -563,9 +626,16 @@ func TestDatabaseIndexesAreValidAndHotQueriesUseIndexes(t *testing.T) {
 			if err != nil {
 				t.Fatalf("EXPLAIN failed for %s: %v", tc.name, err)
 			}
-			if !slices.Contains(plan.IndexNames, tc.expectedIndex) {
+			allowed := append([]string{tc.expectedIndex}, tc.alternateIndexes...)
+			if !slices.ContainsFunc(allowed, func(idx string) bool {
+				return slices.Contains(plan.IndexNames, idx)
+			}) {
 				t.Fatalf("%s did not use expected index %q (used=%v nodes=%v seqScans=%v)\nplan=%s",
-					tc.name, tc.expectedIndex, plan.IndexNames, plan.NodeTypes, plan.SeqScanTables, plan.RawJSON)
+					tc.name, strings.Join(allowed, " or "), plan.IndexNames, plan.NodeTypes, plan.SeqScanTables, plan.RawJSON)
+			}
+			if tc.requireIndexOnly && !slices.Contains(plan.NodeTypes, "Index Only Scan") {
+				t.Fatalf("%s did not use an Index Only Scan (used=%v nodes=%v)\nplan=%s",
+					tc.name, plan.IndexNames, plan.NodeTypes, plan.RawJSON)
 			}
 			if len(plan.SeqScanTables) != 0 {
 				t.Fatalf("%s unexpectedly performed sequential scans on %v (indexes=%v)\nplan=%s",
