@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.7.3](https://github.com/PlaybookMediaLLC/shots/compare/founder-hub-v1.7.2...founder-hub-v1.7.3) (2026-12-06)
+
+
+### Bug Fixes
+
+* **founder-hub:** align CSS with Shots console and fix PgBouncer pooler startup ([#821](https://github.com/PlaybookMediaLLC/shots/issues/821)) ([43140fd](https://github.com/PlaybookMediaLLC/shots/commit/43140fd5db60a81f1195dd8da7f2c98f7fc4d58b))
+
 ## [1.7.2](https://github.com/PlaybookMediaLLC/shots/compare/founder-hub-v1.7.1...founder-hub-v1.7.2) (2026-12-05)
 
 
