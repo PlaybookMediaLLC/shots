@@ -2,8 +2,6 @@ import type { SmoothCornerOptions } from "@lisse/react";
 import * as SelectPrimitive from "@radix-ui/react-select";
 import * as React from "react";
 
-import { useSquircleRef } from "@anlg/ui/hooks/use-squircle";
-import { squircleFocusVisibleClassName } from "@anlg/ui/lib/squircle";
 import { cn } from "@anlg/utils";
 
 import { CaretDown, CaretUp, Check } from "../icons";
@@ -18,14 +16,13 @@ const SelectTrigger = React.forwardRef<
   React.ComponentPropsWithoutRef<typeof SelectPrimitive.Trigger> & {
     corners?: SmoothCornerOptions;
   }
->(({ className, children, corners, ...props }, ref) => {
-  const squircleRef = useSquircleRef(ref, corners);
+>(({ className, children, corners: _corners, ...props }, ref) => {
   return (
     <SelectPrimitive.Trigger
-      ref={squircleRef}
+      ref={ref}
+      data-slot="select-trigger"
       className={cn([
-        squircleFocusVisibleClassName,
-        "border-input data-placeholder:text-muted-foreground flex h-9 w-full items-center justify-between rounded-full border bg-transparent px-3 py-2 text-sm whitespace-nowrap shadow-xs disabled:cursor-not-allowed disabled:opacity-50 [&>span]:line-clamp-1",
+        "border-input bg-card data-placeholder:text-muted-foreground enabled:hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-ring/20 disabled:bg-muted aria-[invalid=true]:border-destructive aria-[invalid=true]:focus-visible:ring-destructive/20 flex h-8 w-full items-center justify-between rounded-[var(--platform-control-radius,6px)] border px-3 py-1 text-[length:var(--text-ui,0.8125rem)] leading-[var(--text-ui--line-height,1rem)] whitespace-nowrap shadow-none transition-[border-color,box-shadow,background-color] duration-[var(--platform-duration,160ms)] ease-[var(--platform-ease,cubic-bezier(0.2,0,0,1))] focus-visible:ring-[3px] focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 [&>span]:line-clamp-1",
         className,
       ])}
       {...props}
@@ -81,8 +78,9 @@ const SelectContent = React.forwardRef<
   <SelectPrimitive.Portal>
     <SelectPrimitive.Content
       ref={ref}
+      data-slot="select-content"
       className={cn([
-        "bg-popover text-popover-foreground data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 shadow-popover relative z-50 max-h-(--radix-select-content-available-height) min-w-32 origin-(--radix-select-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-xl border",
+        "bg-popover text-popover-foreground data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 shadow-popover relative z-50 max-h-(--radix-select-content-available-height) min-w-32 origin-(--radix-select-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-[12px] border",
         position === "popper" &&
           "data-[side=bottom]:translate-y-1 data-[side=left]:-translate-x-1 data-[side=right]:translate-x-1 data-[side=top]:-translate-y-1",
         className,
@@ -124,8 +122,9 @@ const SelectItem = React.forwardRef<
 >(({ className, children, ...props }, ref) => (
   <SelectPrimitive.Item
     ref={ref}
+    data-slot="select-item"
     className={cn([
-      "data-highlighted:bg-accent data-highlighted:text-accent-foreground focus:bg-accent focus:text-accent-foreground relative flex w-full cursor-default items-center py-1.5 pr-8 pl-2 text-sm outline-hidden select-none data-disabled:pointer-events-none data-disabled:opacity-50",
+      "data-highlighted:bg-accent data-highlighted:text-accent-foreground focus:bg-accent focus:text-accent-foreground relative flex w-full cursor-default items-center py-1.5 pr-8 pl-2 text-[length:var(--text-ui,0.8125rem)] outline-hidden select-none data-disabled:pointer-events-none data-disabled:opacity-50",
       appFloatingItemClassName,
       className,
     ])}

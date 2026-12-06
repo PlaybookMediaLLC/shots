@@ -1,5 +1,8 @@
-/* `height` covers horizontal bars; without it they fall back to WebKit's 15px
- * default while vertical ones stay slim. */
+/* Thin hairline scrollbars matching Shots platform-shell.css. */
+:root {
+  scrollbar-color: var(--hairline-strong) transparent;
+}
+
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -10,10 +13,10 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #e5e5e5;
-  border-radius: 4px;
+  background: var(--hairline-strong);
+  border-radius: 999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #d5d5d5;
+  background: hsl(var(--foreground) / 30%);
 }

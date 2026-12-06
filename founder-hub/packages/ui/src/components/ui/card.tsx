@@ -10,11 +10,12 @@ export const Card = forwardRef<HTMLDivElement, CardProps>(
   ({ className, variant = "default", ...props }, ref) => (
     <div
       ref={ref}
+      data-slot="card"
       className={cn([
-        "rounded-lg",
-        variant === "default" && "bg-background border shadow-xs",
-        variant === "outline-solid" && "border",
-        variant === "ghost" && "border-none shadow-none",
+        "overflow-hidden rounded-[14.4px]",
+        variant === "default" && "bg-card border-border border",
+        variant === "outline-solid" && "border-border border",
+        variant === "ghost" && "border-none",
         className,
       ])}
       {...props}
@@ -67,7 +68,7 @@ export const CardDescription = forwardRef<
 >(({ className, ...props }, ref) => (
   <p
     ref={ref}
-    className={cn(["text-sm text-neutral-500", className])}
+    className={cn(["text-muted-foreground text-sm", className])}
     {...props}
   />
 ));

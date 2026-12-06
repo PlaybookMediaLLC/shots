@@ -1,45 +1,52 @@
-/* Palette and shadows match Shots (PlaybookMediaLLC/shots clients/apps/web/app/globals.css). */
+/* Console palette, surfaces, shadows, and motion tokens matching Shots
+ * (PlaybookMediaLLC/shots clients/apps/web/app/globals.css and
+ * clients/apps/web/components/platform-shell/platform-shell.css). */
 @layer base {
   :root {
-    --background: 220 15.8% 96.3%;
-    --foreground: 220 15.8% 14.9%;
+    --background: 0 0% 98%;
+    --foreground: 0 0% 3.9%;
     --card: 0 0% 100%;
-    --card-foreground: 0 0% 11.8%;
+    --card-foreground: 0 0% 3.9%;
     --popover: 0 0% 100%;
-    --popover-foreground: 0 0% 11.8%;
+    --popover-foreground: 0 0% 3.9%;
     --primary: 0 0% 3.9%;
     --primary-foreground: 0 0% 100%;
     --secondary: 0 0% 94.1%;
-    --secondary-foreground: 0 0% 11.8%;
+    --secondary-foreground: 0 0% 3.9%;
     --muted: 0 0% 96.1%;
-    --muted-foreground: 219 9.1% 43.1%;
+    --muted-foreground: 0 0% 40%;
+    --fg-tertiary: 0 0% 56.1%;
     --accent: 0 0% 94.1%;
-    --accent-foreground: 0 0% 11.8%;
-    --destructive: 4.1 89.6% 58.4%;
+    --accent-foreground: 0 0% 3.9%;
+    --destructive: 355.4 77.9% 46.1%;
     --destructive-foreground: 0 0% 100%;
+    --success: 158.1 100% 22.5%;
     --alert: 0 86% 97%;
-    --alert-foreground: 0 72% 42%;
+    --alert-foreground: 355.4 77.9% 46.1%;
     --alert-border: 0 90% 86%;
-    --border: 217.5 15.4% 89.8%;
-    --input: 0 0% 83.1%;
+    --border: 0 0% 91.8%;
+    --input: 0 0% 91.8%;
+    --divider: 0 0% 94.9%;
     --ring: 218.4 49.1% 54.5%;
-    --app-floating-chrome: 0 0% 94.1%;
-    --app-floating-panel: 0 0% 100%;
-    --app-floating-border: 0 0% 83.1%;
+    --app-floating-border: 0 0% 91.8%;
     --chart-1: 0 0% 3.9%;
     --chart-2: 0 0% 45.1%;
     --chart-3: 35.1 100% 50%;
     --chart-4: 279.9 68% 59.6%;
     --chart-5: 3.2 100% 59.4%;
     --radius: 0.5rem;
+    --platform-control-radius: 6px;
+    --platform-ease: cubic-bezier(0.2, 0, 0, 1);
+    --platform-duration: 160ms;
     --tracking-normal: -0.01em;
-    --sidebar-background: 220 15.8% 96.3%;
-    --sidebar-foreground: 0 0% 11.8%;
+    --hairline-strong: hsl(var(--foreground) / 20%);
+    --sidebar-background: 0 0% 98%;
+    --sidebar-foreground: 0 0% 3.9%;
     --sidebar-primary: 0 0% 3.9%;
     --sidebar-primary-foreground: 0 0% 100%;
     --sidebar-accent: 0 0% 94.1%;
-    --sidebar-accent-foreground: 0 0% 11.8%;
-    --sidebar-border: 0 0% 89.8%;
+    --sidebar-accent-foreground: 0 0% 3.9%;
+    --sidebar-border: 0 0% 91.8%;
     --sidebar-ring: 0 0% 45.1%;
     --kbd-shadow-outer: rgba(0, 0, 0, 0.1);
     --kbd-shadow-inset: rgba(255, 255, 255, 0.8);
@@ -93,41 +100,43 @@
   .dark {
     --background: 0 0% 0%;
     --foreground: 0 0% 92.9%;
-    --card: 0 0% 3.5%;
+    --card: 0 0% 3.9%;
     --card-foreground: 0 0% 92.9%;
-    --popover: 0 0% 6.7%;
+    --popover: 0 0% 3.9%;
     --popover-foreground: 0 0% 92.9%;
     --primary: 0 0% 100%;
     --primary-foreground: 0 0% 3.9%;
     --secondary: 0 0% 7.8%;
     --secondary-foreground: 0 0% 92.9%;
     --muted: 0 0% 7.8%;
-    --muted-foreground: 0 0% 63.9%;
+    --muted-foreground: 0 0% 63.1%;
+    --fg-tertiary: 0 0% 45.1%;
     --accent: 0 0% 10.6%;
     --accent-foreground: 0 0% 100%;
     --destructive: 3.4 100% 61.4%;
     --destructive-foreground: 0 0% 100%;
+    --success: 156.2 71.6% 66.9%;
     --alert: 0 50% 14%;
     --alert-foreground: 0 86% 72%;
     --alert-border: 0 45% 24%;
-    --border: 0 0% 14.5%;
-    --input: 0 0% 20%;
+    --border: 0 0% 12.2%;
+    --input: 0 0% 12.2%;
+    --divider: 0 0% 12.2%;
     --ring: 218.7 68.9% 73.5%;
-    --app-floating-chrome: 0 0% 10.6%;
-    --app-floating-panel: 0 0% 6.7%;
-    --app-floating-border: 0 0% 20%;
+    --app-floating-border: 0 0% 12.2%;
     --chart-1: 0 0% 100%;
     --chart-2: 0 0% 63.9%;
     --chart-3: 36.5 100% 52%;
     --chart-4: 279.9 85.4% 65.1%;
     --chart-5: 3.4 100% 61.4%;
+    --hairline-strong: hsl(var(--foreground) / 20%);
     --sidebar-background: 0 0% 0%;
     --sidebar-foreground: 0 0% 92.9%;
     --sidebar-primary: 0 0% 100%;
     --sidebar-primary-foreground: 0 0% 3.9%;
     --sidebar-accent: 0 0% 8.6%;
     --sidebar-accent-foreground: 0 0% 100%;
-    --sidebar-border: 0 0% 12.9%;
+    --sidebar-border: 0 0% 12.2%;
     --sidebar-ring: 0 0% 52.2%;
     --kbd-shadow-outer: rgba(0, 0, 0, 0.35);
     --kbd-shadow-inset: rgba(255, 255, 255, 0.08);
@@ -145,5 +154,6 @@
     --shadow-xl:
       0px 4px 12px 0px hsl(0 0% 0% / 0.3), 0px 8px 10px -1px hsl(0 0% 0% / 0.3);
     --shadow-2xl: 0px 4px 12px 0px hsl(0 0% 0% / 0.75);
+    --shadow-popover: 0 4px 8px rgb(0 0 0 / 24%), 0 16px 48px rgb(0 0 0 / 50%);
   }
 }
