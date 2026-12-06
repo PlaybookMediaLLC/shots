@@ -1,28 +1,23 @@
 import { cva, type VariantProps } from "class-variance-authority";
 import * as React from "react";
 
-import { useSquircleRef } from "@anlg/ui/hooks/use-squircle";
 import { cn } from "@anlg/utils";
 
 const badgeVariants = cva(
-  "focus:outline-ring inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-2 focus:outline-offset-2",
+  "focus:outline-ring inline-flex items-center rounded-full border px-2 py-0.5 text-[length:var(--text-label,0.6875rem)] leading-[var(--text-label--line-height,0.75rem)] font-medium transition-colors focus:outline-2 focus:outline-offset-2",
   {
     variants: {
       variant: {
-        default:
-          "bg-primary text-primary-foreground hover:bg-primary/80 border-transparent",
-        secondary:
-          "bg-secondary text-secondary-foreground hover:bg-secondary/80 border-transparent",
-        destructive:
-          "bg-destructive text-destructive-foreground hover:bg-destructive/80 border-transparent",
-        outline: "text-foreground",
-        success:
-          "border-transparent bg-green-500 text-white hover:bg-green-600",
+        default: "bg-foreground/6 text-foreground border-transparent",
+        secondary: "bg-foreground/6 text-foreground border-transparent",
+        destructive: "bg-destructive/8 text-destructive border-transparent",
+        outline: "border-border text-foreground",
+        success: "bg-success/8 text-success border-transparent",
       },
       size: {
-        default: "px-2.5 py-0.5 text-xs",
-        sm: "px-2 py-0.5 text-xs",
-        lg: "px-3 py-1 text-sm",
+        default: "px-2 py-0.5 text-[length:var(--text-label,0.6875rem)]",
+        sm: "px-1.5 py-0.5 text-[length:var(--text-label,0.6875rem)]",
+        lg: "px-2.5 py-1 text-xs",
       },
       disabled: {
         true: "pointer-events-none cursor-not-allowed opacity-50",
@@ -55,14 +50,15 @@ function Badge({
   ref,
   ...props
 }: BadgeProps) {
-  const squircleRef = useSquircleRef<HTMLDivElement>(ref);
   return (
     <div
+      data-slot="badge"
+      data-variant={variant ?? "default"}
       className={cn([badgeVariants({ variant, size, disabled }), className])}
       aria-label={label}
       role="status"
       {...props}
-      ref={squircleRef}
+      ref={ref}
     >
       {children}
     </div>

@@ -166,9 +166,9 @@ export const test = base.extend<
   // The client IP is for the app only. On a cross-origin request, such as a
   // font or a model from a CDN, the extra header forces a CORS preflight
   // that the third party refuses. A file that loads such assets sets
-  // `thirdPartyAssets`. Off by default: any route turns off the browser's
-  // HTTP cache, which made every test about 1.4 times slower.
-  thirdPartyAssets: [false, { option: true }],
+  // `thirdPartyAssets`. R2 builds need it throughout the app. Otherwise it
+  // stays off: routing disables the HTTP cache and makes tests slower.
+  thirdPartyAssets: [Boolean(process.env.NEXT_PUBLIC_R2_PUBLIC_URL), { option: true }],
   thirdPartyAssetsRoute: [
     async ({ baseURL, context, thirdPartyAssets }, provide) => {
       if (!thirdPartyAssets) return provide()

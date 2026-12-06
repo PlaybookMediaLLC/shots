@@ -68,11 +68,11 @@ export function getR2PublicUrl(path: string): string {
   return versioned !== local ? versioned : `${publicUrl}/${cleanPath}`
 }
 
-/** Whether a URL points to the static R2 asset catalog (direct CDN or legacy proxy path). */
+/** Whether a URL points to the static R2 catalog, including saved local paths that redirect. */
 export function isR2AssetUrl(url: string): boolean {
   if (url.startsWith('/r2-assets/')) return true
   const publicUrl = process.env.NEXT_PUBLIC_R2_PUBLIC_URL?.replace(/\/+$/, '')
-  return Boolean(publicUrl && url.startsWith(`${publicUrl}/`))
+  return Boolean(publicUrl && (url.startsWith(`${publicUrl}/`) || publicImageUrl(url) !== url))
 }
 
 /**

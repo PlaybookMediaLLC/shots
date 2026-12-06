@@ -29,7 +29,7 @@ interface RouterContext {
 }
 
 const FONT_STYLESHEET =
-  "https://fonts.googleapis.com/css2?family=Caveat:wght@400..700&family=Patrick+Hand&family=Reenie+Beanie&display=swap";
+  "https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400..600&family=Inter:wght@400..700&family=Caveat:wght@400..700&family=Patrick+Hand&family=Reenie+Beanie&display=swap";
 const FONT_STYLESHEET_ID = "anarlog-google-fonts";
 
 export const Route = createRootRouteWithContext<RouterContext>()({
@@ -46,7 +46,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
       { name: "ai-sitemap", content: `${ANARLOG_SITE_URL}/llms.txt` },
       { name: "ai-content", content: "public" },
       { name: "apple-mobile-web-app-title", content: "Shots Founder Hub" },
-      { name: "theme-color", content: "#ffe09d" },
+      { name: "theme-color", content: "#fafafa" },
       { property: "og:type", content: "website" },
       { property: "og:site_name", content: ANARLOG_SITE_NAME },
       { property: "og:title", content: ROOT_TITLE },

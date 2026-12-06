@@ -69,8 +69,7 @@ html[data-rounded-window] #root {
   --tracking-wider: calc(var(--tracking-normal, -0.01em) + 0.05em);
   --tracking-widest: calc(var(--tracking-normal, -0.01em) + 0.1em);
 
-  /* Capsule radii still read as pills/circles; remap to a control squircle. */
-  --radius-full: 0.5rem;
+  /* Keep standard circular/pill radii matching Shots; controls set 6px explicitly. */
   --radius-pill: calc(infinity * 1px);
 
   --color-border: hsl(var(--border));
@@ -78,6 +77,7 @@ html[data-rounded-window] #root {
   --color-ring: hsl(var(--ring));
   --color-background: hsl(var(--background));
   --color-foreground: hsl(var(--foreground));
+  --color-success: hsl(var(--success));
   --color-card: hsl(var(--card));
   --color-card-foreground: hsl(var(--card-foreground));
   --color-primary: hsl(var(--primary));
@@ -289,10 +289,18 @@ html[data-rounded-window] #root {
     width: 100vw;
     overflow-y: hidden;
     font-family: var(--font-sans);
-    letter-spacing: -0.01em;
 
     user-select: none;
     overscroll-behavior: none;
+  }
+
+  /* Keep html at default 16px so 1rem === 16px; set Shots' 13px console body text on body only. */
+  body {
+    font-size: var(--text-ui);
+    font-weight: 400;
+    line-height: 1.5;
+    letter-spacing: normal;
+    font-feature-settings: "tnum";
   }
 }
 
@@ -301,21 +309,53 @@ html[data-rounded-window] #root {
     user-select: none;
   }
 
+  :where(h1, h2, h3, h4) {
+    font-weight: 500;
+    letter-spacing: normal;
+  }
+
   input,
   textarea,
   [contenteditable="true"],
   [contenteditable="true"] * {
     user-select: text;
   }
+
+  input:-webkit-autofill {
+    -webkit-text-fill-color: hsl(var(--foreground));
+    -webkit-box-shadow: 0 0 0 1000px transparent inset;
+    transition: background-color 5000s ease-in-out 0s;
+  }
+}
+
+/* Match Shots' Polar console style: sentence-case eyebrow labels (unlayered so it beats @layer utilities). */
+.uppercase:not(input) {
+  text-transform: none;
+}
+
+.uppercase:not(input):is(.tracking-wide, .tracking-wider, .tracking-widest, [class*="tracking-[0."]) {
+  letter-spacing: inherit;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 @layer components {
-  [data-settings-content] button,
-  [data-settings-content] button:hover,
-  [data-settings-content] [role="combobox"],
-  [data-settings-content] [role="combobox"]:hover,
-  [data-settings-content] [data-slot="select-trigger"],
-  [data-settings-content] [data-slot="select-trigger"]:hover {
+  [data-settings-content] button:not(:focus-visible),
+  [data-settings-content] button:hover:not(:focus-visible),
+  [data-settings-content] [role="combobox"]:not(:focus-visible),
+  [data-settings-content] [role="combobox"]:hover:not(:focus-visible),
+  [data-settings-content] [data-slot="select-trigger"]:not(:focus-visible),
+  [data-settings-content]
+    [data-slot="select-trigger"]:hover:not(:focus-visible) {
     box-shadow: none !important;
   }
 }
@@ -329,20 +369,6 @@ html[data-rounded-window] #root {
 .ProseMirror-active-search-match {
   background-color: rgb(234 179 8) !important;
   border-radius: 2px;
-}
-
-/*
- * Capsule radii still read as pills/circles even with corner-shape: squircle.
- * Keep this unlayered so it outranks Tailwind utilities from @anlg/ui.
- * Session view tabs opt out with .rounded-pill.
- */
-.rounded-full {
-  border-radius: 0.5rem;
-}
-
-.rounded-pill {
-  border-radius: calc(infinity * 1px);
-  corner-shape: round;
 }
 
 [data-scroll-anchor-container] > :not([data-scroll-anchor]) {
