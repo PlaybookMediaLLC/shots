@@ -1,16 +1,5 @@
-@layer base {
-  *,
-  ::before,
-  ::after,
-  ::backdrop,
-  ::file-selector-button,
-  ::-webkit-scrollbar-thumb,
-  ::-webkit-scrollbar-track {
-    corner-shape: squircle;
-  }
-}
-
+/* Shots keeps crisp standard corner geometry instead of CSS squircle overrides.
+ * Explicit pill opt-outs still use `.rounded-pill`. */
 .rounded-pill {
   border-radius: calc(infinity * 1px);
-  corner-shape: round;
 }

@@ -119,16 +119,43 @@ fn parse_max_connections(raw: Option<&str>) -> u32 {
 }
 
 fn is_transaction_pooler_url(url: &str, pooler_mode: Option<&str>) -> bool {
-    if pooler_mode.is_some_and(|mode| mode.trim().eq_ignore_ascii_case("transaction")) {
-        return true;
+    if let Some(mode) = pooler_mode.map(str::trim).filter(|mode| !mode.is_empty()) {
+        if mode.eq_ignore_ascii_case("transaction") {
+            return true;
+        }
+        if mode.eq_ignore_ascii_case("direct")
+            || mode.eq_ignore_ascii_case("none")
+            || mode.eq_ignore_ascii_case("off")
+        {
+            return false;
+        }
     }
-    let after_scheme = url.split_once("://").map(|(_, rest)| rest).unwrap_or(url);
-    let authority = after_scheme.split(['/', '?', '#']).next().unwrap_or("");
+    let without_fragment = url.split_once('#').map(|(before, _)| before).unwrap_or(url);
+    let (base, query) = without_fragment
+        .split_once('?')
+        .map(|(b, q)| (b, Some(q)))
+        .unwrap_or((without_fragment, None));
+    let after_scheme = base.split_once("://").map(|(_, rest)| rest).unwrap_or(base);
+    let authority = after_scheme.split('/').next().unwrap_or("");
     let host_port = authority
         .rsplit_once('@')
         .map(|(_, hp)| hp)
         .unwrap_or(authority);
-    host_port.ends_with(":6432") || host_port.ends_with(":6543")
+    if host_port
+        .rsplit_once(':')
+        .and_then(|(_, port)| port.parse::<u16>().ok())
+        .is_some_and(|port| matches!(port, 6432 | 6543))
+    {
+        return true;
+    }
+    query.is_some_and(|q| {
+        q.split('&').any(|pair| {
+            pair.split_once('=')
+                .filter(|(k, _)| *k == "port")
+                .and_then(|(_, v)| v.parse::<u16>().ok())
+                .is_some_and(|port| matches!(port, 6432 | 6543))
+        })
+    })
 }
 
 fn normalize_connection_url(url: &str, pooler_mode: Option<&str>) -> String {
@@ -158,6 +185,29 @@ fn normalize_connection_url(url: &str, pooler_mode: Option<&str>) -> String {
     }
 }
 
+fn build_connect_options(
+    url: &str,
+    max_connections: u32,
+    pooler_mode: Option<&str>,
+) -> ConnectOptions {
+    let pooled = is_transaction_pooler_url(url, pooler_mode);
+    let normalized_url = normalize_connection_url(url, pooler_mode);
+    let mut options = ConnectOptions::new(normalized_url);
+    options
+        .max_connections(max_connections)
+        .min_connections(0)
+        .connect_timeout(Duration::from_secs(10))
+        .acquire_timeout(Duration::from_secs(10))
+        .idle_timeout(Duration::from_secs(300))
+        .sqlx_logging(false);
+    if pooled {
+        // Managed PgBouncer (e.g. Azure Flexible Server port 6432) rejects
+        // sqlx's default `extra_float_digits` startup parameter with 08P01.
+        options.map_sqlx_postgres_opts(|pg| pg.extra_float_digits(None));
+    }
+    options
+}
+
 impl Database {
     pub fn new(url: &str) -> Result<Self, Error> {
         if !(url.starts_with("postgres://") || url.starts_with("postgresql://")) {
@@ -176,15 +226,8 @@ impl Database {
                     std::env::var("DATABASE_MAX_CONNECTIONS").ok().as_deref(),
                 );
                 let pooler_mode = std::env::var("DATABASE_POOLER_MODE").ok();
-                let url = normalize_connection_url(&self.url, pooler_mode.as_deref());
-                let mut options = ConnectOptions::new(url);
-                options
-                    .max_connections(max_connections)
-                    .min_connections(0)
-                    .connect_timeout(Duration::from_secs(10))
-                    .acquire_timeout(Duration::from_secs(10))
-                    .idle_timeout(Duration::from_secs(300))
-                    .sqlx_logging(false);
+                let options =
+                    build_connect_options(&self.url, max_connections, pooler_mode.as_deref());
                 sea_orm::Database::connect(options)
                     .await
                     .map_err(Error::from)
@@ -322,7 +365,121 @@ fn identifier(value: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{normalize_connection_url, parse_max_connections};
+    use super::{build_connect_options, normalize_connection_url, parse_max_connections};
+
+    #[tokio::test]
+    async fn pooler_connect_options_omit_extra_float_digits_on_the_wire() {
+        use std::time::Duration;
+        use tokio::io::AsyncReadExt;
+
+        fn parse_startup_params(payload: &[u8]) -> std::collections::HashMap<String, String> {
+            assert!(
+                payload.len() >= 4 && payload[..4] == [0, 3, 0, 0],
+                "expected PostgreSQL v3.0 StartupMessage, got {:?}",
+                &payload[..payload.len().min(8)]
+            );
+            let mut params = std::collections::HashMap::new();
+            let mut parts = payload[4..].split(|&b| b == 0);
+            while let Some(key) = parts.next() {
+                if key.is_empty() {
+                    break;
+                }
+                let value = parts.next().expect("startup param value");
+                params.insert(
+                    String::from_utf8(key.to_vec()).unwrap(),
+                    String::from_utf8(value.to_vec()).unwrap(),
+                );
+            }
+            params
+        }
+
+        async fn capture_startup_params(
+            pooler_mode: Option<&str>,
+        ) -> std::collections::HashMap<String, String> {
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let addr = listener.local_addr().unwrap();
+            let server = tokio::spawn(async move {
+                let (mut socket, _) =
+                    tokio::time::timeout(Duration::from_secs(5), listener.accept())
+                        .await
+                        .expect("timed out waiting for postgres client connection")
+                        .unwrap();
+                let mut header = [0_u8; 4];
+                tokio::time::timeout(Duration::from_secs(5), socket.read_exact(&mut header))
+                    .await
+                    .expect("timed out reading startup length")
+                    .unwrap();
+                let len = u32::from_be_bytes(header) as usize;
+                assert!(len >= 8, "startup packet too short: {len}");
+                let mut payload = vec![0_u8; len - 4];
+                tokio::time::timeout(Duration::from_secs(5), socket.read_exact(&mut payload))
+                    .await
+                    .expect("timed out reading startup payload")
+                    .unwrap();
+                payload
+            });
+
+            let url = format!(
+                "postgres://u:p@127.0.0.1:{}/app?sslmode=disable",
+                addr.port()
+            );
+            let options = build_connect_options(&url, 1, pooler_mode);
+            let connect_res = sea_orm::Database::connect(options).await;
+            let payload = tokio::time::timeout(Duration::from_secs(5), server)
+                .await
+                .unwrap_or_else(|_| {
+                    panic!(
+                        "server did not receive startup packet; connect returned: {connect_res:?}"
+                    )
+                })
+                .unwrap();
+            let params = parse_startup_params(&payload);
+            assert_eq!(params.get("user").map(String::as_str), Some("u"));
+            assert_eq!(params.get("database").map(String::as_str), Some("app"));
+            assert_eq!(
+                params.get("client_encoding").map(String::as_str),
+                Some("UTF8")
+            );
+            params
+        }
+
+        let pooled = capture_startup_params(Some(" TRANSACTION ")).await;
+        assert!(
+            !pooled.contains_key("extra_float_digits"),
+            "pooled startup packet must not send extra_float_digits: {pooled:?}"
+        );
+
+        let direct = capture_startup_params(None).await;
+        assert!(
+            direct.contains_key("extra_float_digits"),
+            "direct startup packet should keep sqlx default extra_float_digits: {direct:?}"
+        );
+
+        let opted_out = capture_startup_params(Some("direct")).await;
+        assert!(
+            opted_out.contains_key("extra_float_digits"),
+            "direct override should keep sqlx default extra_float_digits: {opted_out:?}"
+        );
+    }
+
+    #[test]
+    fn pooler_detection_handles_query_ports_and_direct_override() {
+        assert!(
+            build_connect_options("postgres://u:p@db.example.com:6432/app", 8, None)
+                .get_url()
+                .contains("statement-cache-capacity=0")
+        );
+        assert!(
+            build_connect_options("postgres://u:p@db.example.com/app?port=6432", 8, None)
+                .get_url()
+                .contains("statement-cache-capacity=0")
+        );
+        assert!(
+            !build_connect_options("postgres://u:p@db.example.com:6432/app", 8, Some("direct"))
+                .get_url()
+                .contains("statement-cache-capacity=0")
+        );
+    }
 
     #[test]
     fn max_connections_defaults_and_clamps() {

@@ -83,7 +83,7 @@ export function TabContentAutomations() {
   return (
     <StandardContentWrapper>
       <SettingsHydrationBoundary>
-        <div className="bg-card dark:bg-accent flex w-full flex-1 flex-col overflow-hidden">
+        <div className="bg-background flex w-full flex-1 flex-col overflow-hidden">
           <AutomationsContent />
         </div>
       </SettingsHydrationBoundary>
