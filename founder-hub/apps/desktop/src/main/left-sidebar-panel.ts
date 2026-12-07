@@ -1,7 +1,11 @@
 import type { ImperativePanelHandle } from "@anlg/ui/components/ui/resizable";
 
-export const LEFT_SIDEBAR_DEFAULT_WIDTH_PX = 200;
-export const LEFT_SIDEBAR_MIN_WIDTH_PX = 200;
+import {
+  LEFT_SIDEBAR_DEFAULT_WIDTH_PX,
+  LEFT_SIDEBAR_MIN_WIDTH_PX,
+} from "~/shared/main/layout-widths";
+
+export { LEFT_SIDEBAR_DEFAULT_WIDTH_PX, LEFT_SIDEBAR_MIN_WIDTH_PX };
 export const LEFT_SIDEBAR_MAX_WIDTH_PX = 360;
 export const LEFT_SIDEBAR_COLLAPSED_SIZE = 0;
 

@@ -286,6 +286,7 @@ msgstr ""
 
 #: src/settings/general/account.tsx
 #: src/sidebar/settings-nav-groups.ts
+#: src/sidebar/workspace-nav.tsx
 msgid "Account"
 msgstr ""
 
@@ -731,6 +732,7 @@ msgstr ""
 
 #: src/settings/automations/index.tsx
 #: src/sidebar/settings-nav-groups.ts
+#: src/sidebar/workspace-nav.tsx
 msgid "Automations"
 msgstr ""
 
@@ -817,6 +819,7 @@ msgstr ""
 
 #: src/settings/general/permissions.tsx
 #: src/sidebar/settings-nav-groups.ts
+#: src/sidebar/workspace-nav.tsx
 msgid "Calendar"
 msgstr ""
 
@@ -1487,6 +1490,7 @@ msgid "Contact options"
 msgstr ""
 
 #: src/sidebar/settings-nav-groups.ts
+#: src/sidebar/workspace-nav.tsx
 msgid "Contacts"
 msgstr ""
 
@@ -1896,6 +1900,7 @@ msgstr ""
 
 #: src/settings/appearance/theme.tsx
 #: src/sidebar/settings-nav-groups.ts
+#: src/sidebar/workspace-nav.tsx
 msgid "Dark"
 msgstr ""
 
@@ -2515,6 +2520,7 @@ msgid "Folder: {currentPath}"
 msgstr ""
 
 #: src/sidebar/settings-nav-groups.ts
+#: src/sidebar/workspace-nav.tsx
 msgid "Folders"
 msgstr ""
 
@@ -3090,6 +3096,7 @@ msgstr ""
 
 #: src/settings/appearance/theme.tsx
 #: src/sidebar/settings-nav-groups.ts
+#: src/sidebar/workspace-nav.tsx
 msgid "Light"
 msgstr ""
 
@@ -3865,6 +3872,7 @@ msgstr ""
 
 #: src/contacts/details.tsx
 #: src/settings/general/account-profile.tsx
+#: src/sidebar/workspace-nav.tsx
 msgid "Notes"
 msgstr ""
 
@@ -5047,6 +5055,7 @@ msgstr ""
 #: src/main/windows-title-bar.tsx
 #: src/shared/open-note-dialog.tsx
 #: src/sidebar/toast/registry.tsx
+#: src/sidebar/workspace-nav.tsx
 msgid "Settings"
 msgstr ""
 
@@ -5870,6 +5879,7 @@ msgstr ""
 
 #: src/settings/appearance/theme.tsx
 #: src/sidebar/settings-nav-groups.ts
+#: src/sidebar/workspace-nav.tsx
 msgid "System"
 msgstr ""
 
@@ -5936,6 +5946,7 @@ msgid "Template content with Jinja2: {{ variable }}, {% if condition %}"
 msgstr ""
 
 #: src/sidebar/settings-nav-groups.ts
+#: src/sidebar/workspace-nav.tsx
 msgid "Templates"
 msgstr ""
 
@@ -5981,6 +5992,7 @@ msgstr ""
 
 #: src/settings/appearance/theme.tsx
 #: src/sidebar/settings-nav-groups.ts
+#: src/sidebar/workspace-nav.tsx
 msgid "Theme"
 msgstr ""
 
@@ -6533,7 +6545,10 @@ msgstr ""
 msgid "Workflow"
 msgstr ""
 
+#: src/main/empty.tsx
+#: src/sidebar/index.tsx
 #: src/sidebar/settings-nav-groups.ts
+#: src/sidebar/workspace-nav.tsx
 msgid "Workspace"
 msgstr ""
 

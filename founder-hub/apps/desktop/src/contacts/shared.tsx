@@ -18,11 +18,11 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@anlg/ui/components/ui/dropdown-menu";
-import { useSquircleRef } from "@anlg/ui/hooks/use-squircle";
 import { cn } from "@anlg/utils";
 
 import { usesWindowsStyleTitleBar } from "~/shared/hooks/useWindowControlsGutter";
 import { CustomSidebarHeader } from "~/sidebar/custom-sidebar-header";
+import { SIDEBAR_SEARCH_CONTAINER_CLASS } from "~/sidebar/workspace-nav";
 
 export function ContactFacehash({
   name,
@@ -115,7 +115,6 @@ export function ColumnHeader({
   searchInputRef?: RefObject<HTMLInputElement | null>;
 }) {
   const { t } = useLingui();
-  const searchRef = useSquircleRef<HTMLDivElement>();
   const handleSearchKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Escape") {
       onSearchChange?.("");
@@ -151,27 +150,29 @@ export function ColumnHeader({
       </CustomSidebarHeader>
       {onSearchChange && (
         <div className="pb-2">
-          <div
-            ref={searchRef}
-            className="border-border bg-muted focus-within:bg-accent flex h-8 w-full items-center gap-2 rounded-lg border px-3 transition-colors"
-          >
-            <MagnifyingGlass className="text-muted-foreground h-4 w-4 shrink-0" />
+          <div className={SIDEBAR_SEARCH_CONTAINER_CLASS}>
+            <MagnifyingGlass
+              aria-hidden="true"
+              className="text-muted-foreground size-3.5 shrink-0"
+            />
             <input
               ref={searchInputRef}
               type="text"
+              aria-label={t`Search contacts...`}
               value={searchValue || ""}
               onChange={(e) => onSearchChange(e.target.value)}
               onKeyDown={handleSearchKeyDown}
               placeholder={t`Search contacts...`}
-              className="placeholder:text-muted-foreground min-w-0 flex-1 bg-transparent text-sm placeholder:text-sm focus:outline-hidden"
+              className="placeholder:text-muted-foreground min-w-0 flex-1 bg-transparent text-[13px] placeholder:text-[13px] focus:outline-hidden"
             />
             {searchValue && (
               <button
+                type="button"
                 onClick={() => onSearchChange("")}
-                className="text-muted-foreground hover:text-foreground h-4 w-4 shrink-0 transition-colors"
+                className="text-muted-foreground hover:text-foreground focus-visible:ring-ring h-4 w-4 shrink-0 rounded-xs transition-colors focus-visible:ring-2 focus-visible:outline-hidden"
                 aria-label={t`Clear search`}
               >
-                <X className="h-4 w-4" />
+                <X className="h-4 w-4" aria-hidden="true" />
               </button>
             )}
           </div>

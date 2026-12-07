@@ -54,14 +54,12 @@ export const TimelineView = memo(function TimelineView({
   showOpenCalendarButton = true,
   showIgnoredEvents,
   onShowIgnoredEventsChange,
-  topChipsOverlapHeader = false,
   topChromeInset = false,
 }: {
   folderFilter?: string | null;
   showOpenCalendarButton?: boolean;
   showIgnoredEvents?: boolean;
   onShowIgnoredEventsChange?: (showIgnored: boolean) => void;
-  topChipsOverlapHeader?: boolean;
   topChromeInset?: boolean;
 } = {}) {
   const { t } = useLingui();
@@ -240,19 +238,13 @@ export const TimelineView = memo(function TimelineView({
     ? reserveOpenCalendarChipSpace
       ? "h-14"
       : "h-12"
-    : topChipsOverlapHeader
-      ? "h-9"
-      : "h-8";
+    : "h-8";
   const bucketHeaderTopClassName = topChromeInset
     ? showOpenCalendarChip
       ? "top-14"
       : "top-12"
     : "top-0";
-  const topChipStackTopClassName = topChromeInset
-    ? "top-4"
-    : topChipsOverlapHeader
-      ? "top-1"
-      : "top-2";
+  const topChipStackTopClassName = topChromeInset ? "top-4" : "top-2";
   const selectedSessionScrollFrameRef = useRef<number | null>(null);
   const scrollSelectedSessionIntoView = useCallback<
     RefCallback<HTMLDivElement>

@@ -11,6 +11,8 @@ import {
   normalizeThemePreference,
   readStoredThemePreference,
   resolveBootIsDark,
+  THEME_PREFERENCE_CHANGED_EVENT,
+  writeStoredThemePreference,
 } from "./apply";
 
 function mockSystemTheme(prefersDark: boolean) {
@@ -56,6 +58,27 @@ describe("readStoredThemePreference", () => {
     localStorage.setItem("hypr-theme", "dark");
 
     expect(readStoredThemePreference()).toBe("dark");
+  });
+});
+
+describe("writeStoredThemePreference", () => {
+  it("persists anarlog-theme and dispatches a theme change event with detail", () => {
+    const received: string[] = [];
+    const listener = (event: Event) => {
+      if (event instanceof CustomEvent && typeof event.detail === "string") {
+        received.push(event.detail);
+      }
+    };
+    window.addEventListener(THEME_PREFERENCE_CHANGED_EVENT, listener);
+
+    try {
+      writeStoredThemePreference("dark");
+
+      expect(localStorage.getItem("anarlog-theme")).toBe("dark");
+      expect(received).toEqual(["dark"]);
+    } finally {
+      window.removeEventListener(THEME_PREFERENCE_CHANGED_EVENT, listener);
+    }
   });
 });
 
