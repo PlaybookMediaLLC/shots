@@ -80,11 +80,77 @@ test('every caller is refused a private page before the service is asked', async
     'http://127.0.0.1/admin',
     'https://10.1.2.3/',
     'http://169.254.169.254/latest',
+    'https://metadata.google.internal/computeMetadata/v1/',
+    'http://host.docker.internal:5678/internal',
   ]) {
     const error = await captureScreenshot({ ...input, url }).catch((caught: unknown) => caught)
     assert.equal(getScreenshotFailure(error).status, 400)
   }
   assert.equal(requests.length, 0)
+})
+
+test('provider downloads from host.docker.internal require active E2E hooks and still block private redirects', async (t) => {
+  const env = process.env as Record<string, string | undefined>
+  const previous = {
+    BETTER_AUTH_URL: env.BETTER_AUTH_URL,
+    NODE_ENV: env.NODE_ENV,
+    PLATFORM_E2E_HOOKS: env.PLATFORM_E2E_HOOKS,
+    SCREENSHOT_E2E_ALLOWED_DOWNLOAD_HOSTS: env.SCREENSHOT_E2E_ALLOWED_DOWNLOAD_HOSTS,
+  }
+  t.after(() => {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete env[key]
+      else env[key] = value
+    }
+  })
+
+  const fetched: string[] = []
+  t.mock.method(globalThis, 'fetch', async (url: string | URL) => {
+    const target = String(url)
+    fetched.push(target)
+    if (target.includes('screenshot=true')) {
+      return Response.json({
+        data: { screenshot: { url: 'http://host.docker.internal:59999/redirect-private' } },
+        status: 'success',
+      })
+    }
+    if (target === 'http://host.docker.internal:59999/redirect-private') {
+      return new Response(null, {
+        headers: { location: 'http://127.0.0.1/private-image' },
+        status: 302,
+      })
+    }
+    throw new Error(`unexpected fetch to ${target}`)
+  })
+
+  // Deployed production blocks host.docker.internal even if both env vars are set.
+  env.NODE_ENV = 'production'
+  env.PLATFORM_E2E_HOOKS = '1'
+  env.BETTER_AUTH_URL = 'https://shots.playbookmedia.io'
+  env.SCREENSHOT_E2E_ALLOWED_DOWNLOAD_HOSTS = 'screenshot-mock,host.docker.internal'
+
+  const prodError = await captureScreenshot(input).catch((caught: unknown) => caught)
+  assert.ok(prodError instanceof Error && prodError.message === 'unsafe_screenshot_download')
+  assert.equal(getScreenshotFailure(prodError).status, 500)
+  assert.equal(fetched.length, 1, 'only the provider API request should be issued')
+  assert.equal(
+    fetched.filter((u) => u.includes('host.docker.internal')).length,
+    0,
+    'production must refuse host.docker.internal before fetching'
+  )
+
+  // E2E hooks on loopback allow the host mock download, yet still reject its 302 redirect to 127.0.0.1.
+  fetched.length = 0
+  env.NODE_ENV = 'production'
+  env.PLATFORM_E2E_HOOKS = '1'
+  env.BETTER_AUTH_URL = 'http://localhost:3000'
+  env.SCREENSHOT_E2E_ALLOWED_DOWNLOAD_HOSTS = 'screenshot-mock,host.docker.internal'
+
+  const e2eError = await captureScreenshot(input).catch((caught: unknown) => caught)
+  assert.ok(e2eError instanceof Error && e2eError.message === 'unsafe_screenshot_download')
+  assert.equal(getScreenshotFailure(e2eError).status, 500)
+  assert.equal(fetched.filter((u) => u.includes('host.docker.internal')).length, 1)
+  assert.equal(fetched.filter((u) => u.includes('127.0.0.1')).length, 0)
 })
 
 const access = {

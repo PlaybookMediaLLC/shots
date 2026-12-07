@@ -396,7 +396,7 @@ start_e2e_app() {
     PLATFORM_SOCIAL_BLUESKY_ENABLED=true \
     PLATFORM_SOCIAL_CUSTOM_MASTODON_ENABLED=true \
     SCREENSHOT_API_URL="http://screenshot-mock:5678" \
-    SCREENSHOT_E2E_ALLOWED_DOWNLOAD_HOSTS="screenshot-mock" \
+    SCREENSHOT_E2E_ALLOWED_DOWNLOAD_HOSTS="screenshot-mock,host.docker.internal" \
     OPENROUTER_API_KEY="e2e-openrouter" \
     OPENROUTER_BASE_URL="http://screenshot-mock:5678/openrouter/api/v1" \
     PLATFORM_ENRICHMENT_DISABLED="github,appstore" \
