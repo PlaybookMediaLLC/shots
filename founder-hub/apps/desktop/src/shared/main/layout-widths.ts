@@ -1,5 +1,7 @@
 import type { Tab } from "~/store/zustand/tabs";
 
+export const LEFT_SIDEBAR_DEFAULT_WIDTH_PX = 256;
+export const LEFT_SIDEBAR_MIN_WIDTH_PX = 200;
 export const NOTE_SURFACE_MIN_WIDTH_PX = 500;
 export const AUTOMATIONS_SURFACE_MIN_WIDTH_PX = 600;
 export const SETTINGS_SURFACE_MIN_WIDTH_PX = 700;

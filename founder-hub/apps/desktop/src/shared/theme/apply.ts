@@ -31,11 +31,20 @@ export function resolveBootIsDark(
   return resolveIsDarkMode(normalizeThemePreference(stored), prefersDark);
 }
 
+export const THEME_PREFERENCE_CHANGED_EVENT = "shots:theme-preference-changed";
+
 export function writeStoredThemePreference(theme: ThemePreference): void {
   try {
     localStorage.setItem(THEME_STORAGE_KEY, theme);
   } catch {
     // Ignore unavailable storage in tests or restricted webviews.
+  }
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(
+      new CustomEvent<ThemePreference>(THEME_PREFERENCE_CHANGED_EVENT, {
+        detail: theme,
+      }),
+    );
   }
 }
 

@@ -160,9 +160,6 @@ describe("ClassicMainBody", () => {
     expect(bodyRoot?.style.getPropertyValue("--left-sidebar-panel-size")).toBe(
       "18",
     );
-    expect(bodyRoot?.style.getPropertyValue("--left-sidebar-panel-width")).toBe(
-      "18%",
-    );
     expect(mocks.tabContentRenderCount).toBe(renderCountAfterDragStart);
 
     act(() => {
@@ -214,5 +211,34 @@ describe("ClassicMainBody", () => {
     expect(screen.queryByTestId("classic-main-sidebar")).toBeNull();
     expect(screen.queryByTestId("resize-handle")).toBeNull();
     expect(screen.getAllByTestId("panel")).toHaveLength(1);
+    expect(document.querySelector("[data-left-sidebar-chrome]")).toBeNull();
   });
+
+  it("renders a main landmark around the active tab content", () => {
+    render(<ClassicMainBody />);
+
+    expect(screen.getByRole("main")).toBeTruthy();
+  });
+
+  it.each([
+    ["windows", false],
+    ["linux", false],
+    [null, true],
+  ] as const)(
+    "renders the collapsed top bar on platform=%s (%s)",
+    (runtimePlatform, shouldRenderTopBar) => {
+      mocks.runtimePlatform = runtimePlatform;
+      mocks.leftsidebar.expanded = false;
+
+      render(<ClassicMainBody />);
+
+      const collapsedChrome = document.querySelector(
+        "[data-left-sidebar-chrome]",
+      );
+      expect(Boolean(collapsedChrome)).toBe(shouldRenderTopBar);
+      expect(
+        Boolean(screen.queryByRole("button", { name: "Show sidebar" })),
+      ).toBe(shouldRenderTopBar);
+    },
+  );
 });

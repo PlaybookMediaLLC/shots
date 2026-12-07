@@ -286,6 +286,7 @@ msgstr "Accessibility"
 
 #: src/settings/general/account.tsx
 #: src/sidebar/settings-nav-groups.ts
+#: src/sidebar/workspace-nav.tsx
 msgid "Account"
 msgstr "Account"
 
@@ -731,6 +732,7 @@ msgstr "Automation removed"
 
 #: src/settings/automations/index.tsx
 #: src/sidebar/settings-nav-groups.ts
+#: src/sidebar/workspace-nav.tsx
 msgid "Automations"
 msgstr "Automations"
 
@@ -817,6 +819,7 @@ msgstr "Busy"
 
 #: src/settings/general/permissions.tsx
 #: src/sidebar/settings-nav-groups.ts
+#: src/sidebar/workspace-nav.tsx
 msgid "Calendar"
 msgstr "Calendar"
 
@@ -1487,6 +1490,7 @@ msgid "Contact options"
 msgstr "Contact options"
 
 #: src/sidebar/settings-nav-groups.ts
+#: src/sidebar/workspace-nav.tsx
 msgid "Contacts"
 msgstr "Contacts"
 
@@ -1896,6 +1900,7 @@ msgstr "Daily conversations"
 
 #: src/settings/appearance/theme.tsx
 #: src/sidebar/settings-nav-groups.ts
+#: src/sidebar/workspace-nav.tsx
 msgid "Dark"
 msgstr "Dark"
 
@@ -2515,6 +2520,7 @@ msgid "Folder: {currentPath}"
 msgstr "Folder: {currentPath}"
 
 #: src/sidebar/settings-nav-groups.ts
+#: src/sidebar/workspace-nav.tsx
 msgid "Folders"
 msgstr "Folders"
 
@@ -3090,6 +3096,7 @@ msgstr "Library connected, but sync could not restart. Try again in sync setting
 
 #: src/settings/appearance/theme.tsx
 #: src/sidebar/settings-nav-groups.ts
+#: src/sidebar/workspace-nav.tsx
 msgid "Light"
 msgstr "Light"
 
@@ -3865,6 +3872,7 @@ msgstr "notes"
 
 #: src/contacts/details.tsx
 #: src/settings/general/account-profile.tsx
+#: src/sidebar/workspace-nav.tsx
 msgid "Notes"
 msgstr "Notes"
 
@@ -5047,6 +5055,7 @@ msgstr "Setting up encrypted cloud sync."
 #: src/main/windows-title-bar.tsx
 #: src/shared/open-note-dialog.tsx
 #: src/sidebar/toast/registry.tsx
+#: src/sidebar/workspace-nav.tsx
 msgid "Settings"
 msgstr "Settings"
 
@@ -5870,6 +5879,7 @@ msgstr "Syncing..."
 
 #: src/settings/appearance/theme.tsx
 #: src/sidebar/settings-nav-groups.ts
+#: src/sidebar/workspace-nav.tsx
 msgid "System"
 msgstr "System"
 
@@ -5936,6 +5946,7 @@ msgid "Template content with Jinja2: {{ variable }}, {% if condition %}"
 msgstr "Template content with Jinja2: {{ variable }}, {% if condition %}"
 
 #: src/sidebar/settings-nav-groups.ts
+#: src/sidebar/workspace-nav.tsx
 msgid "Templates"
 msgstr "Templates"
 
@@ -5981,6 +5992,7 @@ msgstr "The update download failed"
 
 #: src/settings/appearance/theme.tsx
 #: src/sidebar/settings-nav-groups.ts
+#: src/sidebar/workspace-nav.tsx
 msgid "Theme"
 msgstr "Theme"
 
@@ -6533,7 +6545,10 @@ msgstr "Work on this task"
 msgid "Workflow"
 msgstr "Workflow"
 
+#: src/main/empty.tsx
+#: src/sidebar/index.tsx
 #: src/sidebar/settings-nav-groups.ts
+#: src/sidebar/workspace-nav.tsx
 msgid "Workspace"
 msgstr "Workspace"
 

@@ -53,5 +53,8 @@ describe("TabContentSettings", () => {
       />,
     );
     expect(screen.getByText(heading)).toBeTruthy();
+    expect(screen.getByTestId("settings-content-measure").className).toContain(
+      "max-w-3xl",
+    );
   });
 });

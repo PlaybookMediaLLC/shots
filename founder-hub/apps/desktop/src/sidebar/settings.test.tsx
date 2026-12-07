@@ -153,6 +153,12 @@ describe("SettingsNav", () => {
   ])("opens %s inside settings", (label, tab) => {
     render(<SettingsNav />);
 
+    expect(
+      screen
+        .getByRole("button", { name: "General" })
+        .getAttribute("aria-current"),
+    ).toBe("page");
+
     fireEvent.click(screen.getByRole("button", { name: label }));
 
     expect(mocks.updateSettingsTabState).toHaveBeenCalledWith(

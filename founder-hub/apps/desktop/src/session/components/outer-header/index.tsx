@@ -19,7 +19,6 @@ import { OverflowButton } from "./overflow";
 
 import { useAudioPlayer } from "~/audio-player";
 import { useNow } from "~/calendar/hooks";
-import { useShell } from "~/contexts/shell";
 import {
   buildWelcomeNoteDemoUrl,
   WELCOME_NOTE_TRACKING_ID,
@@ -33,10 +32,8 @@ import {
 } from "~/session/hooks/useRemoteMeeting";
 import { useSessionEvent } from "~/session/hooks/useSessionEvent";
 import {
-  usesWindowsStyleTitleBar,
   useWindowControlsGutter,
   WINDOW_CONTROLS_GUTTER_CLASS,
-  WINDOW_CONTROLS_GUTTER_PLUS_32_CLASS,
 } from "~/shared/hooks/useWindowControlsGutter";
 import { getScheme } from "~/shared/utils";
 import type { EditorView, Tab } from "~/store/zustand/tabs/schema";
@@ -60,15 +57,12 @@ export function OuterHeader({
   standaloneWindow?: boolean;
   viewSwitcher?: React.ReactNode;
 }) {
-  const { leftsidebar } = useShell();
   const sessionMode = useListener((state) => state.getSessionMode(sessionId));
   const sessionEvent = useSessionEvent(sessionId);
   const hasTranscript = useHasTranscript(sessionId);
   const { audioExists } = useAudioPlayer();
   const now = useNow();
   const showWindowControlsGutter = useWindowControlsGutter();
-  const showSidebarTimelineHeaderGutter =
-    !standaloneWindow && !leftsidebar.expanded && !usesWindowsStyleTitleBar();
   const endedAt = sessionEvent?.ended_at
     ? safeParseDate(sessionEvent.ended_at)
     : null;
@@ -85,16 +79,10 @@ export function OuterHeader({
       data-tauri-drag-region
       className={cn([
         "relative flex w-full items-center gap-[2px]",
-        // 46px content box centers the 28px controls at 23px, matching the
-        // sidebar toggle row (pt-[9px] + size-7).
         "h-12 pb-0.5",
-        standaloneWindow &&
-          (showWindowControlsGutter ? WINDOW_CONTROLS_GUTTER_CLASS : "pl-2"),
-        !standaloneWindow && !showSidebarTimelineHeaderGutter && "pl-2",
-        showSidebarTimelineHeaderGutter &&
-          (showWindowControlsGutter
-            ? WINDOW_CONTROLS_GUTTER_PLUS_32_CLASS
-            : "pl-[32px]"),
+        standaloneWindow && showWindowControlsGutter
+          ? WINDOW_CONTROLS_GUTTER_CLASS
+          : "pl-2",
       ])}
     >
       {viewSwitcher}

@@ -9,7 +9,6 @@ import {
   X,
 } from "@anlg/ui/components/icons";
 import { Button } from "@anlg/ui/components/ui/button";
-import { useSquircleRef } from "@anlg/ui/hooks/use-squircle";
 import { cn } from "@anlg/utils";
 
 import { useActiveFolderPath, useFolderSelection } from "./selection";
@@ -34,6 +33,12 @@ import {
 } from "~/session/queries";
 import { CustomSidebarHeader } from "~/sidebar/custom-sidebar-header";
 import { FolderNameDialog } from "~/sidebar/folder-name-dialog";
+import {
+  SIDEBAR_LIST_ITEM_CLASS,
+  SIDEBAR_NAV_ITEM_ACTIVE_CLASS,
+  SIDEBAR_NAV_ITEM_INACTIVE_CLASS,
+  SIDEBAR_SEARCH_CONTAINER_CLASS,
+} from "~/sidebar/workspace-nav";
 import { TemplateIconGlyph } from "~/templates/template-icon";
 
 export function FoldersSidebar() {
@@ -62,7 +67,6 @@ export function FoldersSidebar() {
   const activeFolder = useActiveFolderPath(folders);
   const [creating, setCreating] = useState(false);
   const [search, setSearch] = useState("");
-  const searchRef = useSquircleRef<HTMLDivElement>();
 
   const filteredFolders = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -91,16 +95,14 @@ export function FoldersSidebar() {
         </CustomSidebarHeader>
 
         <div className="pb-2">
-          <div
-            ref={searchRef}
-            className={cn([
-              "border-border bg-accent/50 flex h-8 w-full shrink-0 items-center gap-2 rounded-lg border px-3",
-              "focus-within:bg-accent transition-colors",
-            ])}
-          >
-            <MagnifyingGlass className="text-muted-foreground h-4 w-4 shrink-0" />
+          <div className={SIDEBAR_SEARCH_CONTAINER_CLASS}>
+            <MagnifyingGlass
+              aria-hidden="true"
+              className="text-muted-foreground size-3.5 shrink-0"
+            />
             <input
               type="text"
+              aria-label={t`Search folders...`}
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               onKeyDown={(event) => {
@@ -109,20 +111,21 @@ export function FoldersSidebar() {
                 }
               }}
               placeholder={t`Search folders...`}
-              className="placeholder:text-muted-foreground min-w-0 flex-1 bg-transparent text-sm placeholder:text-sm focus:outline-hidden"
+              className="placeholder:text-muted-foreground min-w-0 flex-1 bg-transparent text-[13px] placeholder:text-[13px] focus:outline-hidden"
             />
             {search ? (
               <button
                 type="button"
                 onClick={() => setSearch("")}
                 className={cn([
-                  "h-4 w-4 shrink-0",
-                  "text-muted-foreground hover:text-muted-foreground",
+                  "h-4 w-4 shrink-0 rounded-xs",
+                  "text-muted-foreground hover:text-foreground",
+                  "focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-hidden",
                   "transition-colors",
                 ])}
                 aria-label={t`Clear search`}
               >
-                <X className="h-4 w-4" />
+                <X className="h-4 w-4" aria-hidden="true" />
               </button>
             ) : null}
           </div>
@@ -156,10 +159,10 @@ export function FoldersSidebar() {
                     aria-current={selected ? "page" : undefined}
                     onClick={() => setSelectedPath(folder)}
                     className={cn([
-                      "w-full rounded-lg px-3 py-2 text-left text-sm transition-colors select-none",
+                      SIDEBAR_LIST_ITEM_CLASS,
                       selected
-                        ? "bg-accent font-medium"
-                        : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
+                        ? SIDEBAR_NAV_ITEM_ACTIVE_CLASS
+                        : SIDEBAR_NAV_ITEM_INACTIVE_CLASS,
                     ])}
                   >
                     <span className="flex min-w-0 items-center gap-2">
