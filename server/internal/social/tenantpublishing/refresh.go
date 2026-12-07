@@ -97,7 +97,7 @@ func (p *Publisher) RefreshSocialTokens(ctx context.Context) (int, error) {
 	query := p.channels.Integration.Query().Where(
 		integration.Or(
 			integration.And(integration.ProviderIdentifierIn("threads", "instagram-standalone", "linkedin", "linkedin-page", "pinterest"), integration.TokenExpirationLTE(now.Add(TokenRefreshWindow))),
-			integration.And(integration.ProviderIdentifierIn("youtube", "tiktok", "gmb"), integration.TokenExpirationLTE(now.Add(15*time.Minute))),
+			integration.And(integration.ProviderIdentifierIn("youtube", "tiktok", "gmb", "bluesky"), integration.TokenExpirationLTE(now.Add(15*time.Minute))),
 		),
 		integration.Or(integration.ProviderIdentifierIn("threads", "instagram-standalone"), integration.RefreshTokenNotNil()),
 		integration.DeletedAtIsNil(), integration.Disabled(false), integration.RefreshNeeded(false), integration.InBetweenSteps(false),

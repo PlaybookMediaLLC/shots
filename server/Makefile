@@ -8,6 +8,7 @@
 RACE_PACKAGES := \
 	./internal/agentclients \
 	./internal/authstore \
+	./internal/collab \
 	./internal/database \
 	./internal/database/dbtest \
 	./internal/docsync \
@@ -15,6 +16,7 @@ RACE_PACKAGES := \
 	./internal/httpapi \
 	./internal/maintenance \
 	./internal/mcp \
+	./internal/media \
 	./internal/notifications \
 	./internal/onboarding \
 	./internal/publishing \
@@ -25,7 +27,8 @@ RACE_PACKAGES := \
 	./internal/temporaldocsync \
 	./internal/temporalmaintenance \
 	./internal/temporalonboarding \
-	./internal/temporalpublishing
+	./internal/temporalpublishing \
+	./internal/workspaceplan
 
 # `go test ./...` would run every race package's tests a second time, without
 # the detector, against the one shared test database. Exclude them by their

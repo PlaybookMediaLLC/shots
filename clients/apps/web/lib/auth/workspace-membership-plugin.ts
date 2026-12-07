@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { APIError, createAuthEndpoint, sessionMiddleware } from 'better-auth/api'
 import { BackendSDKError, type WorkspaceMember } from 'screenshot-studio-backend-sdk'
 import { z } from 'zod'
+import { assignableOrganizationRoles } from '@/lib/auth/permissions'
 import { backendSDK } from '@/lib/backend/sdk'
 
 const id = z.string().min(1).max(128)
@@ -9,15 +10,7 @@ const actorSession = z.object({
   session: z.object({ id, activeOrganizationId: id.nullish() }),
   user: z.object({ id, email: z.string() }),
 })
-const assignableRole = z.enum([
-  'admin',
-  'creator',
-  'approver',
-  'publisher',
-  'writer_publisher',
-  'viewer',
-  'member',
-])
+const assignableRole = z.enum(assignableOrganizationRoles)
 
 function membershipBackend(value: unknown, organizationId?: string) {
   const { session, user } = actorSession.parse(value)

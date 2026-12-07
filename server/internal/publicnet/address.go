@@ -1,7 +1,10 @@
 // Package publicnet defines the outbound network boundary shared by fetchers and webhooks.
 package publicnet
 
-import "net/netip"
+import (
+	"net/netip"
+	"strings"
+)
 
 var globalIPv6 = netip.MustParsePrefix("2000::/3")
 var excluded = []netip.Prefix{
@@ -41,4 +44,59 @@ func IsPublic(address netip.Addr) bool {
 		}
 	}
 	return true
+}
+
+// IsPublicHost is the single canonical Go SSRF hostname/IP-literal guard shared
+// by webhooks and audit drains. It rejects empty/non-ASCII/control hosts,
+// reserved local/internal suffixes, single-label internal DNS names, private or
+// reserved IP literals, and non-canonical numeric/hex/octal IPv4 forms such as
+// 0x7f000001, 2130706433, 0177.0.0.1, and 127.1.
+func IsPublicHost(host string) bool {
+	normalized := strings.TrimSpace(host)
+	if len(normalized) >= 2 && normalized[0] == '[' && normalized[len(normalized)-1] == ']' {
+		normalized = normalized[1 : len(normalized)-1]
+	}
+	normalized = strings.TrimRight(strings.ToLower(normalized), ".")
+	if normalized == "" || len(normalized) > 253 {
+		return false
+	}
+	for i := 0; i < len(normalized); i++ {
+		c := normalized[i]
+		if c <= 0x20 || c >= 0x7f {
+			return false
+		}
+	}
+	if addr, err := netip.ParseAddr(normalized); err == nil {
+		return IsPublic(addr)
+	}
+	if normalized == "localhost" ||
+		strings.HasSuffix(normalized, ".localhost") ||
+		strings.HasSuffix(normalized, ".local") ||
+		strings.HasSuffix(normalized, ".internal") ||
+		!strings.Contains(normalized, ".") {
+		return false
+	}
+	// Reject non-canonical IPv4 forms (e.g. 0177.0.0.1, 127.1, 0x7f.0.0.1):
+	// RFC 1123 public DNS TLDs always contain at least one ASCII letter (or xn--).
+	labels := strings.Split(normalized, ".")
+	tld := labels[len(labels)-1]
+	hasLetter := false
+	for _, label := range labels {
+		if label == "" || len(label) > 63 || label[0] == '-' || label[len(label)-1] == '-' {
+			return false
+		}
+		for i := 0; i < len(label); i++ {
+			c := label[i]
+			if !((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-') {
+				return false
+			}
+		}
+	}
+	for i := 0; i < len(tld); i++ {
+		if tld[i] >= 'a' && tld[i] <= 'z' {
+			hasLetter = true
+			break
+		}
+	}
+	return hasLetter
 }

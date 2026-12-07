@@ -6,3 +6,34 @@
 /founder-hub/.github/scripts/check_license_boundary.py @yoanyombapro1234
 /founder-hub/.github/scripts/test_check_license_boundary.py @yoanyombapro1234
 /.github/workflows/founder-hub-checks.yml @yoanyombapro1234
+
+# Shots Golden Path Protection, Formal Verification, ADRs & Guardrails (ADR-0011)
+/verification/ @yoanyombapro1234
+/docs/adr/ @yoanyombapro1234
+/AGENTS.md @yoanyombapro1234
+/.github/workflows/ci.yml @yoanyombapro1234
+/.github/workflows/nightly.yml @yoanyombapro1234
+/.github/rulesets/ @yoanyombapro1234
+/dev/guardrails @yoanyombapro1234
+/dev/e2e-plan.mjs @yoanyombapro1234
+/dev/secret-scan.mjs @yoanyombapro1234
+/clients/eslint.config.mjs @yoanyombapro1234
+/clients/apps/web/scripts/check-bundle-budget.mjs @yoanyombapro1234
+/clients/apps/web/test/ci-gates.test.ts @yoanyombapro1234
+/clients/apps/web/test/web-database-boundary.test.ts @yoanyombapro1234
+/clients/apps/web/test/api-platform-boundary.test.ts @yoanyombapro1234
+/clients/apps/web/test/vibe-guardrails.test.ts @yoanyombapro1234
+/clients/apps/web/test/adversarial-security.test.ts @yoanyombapro1234
+/clients/apps/web/test/formal-conformance.test.ts @yoanyombapro1234
+/clients/apps/web/test/perf-budgets.test.ts @yoanyombapro1234
+/server/internal/httpapi/guardrails_test.go @yoanyombapro1234
+/server/platformmigrations/migrations_test.go @yoanyombapro1234
+/server/platformmigrations/schema_conformance_test.go @yoanyombapro1234
+/server/internal/product/query_performance_integration_test.go @yoanyombapro1234
+/server/internal/product/conformance_test.go @yoanyombapro1234
+/server/internal/product/conformance_integration_test.go @yoanyombapro1234
+/server/internal/product/adversarial_security_test.go @yoanyombapro1234
+/server/internal/product/concurrency_test.go @yoanyombapro1234
+/server/internal/publishing/auth_test.go @yoanyombapro1234
+/server/internal/temporalpublishing/conformance_test.go @yoanyombapro1234
+/server/internal/temporalpublishing/concurrency_test.go @yoanyombapro1234

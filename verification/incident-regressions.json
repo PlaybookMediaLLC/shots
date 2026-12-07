@@ -1,0 +1,189 @@
+{
+  "schemaVersion": 1,
+  "regressions": [
+    {
+      "id": "REG-01",
+      "riskId": "RISK-01",
+      "title": "IPv4-mapped IPv6 hex SSRF bypass in screenshot-service.ts",
+      "discoveredDate": "2026-12-06",
+      "rootCause": "Duplicate isPrivateIpv6 checked string prefix ::ffff:127. instead of canonical URL hex form ::ffff:7f00:1.",
+      "systemicFix": "Deleted duplicate isPrivateIpv4/isPrivateIpv6 in screenshot-service.ts, consolidated onto safe-fetch.ts isBlockedAddressOrHost, and banned duplicate private-IP helpers in verification/enforce-architecture.mjs.",
+      "goldenPaths": ["GP-14"],
+      "invariants": ["INV-09"],
+      "regressionTests": [
+        "clients/apps/web/test/adversarial-security.test.ts",
+        "verification/test/enforcement.test.mjs"
+      ]
+    },
+    {
+      "id": "REG-02",
+      "riskId": "RISK-02",
+      "title": "Audit drain SSRF bypass on bracketed [::1] and RFC1918 in web and Go",
+      "discoveredDate": "2026-12-06",
+      "rootCause": "Web drain-schema.ts compared url.hostname against unbracketed '::1' and missed RFC1918/CGNAT; Go validDrainInput performed zero IP/hostname SSRF checks.",
+      "systemicFix": "Consolidated web drain-schema.ts onto safe-fetch.ts isBlockedAddressOrHost and enforced publicnet.IsPublic + reserved-hostname checks in Go validDrainInput.",
+      "goldenPaths": ["GP-02", "GP-13"],
+      "invariants": ["INV-09"],
+      "regressionTests": [
+        "clients/apps/web/test/adversarial-security.test.ts",
+        "server/internal/product/adversarial_security_test.go"
+      ]
+    },
+    {
+      "id": "REG-03",
+      "riskId": "RISK-03",
+      "title": "Path traversal bypass after org prefix in web assertTenantObjectKey",
+      "discoveredDate": "2026-12-06",
+      "rootCause": "assertTenantObjectKey only checked startsWith('org/<orgId>/') without validating subsequent segments for .. or unsafe characters.",
+      "systemicFix": "Validated every /-separated segment after org/<orgId>/ with getSafeSegment, matching Go validTenantObjectKey.",
+      "goldenPaths": ["GP-14"],
+      "invariants": ["INV-01", "INV-10"],
+      "regressionTests": [
+        "clients/apps/web/test/adversarial-security.test.ts",
+        "clients/apps/web/test/tenant-object-key.test.ts"
+      ]
+    },
+    {
+      "id": "REG-04",
+      "riskId": "RISK-04",
+      "title": "Bluesky ATProto tokens silently expire after ~2 hours because RefreshSocialTokens omitted bluesky",
+      "discoveredDate": "2026-12-06",
+      "rootCause": "RefreshSocialTokens hardcoded refreshable provider identifiers and omitted 'bluesky'.",
+      "systemicFix": "Added 'bluesky' to RefreshSocialTokens 15-minute refresh schedule and added regression test.",
+      "goldenPaths": ["GP-08"],
+      "invariants": ["INV-07"],
+      "regressionTests": [
+        "server/internal/temporalpublishing/conformance_test.go",
+        "server/internal/social/tenantpublishing/refresh_test.go"
+      ]
+    },
+    {
+      "id": "REG-05",
+      "riskId": "RISK-05",
+      "title": "RunAutomation activity retried non-idempotent social follow-up writes (MaximumAttempts: 2)",
+      "discoveredDate": "2026-12-06",
+      "rootCause": "stepCtx set MaximumAttempts: 2 even though actor.Automate executed before RecordAutomation.",
+      "systemicFix": "Set MaximumAttempts: 1 on RunAutomation matching SubmitPost no-auto-retry invariant and enforced via conformance + mutation tests.",
+      "goldenPaths": ["GP-09"],
+      "invariants": ["INV-07"],
+      "regressionTests": [
+        "server/internal/temporalpublishing/conformance_test.go",
+        "server/internal/temporalpublishing/concurrency_test.go"
+      ]
+    },
+    {
+      "id": "REG-06",
+      "riskId": "RISK-06",
+      "title": "CampaignPost edit while READY_FOR_REVIEW mutated copy in place without resetting status to DRAFT",
+      "discoveredDate": "2026-12-06",
+      "rootCause": "revisePost switch in server/internal/product/launch.go omitted campaignpost.StatusREADY_FOR_REVIEW.",
+      "systemicFix": "Reset StatusREADY_FOR_REVIEW to StatusDRAFT on edit, modeled in CampaignApprovalLifecycle.tla, and added Go conformance test.",
+      "goldenPaths": ["GP-06"],
+      "invariants": ["INV-06"],
+      "regressionTests": [
+        "server/internal/product/conformance_test.go",
+        "verification/formal/model-checker.mjs"
+      ]
+    },
+    {
+      "id": "REG-07",
+      "riskId": "RISK-07",
+      "title": "Agent OAuth ExchangeAgentCode skipped redirect_uri when omitted and accepted demoted non-admin members",
+      "discoveredDate": "2026-12-06",
+      "rootCause": "Condition (redirectURI != '' && redirectURI != grant.RedirectURI) bypassed empty redirect_uri; member FOR SHARE query did not verify role IN ('owner','admin').",
+      "systemicFix": "Enforced (grant.RedirectURI != '' && redirectURI != grant.RedirectURI) and role IN ('owner','admin') in ExchangeAgentCode, modeled in WorkspaceDeletionAndOAuth.tla.",
+      "goldenPaths": ["GP-12"],
+      "invariants": ["INV-12"],
+      "regressionTests": [
+        "server/internal/product/adversarial_security_test.go",
+        "server/internal/product/conformance_test.go",
+        "server/internal/product/conformance_integration_test.go"
+      ]
+    },
+    {
+      "id": "REG-08",
+      "riskId": "RISK-08",
+      "title": "RequestDeletion could overwrite PROCESSING or PURGED workspace deletion back to PENDING",
+      "discoveredDate": "2026-12-06",
+      "rootCause": "RequestDeletion updated any existing workspace_deletion row without FOR UPDATE lock or checking Status == CANCELLED.",
+      "systemicFix": "Added FOR UPDATE lock and strict Status == CANCELLED guard in RequestDeletion, modeled in WorkspaceDeletionAndOAuth.tla.",
+      "goldenPaths": ["GP-03"],
+      "invariants": ["INV-14"],
+      "regressionTests": [
+        "server/internal/product/conformance_test.go",
+        "server/internal/product/conformance_integration_test.go",
+        "verification/formal/model-checker.mjs"
+      ]
+    },
+    {
+      "id": "REG-09",
+      "riskId": "RISK-10",
+      "title": "GrantWorkspaceCredits omitted AuditLog and ChargeMonthlyQuota refund closure lacked sync.Once",
+      "discoveredDate": "2026-12-06",
+      "rootCause": "GrantWorkspaceCredits executed outside a tx without AppendAudit; calling ChargeMonthlyQuota refund twice decremented Redis counter below zero.",
+      "systemicFix": "Wrapped GrantWorkspaceCredits + billing.credits_granted AuditLog in a transaction and guarded ChargeMonthlyQuota refund with sync.Once + bounds validation.",
+      "goldenPaths": ["GP-04"],
+      "invariants": ["INV-04", "INV-05"],
+      "regressionTests": [
+        "server/internal/product/concurrency_test.go",
+        "server/internal/product/conformance_test.go",
+        "server/internal/product/conformance_integration_test.go"
+      ]
+    },
+    {
+      "id": "REG-10",
+      "riskId": "RISK-11",
+      "title": "Archived campaigns leaked into ListPendingApprovals, archived releases allowed edits, and channelSlugSchema rejected product_hunt",
+      "discoveredDate": "2026-12-06",
+      "rootCause": "Missing ARCHIVED filter in approvals.go and releases.go; regex drift between TS channelSlugSchema and Go campaignChannelPattern.",
+      "systemicFix": "Excluded ARCHIVED campaigns in approvals.go, blocked ARCHIVED/CANCELLED edits in releases.go, aligned channelSlugSchema to /^[a-z0-9_-]+$/ and regenerated OpenAPI.",
+      "goldenPaths": ["GP-05", "GP-06", "GP-11"],
+      "invariants": ["INV-06", "INV-11"],
+      "regressionTests": [
+        "clients/apps/web/test/openapi-contracts.test.ts",
+        "server/internal/product/conformance_test.go",
+        "server/internal/product/conformance_integration_test.go"
+      ]
+    },
+    {
+      "id": "REG-11",
+      "riskId": "RISK-12",
+      "title": "Assignable organization roles duplicated across Better Auth plugins",
+      "discoveredDate": "2026-12-06",
+      "rootCause": "workspace-invitations-plugin.ts and workspace-membership-plugin.ts hardcoded z.enum([...]) instead of importing from permissions.ts.",
+      "systemicFix": "Exported assignableOrganizationRoles from permissions.ts, migrated both plugins, and enforced single-owner rule in verification/enforce-architecture.mjs.",
+      "goldenPaths": ["GP-02"],
+      "invariants": ["INV-02"],
+      "regressionTests": [
+        "clients/apps/web/test/auth-permissions.test.ts",
+        "verification/test/enforcement.test.mjs"
+      ]
+    },
+    {
+      "id": "REG-12",
+      "riskId": "HISTORICAL-SCHED-01",
+      "title": "Concurrent identical draft schedule submits raced unique key and failed instead of replaying",
+      "discoveredDate": "2026-10-28",
+      "rootCause": "Missing per-draft transaction advisory lock during ScheduleContentDraft.",
+      "systemicFix": "Per-draft pg_advisory_xact_lock + scheduleIntent SHA-256 replay check (docs/scheduling/reliability.md).",
+      "goldenPaths": ["GP-07", "GP-09"],
+      "invariants": ["INV-07"],
+      "regressionTests": [
+        "server/internal/product/content_draft_schedule_reliability_integration_test.go"
+      ]
+    },
+    {
+      "id": "REG-13",
+      "riskId": "HISTORICAL-CI-01",
+      "title": "CI validation previously gated only web checks, letting Go/OpenAPI/E2E failures merge",
+      "discoveredDate": "2026-10-15",
+      "rootCause": "validate job in .github/workflows/ci.yml omitted Go, OpenAPI, native, and E2E jobs from needs.",
+      "systemicFix": "All CI jobs added to validate.needs and mechanically enforced by clients/apps/web/test/ci-gates.test.ts.",
+      "goldenPaths": ["GP-11"],
+      "invariants": ["INV-16"],
+      "regressionTests": [
+        "clients/apps/web/test/ci-gates.test.ts"
+      ]
+    }
+  ]
+}

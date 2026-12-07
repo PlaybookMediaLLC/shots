@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/auditlog"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/organization"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/workspacecreditgrant"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publishing"
@@ -42,12 +43,45 @@ func (c *Configuration) GrantWorkspaceCredits(ctx context.Context, input CreditG
 	if !exists {
 		return nil, fmt.Errorf("workspace not found: %w", publishing.ErrNotFound)
 	}
-	err = c.client.WorkspaceCreditGrant.Create().SetID(cuid.New()).SetOrganizationID(input.OrganizationID).
+	tx, err := c.client.Tx(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	grantID := cuid.New()
+	err = tx.WorkspaceCreditGrant.Create().SetID(grantID).SetOrganizationID(input.OrganizationID).
 		SetProvider(input.Provider).SetReference(input.Reference).
 		SetCredits(input.Credits).SetRemaining(input.Credits).Exec(ctx)
-	replayed := ent.IsConstraintError(err)
-	if err != nil && !replayed {
-		return nil, err
+	replayed := false
+	if err != nil {
+		if !ent.IsConstraintError(err) {
+			return nil, err
+		}
+		_ = tx.Rollback()
+		dup, checkErr := c.client.WorkspaceCreditGrant.Query().Where(
+			workspacecreditgrant.OrganizationID(input.OrganizationID),
+			workspacecreditgrant.Provider(input.Provider),
+			workspacecreditgrant.Reference(input.Reference),
+		).Exist(ctx)
+		if checkErr != nil {
+			return nil, checkErr
+		}
+		if !dup {
+			return nil, err
+		}
+		replayed = true
+	} else {
+		if err := publishing.AppendAudit(ctx, tx, publishing.AuditInput{
+			Action: "billing.credits_granted", Actor: publishing.Actor{Display: input.Provider, RequestID: input.Reference, Type: "SERVICE"},
+			EntityID: grantID, EntityType: "workspace_credit_grant", Organization: input.OrganizationID,
+			Outcome:  auditlog.OutcomeSUCCEEDED,
+			Metadata: map[string]any{"credits": input.Credits, "provider": input.Provider, "reference": input.Reference},
+		}); err != nil {
+			return nil, err
+		}
+		if err := tx.Commit(); err != nil {
+			return nil, err
+		}
 	}
 	balance, err := c.creditBalance(ctx, input.OrganizationID)
 	if err != nil {

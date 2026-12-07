@@ -3,6 +3,8 @@ package publishing
 import (
 	"context"
 	"errors"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -90,5 +92,46 @@ func TestAuthorizationMemoReplaysSupportGrantOnceAndChecksExpiry(t *testing.T) {
 	})
 	if err := repo.AuthorizeSupportGrant(ctx, "org-1", "user-1", "grant-2"); !errors.Is(err, ErrForbidden) {
 		t.Fatalf("expected ErrForbidden on expired memoized support grant, got %v", err)
+	}
+}
+
+// TestConcurrencyAuthorizationMemoSingleConsumer proves under -race that a
+// populated AuthorizationMemo entry is claimed by strictly 1 of 32 concurrent
+// goroutines via atomic Swap(nil).
+func TestConcurrencyAuthorizationMemoSingleConsumer(t *testing.T) {
+	client := &ent.Client{}
+	repo := &Repository{client: client}
+	memo := &AuthorizationMemo{}
+	memo.support.Store(&authorizedSupportGrant{
+		client:         client,
+		organizationID: "org-1",
+		userID:         "user-1",
+		grantID:        "grant-race-1",
+		expiresAt:      time.Now().UTC().Add(time.Hour),
+	})
+	ctx := ReplayAuthorization(context.Background(), memo)
+
+	var wg sync.WaitGroup
+	var winners atomic.Int64
+	start := make(chan struct{})
+	for range 32 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			defer func() { _ = recover() }() // Losers fall through to uninitialized ent.Client{}.
+			<-start
+			if err := repo.AuthorizeSupportGrant(ctx, "org-1", "user-1", "grant-race-1"); err == nil {
+				winners.Add(1)
+			}
+		}()
+	}
+	close(start)
+	wg.Wait()
+
+	if got := winners.Load(); got != 1 {
+		t.Fatalf("expected strictly 1 goroutine to consume memoized support grant, got %d", got)
+	}
+	if memo.support.Load() != nil {
+		t.Fatal("memoized support grant remained populated after concurrent consumption")
 	}
 }

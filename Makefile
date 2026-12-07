@@ -9,7 +9,7 @@ E2E_BASE_URL ?= http://localhost:3000
 
 .DEFAULT_GOAL := help
 
-.PHONY: help up up-production down reset status smoke rate-limit-smoke tenant-isolation e2e e2e-file e2e-onboarding e2e-recovery e2e-quarantine check guardrails guardrails-full check-bundle check-queries video-evidence publishing-up publishing-down publishing-test logs logs-app logs-postgres logs-redis logs-rustfs kind-up kind-down kind-status kind-logs
+.PHONY: help up up-production down reset status smoke rate-limit-smoke tenant-isolation e2e e2e-file e2e-onboarding e2e-recovery e2e-quarantine check guardrails guardrails-full check-bundle check-queries verify-golden-paths verify-formal verify-mutations verify-impact quality-dashboard video-evidence publishing-up publishing-down publishing-test logs logs-app logs-postgres logs-redis logs-rustfs kind-up kind-down kind-status kind-logs
 
 help: ## Show local development commands.
 	@echo "Screenshot Studio local development"
@@ -32,6 +32,11 @@ help: ## Show local development commands.
 	@echo "  make guardrails-full            Run full guardrails including Postgres query perf/N+1, Go race, OpenAPI drift, and bundle budgets"
 	@echo "  make check-bundle               Build production Next.js bundle and enforce JS/CSS size budgets"
 	@echo "  make check-queries              Run real-PostgreSQL query budget, N+1, EXPLAIN index, and migration idempotency checks"
+	@echo "  make verify-golden-paths        Run Tier 0 golden path registry, ADR enforcement, formal verification, and integrity checks"
+	@echo "  make verify-formal              Run exhaustive BFS formal verification and defective controls"
+	@echo "  make verify-mutations           Run targeted mutation testing across critical TS and Go modules"
+	@echo "  make verify-impact              Compute transitive golden path change-impact plan"
+	@echo "  make quality-dashboard          Regenerate the engineering quality dashboard"
 	@echo "  make video-evidence ARGS=...    Run the narrated PR video evidence CLI"
 	@echo "  make publishing-up              Rebuild and restart the Go backend and orchestrator"
 	@echo "  make publishing-down            Stop the Go publishing services"
@@ -102,6 +107,21 @@ check-bundle:
 
 check-queries:
 	@./dev/guardrails queries
+
+verify-golden-paths:
+	@./dev/guardrails golden-paths
+
+verify-formal:
+	@node verification/formal/model-checker.mjs
+
+verify-mutations:
+	@node verification/mutation/run-mutations.mjs
+
+verify-impact:
+	@node verification/change-impact.mjs --base origin/develop
+
+quality-dashboard:
+	@node verification/generate-dashboard.mjs
 
 video-evidence:
 	@node ./dev/pr-video-evidence/cli.mjs $(ARGS)

@@ -1,8 +1,8 @@
 import 'server-only'
-import { isIP } from 'node:net'
 import { z } from 'zod'
 import type { ScreenshotRequest } from '@/lib/api/schemas'
 import { testHooksAllowed } from '@/lib/e2e-hooks'
+import { isBlockedAddressOrHost } from '@/lib/launch/safe-fetch'
 import { isBlankImage } from '@/lib/screenshot-blank'
 
 const MICROLINK_API_URL = process.env.SCREENSHOT_API_URL || 'https://api.microlink.io'
@@ -63,59 +63,9 @@ class UnsafeScreenshotDownloadError extends Error {
   }
 }
 
-// Explicit ranges preserve the SSRF boundary; do not split this check by caller.
-// eslint-disable-next-line complexity
-function isPrivateIpv4(hostname: string): boolean {
-  const octets = hostname.split('.').map(Number)
-  const [first, second] = octets
-  return (
-    octets.length !== 4 ||
-    octets.some((octet) => !Number.isInteger(octet) || octet < 0 || octet > 255) ||
-    first === 0 ||
-    first === 10 ||
-    first === 127 ||
-    first === 224 ||
-    first === 255 ||
-    (first === 100 && second >= 64 && second <= 127) ||
-    (first === 169 && second === 254) ||
-    (first === 172 && second >= 16 && second <= 31) ||
-    (first === 192 && (second === 0 || second === 168)) ||
-    (first === 198 && (second === 18 || second === 19))
-  )
-}
-
-function isPrivateIpv6(hostname: string): boolean {
-  const value = hostname.replace(/^\[|\]$/g, '').toLowerCase()
-  return (
-    value === '::' ||
-    value === '::1' ||
-    value.startsWith('fc') ||
-    value.startsWith('fd') ||
-    value.startsWith('fe80:') ||
-    value.startsWith('::ffff:127.') ||
-    value.startsWith('::ffff:10.') ||
-    value.startsWith('::ffff:192.168.')
-  )
-}
-
-function isUnsafeCaptureHost(hostname: string): boolean {
-  const normalized = hostname.toLowerCase().replace(/^\[|\]$/g, '')
-  if (
-    normalized === 'localhost' ||
-    normalized.endsWith('.localhost') ||
-    normalized.endsWith('.local')
-  ) {
-    return true
-  }
-
-  return isIP(normalized) === 4
-    ? isPrivateIpv4(normalized)
-    : isIP(normalized) === 6 && isPrivateIpv6(normalized)
-}
-
 export function assertPublicCaptureUrl(value: string): void {
   const url = new URL(value)
-  if (!['http:', 'https:'].includes(url.protocol) || isUnsafeCaptureHost(url.hostname)) {
+  if (!['http:', 'https:'].includes(url.protocol) || isBlockedAddressOrHost(url.hostname)) {
     throw new UnsafeCaptureUrlError()
   }
 }
@@ -125,7 +75,7 @@ function assertSafeScreenshotDownloadUrl(url: URL): void {
   const allowedE2EHost = e2eAllowedDownloadHosts().has(hostname)
   if (
     !['http:', 'https:'].includes(url.protocol) ||
-    (isUnsafeCaptureHost(hostname) && !allowedE2EHost)
+    (isBlockedAddressOrHost(hostname) && !allowedE2EHost)
   ) {
     throw new UnsafeScreenshotDownloadError()
   }

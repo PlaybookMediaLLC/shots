@@ -141,7 +141,7 @@ const channelSlugSchema = z
   .string()
   .trim()
   .toLowerCase()
-  .regex(/^[a-z0-9-]+$/)
+  .regex(/^[a-z0-9_-]+$/)
   .max(64)
 
 /** Absolute http(s) URL. Rejects javascript:, data:, and other schemes. */
