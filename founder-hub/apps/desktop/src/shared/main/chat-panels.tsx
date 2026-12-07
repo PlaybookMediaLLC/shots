@@ -11,6 +11,8 @@ import {
 import {
   AUTOMATIONS_SURFACE_MIN_WIDTH_PX,
   boundedMinWidthPx,
+  LEFT_SIDEBAR_DEFAULT_WIDTH_PX,
+  LEFT_SIDEBAR_MIN_WIDTH_PX,
   NOTE_SURFACE_MIN_WIDTH_PX,
   SETTINGS_SURFACE_MIN_WIDTH_PX,
   usesNoteSurfaceMinWidth,
@@ -19,12 +21,12 @@ import {
 import { ChatPanelFrame, ChatSessionHost } from "~/chat/components/chat-panel";
 import { PersistentChatPanel } from "~/chat/components/persistent-chat";
 import { useShell } from "~/contexts/shell";
+import { usesWindowsStyleTitleBar } from "~/shared/hooks/useWindowControlsGutter";
 import { readZoomFactor } from "~/shared/zoom";
 import { hasCustomSidebarTab } from "~/sidebar/use-custom-sidebar";
 import { type Tab, useTabs } from "~/store/zustand/tabs";
 
 const RIGHT_CHAT_PANEL_MIN_WIDTH_PX = 320;
-const LEFT_SIDEBAR_MIN_WIDTH_PX = 200;
 
 export function MainChatPanels({
   autoSaveId = "main-chat",
@@ -74,6 +76,19 @@ export function MainChatPanels({
     rightPanelOpen: isRightPanelOpen,
   });
 
+  const hasWindowsTitleBar = usesWindowsStyleTitleBar();
+  const hasCollapsedMacTopBar =
+    leftSidebarAvailable &&
+    !hasWindowsTitleBar &&
+    !leftSidebarExpanded &&
+    !hasCustomSidebarTab(currentTab) &&
+    currentTab?.type !== "onboarding";
+  const rightPanelPaddingClassName = hasCollapsedMacTopBar
+    ? "pt-11 pr-2 pb-2 pl-1"
+    : hasWindowsTitleBar && leftSidebarAvailable
+      ? "pt-1 pr-2 pb-2 pl-1"
+      : "py-2 pr-2 pl-1";
+
   return (
     <ChatSessionHost>
       {(sessionProps) => (
@@ -108,13 +123,15 @@ export function MainChatPanels({
                 >
                   <div
                     data-chat-right-panel
-                    className="border-border bg-card -mb-1 h-[calc(100%+0.25rem)] min-h-0 overflow-hidden rounded-tr-xl border-x"
+                    className={`h-full min-h-0 ${rightPanelPaddingClassName}`}
                   >
-                    <ChatPanelFrame
-                      layout="right-panel"
-                      onOpenFloating={() => chat.sendEvent({ type: "OPEN" })}
-                      sessionProps={sessionProps}
-                    />
+                    <div className="border-border bg-card flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border shadow-2xs">
+                      <ChatPanelFrame
+                        layout="right-panel"
+                        onOpenFloating={() => chat.sendEvent({ type: "OPEN" })}
+                        sessionProps={sessionProps}
+                      />
+                    </div>
                   </div>
                 </ResizablePanel>
               </>
@@ -145,14 +162,14 @@ function getMainBodyMinWidth({
   if (currentTab?.type === "automations") {
     return (
       AUTOMATIONS_SURFACE_MIN_WIDTH_PX +
-      (leftSidebarExpanded ? LEFT_SIDEBAR_MIN_WIDTH_PX : 0)
+      (leftSidebarExpanded ? LEFT_SIDEBAR_DEFAULT_WIDTH_PX : 0)
     );
   }
 
   if (currentTab?.type === "settings") {
     return (
       SETTINGS_SURFACE_MIN_WIDTH_PX +
-      (leftSidebarExpanded ? LEFT_SIDEBAR_MIN_WIDTH_PX : 0)
+      (leftSidebarExpanded ? LEFT_SIDEBAR_DEFAULT_WIDTH_PX : 0)
     );
   }
 
@@ -446,9 +463,9 @@ function getLeftSidebarWidth(bodyPanel: HTMLElement, leftPanelOpen: boolean) {
   }
 
   const leftSidebar = bodyPanel.querySelector<HTMLElement>(
-    "[data-left-sidebar-chrome], [data-left-sidebar-panel-content]",
+    "[data-left-sidebar-panel-content]",
   );
   const measuredWidth = leftSidebar?.getBoundingClientRect().width ?? 0;
 
-  return measuredWidth > 0 ? measuredWidth : LEFT_SIDEBAR_MIN_WIDTH_PX;
+  return measuredWidth > 0 ? measuredWidth : LEFT_SIDEBAR_DEFAULT_WIDTH_PX;
 }

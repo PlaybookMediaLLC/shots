@@ -3,6 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   currentTab: { type: "empty" } as { type: string } | null,
+  tabs: [] as Array<{ type: string }>,
+  openCurrent: vi.fn(),
+  openNew: vi.fn(),
+  select: vi.fn(),
+  updateSettingsTabState: vi.fn(),
   platform: "macos",
 }));
 
@@ -10,11 +15,22 @@ vi.mock("@tauri-apps/plugin-os", () => ({
   platform: () => mocks.platform,
 }));
 
-vi.mock("~/store/zustand/tabs", () => ({
-  useTabs: (
-    selector: (state: { currentTab: typeof mocks.currentTab }) => unknown,
-  ) => selector({ currentTab: mocks.currentTab }),
-}));
+vi.mock("~/store/zustand/tabs", () => {
+  const getState = () => ({
+    currentTab: mocks.currentTab,
+    tabs: mocks.tabs,
+    openCurrent: mocks.openCurrent,
+    openNew: mocks.openNew,
+    select: mocks.select,
+    updateSettingsTabState: mocks.updateSettingsTabState,
+  });
+  const useTabs = Object.assign(
+    (selector: (state: ReturnType<typeof getState>) => unknown) =>
+      selector(getState()),
+    { getState },
+  );
+  return { useTabs };
+});
 
 vi.mock("~/sidebar/folder-materials", () => ({
   FolderMaterialsPanel: ({ folderPath }: { folderPath: string }) => (
@@ -61,6 +77,7 @@ import { LeftSidebar } from "./index";
 describe("LeftSidebar", () => {
   beforeEach(() => {
     mocks.currentTab = { type: "empty" };
+    mocks.tabs = [];
     mocks.platform = "macos";
   });
 
@@ -73,6 +90,11 @@ describe("LeftSidebar", () => {
 
     expect(screen.queryByTestId("timeline-view")).toBeNull();
     expect(screen.getByTestId("shared-notes-nav")).toBeTruthy();
+    expect(screen.getByTestId("workspace-primary-nav")).toBeTruthy();
+    expect(screen.getByTestId("sidebar-utility-footer")).toBeTruthy();
+    expect(
+      screen.getByRole("complementary", { name: "Workspace" }),
+    ).toBeTruthy();
   });
 
   it("keeps the personal timeline when filtering to a folder", () => {
@@ -94,19 +116,34 @@ describe("LeftSidebar", () => {
     expect(screen.queryByTestId("folder-materials")).toBeNull();
   });
 
+  it("omits workspace primary nav in settings mode while keeping the utility footer", () => {
+    mocks.currentTab = { type: "settings" };
+
+    render(<LeftSidebar />);
+
+    expect(screen.getByTestId("settings-nav")).toBeTruthy();
+    expect(screen.queryByTestId("timeline-view")).toBeNull();
+    expect(screen.queryByTestId("workspace-primary-nav")).toBeNull();
+    expect(screen.getByTestId("sidebar-utility-footer")).toBeTruthy();
+  });
+
   it.each([
-    ["settings", "settings-nav"],
     ["calendar", "calendar-nav"],
     ["contacts", "contacts-nav"],
     ["templates", "templates-nav"],
     ["automations", "automations-nav"],
     ["folders", "folders-nav"],
-  ])("shows the %s nav instead of the timeline", (type, testId) => {
-    mocks.currentTab = { type };
+  ])(
+    "shows the %s nav and compact workspace switcher instead of the timeline",
+    (type, testId) => {
+      mocks.currentTab = { type };
 
-    render(<LeftSidebar />);
+      render(<LeftSidebar />);
 
-    expect(screen.getByTestId(testId)).toBeTruthy();
-    expect(screen.queryByTestId("timeline-view")).toBeNull();
-  });
+      expect(screen.getByTestId(testId)).toBeTruthy();
+      expect(screen.queryByTestId("timeline-view")).toBeNull();
+      expect(screen.getByTestId("workspace-primary-nav")).toBeTruthy();
+      expect(screen.getByTestId("sidebar-utility-footer")).toBeTruthy();
+    },
+  );
 });

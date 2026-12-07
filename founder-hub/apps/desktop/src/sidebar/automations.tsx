@@ -3,10 +3,15 @@ import { useMemo, useState } from "react";
 
 import { Lightning, MagnifyingGlass, Plus, X } from "@anlg/ui/components/icons";
 import { Button } from "@anlg/ui/components/ui/button";
-import { useSquircleRef } from "@anlg/ui/hooks/use-squircle";
 import { cn, formatDistanceToNow } from "@anlg/utils";
 
 import { CustomSidebarHeader } from "./custom-sidebar-header";
+import {
+  SIDEBAR_LIST_ITEM_CLASS,
+  SIDEBAR_NAV_ITEM_ACTIVE_CLASS,
+  SIDEBAR_NAV_ITEM_INACTIVE_CLASS,
+  SIDEBAR_SEARCH_CONTAINER_CLASS,
+} from "./workspace-nav";
 
 import {
   useDeleteChatAutomation,
@@ -39,7 +44,6 @@ import { useNativeContextMenu } from "~/shared/hooks/useNativeContextMenu";
 export function AutomationsNav() {
   const { t } = useLingui();
   const [search, setSearch] = useState("");
-  const searchRef = useSquircleRef<HTMLDivElement>();
   const starters = useStarterAutomations();
   const chatAutomations = useChatGroups("automations");
   const workflows = useAutomationWorkflows();
@@ -119,16 +123,14 @@ export function AutomationsNav() {
       </CustomSidebarHeader>
 
       <div className="pb-2">
-        <div
-          ref={searchRef}
-          className={cn([
-            "border-border bg-accent/50 flex h-8 w-full shrink-0 items-center gap-2 rounded-lg border px-3",
-            "focus-within:bg-accent transition-colors",
-          ])}
-        >
-          <MagnifyingGlass className="text-muted-foreground h-4 w-4 shrink-0" />
+        <div className={SIDEBAR_SEARCH_CONTAINER_CLASS}>
+          <MagnifyingGlass
+            aria-hidden="true"
+            className="text-muted-foreground size-3.5 shrink-0"
+          />
           <input
             type="text"
+            aria-label={t`Search automations...`}
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             onKeyDown={(event) => {
@@ -137,20 +139,21 @@ export function AutomationsNav() {
               }
             }}
             placeholder={t`Search automations...`}
-            className="placeholder:text-muted-foreground min-w-0 flex-1 bg-transparent text-sm placeholder:text-sm focus:outline-hidden"
+            className="placeholder:text-muted-foreground min-w-0 flex-1 bg-transparent text-[13px] placeholder:text-[13px] focus:outline-hidden"
           />
           {search ? (
             <button
               type="button"
               onClick={() => setSearch("")}
               className={cn([
-                "size-4 shrink-0",
+                "size-4 shrink-0 rounded-xs",
                 "text-muted-foreground hover:text-foreground",
+                "focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-hidden",
                 "transition-colors",
               ])}
               aria-label={t`Clear search`}
             >
-              <X className="size-4" />
+              <X className="size-4" aria-hidden="true" />
             </button>
           ) : null}
         </div>
@@ -292,8 +295,10 @@ function StarterListItem({
         void showContextMenu(event);
       }}
       className={cn([
-        "w-full rounded-lg px-3 py-2 text-left text-sm transition-colors select-none",
-        selected ? "bg-accent" : "hover:bg-accent/50",
+        SIDEBAR_LIST_ITEM_CLASS,
+        selected
+          ? SIDEBAR_NAV_ITEM_ACTIVE_CLASS
+          : SIDEBAR_NAV_ITEM_INACTIVE_CLASS,
       ])}
     >
       <span className="flex items-center gap-2">
@@ -348,8 +353,10 @@ function DraftListItem({
         void showContextMenu(event);
       }}
       className={cn([
-        "w-full rounded-lg px-3 py-2 text-left text-sm transition-colors select-none",
-        selected ? "bg-accent" : "hover:bg-accent/50",
+        SIDEBAR_LIST_ITEM_CLASS,
+        selected
+          ? SIDEBAR_NAV_ITEM_ACTIVE_CLASS
+          : SIDEBAR_NAV_ITEM_INACTIVE_CLASS,
       ])}
     >
       <span className="flex items-center gap-2">
@@ -404,8 +411,10 @@ function WorkflowListItem({
         void showContextMenu(event);
       }}
       className={cn([
-        "w-full rounded-lg px-3 py-2 text-left text-sm transition-colors select-none",
-        selected ? "bg-accent" : "hover:bg-accent/50",
+        SIDEBAR_LIST_ITEM_CLASS,
+        selected
+          ? SIDEBAR_NAV_ITEM_ACTIVE_CLASS
+          : SIDEBAR_NAV_ITEM_INACTIVE_CLASS,
       ])}
     >
       <span className="flex items-center gap-2">
@@ -465,8 +474,10 @@ function ChatAutomationListItem({
         void showContextMenu(event);
       }}
       className={cn([
-        "w-full rounded-lg px-3 py-2 text-left text-sm transition-colors select-none",
-        selected ? "bg-accent" : "hover:bg-accent/50",
+        SIDEBAR_LIST_ITEM_CLASS,
+        selected
+          ? SIDEBAR_NAV_ITEM_ACTIVE_CLASS
+          : SIDEBAR_NAV_ITEM_INACTIVE_CLASS,
       ])}
     >
       <span className="flex items-center gap-2">

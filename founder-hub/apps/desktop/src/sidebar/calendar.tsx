@@ -6,7 +6,7 @@ export function CalendarNav() {
   return (
     <div className="flex h-full flex-col overflow-hidden pb-2">
       <CustomSidebarHeader />
-      <div className="scrollbar-hide min-h-0 flex-1 overflow-y-auto px-3">
+      <div className="scrollbar-hide min-h-0 flex-1 overflow-y-auto px-0.5">
         <CalendarSidebarContent />
       </div>
     </div>

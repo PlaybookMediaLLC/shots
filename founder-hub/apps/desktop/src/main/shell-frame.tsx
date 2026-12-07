@@ -1,7 +1,6 @@
 import { memo } from "react";
 
 import { ClassicMainBody } from "./body";
-import { resolveMainSurfaceChrome } from "./main-surface-chrome";
 import { WindowsTitleBar } from "./windows-title-bar";
 
 import { useShell } from "~/contexts/shell";
@@ -11,55 +10,9 @@ import { MainShellBodyFrame, MainShellScaffold } from "~/shared/main";
 import { ToastNotifications } from "~/sidebar/toast";
 import {
   hasCustomSidebarTab,
-  hasLeftSurfaceCustomSidebarTab,
   useCustomSidebarEffect,
 } from "~/sidebar/use-custom-sidebar";
 import { useTabs } from "~/store/zustand/tabs";
-
-export function ClassicMainShellFrame() {
-  const { leftsidebar } = useShell();
-  const currentTab = useTabs((state) => state.currentTab);
-
-  const isOnboarding = currentTab?.type === "onboarding";
-  const isChangelog = currentTab?.type === "changelog";
-  const hasCustomSidebar = hasCustomSidebarTab(currentTab);
-  // Chat session changes remount the body; sidebar ownership must survive them.
-  useCustomSidebarEffect(hasCustomSidebar, leftsidebar);
-
-  const hasLeftSurfaceCustomSidebar =
-    hasLeftSurfaceCustomSidebarTab(currentTab);
-  const showSidebarTimelineChrome = !hasCustomSidebar && !isOnboarding;
-  const showSidebarTimeline = showSidebarTimelineChrome && leftsidebar.expanded;
-  const mainSurfaceChrome = resolveMainSurfaceChrome({
-    hasLeftSurfaceCustomSidebar,
-    isChangelog,
-    leftSidebarExpanded: leftsidebar.expanded,
-    showSidebarTimeline,
-    showSidebarTimelineChrome,
-  });
-
-  const shell = (
-    <MainShellScaffold
-      edgeToEdge={isOnboarding}
-      mainSurfaceChrome={isOnboarding ? undefined : mainSurfaceChrome}
-    >
-      <ClassicMainBodyHost />
-      <ToastNotifications />
-    </MainShellScaffold>
-  );
-
-  return (
-    <div className="bg-background flex h-full min-h-0 flex-col">
-      {usesWindowsStyleTitleBar() ? (
-        <WindowsTitleBar
-          showSidebarTimelineChrome={showSidebarTimelineChrome}
-        />
-      ) : null}
-      <div className="min-h-0 flex-1">{shell}</div>
-      <DevtoolsStatusBar />
-    </div>
-  );
-}
 
 const ClassicMainBodyHost = memo(function ClassicMainBodyHost() {
   return (
@@ -68,3 +21,33 @@ const ClassicMainBodyHost = memo(function ClassicMainBodyHost() {
     </MainShellBodyFrame>
   );
 });
+
+export function ClassicMainShellFrame() {
+  const { leftsidebar } = useShell();
+  const currentTabType = useTabs((state) => state.currentTab?.type ?? null);
+  const hasCustomSidebar = hasCustomSidebarTab(
+    currentTabType
+      ? ({ type: currentTabType } as { type: typeof currentTabType })
+      : null,
+  );
+  const isOnboarding = currentTabType === "onboarding";
+  const showSidebarTimelineChrome = !isOnboarding && !hasCustomSidebar;
+  const showCustomTitleBar = usesWindowsStyleTitleBar();
+
+  useCustomSidebarEffect(hasCustomSidebar, leftsidebar);
+
+  return (
+    <MainShellScaffold>
+      {showCustomTitleBar ? (
+        <WindowsTitleBar
+          showSidebarTimelineChrome={showSidebarTimelineChrome}
+        />
+      ) : null}
+      <div className="flex min-h-0 flex-1 overflow-hidden">
+        <ClassicMainBodyHost />
+      </div>
+      <ToastNotifications />
+      <DevtoolsStatusBar />
+    </MainShellScaffold>
+  );
+}

@@ -18,7 +18,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@anlg/ui/components/ui/dropdown-menu";
-import { useSquircleRef } from "@anlg/ui/hooks/use-squircle";
 import { cn } from "@anlg/utils";
 
 import { type WebTemplate } from "./codec";
@@ -33,6 +32,7 @@ import {
 import { useConfigValue } from "~/shared/config";
 import { useNativeContextMenu } from "~/shared/hooks/useNativeContextMenu";
 import { CustomSidebarHeader } from "~/sidebar/custom-sidebar-header";
+import { SIDEBAR_SEARCH_CONTAINER_CLASS } from "~/sidebar/workspace-nav";
 import { type Tab } from "~/store/zustand/tabs";
 
 type SortOption = "alphabetical" | "reverse-alphabetical";
@@ -44,7 +44,6 @@ export function TemplatesSidebarContent({
 }) {
   const { t } = useLingui();
   const scrollContainerRef = useRef<HTMLDivElement>(null);
-  const searchRef = useSquircleRef<HTMLDivElement>();
   const [search, setSearch] = useState("");
   const [sortOption, setSortOption] = useState<SortOption>("alphabetical");
   const autoPrompt = useConfigValue("auto_summary_prompt");
@@ -384,16 +383,14 @@ export function TemplatesSidebarContent({
         </CustomSidebarHeader>
 
         <div className="pb-2">
-          <div
-            ref={searchRef}
-            className={cn([
-              "border-border bg-accent/50 flex h-8 w-full shrink-0 items-center gap-2 rounded-lg border px-3",
-              "focus-within:bg-accent transition-colors",
-            ])}
-          >
-            <MagnifyingGlass className="text-muted-foreground h-4 w-4 shrink-0" />
+          <div className={SIDEBAR_SEARCH_CONTAINER_CLASS}>
+            <MagnifyingGlass
+              aria-hidden="true"
+              className="text-muted-foreground size-3.5 shrink-0"
+            />
             <input
               type="text"
+              aria-label={t`Search templates...`}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               onKeyDown={(e) => {
@@ -402,19 +399,21 @@ export function TemplatesSidebarContent({
                 }
               }}
               placeholder={t`Search templates...`}
-              className="placeholder:text-muted-foreground min-w-0 flex-1 bg-transparent text-sm placeholder:text-sm focus:outline-hidden"
+              className="placeholder:text-muted-foreground min-w-0 flex-1 bg-transparent text-[13px] placeholder:text-[13px] focus:outline-hidden"
             />
             {search && (
               <button
+                type="button"
                 onClick={() => setSearch("")}
                 className={cn([
-                  "h-4 w-4 shrink-0",
-                  "text-muted-foreground hover:text-muted-foreground",
+                  "h-4 w-4 shrink-0 rounded-xs",
+                  "text-muted-foreground hover:text-foreground",
+                  "focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-hidden",
                   "transition-colors",
                 ])}
                 aria-label={t`Clear search`}
               >
-                <X className="h-4 w-4" />
+                <X className="h-4 w-4" aria-hidden="true" />
               </button>
             )}
           </div>
