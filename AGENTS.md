@@ -478,3 +478,119 @@ Resolve conflicts by class:
    `clients/package-lock.json` are fork-owned: keep the `workspaces` entry,
    then regenerate the lockfile with `npm install` in `clients/`.
 6. Run the repo checks before you push the merge.
+
+## Mandatory Golden Path Protection and Regression Verification
+
+Every code change must preserve the repository's golden user paths, business
+invariants, architectural ADRs, and verification infrastructure. Executable
+verification takes precedence over prose assumptions.
+
+### Canonical sources of truth
+
+| Concern | Canonical location |
+| --- | --- |
+| Golden path registry | [`verification/golden-paths.json`](verification/golden-paths.json) |
+| Business invariant registry | [`verification/invariants.json`](verification/invariants.json) |
+| Formal specifications & defective controls | [`verification/specs/`](verification/specs/) and [`verification/spec-map.json`](verification/spec-map.json) |
+| Production & audit incident regressions | [`verification/incident-regressions.json`](verification/incident-regressions.json) |
+| Core architectural ADRs | [`docs/adr/README.md`](docs/adr/README.md) (`docs/adr/0001-*.md`..`0013-*.md`) |
+| Change-impact analysis engine | [`verification/change-impact.mjs`](verification/change-impact.mjs) |
+| Registry & architectural enforcement | [`verification/validate-registry.mjs`](verification/validate-registry.mjs), [`verification/enforce-architecture.mjs`](verification/enforce-architecture.mjs) |
+| Verification & `AGENTS.md` integrity guard | [`verification/verify-integrity.mjs`](verification/verify-integrity.mjs) |
+| Mutation testing engine & baselines | [`verification/mutation/run-mutations.mjs`](verification/mutation/run-mutations.mjs), [`verification/mutation/baseline.json`](verification/mutation/baseline.json) |
+| Engineering quality dashboard | [`verification/generate-dashboard.mjs`](verification/generate-dashboard.mjs), [`docs/audits/quality-dashboard.md`](docs/audits/quality-dashboard.md) |
+
+### Mandatory pre-implementation workflow
+
+Before modifying application code, every coding agent MUST:
+
+1. Read this `AGENTS.md` and applicable directory-specific `AGENTS.md` files.
+2. Consult `verification/golden-paths.json` to identify all directly and
+   transitively affected golden paths (`node verification/change-impact.mjs --files <paths>`).
+3. Read the applicable ADRs in `docs/adr/README.md`.
+4. Identify the business invariants in `verification/invariants.json` that must
+   continue to hold even if the browser UI is bypassed.
+5. Inspect linked formal specifications (`verification/spec-map.json`) and
+   existing regression tests (`verification/incident-regressions.json`).
+6. Determine the verification tier and required checks (Tier 0–5) that apply.
+7. Identify whether the change modifies an existing golden path or introduces
+   a new critical path that must be registered.
+
+### Mandatory implementation requirements
+
+During implementation, every coding agent MUST:
+
+- Preserve all registered business invariants at the strongest layer (domain,
+  database constraint, transactional boundary).
+- Use the single canonical owner (ADR-0001) instead of duplicating logic
+  (SSRF checks, role enums, transition maps, webhook HMAC, billing math).
+- Maintain explicit architectural boundaries (ADR-0002).
+- Update formal specifications (`verification/specs/*.tla`, `verification/formal/models.mjs`,
+  `verification/spec-map.json`) and conformance tests whenever state-machine
+  behavior intentionally changes (ADR-0005).
+- Follow the 9-step incident regression loop (ADR-0010) for every confirmed
+  defect: reproduce, root-cause, failing test first, fix, verify, audit sibling
+  modules, extend class verification, and register in
+  `verification/incident-regressions.json`.
+- Add positive, negative, boundary, adversarial, and concurrency tests as
+  appropriate.
+- Register every newly introduced critical path or route in
+  `verification/golden-paths.json` (ADR-0013).
+- Investigate and fix the root cause of every verification failure; never
+  weaken a guarantee to make a failing implementation pass.
+
+### Mandatory post-implementation workflow
+
+Before declaring any task complete, every coding agent MUST:
+
+1. Run change-impact analysis:
+   `node verification/change-impact.mjs --base origin/develop`
+2. Run Tier 0 golden path protection checks:
+   `make verify-golden-paths` (runs `validate-registry.mjs`,
+   `enforce-architecture.mjs`, `formal/model-checker.mjs`,
+   `verify-integrity.mjs`, and `node --test verification/test/*.test.mjs`).
+3. Run all impacted verification suites (`./dev/guardrails fast`,
+   `make -C server check`, `make check-queries`, `make verify-mutations`,
+   `make e2e` / `make tenant-isolation` / `./dev/social-gate` as impacted).
+4. Inspect the final diff to verify no unintended changes and confirm zero
+   verification mechanisms were weakened.
+5. Include concrete execution evidence (commands run, pass/fail counts, exact
+   commit SHA or working-tree state) and explicitly disclose any tests or
+   guarantees that could not be executed in the current environment.
+
+Work is **not complete** merely because code compiles or a narrow subset of
+unit tests passes.
+
+### Prohibited agent behavior
+
+Agents MUST NEVER:
+
+- Skip required verification or claim verification passed without execution evidence.
+- Delete or skip failing tests (`.skip`, `.todo`, `.only`, `t.Skip`), remove
+  assertions, or replace meaningful tests with superficial HTTP-200/render checks.
+- Modify snapshots solely to suppress failures or lower coverage, mutation
+  (`verification/mutation/baseline.json`), query, or bundle budgets without
+  explicit authorization.
+- Add unjustified `eslint-disable`, `@ts-ignore`, `@ts-nocheck`, `//nolint`, or
+  bypass flags in protected paths.
+- Remove golden paths, invariants, or regression records from `verification/*.json`.
+- Alter verification scripts or `.github/workflows/ci.yml` to exclude affected tests.
+- Remove, shorten, rewrite, or weaken pre-existing `AGENTS.md` instructions or
+  this mandatory verification section.
+
+### Protected verification files
+
+The following paths are protected by `verification/verify-integrity.mjs`,
+`clients/apps/web/test/ci-gates.test.ts`, and `.github/CODEOWNERS`:
+
+- `verification/**` (registries, formal specs, model checker, impact engine,
+  mutation runner & baselines, architectural enforcement, integrity guard, self-tests)
+- `docs/adr/**` and `AGENTS.md`
+- `.github/workflows/ci.yml`, `.github/workflows/nightly.yml`, `.github/CODEOWNERS`,
+  `.github/rulesets/**`
+- `dev/guardrails`, `dev/e2e-plan.mjs`, `dev/secret-scan.mjs`, `clients/eslint.config.mjs`
+- Core boundary, guardrail, conformance, adversarial security, and migration
+  tests across `clients/apps/web/test/` and `server/`
+
+Legitimate changes to protected verification files require an explicit,
+independently reviewed PR explaining why the verification policy is changing.

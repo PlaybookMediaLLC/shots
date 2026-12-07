@@ -1,0 +1,114 @@
+{
+  "schemaVersion": 1,
+  "specifications": [
+    {
+      "id": "SPEC-01",
+      "modelId": "ScheduledPostLifecycle",
+      "title": "ScheduledPost & PostWorkflowV2 Publishing Lifecycle",
+      "tlaFile": "verification/specs/ScheduledPostLifecycle.tla",
+      "defectiveTlaFile": "verification/specs/ScheduledPostLifecycleDefective.tla",
+      "expectedDefectiveViolation": "NoAutoRetryFromUnknownDelivery",
+      "goldenPaths": ["GP-09", "GP-07"],
+      "invariants": ["INV-07", "INV-08"],
+      "bounds": { "MaxAttempts": 3 },
+      "assumptions": [
+        "Provider outcomes are modeled nondeterministically as Published, Retry429, DefiniteFail, or Ambiguous.",
+        "LatePublicationWindow is 1 hour from scheduledFor.",
+        "Database CAS predicates execute atomically."
+      ],
+      "implementationFiles": [
+        "server/internal/temporalpublishing/workflow_v2.go",
+        "server/internal/temporalpublishing/activities.go",
+        "server/internal/temporalpublishing/automation.go",
+        "server/internal/publishing/repository.go",
+        "server/internal/product/content_draft_recovery.go"
+      ],
+      "conformanceTests": [
+        "server/internal/temporalpublishing/conformance_test.go",
+        "server/internal/temporalpublishing/workflow_v2_replay_test.go",
+        "server/internal/temporalpublishing/unknown_delivery_test.go"
+      ]
+    },
+    {
+      "id": "SPEC-02",
+      "modelId": "CampaignApprovalLifecycle",
+      "title": "Campaign & CampaignPost Approval State Machine",
+      "tlaFile": "verification/specs/CampaignApprovalLifecycle.tla",
+      "defectiveTlaFile": "verification/specs/CampaignApprovalLifecycleDefective.tla",
+      "expectedDefectiveViolation": "ApprovedRequiresMatchingCopyAndHuman",
+      "goldenPaths": ["GP-06"],
+      "invariants": ["INV-06", "INV-02"],
+      "bounds": { "MaxVersions": 3 },
+      "assumptions": [
+        "Models one campaign and one representative post across up to 3 copy revisions.",
+        "Approval decisions require a human session; API keys may only submit drafts."
+      ],
+      "implementationFiles": [
+        "clients/apps/web/lib/tenant/campaign-status.ts",
+        "server/internal/product/campaign_transitions.go",
+        "server/internal/product/launch.go",
+        "server/internal/product/campaign_schedule.go",
+        "server/internal/product/approvals.go"
+      ],
+      "conformanceTests": [
+        "clients/apps/web/test/formal-conformance.test.ts",
+        "clients/apps/web/test/campaign-status.test.ts",
+        "server/internal/product/conformance_test.go"
+      ]
+    },
+    {
+      "id": "SPEC-03",
+      "modelId": "BillingEntitlementSync",
+      "title": "Billing Entitlement Sync, Idempotent Credit Grants & Single-Use Quota Refunds",
+      "tlaFile": "verification/specs/BillingEntitlementSync.tla",
+      "defectiveTlaFile": "verification/specs/BillingEntitlementSyncDefective.tla",
+      "expectedDefectiveViolation": "QuotaNonNegative",
+      "goldenPaths": ["GP-04"],
+      "invariants": ["INV-04", "INV-05"],
+      "bounds": { "MaxEvents": 2, "PackSize": 2, "MaxQuotaUsed": 2 },
+      "assumptions": [
+        "Up to 2 distinct billing events and 2 distinct credit pack references may arrive out-of-order and replay arbitrarily.",
+        "Database unique indexes enforce (provider, eventId) and (provider, reference).",
+        "Quota refund closures use sync.Once."
+      ],
+      "implementationFiles": [
+        "clients/apps/web/lib/billing/stripe-events.ts",
+        "clients/apps/web/lib/billing/signature.ts",
+        "server/internal/product/billing.go",
+        "server/internal/product/credits.go",
+        "server/internal/product/quota.go",
+        "server/internal/workspaceplan/capacity.go"
+      ],
+      "conformanceTests": [
+        "clients/apps/web/test/formal-conformance.test.ts",
+        "clients/apps/web/test/ai-credit-metering.test.ts",
+        "server/internal/product/conformance_test.go"
+      ]
+    },
+    {
+      "id": "SPEC-04",
+      "modelId": "WorkspaceDeletionAndOAuth",
+      "title": "Workspace Deletion Monotonic Lifecycle & Agent OAuth Single-Use PKCE Exchange",
+      "tlaFile": "verification/specs/WorkspaceDeletionAndOAuth.tla",
+      "defectiveTlaFile": "verification/specs/WorkspaceDeletionAndOAuthDefective.tla",
+      "expectedDefectiveViolation": "PurgeIrreversible",
+      "goldenPaths": ["GP-03", "GP-12"],
+      "invariants": ["INV-12", "INV-14"],
+      "bounds": { "Workspaces": 1, "Codes": 1 },
+      "assumptions": [
+        "Workspace deletion row is locked FOR UPDATE during state transitions.",
+        "Agent OAuth exchange checks member role IN (owner, admin) FOR SHARE and atomically claims exchangedAt IS NULL."
+      ],
+      "implementationFiles": [
+        "server/internal/product/deletion.go",
+        "server/internal/product/agent_access.go",
+        "server/internal/maintenance/workspaces.go"
+      ],
+      "conformanceTests": [
+        "server/internal/product/conformance_test.go",
+        "server/internal/product/adversarial_security_test.go",
+        "server/internal/product/agent_access_integration_test.go"
+      ]
+    }
+  ]
+}

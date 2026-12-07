@@ -1,0 +1,213 @@
+{
+  "ok": true,
+  "timestamp": "2026-12-07T00:30:34.757Z",
+  "total": 16,
+  "killed": 16,
+  "survivedCount": 0,
+  "erroredCount": 0,
+  "overallScore": 1,
+  "moduleScores": {
+    "clients/apps/web/lib/auth/permissions.ts": {
+      "killed": 3,
+      "total": 3,
+      "score": 1
+    },
+    "clients/apps/web/lib/tenant/campaign-status.ts": {
+      "killed": 2,
+      "total": 2,
+      "score": 1
+    },
+    "clients/apps/web/lib/billing/signature.ts": {
+      "killed": 1,
+      "total": 1,
+      "score": 1
+    },
+    "clients/apps/web/lib/tenant/object-key.ts": {
+      "killed": 2,
+      "total": 2,
+      "score": 1
+    },
+    "clients/apps/web/lib/audit/drain-schema.ts": {
+      "killed": 1,
+      "total": 1,
+      "score": 1
+    },
+    "clients/apps/web/lib/launch/safe-fetch.ts": {
+      "killed": 2,
+      "total": 2,
+      "score": 1
+    },
+    "server/internal/workspaceplan/capacity.go": {
+      "killed": 1,
+      "total": 1,
+      "score": 1
+    },
+    "server/internal/temporalpublishing/automation.go": {
+      "killed": 1,
+      "total": 1,
+      "score": 1
+    },
+    "server/internal/product/quota.go": {
+      "killed": 1,
+      "total": 1,
+      "score": 1
+    },
+    "server/internal/publicnet/address.go": {
+      "killed": 1,
+      "total": 1,
+      "score": 1
+    },
+    "server/internal/publishing/auth.go": {
+      "killed": 1,
+      "total": 1,
+      "score": 1
+    }
+  },
+  "baselineViolations": [],
+  "results": [
+    {
+      "id": "MUT-AUTH-01",
+      "file": "clients/apps/web/lib/auth/permissions.ts",
+      "category": "removed-auth-check",
+      "description": "Ignore permission-group deniedPermissions in accessAllows",
+      "status": "killed",
+      "exitCode": 1,
+      "durationMs": 1727
+    },
+    {
+      "id": "MUT-AUTH-02",
+      "file": "clients/apps/web/lib/auth/permissions.ts",
+      "category": "privilege-escalation",
+      "description": "Normalize unknown role to admin instead of viewer",
+      "status": "killed",
+      "exitCode": 1,
+      "durationMs": 1733
+    },
+    {
+      "id": "MUT-AUTH-03",
+      "file": "clients/apps/web/lib/auth/permissions.ts",
+      "category": "reversed-condition",
+      "description": "Invert needsShotsTwoFactor check so password users bypass 2FA",
+      "status": "killed",
+      "exitCode": 1,
+      "durationMs": 643
+    },
+    {
+      "id": "MUT-CMP-01",
+      "file": "clients/apps/web/lib/tenant/campaign-status.ts",
+      "category": "invalid-state-transition",
+      "description": "Allow approving a DRAFT post directly without review",
+      "status": "killed",
+      "exitCode": 1,
+      "durationMs": 1277
+    },
+    {
+      "id": "MUT-CMP-02",
+      "file": "clients/apps/web/lib/tenant/campaign-status.ts",
+      "category": "invalid-state-transition",
+      "description": "Allow campaign DRAFT -> APPROVED without READY_FOR_REVIEW",
+      "status": "killed",
+      "exitCode": 1,
+      "durationMs": 1257
+    },
+    {
+      "id": "MUT-BILL-01",
+      "file": "clients/apps/web/lib/billing/signature.ts",
+      "category": "disabled-validation",
+      "description": "Bypass HMAC webhook signature verification (always return true)",
+      "status": "killed",
+      "exitCode": 1,
+      "durationMs": 1600
+    },
+    {
+      "id": "MUT-OBJ-01",
+      "file": "clients/apps/web/lib/tenant/object-key.ts",
+      "category": "broken-tenant-filter",
+      "description": "Skip per-segment traversal validation in assertTenantObjectKey",
+      "status": "killed",
+      "exitCode": 1,
+      "durationMs": 1689
+    },
+    {
+      "id": "MUT-OBJ-02",
+      "file": "clients/apps/web/lib/tenant/object-key.ts",
+      "category": "broken-tenant-filter",
+      "description": "Disable organization prefix check in assertTenantObjectKey",
+      "status": "killed",
+      "exitCode": 1,
+      "durationMs": 1682
+    },
+    {
+      "id": "MUT-SSRF-01",
+      "file": "clients/apps/web/lib/audit/drain-schema.ts",
+      "category": "disabled-validation",
+      "description": "Disable SSRF private-address check in validateDrainEndpoint",
+      "status": "killed",
+      "exitCode": 1,
+      "durationMs": 1312
+    },
+    {
+      "id": "MUT-SSRF-02",
+      "file": "clients/apps/web/lib/launch/safe-fetch.ts",
+      "category": "changed-operator",
+      "description": "Allow AWS/GCP metadata 169.254.0.0/16 in isPublicAddress",
+      "status": "killed",
+      "exitCode": 1,
+      "durationMs": 1304
+    },
+    {
+      "id": "MUT-SSRF-03",
+      "file": "clients/apps/web/lib/launch/safe-fetch.ts",
+      "category": "disabled-validation",
+      "description": "Allow .internal hostnames in isReservedHostname",
+      "status": "killed",
+      "exitCode": 1,
+      "durationMs": 1293
+    },
+    {
+      "id": "MUT-GO-PLAN-01",
+      "file": "server/internal/workspaceplan/capacity.go",
+      "category": "changed-operator",
+      "description": "Ignore expired past_due GraceUntil boundary in workspaceplan.Resolve",
+      "status": "killed",
+      "exitCode": 1,
+      "durationMs": 2685
+    },
+    {
+      "id": "MUT-GO-PUB-01",
+      "file": "server/internal/temporalpublishing/automation.go",
+      "category": "broken-retry-behavior",
+      "description": "Re-introduce MaximumAttempts: 2 on non-idempotent RunAutomation (REG-05)",
+      "status": "killed",
+      "exitCode": 1,
+      "durationMs": 7509
+    },
+    {
+      "id": "MUT-GO-QUOTA-01",
+      "file": "server/internal/product/quota.go",
+      "category": "broken-idempotency",
+      "description": "Remove sync.Once guard in singleUseRefund allowing double refund underflow (REG-09)",
+      "status": "killed",
+      "exitCode": 1,
+      "durationMs": 45647
+    },
+    {
+      "id": "MUT-GO-SSRF-01",
+      "file": "server/internal/publicnet/address.go",
+      "category": "disabled-validation",
+      "description": "Accept non-canonical numeric/octal IPv4 TLD in publicnet.IsPublicHost",
+      "status": "killed",
+      "exitCode": 1,
+      "durationMs": 50347
+    },
+    {
+      "id": "MUT-GO-AUTH-01",
+      "file": "server/internal/publishing/auth.go",
+      "category": "concurrency-race",
+      "description": "Replace one-shot atomic Swap(nil) with non-consuming Load() in AuthorizationMemo",
+      "status": "killed",
+      "exitCode": 1,
+      "durationMs": 5383
+    }
+  ]
+}

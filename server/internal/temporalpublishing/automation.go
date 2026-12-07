@@ -312,8 +312,8 @@ func runAutomations(ctx workflow.Context, input WorkflowInput, job PreparedPubli
 	}
 	stepCtx := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{
 		TaskQueue: input.ActivityTaskQueue, StartToCloseTimeout: 2 * time.Minute,
-		// One retry for a dropped connection; the receipt makes it safe.
-		RetryPolicy: &temporal.RetryPolicy{MaximumAttempts: 2},
+		// Provider mutations are not idempotent: never auto-retry a follow-up write.
+		RetryPolicy: &temporal.RetryPolicy{MaximumAttempts: 1},
 	})
 	settled := map[string]bool{}
 	for _, step := range steps {

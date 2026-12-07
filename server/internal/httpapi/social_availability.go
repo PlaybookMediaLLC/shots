@@ -35,7 +35,11 @@ func (s *Server) socialConnectionAvailability(w http.ResponseWriter, r *http.Req
 		return
 	}
 	if decision == nil || !decision.Allowed {
-		denied := &product.FeatureNotEntitledError{Feature: "content:drafts", RequiredPlan: "pro"}
+		requiredPlan := "free"
+		if decision != nil && decision.RequiredPlan != "" {
+			requiredPlan = decision.RequiredPlan
+		}
+		denied := &product.FeatureNotEntitledError{Feature: "content:drafts", RequiredPlan: requiredPlan}
 		if decision != nil {
 			denied.CurrentPlan = decision.CurrentPlan
 		}

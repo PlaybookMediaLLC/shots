@@ -1075,7 +1075,9 @@ func revisePost(ctx context.Context, tx *ent.Tx, post *ent.CampaignPost, expecte
 	if err := requireAllowedCopy(ctx, tx.Client(), post.OrganizationID, nil, title, copyText, callToAction); err != nil {
 		return err
 	}
-	update := tx.CampaignPost.UpdateOneID(post.ID).Where(campaignpost.Copy(expectedCopy)).SetCopy(copyText)
+	update := tx.CampaignPost.UpdateOneID(post.ID).
+		Where(campaignpost.Copy(expectedCopy), campaignpost.StatusEQ(post.Status)).
+		SetCopy(copyText)
 	if edit.Claims != nil {
 		update.SetClaims(edit.Claims)
 	}
@@ -1098,9 +1100,9 @@ func revisePost(ctx context.Context, tx *ent.Tx, post *ent.CampaignPost, expecte
 			ClearApprovedAt().ClearApprovedByUserID()
 	case campaignpost.StatusAPPROVED:
 		update.SetStatus(campaignpost.StatusDRAFT).ClearApprovedAt().ClearApprovedByUserID()
-	case campaignpost.StatusNEEDS_CHANGES, campaignpost.StatusREJECTED:
-		// Revised copy goes back through review.
-		update.SetStatus(campaignpost.StatusDRAFT)
+	case campaignpost.StatusREADY_FOR_REVIEW, campaignpost.StatusNEEDS_CHANGES, campaignpost.StatusREJECTED:
+		// Revised copy goes back through review; never mutate copy in place while awaiting approval.
+		update.SetStatus(campaignpost.StatusDRAFT).ClearApprovedAt().ClearApprovedByUserID()
 	}
 	if callToAction == "" {
 		update.ClearCallToAction()

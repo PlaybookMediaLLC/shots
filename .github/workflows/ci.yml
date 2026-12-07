@@ -954,6 +954,63 @@ jobs:
             clients/apps/web/test-results/
           if-no-files-found: ignore
 
+  # Tier 0 golden path registry, ADR architectural enforcement, formal state-machine
+  # model checking, AGENTS.md/verification integrity, and change-impact reporting.
+  # Runs on every event and is never skippable.
+  golden-path-verification:
+    name: Golden path verification
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Validate golden path, invariant, spec, and regression registries
+        run: node verification/validate-registry.mjs
+      - name: Enforce architectural ADRs
+        run: node verification/enforce-architecture.mjs
+      - name: Verify formal state-machine specifications and defective controls
+        run: node verification/formal/model-checker.mjs
+      - name: Verify verification infrastructure and AGENTS.md integrity
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          BASE="${PR_BASE:-${PUSH_BEFORE:-}}"
+          if [[ -n "$BASE" && "$BASE" != "0000000000000000000000000000000000000000" ]] && git rev-parse --verify --quiet "$BASE" >/dev/null; then
+            node verification/verify-integrity.mjs --base "$BASE"
+          elif git rev-parse --verify --quiet HEAD^1 >/dev/null; then
+            node verification/verify-integrity.mjs --base HEAD^1
+          else
+            node verification/verify-integrity.mjs
+          fi
+      - name: Run verification infrastructure self-tests
+        run: node --test verification/test/*.test.mjs
+      - name: Report change-impact analysis
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          BASE="${PR_BASE:-${PUSH_BEFORE:-}}"
+          {
+            echo '### Change-Impact Analysis'
+            echo '```json'
+            if [[ -n "$BASE" && "$BASE" != "0000000000000000000000000000000000000000" ]] && git rev-parse --verify --quiet "$BASE" >/dev/null; then
+              node verification/change-impact.mjs --base "$BASE"
+            elif git rev-parse --verify --quiet HEAD^1 >/dev/null; then
+              node verification/change-impact.mjs --base HEAD^1
+            else
+              node verification/change-impact.mjs --files ""
+            fi
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
   # The one required status check. It used to require the client checks and
   # the web image only, so a pull request could merge into develop with the
   # Go suite, the API contract gate, the native clients, the social gate and
@@ -963,6 +1020,7 @@ jobs:
     name: CI validation
     needs:
       - plan
+      - golden-path-verification
       - web-image
       - backend-image
       - collab-image
