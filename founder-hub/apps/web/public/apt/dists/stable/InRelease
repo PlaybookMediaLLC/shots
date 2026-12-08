@@ -5,39 +5,39 @@ Origin: Shots Founder Hub
 Label: Shots Founder Hub
 Suite: stable
 Codename: stable
-Version: 1.7.1
-Date: Sat, 05 Dec 2026 18:25:33 GMT
+Version: 1.7.3
+Date: Sun, 06 Dec 2026 18:49:08 GMT
 Architectures: amd64 arm64
 Components: main
 Description: Shots Founder Hub stable desktop releases
 MD5Sum:
- 2a38e2a5518efbf47c741139609ae196 670 main/binary-amd64/Packages
- 64e53af2dbc8addaea788ad0e0682834 448 main/binary-amd64/Packages.gz
- 0e30843f86f4a243f8ddd8b778a01b0a 670 main/binary-arm64/Packages
- eaf0dfcc5bc9db76eb5155c8636e9511 446 main/binary-arm64/Packages.gz
+ 96c5f157573ea51954e8ff258b630f75 670 main/binary-amd64/Packages
+ 65d20541465b15b48e405374fc0049e5 447 main/binary-amd64/Packages.gz
+ 82fe4880ade9912b54764116ba613845 670 main/binary-arm64/Packages
+ 5838ecd2b73c44068c4f9bee8bbfcf3a 447 main/binary-arm64/Packages.gz
 SHA1:
- 28df097ad97f871bfdcdd0959d0f7c2dfd11f899 670 main/binary-amd64/Packages
- 972d9409fc6c88ea838e12c7dca2ec69958bbc3d 448 main/binary-amd64/Packages.gz
- 3a61ba20faee49beb8fb0b0f97b6543d58c32bcd 670 main/binary-arm64/Packages
- bea6a01e9e96b9581ef8788b33a4d2471c4da89f 446 main/binary-arm64/Packages.gz
+ 33966bea5d7c1018639db4343811cf1efdaa258a 670 main/binary-amd64/Packages
+ 5e4b2813645eb3bb331261baf86d38246ba84667 447 main/binary-amd64/Packages.gz
+ 24f5d053cabc42e9bf47c92ecc31ff0b801e4f53 670 main/binary-arm64/Packages
+ 505bc945141c8a9a6ed1662a090a9c22ab908ca5 447 main/binary-arm64/Packages.gz
 SHA256:
- e685d3b574164ffb4f3f335ccea83bca6de33f024a9fbc1da6f1266a6d32a410 670 main/binary-amd64/Packages
- b8fc0c7b7f99d69101ade046f601f7c6d8497c33561324c4ccb04d29707d5ea5 448 main/binary-amd64/Packages.gz
- 8a5e89c3518488a3dec8414a493be9b8e1368dc4bf486c019e4e067896173493 670 main/binary-arm64/Packages
- c93909ba18a98fd2fe540591c334fe6794484d3acda940842341a1789d6a6f08 446 main/binary-arm64/Packages.gz
+ 4fbad8a8cb0475fd9f94f945bf6db9065a2c998484c7718325210b2934d3a601 670 main/binary-amd64/Packages
+ ab902fd63ed401b84ce67cb69d7de2ad65987bc171832e381a5f251edc77b186 447 main/binary-amd64/Packages.gz
+ 746350c837c4409add07317b61216d98c86e3476a1e67124bc9369ca120b975a 670 main/binary-arm64/Packages
+ aec819ce9e46981f640f8a2d4bac8d46310f7c81356c1b62f0c24a3186da3ed2 447 main/binary-arm64/Packages.gz
 -----BEGIN PGP SIGNATURE-----
 
-iQIzBAEBCgAdFiEEm/6/ef85ucgOG6YV+OWRf93MGkgFAmsUV5AACgkQ+OWRf93M
-Gkg+Vw/+OjoSo54O4IZSDkgi3HKFzqVpqp9vSA7Wm5DDJRvBuaiJoSZMGHRJokrI
-8Zx6k4zTmxKXTTjQEW1gd6QesN91b8Jb03hNEo+FKDg8P+djtSzB4Wmnl/KkzAM1
-isVSFnWn46iW2Sho+LrmeNVdJ5tUwqsI9pfrn8Oro71PCei5HsETpAv/ecybIS5H
-VIz1TC0gCcNDa1BmGtMuEHnDHQeIiw7AznFTXgtrsyX5itO6UsTaqF6Uamm201jp
-FiQAvfJnszFshcp+G6IKXB3IIm/uEfRIHVUr9/0PtRMq1HMB+qJ4GamVWfddIEEv
-t4aTWCb7s60CT6doS7r6VLpZzya5/isZAbsXQLj4rsRin8WxKJ/ErPgFNJn91/Va
-LwkHL9feWKF3YEQUWB+AuTKnxmBwAgCl4yRe6WGwoTdZWaRv+gQi/cYo6/XwGBUj
-F9M0cvuYUiRmwLRpGsWQacjXtdyofbkh/gOjsPL+I9L9tdJPPYSVIsevQ3XFTyRK
-NEmc936DYe8gRHFEjuaJbgaR8YK9BiPDjPSulqi37hlnJ8rBmIA4s3UXTpiypzMU
-jBpDBK6D/OvHxsLVrrQHj9U/TbhYBFJvg2UcydTWGZKN9h3SZqQH6o0nxjwsLchX
-5Z16hqm+72hcZyuo3xkw7/wrqGGIgUs2GzdKuAqqkJbcdCBUI9E=
-=szIh
+iQIzBAEBCgAdFiEEm/6/ef85ucgOG6YV+OWRf93MGkgFAmsVrpIACgkQ+OWRf93M
+Gkhw1RAAjbvGomvH0zaDcY2jK16MYjqGKconOOwAtsSYBTj9sK5TxlKEH5qZuFwT
+2BLmoKB6xcGyAEC6W0aP68rPQcpRU7H8kEgUsJxn5KkEfc0W5RAKKfAcchVDi5G7
+QcG01hCbGerfXJ9XwHDEjqF4YgPjIsQlQjfWKCs2AZPianLZRFeKvrB3BGKs/XrA
+coSRGkPwXYMeA9WgI5k9c0T9ci5R2kIfaOhV5c4HZppDOtWXUmGZ6s4xkNhqWl6S
+NRkdrr6Bsmf0tsyR57C60P5Efph0IQyyr1sLdcV2Ni3kEIMfOWb4De/vo3kLa7ZJ
+zUQlAhWiknVH9yGL34r9tdTeOQ4we+h0N5sBSsbAzlxCjuCs1NufrO6wovh19C8K
+MO9APiiZdNogZI+HURXrjManOHhA1Qs0PyIhtuRS+LQrAexQM9tngVxf+nvm8Nym
+Z9nqsJBx3/VBvHKiRyEcFZ6piImpGwGl741hSgWnOZLLcsBklDFZvu87NIhXWAwU
+nGK6xty1FvtBjRGgg911YXY1nSaGXSKuro14E4kimbJqF/nAI7ThuQfynSg6cli7
+n6Zw0s2h7E2KRc007MuY/OiLu5HFGiYpja0l2JdZGPOF2mHIaDaBZ2fGIDMf83oC
+PKNikct/cVvYG1PzloiaBhUKRViyjn0dZduduXAJpWTIK9nVg+I=
+=fI+e
 -----END PGP SIGNATURE-----
