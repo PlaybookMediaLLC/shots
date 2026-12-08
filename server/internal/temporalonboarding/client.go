@@ -48,8 +48,13 @@ func InputFor(run *product.OnboardingRunRecord, started product.Actor, seedSurfa
 		TokenBudget: run.TokenBudget, TokensUsed: run.TokensUsed, ModelCostMicros: run.ModelCostMicros, URL: run.URL}
 }
 
+var errTemporalNotConfigured = errors.New("onboarding temporal client is not configured")
+
 // Start starts the workflow for a run that just finished its fast path.
 func (c *Client) Start(ctx context.Context, run *product.OnboardingRunRecord, started product.Actor) error {
+	if c == nil || c.Temporal == nil {
+		return errTemporalNotConfigured
+	}
 	handle, err := c.Temporal.ExecuteWorkflow(ctx, StartOptions(run), WorkflowName, InputFor(run, started, c.SeedSurfaces))
 	if err != nil {
 		return err
@@ -72,18 +77,34 @@ func (c *Client) Start(ctx context.Context, run *product.OnboardingRunRecord, st
 	return nil
 }
 
-// Cancel signals the workspace's running workflow to stop.
-func (c *Client) Cancel(ctx context.Context, organizationID string) error {
+// CancelIfRunning signals the workspace's running workflow to stop and reports
+// whether a running workflow existed.
+func (c *Client) CancelIfRunning(ctx context.Context, organizationID string) (bool, error) {
+	if c == nil || c.Temporal == nil {
+		return false, errTemporalNotConfigured
+	}
 	err := c.Temporal.SignalWorkflow(ctx, product.OnboardingWorkflowID(organizationID), "", CancelSignal, nil)
 	var notFound *serviceerror.NotFound
 	if errors.As(err, &notFound) {
-		return nil
+		return false, nil
 	}
+	if err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+// Cancel signals the workspace's running workflow to stop.
+func (c *Client) Cancel(ctx context.Context, organizationID string) error {
+	_, err := c.CancelIfRunning(ctx, organizationID)
 	return err
 }
 
 // Progress asks the run's workflow for its progress.
 func (c *Client) Progress(ctx context.Context, run *product.OnboardingRunRecord) (*onboarding.Progress, error) {
+	if c == nil || c.Temporal == nil {
+		return nil, errTemporalNotConfigured
+	}
 	value, err := c.Temporal.QueryWorkflow(ctx, run.WorkflowID, "", ProgressQuery)
 	if err != nil {
 		return nil, err

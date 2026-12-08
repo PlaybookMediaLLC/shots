@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/mock"
 	commonpb "go.temporal.io/api/common/v1"
 	enumspb "go.temporal.io/api/enums/v1"
+	"go.temporal.io/api/serviceerror"
 	workflowpb "go.temporal.io/api/workflow/v1"
 	"go.temporal.io/api/workflowservice/v1"
 	"go.temporal.io/sdk/activity"
@@ -301,4 +302,74 @@ func TestStartUsesOneWorkflowPerWorkspace(t *testing.T) {
 			t.Fatalf("input %+v", input)
 		}
 	}
+}
+
+func TestStageFailureMarksPartialAndFinishRunErrorPropagates(t *testing.T) {
+	// 1. A failed EnrichProfile stage marks the run partial (stage_failed), not completed.
+	f := &fakes{
+		crawl: func(page string) (PageOutcome, error) {
+			return PageOutcome{Changed: true, Fetched: true, URL: page}, nil
+		},
+		enrichProfile: func(BatchInput) (ModelOutcome, error) {
+			return ModelOutcome{}, temporal.NewNonRetryableApplicationError("model refused", ErrRefused, nil)
+		},
+	}
+	run(t, newEnvironment(t, f), runInput(2, 25))
+	if f.finish.Status != product.OnboardingPartial || f.finish.ErrorCode != "stage_failed" {
+		t.Fatalf("expected partial/stage_failed when EnrichProfile fails, got %+v", f.finish)
+	}
+
+	// 2. A failing FinishRun activity is returned as a workflow error instead of swallowed.
+	f2 := &fakes{}
+	env := newEnvironment(t, f2)
+	env.RegisterActivityWithOptions(func(context.Context, Input, Finish) error {
+		return temporal.NewNonRetryableApplicationError("db unavailable", ErrRefused, nil)
+	}, activity.RegisterOptions{Name: FinishRunActivity})
+	env.ExecuteWorkflow(Workflow, runInput(1, 25))
+	var appErr *temporal.ApplicationError
+	if !errors.As(env.GetWorkflowError(), &appErr) || appErr.Type() != ErrRefused {
+		t.Fatalf("expected Workflow to propagate FinishRunActivity %q error, got %v", ErrRefused, env.GetWorkflowError())
+	}
+}
+
+func TestClientCancelIfRunning(t *testing.T) {
+	t.Run("nil client returns error", func(t *testing.T) {
+		var c *Client
+		found, err := c.CancelIfRunning(context.Background(), "org-1")
+		if found || !errors.Is(err, errTemporalNotConfigured) {
+			t.Fatalf("got (%v, %v), want (false, errTemporalNotConfigured)", found, err)
+		}
+		found, err = (&Client{}).CancelIfRunning(context.Background(), "org-1")
+		if found || !errors.Is(err, errTemporalNotConfigured) {
+			t.Fatalf("got (%v, %v), want (false, errTemporalNotConfigured)", found, err)
+		}
+	})
+
+	t.Run("running workflow returns true nil", func(t *testing.T) {
+		tc := &mocks.Client{}
+		tc.On("SignalWorkflow", mock.Anything, product.OnboardingWorkflowID("org-1"), "", CancelSignal, nil).Return(nil)
+		found, err := (&Client{Temporal: tc}).CancelIfRunning(context.Background(), "org-1")
+		if !found || err != nil {
+			t.Fatalf("got (%v, %v), want (true, nil)", found, err)
+		}
+	})
+
+	t.Run("NotFound returns false nil", func(t *testing.T) {
+		tc := &mocks.Client{}
+		tc.On("SignalWorkflow", mock.Anything, product.OnboardingWorkflowID("org-1"), "", CancelSignal, nil).Return(serviceerror.NewNotFound("closed"))
+		found, err := (&Client{Temporal: tc}).CancelIfRunning(context.Background(), "org-1")
+		if found || err != nil {
+			t.Fatalf("got (%v, %v), want (false, nil)", found, err)
+		}
+	})
+
+	t.Run("transient error returns false and error", func(t *testing.T) {
+		boom := errors.New("rpc unavailable")
+		tc := &mocks.Client{}
+		tc.On("SignalWorkflow", mock.Anything, product.OnboardingWorkflowID("org-1"), "", CancelSignal, nil).Return(boom)
+		found, err := (&Client{Temporal: tc}).CancelIfRunning(context.Background(), "org-1")
+		if found || !errors.Is(err, boom) {
+			t.Fatalf("got (%v, %v), want (false, %v)", found, err, boom)
+		}
+	})
 }

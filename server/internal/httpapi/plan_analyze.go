@@ -2,11 +2,13 @@ package httpapi
 
 import (
 	"context"
-	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/product"
-	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/temporalpublishing"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"time"
+
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/product"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/temporalpublishing"
 )
 
 type PlanAnalyzeStore interface {
@@ -45,11 +47,17 @@ func (s *Server) calendarMutation(w http.ResponseWriter, r *http.Request) {
 	}
 	// Database commitment is the result. Wakeups are an optimization; the existing
 	// recovery dispatcher safely starts durable scheduled rows after a transient failure.
-	for _, id := range result.Cancelled {
-		_ = s.scheduler.Cancel(r.Context(), id)
-	}
-	for _, post := range result.Scheduled {
-		_ = s.scheduler.Start(r.Context(), temporalpublishing.ScheduleInput{OrganizationID: post.OrganizationID, PostID: post.ID, ScheduledFor: post.ScheduledFor})
+	if s.scheduler != nil {
+		for _, id := range result.Cancelled {
+			if err := s.scheduler.Cancel(r.Context(), id); err != nil {
+				slog.WarnContext(r.Context(), "calendar mutation cancel wakeup failed", "postId", id, "error", err)
+			}
+		}
+		for _, post := range result.Scheduled {
+			if err := s.scheduler.Start(r.Context(), temporalpublishing.ScheduleInput{OrganizationID: post.OrganizationID, PostID: post.ID, ScheduledFor: post.ScheduledFor}); err != nil {
+				slog.WarnContext(r.Context(), "calendar mutation schedule wakeup failed", "postId", post.ID, "error", err)
+			}
+		}
 	}
 	writeJSON(w, 200, result)
 }

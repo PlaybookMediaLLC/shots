@@ -13,6 +13,7 @@ import (
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/testsuite"
+	"go.temporal.io/sdk/workflow"
 
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/docsync"
 )
@@ -240,5 +241,28 @@ func TestClientUsesSignalWithStartWorkflow(t *testing.T) {
 	}
 	if stub.calls[1].workflowID != "docsync_drive_changes_conn_7" || stub.calls[1].signalName != DirtySignalName || stub.calls[1].workflowName != DriveChangesWorkflow || stub.calls[1].taskQueue != TaskQueue {
 		t.Fatalf("unexpected drive enqueue call: %+v", stub.calls[1])
+	}
+	var nilClient Client
+	if err := nilClient.EnqueueBindingSync(context.Background(), "org_1", "user_1", "bind_42"); err == nil {
+		t.Fatal("expected error when Temporal client is nil")
+	}
+}
+
+func TestBackfillBindingContinuesAsNewOnFinalDirtySignal(t *testing.T) {
+	var suite testsuite.WorkflowTestSuite
+	env := suite.NewTestWorkflowEnvironment()
+	runner := &fakeRunner{}
+	runner.onSync = func(_ int) {
+		env.SignalWorkflow(DirtySignalName, nil)
+	}
+	acts := &Activities{Runner: runner, recordHeartbeat: func(context.Context) {}}
+	env.RegisterWorkflowWithOptions(BackfillBinding, workflow.RegisterOptions{Name: BackfillWorkflowName})
+	env.RegisterActivityWithOptions(acts.SyncBinding, activity.RegisterOptions{Name: SyncBindingActivityName})
+	env.ExecuteWorkflow(BackfillBinding, BackfillInput{OrganizationID: "org_1", OwnerUserID: "user_1", BindingID: "bind_1"})
+	if !workflow.IsContinueAsNewError(env.GetWorkflowError()) {
+		t.Fatalf("expected ContinueAsNew error after %d passes, got %v", runner.syncCalls, env.GetWorkflowError())
+	}
+	if runner.syncCalls != maxDirtyRescans+1 {
+		t.Fatalf("expected %d passes before ContinueAsNew, got %d", maxDirtyRescans+1, runner.syncCalls)
 	}
 }

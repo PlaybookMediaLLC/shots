@@ -74,15 +74,20 @@ var guarded = &http.Client{
 	Timeout:   DefaultTimeout,
 }
 
+var unguardedTransport = newUnguardedTransport()
+
 var unguarded = &http.Client{
-	Timeout: DefaultTimeout,
+	Transport: unguardedTransport,
+	Timeout:   DefaultTimeout,
 }
 
 var guardedStreaming = &http.Client{
 	Transport: guardedTransport,
 }
 
-var unguardedStreaming = &http.Client{}
+var unguardedStreaming = &http.Client{
+	Transport: unguardedTransport,
+}
 
 var publicOnly = &http.Client{
 	Transport: guardedTransport,
@@ -107,6 +112,18 @@ func PublicClient() *http.Client { return publicOnly }
 // PublicStreamingClient enforces the same public-network and no-redirect policy
 // as PublicClient without a 10s overall deadline so large media streams are bounded by ctx.
 func PublicStreamingClient() *http.Client { return publicStreaming }
+
+func newUnguardedTransport() *http.Transport {
+	dialer := &net.Dialer{
+		Timeout:   30 * time.Second,
+		KeepAlive: 30 * time.Second,
+	}
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.DialContext = dialer.DialContext
+	transport.ResponseHeaderTimeout = 30 * time.Second
+	transport.MaxIdleConnsPerHost = 16
+	return transport
+}
 
 func newGuardedTransport() *http.Transport {
 	dialer := &net.Dialer{

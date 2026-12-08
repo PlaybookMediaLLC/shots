@@ -104,11 +104,51 @@ func scanGoSourceViolations(filename, src string, checkHTTPAPI bool) ([]string, 
 					violations = append(violations, pos(node)+": Schema.Create is forbidden (use reviewed SQL migrations in platformmigrations/sql)")
 				}
 			}
-			// 2. Forbid timeout-less package-level http helpers and http.DefaultClient.
+			// 2. Forbid timeout-less package-level http helpers, http.DefaultClient, and default servers.
 			if ident, ok := node.X.(*ast.Ident); ok && ident.Name == "http" {
 				switch node.Sel.Name {
-				case "DefaultClient", "Get", "Post", "PostForm", "Head":
-					violations = append(violations, pos(node)+": http."+node.Sel.Name+" has no timeout (construct an *http.Client with an explicit Timeout)")
+				case "DefaultClient", "Get", "Post", "PostForm", "Head", "ListenAndServe", "ListenAndServeTLS", "Serve", "ServeTLS":
+					violations = append(violations, pos(node)+": http."+node.Sel.Name+" has no timeout/header bounds (construct an *http.Client or *http.Server with explicit limits)")
+				}
+			}
+		case *ast.CallExpr:
+			// 2b. Forbid strings.TrimPrefix(..., "Bearer ") — missing "Bearer " would bypass auth; require strings.CutPrefix.
+			if isSelector(node.Fun, "strings", "TrimPrefix") && len(node.Args) == 2 {
+				if lit, ok := node.Args[1].(*ast.BasicLit); ok && lit.Kind == token.STRING {
+					if val, err := strconv.Unquote(lit.Value); err == nil && strings.EqualFold(strings.TrimSpace(val), "Bearer") {
+						violations = append(violations, pos(node)+": strings.TrimPrefix(..., \"Bearer \") is forbidden; use strings.CutPrefix so missing Bearer scheme fails closed")
+					}
+				}
+			}
+		case *ast.CompositeLit:
+			// 2c. Every http.Server literal must set non-zero ReadHeaderTimeout and MaxHeaderBytes.
+			if isSelector(node.Type, "http", "Server") {
+				var hasReadHeaderTimeout, hasMaxHeaderBytes bool
+				for _, elt := range node.Elts {
+					kv, ok := elt.(*ast.KeyValueExpr)
+					if !ok {
+						continue
+					}
+					ident, ok := kv.Key.(*ast.Ident)
+					if !ok {
+						continue
+					}
+					isZeroLit := func(expr ast.Expr) bool {
+						lit, ok := expr.(*ast.BasicLit)
+						return ok && lit.Kind == token.INT && lit.Value == "0"
+					}
+					switch ident.Name {
+					case "ReadHeaderTimeout":
+						hasReadHeaderTimeout = !isZeroLit(kv.Value)
+					case "MaxHeaderBytes":
+						hasMaxHeaderBytes = !isZeroLit(kv.Value)
+					}
+				}
+				if !hasReadHeaderTimeout {
+					violations = append(violations, pos(node)+": http.Server must explicitly set non-zero ReadHeaderTimeout")
+				}
+				if !hasMaxHeaderBytes {
+					violations = append(violations, pos(node)+": http.Server must explicitly set non-zero MaxHeaderBytes")
 				}
 			}
 		}
@@ -295,6 +335,41 @@ func outer(w http.ResponseWriter, r *http.Request) {
 			src:          `package httpapi; func f() { panic("boom") }`,
 			wantSubstr:   "panic() in httpapi",
 		},
+		{
+			name:       "strings.TrimPrefix Bearer blocked",
+			src:        `package p; import "strings"; func f(h string) string { return strings.TrimPrefix(h, "Bearer ") }`,
+			wantSubstr: `strings.TrimPrefix(..., "Bearer ")`,
+		},
+		{
+			name:       "strings.TrimPrefix Bearer without space blocked",
+			src:        `package p; import "strings"; func f(h string) string { return strings.TrimPrefix(h, "Bearer") }`,
+			wantSubstr: `strings.TrimPrefix(..., "Bearer ")`,
+		},
+		{
+			name:       "http.ListenAndServe blocked",
+			src:        `package p; import "net/http"; func f() { _ = http.ListenAndServe(":8080", nil) }`,
+			wantSubstr: "http.ListenAndServe",
+		},
+		{
+			name:       "http.Server missing ReadHeaderTimeout blocked",
+			src:        `package p; import "net/http"; func f() *http.Server { return &http.Server{MaxHeaderBytes: 1024} }`,
+			wantSubstr: "ReadHeaderTimeout",
+		},
+		{
+			name:       "http.Server zero ReadHeaderTimeout blocked",
+			src:        `package p; import "net/http"; func f() *http.Server { return &http.Server{ReadHeaderTimeout: 0, MaxHeaderBytes: 1024} }`,
+			wantSubstr: "ReadHeaderTimeout",
+		},
+		{
+			name:       "http.Server missing MaxHeaderBytes blocked",
+			src:        `package p; import ("net/http"; "time"); func f() *http.Server { return &http.Server{ReadHeaderTimeout: time.Second} }`,
+			wantSubstr: "MaxHeaderBytes",
+		},
+		{
+			name:       "http.Server zero MaxHeaderBytes blocked",
+			src:        `package p; import ("net/http"; "time"); func f() *http.Server { return &http.Server{ReadHeaderTimeout: time.Second, MaxHeaderBytes: 0} }`,
+			wantSubstr: "MaxHeaderBytes",
+		},
 	}
 
 	for _, tc := range cases {
@@ -309,15 +384,17 @@ func outer(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 
-	// Positive control: bounded body read, authenticated mux.Handle, and panic(http.ErrAbortHandler) pass.
+	// Positive control: bounded body read, authenticated mux.Handle, CutPrefix Bearer, compliant http.Server, and panic(http.ErrAbortHandler) pass.
 	okSrc := `package httpapi
-import ("io"; "net/http")
-func ok(s *Server, mux *http.ServeMux, w http.ResponseWriter, r *http.Request) {
+import ("io"; "net/http"; "strings"; "time")
+func ok(s *Server, mux *http.ServeMux, w http.ResponseWriter, r *http.Request) *http.Server {
+	_, _ = strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 	mux.Handle("GET /v1/items", s.authenticateProduct(http.HandlerFunc(func(w2 http.ResponseWriter, r2 *http.Request) {
 		r2.Body = http.MaxBytesReader(w2, r2.Body, 1<<20)
 		_, _ = io.ReadAll(r2.Body)
 	})))
 	if r == nil { panic(http.ErrAbortHandler) }
+	return &http.Server{ReadHeaderTimeout: 5 * time.Second, MaxHeaderBytes: 64 << 10}
 }
 `
 	if got, _, err := scanGoSourceViolations("ok.go", okSrc, true); err != nil || len(got) != 0 {

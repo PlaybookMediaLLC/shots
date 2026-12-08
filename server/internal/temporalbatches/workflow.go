@@ -43,19 +43,24 @@ const (
 // Workflow schedules a run's items in order. An item with no answer after its
 // retries is marked and the rest go on: one stuck item never holds up the others.
 func Workflow(ctx workflow.Context, input Input) error {
-	ctx = workflow.WithActivityOptions(ctx, workflow.ActivityOptions{
+	nextCtx := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{
 		StartToCloseTimeout: 3 * time.Minute,
+		HeartbeatTimeout:    30 * time.Second,
+		RetryPolicy:         &temporal.RetryPolicy{InitialInterval: 5 * time.Second, MaximumAttempts: 4},
+	})
+	unconfirmedCtx := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{
+		StartToCloseTimeout: 30 * time.Second,
 		RetryPolicy:         &temporal.RetryPolicy{InitialInterval: 5 * time.Second, MaximumAttempts: 4},
 	})
 	version := workflow.GetVersion(ctx, "batch-continue-as-new", workflow.DefaultVersion, 1)
 	for iteration := 0; ; iteration++ {
 		var done bool
-		err := workflow.ExecuteActivity(ctx, NextActivity, input).Get(ctx, &done)
+		err := workflow.ExecuteActivity(nextCtx, NextActivity, input).Get(ctx, &done)
 		if err != nil {
 			if temporal.IsCanceledError(err) {
 				return err
 			}
-			if err := workflow.ExecuteActivity(ctx, UnconfirmedActivity, input).Get(ctx, nil); err != nil {
+			if err := workflow.ExecuteActivity(unconfirmedCtx, UnconfirmedActivity, input).Get(ctx, nil); err != nil {
 				return err
 			}
 		} else if done {
@@ -89,6 +94,27 @@ type Activities struct {
 // and wakes their posts. The posts are committed either way: the once-a-minute
 // dispatcher starts a due post whose wakeup failed.
 func (a *Activities) Next(ctx context.Context, input Input) (bool, error) {
+	if activity.IsActivity(ctx) {
+		hbCtx, cancelHB := context.WithCancel(ctx)
+		exited := make(chan struct{})
+		go func() {
+			defer close(exited)
+			ticker := time.NewTicker(10 * time.Second)
+			defer ticker.Stop()
+			for {
+				select {
+				case <-hbCtx.Done():
+					return
+				case <-ticker.C:
+					activity.RecordHeartbeat(hbCtx)
+				}
+			}
+		}()
+		defer func() {
+			cancelHB()
+			<-exited
+		}()
+	}
 	started := time.Now()
 	for i := 0; i < batchItemsPerActivity; i++ {
 		if ctx.Err() != nil {
@@ -101,17 +127,19 @@ func (a *Activities) Next(ctx context.Context, input Input) (bool, error) {
 		if err != nil {
 			return false, err
 		}
-		var wakeup error
-		for _, postID := range step.Cancelled {
-			wakeup = errors.Join(wakeup, a.Publisher.Cancel(ctx, postID))
-		}
-		for _, post := range step.Scheduled {
-			wakeup = errors.Join(wakeup, a.Publisher.Start(ctx, temporalpublishing.ScheduleInput{
-				OrganizationID: post.OrganizationID, PostID: post.ID, ScheduledFor: post.ScheduledFor,
-			}))
-		}
-		if wakeup != nil {
-			slog.WarnContext(ctx, "batch post workflows were not woken", "run", input.RunID, "error", wakeup)
+		if a.Publisher != nil {
+			var wakeup error
+			for _, postID := range step.Cancelled {
+				wakeup = errors.Join(wakeup, a.Publisher.Cancel(ctx, postID))
+			}
+			for _, post := range step.Scheduled {
+				wakeup = errors.Join(wakeup, a.Publisher.Start(ctx, temporalpublishing.ScheduleInput{
+					OrganizationID: post.OrganizationID, PostID: post.ID, ScheduledFor: post.ScheduledFor,
+				}))
+			}
+			if wakeup != nil {
+				slog.WarnContext(ctx, "batch post workflows were not woken", "run", input.RunID, "error", wakeup)
+			}
 		}
 		if step.Done {
 			return true, nil
@@ -137,6 +165,9 @@ type Client struct{ Temporal client.Client }
 
 // StartBatchRun starts a run's workflow; a run already started is left alone.
 func (c *Client) StartBatchRun(ctx context.Context, organizationID, runID string) error {
+	if c == nil || c.Temporal == nil {
+		return errors.New("batch temporal client is not configured")
+	}
 	_, err := c.Temporal.ExecuteWorkflow(ctx, client.StartWorkflowOptions{
 		ID: "content-batch-submit-" + runID, TaskQueue: TaskQueue, WorkflowExecutionTimeout: 6 * time.Hour,
 		WorkflowIDConflictPolicy: enumspb.WORKFLOW_ID_CONFLICT_POLICY_USE_EXISTING,

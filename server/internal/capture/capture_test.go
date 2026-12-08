@@ -132,12 +132,18 @@ func TestCaptureOptionsAndPublicPageURL(t *testing.T) {
 	}
 	for raw, want := range map[string]bool{
 		"https://example.com/pricing": true, "http://example.com": true,
-		"ftp://example.com": false, "https://localhost:3000": false, "http://app.local": false,
+		"ftp://example.com": false, "https://localhost:3000": false, "https://localhost.:3000": false,
+		"http://app.local": false, "http://service.internal": false, "http://redis:6379": false,
 		"http://127.0.0.1": false, "http://10.0.0.8": false, "http://[::1]/": false,
-		"http://169.254.169.254/latest": false, "http://100.64.0.1": false, "http://8.8.8.8": true,
+		"http://0x7f000001/": false, "http://2130706433/": false,
+		"https://user:pass@example.com/": false,
+		"http://169.254.169.254/latest":  false, "http://100.64.0.1": false, "http://8.8.8.8": true,
 	} {
 		if PublicPageURL(raw) != want {
 			t.Errorf("PublicPageURL(%q) = %v, want %v", raw, !want, want)
 		}
+	}
+	if err := FromEnvironment().HTTP.CheckRedirect(nil, nil); !errors.Is(err, ErrUnsafeURL) {
+		t.Fatalf("FromEnvironment().HTTP.CheckRedirect err=%v, want ErrUnsafeURL", err)
 	}
 }

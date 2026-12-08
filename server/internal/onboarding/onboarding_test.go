@@ -296,3 +296,73 @@ func TestFastPathReusesAnUnchangedSiteWithoutFetchingOrCallingTheModel(t *testin
 		t.Fatalf("result %+v fetches %d model calls %d", result, site.total(), model.calls.Load())
 	}
 }
+
+type stubCancelStore struct {
+	Store
+	run           *product.OnboardingRunRecord
+	updatedStatus string
+	updateCalls   int
+}
+
+func (s *stubCancelStore) Authorize(context.Context, product.Actor) error { return nil }
+func (s *stubCancelStore) GetOnboardingRun(context.Context, product.Actor, string) (*product.OnboardingRunRecord, error) {
+	return s.run, nil
+}
+func (s *stubCancelStore) UpdateOnboardingRun(_ context.Context, _ product.Actor, _ string, update product.OnboardingRunUpdate) (*product.OnboardingRunRecord, error) {
+	s.updateCalls++
+	if update.Status != nil {
+		s.updatedStatus = *update.Status
+	}
+	cp := *s.run
+	cp.Status = s.updatedStatus
+	return &cp, nil
+}
+
+type stubRunningCanceller struct {
+	found bool
+	err   error
+	calls int
+}
+
+func (b *stubRunningCanceller) Start(context.Context, *product.OnboardingRunRecord, product.Actor) error {
+	return nil
+}
+func (b *stubRunningCanceller) Cancel(context.Context, string) error { return b.err }
+func (b *stubRunningCanceller) CancelIfRunning(context.Context, string) (bool, error) {
+	b.calls++
+	return b.found, b.err
+}
+func (b *stubRunningCanceller) Progress(context.Context, *product.OnboardingRunRecord) (*Progress, error) {
+	return nil, nil
+}
+
+func TestServiceCancelUsesRunningCancellerAndFallsBackToDB(t *testing.T) {
+	actor := product.Actor{OrganizationID: "org-1", UserID: "user-1"}
+
+	// 1. Workflow is running: Cancel signals it and leaves DB update to the workflow.
+	store := &stubCancelStore{run: &product.OnboardingRunRecord{ID: "run-1", Status: product.OnboardingRunning}}
+	bg := &stubRunningCanceller{found: true}
+	svc := &Service{Background: bg, Store: store}
+	got, err := svc.Cancel(context.Background(), actor, "run-1")
+	if err != nil || bg.calls != 1 || store.updateCalls != 0 || got.Status != product.OnboardingRunning {
+		t.Fatalf("running workflow cancel: got=%+v err=%v bgCalls=%d dbUpdates=%d", got, err, bg.calls, store.updateCalls)
+	}
+
+	// 2. Workflow is already gone (NotFound -> found=false, err=nil): Service updates DB to CANCELLED directly.
+	store = &stubCancelStore{run: &product.OnboardingRunRecord{ID: "run-2", Status: product.OnboardingRunning}}
+	bg = &stubRunningCanceller{found: false, err: nil}
+	svc = &Service{Background: bg, Store: store}
+	got, err = svc.Cancel(context.Background(), actor, "run-2")
+	if err != nil || bg.calls != 1 || store.updateCalls != 1 || got.Status != product.OnboardingCancelled {
+		t.Fatalf("missing workflow fallback cancel: got=%+v err=%v bgCalls=%d dbUpdates=%d", got, err, bg.calls, store.updateCalls)
+	}
+
+	// 3. Temporal transient error: Service falls back to recording CANCELLED in DB.
+	store = &stubCancelStore{run: &product.OnboardingRunRecord{ID: "run-3", Status: product.OnboardingRunning}}
+	bg = &stubRunningCanceller{found: false, err: errors.New("temporal unavailable")}
+	svc = &Service{Background: bg, Store: store}
+	got, err = svc.Cancel(context.Background(), actor, "run-3")
+	if err != nil || bg.calls != 1 || store.updateCalls != 1 || got.Status != product.OnboardingCancelled {
+		t.Fatalf("temporal error fallback cancel: got=%+v err=%v bgCalls=%d dbUpdates=%d", got, err, bg.calls, store.updateCalls)
+	}
+}

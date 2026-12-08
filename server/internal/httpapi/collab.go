@@ -3,11 +3,9 @@ package httpapi
 import (
 	"crypto/subtle"
 	"encoding/base64"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"os"
-	"strings"
 
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/product"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publishing"
@@ -28,8 +26,8 @@ func (s *Server) registerCollab(mux *http.ServeMux) {
 				writeError(w, http.StatusServiceUnavailable, "collaboration is not configured")
 				return
 			}
-			provided := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
-			if subtle.ConstantTimeCompare([]byte(provided), []byte(token)) != 1 {
+			provided, ok := extractBearerToken(r.Header.Get("Authorization"))
+			if !ok || subtle.ConstantTimeCompare([]byte(provided), []byte(token)) != 1 {
 				writeError(w, http.StatusUnauthorized, "unauthorized")
 				return
 			}
@@ -125,9 +123,7 @@ func (s *Server) storeCollabDocument(w http.ResponseWriter, r *http.Request) {
 	var input struct {
 		State string `json:"state"`
 	}
-	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, collabStateBodyLimit))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&input); err != nil {
+	if err := decodeJSONLimit(r, &input, collabStateBodyLimit); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid collaboration state")
 		return
 	}

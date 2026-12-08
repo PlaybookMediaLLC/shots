@@ -130,6 +130,9 @@ func (input PublishInput) Media() []publishing.MediaAsset {
 
 // uploadAll stages each file with the social API, in order.
 func (c *Client) uploadAll(ctx context.Context, token, organizationID string, media []publishing.MediaAsset) ([]any, error) {
+	if len(media) > 0 && c.assetReader == nil {
+		return nil, &Error{Status: http.StatusServiceUnavailable, message: "tenant asset storage is unavailable"}
+	}
 	images := []any{}
 	for _, file := range media {
 		asset, err := c.assetReader.Read(ctx, organizationID, file.ObjectKey)
@@ -610,7 +613,13 @@ func (c *Client) upload(ctx context.Context, token, objectKey, mediaType string,
 }
 
 func (c *Client) endpoint(relative string) string {
-	base, _ := url.Parse(c.baseURL + "/")
-	endpoint, _ := base.Parse(relative)
+	base, err := url.Parse(c.baseURL + "/")
+	if err != nil || base == nil {
+		return c.baseURL + "/" + strings.TrimLeft(relative, "/")
+	}
+	endpoint, err := base.Parse(relative)
+	if err != nil || endpoint == nil {
+		return c.baseURL + "/" + strings.TrimLeft(relative, "/")
+	}
 	return endpoint.String()
 }

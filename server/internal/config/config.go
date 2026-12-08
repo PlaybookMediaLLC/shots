@@ -212,9 +212,13 @@ func loadCommon(defaultPort int) (Common, error) {
 	if databaseURL == "" {
 		return Common{}, fmt.Errorf("DATABASE_URL is required")
 	}
+	port := envInt("PORT", defaultPort)
+	if port < 1 || port > 65535 {
+		return Common{}, fmt.Errorf("PORT must be between 1 and 65535")
+	}
 	return Common{
 		DatabaseURL: databaseURL,
-		Port:        envInt("PORT", defaultPort),
+		Port:        port,
 	}, nil
 }
 

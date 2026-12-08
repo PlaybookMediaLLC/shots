@@ -234,3 +234,31 @@ func TestDeletePartWaitsForTheResetOrFails(t *testing.T) {
 		t.Fatalf("gone: %v %s %s", err, store.status["gone"], store.code["gone"])
 	}
 }
+
+func TestPostDeleteWorkflowSettlesFailedActivityPart(t *testing.T) {
+	store := &deletionReceipts{
+		status: map[string]string{},
+		code:   map[string]string{},
+		tries:  map[string]int{},
+		plan: publishing.DeletionPlan{
+			PostID: "post-1", Platform: "x", DestinationID: "conn-1",
+			Parts: []publishing.DeletionPart{{Key: "root", Kind: "post", RemoteID: "root", Status: ReceiptPending}},
+		},
+	}
+	activities := NewActivities(store, &scriptedDeleter{})
+	var suite testsuite.WorkflowTestSuite
+	env := suite.NewTestWorkflowEnvironment()
+	env.RegisterActivityWithOptions(activities.PlanDeletion, activity.RegisterOptions{Name: PlanDeletionActivityName})
+	env.RegisterActivityWithOptions(func(context.Context, DeletePartInput) error {
+		return temporal.NewNonRetryableApplicationError("worker crashed", "Crash", nil)
+	}, activity.RegisterOptions{Name: DeletePartActivityName})
+	env.RegisterActivityWithOptions(activities.SettleFailedDeletePart, activity.RegisterOptions{Name: SettleFailedDeletePartActivity})
+	env.RegisterActivityWithOptions(activities.SettleDeletion, activity.RegisterOptions{Name: SettleDeletionActivityName})
+	env.ExecuteWorkflow(PostDeleteWorkflow, DeleteWorkflowInput{OrganizationID: "org-1", PostID: "post-1", RequestedBy: "user-1"})
+	if err := env.GetWorkflowError(); err != nil {
+		t.Fatal(err)
+	}
+	if store.status["root"] != ReceiptFailed || store.code["root"] != "delete_activity_failed" {
+		t.Fatalf("expected failed receipt after DeletePart crash, got status=%q code=%q", store.status["root"], store.code["root"])
+	}
+}

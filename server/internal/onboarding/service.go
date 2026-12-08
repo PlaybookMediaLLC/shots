@@ -239,6 +239,10 @@ func (s *Service) Get(ctx context.Context, actor product.Actor, id string) (*pro
 	return run, nil
 }
 
+type runningCanceller interface {
+	CancelIfRunning(ctx context.Context, organizationID string) (bool, error)
+}
+
 // Cancel asks a running run to stop; it keeps everything already extracted
 // and reaches cancelled within seconds. Cancelling a finished run is a no-op.
 func (s *Service) Cancel(ctx context.Context, actor product.Actor, id string) (*product.OnboardingRunRecord, error) {
@@ -250,7 +254,11 @@ func (s *Service) Cancel(ctx context.Context, actor product.Actor, id string) (*
 		return run, err
 	}
 	if s.Background != nil {
-		if err := s.Background.Cancel(ctx, actor.OrganizationID); err == nil {
+		if rc, ok := s.Background.(runningCanceller); ok {
+			if found, err := rc.CancelIfRunning(ctx, actor.OrganizationID); err == nil && found {
+				return run, nil
+			}
+		} else if err := s.Background.Cancel(ctx, actor.OrganizationID); err == nil {
 			return run, nil
 		}
 	}

@@ -99,7 +99,7 @@ type Finish struct {
 // authorize, and perform one domain operation. The next node is never an
 // activity/model result and never comes from repository content.
 func Workflow(ctx workflow.Context, input Input) error {
-	ctx = workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: 2 * time.Minute, RetryPolicy: &temporal.RetryPolicy{InitialInterval: time.Second, MaximumInterval: 30 * time.Second, MaximumAttempts: 4, NonRetryableErrorTypes: []string{StoppedError, PermanentError}}})
+	ctx = workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: 2 * time.Minute, HeartbeatTimeout: 30 * time.Second, RetryPolicy: &temporal.RetryPolicy{InitialInterval: time.Second, MaximumInterval: 30 * time.Second, MaximumAttempts: 4, NonRetryableErrorTypes: []string{StoppedError, PermanentError}}})
 	finish := Finish{Run: input, Status: "succeeded", Reason: "Selected workflow completed."}
 	err := execute(ctx, input, &finish)
 	if err != nil {
@@ -228,7 +228,7 @@ func execute(ctx workflow.Context, input Input, finish *Finish) error {
 		// histories replay unchanged. Receipts persist model output and
 		// renders before completion, so these bounded retries never call,
 		// charge, or render twice.
-		paidCtx := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: 5 * time.Minute, RetryPolicy: &temporal.RetryPolicy{InitialInterval: 5 * time.Second, MaximumInterval: time.Minute, MaximumAttempts: 3, NonRetryableErrorTypes: []string{StoppedError, PermanentError}}})
+		paidCtx := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: 5 * time.Minute, HeartbeatTimeout: 30 * time.Second, RetryPolicy: &temporal.RetryPolicy{InitialInterval: 5 * time.Second, MaximumInterval: time.Minute, MaximumAttempts: 3, NonRetryableErrorTypes: []string{StoppedError, PermanentError}}})
 		if node.Type == "classify" {
 			var verdict automation.Decision
 			if err := workflow.ExecuteActivity(paidCtx, ClassifyActivity, step).Get(ctx, &verdict); err != nil {
@@ -259,6 +259,7 @@ func execute(ctx workflow.Context, input Input, finish *Finish) error {
 				signalCh := workflow.GetSignalChannel(ctx, CaptureCompletedSignal)
 				waitCtx := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{
 					StartToCloseTimeout: 3 * time.Minute,
+					HeartbeatTimeout:    30 * time.Second,
 					RetryPolicy: &temporal.RetryPolicy{
 						InitialInterval:        5 * time.Second,
 						MaximumInterval:        30 * time.Second,
@@ -304,7 +305,7 @@ func execute(ctx workflow.Context, input Input, finish *Finish) error {
 				id = automation.Next(selected.Graph, id, branch)
 				continue
 			}
-			nodeCtx = workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: 3 * time.Minute, RetryPolicy: &temporal.RetryPolicy{InitialInterval: 15 * time.Second, MaximumInterval: 2 * time.Minute, MaximumAttempts: attempts, NonRetryableErrorTypes: []string{StoppedError, PermanentError}}})
+			nodeCtx = workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: 3 * time.Minute, HeartbeatTimeout: 30 * time.Second, RetryPolicy: &temporal.RetryPolicy{InitialInterval: 15 * time.Second, MaximumInterval: 2 * time.Minute, MaximumAttempts: attempts, NonRetryableErrorTypes: []string{StoppedError, PermanentError}}})
 		}
 		if err := workflow.ExecuteActivity(nodeCtx, NodeActivity, step).Get(ctx, nil); err != nil {
 			return err

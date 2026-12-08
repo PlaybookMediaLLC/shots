@@ -3,6 +3,7 @@ package temporalpublishing
 import (
 	"context"
 	"errors"
+	"net"
 	"strings"
 	"testing"
 	"time"
@@ -10,6 +11,9 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/postoptions"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publishing"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/socialapi"
+	"go.temporal.io/sdk/activity"
+	"go.temporal.io/sdk/testsuite"
+	"go.temporal.io/sdk/workflow"
 )
 
 func TestAutomationPlan(t *testing.T) {
@@ -270,4 +274,155 @@ func TestYouTubeThumbnailIsAFollowUp(t *testing.T) {
 	if steps := automationPlan(reel, published); len(steps) != 0 {
 		t.Fatalf("an Instagram cover planned %+v", steps)
 	}
+}
+
+func TestAutomationFailureCodeClassifiesUnknownDelivery(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		err  error
+		want string
+	}{
+		{"socialapi unknown delivery", socialapi.NewError(504, true, "timeout"), "UNKNOWN_DELIVERY"},
+		{"deadline exceeded", context.DeadlineExceeded, "UNKNOWN_DELIVERY"},
+		{"net error", &net.OpError{Op: "read", Err: errors.New("reset")}, "UNKNOWN_DELIVERY"},
+		{"coded refusal", socialapi.NewCodedError(429, "X_LINK_QUOTA_EXCEEDED", "quota"), "X_LINK_QUOTA_EXCEEDED"},
+	} {
+		if got := automationFailureCode(tc.err); got != tc.want {
+			t.Errorf("%s: got %q, want %q", tc.name, got, tc.want)
+		}
+	}
+}
+
+func TestRunAutomationsPreventsDoublePostOnAmbiguousFailure(t *testing.T) {
+	store := &receiptStore{receipts: map[string]*receipt{}}
+	job := PreparedPublication{
+		PostID:   "post-plug",
+		Platform: "x",
+		AutoActions: &postoptions.AutoActions{
+			PlugAtLikes: 10,
+			PlugText:    "Check out our launch!",
+		},
+	}
+	activities := NewActivities(store, &fakeAutomator{})
+	var suite testsuite.WorkflowTestSuite
+	env := suite.NewTestWorkflowEnvironment()
+	env.RegisterActivityWithOptions(activities.PlanAutomations, activity.RegisterOptions{Name: PlanAutomationsActivityName})
+	env.RegisterActivityWithOptions(activities.SettleFailedAutomation, activity.RegisterOptions{Name: SettleFailedAutomationActivityName})
+	runCalls := 0
+	env.RegisterActivityWithOptions(func(context.Context, AutomationInput) (AutomationResult, error) {
+		runCalls++
+		return AutomationResult{}, errors.New("worker crashed after send")
+	}, activity.RegisterOptions{Name: RunAutomationActivityName})
+
+	wf := func(ctx workflow.Context) error {
+		runAutomations(ctx, WorkflowInput{ActivityTaskQueue: DefaultActivityQueue, MainTaskQueue: DefaultWorkflowQueue}, job, "remote-1")
+		return nil
+	}
+	env.ExecuteWorkflow(wf)
+	if err := env.GetWorkflowError(); err != nil {
+		t.Fatal(err)
+	}
+	if runCalls != 1 {
+		t.Fatalf("expected 1 RunAutomation attempt (never retry ambiguous plug into duplicate), got %d", runCalls)
+	}
+	r := store.receipts["plug"]
+	if r == nil || r.status != ReceiptFailed || r.code != "UNKNOWN_DELIVERY" {
+		t.Fatalf("expected plug receipt settled as failed/UNKNOWN_DELIVERY, got %+v", r)
+	}
+}
+
+type sequenceAutomator struct {
+	results []socialapi.AutomationResult
+	errs    []error
+	calls   int
+}
+
+func (s *sequenceAutomator) Publish(context.Context, socialapi.PublishInput) (string, error) {
+	return "", nil
+}
+func (s *sequenceAutomator) Status(context.Context, socialapi.StatusInput) (socialapi.StatusResult, error) {
+	return socialapi.StatusResult{}, nil
+}
+func (s *sequenceAutomator) Automate(context.Context, socialapi.AutomationInput) (socialapi.AutomationResult, error) {
+	idx := s.calls
+	s.calls++
+	var res socialapi.AutomationResult
+	if idx < len(s.results) {
+		res = s.results[idx]
+	}
+	var err error
+	if idx < len(s.errs) {
+		err = s.errs[idx]
+	}
+	return res, err
+}
+
+func TestRunAutomationsAllowsRetryAfterPreSendPublisherUnavailable(t *testing.T) {
+	job := PreparedPublication{
+		PostID:   "post-plug-retry",
+		Platform: "x",
+		AutoActions: &postoptions.AutoActions{
+			PlugAtLikes: 10,
+			PlugText:    "Check out our launch!",
+		},
+	}
+
+	t.Run("proven pre-send unavailable retries on next step", func(t *testing.T) {
+		store := &receiptStore{receipts: map[string]*receipt{}}
+		provider := &sequenceAutomator{
+			errs:    []error{socialapi.NewCodedError(503, publishing.FailurePublisherUnavailable, "circuit open"), nil},
+			results: []socialapi.AutomationResult{{}, {Done: true, RemoteID: "plug-1"}},
+		}
+		activities := NewActivities(store, provider)
+		var suite testsuite.WorkflowTestSuite
+		env := suite.NewTestWorkflowEnvironment()
+		env.RegisterActivityWithOptions(activities.PlanAutomations, activity.RegisterOptions{Name: PlanAutomationsActivityName})
+		env.RegisterActivityWithOptions(activities.SettleFailedAutomation, activity.RegisterOptions{Name: SettleFailedAutomationActivityName})
+		env.RegisterActivityWithOptions(activities.RunAutomation, activity.RegisterOptions{Name: RunAutomationActivityName})
+
+		wf := func(ctx workflow.Context) error {
+			runAutomations(ctx, WorkflowInput{ActivityTaskQueue: DefaultActivityQueue, MainTaskQueue: DefaultWorkflowQueue}, job, "remote-1")
+			return nil
+		}
+		env.ExecuteWorkflow(wf)
+		if err := env.GetWorkflowError(); err != nil {
+			t.Fatal(err)
+		}
+		if provider.calls != 2 {
+			t.Fatalf("expected 2 Automate calls (retry after proven pre-send unavailability), got %d", provider.calls)
+		}
+		if got := store.receipts["plug"]; got == nil || got.status != ReceiptDone {
+			t.Fatalf("expected plug receipt done after retry, got %+v", got)
+		}
+	})
+
+	t.Run("unknown delivery with same code settles failed without retry", func(t *testing.T) {
+		store := &receiptStore{receipts: map[string]*receipt{}}
+		ambiguous := socialapi.NewCodedError(503, publishing.FailurePublisherUnavailable, "timeout after send")
+		ambiguous.UnknownDelivery = true
+		provider := &sequenceAutomator{
+			errs: []error{ambiguous},
+		}
+		activities := NewActivities(store, provider)
+		var suite testsuite.WorkflowTestSuite
+		env := suite.NewTestWorkflowEnvironment()
+		env.RegisterActivityWithOptions(activities.PlanAutomations, activity.RegisterOptions{Name: PlanAutomationsActivityName})
+		env.RegisterActivityWithOptions(activities.SettleFailedAutomation, activity.RegisterOptions{Name: SettleFailedAutomationActivityName})
+		env.RegisterActivityWithOptions(activities.RunAutomation, activity.RegisterOptions{Name: RunAutomationActivityName})
+
+		wf := func(ctx workflow.Context) error {
+			runAutomations(ctx, WorkflowInput{ActivityTaskQueue: DefaultActivityQueue, MainTaskQueue: DefaultWorkflowQueue}, job, "remote-1")
+			return nil
+		}
+		env.ExecuteWorkflow(wf)
+		if err := env.GetWorkflowError(); err != nil {
+			t.Fatal(err)
+		}
+		if provider.calls != 1 {
+			t.Fatalf("expected 1 Automate call (never retry ambiguous delivery), got %d", provider.calls)
+		}
+		if got := store.receipts["plug"]; got == nil || got.status != ReceiptFailed || got.code != "UNKNOWN_DELIVERY" {
+			t.Fatalf("expected plug receipt failed/UNKNOWN_DELIVERY, got %+v", got)
+		}
+	})
 }

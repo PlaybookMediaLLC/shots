@@ -48,7 +48,9 @@
         "server/internal/authstore/store.go",
         "server/internal/authstore/scim_scope.go",
         "server/internal/publishing/auth.go",
-        "server/internal/product/sessions.go"
+        "server/internal/product/sessions.go",
+        "server/internal/httpapi/middleware.go",
+        "server/internal/httpguard/httpguard.go"
       ],
       "transitiveDependencies": [
         "clients/apps/web/lib/backend/sdk.ts",
@@ -85,7 +87,10 @@
         ],
         "security": [
           "clients/apps/web/test/adversarial-security.test.ts",
-          "clients/apps/web/scripts/verify-tenant-isolation.ts"
+          "clients/apps/web/scripts/verify-tenant-isolation.ts",
+          "server/internal/httpguard/httpguard_test.go",
+          "server/internal/httpapi/middleware_test.go",
+          "server/internal/httpapi/guardrails_test.go"
         ]
       },
       "securityRequirements": [
@@ -965,7 +970,8 @@
       "transitiveDependencies": [
         "server/internal/shotsapi/shotsapi.go",
         "server/internal/shotsapi/openapi.json",
-        "server/internal/product/quota.go"
+        "server/internal/product/quota.go",
+        "server/internal/httpapi/middleware.go"
       ],
       "databaseModels": [
         "server/ent/schema/agent_access.go",
@@ -983,7 +989,8 @@
         ],
         "integration": [
           "server/internal/mcp/mcp_integration_test.go",
-          "server/internal/product/agent_access_integration_test.go"
+          "server/internal/product/agent_access_integration_test.go",
+          "server/cmd/product-api/main_test.go"
         ],
         "contract": [
           "server/internal/mcp/mcp_test.go"

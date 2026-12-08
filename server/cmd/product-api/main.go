@@ -50,31 +50,37 @@ import (
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	if err := run(ctx); err != nil {
+		slog.Error("product-api stopped with error", "error", err)
+		os.Exit(1)
+	}
+}
+
+func run(ctx context.Context) error {
+	runCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+
 	// First, so clients built below use the traced default transport.
-	defer telemetry.Start(ctx, "publishing-backend")()
+	defer telemetry.Start(runCtx, "publishing-backend")()
 	cfg, err := config.LoadBackend()
 	if err != nil {
-		slog.Error("invalid configuration", "error", err)
-		os.Exit(1)
+		return fmt.Errorf("invalid configuration: %w", err)
 	}
-	db, err := database.Open(ctx, cfg.DatabaseURL)
+	db, err := database.Open(runCtx, cfg.DatabaseURL)
 	if err != nil {
-		slog.Error("database unavailable", "error", err)
-		os.Exit(1)
+		return fmt.Errorf("database unavailable: %w", err)
 	}
 	defer db.Close()
-	temporalClient, err := temporalpublishing.Dial(ctx, temporalpublishing.ConnectionConfig{
+	temporalClient, err := temporalpublishing.Dial(runCtx, temporalpublishing.ConnectionConfig{
 		APIKey: cfg.APIKey, Address: cfg.Address, Namespace: cfg.Namespace, TLS: cfg.TLS,
 	})
 	if err != nil {
-		slog.Error("Temporal unavailable", "error", err)
-		os.Exit(1)
+		return fmt.Errorf("Temporal unavailable: %w", err)
 	}
 	defer temporalClient.Close()
-	if !cfg.TLS {
-		if err := temporalpublishing.RegisterSearchAttributes(ctx, temporalClient, cfg.Namespace); err != nil {
-			slog.Error("Temporal search attributes unavailable", "error", err)
-			os.Exit(1)
+	if !cfg.TLS && cfg.APIKey == "" {
+		if err := temporalpublishing.RegisterSearchAttributes(runCtx, temporalClient, cfg.Namespace); err != nil {
+			return fmt.Errorf("Temporal search attributes unavailable: %w", err)
 		}
 	}
 	scheduler := temporalpublishing.NewScheduler(temporalClient, temporalpublishing.SchedulerConfig{
@@ -84,8 +90,7 @@ func main() {
 	})
 	objects, err := media.NewS3StoreFromEnvironment()
 	if err != nil {
-		slog.Error("media storage unavailable", "error", err)
-		os.Exit(1)
+		return fmt.Errorf("media storage unavailable: %w", err)
 	}
 	agentClients := agentclients.New(db.SQL)
 	configuration := product.NewConfiguration(db.Client).WithNotifications(notifications.New(db.SQL, db.Client)).WithAuthStore(authstore.New(db.SQL)).
@@ -100,8 +105,7 @@ func main() {
 	// Starting a sign-in needs the browser provider here; jobs run on the worker.
 	captureKeys, err := sessionstate.FromEnvironment()
 	if err != nil {
-		slog.Error("invalid capture session key")
-		os.Exit(1)
+		return errors.New("invalid capture session key")
 	}
 	if provider := browser.RouterFromEnvironment(); provider != nil && captureKeys != nil {
 		configuration.WithAuthenticatedCapture(browser.Runner{Provider: provider}, captureKeys)
@@ -111,8 +115,7 @@ func main() {
 	// Unattended email sign-in (RFC 007A): setup, tests and the Resend webhook.
 	emailAuth, err := emailauth.SettingsFromEnvironment()
 	if err != nil {
-		slog.Error("invalid capture email sign-in configuration", "error", err)
-		os.Exit(1)
+		return fmt.Errorf("invalid capture email sign-in configuration: %w", err)
 	}
 	if emailAuth != nil {
 		configuration.WithEmailAuth(emailAuth)
@@ -128,8 +131,7 @@ func main() {
 	// Outbound webhooks (RFC 024): the key seals signing secrets.
 	webhookKey, err := config.WebhookEncryptionKey()
 	if err != nil {
-		slog.Error("invalid webhook configuration", "error", err)
-		os.Exit(1)
+		return fmt.Errorf("invalid webhook configuration: %w", err)
 	}
 	configuration.WithWebhooks(webhookKey, nil)
 	// End-to-end runs publish drafts through the local provider fixture (RFC 025).
@@ -142,8 +144,7 @@ func main() {
 	}
 	github, err := githubapp.FromEnvironment()
 	if err != nil {
-		slog.Error("invalid GitHub App configuration", "error", err)
-		os.Exit(1)
+		return fmt.Errorf("invalid GitHub App configuration: %w", err)
 	}
 	if github != nil {
 		configuration.WithGitHubApp(github)
@@ -155,17 +156,26 @@ func main() {
 	// One shared Redis client serves collaboration epochs, quotas, and social OAuth state.
 	var limiter product.QuotaCounter
 	var sharedRedis *goredis.Client
+	var readyChecks []httpapi.ReadyCheck
 	if redisURL := os.Getenv("REDIS_URL"); redisURL != "" {
 		redisOpts, err := goredis.ParseURL(redisURL)
 		if err != nil {
-			slog.Error("invalid REDIS_URL configuration", "error", err)
-			os.Exit(1)
+			return errors.New("invalid REDIS_URL configuration")
 		}
 		redisOpts.DialTimeout = 10 * time.Second
 		telemetry.ApplyRedisDefaults(redisOpts)
 		sharedRedis = goredis.NewClient(redisOpts)
 		telemetry.InstrumentRedis("product-api", sharedRedis)
 		defer sharedRedis.Close()
+
+		readyChecks = append(readyChecks, httpapi.ReadyCheck{
+			Name: "redis",
+			Check: func(checkCtx context.Context) error {
+				pingCtx, pingCancel := context.WithTimeout(checkCtx, 2*time.Second)
+				defer pingCancel()
+				return sharedRedis.Ping(pingCtx).Err()
+			},
+		})
 
 		// Collaboration access counts are shared by every backend replica.
 		epochs := collab.NewRedisEpochsWithClient(sharedRedis)
@@ -175,8 +185,7 @@ func main() {
 		configuration.WithQuotaCounter(counter)
 		meter, err := counter.MonthlyMeter()
 		if err != nil {
-			slog.Error("monthly quota meter unavailable", "error", err)
-			os.Exit(1)
+			return fmt.Errorf("monthly quota meter unavailable: %w", err)
 		}
 		configuration.WithMonthlyMeter(meter)
 	}
@@ -201,8 +210,7 @@ func main() {
 	} else {
 		connector, err := socialconnect.OpenWithShared(db.SQL, db.Client, socialredis.NewWithClient(sharedRedis))
 		if err != nil {
-			slog.Error("social connections unavailable", "error", err)
-			os.Exit(1)
+			return fmt.Errorf("social connections unavailable: %w", err)
 		}
 		verifier = connector
 	}
@@ -210,13 +218,14 @@ func main() {
 		Addr: fmt.Sprintf(":%d", cfg.Port),
 		Handler: telemetry.Handler(httpx.Compress(httpapi.NewWithOnboarding(publishing.NewRepository(db.Client), scheduler, verifier, cfg.ServiceToken, configuration,
 			&onboarding.Service{Background: &temporalonboarding.Client{SeedSurfaces: os.Getenv("PLATFORM_ONBOARDING_SURFACES") == "enabled", Temporal: temporalClient},
-				FastPath: &onboarding.FastPath{Fetcher: onboarding.NewFetcher(), Model: model}, Store: configuration})), false),
+				FastPath: &onboarding.FastPath{Fetcher: onboarding.NewFetcher(), Model: model}, Store: configuration}, readyChecks...)), false),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       60 * time.Second,
 		// Above ReadTimeout so slow bodies or heavy endpoints are bounded by route
 		// context deadlines rather than prematurely severed mid-response.
-		WriteTimeout: 65 * time.Second,
-		IdleTimeout:  60 * time.Second,
+		WriteTimeout:   65 * time.Second,
+		IdleTimeout:    60 * time.Second,
+		MaxHeaderBytes: 128 << 10,
 	}
 	var docSyncObjects docsync.ObjectStore
 	if objects != nil {
@@ -224,15 +233,14 @@ func main() {
 	}
 	docSyncService, err := docsync.NewServiceFromEnvironment(db.SQL, docSyncObjects, &temporaldocsync.Client{Temporal: temporalClient})
 	if err != nil {
-		slog.Error("invalid docsync configuration", "error", err)
-		os.Exit(1)
+		return fmt.Errorf("invalid docsync configuration: %w", err)
 	}
 	servers := []*http.Server{server}
+	serveErr := make(chan error, 2)
 	if port := os.Getenv("PUBLIC_PORT"); port != "" {
 		handler, err := publicHandler(configuration, limiter, agentClients, objects, docSyncService)
 		if err != nil {
-			slog.Error("public listener unavailable", "error", err)
-			os.Exit(1)
+			return fmt.Errorf("public listener unavailable: %w", err)
 		}
 		public := &http.Server{
 			Addr: ":" + port,
@@ -241,40 +249,48 @@ func main() {
 			ReadHeaderTimeout: 5 * time.Second,
 			ReadTimeout:       60 * time.Second,
 			// Above the MCP tool call timeout (60s), so a slow call still answers.
-			WriteTimeout: 90 * time.Second,
-			IdleTimeout:  60 * time.Second,
+			WriteTimeout:   90 * time.Second,
+			IdleTimeout:    60 * time.Second,
+			MaxHeaderBytes: 64 << 10,
 		}
 		servers = append(servers, public)
 		go func() {
 			slog.Info("public listener", "port", port)
 			if err := public.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
-				slog.Error("public listener stopped", "error", err)
-				os.Exit(1)
+				serveErr <- fmt.Errorf("public listener stopped: %w", err)
+				cancel()
 			}
 		}()
 	}
 	drained := make(chan struct{})
 	go func() {
 		defer close(drained)
-		<-ctx.Done()
-		shutdownCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-		defer cancel()
+		<-runCtx.Done()
+		shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer shutdownCancel()
 		// Both ports stop accepting at once and drain within the same budget.
 		var wait sync.WaitGroup
 		for _, s := range servers {
-			wait.Go(func() { _ = s.Shutdown(shutdownCtx) })
+			srv := s
+			wait.Go(func() { _ = srv.Shutdown(shutdownCtx) })
 		}
 		wait.Wait()
 	}()
 	slog.Info("publishing backend listening", "port", cfg.Port)
 	if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
-		slog.Error("backend stopped", "error", err)
-		os.Exit(1)
+		serveErr <- fmt.Errorf("backend stopped: %w", err)
+		cancel()
 	}
-	// ListenAndServe returns as Shutdown starts: wait up to 30 seconds for
+	// ListenAndServe returns as Shutdown starts: wait up to 20 seconds for
 	// open requests, so their spans are flushed and the database closes after
 	// them. A longer request (an MCP call can take 60 s) is cut off.
 	<-drained
+	select {
+	case err := <-serveErr:
+		return err
+	default:
+		return nil
+	}
 }
 
 // publicHandler is all the public port serves: the MCP server (RFC 026), its
@@ -305,5 +321,5 @@ func publicHandler(configuration *product.Configuration, limiter product.QuotaCo
 		}
 		mux.Handle("/", httpx.Compress(server.Handler(httpapi.NewAgentOAuth(clients, configuration))))
 	}
-	return mux, nil
+	return httpapi.PublicMiddleware(mux, limiter), nil
 }

@@ -1,6 +1,8 @@
 package main
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -251,5 +253,34 @@ func TestApplyDBPoolOverridesSplitsConnectionBudgets(t *testing.T) {
 	}
 	if !hasEntry(api, "DB_MAX_OPEN_CONNS=9") || hasEntry(api, "DB_MAX_OPEN_CONNS=15") {
 		t.Fatalf("unexpected api pool env: %v", api)
+	}
+}
+
+func TestCombinedReadinessHandlerGuards(t *testing.T) {
+	h := readinessHandler()
+
+	// Unknown path returns 404 with full OWASP security headers and X-Request-Id.
+	notFound := httptest.NewRecorder()
+	h.ServeHTTP(notFound, httptest.NewRequest(http.MethodGet, "/unknown", nil))
+	if notFound.Code != http.StatusNotFound ||
+		notFound.Header().Get("Cache-Control") != "no-store" ||
+		notFound.Header().Get("X-Content-Type-Options") != "nosniff" ||
+		notFound.Header().Get("X-Frame-Options") != "DENY" ||
+		notFound.Header().Get("Cross-Origin-Resource-Policy") != "same-origin" ||
+		notFound.Header().Get("X-Request-Id") == "" {
+		t.Fatalf("unexpected 404 response: code=%d hdr=%v", notFound.Code, notFound.Header())
+	}
+
+	// POST returns 405 with Allow: GET, HEAD; TRACE returns 405 from httpguard.
+	postRec := httptest.NewRecorder()
+	h.ServeHTTP(postRec, httptest.NewRequest(http.MethodPost, "/readyz", nil))
+	if postRec.Code != http.StatusMethodNotAllowed || postRec.Header().Get("Allow") != "GET, HEAD" {
+		t.Fatalf("POST /readyz expected 405 with Allow header, got %d allow=%q", postRec.Code, postRec.Header().Get("Allow"))
+	}
+
+	traceRec := httptest.NewRecorder()
+	h.ServeHTTP(traceRec, httptest.NewRequest(http.MethodTrace, "/readyz", nil))
+	if traceRec.Code != http.StatusMethodNotAllowed {
+		t.Fatalf("TRACE /readyz expected 405, got %d", traceRec.Code)
 	}
 }

@@ -20,6 +20,8 @@ import (
 	"sync"
 	"syscall"
 	"time"
+
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/httpguard"
 )
 
 const (
@@ -80,7 +82,15 @@ func run(ctx context.Context) error {
 		slog.Info("started backend process", "process", child.Path, "pid", child.Process.Pid)
 	}
 
-	server := &http.Server{Addr: ":3003", Handler: readinessHandler(), ReadHeaderTimeout: 5 * time.Second}
+	server := &http.Server{
+		Addr:              ":3003",
+		Handler:           readinessHandler(),
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       10 * time.Second,
+		WriteTimeout:      15 * time.Second,
+		IdleTimeout:       60 * time.Second,
+		MaxHeaderBytes:    16 << 10,
+	}
 	serverErr := make(chan error, 1)
 	go func() {
 		if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
@@ -105,7 +115,7 @@ func run(ctx context.Context) error {
 	_ = server.Shutdown(shutdownCtx)
 	cancel()
 	terminate(children)
-	timer := time.NewTimer(20 * time.Second)
+	timer := time.NewTimer(25 * time.Second)
 	defer timer.Stop()
 	for exited < len(children) {
 		select {
@@ -221,9 +231,14 @@ func terminate(children []*exec.Cmd) {
 
 func readinessHandler() http.Handler {
 	client := &http.Client{Timeout: 11 * time.Second}
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	return httpguard.HealthMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/readyz" {
 			http.NotFound(w, r)
+			return
+		}
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			w.Header().Set("Allow", "GET, HEAD")
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 			return
 		}
 		ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
@@ -256,7 +271,7 @@ func readinessHandler() http.Handler {
 		}
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte("ready"))
-	})
+	}))
 }
 
 func parseMemoryFile(path string) int64 {

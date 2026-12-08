@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"encoding/base64"
+	"errors"
 	"io"
 	"net/http"
 	"strconv"
@@ -51,7 +52,12 @@ func (s *Server) putScreenshotCacheObject(w http.ResponseWriter, r *http.Request
 	r.Body = http.MaxBytesReader(w, r.Body, 10<<20)
 	body, err := io.ReadAll(r.Body)
 	if err != nil {
-		writeError(w, http.StatusRequestEntityTooLarge, "screenshot exceeds 10 MiB")
+		var maxBytesErr *http.MaxBytesError
+		if errors.As(err, &maxBytesErr) {
+			writeError(w, http.StatusRequestEntityTooLarge, "screenshot exceeds 10 MiB")
+			return
+		}
+		writeError(w, http.StatusBadRequest, "failed to read screenshot body")
 		return
 	}
 	if err := s.configuration.PutScreenshotCacheObject(r.Context(), r.PathValue("hash"), body); err != nil {
