@@ -147,3 +147,27 @@ func TestCaptureOptionsAndPublicPageURL(t *testing.T) {
 		t.Fatalf("FromEnvironment().HTTP.CheckRedirect err=%v, want ErrUnsafeURL", err)
 	}
 }
+
+func TestPublicPageURLE2EAllowlist(t *testing.T) {
+	t.Setenv("NODE_ENV", "")
+	t.Setenv("SCREENSHOT_E2E_ALLOWED_DOWNLOAD_HOSTS", "")
+	if PublicPageURL("http://screenshot-mock:5678/product") {
+		t.Fatal("screenshot-mock must be rejected when not allowlisted")
+	}
+
+	t.Setenv("SCREENSHOT_E2E_ALLOWED_DOWNLOAD_HOSTS", "screenshot-mock,host.docker.internal")
+	if !PublicPageURL("http://screenshot-mock:5678/product") {
+		t.Fatal("allowlisted E2E host must be accepted outside production")
+	}
+	if PublicPageURL("http://user:pass@screenshot-mock:5678/product") {
+		t.Fatal("credentials in URL must still be rejected for allowlisted E2E host")
+	}
+	if PublicPageURL("http://redis:6379/") {
+		t.Fatal("non-allowlisted single-label host must remain rejected")
+	}
+
+	t.Setenv("NODE_ENV", "production")
+	if PublicPageURL("http://screenshot-mock:5678/product") {
+		t.Fatal("E2E allowlist must be disabled when NODE_ENV=production")
+	}
+}

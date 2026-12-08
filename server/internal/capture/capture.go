@@ -185,13 +185,35 @@ func (c *Client) download(ctx context.Context, imageURL string) ([]byte, error) 
 }
 
 // PublicPageURL reports whether raw is an http(s) URL with no embedded
-// credentials whose host is a public domain or IP address.
+// credentials whose host is a public domain or IP address (or an explicitly
+// allowlisted E2E fixture host outside production).
 func PublicPageURL(raw string) bool {
 	parsed, err := url.Parse(raw)
 	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.User != nil {
 		return false
 	}
-	return publicnet.IsPublicHost(parsed.Hostname())
+	host := parsed.Hostname()
+	if host == "" {
+		return false
+	}
+	return publicnet.IsPublicHost(host) || isAllowedE2EHost(host)
+}
+
+func isAllowedE2EHost(host string) bool {
+	if os.Getenv("NODE_ENV") == "production" {
+		return false
+	}
+	allowlist := os.Getenv("SCREENSHOT_E2E_ALLOWED_DOWNLOAD_HOSTS")
+	if allowlist == "" {
+		return false
+	}
+	normalized := strings.ToLower(strings.TrimSpace(host))
+	for _, entry := range strings.Split(allowlist, ",") {
+		if normalized == strings.ToLower(strings.TrimSpace(entry)) {
+			return true
+		}
+	}
+	return false
 }
 
 var (
