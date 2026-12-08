@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.8.0](https://github.com/PlaybookMediaLLC/shots/compare/founder-hub-v1.7.3...founder-hub-v1.8.0) (2026-12-08)
+
+
+### Features
+
+* **founder-hub:** ship reworked desktop shell and workspace layout architecture ([#829](https://github.com/PlaybookMediaLLC/shots/issues/829)) ([83c0f72](https://github.com/PlaybookMediaLLC/shots/commit/83c0f72397106962c4c14e3a5925db0899a4a122))
+
 ## [1.7.3](https://github.com/PlaybookMediaLLC/shots/compare/founder-hub-v1.7.2...founder-hub-v1.7.3) (2026-12-06)
 
 
