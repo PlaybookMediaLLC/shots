@@ -76,11 +76,10 @@ func IsPublicHost(host string) bool {
 		!strings.Contains(normalized, ".") {
 		return false
 	}
-	// Reject non-canonical IPv4 forms (e.g. 0177.0.0.1, 127.1, 0x7f.0.0.1):
-	// RFC 1123 public DNS TLDs always contain at least one ASCII letter (or xn--).
+	// Reject non-canonical IPv4 forms (e.g. 0177.0.0.1, 127.1, 0x7f.0.0.0x1, 169.254.0xa9fe):
+	// public DNS TLDs are either >=2 ASCII letters or xn-- punycode, never starting with a digit.
 	labels := strings.Split(normalized, ".")
 	tld := labels[len(labels)-1]
-	hasLetter := false
 	for _, label := range labels {
 		if label == "" || len(label) > 63 || label[0] == '-' || label[len(label)-1] == '-' {
 			return false
@@ -92,11 +91,18 @@ func IsPublicHost(host string) bool {
 			}
 		}
 	}
-	for i := 0; i < len(tld); i++ {
-		if tld[i] >= 'a' && tld[i] <= 'z' {
-			hasLetter = true
-			break
+	hasLetter := false
+	if strings.HasPrefix(tld, "xn--") && len(tld) > 4 {
+		hasLetter = true
+	} else if len(tld) >= 2 {
+		allAlpha := true
+		for i := 0; i < len(tld); i++ {
+			if tld[i] < 'a' || tld[i] > 'z' {
+				allAlpha = false
+				break
+			}
 		}
+		hasLetter = allAlpha
 	}
 	return hasLetter
 }

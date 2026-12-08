@@ -36,6 +36,9 @@ func (c *Configuration) RequestDeletion(ctx context.Context, actor Actor, confir
 		return nil, invalid("Enter the exact workspace name to continue.")
 	}
 	scheduledFor := time.Now().UTC().Add(14 * 24 * time.Hour)
+	if _, err := tx.PlatformExec(ctx, `SELECT id FROM organization WHERE id=$1 FOR NO KEY UPDATE`, actor.OrganizationID); err != nil {
+		return nil, err
+	}
 	if _, err := tx.PlatformExec(ctx, `SELECT id FROM workspace_deletion WHERE "organizationId"=$1 FOR UPDATE`, actor.OrganizationID); err != nil {
 		return nil, err
 	}
@@ -86,6 +89,9 @@ func (c *Configuration) CancelDeletion(ctx context.Context, actor Actor) (*ent.W
 	if currentSession.ActiveOrganizationID == nil {
 		return nil, notFound("No active workspace is available to restore.")
 	}
+	if _, err := tx.PlatformExec(ctx, `SELECT id FROM workspace_deletion WHERE "organizationId"=$1 FOR UPDATE`, *currentSession.ActiveOrganizationID); err != nil {
+		return nil, err
+	}
 	deletion, err := tx.WorkspaceDeletion.Query().Where(
 		workspacedeletion.OrganizationID(*currentSession.ActiveOrganizationID),
 		workspacedeletion.RequestedByUserID(actor.UserID),
@@ -97,9 +103,18 @@ func (c *Configuration) CancelDeletion(ctx context.Context, actor Actor) (*ent.W
 	if err != nil {
 		return nil, err
 	}
+	now := time.Now().UTC()
+	// Once the grace period has elapsed or a purge attempt has started (even if
+	// retried after an error), R2 assets may already have been permanently deleted.
+	if !deletion.ScheduledFor.After(now) || deletion.LastError != nil {
+		return nil, conflict("Workspace purge has already begun and can no longer be cancelled.")
+	}
 	count, err := tx.WorkspaceDeletion.Update().Where(
-		workspacedeletion.ID(deletion.ID), workspacedeletion.StatusEQ(workspacedeletion.StatusPENDING),
-	).SetStatus(workspacedeletion.StatusCANCELLED).SetCancelledAt(time.Now().UTC()).Save(ctx)
+		workspacedeletion.ID(deletion.ID),
+		workspacedeletion.StatusEQ(workspacedeletion.StatusPENDING),
+		workspacedeletion.ScheduledForGT(now),
+		workspacedeletion.LastErrorIsNil(),
+	).SetStatus(workspacedeletion.StatusCANCELLED).SetCancelledAt(now).Save(ctx)
 	if err != nil {
 		return nil, err
 	}

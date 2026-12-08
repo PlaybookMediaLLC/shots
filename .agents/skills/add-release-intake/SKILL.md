@@ -25,7 +25,7 @@ must normalize into `SourceMaterial` on exactly one tenant `Release`.
    never from an unauthenticated payload.
 3. Enforce an idempotency key and a content hash scoped to that organization.
 4. Write the source, audit event, and outbox event in one transaction.
-5. Send IDs only to Trigger.dev. The task re-reads state before processing.
+5. Send IDs only to Temporal workflows (`server/internal/temporalreleaseautomation/`). The activity re-reads PostgreSQL state before processing.
 
 ## Upload rules
 

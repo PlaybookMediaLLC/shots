@@ -1,11 +1,11 @@
-# Anarlog documentation instructions
+# Shots Founder Hub documentation instructions
 
 ## Scope
 
-- This is the Mintlify project published at `https://docs.anarlog.so`.
-- Write for Anarlog users, developers, and agents using the CLI or MCP server.
+- This is the Mintlify project published at `https://shots.playbookmedia.io/docs`.
+- Write for Shots Founder Hub users, developers, and agents using the CLI or MCP server.
 - Configuration lives in `docs.json`; content pages are MDX.
-- The public agent skill is served from `skill.md`. Keep its workflow aligned with the packaged skill in `../skills/anarlog/`.
+- The public agent skill is served from `skill.md`. Keep its workflow aligned with the packaged skill in `../skills/sfh/`.
 
 ## Sources of truth
 
@@ -19,7 +19,7 @@
 - Use active voice and second person.
 - Keep headings and sentences concise.
 - Put the result before implementation detail.
-- Use `Anarlog` for the product and `anarlog` for the executable.
+- Use `Shots Founder Hub` for the product and `sfh` for the executable.
 - Use root-relative links between Mintlify pages. Use `https://shots.playbookmedia.io/docs` in external instructions and agent metadata.
 
 ## Accuracy boundaries
@@ -34,6 +34,6 @@
 ## Verification
 
 - Check `docs.json` after adding or moving a page.
-- Run `pnpm exec dprint fmt 'docs/**/*' 'skills/**/*'` from the repository root.
-- Run `pnpm exec dprint check 'docs/**/*' 'skills/**/*'` before submitting.
-- Run `mint validate` and `mint broken-links --check-anchors --check-redirects` from `docs/` before deploying.
+- Run `pnpm exec dprint fmt 'docs/**/*' 'skills/**/*'` from `founder-hub/`.
+- Run `pnpm exec dprint check 'docs/**/*' 'skills/**/*'` from `founder-hub/` before submitting.
+- Run `mint validate` and `mint broken-links --check-anchors --check-redirects` from `founder-hub/docs/` before deploying.

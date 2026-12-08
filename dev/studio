@@ -68,6 +68,17 @@ ensure_e2e_social_secrets() {
   done
 }
 
+ensure_git_hooks() {
+  if [[ -n "${CI:-}" ]]; then
+    return
+  fi
+  if [[ -d "$ROOT_DIR/.githooks" ]] && command -v git >/dev/null 2>&1; then
+    if [[ -z "$(git -C "$ROOT_DIR" config --get core.hooksPath 2>/dev/null || true)" ]]; then
+      git -C "$ROOT_DIR" config --local core.hooksPath .githooks 2>/dev/null || true
+    fi
+  fi
+}
+
 ensure_env() {
   if [[ -f "$LOCAL_ENV" ]]; then
     local database_url
@@ -504,7 +515,7 @@ check() {
   # Those run on the host: inside the container a worktree's .git points at
   # a host path that does not exist.
   compose run --rm --no-deps app sh -c \
-    'npm run format:check && npm run lint -- --max-warnings=0 && npm run typecheck && npm run test'
+    'npm run build:sdk && npm run format:check && npm run lint -- --max-warnings=0 && npm run typecheck && npm run test'
   (cd "$ROOT_DIR" && python3 dev/verify-rfcs.py)
 }
 
@@ -599,6 +610,7 @@ up() {
     *) echo "Unknown app lane: $lane" >&2; exit 2 ;;
   esac
 
+  ensure_git_hooks
   services
   if [[ "$lane" == "none" ]]; then
     smoke --services-only

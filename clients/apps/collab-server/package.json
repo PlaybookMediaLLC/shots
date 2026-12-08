@@ -7,6 +7,7 @@
   "license": "Apache-2.0",
   "scripts": {
     "start": "node src/main.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "tsc --noEmit -p tsconfig.json && tsx --test 'src/**/*.test.ts'"
   },
   "dependencies": {

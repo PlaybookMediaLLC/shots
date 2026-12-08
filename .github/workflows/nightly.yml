@@ -200,4 +200,16 @@ jobs:
       - name: Run targeted mutation testing suite
         run: node verification/mutation/run-mutations.mjs
       - name: Generate engineering quality dashboard
+        if: always()
         run: node verification/generate-dashboard.mjs
+      - name: Upload mutation and quality posture artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nightly-quality-posture
+          if-no-files-found: ignore
+          path: |
+            verification/mutation/last-report.json
+            verification/quality-dashboard.json
+            docs/audits/quality-dashboard.md
+          retention-days: 30

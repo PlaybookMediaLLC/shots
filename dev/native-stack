@@ -56,6 +56,11 @@ load_env() {
 }
 
 up() {
+  if [[ -z "${CI:-}" && -d "$ROOT_DIR/.githooks" ]] && command -v git >/dev/null 2>&1; then
+    if [[ -z "$(git -C "$ROOT_DIR" config --get core.hooksPath 2>/dev/null || true)" ]]; then
+      git -C "$ROOT_DIR" config --local core.hooksPath .githooks 2>/dev/null || true
+    fi
+  fi
   load_env
   mkdir -p "$STATE"
 

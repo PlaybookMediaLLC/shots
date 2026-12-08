@@ -13,7 +13,13 @@ export type ClientIpSource = z.infer<typeof clientIpSourceSchema>
 export const platformApiEnvironmentSchema = z.object({
   BILLING_ENTITLEMENT_WEBHOOK_SECRET: z.string().min(1).optional().catch(undefined),
   CLEANUP_SECRET: z.string().min(1).optional().catch(undefined),
-  CLIENT_IP_SOURCE: clientIpSourceSchema.catch('proxy'),
+  CLIENT_IP_SOURCE: z.preprocess((value) => {
+    if (typeof value === 'string') {
+      const normalized = value.trim().toLowerCase()
+      return normalized === '' ? 'proxy' : normalized
+    }
+    return value === undefined ? 'proxy' : value
+  }, clientIpSourceSchema),
 })
 
 /** One of {@link platformApiEnvironmentSchema}. */

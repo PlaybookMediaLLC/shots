@@ -362,27 +362,37 @@ func (d *Dispatcher) record(ctx context.Context, c claim, started time.Time, sta
 		cuid.New(), c.org, c.id, c.attempts, started.UTC(), int(time.Since(started).Milliseconds()), outcome, responseStatus, errorClass); err != nil {
 		return err
 	}
+	var res sql.Result
 	switch {
 	case class == "":
-		_, err = tx.ExecContext(ctx, `UPDATE webhook_delivery SET status = 'SUCCEEDED', "leaseUntil" = NULL, "lastAttemptAt" = $2,
-			"responseStatus" = $3, "errorClass" = NULL, "updatedAt" = now() WHERE id = $1`, c.id, started.UTC(), responseStatus)
+		res, err = tx.ExecContext(ctx, `UPDATE webhook_delivery SET status = 'SUCCEEDED', "leaseUntil" = NULL, "lastAttemptAt" = $2,
+			"responseStatus" = $3, "errorClass" = NULL, "updatedAt" = now()
+			WHERE id = $1 AND status = 'SENDING' AND attempts = $4`, c.id, started.UTC(), responseStatus, c.attempts)
 		if err == nil {
-			_, err = tx.ExecContext(ctx, `UPDATE webhook_subscription SET "lastSuccessAt" = $2 WHERE id = $1`, c.sub, started.UTC())
+			if rows, _ := res.RowsAffected(); rows == 1 {
+				_, err = tx.ExecContext(ctx, `UPDATE webhook_subscription SET "lastSuccessAt" = $2 WHERE id = $1`, c.sub, started.UTC())
+			}
 		}
 	case c.manual || c.attempts >= MaxAttempts || class == ErrorResourcePrivate || class == ErrorInvalidPayload:
-		_, err = tx.ExecContext(ctx, `UPDATE webhook_delivery SET status = 'DEAD', "leaseUntil" = NULL, "lastAttemptAt" = $2,
-			"responseStatus" = $3, "errorClass" = $4, "updatedAt" = now() WHERE id = $1`, c.id, started.UTC(), responseStatus, errorClass)
+		res, err = tx.ExecContext(ctx, `UPDATE webhook_delivery SET status = 'DEAD', "leaseUntil" = NULL, "lastAttemptAt" = $2,
+			"responseStatus" = $3, "errorClass" = $4, "updatedAt" = now()
+			WHERE id = $1 AND status = 'SENDING' AND attempts = $5`, c.id, started.UTC(), responseStatus, errorClass, c.attempts)
 		if err == nil {
-			_, err = tx.ExecContext(ctx, `UPDATE webhook_subscription SET "lastFailureAt" = $2 WHERE id = $1`, c.sub, started.UTC())
+			if rows, _ := res.RowsAffected(); rows == 1 {
+				_, err = tx.ExecContext(ctx, `UPDATE webhook_subscription SET "lastFailureAt" = $2 WHERE id = $1`, c.sub, started.UTC())
+			}
 		}
 	default:
 		base := Backoff[min(c.attempts-1, len(Backoff)-1)]
 		wait := jitteredDuration(base)
-		_, err = tx.ExecContext(ctx, `UPDATE webhook_delivery SET status = 'PENDING', "leaseUntil" = NULL, "lastAttemptAt" = $2,
-			"responseStatus" = $3, "errorClass" = $4, "nextAttemptAt" = $5, "updatedAt" = now() WHERE id = $1`,
-			c.id, started.UTC(), responseStatus, errorClass, time.Now().UTC().Add(wait))
+		res, err = tx.ExecContext(ctx, `UPDATE webhook_delivery SET status = 'PENDING', "leaseUntil" = NULL, "lastAttemptAt" = $2,
+			"responseStatus" = $3, "errorClass" = $4, "nextAttemptAt" = $5, "updatedAt" = now()
+			WHERE id = $1 AND status = 'SENDING' AND attempts = $6`,
+			c.id, started.UTC(), responseStatus, errorClass, time.Now().UTC().Add(wait), c.attempts)
 		if err == nil {
-			_, err = tx.ExecContext(ctx, `UPDATE webhook_subscription SET "lastFailureAt" = $2 WHERE id = $1`, c.sub, started.UTC())
+			if rows, _ := res.RowsAffected(); rows == 1 {
+				_, err = tx.ExecContext(ctx, `UPDATE webhook_subscription SET "lastFailureAt" = $2 WHERE id = $1`, c.sub, started.UTC())
+			}
 		}
 	}
 	if err != nil {

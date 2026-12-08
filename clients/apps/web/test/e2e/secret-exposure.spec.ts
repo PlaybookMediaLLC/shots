@@ -66,6 +66,10 @@ test(
       )
     })
     const secrets = getSecrets()
+    expect(
+      secrets.length,
+      'secret-exposure smoke test requires at least one server secret env var to be populated'
+    ).toBeGreaterThan(0)
 
     assertNoSecrets(
       [

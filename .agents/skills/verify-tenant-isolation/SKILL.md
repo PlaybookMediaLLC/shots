@@ -1,6 +1,6 @@
 ---
 name: verify-tenant-isolation
-description: Verify Screenshot Studio tenant isolation end to end. Use before releasing or changing authentication, tRPC procedures, API keys, middleware, Prisma models, R2 access, webhooks, Trigger.dev tasks, provider connections, or support access.
+description: Verify Shots tenant isolation end to end. Use before releasing or changing authentication, tRPC procedures, API keys, middleware, Go Ent models, R2 access, webhooks, Temporal workflows, provider connections, or support access.
 ---
 
 # Verify Tenant Isolation
@@ -27,7 +27,7 @@ organization boundary as a security control, not a UI convention.
   key.
 - Replay a GitHub, GitLab, generic, or provider webhook against the wrong
   connection and organization.
-- Submit cross-tenant IDs to Trigger.dev payload entry points and provider
+- Submit cross-tenant IDs to Temporal workflow payload entry points and provider
   reconciliation callbacks.
 - Test removed membership, revoked key, expired support grant, disabled
   connection, and withdrawn approval after work was queued.

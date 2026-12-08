@@ -1,4 +1,4 @@
 interface:
-  display_name: "Background Task"
-  short_description: "Add a safe durable background task"
-  default_prompt: "Use $add-background-task to add a Screenshot Studio Trigger.dev task."
+  display_name: "Add Background Task"
+  short_description: "Add or change a Shots Go/Temporal workflow or poller"
+  default_prompt: "Use $add-background-task to add a Shots Go/Temporal background workflow or maintenance task."
