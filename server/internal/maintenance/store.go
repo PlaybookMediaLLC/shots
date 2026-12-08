@@ -207,8 +207,9 @@ func (s *Store) withLock(ctx context.Context, job string, wait bool, fn func(con
 	defer func() {
 		unlockCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
-		if _, err := conn.ExecContext(unlockCtx, `SELECT pg_advisory_unlock(hashtextextended($1, 0))`, "maintenance/"+job); err != nil {
-			// Discard a connection whose session lock cannot be released.
+		var unlocked bool
+		if err := conn.QueryRowContext(unlockCtx, `SELECT pg_advisory_unlock(hashtextextended($1, 0))`, "maintenance/"+job).Scan(&unlocked); err != nil || !unlocked {
+			// Discard a connection whose session lock was not confirmed released.
 			_ = conn.Raw(func(any) error { return driver.ErrBadConn })
 		}
 	}()

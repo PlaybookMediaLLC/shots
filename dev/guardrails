@@ -188,6 +188,10 @@ run_pre_push() {
     run_secret_scan
   fi
 
+  if [[ "$diff_known" == false ]] || grep -qE '^(clients/|server/|verification/|docs/adr/|AGENTS\.md$|\.github/workflows/|dev/|Makefile$)' <<<"$changed"; then
+    run_golden_paths
+  fi
+
   if [[ "$diff_known" == false ]] || grep -qE '^(clients/|\.github/workflows/|dev/|Makefile$)' <<<"$changed"; then
     step "Pre-push client guardrails (format, cached lint, boundary/guardrail tests)"
     (
@@ -215,12 +219,25 @@ run_pre_push() {
   fi
 }
 
+run_golden_paths() {
+  step "Golden path registry, ADR enforcement, formal verification, and integrity checks"
+  node verification/validate-registry.mjs
+  node verification/enforce-architecture.mjs
+  node verification/formal/model-checker.mjs
+  node verification/verify-integrity.mjs
+  node --test verification/test/*.test.mjs
+}
+
 mode="${1:-fast}"
 shift || true
 
 case "$mode" in
+  golden-paths)
+    run_golden_paths
+    ;;
   fast)
     run_secret_scan
+    run_golden_paths
     run_client_fast
     run_go_fast
     run_rfcs
@@ -239,6 +256,7 @@ case "$mode" in
     ;;
   full)
     run_secret_scan
+    run_golden_paths
     run_client_fast
     run_go_fast
     run_rfcs
@@ -261,7 +279,7 @@ case "$mode" in
     echo "Pre-push guardrails passed."
     ;;
   *)
-    echo "Usage: dev/guardrails [fast|queries|bundle|full|pre-push]" >&2
+    echo "Usage: dev/guardrails [golden-paths|fast|queries|bundle|full|pre-push]" >&2
     exit 2
     ;;
 esac

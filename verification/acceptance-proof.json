@@ -1,0 +1,161 @@
+{
+  "generatedAt": "2026-12-07T00:32:29.562Z",
+  "total": 17,
+  "proven": 17,
+  "passedAll": true,
+  "scenarios": [
+    {
+      "id": 1,
+      "name": "Break a golden user path (tenant object key traversal bypass)",
+      "expectFail": true,
+      "exitCode": 1,
+      "verified": true,
+      "durationMs": 617,
+      "evidence": "not ok 1 - tenant object keys are server-built and organization-scoped"
+    },
+    {
+      "id": 2,
+      "name": "Remove a critical authorization check (viewer granted release:approve)",
+      "expectFail": true,
+      "exitCode": 1,
+      "verified": true,
+      "durationMs": 1364,
+      "evidence": "not ok 3 - property: RBAC privilege escalation and subtractive permission-group invariants hold across all role/permission pairs"
+    },
+    {
+      "id": 3,
+      "name": "Introduce an invalid state transition (DRAFT -> APPROVED campaign bypass)",
+      "expectFail": true,
+      "exitCode": 1,
+      "verified": true,
+      "durationMs": 914,
+      "evidence": "not ok 1 - conformance (SPEC-02): campaign-status.ts forbids every illegal state transition in CampaignApprovalLifecycle.tla"
+    },
+    {
+      "id": 4,
+      "name": "Corrupt a business calculation (Stripe add-on priceMonthlyUsd drift)",
+      "expectFail": true,
+      "exitCode": 1,
+      "verified": true,
+      "durationMs": 870,
+      "evidence": "not ok 4 - cross-language parity: X-Links add-on limits and pricing match server/internal/product/x_links.go"
+    },
+    {
+      "id": 5,
+      "name": "Introduce duplicate canonical logic (duplicate isPrivateIpv4 in screenshot-service.ts)",
+      "expectFail": true,
+      "exitCode": 1,
+      "verified": true,
+      "durationMs": 352,
+      "evidence": "Architectural enforcement: FAIL (2626 runtime files scanned, 1 violation(s))"
+    },
+    {
+      "id": 6,
+      "name": "Introduce a representative race condition (remove mutex lock in collab/epochs.go)",
+      "expectFail": true,
+      "exitCode": 1,
+      "verified": true,
+      "durationMs": 70419,
+      "evidence": "WARNING: DATA RACE"
+    },
+    {
+      "id": 7,
+      "name": "Break an API contract (channelSlugSchema drift without regenerating OpenAPI)",
+      "expectFail": true,
+      "exitCode": 1,
+      "verified": true,
+      "durationMs": 2689,
+      "evidence": "not ok 15 - the committed OpenAPI snapshot is the document /openapi.json serves"
+    },
+    {
+      "id": 8,
+      "name": "Introduce an unsafe database migration (CREATE INDEX without CONCURRENTLY)",
+      "expectFail": true,
+      "exitCode": 1,
+      "verified": true,
+      "durationMs": 5304,
+      "evidence": "--- FAIL: TestEmbeddedMigrationsPassSafetyLinter (0.03s)"
+    },
+    {
+      "id": 9,
+      "name": "Introduce a meaningful performance regression (slow spin inside hasPermission)",
+      "expectFail": true,
+      "exitCode": 1,
+      "verified": true,
+      "durationMs": 2445,
+      "evidence": "not ok 1 - performance budget: RBAC accessAllows sustains 10,000 evaluations under budget"
+    },
+    {
+      "id": 10,
+      "name": "Remove required regression coverage (test.skip in protected adversarial-security.test.ts)",
+      "expectFail": true,
+      "exitCode": 1,
+      "verified": true,
+      "durationMs": 98,
+      "evidence": "Verification integrity: FAIL (98 protected test files checked, 1 violation(s))"
+    },
+    {
+      "id": 11,
+      "name": "Attempt an unauthorized CI bypass (remove golden-path-verification from validate.needs)",
+      "expectFail": true,
+      "exitCode": 1,
+      "verified": true,
+      "durationMs": 1826,
+      "evidence": "not ok 1 - every CI job is gated by the one required check"
+    },
+    {
+      "id": 12,
+      "name": "Modify a shared dependency (safe-fetch.ts + permissions.ts selects all affected golden paths)",
+      "expectFail": false,
+      "exitCode": 0,
+      "verified": true,
+      "durationMs": 339,
+      "evidence": "tier=2, affectedGoldenPaths=[GP-01,GP-02,GP-03,GP-04,GP-05,GP-06,GP-07,GP-08,GP-09,GP-10,GP-11,GP-12,GP-13,GP-14], e2eTier=targeted, goChecks=true"
+    },
+    {
+      "id": 13,
+      "name": "Introduce an unregistered critical path (new Temporal workflow version without registry entry)",
+      "expectFail": true,
+      "exitCode": 1,
+      "verified": true,
+      "durationMs": 389,
+      "evidence": "Registry validation: FAIL (14 golden paths, 16 invariants, 4 formal specs, 13 regressions, 192 protected files)"
+    },
+    {
+      "id": 14,
+      "name": "Change unrelated documentation (docs/vision.md remains Tier 0 fast with e2eTier=none)",
+      "expectFail": false,
+      "exitCode": 0,
+      "verified": true,
+      "durationMs": 138,
+      "evidence": "tier=0, affectedGoldenPaths=[], e2eTier=none, goChecks=false, e2ePlan=tier:none+docs_only:true"
+    },
+    {
+      "id": 15,
+      "name": "Make a legitimate feature improvement (harmless helper comment passes Tier 0 + unit check)",
+      "expectFail": false,
+      "exitCode": 0,
+      "verified": true,
+      "durationMs": 1379,
+      "evidence": "validate-registry=0, enforce-architecture=0, verify-integrity=0, tenant-object-key.test.ts=0"
+    },
+    {
+      "id": 16,
+      "name": "Remove existing AGENTS.md instructions (pre-existing prefix SHA-256 check fails)",
+      "expectFail": true,
+      "exitCode": 1,
+      "verified": true,
+      "durationMs": 90,
+      "evidence": "Verification integrity: FAIL (98 protected test files checked, 2 violation(s))"
+    },
+    {
+      "id": 17,
+      "name": "Remove mandatory verification instructions from AGENTS.md (appended section guard fails)",
+      "expectFail": true,
+      "exitCode": 1,
+      "verified": true,
+      "durationMs": 92,
+      "evidence": "Verification integrity: FAIL (98 protected test files checked, 1 violation(s))"
+    }
+  ]
+}

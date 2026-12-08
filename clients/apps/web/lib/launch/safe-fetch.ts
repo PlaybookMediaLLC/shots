@@ -79,6 +79,44 @@ export function isPublicAddress(address: string): boolean {
   return false
 }
 
+function normalizeHost(hostname: string): string {
+  let value = hostname.trim().toLowerCase()
+  if (value.startsWith('[') && value.endsWith(']')) {
+    value = value.slice(1, -1)
+  }
+  let end = value.length
+  while (end > 0 && value.charCodeAt(end - 1) === 46) {
+    end -= 1
+  }
+  return end === value.length ? value : value.slice(0, end)
+}
+
+function isReservedNormalizedHost(normalized: string): boolean {
+  return (
+    normalized === 'localhost' ||
+    normalized.endsWith('.localhost') ||
+    normalized.endsWith('.local') ||
+    normalized.endsWith('.internal')
+  )
+}
+
+/** Whether a hostname targets a local or internal reserved DNS suffix. */
+export function isReservedHostname(hostname: string): boolean {
+  return isReservedNormalizedHost(normalizeHost(hostname))
+}
+
+/**
+ * Canonical SSRF host/IP block check: rejects reserved local/internal hostnames
+ * and any non-public IPv4 or IPv6 literal (including IPv4-mapped IPv6 hex forms).
+ */
+export function isBlockedAddressOrHost(hostname: string): boolean {
+  const normalized = normalizeHost(hostname)
+  if (!normalized || isReservedNormalizedHost(normalized)) return true
+  const family = isIP(normalized)
+  return family !== 0 && !isPublicAddress(normalized)
+}
+
+
 export type Resolver = (hostname: string) => Promise<Array<{ address: string; family: number }>>
 
 export type TransportResponse = {
@@ -201,7 +239,7 @@ async function checkHop(
   const hostname = url.hostname.toLowerCase().replace(/^\[|\]$/g, '')
   const testHost = options.allowedPrivateHosts?.has(hostname) ?? false
   if (!testHost && !WEB_PORTS.has(url.port)) return { reason: 'Only standard web ports are read.' }
-  if (hostname === 'localhost' || hostname.endsWith('.localhost') || hostname.endsWith('.local')) {
+  if (isReservedHostname(hostname)) {
     if (!testHost) return { reason: 'Local addresses are not read.' }
   }
   let addresses: Array<{ address: string; family: number }>

@@ -174,7 +174,7 @@ func request(ctx context.Context, method, rawURL string, headers map[string]stri
 	if res.StatusCode < 200 || res.StatusCode > 299 {
 		return statusError{res.StatusCode}
 	}
-	return json.NewDecoder(res.Body).Decode(out)
+	return json.NewDecoder(io.LimitReader(res.Body, 4<<20)).Decode(out)
 }
 
 // refreshFailure keeps a refused grant apart from a passing failure: a

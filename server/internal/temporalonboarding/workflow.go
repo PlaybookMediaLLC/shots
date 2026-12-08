@@ -95,7 +95,8 @@ func Workflow(ctx workflow.Context, input Input) (Progress, error) {
 	finishCtx, _ := workflow.NewDisconnectedContext(ctx)
 	finishCtx = activityContext(finishCtx, 30*time.Second, 0)
 	if err := workflow.ExecuteActivity(finishCtx, FinishRunActivity, input, finish).Get(finishCtx, nil); err != nil {
-		workflow.GetLogger(ctx).Error("onboarding run outcome not recorded", "runId", input.RunID)
+		workflow.GetLogger(ctx).Error("onboarding run outcome not recorded", "runId", input.RunID, "error", err)
+		return finish.Progress, err
 	}
 	return finish.Progress, nil
 }
@@ -109,7 +110,11 @@ func decide(input Input, progress Progress, outcome Outcome, childErr error, can
 		finish.Status = product.OnboardingCancelled
 	case childErr == nil && outcome.Partial:
 		finish.Status, finish.ErrorCode = product.OnboardingPartial, outcome.Reason
-		finish.Message = "The run stopped at its " + map[string]string{"token_budget": "token budget", "page_limit": "page limit"}[outcome.Reason] + "; what it read is kept."
+		if outcome.Reason == "stage_failed" {
+			finish.Message = "A stage failed after retries; what the run read is kept."
+		} else {
+			finish.Message = "The run stopped at its " + map[string]string{"token_budget": "token budget", "page_limit": "page limit"}[outcome.Reason] + "; what it read is kept."
+		}
 	case childErr == nil:
 		finish.Status = product.OnboardingCompleted
 		finish.Progress.Percent, finish.Progress.Stage = onboarding.ProgressDone, onboarding.StageDone
@@ -170,7 +175,7 @@ func Pipeline(ctx workflow.Context, input Input) (Outcome, error) {
 	crawlList := pages(input)
 	t := &tracker{ctx: ctx, input: input, progress: Progress{CompletedStages: []string{onboarding.StageFastPath}, PagesDiscovered: len(crawlList),
 		Percent: onboarding.ProgressFastPath, RunID: input.RunID, Stage: onboarding.StageCrawl, ModelCostMicros: input.ModelCostMicros, TokenBudget: input.TokenBudget, TokensUsed: input.TokensUsed}}
-	crawlCtx := activityContext(ctx, 45*time.Second, 15*time.Second)
+	crawlCtx := activityContext(ctx, 45*time.Second, 30*time.Second)
 	batchProgress := workflow.GetVersion(ctx, "batch-crawl-progress", workflow.DefaultVersion, 1) == 1
 	var changed []string
 	for i, page := range crawlList {
@@ -201,7 +206,15 @@ func Pipeline(ctx workflow.Context, input Input) (Outcome, error) {
 	}
 	t.report(onboarding.StageCrawl, 55, true)
 
-	modelCtx := activityContext(ctx, 2*time.Minute, 0)
+	// Paid LLM and enrichment stages run single-attempt with 30s heartbeats to
+	// avoid multiplying provider spend on transient post-call write failures.
+	modelCtx := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{
+		StartToCloseTimeout: 2 * time.Minute,
+		HeartbeatTimeout:    30 * time.Second,
+		RetryPolicy:         &temporal.RetryPolicy{MaximumAttempts: 1, NonRetryableErrorTypes: []string{ErrRefused, ErrRevoked, ErrBudget}},
+	})
+	stageFailed := false
+	classifyFailed := false
 	for start := 0; start < len(changed); start += batchPages {
 		if !t.affordable() {
 			return Outcome{Partial: true, Reason: "token_budget"}, nil
@@ -212,43 +225,62 @@ func Pipeline(ctx workflow.Context, input Input) (Outcome, error) {
 			if ctx.Err() != nil || isType(err, ErrRevoked) {
 				return Outcome{}, err
 			}
-			// The batch failed its retries; the others still count.
+			classifyFailed, stageFailed = true, true
 		}
 		t.progress.TokensUsed, t.progress.ModelCostMicros = t.progress.TokensUsed+result.Tokens, t.progress.ModelCostMicros+result.CostMicros
 		t.report(onboarding.StageClassify, 55+20*min(start+batchPages, len(changed))/len(changed), false)
 	}
-	t.report(onboarding.StageClassify, 75, true)
+	t.report(onboarding.StageClassify, 75, !classifyFailed)
 
 	var enriched EnrichOutcome
-	if err := workflow.ExecuteActivity(modelCtx, EnrichActivity, input).Get(ctx, &enriched); err != nil && (ctx.Err() != nil || isType(err, ErrRevoked)) {
-		return Outcome{}, err
+	enrichFailed := false
+	if err := workflow.ExecuteActivity(modelCtx, EnrichActivity, input).Get(ctx, &enriched); err != nil {
+		if ctx.Err() != nil || isType(err, ErrRevoked) {
+			return Outcome{}, err
+		}
+		enrichFailed, stageFailed = true, true
 	}
 	t.progress.EnrichmentCostMicros += enriched.CostMicros
-	t.report(onboarding.StageEnrich, 85, true)
+	t.report(onboarding.StageEnrich, 85, !enrichFailed)
 
+	icpFailed := false
 	if len(changed) > 0 || enriched.Changed {
 		if !t.affordable() {
 			return Outcome{Partial: true, Reason: "token_budget"}, nil
 		}
 		var result ModelOutcome
-		if err := workflow.ExecuteActivity(modelCtx, DeriveICPActivity, input).Get(ctx, &result); err != nil && (ctx.Err() != nil || isType(err, ErrRevoked)) {
-			return Outcome{}, err
+		if err := workflow.ExecuteActivity(modelCtx, DeriveICPActivity, input).Get(ctx, &result); err != nil {
+			if ctx.Err() != nil || isType(err, ErrRevoked) {
+				return Outcome{}, err
+			}
+			icpFailed, stageFailed = true, true
 		}
 		t.progress.TokensUsed, t.progress.ModelCostMicros = t.progress.TokensUsed+result.Tokens, t.progress.ModelCostMicros+result.CostMicros
 	}
-	t.report(onboarding.StageICP, 95, true)
+	t.report(onboarding.StageICP, 95, !icpFailed)
 
 	seedCtx := activityContext(ctx, time.Minute, 0)
-	if err := workflow.ExecuteActivity(seedCtx, SeedBrandActivity, input).Get(ctx, nil); err != nil && (ctx.Err() != nil || isType(err, ErrRevoked)) {
-		return Outcome{}, err
-	}
-	t.report(onboarding.StageBrand, 98, true)
-	if input.SeedSurfaces {
-		if err := workflow.ExecuteActivity(seedCtx, SeedSurfacesActivity, input).Get(ctx, nil); err != nil && (ctx.Err() != nil || isType(err, ErrRevoked)) {
+	brandFailed := false
+	if err := workflow.ExecuteActivity(seedCtx, SeedBrandActivity, input).Get(ctx, nil); err != nil {
+		if ctx.Err() != nil || isType(err, ErrRevoked) {
 			return Outcome{}, err
 		}
+		brandFailed, stageFailed = true, true
 	}
-	t.report(onboarding.StageSurfaces, onboarding.ProgressDone, true)
+	t.report(onboarding.StageBrand, 98, !brandFailed)
+	surfacesFailed := false
+	if input.SeedSurfaces {
+		if err := workflow.ExecuteActivity(seedCtx, SeedSurfacesActivity, input).Get(ctx, nil); err != nil {
+			if ctx.Err() != nil || isType(err, ErrRevoked) {
+				return Outcome{}, err
+			}
+			surfacesFailed, stageFailed = true, true
+		}
+	}
+	t.report(onboarding.StageSurfaces, onboarding.ProgressDone, !surfacesFailed)
+	if stageFailed {
+		return Outcome{Partial: true, Reason: "stage_failed"}, nil
+	}
 	return Outcome{}, nil
 }
 

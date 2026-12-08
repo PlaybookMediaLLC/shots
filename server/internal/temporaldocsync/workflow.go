@@ -101,7 +101,13 @@ func runWithDirtySignal(ctx workflow.Context, activityName string, input any) (i
 		total += count
 		// If no new signal arrived while the activity ran, we are done.
 		if !drainSignalChannel(dirtyCh) {
-			break
+			return total, nil
+		}
+		if pass == maxDirtyRescans && workflow.GetVersion(ctx, "docsync-continue-as-new", workflow.DefaultVersion, 1) == 1 {
+			if err := workflow.Sleep(ctx, 5*time.Second); err != nil {
+				return total, err
+			}
+			return total, workflow.NewContinueAsNewError(ctx, workflow.GetInfo(ctx).WorkflowType.Name, input)
 		}
 	}
 	return total, nil
@@ -150,7 +156,7 @@ func (a *Activities) startHeartbeats(ctx context.Context) func() {
 	if hb == nil {
 		hb = func(ctx context.Context) { activity.RecordHeartbeat(ctx) }
 	}
-	done := make(chan struct{})
+	hbCtx, cancelHB := context.WithCancel(ctx)
 	exited := make(chan struct{})
 	go func() {
 		defer close(exited)
@@ -158,17 +164,15 @@ func (a *Activities) startHeartbeats(ctx context.Context) func() {
 		defer ticker.Stop()
 		for {
 			select {
-			case <-done:
-				return
-			case <-ctx.Done():
+			case <-hbCtx.Done():
 				return
 			case <-ticker.C:
-				hb(ctx)
+				hb(hbCtx)
 			}
 		}
 	}()
 	return func() {
-		close(done)
+		cancelHB()
 		<-exited
 	}
 }
@@ -176,6 +180,12 @@ func (a *Activities) startHeartbeats(ctx context.Context) func() {
 func classifyActivityError(op string, err error) error {
 	if err == nil {
 		return nil
+	}
+	if errors.Is(err, context.Canceled) {
+		return context.Canceled
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		return context.DeadlineExceeded
 	}
 	// Never leak provider response bodies, tokens, or document content into Temporal history.
 	if errors.Is(err, docsync.ErrProviderRevoked) ||
@@ -222,13 +232,14 @@ func (c *Client) EnqueueDriveChanges(ctx context.Context, orgID, ownerUserID, co
 
 func (c *Client) enqueueWorkflow(ctx context.Context, workflowID string, runTimeout time.Duration, workflowName string, input any) error {
 	if c == nil || c.Temporal == nil {
-		return nil
+		return errors.New("docsync temporal client is not configured")
 	}
 	_, err := c.Temporal.SignalWithStartWorkflow(ctx, workflowID, DirtySignalName, nil, client.StartWorkflowOptions{
-		ID:                    workflowID,
-		TaskQueue:             TaskQueue,
-		WorkflowIDReusePolicy: enumspb.WORKFLOW_ID_REUSE_POLICY_ALLOW_DUPLICATE,
-		WorkflowRunTimeout:    runTimeout,
+		ID:                       workflowID,
+		TaskQueue:                TaskQueue,
+		WorkflowIDReusePolicy:    enumspb.WORKFLOW_ID_REUSE_POLICY_ALLOW_DUPLICATE,
+		WorkflowRunTimeout:       runTimeout,
+		WorkflowExecutionTimeout: 6 * time.Hour,
 	}, workflowName, input)
 	return err
 }

@@ -2,11 +2,16 @@ package webhooks
 
 import (
 	"context"
+	"database/sql"
+	"database/sql/driver"
 	"errors"
+	"io"
 	"net"
 	"net/http"
 	"net/netip"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -252,5 +257,195 @@ func TestTenantScopedSealingAndLegacyFallback(t *testing.T) {
 	legacy, err := OpenForTenant(key, "org_alpha", "webhook_subscription", sealedV1)
 	if err != nil || legacy != "whsec_legacy_v1" {
 		t.Fatalf("legacy v1 fallback failed: got=%q err=%v", legacy, err)
+	}
+}
+
+type webhookStubExec struct {
+	query string
+	args  []driver.NamedValue
+}
+
+type webhookStubState struct {
+	mu           sync.Mutex
+	dueIDs       []string
+	claimRow     []driver.Value
+	panicOnClaim bool
+	execs        []webhookStubExec
+}
+
+type webhookStubConnector struct{ state *webhookStubState }
+
+func (c *webhookStubConnector) Connect(context.Context) (driver.Conn, error) {
+	return &webhookStubConn{state: c.state}, nil
+}
+func (c *webhookStubConnector) Driver() driver.Driver { return nil }
+
+type webhookStubConn struct{ state *webhookStubState }
+
+func (c *webhookStubConn) Prepare(string) (driver.Stmt, error) { return nil, errors.New("unused") }
+func (c *webhookStubConn) Close() error                        { return nil }
+func (c *webhookStubConn) Begin() (driver.Tx, error)           { return &webhookStubTx{}, nil }
+func (c *webhookStubConn) BeginTx(context.Context, driver.TxOptions) (driver.Tx, error) {
+	return &webhookStubTx{}, nil
+}
+func (c *webhookStubConn) ExecContext(_ context.Context, query string, args []driver.NamedValue) (driver.Result, error) {
+	c.state.mu.Lock()
+	c.state.execs = append(c.state.execs, webhookStubExec{query: query, args: args})
+	c.state.mu.Unlock()
+	return driver.RowsAffected(1), nil
+}
+func (c *webhookStubConn) QueryContext(_ context.Context, query string, _ []driver.NamedValue) (driver.Rows, error) {
+	c.state.mu.Lock()
+	defer c.state.mu.Unlock()
+	if strings.Contains(query, "SELECT DISTINCT ON") {
+		rows := make([][]driver.Value, len(c.state.dueIDs))
+		for i, id := range c.state.dueIDs {
+			rows[i] = []driver.Value{id}
+		}
+		return &webhookStubRows{cols: []string{"id"}, rows: rows}, nil
+	}
+	if strings.Contains(query, "RETURNING d.id") {
+		if c.state.panicOnClaim {
+			panic("simulated worker panic")
+		}
+		return &webhookStubRows{
+			cols: []string{"id", "org", "sub", "eventId", "eventType", "body", "attempts", "manual", "url", "enc", "prev", "prevExp"},
+			rows: [][]driver.Value{c.state.claimRow},
+		}, nil
+	}
+	return &webhookStubRows{cols: []string{"exists"}, rows: [][]driver.Value{{true}}}, nil
+}
+
+type webhookStubTx struct{}
+
+func (*webhookStubTx) Commit() error   { return nil }
+func (*webhookStubTx) Rollback() error { return nil }
+
+type webhookStubRows struct {
+	cols []string
+	rows [][]driver.Value
+	idx  int
+}
+
+func (r *webhookStubRows) Columns() []string { return r.cols }
+func (r *webhookStubRows) Close() error      { return nil }
+func (r *webhookStubRows) Next(dest []driver.Value) error {
+	if r.idx >= len(r.rows) {
+		return io.EOF
+	}
+	copy(dest, r.rows[r.idx])
+	r.idx++
+	return nil
+}
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func TestDeliverOneMalformedJSONMarksDeadWithoutHTTP(t *testing.T) {
+	key := make([]byte, 32)
+	sealed, err := SealForTenant(key, "org_1", "webhook_subscription", "whsec_test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	state := &webhookStubState{
+		claimRow: []driver.Value{
+			"del_1", "org_1", "sub_1", "evt_1", PostCompleted, "{not-valid-json", int64(1), false,
+			"https://hooks.example.com/events", sealed, nil, nil,
+		},
+	}
+	db := sql.OpenDB(&webhookStubConnector{state: state})
+	defer db.Close()
+
+	var httpCalls atomic.Int32
+	d := &Dispatcher{
+		DB:  db,
+		Key: key,
+		HTTP: &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
+			httpCalls.Add(1)
+			return nil, errors.New("must not send HTTP for malformed JSON")
+		})},
+	}
+	ok, err := d.deliverOne(context.Background(), "del_1")
+	if ok || err != nil {
+		t.Fatalf("deliverOne malformed JSON = (%v, %v), want (false, nil)", ok, err)
+	}
+	if httpCalls.Load() != 0 {
+		t.Fatalf("expected 0 HTTP calls for malformed payload, got %d", httpCalls.Load())
+	}
+	sawAttemptInvalid := false
+	sawDeadUpdate := false
+	for _, ex := range state.execs {
+		if strings.Contains(ex.query, "INSERT INTO webhook_delivery_attempt") {
+			for _, a := range ex.args {
+				if a.Value == ErrorInvalidPayload {
+					sawAttemptInvalid = true
+				}
+			}
+		}
+		if strings.Contains(ex.query, "status = 'DEAD'") {
+			sawDeadUpdate = true
+		}
+	}
+	if !sawAttemptInvalid || !sawDeadUpdate {
+		t.Fatalf("expected attempt with %q and DEAD delivery update, got attemptInvalid=%v deadUpdate=%v execs=%d",
+			ErrorInvalidPayload, sawAttemptInvalid, sawDeadUpdate, len(state.execs))
+	}
+}
+
+func TestDeliverOneSIGTERMLeavesLeaseInsteadOfMarkingDead(t *testing.T) {
+	key := make([]byte, 32)
+	sealed, err := SealForTenant(key, "org_1", "webhook_subscription", "whsec_test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	state := &webhookStubState{
+		claimRow: []driver.Value{
+			"del_manual", "org_1", "sub_1", "evt_1", PostCompleted, `{"id":"evt_1"}`, int64(1), true,
+			"https://hooks.example.com/events", sealed, nil, nil,
+		},
+	}
+	db := sql.OpenDB(&webhookStubConnector{state: state})
+	defer db.Close()
+
+	ctx, cancel := context.WithCancel(context.Background())
+	d := &Dispatcher{
+		DB:  db,
+		Key: key,
+		HTTP: &http.Client{Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+			cancel()
+			return nil, req.Context().Err()
+		})},
+	}
+	ok, err := d.deliverOne(ctx, "del_manual")
+	if ok || !errors.Is(err, context.Canceled) {
+		t.Fatalf("deliverOne cancelled mid-send = (%v, %v), want (false, context.Canceled)", ok, err)
+	}
+	if len(state.execs) != 0 {
+		t.Fatalf("expected 0 record writes when SIGTERM interrupted send, got %d", len(state.execs))
+	}
+}
+
+func TestDeliverBatchDoesNotDeadlockOnWorkerPanic(t *testing.T) {
+	state := &webhookStubState{
+		dueIDs:       []string{"d1", "d2", "d3", "d4", "d5"},
+		panicOnClaim: true,
+	}
+	db := sql.OpenDB(&webhookStubConnector{state: state})
+	defer db.Close()
+
+	d := &Dispatcher{DB: db, Workers: 2}
+	done := make(chan error, 1)
+	go func() {
+		_, _, err := d.deliverBatch(context.Background())
+		done <- err
+	}()
+	select {
+	case err := <-done:
+		if err == nil || !strings.Contains(err.Error(), "webhook worker panicked") {
+			t.Fatalf("expected panic error, got %v", err)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("deliverBatch deadlocked after workers panicked")
 	}
 }

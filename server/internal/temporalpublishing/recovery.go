@@ -19,9 +19,20 @@ const (
 	stalledAfter = 15 * time.Minute
 )
 
+type recoveryStore interface {
+	ListStalledPosts(ctx context.Context, before time.Time, limit int) ([]publishing.StalledPost, error)
+	ReleaseStalled(ctx context.Context, postID, runID string) (string, error)
+	ListRecoverablePostsAfter(ctx context.Context, since, before, afterScheduled time.Time, afterID string, limit int) ([]publishing.RecoverablePost, error)
+}
+
+type recoveryScheduler interface {
+	Running(ctx context.Context, postID, runID string) (bool, error)
+	EnsureStarted(ctx context.Context, input ScheduleInput) error
+}
+
 type RecoveryActivities struct {
-	scheduler *Scheduler
-	store     *publishing.Repository
+	scheduler recoveryScheduler
+	store     recoveryStore
 }
 
 func NewRecoveryActivities(store *publishing.Repository, scheduler *Scheduler) *RecoveryActivities {
@@ -59,43 +70,64 @@ func (a *RecoveryActivities) ReleaseStalled(ctx context.Context) (int, error) {
 		return 0, err
 	}
 	released := 0
+	var errs []error
 	for _, post := range posts {
+		if ctx.Err() != nil {
+			errs = append(errs, ctx.Err())
+			break
+		}
 		running, err := a.scheduler.Running(ctx, post.ID, post.RunID)
 		if err != nil {
-			return released, err
+			slog.WarnContext(ctx, "stalled publication check failed", "post", post.ID, "organization", post.OrganizationID, "error", err)
+			errs = append(errs, err)
+			continue
 		}
 		if running {
 			continue
 		}
 		outcome, err := a.store.ReleaseStalled(ctx, post.ID, post.RunID)
 		if err != nil {
-			return released, err
+			slog.WarnContext(ctx, "stalled publication release failed", "post", post.ID, "organization", post.OrganizationID, "error", err)
+			errs = append(errs, err)
+			continue
 		}
 		if outcome != "" {
 			released++
 			slog.WarnContext(ctx, "stalled publication released", "post", post.ID, "organization", post.OrganizationID, "outcome", outcome)
 		}
 	}
-	return released, nil
+	return released, errors.Join(errs...)
 }
 
 func (a *RecoveryActivities) dispatch(ctx context.Context, since, now time.Time) (int, error) {
 	total := 0
 	var afterScheduled time.Time
 	afterID := ""
+	var errs []error
 	for range recoveryMaxPages {
+		if ctx.Err() != nil {
+			errs = append(errs, ctx.Err())
+			break
+		}
 		posts, err := a.store.ListRecoverablePostsAfter(ctx, since, now, afterScheduled, afterID, recoveryBatchSize)
 		if err != nil {
-			return total, err
+			errs = append(errs, err)
+			return total, errors.Join(errs...)
 		}
 		if len(posts) == 0 {
 			break
 		}
 		for _, post := range posts {
+			if ctx.Err() != nil {
+				errs = append(errs, ctx.Err())
+				return total, errors.Join(errs...)
+			}
 			if err := a.scheduler.EnsureStarted(ctx, ScheduleInput{
 				OrganizationID: post.OrganizationID, PostID: post.ID, ScheduledFor: post.ScheduledFor,
 			}); err != nil {
-				return total, err
+				slog.WarnContext(ctx, "recoverable publication dispatch failed", "post", post.ID, "organization", post.OrganizationID, "error", err)
+				errs = append(errs, err)
+				continue
 			}
 			total++
 		}
@@ -105,5 +137,5 @@ func (a *RecoveryActivities) dispatch(ctx context.Context, since, now time.Time)
 		last := posts[len(posts)-1]
 		afterScheduled, afterID = last.ScheduledFor, last.ID
 	}
-	return total, nil
+	return total, errors.Join(errs...)
 }

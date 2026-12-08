@@ -174,3 +174,30 @@ jobs:
           retention-days: 14
       - if: always() && hashFiles('.local/dev.env') != ''
         run: ./dev/studio down --purge --yes
+
+  mutation-verification:
+    name: Tier 5 mutation testing & quality posture
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: develop
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: clients/package-lock.json
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: server/go.mod
+      - run: npm ci --prefer-offline --no-audit
+        working-directory: clients
+      - run: npm run build:sdk
+        working-directory: clients
+      - name: Run targeted mutation testing suite
+        run: node verification/mutation/run-mutations.mjs
+      - name: Generate engineering quality dashboard
+        run: node verification/generate-dashboard.mjs

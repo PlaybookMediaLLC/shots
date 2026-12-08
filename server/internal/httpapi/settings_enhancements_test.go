@@ -113,7 +113,7 @@ func TestSettingsEnhancementsHTTPHandlers(t *testing.T) {
 
 	apiKeyReq := httptest.NewRequest(http.MethodPost, "/v1/me/sessions/revoke-all", nil)
 	apiKeyReq.Header.Set("Authorization", "Bearer secret")
-	apiKeyReq.Header.Set("X-User-ID", "user-1")
+	apiKeyReq.Header.Set("X-API-Key-ID", "key-1")
 	apiKeyReq.Header.Set("X-Principal-Kind", "api_key")
 	apiKeyRec := httptest.NewRecorder()
 	handler.ServeHTTP(apiKeyRec, apiKeyReq)

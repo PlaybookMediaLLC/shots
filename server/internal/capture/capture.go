@@ -13,7 +13,6 @@ import (
 	_ "image/png"
 	"io"
 	"net/http"
-	"net/netip"
 	"net/url"
 	"os"
 	"regexp"
@@ -49,7 +48,16 @@ func FromEnvironment() *Client {
 	if api == "" {
 		api = "https://api.microlink.io"
 	}
-	return &Client{API: api, Key: os.Getenv("SCREENSHOT_API_KEY"), HTTP: &http.Client{Timeout: 45 * time.Second, Transport: publicnet.Transport()}}
+	return &Client{
+		API: api,
+		Key: os.Getenv("SCREENSHOT_API_KEY"),
+		HTTP: &http.Client{
+			Timeout:   45 * time.Second,
+			Transport: publicnet.Transport(),
+			// Refuse redirects on the API request so x-api-key cannot leak cross-host.
+			CheckRedirect: func(*http.Request, []*http.Request) error { return ErrUnsafeURL },
+		},
+	}
 }
 
 // Options choose the viewport and color scheme, as the web's
@@ -176,26 +184,36 @@ func (c *Client) download(ctx context.Context, imageURL string) ([]byte, error) 
 	return body, nil
 }
 
-// PublicPageURL reports whether raw is an http(s) URL whose host is not
-// local or private: the web's assertPublicCaptureUrl, so a capture through
-// any transport refuses the same addresses.
+// PublicPageURL reports whether raw is an http(s) URL with no embedded
+// credentials whose host is a public domain or IP address (or an explicitly
+// allowlisted E2E fixture host outside production).
 func PublicPageURL(raw string) bool {
 	parsed, err := url.Parse(raw)
-	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Hostname() == "" {
+	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.User != nil {
 		return false
 	}
-	host := strings.ToLower(strings.Trim(parsed.Hostname(), "[]"))
-	if host == "localhost" || strings.HasSuffix(host, ".localhost") || strings.HasSuffix(host, ".local") {
+	host := parsed.Hostname()
+	if host == "" {
 		return false
 	}
-	address, err := netip.ParseAddr(host)
-	if err != nil {
-		return true
+	return publicnet.IsPublicHost(host) || isAllowedE2EHost(host)
+}
+
+func isAllowedE2EHost(host string) bool {
+	if os.Getenv("NODE_ENV") == "production" {
+		return false
 	}
-	address = address.Unmap()
-	return !(address.IsLoopback() || address.IsPrivate() || address.IsLinkLocalUnicast() ||
-		address.IsLinkLocalMulticast() || address.IsUnspecified() || address.IsMulticast() ||
-		(address.Is4() && (address.As4()[0] == 0 || (address.As4()[0] == 100 && address.As4()[1]&0xc0 == 64))))
+	allowlist := os.Getenv("SCREENSHOT_E2E_ALLOWED_DOWNLOAD_HOSTS")
+	if allowlist == "" {
+		return false
+	}
+	normalized := strings.ToLower(strings.TrimSpace(host))
+	for _, entry := range strings.Split(allowlist, ",") {
+		if normalized == strings.ToLower(strings.TrimSpace(entry)) {
+			return true
+		}
+	}
+	return false
 }
 
 var (

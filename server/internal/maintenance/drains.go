@@ -14,11 +14,13 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"math/rand/v2"
 	"net"
 	"net/http"
 	"net/netip"
 	"net/url"
+	"runtime/debug"
 	"strings"
 	"sync"
 	"syscall"
@@ -143,21 +145,27 @@ func (s *Store) deliverDrainOne(ctx context.Context, id string) (delivered bool,
 	err = s.DB.QueryRowContext(ctx, `SELECT d.endpoint,d.provider,d."encryptedSigningSecret",a."organizationId",a.id,a.action,a."actorType",a."actorDisplay",a."actorUserId",a."entityType",a."entityId",a.outcome,a."requestId",a.metadata,a."createdAt" FROM audit_drain_delivery x JOIN audit_drain d ON d.id=x."drainId" JOIN audit_outbox o ON o.id=x."outboxId" JOIN audit_log a ON a.id=o."auditLogId" WHERE x.id=$1 AND d.enabled AND d."organizationId"=a."organizationId"`, id).Scan(&endpoint, &provider, &encrypted, &org, &logID, &action, &actorType, &actorDisplay, &actorUser, &entityType, &entityID, &outcome, &requestID, &metadata, &created)
 	status := 0
 	if err == nil {
-		body, e := json.Marshal(map[string]any{"specversion": "1.0", "id": logID, "source": "screenshot-studio/organizations/" + org, "time": created.UTC().Format("2006-01-02T15:04:05.000Z"), "type": "com.screenshot-studio.audit." + action, "data": map[string]any{"action": action, "actor": map[string]any{"display": actorDisplay, "type": actorType, "userId": actorUser}, "entity": map[string]any{"id": entityID, "type": entityType}, "metadata": metadata, "outcome": outcome, "organizationId": org, "requestId": requestID}})
-		if e != nil {
-			return false, false, e
+		if s.Drains == nil {
+			err = errors.New("audit drain sender is unavailable")
+		} else {
+			body, e := json.Marshal(map[string]any{"specversion": "1.0", "id": logID, "source": "screenshot-studio/organizations/" + org, "time": created.UTC().Format("2006-01-02T15:04:05.000Z"), "type": "com.screenshot-studio.audit." + action, "data": map[string]any{"action": action, "actor": map[string]any{"display": actorDisplay, "type": actorType, "userId": actorUser}, "entity": map[string]any{"id": entityID, "type": entityType}, "metadata": metadata, "outcome": outcome, "organizationId": org, "requestId": requestID}})
+			if e != nil {
+				return false, false, e
+			}
+			status, err = s.Drains.send(ctx, endpoint, provider, encrypted, body)
 		}
-		status, err = s.Drains.send(ctx, endpoint, provider, encrypted, body)
 	}
-	if ctx.Err() != nil {
+	if ctx.Err() != nil && err != nil {
 		return false, false, ctx.Err()
 	}
+	recordCtx, recordCancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer recordCancel()
 	if err == nil {
-		_, err = s.DB.ExecContext(ctx, `UPDATE audit_drain_delivery SET status='DELIVERED',"deliveredAt"=now(),"updatedAt"=now(),"responseCode"=$2,"lastError"=NULL WHERE id=$1`, id, status)
+		_, err = s.DB.ExecContext(recordCtx, `UPDATE audit_drain_delivery SET status='DELIVERED',"deliveredAt"=now(),"updatedAt"=now(),"responseCode"=$2,"lastError"=NULL WHERE id=$1`, id, status)
 		return err == nil, false, err
 	}
 	delay := drainRetryDelay(attempts)
-	_, err = s.DB.ExecContext(ctx, `UPDATE audit_drain_delivery SET status=CASE WHEN "attemptCount">=8 THEN 'FAILED'::"AuditDrainDeliveryStatus" ELSE 'PENDING'::"AuditDrainDeliveryStatus" END,"updatedAt"=now(),"lastError"='DELIVERY_FAILED',"responseCode"=NULLIF($2,0),"nextAttemptAt"=now()+make_interval(secs=>$3) WHERE id=$1`, id, status, delay)
+	_, err = s.DB.ExecContext(recordCtx, `UPDATE audit_drain_delivery SET status=CASE WHEN "attemptCount">=8 THEN 'FAILED'::"AuditDrainDeliveryStatus" ELSE 'PENDING'::"AuditDrainDeliveryStatus" END,"updatedAt"=now(),"lastError"='DELIVERY_FAILED',"responseCode"=NULLIF($2,0),"nextAttemptAt"=now()+make_interval(secs=>$3) WHERE id=$1`, id, status, delay)
 	return false, true, err
 }
 
@@ -166,7 +174,20 @@ func (s *Store) AuditDrains(ctx context.Context) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	rows, err := s.DB.QueryContext(ctx, `SELECT d.id, d."drainId" FROM audit_drain_delivery d JOIN audit_drain r ON r.id=d."drainId" WHERE d.status='PENDING' AND d."attemptCount"<8 AND d."nextAttemptAt"<=now() AND r.enabled ORDER BY d."nextAttemptAt" LIMIT 100`)
+	// Cap candidates per drain via LATERAL top-N lookup so one backed-up or dead SIEM
+	// cannot force an unindexed global sort or monopolize all 100 slots.
+	rows, err := s.DB.QueryContext(ctx, `SELECT d.id, d."drainId"
+		FROM audit_drain r
+		CROSS JOIN LATERAL (
+			SELECT d.id, d."drainId", d."nextAttemptAt"
+			FROM audit_drain_delivery d
+			WHERE d."drainId"=r.id AND d.status='PENDING' AND d."attemptCount"<8 AND d."nextAttemptAt"<=now()
+			ORDER BY d."nextAttemptAt", d."createdAt", d.id
+			LIMIT 10
+		) d
+		WHERE r.enabled
+		ORDER BY d."nextAttemptAt"
+		LIMIT 100`)
 	if err != nil {
 		return 0, err
 	}
@@ -209,6 +230,16 @@ func (s *Store) AuditDrains(ctx context.Context) (int, error) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
+			defer func() {
+				if rec := recover(); rec != nil {
+					slog.ErrorContext(ctx, "audit drain worker panicked", "panic", rec, "stack", string(debug.Stack()))
+					mu.Lock()
+					if firstErr == nil {
+						firstErr = errors.New("audit drain worker panicked")
+					}
+					mu.Unlock()
+				}
+			}()
 			for batch := range jobs {
 				for _, id := range batch {
 					if ctx.Err() != nil {

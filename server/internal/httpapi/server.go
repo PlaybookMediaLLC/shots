@@ -6,7 +6,6 @@ import (
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -23,6 +22,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/authstore"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/founderhub"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/githubapp"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/httpguard"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/product"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publishing"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/releasefacts"
@@ -336,9 +336,16 @@ type ConfigurationStore interface {
 	ListAuditLogs(context.Context, product.Actor, product.AuditLogQuery) (*product.AuditLogPage, error)
 }
 
+// ReadyCheck is an additional dependency check run by GET /readyz (for example Redis).
+type ReadyCheck struct {
+	Name  string
+	Check func(context.Context) error
+}
+
 type Server struct {
 	configuration ConfigurationStore
 	onboarding    OnboardingService
+	readyChecks   []ReadyCheck
 	scheduler     WorkflowScheduler
 	serviceToken  string
 	store         Store
@@ -354,8 +361,8 @@ func NewWithConfiguration(store Store, scheduler WorkflowScheduler, verifier Des
 }
 
 // NewWithOnboarding also serves the onboarding agent's runs.
-func NewWithOnboarding(store Store, scheduler WorkflowScheduler, verifier DestinationVerifier, serviceToken string, configuration ConfigurationStore, onboarding OnboardingService) http.Handler {
-	s := &Server{store: store, scheduler: scheduler, verifier: verifier, serviceToken: serviceToken, configuration: configuration, onboarding: onboarding}
+func NewWithOnboarding(store Store, scheduler WorkflowScheduler, verifier DestinationVerifier, serviceToken string, configuration ConfigurationStore, onboarding OnboardingService, readyChecks ...ReadyCheck) http.Handler {
+	s := &Server{store: store, scheduler: scheduler, verifier: verifier, serviceToken: serviceToken, configuration: configuration, onboarding: onboarding, readyChecks: readyChecks}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", s.health)
 	mux.HandleFunc("GET /readyz", s.ready)
@@ -409,7 +416,7 @@ func NewWithOnboarding(store Store, scheduler WorkflowScheduler, verifier Destin
 		s.registerNotifications(mux)
 		s.registerOnboarding(mux)
 	}
-	return requestLogging(mux)
+	return internalMiddleware(mux)
 }
 
 func (s *Server) health(w http.ResponseWriter, _ *http.Request) {
@@ -423,9 +430,24 @@ func (s *Server) ready(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusServiceUnavailable, "database is unavailable")
 		return
 	}
-	if err := s.scheduler.Ping(ctx); err != nil {
-		writeError(w, http.StatusServiceUnavailable, "Temporal is unavailable")
-		return
+	if s.scheduler != nil {
+		if err := s.scheduler.Ping(ctx); err != nil {
+			writeError(w, http.StatusServiceUnavailable, "Temporal is unavailable")
+			return
+		}
+	}
+	for _, check := range s.readyChecks {
+		if check.Check == nil {
+			continue
+		}
+		if err := check.Check(ctx); err != nil {
+			name := check.Name
+			if name == "" {
+				name = "dependency"
+			}
+			writeError(w, http.StatusServiceUnavailable, name+" is unavailable")
+			return
+		}
 	}
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ready"})
 }
@@ -482,8 +504,8 @@ func (s *Server) serviceAuthenticated(w http.ResponseWriter, r *http.Request) bo
 		writeError(w, http.StatusServiceUnavailable, "service authentication is not configured")
 		return false
 	}
-	provided := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
-	if subtle.ConstantTimeCompare([]byte(provided), []byte(s.serviceToken)) != 1 {
+	provided, ok := extractBearerToken(r.Header.Get("Authorization"))
+	if !ok || subtle.ConstantTimeCompare([]byte(provided), []byte(s.serviceToken)) != 1 {
 		writeError(w, http.StatusUnauthorized, "unauthorized")
 		return false
 	}
@@ -494,11 +516,15 @@ func (s *Server) serviceAuthenticated(w http.ResponseWriter, r *http.Request) bo
 // authenticates the facade; these headers only name who it acts for, and the
 // backend rechecks that principal before any tenant operation.
 func requestActor(r *http.Request) product.Actor {
+	requestID := httpguard.RequestIDFromContext(r.Context())
+	if requestID == "" {
+		requestID = httpguard.NormalizeRequestID(r.Header.Get("X-Request-ID"))
+	}
 	return product.Actor{
 		OrganizationID: r.Header.Get("X-Organization-ID"),
 		UserID:         r.Header.Get("X-User-ID"),
 		SessionID:      r.Header.Get("X-Session-ID"),
-		RequestID:      r.Header.Get("X-Request-ID"),
+		RequestID:      requestID,
 		Kind:           r.Header.Get("X-Principal-Kind"),
 		KeyID:          r.Header.Get("X-API-Key-ID"),
 		GrantID:        r.Header.Get("X-Support-Grant-ID"),
@@ -512,6 +538,10 @@ func (s *Server) authenticateWithOptions(next http.Handler, organizationRequired
 			return
 		}
 		actor := requestActor(r)
+		if status, msg := validateActorHeaders(r, actor); status != 0 {
+			writeError(w, status, msg)
+			return
+		}
 		if organizationRequired && actor.OrganizationID == "" {
 			writeError(w, http.StatusBadRequest, "X-Organization-ID is required")
 			return
@@ -751,6 +781,10 @@ func (s *Server) createScheduledPost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if result.Post.Status == scheduledpost.StatusSCHEDULED {
+		if s.scheduler == nil {
+			writeError(w, http.StatusServiceUnavailable, "publishing scheduler is unavailable")
+			return
+		}
 		if err := s.scheduler.Start(r.Context(), temporalpublishing.ScheduleInput{
 			OrganizationID: result.Post.OrganizationID,
 			PostID:         result.Post.ID,
@@ -805,6 +839,10 @@ func (s *Server) cancelScheduledPost(w http.ResponseWriter, r *http.Request) {
 		writeStoreError(w, err)
 		return
 	}
+	if s.scheduler == nil {
+		writeError(w, http.StatusServiceUnavailable, "publishing scheduler is unavailable")
+		return
+	}
 	if err := s.scheduler.Cancel(r.Context(), post.ID); err != nil {
 		writeError(w, http.StatusServiceUnavailable, "could not cancel publishing workflow")
 		return
@@ -819,18 +857,20 @@ func actorFromRequest(w http.ResponseWriter, r *http.Request, requireUser bool) 
 		requireUser, actorType = false, "SERVICE"
 		switch principal.Kind {
 		case "api_key":
-			source = "api"
+			source, userID = "api", ""
 		case "support":
 			actorType = "SUPPORT"
+		default:
+			userID = ""
 		}
 	}
 	if requireUser && userID == "" {
 		writeError(w, http.StatusBadRequest, "X-User-ID is required")
 		return publishing.Actor{}, false
 	}
-	requestID := r.Header.Get("X-Request-ID")
+	requestID := httpguard.RequestIDFromContext(r.Context())
 	if requestID == "" {
-		requestID = fmt.Sprintf("backend-%d", time.Now().UnixNano())
+		requestID = httpguard.NormalizeRequestID(r.Header.Get("X-Request-ID"))
 	}
 	// The SDK names the actor in X-Principal-Display; the scheduled post audit
 	// rows (post.scheduled, post.cancelled) record it.
@@ -886,7 +926,32 @@ func decodeJSON(r *http.Request, target any) error {
 	return decodeJSONLimit(r, target, 1<<20)
 }
 
+// decodeOptionalJSON allows an empty body (or nil/http.NoBody) while rejecting
+// malformed JSON, unknown fields, bad Content-Type, or oversized payloads.
+func decodeOptionalJSON(r *http.Request, target any) error {
+	if r.Body == nil || r.Body == http.NoBody {
+		return nil
+	}
+	err := decodeJSONLimit(r, target, 1<<20)
+	if errors.Is(err, io.EOF) {
+		return nil
+	}
+	return err
+}
+
+func writeDecodeError(w http.ResponseWriter, err error, message string) {
+	var maxBytesErr *http.MaxBytesError
+	if errors.As(err, &maxBytesErr) {
+		writeError(w, http.StatusRequestEntityTooLarge, "request body too large")
+		return
+	}
+	writeError(w, http.StatusBadRequest, message)
+}
+
 func decodeJSONLimit(r *http.Request, target any, limit int64) error {
+	if err := validateJSONContentType(r); err != nil {
+		return err
+	}
 	r.Body = http.MaxBytesReader(responseWriterFromContext(r.Context()), r.Body, limit)
 	decoder := json.NewDecoder(r.Body)
 	decoder.DisallowUnknownFields()
@@ -894,6 +959,10 @@ func decodeJSONLimit(r *http.Request, target any, limit int64) error {
 		return err
 	}
 	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		var maxBytes *http.MaxBytesError
+		if errors.As(err, &maxBytes) {
+			return err
+		}
 		return errors.New("request body must contain one JSON object")
 	}
 	return nil
@@ -1028,6 +1097,7 @@ func writeJSON(w http.ResponseWriter, status int, value any) {
 type statusRecorder struct {
 	http.ResponseWriter
 	status      int
+	bytes       int64
 	wroteHeader bool
 }
 
@@ -1044,7 +1114,9 @@ func (r *statusRecorder) Write(p []byte) (int, error) {
 		r.status = http.StatusOK
 		r.wroteHeader = true
 	}
-	return r.ResponseWriter.Write(p)
+	n, err := r.ResponseWriter.Write(p)
+	r.bytes += int64(n)
+	return n, err
 }
 
 func (r *statusRecorder) Unwrap() http.ResponseWriter {
@@ -1055,20 +1127,4 @@ func (r *statusRecorder) Flush() {
 	if flusher, ok := r.ResponseWriter.(http.Flusher); ok {
 		flusher.Flush()
 	}
-}
-
-func requestLogging(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		started := time.Now()
-		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
-		ctx := context.WithValue(r.Context(), responseWriterContextKey{}, w)
-		next.ServeHTTP(rec, r.WithContext(ctx))
-		slog.InfoContext(r.Context(), "http request",
-			"method", r.Method,
-			"path", r.URL.Path,
-			"status", rec.status,
-			"durationMs", time.Since(started).Milliseconds(),
-			"requestId", r.Header.Get("X-Request-Id"),
-		)
-	})
 }

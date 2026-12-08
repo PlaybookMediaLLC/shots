@@ -1,0 +1,270 @@
+{
+  "schemaVersion": 1,
+  "invariants": [
+    {
+      "id": "INV-01",
+      "name": "Strict Multi-Tenant Data Isolation",
+      "statement": "Every tenant-scoped read, write, storage key, webhook delivery, notification, and API key lookup is strictly scoped to the authenticated active organizationId; one tenant can never read, mutate, or reference another tenant's resources.",
+      "criticality": "P0",
+      "goldenPaths": ["GP-01", "GP-02", "GP-05", "GP-06", "GP-07", "GP-11", "GP-12", "GP-13", "GP-14"],
+      "enforcedAt": ["web/lib/auth/access.ts", "server/internal/publishing/auth.go", "server/internal/media/s3.go", "PostgreSQL organizationId predicates"],
+      "positiveTests": [
+        "clients/apps/web/scripts/verify-tenant-isolation.ts",
+        "clients/apps/web/test/tenant-object-key.test.ts",
+        "server/internal/mcp/mcp_integration_test.go"
+      ],
+      "negativeTests": [
+        "clients/apps/web/test/adversarial-security.test.ts",
+        "server/internal/product/adversarial_security_test.go",
+        "clients/apps/web/test/e2e/tenant-assets.spec.ts"
+      ]
+    },
+    {
+      "id": "INV-02",
+      "name": "Trusted-Boundary Authorization & Subtractive Permission Groups",
+      "statement": "Authorization is enforced server-side through web/lib/auth/access.ts and Go Ent re-authorization; unknown roles normalize to viewer; permission groups only subtract and never restrict owners; human-only actions refuse API keys; every Go HTTP route is auth-wrapped.",
+      "criticality": "P0",
+      "goldenPaths": ["GP-01", "GP-02", "GP-06", "GP-11", "GP-12"],
+      "enforcedAt": ["clients/apps/web/lib/auth/access.ts", "clients/apps/web/lib/auth/permissions.ts", "server/internal/httpapi/server.go", "server/internal/httpapi/guardrails_test.go"],
+      "positiveTests": [
+        "clients/apps/web/test/auth-permissions.test.ts",
+        "server/internal/workspaceroles/permissions_test.go",
+        "server/internal/httpapi/guardrails_test.go"
+      ],
+      "negativeTests": [
+        "clients/apps/web/test/adversarial-security.test.ts",
+        "clients/apps/web/test/api-route.test.ts",
+        "clients/apps/web/test/e2e/role-permissions.spec.ts"
+      ]
+    },
+    {
+      "id": "INV-03",
+      "name": "Web & Collab Never Touch the Database",
+      "statement": "clients/apps/web and clients/apps/collab-server never import database drivers or read DATABASE_URL; all persistence flows through the Go backend SDK.",
+      "criticality": "P0",
+      "goldenPaths": ["GP-01", "GP-11", "GP-14"],
+      "enforcedAt": ["clients/apps/web/test/web-database-boundary.test.ts", "verification/enforce-architecture.mjs"],
+      "positiveTests": [
+        "clients/apps/web/test/web-database-boundary.test.ts",
+        "verification/test/enforcement.test.mjs"
+      ],
+      "negativeTests": [
+        "verification/test/enforcement.test.mjs"
+      ]
+    },
+    {
+      "id": "INV-04",
+      "name": "Billing Minor Units, Signature Verification, Idempotency & Audit Trail",
+      "statement": "Stripe monetary amounts remain integer minor units with currency; webhooks verify HMAC/Stripe signatures over raw bytes; billing sync and credit grants deduplicate via DB unique constraints and write AuditLog entries.",
+      "criticality": "P0",
+      "goldenPaths": ["GP-04"],
+      "enforcedAt": ["clients/apps/web/lib/billing/signature.ts", "clients/apps/web/lib/billing/stripe-events.ts", "server/internal/product/billing.go", "server/internal/product/credits.go"],
+      "positiveTests": [
+        "clients/apps/web/test/billing-signature.test.ts",
+        "clients/apps/web/test/ai-credit-metering.test.ts",
+        "server/internal/product/platform_controls_integration_test.go"
+      ],
+      "negativeTests": [
+        "clients/apps/web/test/adversarial-security.test.ts",
+        "clients/apps/web/test/formal-conformance.test.ts",
+        "server/internal/product/conformance_test.go"
+      ]
+    },
+    {
+      "id": "INV-05",
+      "name": "Fail-Closed Quotas, Single-Use Refunds & Non-Negative Credit Accounting",
+      "statement": "Unavailable quota meters fail closed (429); workspace_credit_grant enforces 0 <= remaining <= credits in SQL CHECK constraints; ChargeMonthlyQuota validates bounds and guards refunds with sync.Once so counters never go negative.",
+      "criticality": "P0",
+      "goldenPaths": ["GP-04"],
+      "enforcedAt": ["server/internal/product/quota.go", "server/internal/product/credits.go", "server/platformmigrations/sql/20261016090000_workspace_credit_grant.sql"],
+      "positiveTests": [
+        "server/internal/product/quota_test.go",
+        "server/internal/product/concurrency_test.go",
+        "server/platformmigrations/schema_conformance_test.go"
+      ],
+      "negativeTests": [
+        "server/internal/product/concurrency_test.go",
+        "server/internal/product/conformance_test.go",
+        "verification/formal/model-checker.mjs"
+      ]
+    },
+    {
+      "id": "INV-06",
+      "name": "Campaign & Post Approval State Machine Integrity",
+      "statement": "Campaign and CampaignPost state transitions follow campaign-status.ts and campaign_transitions.go; editing copy in READY_FOR_REVIEW or APPROVED resets to DRAFT; scheduling requires human approval; archived campaigns are immutable and excluded from pending approvals.",
+      "criticality": "P0",
+      "goldenPaths": ["GP-06", "GP-05"],
+      "enforcedAt": ["clients/apps/web/lib/tenant/campaign-status.ts", "server/internal/product/campaign_transitions.go", "server/internal/product/launch.go", "server/internal/product/approvals.go"],
+      "positiveTests": [
+        "clients/apps/web/test/campaign-status.test.ts",
+        "clients/apps/web/test/formal-conformance.test.ts",
+        "server/internal/product/conformance_test.go"
+      ],
+      "negativeTests": [
+        "clients/apps/web/test/formal-conformance.test.ts",
+        "server/internal/product/conformance_test.go",
+        "verification/formal/model-checker.mjs"
+      ]
+    },
+    {
+      "id": "INV-07",
+      "name": "No Auto-Retry on Ambiguous Publish (UNKNOWN_DELIVERY) & 1h Late Cutoff",
+      "statement": "Provider-mutating SubmitPost and RunAutomation activities run with MaximumAttempts=1; ambiguous failures become UNKNOWN_DELIVERY and never auto-retry without human reconciliation; posts more than 1 hour late fail as MISSED_WINDOW without sending.",
+      "criticality": "P0",
+      "goldenPaths": ["GP-09", "GP-07"],
+      "enforcedAt": ["server/internal/temporalpublishing/workflow_v2.go", "server/internal/temporalpublishing/automation.go", "server/internal/temporalpublishing/activities.go"],
+      "positiveTests": [
+        "server/internal/temporalpublishing/conformance_test.go",
+        "server/internal/temporalpublishing/unknown_delivery_test.go",
+        "server/internal/temporalpublishing/workflow_v2_test.go"
+      ],
+      "negativeTests": [
+        "server/internal/temporalpublishing/conformance_test.go",
+        "server/internal/temporalpublishing/concurrency_test.go",
+        "verification/formal/model-checker.mjs"
+      ]
+    },
+    {
+      "id": "INV-08",
+      "name": "Temporal Workflow Replay Compatibility",
+      "statement": "Registered workflow types (PostWorkflowV1, PostWorkflowV2, MissingPostWorkflow) remain replay-compatible with recorded production histories.",
+      "criticality": "P0",
+      "goldenPaths": ["GP-09"],
+      "enforcedAt": ["server/internal/temporalpublishing/workflow_v2_replay_test.go", "server/cmd/product-worker/main.go"],
+      "positiveTests": [
+        "server/internal/temporalpublishing/workflow_v2_replay_test.go"
+      ],
+      "negativeTests": [
+        "server/internal/temporalpublishing/conformance_test.go"
+      ]
+    },
+    {
+      "id": "INV-09",
+      "name": "Canonical SSRF Prevention on All Server-Side Outbound Fetches",
+      "statement": "Every user- or partner-supplied outbound URL (screenshots, image proxy, release links, audit drains, webhooks, capture) rejects private, loopback, link-local, metadata, CGNAT, reserved (.localhost/.local/.internal), and IPv4-mapped IPv6 hex addresses via canonical owners (safe-fetch.ts / publicnet).",
+      "criticality": "P0",
+      "goldenPaths": ["GP-13", "GP-14", "GP-02"],
+      "enforcedAt": ["clients/apps/web/lib/launch/safe-fetch.ts", "server/internal/publicnet/address.go", "server/internal/webhooks/egress.go", "server/internal/product/audit_controls.go"],
+      "positiveTests": [
+        "clients/apps/web/test/adversarial-security.test.ts",
+        "server/internal/product/adversarial_security_test.go",
+        "server/internal/webhooks/webhooks_test.go"
+      ],
+      "negativeTests": [
+        "clients/apps/web/test/adversarial-security.test.ts",
+        "server/internal/product/adversarial_security_test.go",
+        "verification/test/enforcement.test.mjs"
+      ]
+    },
+    {
+      "id": "INV-10",
+      "name": "Tenant-Scoped R2 Object Keys & Traversal Prevention",
+      "statement": "All tenant R2 keys follow org/<orgId>/<segments> with every segment strictly matching [a-zA-Z0-9._-]+ (rejecting ., .., empty segments, and cross-org prefixes); uploads are write-once and browser downloads use short-lived revocable encrypted tokens.",
+      "criticality": "P0",
+      "goldenPaths": ["GP-14"],
+      "enforcedAt": ["clients/apps/web/lib/tenant/object-key.ts", "server/internal/media/s3.go", "server/internal/product/asset_downloads.go"],
+      "positiveTests": [
+        "clients/apps/web/test/tenant-object-key.test.ts",
+        "server/internal/media/delivery_test.go"
+      ],
+      "negativeTests": [
+        "clients/apps/web/test/adversarial-security.test.ts",
+        "clients/apps/web/test/e2e/member-media-revocation.spec.ts"
+      ]
+    },
+    {
+      "id": "INV-11",
+      "name": "Public API Contract & Breaking-Change Protection",
+      "statement": "Platform API routes use Zod contracts and route(); committed openapi.json and shots-api-client match generated output byte-for-byte; breaking API changes fail oasdiff unless explicitly allowlisted.",
+      "criticality": "P0",
+      "goldenPaths": ["GP-11"],
+      "enforcedAt": ["clients/apps/web/lib/api/route.ts", "clients/apps/web/test/openapi-contracts.test.ts", "clients/apps/web/test/api-platform-boundary.test.ts", ".github/workflows/ci.yml"],
+      "positiveTests": [
+        "clients/apps/web/test/openapi-contracts.test.ts",
+        "clients/apps/web/test/api-platform-boundary.test.ts"
+      ],
+      "negativeTests": [
+        "clients/apps/web/test/api-route.test.ts",
+        "server/internal/mcp/mcp_test.go"
+      ]
+    },
+    {
+      "id": "INV-12",
+      "name": "Agent OAuth Single-Use PKCE, Redirect Binding & Role Continuity",
+      "statement": "Agent OAuth code exchange requires exact redirect_uri match when registered, verifies S256 PKCE, re-checks consenting member holds owner/admin role under FOR SHARE lock, and disables minted API keys if an exchanged code is replayed.",
+      "criticality": "P0",
+      "goldenPaths": ["GP-12"],
+      "enforcedAt": ["server/internal/product/agent_access.go", "server/internal/agentclients/agentclients.go", "server/internal/mcp/tools.go"],
+      "positiveTests": [
+        "server/internal/product/agent_access_integration_test.go",
+        "server/internal/product/agent_keys_test.go"
+      ],
+      "negativeTests": [
+        "server/internal/product/adversarial_security_test.go",
+        "server/internal/product/conformance_test.go"
+      ]
+    },
+    {
+      "id": "INV-13",
+      "name": "Webhook HMAC Authenticity & Replay Freshness",
+      "statement": "Inbound and outbound webhooks sign and verify payloads using constant-time HMAC-SHA256 over exact raw bytes with replay freshness windows and tenant-bound secret encryption.",
+      "criticality": "P1",
+      "goldenPaths": ["GP-13", "GP-04"],
+      "enforcedAt": ["clients/apps/web/lib/tenant/webhook-security.ts", "server/internal/webhooks/crypto.go"],
+      "positiveTests": [
+        "clients/apps/web/test/webhook-security.test.ts",
+        "server/internal/webhooks/webhooks_test.go"
+      ],
+      "negativeTests": [
+        "clients/apps/web/test/adversarial-security.test.ts",
+        "clients/apps/web/test/webhook-security.test.ts"
+      ]
+    },
+    {
+      "id": "INV-14",
+      "name": "Monotonic Workspace & Account Deletion Lifecycle",
+      "statement": "Workspace deletion transitions strictly NONE/CANCELLED -> PENDING -> CANCELLED | PROCESSING -> PURGED; PROCESSING and PURGED can never regress to PENDING.",
+      "criticality": "P0",
+      "goldenPaths": ["GP-03"],
+      "enforcedAt": ["server/internal/product/deletion.go", "server/internal/maintenance/workspaces.go"],
+      "positiveTests": [
+        "server/internal/product/conformance_test.go",
+        "server/internal/maintenance/maintenance_test.go"
+      ],
+      "negativeTests": [
+        "server/internal/product/conformance_test.go",
+        "verification/formal/model-checker.mjs"
+      ]
+    },
+    {
+      "id": "INV-15",
+      "name": "Safe, Idempotent, Constraint-Preserving SQL Migrations",
+      "statement": "All SQL migrations follow strict timestamp order, zero-downtime concurrent index rules, explicit destructive annotations, repeat-apply idempotency, and preserve critical DB constraints.",
+      "criticality": "P0",
+      "goldenPaths": ["GP-14"],
+      "enforcedAt": ["server/platformmigrations/migrations_test.go", "server/platformmigrations/schema_conformance_test.go"],
+      "positiveTests": [
+        "server/platformmigrations/migrations_test.go",
+        "server/platformmigrations/schema_conformance_test.go"
+      ],
+      "negativeTests": [
+        "server/platformmigrations/migrations_test.go"
+      ]
+    },
+    {
+      "id": "INV-16",
+      "name": "Verification Infrastructure & AGENTS.md Preservation Integrity",
+      "statement": "No change may silently delete/skip protected tests, strip assertions, lower mutation/performance baselines, weaken CI gates, drop golden paths/invariants, or remove pre-existing or mandatory AGENTS.md rules.",
+      "criticality": "P0",
+      "goldenPaths": ["GP-11", "GP-14"],
+      "enforcedAt": ["verification/verify-integrity.mjs", "clients/apps/web/test/ci-gates.test.ts", ".github/CODEOWNERS"],
+      "positiveTests": [
+        "verification/test/integrity.test.mjs",
+        "clients/apps/web/test/ci-gates.test.ts"
+      ],
+      "negativeTests": [
+        "verification/test/integrity.test.mjs"
+      ]
+    }
+  ]
+}

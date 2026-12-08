@@ -13,33 +13,42 @@ func (s *Store) WorkspaceCleanup(ctx context.Context) (int, error) {
 	if _, err := s.DB.ExecContext(ctx, `UPDATE workspace_deletion SET status='PENDING',"processingAt"=NULL,"updatedAt"=now() WHERE status='PROCESSING' AND "processingAt"<now()-interval '15 minutes'`); err != nil {
 		return 0, err
 	}
-	candidates, err := ids(ctx, s.DB, `SELECT id FROM workspace_deletion WHERE status='PENDING' AND "scheduledFor"<=now() ORDER BY "scheduledFor" LIMIT 10`)
+	candidates, err := ids(ctx, s.DB, `SELECT id FROM workspace_deletion WHERE status='PENDING' AND "scheduledFor"<=now() ORDER BY ("lastError" IS NOT NULL), "scheduledFor" LIMIT 10`)
 	if err != nil {
 		return 0, err
 	}
 	count := 0
+	var errs []error
 	for _, id := range candidates {
+		if ctx.Err() != nil {
+			errs = append(errs, ctx.Err())
+			break
+		}
 		var org string
 		err = s.DB.QueryRowContext(ctx, `UPDATE workspace_deletion SET status='PROCESSING',"processingAt"=now(),"updatedAt"=now(),"lastError"=NULL WHERE id=$1 AND status='PENDING' AND "scheduledFor"<=now() RETURNING "organizationId"`, id).Scan(&org)
 		if errors.Is(err, sql.ErrNoRows) {
 			continue
 		}
 		if err != nil {
-			return count, err
+			errs = append(errs, err)
+			continue
 		}
 		err = s.purgeWorkspace(ctx, id, org)
 		if ctx.Err() != nil {
-			return count, ctx.Err()
+			errs = append(errs, ctx.Err())
+			break
 		}
 		if err != nil {
 			if _, e := s.DB.ExecContext(ctx, `UPDATE workspace_deletion SET status='PENDING',"processingAt"=NULL,"updatedAt"=now(),"lastError"='PURGE_FAILED' WHERE id=$1 AND status='PROCESSING'`, id); e != nil {
-				return count, e
+				errs = append(errs, e)
+				continue
 			}
-			return count, fmt.Errorf("workspace purge failed")
+			errs = append(errs, fmt.Errorf("workspace purge failed"))
+			continue
 		}
 		count++
 	}
-	return count, nil
+	return count, errors.Join(errs...)
 }
 func (s *Store) purgeWorkspace(ctx context.Context, id, org string) error {
 	// A run still going would write pages back after the purge deleted them.
@@ -64,6 +73,9 @@ func (s *Store) purgeWorkspace(ctx context.Context, id, org string) error {
 			}
 			keys = append(keys, kitKeys...)
 		}
+	}
+	if len(keys) > 0 && s.Objects == nil {
+		return errors.New("object storage is unavailable")
 	}
 	for _, key := range keys {
 		if err = s.Objects.Delete(ctx, org, key); err != nil {

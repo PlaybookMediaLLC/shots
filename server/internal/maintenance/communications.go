@@ -211,6 +211,11 @@ func (s *Store) deliverCommunication(ctx context.Context, id, org string, runDea
 	for !unknown && processed < communicationMaxPerRun && time.Now().Before(runDeadline) {
 		ok, err := operational(ctx, s.DB, org)
 		if err != nil {
+			if ctx.Err() != nil {
+				_ = flush()
+				budgetHit = true
+				break
+			}
 			_ = flush()
 			return delivered, err
 		}
@@ -227,6 +232,11 @@ func (s *Store) deliverCommunication(ctx context.Context, id, org string, runDea
 			 ORDER BY r.id LIMIT $4`,
 			id, org, lastID, chunkLimit)
 		if err != nil {
+			if ctx.Err() != nil {
+				_ = flush()
+				budgetHit = true
+				break
+			}
 			_ = flush()
 			return delivered, err
 		}
@@ -243,6 +253,11 @@ func (s *Store) deliverCommunication(ctx context.Context, id, org string, runDea
 		err = rows.Err()
 		rows.Close()
 		if err != nil {
+			if ctx.Err() != nil {
+				_ = flush()
+				budgetHit = true
+				break
+			}
 			_ = flush()
 			return delivered, err
 		}
@@ -256,6 +271,10 @@ func (s *Store) deliverCommunication(ctx context.Context, id, org string, runDea
 				break
 			}
 			if err := limiter.Wait(ctx); err != nil {
+				if ctx.Err() != nil {
+					budgetHit = true
+					break
+				}
 				_ = flush()
 				return delivered, err
 			}
@@ -269,8 +288,8 @@ func (s *Store) deliverCommunication(ctx context.Context, id, org string, runDea
 				providerIDs = append(providerIDs, providerID)
 				delivered++
 				if ctx.Err() != nil {
-					_ = flush()
-					return delivered, ctx.Err()
+					budgetHit = true
+					break
 				}
 				if len(deliveredIDs) >= communicationFlushSize {
 					if err := flush(); err != nil {
@@ -302,8 +321,15 @@ func (s *Store) deliverCommunication(ctx context.Context, id, org string, runDea
 		if err := flush(); err != nil {
 			return delivered, err
 		}
+		if budgetHit {
+			break
+		}
 		// Heartbeat updatedAt so recovery never mistakes a large active send for a stalled one.
 		if _, err := s.DB.ExecContext(ctx, `UPDATE customer_communication SET "updatedAt"=now() WHERE id=$1 AND "organizationId"=$2`, id, org); err != nil {
+			if ctx.Err() != nil {
+				budgetHit = true
+				break
+			}
 			return delivered, err
 		}
 		if len(chunk) < chunkLimit && !budgetHit && !unknown && !cancelled {
@@ -312,9 +338,18 @@ func (s *Store) deliverCommunication(ctx context.Context, id, org string, runDea
 		}
 	}
 
+	commitCtx := ctx
+	var commitCancel context.CancelFunc
+	if ctx.Err() != nil {
+		// Graceful shutdown outside an ambiguous send: persist checkpoint cleanly so
+		// the next run resumes without triggering stale UNKNOWN_DELIVERY recovery.
+		commitCtx, commitCancel = context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer commitCancel()
+	}
+
 	moreRemaining := false
 	if !exhausted && !unknown && !cancelled && failed == 0 {
-		if err := s.DB.QueryRowContext(ctx,
+		if err := s.DB.QueryRowContext(commitCtx,
 			`SELECT EXISTS(SELECT 1 FROM communication_recipient r
 			 JOIN audience_subscriber a ON a.id=r."subscriberId" AND a."organizationId"=r."organizationId" AND a.email=r.email
 			 WHERE r."customerCommunicationId"=$1 AND r."organizationId"=$2 AND r."deliveredAt" IS NULL
@@ -333,7 +368,7 @@ func (s *Store) deliverCommunication(ctx context.Context, id, org string, runDea
 	}
 	if failed > 0 {
 		var priorFailed int
-		if err := s.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM communication_attempt WHERE "customerCommunicationId"=$1 AND "organizationId"=$2 AND outcome='FAILED'`, id, org).Scan(&priorFailed); err != nil {
+		if err := s.DB.QueryRowContext(commitCtx, `SELECT COUNT(*) FROM communication_attempt WHERE "customerCommunicationId"=$1 AND "organizationId"=$2 AND outcome='FAILED'`, id, org).Scan(&priorFailed); err != nil {
 			return delivered, err
 		}
 		status = "SCHEDULED"
@@ -354,18 +389,21 @@ func (s *Store) deliverCommunication(ctx context.Context, id, org string, runDea
 		outcome = "SUCCEEDED"
 		action = "communication.cancelled"
 	}
-	err = transaction(ctx, s.DB, func(tx *sql.Tx) error {
+	err = transaction(commitCtx, s.DB, func(tx *sql.Tx) error {
 		code := ""
 		if unknown && !cancelled {
 			code = "UNKNOWN_DELIVERY"
 		}
-		if _, e := tx.ExecContext(ctx, `UPDATE communication_attempt SET "completedAt"=now(),outcome=$2::"AttemptOutcome","failureCode"=NULLIF($3,'') WHERE id=$1`, attempt, outcome, code); e != nil {
+		if _, e := tx.ExecContext(commitCtx, `UPDATE communication_attempt SET "completedAt"=now(),outcome=$2::"AttemptOutcome","failureCode"=NULLIF($3,'') WHERE id=$1`, attempt, outcome, code); e != nil {
 			return e
 		}
-		if _, e := tx.ExecContext(ctx, `UPDATE customer_communication SET status=$2::"CustomerCommunicationStatus","updatedAt"=now() WHERE id=$1 AND "organizationId"=$3`, id, status, org); e != nil {
+		if _, e := tx.ExecContext(commitCtx, `UPDATE customer_communication SET status=$2::"CustomerCommunicationStatus","updatedAt"=now() WHERE id=$1 AND "organizationId"=$3`, id, status, org); e != nil {
 			return e
 		}
-		return audit(ctx, tx, org, action, "customer_communication", id, outcome, map[string]any{"attemptNumber": number, "delivered": delivered, "failed": failed, "failureCode": code, "remaining": moreRemaining})
+		return audit(commitCtx, tx, org, action, "customer_communication", id, outcome, map[string]any{"attemptNumber": number, "delivered": delivered, "failed": failed, "failureCode": code, "remaining": moreRemaining})
 	})
-	return delivered, err
+	if err != nil {
+		return delivered, err
+	}
+	return delivered, ctx.Err()
 }

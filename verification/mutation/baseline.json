@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "description": "Minimum mutation score baselines per critical module. Lowering these baselines without documented justification violates ADR-0011.",
+  "minimumOverallScore": 0.9,
+  "modules": {
+    "clients/apps/web/lib/auth/permissions.ts": {
+      "minimumScore": 1.0,
+      "criticality": "P0"
+    },
+    "clients/apps/web/lib/tenant/campaign-status.ts": {
+      "minimumScore": 1.0,
+      "criticality": "P0"
+    },
+    "clients/apps/web/lib/billing/signature.ts": {
+      "minimumScore": 1.0,
+      "criticality": "P0"
+    },
+    "clients/apps/web/lib/tenant/object-key.ts": {
+      "minimumScore": 1.0,
+      "criticality": "P0"
+    },
+    "clients/apps/web/lib/audit/drain-schema.ts": {
+      "minimumScore": 1.0,
+      "criticality": "P0"
+    },
+    "clients/apps/web/lib/launch/safe-fetch.ts": {
+      "minimumScore": 1.0,
+      "criticality": "P0"
+    },
+    "server/internal/workspaceplan/capacity.go": {
+      "minimumScore": 1.0,
+      "criticality": "P0"
+    },
+    "server/internal/temporalpublishing/automation.go": {
+      "minimumScore": 1.0,
+      "criticality": "P0"
+    },
+    "server/internal/product/quota.go": {
+      "minimumScore": 1.0,
+      "criticality": "P0"
+    },
+    "server/internal/publicnet/address.go": {
+      "minimumScore": 1.0,
+      "criticality": "P0"
+    },
+    "server/internal/publishing/auth.go": {
+      "minimumScore": 1.0,
+      "criticality": "P0"
+    }
+  }
+}

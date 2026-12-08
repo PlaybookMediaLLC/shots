@@ -151,6 +151,7 @@ def publishing_token(services, secrets):
 def configure_publishing_api(backend, web, token, direct_enabled=False):
     set_secret_env(backend["envs"], "TENANT_PUBLISHING_SERVICE_TOKEN", token)
     set_env(backend["envs"], "TENANT_PUBLISHING_DIRECT_PROVIDER", "true" if direct_enabled else "false")
+    set_env(backend["envs"], "CLIENT_IP_SOURCE", "digitalocean")
     if direct_enabled:
         social = {item["key"]: item for item in backend["envs"]}
         for key in ("SOCIAL_PRIVATE_MEDIA", "STORAGE_PROVIDER", "CLOUDFLARE_ACCOUNT_ID",

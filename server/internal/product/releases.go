@@ -369,6 +369,9 @@ func (c *Configuration) UpdateRelease(ctx context.Context, actor Actor, id strin
 	if err != nil {
 		return nil, err
 	}
+	if current.Status == release.StatusARCHIVED || current.Status == release.StatusCANCELLED {
+		return nil, conflict("Archived or cancelled releases cannot be edited.")
+	}
 	title, benefit, audience, description, urls := current.Title, current.BenefitStatement,
 		current.Audience, current.Description, current.SourceUrls
 	fields := make([]string, 0, 6)

@@ -1,0 +1,1196 @@
+{
+  "schemaVersion": 1,
+  "criticalDiscoveryGlobs": [
+    "clients/apps/web/app/api/auth/**/route.ts",
+    "clients/apps/web/app/api/billing/**/route.ts",
+    "clients/apps/web/app/api/webhooks/**/route.ts",
+    "clients/apps/web/app/api/internal/billing/**/route.ts",
+    "clients/apps/web/lib/auth/access.ts",
+    "clients/apps/web/lib/auth/permissions.ts",
+    "clients/apps/web/lib/auth/api-key-scopes.ts",
+    "clients/apps/web/lib/billing/plans.ts",
+    "clients/apps/web/lib/billing/signature.ts",
+    "clients/apps/web/lib/billing/stripe-events.ts",
+    "clients/apps/web/lib/tenant/campaign-status.ts",
+    "clients/apps/web/lib/tenant/object-key.ts",
+    "server/internal/temporalpublishing/workflow_v*.go"
+  ],
+  "goldenPaths": [
+    {
+      "id": "GP-01",
+      "name": "Authentication, Sessions, 2FA & Global Session Revocation",
+      "description": "Email/password and OAuth sign-in, two-factor verification, DB-backed session resolution with cookieCache disabled, request-scope validation, and global session revocation.",
+      "criticality": "P0",
+      "owningModule": "clients/apps/web/lib/auth",
+      "entryPoints": [
+        "clients/apps/web/app/api/auth/[...all]/route.ts",
+        "clients/apps/web/proxy.ts",
+        "server/internal/httpapi/internal.go",
+        "server/internal/httpapi/settings_platform.go"
+      ],
+      "canonicalImplementation": [
+        "clients/apps/web/lib/auth/server.ts",
+        "clients/apps/web/lib/auth/access.ts",
+        "clients/apps/web/lib/auth/backend-adapter.ts",
+        "server/internal/authstore/store.go",
+        "server/internal/product/sessions.go"
+      ],
+      "protectedFiles": [
+        "clients/apps/web/lib/auth/server.ts",
+        "clients/apps/web/lib/auth/access.ts",
+        "clients/apps/web/lib/auth/backend-adapter.ts",
+        "clients/apps/web/lib/auth/page-access.ts",
+        "clients/apps/web/lib/auth/sign-in-gate.ts",
+        "clients/apps/web/lib/auth/request-scope.ts",
+        "clients/apps/web/lib/auth/methods.ts",
+        "clients/apps/web/lib/auth/enterprise-guard.ts",
+        "clients/apps/web/app/api/auth/[...all]/route.ts",
+        "server/internal/authstore/store.go",
+        "server/internal/authstore/scim_scope.go",
+        "server/internal/publishing/auth.go",
+        "server/internal/product/sessions.go",
+        "server/internal/httpapi/middleware.go",
+        "server/internal/httpguard/httpguard.go"
+      ],
+      "transitiveDependencies": [
+        "clients/apps/web/lib/backend/sdk.ts",
+        "clients/apps/web/lib/auth/permissions.ts",
+        "server/internal/httpapi/server.go"
+      ],
+      "databaseModels": [
+        "server/ent/schema/identity.go",
+        "server/ent/schema/platform_oauth.go",
+        "server/ent/schema/audit.go"
+      ],
+      "invariants": ["INV-01", "INV-02", "INV-03"],
+      "specifications": [],
+      "tests": {
+        "unit": [
+          "clients/apps/web/test/auth-methods.test.ts",
+          "clients/apps/web/test/sign-in-gate.test.ts",
+          "clients/apps/web/test/sign-in-age.test.ts",
+          "clients/apps/web/test/workspace-request-scope.test.ts"
+        ],
+        "integration": [
+          "clients/apps/web/test/auth-backend-adapter.server.ts",
+          "server/internal/authstore/store_test.go",
+          "server/internal/authstore/scim_scope_test.go",
+          "server/internal/publishing/auth_test.go"
+        ],
+        "contract": [
+          "clients/apps/web/test/api-route.test.ts"
+        ],
+        "e2e": [
+          "clients/apps/web/test/e2e/session-access.spec.ts",
+          "clients/apps/web/test/e2e/two-factor-sign-in.spec.ts",
+          "clients/apps/web/test/e2e/authorization-revocation.spec.ts"
+        ],
+        "security": [
+          "clients/apps/web/test/adversarial-security.test.ts",
+          "clients/apps/web/scripts/verify-tenant-isolation.ts",
+          "server/internal/httpguard/httpguard_test.go",
+          "server/internal/httpapi/middleware_test.go",
+          "server/internal/httpapi/guardrails_test.go"
+        ]
+      },
+      "securityRequirements": [
+        "Cookie cache disabled; revoked sessions fail closed immediately.",
+        "Cross-origin cookie mutations rejected at preflight.",
+        "Go re-validates service bearer token (constant time) and session/membership via Ent."
+      ],
+      "performanceRequirements": {
+        "description": "Session/page-access queries remain O(1) with zero N+1 queries.",
+        "enforcement": "server/internal/product/query_performance_integration_test.go"
+      },
+      "adrs": ["docs/adr/0002-explicit-architectural-boundaries.md", "docs/adr/0007-authorization-at-trusted-boundaries.md"],
+      "requiredCiChecks": ["client-lint", "client-typecheck", "client-unit", "go-checks", "integration", "golden-path-verification"]
+    },
+    {
+      "id": "GP-02",
+      "name": "Workspace Administration, RBAC, Invitations, Membership & Permission Groups",
+      "description": "Idempotent workspace creation, switching, role hierarchy, subtractive enterprise permission groups, invitation lifecycle, member removal/leave, ownership transfer, and audit drain controls.",
+      "criticality": "P0",
+      "owningModule": "clients/apps/web/lib/workspace",
+      "entryPoints": [
+        "clients/apps/web/lib/trpc/routers/workspace.ts",
+        "clients/apps/web/app/api/enterprise/permission-groups/route.ts",
+        "server/internal/httpapi/workspace.go",
+        "server/internal/httpapi/permission_groups.go"
+      ],
+      "canonicalImplementation": [
+        "clients/apps/web/lib/auth/permissions.ts",
+        "clients/apps/web/lib/workspace/service.ts",
+        "clients/apps/web/lib/audit/drain-schema.ts",
+        "server/internal/workspaceroles/permissions.go",
+        "server/internal/product/workspace.go",
+        "server/internal/product/workspace_creation.go",
+        "server/internal/product/invitations.go",
+        "server/internal/product/membership.go",
+        "server/internal/product/permission_groups.go",
+        "server/internal/product/audit_controls.go"
+      ],
+      "protectedFiles": [
+        "clients/apps/web/lib/auth/permissions.ts",
+        "clients/apps/web/lib/auth/workspace-invitations-plugin.ts",
+        "clients/apps/web/lib/auth/workspace-membership-plugin.ts",
+        "clients/apps/web/lib/auth/workspace-organization-plugin.ts",
+        "clients/apps/web/lib/workspace/service.ts",
+        "clients/apps/web/lib/audit/drain-schema.ts",
+        "server/internal/workspaceroles/permissions.go",
+        "server/internal/product/workspace.go",
+        "server/internal/product/workspace_creation.go",
+        "server/internal/product/invitations.go",
+        "server/internal/product/invitation_response.go",
+        "server/internal/product/membership.go",
+        "server/internal/product/permission_groups.go",
+        "server/internal/product/audit_controls.go"
+      ],
+      "transitiveDependencies": [
+        "clients/apps/web/lib/auth/access.ts",
+        "clients/apps/web/lib/launch/safe-fetch.ts",
+        "server/internal/publicnet/address.go",
+        "server/internal/workspaceplan/capacity.go"
+      ],
+      "databaseModels": [
+        "server/ent/schema/identity.go",
+        "server/ent/schema/permission_group.go",
+        "server/ent/schema/platform_workspace_creation.go",
+        "server/ent/schema/audit.go"
+      ],
+      "invariants": ["INV-01", "INV-02", "INV-09"],
+      "specifications": [],
+      "tests": {
+        "unit": [
+          "clients/apps/web/test/auth-permissions.test.ts",
+          "clients/apps/web/test/workspace-creation-schema.test.ts",
+          "clients/apps/web/test/workspace-settings-schema.test.ts",
+          "clients/apps/web/test/workspace-names.test.ts"
+        ],
+        "integration": [
+          "clients/apps/web/test/workspace-creation.server.ts",
+          "clients/apps/web/test/workspace-invitations.server.ts",
+          "clients/apps/web/test/workspace-membership.server.ts",
+          "server/internal/workspaceroles/permissions_test.go",
+          "server/internal/product/permission_groups_integration_test.go",
+          "server/internal/product/membership_authority_integration_test.go",
+          "server/internal/product/invitation_response_integration_test.go"
+        ],
+        "contract": [
+          "clients/apps/web/test/openapi-contracts.test.ts"
+        ],
+        "e2e": [
+          "clients/apps/web/test/e2e/role-permissions.spec.ts",
+          "clients/apps/web/test/e2e/permission-groups.spec.ts",
+          "clients/apps/web/test/e2e/workspace-administration.spec.ts",
+          "clients/apps/web/test/e2e/workspace-switching.spec.ts"
+        ],
+        "security": [
+          "clients/apps/web/test/adversarial-security.test.ts",
+          "server/internal/product/adversarial_security_test.go"
+        ]
+      },
+      "securityRequirements": [
+        "Only owner can transfer ownership, manage billing, or delete workspace.",
+        "Owners can never be restricted by permission groups.",
+        "Audit drain endpoints reject private/loopback/metadata hosts in both web and Go."
+      ],
+      "performanceRequirements": {
+        "description": "Bootstrap, ListWorkspaces, and ListAuditLogs enforce strict SQL query count budgets.",
+        "enforcement": "server/internal/product/query_performance_integration_test.go"
+      },
+      "adrs": ["docs/adr/0001-one-canonical-owner.md", "docs/adr/0007-authorization-at-trusted-boundaries.md", "docs/adr/0012-safe-dependency-and-ssrf-management.md"],
+      "requiredCiChecks": ["client-lint", "client-typecheck", "client-unit", "go-checks", "integration", "golden-path-verification"]
+    },
+    {
+      "id": "GP-03",
+      "name": "Workspace & Account Deletion Lifecycle",
+      "description": "14-day grace-period workspace deletion request, owner cancellation, monotonic PROCESSING -> PURGED maintenance cleanup, and personal account anonymization.",
+      "criticality": "P0",
+      "owningModule": "server/internal/product",
+      "entryPoints": [
+        "clients/apps/web/lib/trpc/routers/workspace.ts",
+        "server/internal/httpapi/workspace.go",
+        "server/internal/httpapi/settings_platform.go"
+      ],
+      "canonicalImplementation": [
+        "server/internal/product/deletion.go",
+        "server/internal/product/account_deletion.go",
+        "server/internal/maintenance/workspaces.go",
+        "server/internal/maintenance/accounts.go"
+      ],
+      "protectedFiles": [
+        "server/internal/product/deletion.go",
+        "server/internal/product/account_deletion.go",
+        "server/internal/maintenance/workspaces.go",
+        "server/internal/maintenance/accounts.go"
+      ],
+      "transitiveDependencies": [
+        "server/internal/publishing/auth.go",
+        "server/internal/media/s3.go"
+      ],
+      "databaseModels": [
+        "server/ent/schema/records.go",
+        "server/ent/schema/identity.go",
+        "server/ent/schema/audit.go"
+      ],
+      "invariants": ["INV-02", "INV-14"],
+      "specifications": ["verification/specs/WorkspaceDeletionAndOAuth.tla"],
+      "tests": {
+        "unit": [
+          "server/internal/product/conformance_test.go"
+        ],
+        "integration": [
+          "server/internal/maintenance/maintenance_test.go",
+          "server/internal/product/configuration_integration_test.go"
+        ],
+        "contract": [
+          "clients/apps/web/test/openapi-contracts.test.ts"
+        ],
+        "e2e": [
+          "clients/apps/web/test/e2e/workspace-administration.spec.ts"
+        ],
+        "security": [
+          "server/internal/product/conformance_test.go"
+        ]
+      },
+      "securityRequirements": [
+        "Only workspace owner may request deletion.",
+        "PROCESSING and PURGED states cannot regress to PENDING.",
+        "AuditLog rows survive workspace purge."
+      ],
+      "performanceRequirements": {
+        "description": "Cleanup sweeps use indexed due-deletion queries with zero sequential scans.",
+        "enforcement": "server/internal/product/query_performance_integration_test.go"
+      },
+      "adrs": ["docs/adr/0005-specification-to-implementation-conformance.md", "docs/adr/0008-idempotency-and-concurrency.md"],
+      "requiredCiChecks": ["go-checks", "golden-path-verification"]
+    },
+    {
+      "id": "GP-04",
+      "name": "Billing, Stripe Subscriptions, Credit Packs, Entitlements & Quotas",
+      "description": "Stripe Checkout, Billing Portal, plan switching/pause/cancel/reactivate, X-Links add-on, credit packs, HMAC/Stripe webhook ingestion, plan entitlement evaluation, and Redis/Postgres quota metering.",
+      "criticality": "P0",
+      "owningModule": "clients/apps/web/lib/billing",
+      "entryPoints": [
+        "clients/apps/web/app/api/billing/checkout/route.ts",
+        "clients/apps/web/app/api/billing/checkout/return/route.ts",
+        "clients/apps/web/app/api/billing/portal/route.ts",
+        "clients/apps/web/app/api/billing/credits/route.ts",
+        "clients/apps/web/app/api/billing/addons/x-links/route.ts",
+        "clients/apps/web/app/api/billing/refund-request/route.ts",
+        "clients/apps/web/app/api/billing/subscription/cancel/route.ts",
+        "clients/apps/web/app/api/billing/subscription/pause/route.ts",
+        "clients/apps/web/app/api/billing/subscription/preview-change/route.ts",
+        "clients/apps/web/app/api/billing/subscription/reactivate/route.ts",
+        "clients/apps/web/app/api/billing/subscription/resume/route.ts",
+        "clients/apps/web/app/api/billing/subscription/switch/route.ts",
+        "clients/apps/web/app/api/webhooks/stripe/route.ts",
+        "clients/apps/web/app/api/internal/billing/entitlements/route.ts",
+        "server/internal/httpapi/entitlements.go",
+        "server/internal/httpapi/quota.go",
+        "server/internal/httpapi/social_availability.go"
+      ],
+      "canonicalImplementation": [
+        "clients/apps/web/lib/billing/plans.ts",
+        "clients/apps/web/lib/billing/signature.ts",
+        "clients/apps/web/lib/billing/stripe-events.ts",
+        "clients/apps/web/lib/billing/stripe.ts",
+        "clients/apps/web/lib/billing/display.ts",
+        "server/internal/workspaceplan/capacity.go",
+        "server/internal/product/billing.go",
+        "server/internal/product/credits.go",
+        "server/internal/product/quota.go",
+        "server/internal/product/entitlements.go",
+        "server/internal/product/x_links.go"
+      ],
+      "protectedFiles": [
+        "clients/apps/web/lib/billing/plans.ts",
+        "clients/apps/web/lib/billing/signature.ts",
+        "clients/apps/web/lib/billing/stripe-events.ts",
+        "clients/apps/web/lib/billing/stripe.ts",
+        "clients/apps/web/lib/billing/entitlements.ts",
+        "clients/apps/web/lib/billing/display.ts",
+        "clients/apps/web/app/api/billing/checkout/route.ts",
+        "clients/apps/web/app/api/billing/checkout/return/route.ts",
+        "clients/apps/web/app/api/billing/portal/route.ts",
+        "clients/apps/web/app/api/billing/credits/route.ts",
+        "clients/apps/web/app/api/billing/addons/x-links/route.ts",
+        "clients/apps/web/app/api/billing/refund-request/route.ts",
+        "clients/apps/web/app/api/billing/subscription/cancel/route.ts",
+        "clients/apps/web/app/api/billing/subscription/pause/route.ts",
+        "clients/apps/web/app/api/billing/subscription/preview-change/route.ts",
+        "clients/apps/web/app/api/billing/subscription/reactivate/route.ts",
+        "clients/apps/web/app/api/billing/subscription/resume/route.ts",
+        "clients/apps/web/app/api/billing/subscription/switch/route.ts",
+        "clients/apps/web/app/api/webhooks/stripe/route.ts",
+        "clients/apps/web/app/api/internal/billing/entitlements/route.ts",
+        "server/internal/workspaceplan/capacity.go",
+        "server/internal/product/billing.go",
+        "server/internal/product/credits.go",
+        "server/internal/product/quota.go",
+        "server/internal/product/entitlements.go",
+        "server/internal/product/x_links.go",
+        "server/internal/httpapi/social_availability.go"
+      ],
+      "transitiveDependencies": [
+        "clients/apps/web/lib/auth/access.ts",
+        "clients/apps/web/lib/api/platform-errors.ts",
+        "server/internal/quota/monthly.go",
+        "server/internal/quota/redis.go"
+      ],
+      "databaseModels": [
+        "server/ent/schema/records.go",
+        "server/ent/schema/credits.go",
+        "server/ent/schema/billing_addons.go",
+        "server/ent/schema/audit.go"
+      ],
+      "invariants": ["INV-04", "INV-05"],
+      "specifications": ["verification/specs/BillingEntitlementSync.tla"],
+      "tests": {
+        "unit": [
+          "clients/apps/web/test/workspace-plans.test.ts",
+          "clients/apps/web/test/ai-credit-metering.test.ts",
+          "clients/apps/web/test/billing-signature.test.ts",
+          "clients/apps/web/test/billing-subscription-cycle.test.ts",
+          "clients/apps/web/test/billing-checkout-return.test.ts",
+          "clients/apps/web/test/formal-conformance.test.ts",
+          "server/internal/workspaceplan/capacity_test.go",
+          "server/internal/product/quota_test.go",
+          "server/internal/product/concurrency_test.go"
+        ],
+        "integration": [
+          "clients/apps/web/test/billing-refund.server.ts",
+          "server/internal/product/platform_controls_integration_test.go",
+          "server/internal/product/plan_limits_integration_test.go",
+          "server/internal/product/plan_policy_integration_test.go",
+          "server/internal/product/x_links_integration_test.go"
+        ],
+        "contract": [
+          "clients/apps/web/test/openapi-contracts.test.ts"
+        ],
+        "e2e": [
+          "clients/apps/web/test/e2e/no-plan-workspace.spec.ts"
+        ],
+        "security": [
+          "clients/apps/web/test/adversarial-security.test.ts",
+          "server/internal/product/conformance_test.go"
+        ]
+      },
+      "securityRequirements": [
+        "All billing mutations require billing:manage (owner-only).",
+        "Stripe & internal HMAC webhooks verify signatures over raw bytes.",
+        "Quota meters fail closed on Redis/DB unavailability; credit grants write AuditLog."
+      ],
+      "performanceRequirements": {
+        "description": "Entitlement evaluation and quota consumption remain constant-time with zero N+1 queries.",
+        "enforcement": "server/internal/product/query_performance_integration_test.go"
+      },
+      "adrs": ["docs/adr/0003-business-invariant-preservation.md", "docs/adr/0005-specification-to-implementation-conformance.md", "docs/adr/0008-idempotency-and-concurrency.md"],
+      "requiredCiChecks": ["client-lint", "client-typecheck", "client-unit", "go-checks", "integration", "golden-path-verification"]
+    },
+    {
+      "id": "GP-05",
+      "name": "Product Surfaces, Releases & Release Qualification / Lineage",
+      "description": "Product surface registration, release brief authoring (plain-text, preserving linked campaigns), release qualification decisions, lineage merges/splits, and immutable release kits.",
+      "criticality": "P0",
+      "owningModule": "server/internal/product",
+      "entryPoints": [
+        "clients/apps/web/app/api/v1/releases/route.ts",
+        "clients/apps/web/lib/trpc/routers/release.ts",
+        "server/internal/httpapi/releases.go"
+      ],
+      "canonicalImplementation": [
+        "clients/apps/web/lib/tenant/releases.ts",
+        "clients/apps/web/lib/tenant/product-surfaces.ts",
+        "server/internal/product/releases.go",
+        "server/internal/product/surfaces.go",
+        "server/internal/product/release_qualification.go",
+        "server/internal/product/release_lineage.go",
+        "server/internal/product/release_kits.go"
+      ],
+      "protectedFiles": [
+        "clients/apps/web/lib/tenant/releases.ts",
+        "clients/apps/web/lib/tenant/product-surfaces.ts",
+        "clients/apps/web/lib/tenant/schemas.ts",
+        "server/internal/product/releases.go",
+        "server/internal/product/surfaces.go",
+        "server/internal/product/release_qualification.go",
+        "server/internal/product/release_lineage.go",
+        "server/internal/product/release_kits.go"
+      ],
+      "transitiveDependencies": [
+        "clients/apps/web/lib/auth/access.ts",
+        "server/internal/product/campaigns.go"
+      ],
+      "databaseModels": [
+        "server/ent/schema/productsurface.go",
+        "server/ent/schema/release.go",
+        "server/ent/schema/release_readiness.go",
+        "server/ent/schema/release_lineage.go",
+        "server/ent/schema/release_kits.go"
+      ],
+      "invariants": ["INV-01", "INV-06"],
+      "specifications": [],
+      "tests": {
+        "unit": [
+          "clients/apps/web/test/adversarial-security.test.ts"
+        ],
+        "integration": [
+          "server/internal/product/release_qualification_integration_test.go",
+          "server/internal/product/release_lineage_integration_test.go",
+          "server/internal/product/release_kits_integration_test.go"
+        ],
+        "contract": [
+          "clients/apps/web/test/openapi-contracts.test.ts"
+        ],
+        "e2e": [
+          "clients/apps/web/test/e2e/release-qualification.spec.ts",
+          "clients/apps/web/test/e2e/api-key-releases.spec.ts"
+        ],
+        "security": [
+          "clients/apps/web/test/adversarial-security.test.ts",
+          "server/internal/product/conformance_test.go"
+        ]
+      },
+      "securityRequirements": [
+        "Release briefs reject HTML markup and NUL bytes.",
+        "Archived or cancelled releases cannot be edited.",
+        "Factual clearance decisions are human-session-only."
+      ],
+      "performanceRequirements": {
+        "description": "ListReleases enforces O(1) SQL query count and index usage.",
+        "enforcement": "server/internal/product/query_performance_integration_test.go"
+      },
+      "adrs": ["docs/adr/0003-business-invariant-preservation.md", "docs/adr/0007-authorization-at-trusted-boundaries.md"],
+      "requiredCiChecks": ["client-lint", "client-typecheck", "client-unit", "go-checks", "integration", "golden-path-verification"]
+    },
+    {
+      "id": "GP-06",
+      "name": "Campaigns, Launch Intelligence & Human Approval Workflow",
+      "description": "Campaign creation, Launch Intelligence staged spec/plan/produce/revision pipeline, human-only approval decisions, review queue filtering, and campaign post scheduling.",
+      "criticality": "P0",
+      "owningModule": "clients/apps/web/lib/tenant",
+      "entryPoints": [
+        "clients/apps/web/app/api/v1/campaigns/route.ts",
+        "clients/apps/web/app/api/v1/approvals/route.ts",
+        "clients/apps/web/lib/trpc/routers/campaign.ts",
+        "clients/apps/web/lib/trpc/routers/launch.ts",
+        "server/internal/httpapi/campaigns.go"
+      ],
+      "canonicalImplementation": [
+        "clients/apps/web/lib/tenant/campaign-status.ts",
+        "clients/apps/web/lib/tenant/campaigns.ts",
+        "server/internal/product/campaigns.go",
+        "server/internal/product/campaign_transitions.go",
+        "server/internal/product/campaign_schedule.go",
+        "server/internal/product/approvals.go",
+        "server/internal/product/launch.go"
+      ],
+      "protectedFiles": [
+        "clients/apps/web/lib/tenant/campaign-status.ts",
+        "clients/apps/web/lib/tenant/campaigns.ts",
+        "clients/apps/web/lib/tenant/schemas.ts",
+        "server/internal/product/campaigns.go",
+        "server/internal/product/campaign_transitions.go",
+        "server/internal/product/campaign_schedule.go",
+        "server/internal/product/approvals.go",
+        "server/internal/product/launch.go"
+      ],
+      "transitiveDependencies": [
+        "clients/apps/web/lib/auth/permissions.ts",
+        "server/internal/product/quota.go",
+        "server/internal/temporalpublishing/workflow_v2.go"
+      ],
+      "databaseModels": [
+        "server/ent/schema/campaign.go",
+        "server/ent/schema/launch.go",
+        "server/ent/schema/scheduledpost.go"
+      ],
+      "invariants": ["INV-01", "INV-02", "INV-06"],
+      "specifications": ["verification/specs/CampaignApprovalLifecycle.tla"],
+      "tests": {
+        "unit": [
+          "clients/apps/web/test/campaign-status.test.ts",
+          "clients/apps/web/test/formal-conformance.test.ts",
+          "server/internal/product/conformance_test.go"
+        ],
+        "integration": [
+          "server/internal/product/approvals_integration_test.go",
+          "server/internal/product/campaign_post_edit_integration_test.go",
+          "server/internal/product/campaign_publish_integration_test.go",
+          "server/internal/product/launch_integration_test.go"
+        ],
+        "contract": [
+          "clients/apps/web/test/openapi-contracts.test.ts"
+        ],
+        "e2e": [
+          "clients/apps/web/test/e2e/launch-pipeline.spec.ts",
+          "clients/apps/web/test/e2e/release-screenshot-post.spec.ts"
+        ],
+        "security": [
+          "clients/apps/web/test/formal-conformance.test.ts",
+          "server/internal/product/conformance_test.go"
+        ]
+      },
+      "securityRequirements": [
+        "Approval decisions refuse API keys (human session only).",
+        "Editing copy while READY_FOR_REVIEW or APPROVED resets post to DRAFT.",
+        "Archived campaigns are immutable and excluded from pending approvals."
+      ],
+      "performanceRequirements": {
+        "description": "ListCampaigns enforces O(1) SQL query count and index usage.",
+        "enforcement": "server/internal/product/query_performance_integration_test.go"
+      },
+      "adrs": ["docs/adr/0003-business-invariant-preservation.md", "docs/adr/0005-specification-to-implementation-conformance.md", "docs/adr/0007-authorization-at-trusted-boundaries.md"],
+      "requiredCiChecks": ["client-lint", "client-typecheck", "client-unit", "go-checks", "integration", "golden-path-verification"]
+    },
+    {
+      "id": "GP-07",
+      "name": "Content Drafts (Write), Versioning, Review, Calendar & Batch Scheduling",
+      "description": "Rich-text draft authoring with optimistic version CAS, immutable revisions, draft review/approval, timezone/DST-safe calendar scheduling, queue slot reservation, and batch scheduling.",
+      "criticality": "P0",
+      "owningModule": "clients/apps/web/lib/write",
+      "entryPoints": [
+        "clients/apps/web/app/api/v1/content-drafts/route.ts",
+        "clients/apps/web/app/api/v1/posts/route.ts",
+        "server/internal/httpapi/content_drafts.go"
+      ],
+      "canonicalImplementation": [
+        "clients/apps/web/lib/tenant/content-drafts.ts",
+        "server/internal/product/content_drafts.go",
+        "server/internal/product/content_draft_write.go",
+        "server/internal/product/content_draft_platform.go",
+        "server/internal/product/content_draft_schedule.go",
+        "server/internal/product/content_draft_recovery.go",
+        "server/internal/product/calendar.go"
+      ],
+      "protectedFiles": [
+        "clients/apps/web/lib/tenant/content-drafts.ts",
+        "clients/apps/web/lib/write/capabilities.ts",
+        "server/internal/product/content_drafts.go",
+        "server/internal/product/content_draft_write.go",
+        "server/internal/product/content_draft_platform.go",
+        "server/internal/product/content_draft_schedule.go",
+        "server/internal/product/content_draft_recovery.go",
+        "server/internal/product/calendar.go"
+      ],
+      "transitiveDependencies": [
+        "server/internal/product/quota.go",
+        "server/internal/temporalpublishing/workflow_v2.go",
+        "clients/packages/platejs-editor/package.json"
+      ],
+      "databaseModels": [
+        "server/ent/schema/content_draft.go",
+        "server/ent/schema/content_draft_revision.go",
+        "server/ent/schema/scheduledpost.go"
+      ],
+      "invariants": ["INV-01", "INV-05", "INV-07"],
+      "specifications": ["verification/specs/ScheduledPostLifecycle.tla"],
+      "tests": {
+        "unit": [
+          "clients/apps/web/test/write-publication.test.ts",
+          "clients/apps/web/test/write-autosave.test.ts",
+          "clients/apps/web/test/write-calendar.test.ts",
+          "clients/apps/web/test/write-zoned-time.test.ts"
+        ],
+        "integration": [
+          "server/internal/product/content_drafts_integration_test.go",
+          "server/internal/product/content_draft_schedule_integration_test.go",
+          "server/internal/product/content_draft_schedule_reliability_integration_test.go"
+        ],
+        "contract": [
+          "clients/apps/web/test/openapi-contracts.test.ts"
+        ],
+        "e2e": [
+          "clients/apps/web/test/e2e/write.spec.ts",
+          "clients/apps/web/test/e2e/write-media.spec.ts",
+          "clients/apps/web/test/e2e/publish-editor.spec.ts"
+        ],
+        "security": [
+          "clients/apps/web/test/adversarial-security.test.ts"
+        ]
+      },
+      "securityRequirements": [
+        "Per-draft advisory lock + scheduleIntent fingerprint prevents duplicate scheduling.",
+        "Queue reservations serialize under per-set advisory lock.",
+        "UNKNOWN_DELIVERY posts cannot be retried until reconciled."
+      ],
+      "performanceRequirements": {
+        "description": "ListContentDrafts enforces O(1) SQL query count and index usage.",
+        "enforcement": "server/internal/product/query_performance_integration_test.go"
+      },
+      "adrs": ["docs/adr/0005-specification-to-implementation-conformance.md", "docs/adr/0008-idempotency-and-concurrency.md"],
+      "requiredCiChecks": ["client-lint", "client-typecheck", "client-unit", "go-checks", "integration", "golden-path-verification"]
+    },
+    {
+      "id": "GP-08",
+      "name": "Social OAuth Channel Connections, Token Refresh & Meta Revocation",
+      "description": "OAuth state binding, single-use PKCE exchange, multi-page destination selection, Bluesky app-password flow, periodic token refresh (including Bluesky), and Meta deauthorize/data-deletion webhooks.",
+      "criticality": "P0",
+      "owningModule": "server/internal/socialconnect",
+      "entryPoints": [
+        "clients/apps/web/app/[locale]/integrations/social/[provider]/route.ts",
+        "clients/apps/web/app/api/webhooks/meta/[provider]/route.ts",
+        "server/internal/httpapi/oauth.go",
+        "server/internal/httpapi/meta_callbacks.go"
+      ],
+      "canonicalImplementation": [
+        "clients/apps/web/lib/tenant/social-oauth-start.ts",
+        "clients/apps/web/lib/tenant/social-oauth-callback.ts",
+        "server/internal/socialconnect/socialconnect.go",
+        "server/internal/socialconnect/meta_callbacks.go",
+        "server/internal/publishing/oauth.go",
+        "server/internal/publishing/oauth_receipts.go",
+        "server/internal/social/tenantpublishing/refresh.go"
+      ],
+      "protectedFiles": [
+        "clients/apps/web/lib/tenant/social-oauth-start.ts",
+        "clients/apps/web/lib/tenant/social-oauth-callback.ts",
+        "clients/apps/web/app/api/webhooks/meta/[provider]/route.ts",
+        "server/internal/socialconnect/socialconnect.go",
+        "server/internal/socialconnect/meta_callbacks.go",
+        "server/internal/publishing/oauth.go",
+        "server/internal/publishing/oauth_receipts.go",
+        "server/internal/social/tenantpublishing/refresh.go",
+        "server/internal/social/credentialcipher/cipher.go"
+      ],
+      "transitiveDependencies": [
+        "server/internal/workspaceplan/capacity.go",
+        "server/internal/publishing/auth.go"
+      ],
+      "databaseModels": [
+        "server/ent/schema/socialoauthstart.go",
+        "server/ent/schema/channelconnection.go",
+        "server/ent/schema/socialtenantbinding.go"
+      ],
+      "invariants": ["INV-01", "INV-02", "INV-07"],
+      "specifications": [],
+      "tests": {
+        "unit": [
+          "clients/apps/web/test/social-oauth-callback.test.ts",
+          "clients/apps/web/test/social-oauth-contract.test.ts",
+          "server/internal/socialconnect/socialconnect_test.go",
+          "server/internal/socialconnect/meta_callbacks_test.go",
+          "server/internal/social/tenantpublishing/refresh_test.go"
+        ],
+        "integration": [
+          "server/internal/publishing/oauth_integration_test.go",
+          "server/internal/publishing/oauth_receipts_integration_test.go",
+          "server/internal/social/database/integration/refresh_state_test.go"
+        ],
+        "contract": [
+          "clients/apps/web/test/social-oauth-contract.test.ts"
+        ],
+        "e2e": [
+          "clients/apps/web/test/e2e/social-connection-identity.spec.ts",
+          "clients/apps/web/test/e2e/mastodon-connection.spec.ts"
+        ],
+        "security": [
+          "server/internal/socialconnect/meta_callbacks_test.go"
+        ]
+      },
+      "securityRequirements": [
+        "OAuth tokens are encrypted at rest with AES-256-GCM (credentialcipher).",
+        "Meta deauth callbacks verify HMAC-SHA256 signed_request and revoke connections + queued posts.",
+        "All expiring providers including bluesky participate in RefreshSocialTokens."
+      ],
+      "performanceRequirements": {
+        "description": "Token refresh sweeps are bounded to tokenRefreshBatch with exponential failure cooldown.",
+        "enforcement": "server/internal/social/tenantpublishing/refresh_test.go"
+      },
+      "adrs": ["docs/adr/0007-authorization-at-trusted-boundaries.md", "docs/adr/0008-idempotency-and-concurrency.md"],
+      "requiredCiChecks": ["client-lint", "client-typecheck", "client-unit", "go-checks", "integration", "golden-path-verification"]
+    },
+    {
+      "id": "GP-09",
+      "name": "Temporal Publishing (PostWorkflowV2), Provider Delivery & Stalled Recovery",
+      "description": "Durable scheduled post execution via PostWorkflowV2, single-attempt direct provider submission and follow-up automations, UNKNOWN_DELIVERY protection, 1-hour MISSED_WINDOW cutoff, stalled PROCESSING recovery, and encrypted provider media delivery.",
+      "criticality": "P0",
+      "owningModule": "server/internal/temporalpublishing",
+      "entryPoints": [
+        "server/cmd/product-worker/main.go",
+        "server/internal/httpapi/server.go",
+        "server/internal/media/delivery.go"
+      ],
+      "canonicalImplementation": [
+        "server/internal/temporalpublishing/workflow_v2.go",
+        "server/internal/temporalpublishing/workflow_v1.go",
+        "server/internal/temporalpublishing/activities.go",
+        "server/internal/temporalpublishing/automation.go",
+        "server/internal/temporalpublishing/recovery.go",
+        "server/internal/publishing/repository.go",
+        "server/internal/social/tenantpublishing/provider.go",
+        "server/internal/media/delivery.go"
+      ],
+      "protectedFiles": [
+        "server/internal/temporalpublishing/workflow_v2.go",
+        "server/internal/temporalpublishing/workflow_v1.go",
+        "server/internal/temporalpublishing/activities.go",
+        "server/internal/temporalpublishing/automation.go",
+        "server/internal/temporalpublishing/recovery.go",
+        "server/internal/temporalpublishing/missing_workflow.go",
+        "server/internal/publishing/repository.go",
+        "server/internal/social/tenantpublishing/provider.go",
+        "server/internal/media/delivery.go"
+      ],
+      "transitiveDependencies": [
+        "server/internal/publishing/auth.go",
+        "server/internal/media/s3.go",
+        "server/internal/maintenance/scheduler.go"
+      ],
+      "databaseModels": [
+        "server/ent/schema/scheduledpost.go",
+        "server/ent/schema/publicationattempt.go",
+        "server/ent/schema/post_automation_run.go",
+        "server/ent/schema/post_deletion.go"
+      ],
+      "invariants": ["INV-07", "INV-08", "INV-10"],
+      "specifications": ["verification/specs/ScheduledPostLifecycle.tla"],
+      "tests": {
+        "unit": [
+          "server/internal/temporalpublishing/workflow_v2_test.go",
+          "server/internal/temporalpublishing/workflow_v2_replay_test.go",
+          "server/internal/temporalpublishing/unknown_delivery_test.go",
+          "server/internal/temporalpublishing/conformance_test.go",
+          "server/internal/temporalpublishing/concurrency_test.go",
+          "server/internal/media/delivery_test.go"
+        ],
+        "integration": [
+          "server/internal/publishing/recovery_integration_test.go",
+          "server/internal/social/tenantpublishing/provider_integration_test.go",
+          "server/internal/social/tenantpublishing/reconnect_integration_test.go"
+        ],
+        "contract": [
+          "server/internal/temporalpublishing/workflow_v2_replay_test.go"
+        ],
+        "e2e": [
+          "clients/apps/web/test/e2e/social-scheduling.spec.ts",
+          "clients/apps/web/test/e2e/social-gate.spec.ts"
+        ],
+        "security": [
+          "server/internal/media/delivery_test.go",
+          "server/internal/temporalpublishing/conformance_test.go"
+        ]
+      },
+      "securityRequirements": [
+        "SubmitPost and RunAutomation run with MaximumAttempts=1.",
+        "Ambiguous provider failures become UNKNOWN_DELIVERY and never auto-retry.",
+        "Provider media grants are AES-256-GCM encrypted with 24h max TTL and path-extension binding."
+      ],
+      "performanceRequirements": {
+        "description": "Due-post sweeps use indexed secondary lookups with zero sequential scans.",
+        "enforcement": "server/internal/product/query_performance_integration_test.go"
+      },
+      "adrs": ["docs/adr/0005-specification-to-implementation-conformance.md", "docs/adr/0008-idempotency-and-concurrency.md"],
+      "requiredCiChecks": ["go-checks", "social-gate", "integration", "golden-path-verification"]
+    },
+    {
+      "id": "GP-10",
+      "name": "Release Automation Workflows (GitHub Intake & Durable DAG Execution)",
+      "description": "DAG validation (dominator output availability, no auto-publish), GitHub/source webhook intake deduplication, and Temporal DAG execution with node receipts preventing double billing.",
+      "criticality": "P1",
+      "owningModule": "server/internal/releaseautomation",
+      "entryPoints": [
+        "clients/apps/web/app/api/webhooks/github/route.ts",
+        "clients/apps/web/app/api/webhooks/source/[sourceAppId]/route.ts",
+        "clients/apps/web/app/api/webhooks/feature-flags/[id]/route.ts",
+        "clients/apps/web/app/api/webhooks/frontends/[id]/route.ts",
+        "clients/apps/web/lib/trpc/routers/release-automation.ts"
+      ],
+      "canonicalImplementation": [
+        "server/internal/releaseautomation/graph.go",
+        "server/internal/temporalreleaseautomation/workflow.go",
+        "server/internal/product/release_automation.go",
+        "server/internal/product/release_automation_intake.go",
+        "server/internal/product/release_automation_runs.go"
+      ],
+      "protectedFiles": [
+        "clients/apps/web/app/api/webhooks/github/route.ts",
+        "clients/apps/web/app/api/webhooks/source/[sourceAppId]/route.ts",
+        "clients/apps/web/app/api/webhooks/feature-flags/[id]/route.ts",
+        "clients/apps/web/app/api/webhooks/frontends/[id]/route.ts",
+        "clients/apps/web/lib/workflows/actions.ts",
+        "server/internal/releaseautomation/graph.go",
+        "server/internal/temporalreleaseautomation/workflow.go",
+        "server/internal/product/release_automation.go",
+        "server/internal/product/release_automation_intake.go",
+        "server/internal/product/release_automation_runs.go"
+      ],
+      "transitiveDependencies": [
+        "clients/apps/web/lib/tenant/webhook-security.ts",
+        "server/internal/product/quota.go"
+      ],
+      "databaseModels": [
+        "server/ent/schema/release_automation.go",
+        "server/ent/schema/release_sources.go"
+      ],
+      "invariants": ["INV-01", "INV-13"],
+      "specifications": [],
+      "tests": {
+        "unit": [
+          "clients/apps/web/test/workflow-contracts.test.ts",
+          "server/internal/releaseautomation/graph_test.go",
+          "server/internal/temporalreleaseautomation/workflow_test.go"
+        ],
+        "integration": [
+          "server/internal/product/release_automation_integration_test.go",
+          "server/internal/product/release_automation_workflows_integration_test.go"
+        ],
+        "contract": [
+          "clients/apps/web/test/workflow-contracts.test.ts"
+        ],
+        "e2e": [
+          "clients/apps/web/test/e2e/release-automation.spec.ts",
+          "clients/apps/web/test/e2e/workflows.spec.ts",
+          "clients/apps/web/test/e2e/webhook-release.spec.ts"
+        ],
+        "security": [
+          "clients/apps/web/test/webhook-security.test.ts"
+        ]
+      },
+      "securityRequirements": [
+        "Inbound webhooks verify provider HMAC signatures and freshness windows.",
+        "Release automation DAGs cannot publish or approve without human review."
+      ],
+      "performanceRequirements": {
+        "description": "DAG validation bounds graphs to 64 nodes / 128 edges and prevents double LLM billing via node receipts.",
+        "enforcement": "server/internal/releaseautomation/graph_test.go"
+      },
+      "adrs": ["docs/adr/0008-idempotency-and-concurrency.md", "docs/adr/0009-backward-compatibility-and-contracts.md"],
+      "requiredCiChecks": ["client-lint", "client-typecheck", "client-unit", "go-checks", "integration", "golden-path-verification"]
+    },
+    {
+      "id": "GP-11",
+      "name": "Public REST API (/api/v1), OpenAPI Contract Pipeline & Typed SDK",
+      "description": "Zod contract pipeline (route()), auth-before-validation-before-quota ordering, output field stripping, OpenAPI generation, typed shots-api-client codegen, and CI oasdiff breaking-change gating.",
+      "criticality": "P0",
+      "owningModule": "clients/apps/web/lib/api",
+      "entryPoints": [
+        "clients/apps/web/app/api/v1/bootstrap/route.ts",
+        "clients/apps/web/app/api/v1/me/route.ts",
+        "clients/apps/web/app/api/openapi/route.ts",
+        "clients/apps/web/scripts/openapi.ts"
+      ],
+      "canonicalImplementation": [
+        "clients/apps/web/lib/api/route.ts",
+        "clients/apps/web/lib/api/route-auth.ts",
+        "clients/apps/web/lib/api/platform-errors.ts",
+        "clients/apps/web/lib/api/openapi.ts",
+        "clients/apps/web/lib/api/openapi-platform.ts",
+        "server/internal/shotsapi/shotsapi.go"
+      ],
+      "protectedFiles": [
+        "clients/apps/web/lib/api/route.ts",
+        "clients/apps/web/lib/api/route-auth.ts",
+        "clients/apps/web/lib/api/platform-errors.ts",
+        "clients/apps/web/lib/api/openapi.ts",
+        "clients/apps/web/lib/api/openapi-platform.ts",
+        "clients/apps/web/lib/api/contracts/index.ts",
+        "server/internal/shotsapi/shotsapi.go",
+        "server/internal/shotsapi/openapi.json",
+        "server/internal/shotsapi/breaking-changes-allowed.txt",
+        "clients/packages/shots-api-client/src/schema.ts"
+      ],
+      "transitiveDependencies": [
+        "clients/apps/web/lib/auth/access.ts",
+        "clients/apps/web/lib/security/request-origin.ts",
+        "clients/apps/web/lib/rate-limit.ts"
+      ],
+      "databaseModels": [
+        "server/ent/schema/bootstrap.go"
+      ],
+      "invariants": ["INV-01", "INV-02", "INV-03", "INV-11", "INV-16"],
+      "specifications": [],
+      "tests": {
+        "unit": [
+          "clients/apps/web/test/api-route.test.ts",
+          "clients/apps/web/test/platform-errors.test.ts",
+          "clients/apps/web/test/api-platform-boundary.test.ts",
+          "clients/apps/web/test/ci-gates.test.ts",
+          "server/internal/shotsapi/shotsapi_test.go"
+        ],
+        "integration": [
+          "clients/apps/web/test/openapi-contracts.test.ts",
+          "clients/apps/web/test/perf-budgets.test.ts"
+        ],
+        "contract": [
+          "clients/apps/web/test/openapi-contracts.test.ts"
+        ],
+        "e2e": [
+          "clients/apps/web/test/e2e/performance-budgets.spec.ts",
+          "clients/apps/web/test/e2e/shell-bootstrap.spec.ts"
+        ],
+        "security": [
+          "clients/apps/web/test/api-route.test.ts",
+          "clients/apps/web/test/adversarial-security.test.ts"
+        ]
+      },
+      "securityRequirements": [
+        "Auth runs before body parse; quota runs only after Zod validation succeeds.",
+        "Responses strip undeclared fields and set Cache-Control: private, no-store.",
+        "Breaking OpenAPI changes fail oasdiff unless explicitly allowlisted."
+      ],
+      "performanceRequirements": {
+        "description": "OpenAPI generation, route validation, and /api/v1/bootstrap meet deterministic latency budgets.",
+        "enforcement": "clients/apps/web/test/perf-budgets.test.ts"
+      },
+      "adrs": ["docs/adr/0002-explicit-architectural-boundaries.md", "docs/adr/0009-backward-compatibility-and-contracts.md", "docs/adr/0011-verification-integrity-protection.md"],
+      "requiredCiChecks": ["client-lint", "client-typecheck", "client-unit", "openapi", "go-checks", "integration", "golden-path-verification"]
+    },
+    {
+      "id": "GP-12",
+      "name": "MCP Server, Agent OAuth (DCR, Consent, PKCE Exchange) & API Key Scopes",
+      "description": "Public MCP tool execution mirroring OpenAPI scopes/entitlements/quotas, OAuth DCR client registration, owner/admin consent, single-use S256 PKCE code exchange with replay revocation, and 13 canonical API key scopes.",
+      "criticality": "P0",
+      "owningModule": "server/internal/mcp",
+      "entryPoints": [
+        "clients/apps/web/app/[locale]/oauth/authorize/page.tsx",
+        "server/internal/httpapi/agent_access.go",
+        "server/internal/mcp/mcp.go"
+      ],
+      "canonicalImplementation": [
+        "clients/apps/web/lib/auth/api-key-scopes.ts",
+        "clients/apps/web/lib/auth/api-keys.ts",
+        "server/internal/mcp/mcp.go",
+        "server/internal/mcp/tools.go",
+        "server/internal/agentclients/agentclients.go",
+        "server/internal/product/agent_access.go",
+        "server/internal/product/agent_keys.go"
+      ],
+      "protectedFiles": [
+        "clients/apps/web/lib/auth/api-key-scopes.ts",
+        "clients/apps/web/lib/auth/api-keys.ts",
+        "server/internal/mcp/mcp.go",
+        "server/internal/mcp/tools.go",
+        "server/internal/agentclients/agentclients.go",
+        "server/internal/product/agent_access.go",
+        "server/internal/product/agent_keys.go",
+        "server/internal/httpapi/agent_access.go"
+      ],
+      "transitiveDependencies": [
+        "server/internal/shotsapi/shotsapi.go",
+        "server/internal/shotsapi/openapi.json",
+        "server/internal/product/quota.go",
+        "server/internal/httpapi/middleware.go"
+      ],
+      "databaseModels": [
+        "server/ent/schema/agent_access.go",
+        "server/ent/schema/identity.go"
+      ],
+      "invariants": ["INV-01", "INV-02", "INV-12"],
+      "specifications": ["verification/specs/WorkspaceDeletionAndOAuth.tla"],
+      "tests": {
+        "unit": [
+          "clients/apps/web/test/api-key-scopes.test.ts",
+          "server/internal/mcp/mcp_test.go",
+          "server/internal/agentclients/agentclients_test.go",
+          "server/internal/httpapi/agent_access_test.go",
+          "server/internal/product/agent_keys_test.go"
+        ],
+        "integration": [
+          "server/internal/mcp/mcp_integration_test.go",
+          "server/internal/product/agent_access_integration_test.go",
+          "server/cmd/product-api/main_test.go"
+        ],
+        "contract": [
+          "server/internal/mcp/mcp_test.go"
+        ],
+        "e2e": [
+          "clients/apps/web/test/e2e/api-key-releases.spec.ts",
+          "clients/apps/web/test/e2e/onboarding-agent.spec.ts"
+        ],
+        "security": [
+          "server/internal/product/adversarial_security_test.go",
+          "server/internal/product/conformance_test.go"
+        ]
+      },
+      "securityRequirements": [
+        "redirect_uri must match grant.RedirectURI whenever registered.",
+        "Consenter must still be owner/admin at code exchange time.",
+        "Replaying an exchanged code disables its minted API key.",
+        "MCP tool list exposes only tools permitted by key scopes."
+      ],
+      "performanceRequirements": {
+        "description": "MCP stateless servers cache up to 256 scope bitmasks and debounce lastRequest writes every 5m.",
+        "enforcement": "server/internal/mcp/mcp_test.go"
+      },
+      "adrs": ["docs/adr/0005-specification-to-implementation-conformance.md", "docs/adr/0007-authorization-at-trusted-boundaries.md", "docs/adr/0009-backward-compatibility-and-contracts.md"],
+      "requiredCiChecks": ["client-lint", "client-typecheck", "client-unit", "go-checks", "openapi", "integration", "golden-path-verification"]
+    },
+    {
+      "id": "GP-13",
+      "name": "Outbound Webhooks & Workspace Notifications",
+      "description": "Tenant-bound encrypted outbound webhook subscriptions, transactional outbox fanout, HMAC-SHA256 signing with 24h secret rotation, SSRF-hardened delivery, and shell-only workspace notifications with authority re-check and UNCERTAIN recovery.",
+      "criticality": "P1",
+      "owningModule": "server/internal/webhooks",
+      "entryPoints": [
+        "clients/apps/web/app/api/v1/webhooks/route.ts",
+        "server/internal/httpapi/webhooks.go",
+        "server/internal/httpapi/notifications.go"
+      ],
+      "canonicalImplementation": [
+        "clients/apps/web/lib/tenant/webhook-security.ts",
+        "server/internal/webhooks/crypto.go",
+        "server/internal/webhooks/dispatcher.go",
+        "server/internal/webhooks/egress.go",
+        "server/internal/product/webhooks.go",
+        "server/internal/notifications/delivery.go",
+        "server/internal/notifications/inbox.go"
+      ],
+      "protectedFiles": [
+        "clients/apps/web/lib/tenant/webhook-security.ts",
+        "server/internal/webhooks/crypto.go",
+        "server/internal/webhooks/dispatcher.go",
+        "server/internal/webhooks/egress.go",
+        "server/internal/webhooks/events.go",
+        "server/internal/product/webhooks.go",
+        "server/internal/notifications/delivery.go",
+        "server/internal/notifications/inbox.go",
+        "server/internal/notifications/crypto.go"
+      ],
+      "transitiveDependencies": [
+        "server/internal/publicnet/address.go",
+        "server/internal/publicnet/transport.go"
+      ],
+      "databaseModels": [
+        "server/ent/schema/webhook.go",
+        "server/ent/schema/outbox.go",
+        "server/ent/schema/platform_notifications.go"
+      ],
+      "invariants": ["INV-01", "INV-09", "INV-13"],
+      "specifications": [],
+      "tests": {
+        "unit": [
+          "clients/apps/web/test/webhook-security.test.ts",
+          "server/internal/webhooks/webhooks_test.go"
+        ],
+        "integration": [
+          "server/internal/product/webhooks_integration_test.go",
+          "server/internal/notifications/delivery_authority_test.go",
+          "server/internal/notifications/fanout_lock_test.go"
+        ],
+        "contract": [
+          "clients/apps/web/test/openapi-contracts.test.ts"
+        ],
+        "e2e": [
+          "clients/apps/web/test/e2e/workspace-notifications.spec.ts",
+          "clients/apps/web/test/e2e/notification-recovery.spec.ts"
+        ],
+        "security": [
+          "clients/apps/web/test/webhook-security.test.ts",
+          "server/internal/webhooks/webhooks_test.go"
+        ]
+      },
+      "securityRequirements": [
+        "Outbound webhook requests use publicnet.Transport() and block all redirects.",
+        "Webhook secrets use tenant-bound AES-256-GCM AAD sealing.",
+        "Notification endpoints are shell-only (refuse API keys) and re-verify authority before send."
+      ],
+      "performanceRequirements": {
+        "description": "Fanout uses FOR UPDATE SKIP LOCKED batches and inbox uses keyset pagination.",
+        "enforcement": "server/internal/notifications/fanout_lock_test.go"
+      },
+      "adrs": ["docs/adr/0007-authorization-at-trusted-boundaries.md", "docs/adr/0012-safe-dependency-and-ssrf-management.md"],
+      "requiredCiChecks": ["client-lint", "client-typecheck", "client-unit", "go-checks", "integration", "golden-path-verification"]
+    },
+    {
+      "id": "GP-14",
+      "name": "Private Tenant Media (R2), Screenshot/Browser Capture, Collab & DB Migrations",
+      "description": "Write-once tenant-scoped R2 asset uploads and revocable downloads, SSRF-safe screenshot/image-proxy/authenticated capture, zero-DB real-time collaboration server, and safe idempotent SQL migrations.",
+      "criticality": "P0",
+      "owningModule": "server/internal/media",
+      "entryPoints": [
+        "clients/apps/web/app/api/v1/assets/upload-url/route.ts",
+        "clients/apps/web/app/api/v1/assets/[assetId]/content/route.ts",
+        "clients/apps/web/app/api/screenshot/route.ts",
+        "clients/apps/web/app/api/image-proxy/route.ts",
+        "clients/apps/web/app/api/webhooks/resend/capture-auth/route.ts",
+        "clients/apps/collab-server/src/main.ts",
+        "server/cmd/platform-migrate/main.go"
+      ],
+      "canonicalImplementation": [
+        "clients/apps/web/lib/launch/safe-fetch.ts",
+        "clients/apps/web/lib/screenshot-service.ts",
+        "clients/apps/web/lib/tenant/object-key.ts",
+        "clients/apps/collab-server/src/access.ts",
+        "server/internal/publicnet/address.go",
+        "server/internal/publicnet/transport.go",
+        "server/internal/media/s3.go",
+        "server/internal/product/assets_media.go",
+        "server/internal/product/asset_downloads.go",
+        "server/internal/capture/capture.go",
+        "server/platformmigrations/migrations.go"
+      ],
+      "protectedFiles": [
+        "clients/apps/web/lib/launch/safe-fetch.ts",
+        "clients/apps/web/lib/screenshot-service.ts",
+        "clients/apps/web/lib/image-proxy.ts",
+        "clients/apps/web/lib/tenant/object-key.ts",
+        "clients/apps/web/app/api/webhooks/resend/capture-auth/route.ts",
+        "clients/apps/collab-server/src/access.ts",
+        "clients/apps/collab-server/src/collab.ts",
+        "server/internal/publicnet/address.go",
+        "server/internal/publicnet/transport.go",
+        "server/internal/media/s3.go",
+        "server/internal/product/assets_media.go",
+        "server/internal/product/asset_downloads.go",
+        "server/internal/capture/capture.go",
+        "server/internal/collab/token.go",
+        "server/internal/collab/epochs.go",
+        "server/platformmigrations/migrations.go"
+      ],
+      "transitiveDependencies": [
+        "clients/apps/web/lib/e2e-hooks.ts",
+        "server/internal/medialimits/limits.go",
+        "server/internal/social/migrations/migrations.go"
+      ],
+      "databaseModels": [
+        "server/ent/schema/records.go",
+        "server/ent/schema/capture.go",
+        "server/ent/schema/capture_email_auth.go"
+      ],
+      "invariants": ["INV-01", "INV-03", "INV-09", "INV-10", "INV-15", "INV-16"],
+      "specifications": [],
+      "tests": {
+        "unit": [
+          "clients/apps/web/test/tenant-object-key.test.ts",
+          "clients/apps/web/test/web-database-boundary.test.ts",
+          "clients/apps/web/test/vibe-guardrails.test.ts",
+          "clients/apps/web/test/bundle-budget.test.ts",
+          "server/platformmigrations/migrations_test.go",
+          "server/internal/httpapi/guardrails_test.go"
+        ],
+        "integration": [
+          "clients/apps/web/test/screenshot-capture.server.ts",
+          "server/platformmigrations/schema_conformance_test.go",
+          "server/internal/product/query_performance_integration_test.go"
+        ],
+        "contract": [
+          "clients/apps/web/test/openapi-contracts.test.ts"
+        ],
+        "e2e": [
+          "clients/apps/web/test/e2e/media-lifecycle.spec.ts",
+          "clients/apps/web/test/e2e/member-media-revocation.spec.ts",
+          "clients/apps/web/test/e2e/screenshot-security.spec.ts",
+          "clients/apps/web/test/e2e/tenant-assets.spec.ts"
+        ],
+        "security": [
+          "clients/apps/web/test/adversarial-security.test.ts",
+          "server/internal/product/adversarial_security_test.go"
+        ]
+      },
+      "securityRequirements": [
+        "All web SSRF checks delegate to safe-fetch.ts; Go checks delegate to publicnet.",
+        "Tenant object keys reject traversal segments (., .., empty) and cross-org prefixes.",
+        "Collab server holds zero DB credentials and enforces epoch revocation.",
+        "SQL migrations pass zero-downtime linter and repeat-apply idempotency."
+      ],
+      "performanceRequirements": {
+        "description": "Next.js bundle budgets and PostgreSQL query/index budgets pass without regression.",
+        "enforcement": "clients/apps/web/scripts/check-bundle-budget.mjs"
+      },
+      "adrs": ["docs/adr/0001-one-canonical-owner.md", "docs/adr/0002-explicit-architectural-boundaries.md", "docs/adr/0006-database-and-migration-integrity.md", "docs/adr/0012-safe-dependency-and-ssrf-management.md"],
+      "requiredCiChecks": ["client-lint", "client-typecheck", "client-unit", "web-image", "collab-image", "go-checks", "integration", "golden-path-verification"]
+    }
+  ]
+}

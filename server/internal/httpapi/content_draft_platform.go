@@ -127,6 +127,10 @@ func (s *Server) listContentDraftPostsBetween(w http.ResponseWriter, r *http.Req
 
 // startMovedPost stops the old post's workflow and starts the new one's.
 func (s *Server) startMovedPost(w http.ResponseWriter, r *http.Request, moved *product.MovedDraftPost) bool {
+	if s.scheduler == nil {
+		writeError(w, http.StatusServiceUnavailable, "could not start publishing workflow")
+		return false
+	}
 	if moved.Cancelled != "" {
 		if err := s.scheduler.Cancel(r.Context(), moved.Cancelled); err != nil {
 			writeError(w, http.StatusServiceUnavailable, "could not stop the moved post's workflow")

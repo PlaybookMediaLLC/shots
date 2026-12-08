@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { isBlockedAddressOrHost } from '@/lib/launch/safe-fetch'
 
 const drainProviderSchema = z.enum(['GENERIC', 'SPLUNK', 'DATADOG'])
 
@@ -17,8 +18,13 @@ export type AuditDrainCreateInput = z.infer<typeof auditDrainCreateSchema>
 
 export function validateDrainEndpoint(endpoint: string): void {
   const url = new URL(endpoint)
-  const blockedHosts = ['127.0.0.1', '169.254.169.254', 'localhost', '::1']
-  if (blockedHosts.includes(url.hostname) || url.hostname.endsWith('.local')) {
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') {
+    throw new Error('Audit drain endpoint must use HTTP or HTTPS.')
+  }
+  if (url.username || url.password) {
+    throw new Error('Audit drain endpoint must not include credentials.')
+  }
+  if (isBlockedAddressOrHost(url.hostname)) {
     throw new Error('Audit drain endpoint must not target a local address.')
   }
   if (process.env.NODE_ENV === 'production' && url.protocol !== 'https:') {

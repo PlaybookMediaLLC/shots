@@ -175,7 +175,10 @@ func (s *Server) runWeeklyProofDigest(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Force bool `json:"force"`
 	}
-	_ = decodeJSON(r, &body)
+	if err := decodeOptionalJSON(r, &body); err != nil {
+		writeDecodeError(w, err, "invalid weekly proof digest request")
+		return
+	}
 	run, err := s.configuration.RunWeeklyProofDigest(r.Context(), workspaceActor(r), r.PathValue("id"), body.Force)
 	respond(w, http.StatusOK, run, err)
 }
@@ -184,7 +187,10 @@ func (s *Server) extractVoiceDNA(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Apply bool `json:"apply"`
 	}
-	_ = decodeJSON(r, &body)
+	if err := decodeOptionalJSON(r, &body); err != nil {
+		writeDecodeError(w, err, "invalid voice DNA request")
+		return
+	}
 	res, err := s.configuration.ExtractVoiceDNA(r.Context(), workspaceActor(r), r.PathValue("id"), body.Apply)
 	respond(w, http.StatusOK, res, err)
 }
@@ -251,7 +257,10 @@ func (s *Server) scanEngagementTopics(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		TopicID string `json:"topicId"`
 	}
-	_ = decodeJSON(r, &body)
+	if err := decodeOptionalJSON(r, &body); err != nil {
+		writeDecodeError(w, err, "invalid engagement scan request")
+		return
+	}
 	items, err := s.configuration.ScanEngagementTopics(r.Context(), workspaceActor(r), body.TopicID)
 	respond(w, http.StatusOK, map[string]any{"items": items}, err)
 }
@@ -355,7 +364,10 @@ func (s *Server) generateGrowthBrief(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Days int `json:"days"`
 	}
-	_ = decodeJSON(r, &body)
+	if err := decodeOptionalJSON(r, &body); err != nil {
+		writeDecodeError(w, err, "invalid growth brief request")
+		return
+	}
 	brief, err := s.configuration.GenerateGrowthBrief(r.Context(), workspaceActor(r), r.PathValue("id"), body.Days)
 	respond(w, http.StatusCreated, brief, err)
 }

@@ -3,6 +3,7 @@ package product
 import (
 	"context"
 
+	entsql "entgo.io/ent/dialect/sql"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaign"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaignpost"
@@ -37,8 +38,20 @@ func (c *Configuration) ListPendingApprovals(ctx context.Context, actor Actor, l
 	if limit < 1 || limit > 100 || len(cursor) > 64 {
 		return nil, ErrInvalidInput
 	}
-	query := c.client.CampaignPost.Query().Where(campaignpost.OrganizationID(actor.OrganizationID),
-		campaignpost.StatusEQ(campaignpost.StatusREADY_FOR_REVIEW))
+	query := c.client.CampaignPost.Query().Where(
+		campaignpost.OrganizationID(actor.OrganizationID),
+		campaignpost.StatusEQ(campaignpost.StatusREADY_FOR_REVIEW),
+		func(s *entsql.Selector) {
+			camp := entsql.Table(campaign.Table)
+			s.Where(entsql.Exists(
+				entsql.Select(camp.C(campaign.FieldID)).From(camp).Where(entsql.And(
+					entsql.ColumnsEQ(camp.C(campaign.FieldID), s.C(campaignpost.FieldCampaignID)),
+					entsql.EQ(camp.C(campaign.FieldOrganizationID), actor.OrganizationID),
+					entsql.NEQ(camp.C(campaign.FieldStatus), string(campaign.StatusARCHIVED)),
+				)),
+			))
+		},
+	)
 	if cursor != "" {
 		query = query.Where(campaignpost.IDGT(cursor))
 	}
@@ -52,12 +65,18 @@ func (c *Configuration) ListPendingApprovals(ctx context.Context, actor Actor, l
 		next := posts[limit-1].ID
 		page.NextCursor = &next
 	}
+	seenIDs := make(map[string]struct{}, len(posts))
 	ids := make([]string, 0, len(posts))
 	for _, post := range posts {
+		if _, ok := seenIDs[post.CampaignID]; ok {
+			continue
+		}
+		seenIDs[post.CampaignID] = struct{}{}
 		ids = append(ids, post.CampaignID)
 	}
 	campaigns, err := c.client.Campaign.Query().Where(campaign.IDIn(ids...),
-		campaign.OrganizationID(actor.OrganizationID)).All(ctx)
+		campaign.OrganizationID(actor.OrganizationID),
+		campaign.StatusNEQ(campaign.StatusARCHIVED)).All(ctx)
 	if err != nil {
 		return nil, err
 	}

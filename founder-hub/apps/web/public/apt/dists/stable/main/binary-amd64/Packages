@@ -1,7 +1,7 @@
 Package: shots-founder-hub
-Version: 1.7.0
+Version: 1.7.3
 Architecture: amd64
-Installed-Size: 1105287
+Installed-Size: 1105271
 Maintainer: you
 Priority: optional
 Depends: libwebkit2gtk-4.1-0, libgtk-3-0, libpipewire-0.3-0, libpulse0, libasound2, libssl3, libstdc++6, ca-certificates, desktop-file-utils, xdg-utils, libayatana-appindicator3-1, libwebkit2gtk-4.1-0, libgtk-3-0
@@ -10,8 +10,8 @@ Conflicts: char
 Replaces: char
 Description: Shots Founder Hub Desktop App
  (none)
-Filename: pool/founder-hub-v1.7.0/amd64/shots-founder-hub.deb
-Size: 320535516
-MD5sum: e59e70ac31d724e45fd9d64db7c85af7
-SHA1: 5fb88bf103591c03fd5000c412a107b6482198ae
-SHA256: b7e0c2a58b5f07013964cc2b810f20f633ade6e0226f7fc25eb8de3dfb85fec7
+Filename: pool/founder-hub-v1.7.3/amd64/shots-founder-hub.deb
+Size: 320524632
+MD5sum: c53f56def14fc658b53ea195d2f6e34b
+SHA1: 9158bcdd5b507180225c2ec941f9bcd47ff1e062
+SHA256: 06dea0e00016fe92a9c1c743cac2f71e450596b156e8d5b9d64ea8ca92afcb7a
