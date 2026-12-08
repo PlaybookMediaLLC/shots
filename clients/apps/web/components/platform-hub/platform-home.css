@@ -2,9 +2,11 @@
    row that scrolls sideways on small screens. */
 .platform-tabs {
   display: flex;
+  min-width: 0;
+  max-width: 100%;
   gap: 2px;
   overflow-x: auto;
-  padding-block: 2px;
+  padding: 4px;
   scrollbar-width: none;
 }
 /* Like dribbble.com's filter bar, the categories stay in reach while the
@@ -33,10 +35,23 @@
     background-color 150ms ease,
     color 150ms ease;
 }
+.platform-tab:hover {
+  color: var(--foreground);
+}
+.platform-tab[data-secondary] {
+  height: 28px;
+  padding-inline: 12px;
+  font-size: 0.75rem;
+}
 .platform-tab:is([aria-current='page'], [aria-pressed='true']) {
   background: color-mix(in srgb, var(--foreground) 6%, transparent);
   color: var(--foreground);
   font-weight: 500;
+}
+@media (pointer: coarse) {
+  .platform-tab {
+    min-height: 2.75rem;
+  }
 }
 
 /* The creative studio grid, after dribbble.com: large rounded 4:3 thumbnails,
@@ -522,7 +537,8 @@
 }
 /* Wide enough for five, the starters and recent work share one five-column grid, so every
    tile on Home has the same size, as in a document hub. */
-.home-recent {
+.home-recent,
+.home-starters-scope {
   container-type: inline-size;
 }
 @container (min-width: 720px) {

@@ -124,7 +124,11 @@ test('settings search groups destinations and workspace creation lives in the wo
 }) => {
   await openWorkspaceSetting(page, 'General')
   const navigation = page.getByRole('navigation', { name: 'Settings sections', exact: true })
-  await expect(navigation.getByText('Brand resources & content', { exact: true })).toBeVisible()
+  await expect(navigation.getByText('Brand & publishing', { exact: true })).toBeVisible()
+  await expect(navigation.getByTestId('settings-more-trigger')).toHaveAttribute(
+    'aria-expanded',
+    'false'
+  )
   await expect(navigation.getByRole('link', { name: 'Create workspace' })).toHaveCount(0)
   await navigation.getByRole('searchbox', { name: 'Search settings' }).fill('billing')
   await expect(navigation.getByRole('link')).toHaveCount(1)

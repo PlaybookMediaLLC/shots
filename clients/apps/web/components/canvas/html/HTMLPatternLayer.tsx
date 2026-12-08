@@ -33,6 +33,7 @@ export function HTMLPatternLayer({
 
   return (
     <div
+      data-canvas-background="true"
       style={{
         position: 'absolute',
         inset: 0,

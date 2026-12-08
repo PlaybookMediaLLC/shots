@@ -96,7 +96,7 @@ export function ChoiceGroup<Value extends string>({
       </div>
       <RadioGroup
         aria-label={legend}
-        className="sm:grid-cols-3"
+        className={choices.length === 2 ? 'sm:grid-cols-2' : 'sm:grid-cols-3'}
         disabled={disabled}
         name={name}
         onValueChange={(next) => {

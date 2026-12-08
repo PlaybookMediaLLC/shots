@@ -19,6 +19,10 @@ import type { AnimationClip } from '@/types/animation';
 import { useEditorPanels } from '@/lib/store/editor-panels';
 import { MOTION_ROW_HEIGHT, MotionTracks, motionRowCount } from './MotionTracks';
 import { useAudioPlayback } from '@/lib/animation/use-audio-playback';
+import { pasteKeyframeAt } from '@/lib/animation/motion-commands';
+import { hasCanvasContent } from '@/lib/editor/canvas-content';
+import { shouldIgnoreEditorShortcut } from '@/lib/editor-shortcuts';
+import { useMotionUI } from '@/lib/store/motion-ui';
 import { Button } from '@/components/ui/button'
 
 const TRACK_LABEL_WIDTH = 120;
@@ -588,11 +592,10 @@ function SlideDurationHandle({
 
 /* ─── Main Timeline Editor ───────────────────────────────────── */
 export function TimelineEditor() {
-  const { timeline, uploadedImageUrl, slides, showTimeline, toggleTimeline } = useImageStore(
+  const { timeline, hasContent, showTimeline, toggleTimeline } = useImageStore(
     useShallow((state) => ({
       timeline: state.timeline,
-      uploadedImageUrl: state.uploadedImageUrl,
-      slides: state.slides,
+      hasContent: hasCanvasContent(state) || state.slides.length > 0,
       showTimeline: state.showTimeline,
       toggleTimeline: state.toggleTimeline,
     }))
@@ -619,7 +622,49 @@ export function TimelineEditor() {
     return () => observer.disconnect();
   }, []);
 
-  if (!showTimeline || (!uploadedImageUrl && slides.length === 0)) {
+  React.useEffect(() => {
+    if (!showTimeline || !hasContent) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
+      if (shouldIgnoreEditorShortcut(event)) return;
+      const key = event.key.toLowerCase();
+      if (key === 'c') {
+        const selected = useMotionUI.getState().selectedKeyframe;
+        if (!selected) return;
+        const source = useImageStore
+          .getState()
+          .motion.layerTracks.find((item) => item.id === selected.trackId)
+          ?.keyframes.find((item) => item.id === selected.keyframeId);
+        if (!source) return;
+        event.preventDefault();
+        useMotionUI.getState().setClipboardKeyframe({
+          bezier: source.bezier,
+          easing: source.easing,
+          trackId: selected.trackId,
+          value: source.value,
+        });
+      } else if (key === 'v') {
+        const copied = useMotionUI.getState().clipboardKeyframe;
+        if (!copied) return;
+        event.preventDefault();
+        const targetTime = Math.round(usePlaybackStore.getState().playhead);
+        const duration = useImageStore.getState().timeline.duration;
+        let pasted: string | null = null;
+        useImageStore.getState().updateMotion((motion) => {
+          const result = pasteKeyframeAt(motion, copied, targetTime, duration);
+          pasted = result.keyframeId;
+          return result.motion;
+        });
+        if (pasted) {
+          useMotionUI.getState().selectKeyframe({ keyframeId: pasted, trackId: copied.trackId });
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showTimeline, hasContent]);
+
+  if (!showTimeline || !hasContent) {
     return null;
   }
 

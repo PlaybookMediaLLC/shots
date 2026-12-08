@@ -1,19 +1,21 @@
 'use client'
 
+import { PencilSimpleIcon } from '@phosphor-icons/react/dist/ssr/PencilSimple'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { type SignupSource, signupSourceSchema } from 'screenshot-studio-backend-sdk'
 import { TimeZonePicker } from '@/components/settings/TimeZonePicker'
-import { browserTimeZone } from '@/lib/time-zones'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
+import { platformHref } from '@/lib/platform/navigation'
+import { browserTimeZone } from '@/lib/time-zones'
 import { useTRPCClient } from '@/lib/trpc/react'
+import { workspaceInitials } from '@/lib/workspace/initials'
 import { workspaceCreateSchema } from '@/lib/workspace/input-schemas'
 import type { WorkspaceCreateInput } from '@/lib/workspace/schemas'
-import { workspaceInitials } from '@/lib/workspace/initials'
 import { getAuthErrorMessage } from './error-message'
 import { authInputClassName, FormAlert, SubmitButton } from './fields'
-import { Label } from '@/components/ui/label'
 
 /**
  * The answers to "Where did you hear about us?", in the order the form shows
@@ -21,16 +23,16 @@ import { Label } from '@/components/ui/label'
  * fails the type check.
  */
 const SIGNUP_SOURCE_LABELS: Record<SignupSource, string> = {
-  search: 'Search (Google, Bing)',
-  ai_assistant: 'AI assistant (ChatGPT, Claude)',
+  search: 'Search',
+  ai_assistant: 'AI assistant',
   x: 'X (Twitter)',
   linkedin: 'LinkedIn',
   youtube: 'YouTube',
-  tiktok_instagram: 'TikTok or Instagram',
+  tiktok_instagram: 'TikTok / Instagram',
   reddit: 'Reddit',
-  product_hunt_hacker_news: 'Product Hunt or Hacker News',
-  friend_colleague: 'Friend or colleague',
-  newsletter_blog_podcast: 'Newsletter, blog or podcast',
+  product_hunt_hacker_news: 'Product Hunt / HN',
+  friend_colleague: 'Friend or teammate',
+  newsletter_blog_podcast: 'Newsletter / podcast',
   event_community: 'Event or community',
   other: 'Other',
 }
@@ -47,27 +49,40 @@ export function OnboardingForm() {
   const [error, setError] = useState<string | null>(null)
   const [isHydrated, setIsHydrated] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
-  // The inputs stay uncontrolled so text typed before hydration is kept; this
-  // state only drives the preview card.
+  // The name input stays uncontrolled so text typed before hydration is kept;
+  // this state drives the live slug preview and footer card.
   const [name, setName] = useState('')
   const [timeZone, setTimeZone] = useState('UTC')
   useEffect(() => setTimeZone(browserTimeZone()), [])
   const [slug, setSlug] = useState('')
+  const [editingSlug, setEditingSlug] = useState(false)
   // Where they heard about Shots: optional, so nothing is picked at first.
   const [heardAbout, setHeardAbout] = useState<SignupSource | null>(null)
   const [heardAboutDetail, setHeardAboutDetail] = useState('')
   const heardAboutGroup = useRef<HTMLDivElement>(null)
   const nameInputRef = useRef<HTMLInputElement>(null)
   const slugInputRef = useRef<HTMLInputElement>(null)
+  const editUrlButtonRef = useRef<HTMLButtonElement>(null)
   // Once someone types their own slug, the name stops overwriting it.
   const slugEdited = useRef(false)
   const attempt = useRef<WorkspaceCreateInput | null>(null)
   const pending = useRef(false)
 
   function syncSlugFromName(value: string) {
-    if (slugEdited.current || !slugInputRef.current) return
-    slugInputRef.current.value = slugify(value)
-    setSlug(slugInputRef.current.value)
+    if (slugEdited.current) return
+    const generated = slugify(value)
+    if (slugInputRef.current) slugInputRef.current.value = generated
+    setSlug(generated)
+  }
+
+  function openSlugEditor() {
+    setEditingSlug(true)
+    requestAnimationFrame(() => slugInputRef.current?.focus())
+  }
+
+  function closeSlugEditor() {
+    setEditingSlug(false)
+    requestAnimationFrame(() => editUrlButtonRef.current?.focus())
   }
 
   useEffect(() => {
@@ -99,14 +114,21 @@ export function OnboardingForm() {
         : undefined,
     })
     if (!input.success) {
+      if (input.error.issues.some((issue) => issue.path[0] === 'slug')) {
+        openSlugEditor()
+      }
       setError(input.error.issues[0]?.message ?? 'Check the workspace name.')
       return
     }
 
+    const sameHeardAbout =
+      attempt.current?.heardAbout?.source === input.data.heardAbout?.source &&
+      attempt.current?.heardAbout?.detail === input.data.heardAbout?.detail
     if (
       attempt.current?.name !== input.data.name ||
       attempt.current?.slug !== input.data.slug ||
-      attempt.current?.timeZone !== input.data.timeZone
+      attempt.current?.timeZone !== input.data.timeZone ||
+      !sameHeardAbout
     ) {
       attempt.current = { ...input.data, idempotencyKey: crypto.randomUUID() }
     }
@@ -114,83 +136,125 @@ export function OnboardingForm() {
     setIsSubmitting(true)
     try {
       await trpcClient.workspace.create.mutate(attempt.current)
-      window.location.assign('/onboarding/plan')
+      window.location.assign(platformHref(window.location.pathname, '/onboarding/plan'))
     } catch (requestError) {
-      setError(getAuthErrorMessage(requestError, 'Could not create the workspace.'))
+      const message = getAuthErrorMessage(requestError, 'Could not create the workspace.')
+      if (/slug|url/i.test(message)) openSlugEditor()
+      setError(message)
       setIsSubmitting(false)
-    } finally {
       pending.current = false
     }
   }
 
+  const previewSlug = slug || slugify(name) || 'acme-studio'
+
   return (
-    <form className="flex flex-1 flex-col" onSubmit={handleSubmit}>
-      <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-8 px-6 py-12">
+    <form className="flex flex-1 flex-col justify-between" onSubmit={handleSubmit}>
+      <div className="mx-auto flex w-full max-w-lg flex-1 flex-col justify-center gap-6 px-6 py-8 md:py-10">
         <div>
-          <h1 className="text-xl font-medium text-white">Create your workspace</h1>
-          <p className="mt-1.5 text-neutral-400">
-            A shared home for your team&apos;s brand, assets, and campaigns.
+          <h1 className="text-2xl font-semibold tracking-tight text-white">
+            Create your workspace
+          </h1>
+          <p className="mt-1.5 text-sm leading-relaxed text-neutral-400">
+            A shared home for your brand, visuals, and release campaigns. You can rename it any
+            time.
           </p>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-2">
-            <Label className="text-sm font-medium text-neutral-300" htmlFor="workspace-name">
-              Workspace name
-            </Label>
-            <Input
-              autoComplete="organization"
-              autoFocus
-              className={authInputClassName}
-              id="workspace-name"
-              name="name"
-              onChange={(event) => {
-                setName(event.target.value)
-                syncSlugFromName(event.target.value)
-              }}
-              placeholder="Acme, Inc."
-              ref={nameInputRef}
-              required
-            />
-          </div>
+        <div className="space-y-2.5">
+          <Label className="text-sm font-medium text-neutral-200" htmlFor="workspace-name">
+            Workspace name
+          </Label>
+          <Input
+            autoComplete="organization"
+            autoFocus
+            className={`${authInputClassName} h-11 text-[15px] text-white placeholder:text-neutral-400`}
+            disabled={isSubmitting}
+            id="workspace-name"
+            name="name"
+            onChange={(event) => {
+              setName(event.target.value)
+              syncSlugFromName(event.target.value)
+            }}
+            placeholder="Acme Studio"
+            ref={nameInputRef}
+            required
+          />
 
-          <div className="space-y-2">
-            <Label className="text-sm font-medium text-neutral-300" htmlFor="workspace-slug">
-              Workspace slug
-            </Label>
-            <div className="flex h-10 items-center rounded-lg border border-white/[0.08] bg-white/[0.03] transition-[color,box-shadow] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50">
-              <span className="pl-3.5 text-sm text-neutral-500 select-none">/</span>
-              <Input
-                className="h-full min-w-0 flex-1 bg-transparent pr-3.5 pl-1 text-sm outline-none placeholder:text-neutral-600"
-                id="workspace-slug"
-                name="slug"
-                onChange={(event) => {
-                  setSlug(event.target.value)
-                  slugEdited.current = event.target.value !== ''
-                }}
-                pattern="[a-z0-9]+(?:-[a-z0-9]+)*"
-                placeholder="acme-inc"
-                ref={slugInputRef}
-              />
+          {editingSlug ? (
+            <div className="space-y-1.5 pt-1">
+              <div className="flex items-center justify-between gap-2">
+                <Label className="text-xs font-medium text-neutral-300" htmlFor="workspace-slug">
+                  Workspace URL
+                </Label>
+                <Button
+                  className="h-auto p-0 text-xs text-neutral-300 hover:text-white"
+                  disabled={isSubmitting}
+                  onClick={closeSlugEditor}
+                  size={null}
+                  type="button"
+                  variant="link"
+                >
+                  Done
+                </Button>
+              </div>
+              <div className="flex h-10 items-center rounded-lg border border-white/[0.1] bg-white/[0.03] px-3 transition-[color,box-shadow] focus-within:border-white/30 focus-within:ring-[3px] focus-within:ring-white/10">
+                <span className="shrink-0 text-sm text-neutral-400 select-none">shots.app/</span>
+                <Input
+                  aria-describedby="workspace-slug-hint"
+                  className="h-full min-w-0 flex-1 border-0 bg-transparent px-0.5 text-sm text-white shadow-none outline-none placeholder:text-neutral-400 focus-visible:border-0 focus-visible:ring-0 dark:bg-transparent"
+                  defaultValue={slug || slugify(name)}
+                  disabled={isSubmitting}
+                  id="workspace-slug"
+                  name="slug"
+                  onChange={(event) => {
+                    setSlug(event.target.value)
+                    slugEdited.current = event.target.value !== ''
+                  }}
+                  pattern="[a-z0-9]+(?:-[a-z0-9]+)*"
+                  placeholder="acme-studio"
+                  ref={slugInputRef}
+                />
+              </div>
+              <p className="text-xs text-neutral-400" id="workspace-slug-hint">
+                Lowercase letters, numbers, and hyphens only.
+              </p>
             </div>
-          </div>
+          ) : (
+            <div className="flex items-center justify-between gap-3 pt-0.5 text-xs text-neutral-400">
+              <input name="slug" type="hidden" value={slug} />
+              <span className="truncate font-mono text-neutral-400">
+                shots.app/<span className="text-neutral-200">{previewSlug}</span>
+              </span>
+              <Button
+                className="h-auto shrink-0 gap-1 p-0 text-xs text-neutral-400 hover:text-white"
+                disabled={isSubmitting}
+                onClick={openSlugEditor}
+                ref={editUrlButtonRef}
+                size={null}
+                type="button"
+                variant="link"
+              >
+                <PencilSimpleIcon aria-hidden="true" className="size-3" />
+                Edit URL
+              </Button>
+            </div>
+          )}
         </div>
-        <p className="-mt-5 text-xs text-neutral-500">
-          The slug uses lowercase letters, numbers, and hyphens. You can change both later.
-        </p>
 
         <TimeZonePicker
-          label="Workspace time zone"
-          value={timeZone}
-          onChange={setTimeZone}
+          className="[&_button]:h-10 [&_button]:rounded-lg [&_button]:border-white/[0.08] [&_button]:bg-white/[0.03] [&_button]:text-white [&_label]:text-sm [&_label]:font-medium [&_label]:text-neutral-200"
           disabled={isSubmitting}
+          label="Workspace time zone"
+          onChange={setTimeZone}
+          value={timeZone}
         />
 
-        <div className="space-y-3">
+        <div className="space-y-2.5">
           <div className="flex items-baseline justify-between gap-3">
-            <p className="text-sm font-medium text-neutral-300" id="heard-about">
+            <p className="text-sm font-medium text-neutral-200" id="heard-about">
               Where did you hear about us?{' '}
-              <span className="font-normal text-neutral-500">Optional</span>
+              <span className="font-normal text-neutral-400">Optional</span>
             </p>
             {heardAbout ? (
               <Button
@@ -212,7 +276,7 @@ export function OnboardingForm() {
           </div>
           <RadioGroup
             aria-labelledby="heard-about"
-            className="flex flex-wrap gap-2"
+            className="flex flex-wrap gap-1.5"
             disabled={isSubmitting}
             onValueChange={(value) => setHeardAbout(signupSourceSchema.parse(value))}
             ref={heardAboutGroup}
@@ -221,10 +285,10 @@ export function OnboardingForm() {
             {(Object.entries(SIGNUP_SOURCE_LABELS) as [SignupSource, string][]).map(
               ([value, label]) => (
                 <Label
-                  className="flex h-9 cursor-pointer items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.03] px-3 text-sm font-normal text-neutral-300 transition-colors hover:border-white/[0.16] has-[[data-state=checked]]:border-white/40 has-[[data-state=checked]]:bg-white/[0.08] has-[[data-state=checked]]:text-white"
+                  className="flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-white/[0.08] bg-white/[0.02] px-2.5 text-xs font-normal text-neutral-300 transition-colors hover:border-white/[0.18] hover:text-white has-[[data-state=checked]]:border-white/45 has-[[data-state=checked]]:bg-white/[0.1] has-[[data-state=checked]]:text-white"
                   key={value}
                 >
-                  <RadioGroupItem value={value} />
+                  <RadioGroupItem className="size-3.5" value={value} />
                   {label}
                 </Label>
               )
@@ -233,7 +297,7 @@ export function OnboardingForm() {
           {heardAbout === 'other' ? (
             <Input
               aria-label="Where else did you hear about us?"
-              className={authInputClassName}
+              className={`${authInputClassName} text-white placeholder:text-neutral-400`}
               disabled={isSubmitting}
               maxLength={200}
               onChange={(event) => setHeardAboutDetail(event.target.value)}
@@ -245,20 +309,20 @@ export function OnboardingForm() {
         {error ? <FormAlert>{error}</FormAlert> : null}
       </div>
 
-      <div className="flex items-center justify-between gap-4 border-t border-[#1c1c1c] p-4">
-        <div className="flex min-w-0 items-center gap-2.5">
+      <div className="sticky bottom-0 z-10 flex items-center justify-between gap-4 border-t border-white/[0.08] bg-[#09090b] px-6 py-4">
+        <div className="flex min-w-0 items-center gap-3">
           <span
-            aria-hidden
-            className="grid size-8 shrink-0 place-items-center rounded-lg bg-gradient-to-br from-fuchsia-500 via-violet-500 to-indigo-500 text-xs font-semibold text-white"
+            aria-hidden="true"
+            className="grid size-9 shrink-0 place-items-center rounded-lg border border-white/[0.14] bg-white/[0.06] text-xs font-semibold tracking-tight text-white"
           >
-            {workspaceInitials(name) || 'W'}
+            {workspaceInitials(name) || 'S'}
           </span>
           <span className="min-w-0">
             <span className="block truncate text-sm font-medium text-white">
               {name.trim() || 'Your workspace'}
             </span>
-            <span className="block truncate text-xs text-neutral-500">
-              {slug ? `/${slug}` : 'Brand, assets, and campaigns'}
+            <span className="block truncate font-mono text-xs text-neutral-400">
+              shots.app/{previewSlug}
             </span>
           </span>
         </div>

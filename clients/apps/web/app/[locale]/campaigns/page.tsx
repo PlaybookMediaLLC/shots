@@ -1,4 +1,4 @@
-import { campaignLinks } from '@/lib/platform/navigation'
+import { campaignTabLinks } from '@/lib/platform/navigation'
 import { AreaNavigation } from '@/components/platform-hub/AreaNavigation'
 import { contentDraftsEnabled } from '@/lib/content-drafts/flag'
 import { CampaignsIcon as MegaphoneIcon } from '@/components/platform-shell/icons'
@@ -8,6 +8,7 @@ import { CampaignList } from '@/components/campaigns/CampaignList'
 import { ButtonLink } from '@/components/platform-shell/ButtonLink'
 import { PlatformShell } from '@/components/platform-shell/PlatformShell'
 import { EmptyState, Page } from '@/components/platform-ui'
+import { accessAllows } from '@/lib/auth/permissions'
 import { getProductProfile } from '@/lib/tenant/product-profile'
 import { backendSDK } from '@/lib/backend/sdk'
 import { listCampaigns } from '@/lib/tenant/campaigns'
@@ -24,10 +25,22 @@ export async function generateMetadata({ searchParams }: CampaignsPageProps): Pr
   return { title: `${status === 'ARCHIVED' ? 'Archived' : 'All campaigns'} · Campaigns` }
 }
 
-/** No campaigns yet. New campaign, in the page's header, is the one way to start. */
-function CampaignWorkflows() {
+/** No campaigns yet. */
+function CampaignWorkflows({ canCreate }: { canCreate: boolean }) {
   return (
     <EmptyState
+      action={
+        <>
+          {canCreate ? (
+            <ButtonLink href="/campaigns/new" size="sm">
+              New campaign
+            </ButtonLink>
+          ) : null}
+          <ButtonLink href="/campaigns/releases" size="sm" variant="outline">
+            Browse releases
+          </ButtonLink>
+        </>
+      }
       icon={MegaphoneIcon}
       title="Start your first campaign"
       description="Each one ends with posts you review and approve before anything publishes."
@@ -38,6 +51,7 @@ function CampaignWorkflows() {
 export default async function CampaignsPage({ params }: CampaignsPageProps) {
   const { locale } = await params
   const access = await requireCampaignPageAccess(locale)
+  const canCreate = accessAllows(access, 'release:create')
   const [campaigns, bootstrap, { productSurfaces }, profile] = await Promise.all([
     listCampaigns(access.tenant),
     backendSDK(access.tenant).getBootstrap(),
@@ -48,18 +62,26 @@ export default async function CampaignsPage({ params }: CampaignsPageProps) {
   return (
     <PlatformShell campaignsEnabled organizationName={access.organization.name}>
       <Page
-        actions={<ButtonLink href="/campaigns/new">New campaign</ButtonLink>}
+        actions={
+          canCreate && campaigns.length > 0 ? (
+            <ButtonLink href="/campaigns/new">New campaign</ButtonLink>
+          ) : undefined
+        }
         description="From release brief to launch."
         title="Campaigns"
       >
-        <AreaNavigation label="Campaigns" items={campaignLinks(contentDraftsEnabled())} />
+        <AreaNavigation
+          alwaysShow
+          label="Campaigns"
+          items={campaignTabLinks(contentDraftsEnabled())}
+        />
         <ShipInput
           aiEnabled={bootstrap.capabilities.aiAgent}
           hasProfile={Boolean(profile)}
           products={productSurfaces.map(({ name, slug, url }) => ({ name, slug, url }))}
         />
         {campaigns.length === 0 ? (
-          <CampaignWorkflows />
+          <CampaignWorkflows canCreate={canCreate} />
         ) : (
           <CampaignList
             campaigns={campaigns.map((campaign) => ({

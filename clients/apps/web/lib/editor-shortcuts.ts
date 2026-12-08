@@ -12,3 +12,20 @@ export function shouldIgnoreEditorShortcut(event: {
     )
   );
 }
+
+/** Compute an accelerated (Shift×10) or fine (Alt×0.1) numeric step clamped to [min, max]. */
+export function stepNumericValue(
+  current: number,
+  direction: 1 | -1,
+  step: number,
+  modifiers: { altKey?: boolean; shiftKey?: boolean },
+  min?: number,
+  max?: number
+): number {
+  const factor = modifiers.shiftKey ? 10 : modifiers.altKey ? 0.1 : 1;
+  const delta = step * factor * direction;
+  const raw = current + delta;
+  const precision = Math.max(0, Math.min(6, Math.ceil(-Math.log10(Math.abs(step * factor) || 1)) + 1));
+  const rounded = Number(raw.toFixed(precision));
+  return Math.min(max ?? Infinity, Math.max(min ?? -Infinity, rounded));
+}

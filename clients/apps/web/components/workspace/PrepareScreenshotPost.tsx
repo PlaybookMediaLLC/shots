@@ -56,7 +56,7 @@ import { imageAspectOf } from '@/lib/export/export-design'
 import type { ExportTarget } from '@/lib/export/sizes'
 import { draftAssetNode } from '@/lib/platform/asset-handoff'
 import { readEditorReturn } from '@/lib/platform/editor-handoff'
-import { useProjectSession } from '@/lib/projects/session'
+import { suspendProjectAutosave, useProjectSession } from '@/lib/projects/session'
 import { useImageStore } from '@/lib/store'
 import { useTRPCClient } from '@/lib/trpc/react'
 import { cn } from '@/lib/utils'
@@ -403,15 +403,22 @@ export function PrepareScreenshotPost({
   // A slot the latest reading no longer offers is no choice at all.
   const when = times.some((time) => time.at === plannedFor) ? plannedFor : NO_TIME
 
+  React.useEffect(() => {
+    if (!open) return
+    return suspendProjectAutosave()
+  }, [open])
+
   // What is being posted: the batch export's screenshots, every AI version,
   // or the open design.
   const posting = exports ? 'exports' : everyVersion && versions.length > 0 ? 'versions' : 'live'
   const count = exports ? exports.length : posting === 'versions' ? versions.length : 1
-  // One render per distinct platform size. Offered only when it changes
-  // something and there is a design to lay out again: a batch export's
-  // screenshots are already rendered, so they keep the shape they have.
+  // One render per distinct platform size. Offered only for static raster images
+  // when there is a design to lay out again: animated exports (MP4, WebM, GIF) and
+  // already-rendered batch exports must keep the exported media intact.
+  const isStaticImageMedia =
+    !mediaType || (mediaType.startsWith('image/') && mediaType !== 'image/gif')
   const renders = postRenders(channels)
-  const canFit = renders.length > 1 && posting !== 'exports'
+  const canFit = isStaticImageMedia && renders.length > 1 && posting !== 'exports'
   const fitting = fitToPlatforms && canFit
   // The render the body's platform posts; every other render is a version.
   const primaryRender = renders.find((render) => render.channels.includes(channel))

@@ -15,6 +15,7 @@ import {
   uploadDesignSources,
   withUploadedSources,
 } from '@/lib/design/upload-sources'
+import { useExportProgress } from '@/hooks/useExportProgress'
 import { hashString } from '@/lib/render/preview-cache'
 import { type ImageState, useImageStore } from '@/lib/store'
 import type { AppRouter } from '@/lib/trpc/router'
@@ -117,7 +118,28 @@ let unsubscribe: (() => void) | null = null
 let unlinkedHere = false
 /** This tab's canvas was deliberately taken out of its project, and stays out until a new start. */
 let unlinkedByClosing = false
+/** Active modal handoffs (e.g. Prepare post) that defer automatic project creation until confirmed. */
+let autosaveSuspended = 0
 const AUTOSAVED_NAME = 'Untitled screenshot'
+
+/**
+ * Pause automatic project creation while a confirmation dialog (such as Prepare post)
+ * is open, returning a cleanup function to resume.
+ */
+export function suspendProjectAutosave(): () => void {
+  autosaveSuspended += 1
+  let released = false
+  return () => {
+    if (released) return
+    released = true
+    autosaveSuspended = Math.max(0, autosaveSuspended - 1)
+  }
+}
+
+/** Clear `?project=` from the browser URL without reloading. */
+export function clearProjectParam(): void {
+  setProjectParam(null)
+}
 
 // The draft owner record. The editor has one local draft, so one record.
 const OWNER_KEY = 'shots.project-draft'
@@ -362,6 +384,7 @@ function stopSession(): void {
 /** Stop autosave and unlink the editor from the project; the canvas stays as it is. */
 export function closeProject(): void {
   stopSession()
+  useExportProgress.getState().clearLastExport()
   writeOwner(null)
   setProjectParam(null)
   unlinkedHere = true
@@ -383,6 +406,7 @@ export async function openProject(
   await running
   const owner = readOwner()
   stopSession()
+  useExportProgress.getState().clearLastExport()
   client = trpcClient
   useProjectSession.setState({ ...CLOSED, projectId, status: 'loading' })
   try {
@@ -437,7 +461,7 @@ export async function autosaveDesignAsProject(trpcClient: Client): Promise<void>
   await draftRestored()
   await running
   const { projectId, status } = useProjectSession.getState()
-  if (projectId || status === 'loading' || unlinkedByClosing) return
+  if (projectId || status === 'loading' || unlinkedByClosing || autosaveSuspended > 0) return
   if (!hasDesignContent(currentProjectDocument())) return
   await createProjectFromEditor(trpcClient, AUTOSAVED_NAME)
 }
@@ -564,6 +588,7 @@ export async function startNewDesign(
     if (!discardLocal && !saved && hasDesignContent(currentProjectDocument())) return 'local-design'
     writeOwner(null)
   }
+  useExportProgress.getState().clearLastExport()
   await applyStoredDocument(trpcClient, design, 'clear', { replace: true })
   unlinkedHere = true
   unlinkedByClosing = false

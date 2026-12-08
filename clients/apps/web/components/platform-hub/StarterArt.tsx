@@ -1,3 +1,5 @@
+import type { WorkspaceMode } from '@/lib/platform/workspace-mode-shared'
+
 /**
  * The page each Home starter makes, drawn small on its tile the way a
  * document hub shows a template's first sheet: a styled screenshot, a post,
@@ -5,6 +7,98 @@
  * Decorative; the tile's title names it.
  */
 export type StarterKind = 'visual' | 'post' | 'campaign' | 'automate' | 'templates'
+
+export interface HomeStarterCard {
+  art: StarterKind
+  description: string
+  href: string
+  key: string
+  pro?: boolean
+  startsPost?: boolean
+  title: string
+}
+
+/** Builds the role-, plan-, and mode-aware `Start something new` visual cards for Home. */
+export function buildHomeStarterCards({
+  campaignsEnabled,
+  canCreateRelease,
+  canEdit,
+  canManageWorkflows,
+  draftsEnabled,
+  mode,
+  paidPlan,
+}: {
+  campaignsEnabled: boolean
+  canCreateRelease: boolean
+  canEdit: boolean
+  canManageWorkflows: boolean
+  draftsEnabled: boolean
+  mode: WorkspaceMode
+  paidPlan: boolean
+}): HomeStarterCard[] {
+  const gated = (href: string) => (paidPlan ? href : `/upgrade?from=${encodeURIComponent(href)}`)
+  const visual: HomeStarterCard | null = canEdit
+    ? {
+        art: 'visual',
+        description: 'Screenshots, mockups, and designs.',
+        href: gated('/create'),
+        key: 'visual',
+        pro: !paidPlan,
+        title: 'Create a visual',
+      }
+    : null
+  const post: HomeStarterCard | null =
+    draftsEnabled && canEdit
+      ? {
+          art: 'post',
+          description: 'Draft and schedule your posts.',
+          href: '/publish',
+          key: 'post',
+          startsPost: true,
+          title: 'Write a post',
+        }
+      : null
+  const campaign: HomeStarterCard | null =
+    campaignsEnabled && canCreateRelease
+      ? {
+          art: 'campaign',
+          description:
+            mode === 'launches'
+              ? 'Describe what changed, then review the campaign brief.'
+              : 'Organize your next product launch.',
+          href: gated('/campaigns/new'),
+          key: 'campaign',
+          pro: !paidPlan,
+          title: mode === 'launches' ? 'Prepare a release' : 'Plan a campaign',
+        }
+      : null
+  const automate: HomeStarterCard | null = canManageWorkflows
+    ? {
+        art: 'automate',
+        description: 'Draft a campaign each time you ship.',
+        href: paidPlan ? '/workflows/new' : '/workflows',
+        key: 'automate',
+        pro: !paidPlan,
+        title: 'Turn releases into campaigns',
+      }
+    : null
+  const templates: HomeStarterCard | null = paidPlan
+    ? {
+        art: 'templates',
+        description: 'Finished looks for your next visual.',
+        href: '/create?view=templates',
+        key: 'templates',
+        title: 'Browse all templates',
+      }
+    : null
+
+  const ordered =
+    mode === 'launches'
+      ? [campaign, automate, post, visual, templates]
+      : [visual, post, campaign, automate, templates]
+
+  return ordered.filter((card): card is HomeStarterCard => card !== null)
+}
 
 function Lines({ widths }: { widths: string[] }) {
   return (

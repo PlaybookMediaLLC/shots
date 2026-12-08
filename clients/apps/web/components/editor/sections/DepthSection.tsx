@@ -19,7 +19,7 @@ import { Slider } from '@/components/ui/slider'
 import { Switch } from '@/components/ui/switch'
 import { DEFAULT_OVERLAY_SHADOW, DEFAULT_OVERLAY_TILT } from '@/lib/overlay-style';
 import { getR2ImageUrl } from '@/lib/r2';
-import { isOverlayPath } from '@/lib/r2-overlays';
+import { isOverlayPath, overlayAssetLabel } from '@/lib/r2-overlays';
 import { TrashIcon as Delete02Icon } from '@phosphor-icons/react/dist/ssr/Trash'
 import { EyeIcon as ViewIcon } from '@phosphor-icons/react/dist/ssr/Eye'
 import { EyeSlashIcon as ViewOffSlashIcon } from '@phosphor-icons/react/dist/ssr/EyeSlash'
@@ -45,7 +45,7 @@ import { Button } from '@/components/ui/button'
 
 // ── Local overlay assets ─────────────────────────────────────────────────────
 
-const LOCAL_OBJECTS = [
+const LOCAL_OBJECT_ITEMS = [
   publicImageUrl('/overlay/Sphere-Black_J0R1G4FTa.webp'),
   publicImageUrl('/overlay/Cube Black.png'),
   publicImageUrl('/overlay/Cube-Blue_5neS6XLEm.webp'),
@@ -71,7 +71,11 @@ const LOCAL_OBJECTS = [
   publicImageUrl('/overlay/Circle12-Blue_xVHP9isTC.webp'),
   publicImageUrl('/overlay/Circle13-Blue_WifYa5D9W.webp'),
   publicImageUrl('/overlay/Circle14-Blue_Q6rPGEiJM.webp'),
-];
+].map((assetPath, index) => ({
+  assetPath,
+  isSvg: assetPath.endsWith('.svg'),
+  label: overlayAssetLabel(assetPath) ?? `3D object ${index + 1}`,
+}));
 
 // ── Layer type helpers ───────────────────────────────────────────────────────
 
@@ -155,6 +159,7 @@ export function DepthSection() {
     }
   };
   const fileInputRef = React.useRef<HTMLInputElement>(null);
+  const [failedAssets, setFailedAssets] = React.useState<Record<string, boolean>>({});
 
   // Build unified layer list (bottom to top: image overlays order, then text, then annotations, then blur)
   const layers = React.useMemo<LayerItem[]>(() => {
@@ -165,9 +170,7 @@ export function DepthSection() {
       const isR2 = isOverlayPath(overlay.src) || (typeof overlay.src === 'string' && overlay.src.startsWith('overlays/'));
       const thumbSrc = isR2 && !overlay.isCustom ? getR2ImageUrl({ src: overlay.src }) : overlay.src;
       // Derive a readable label from the filename
-      const nameFromPath = overlay.src.startsWith('/')
-        ? overlay.src.split('/').pop()?.replace(/\.\w+$/, '').replace(/[-_][A-Za-z0-9]{6,}$/, '').replace(/[-_]/g, ' ').trim() ?? `Asset ${i + 1}`
-        : null;
+      const nameFromPath = overlayAssetLabel(overlay.src);
       items.push({
         id: overlay.id,
         type: 'image-overlay',
@@ -251,11 +254,18 @@ export function DepthSection() {
     e.target.value = '';
   };
 
-  // Handle adding an asset from the gallery
+  // Handle adding an asset from the gallery (or retrying a failed thumbnail load)
   const handleAddAsset = (assetPath: string) => {
-    const isLocal = assetPath.startsWith('/');
+    if (failedAssets[assetPath]) {
+      setFailedAssets((prev) => {
+        const next = { ...prev };
+        delete next[assetPath];
+        return next;
+      });
+      return;
+    }
     addImageOverlay({
-      src: isLocal ? assetPath : assetPath,
+      src: assetPath,
       position: { x: 250 + Math.random() * 60, y: 250 + Math.random() * 60 },
       size: 150,
       rotation: 0,
@@ -263,7 +273,7 @@ export function DepthSection() {
       flipX: false,
       flipY: false,
       isVisible: true,
-      isCustom: isLocal,
+      isCustom: false,
     });
   };
 
@@ -332,8 +342,6 @@ export function DepthSection() {
         return <BlurIcon size={14} />;
     }
   };
-
-  const activeAssets = LOCAL_OBJECTS;
 
   return (
     <div className="space-y-2">
@@ -568,26 +576,42 @@ export function DepthSection() {
           />
 
           <div className="grid grid-cols-3 gap-2 p-1">
-            {activeAssets.map((assetPath) => {
+            {LOCAL_OBJECT_ITEMS.map(({ assetPath, isSvg, label }) => {
               const url = getR2ImageUrl({ src: assetPath });
-              const isSvg = assetPath.endsWith('.svg');
+              const failed = Boolean(failedAssets[assetPath]);
               return (
                 <Button variant="custom" size={null}
                   key={assetPath}
+                  aria-label={failed ? `${label} unavailable, click to retry` : `Add ${label}`}
                   onClick={() => handleAddAsset(assetPath)}
-                  className="aspect-square rounded-md border border-foreground/10 bg-foreground/[0.04] hover:bg-foreground/[0.06] hover:border-foreground/20 transition-all duration-150 overflow-hidden p-2.5 group"
-                  title="Click to add"
+                  className={cn(
+                    'aspect-square rounded-md border border-foreground/10 bg-foreground/[0.04] hover:bg-foreground/[0.06] hover:border-foreground/20 transition-all duration-150 overflow-hidden p-2.5 group flex items-center justify-center',
+                    failed && 'border-destructive/30 bg-destructive/[0.04]'
+                  )}
+                  title={failed ? `${label} unavailable — click to retry` : `Add ${label}`}
+                  type="button"
                 >
-                  <img
-                    src={url}
-                    crossOrigin="anonymous"
-                    alt=""
-                    draggable={false}
-                    className={cn(
-                      'w-full h-full object-contain group-hover:scale-110 transition-transform duration-150',
-                      isSvg && 'dark:invert dark:opacity-80'
-                    )}
-                  />
+                  {failed ? (
+                    <span className="text-[0.625rem] leading-tight text-center text-muted-foreground px-0.5 line-clamp-2">
+                      {label}
+                    </span>
+                  ) : (
+                    <img
+                      src={url}
+                      crossOrigin="anonymous"
+                      alt=""
+                      decoding="async"
+                      draggable={false}
+                      loading="lazy"
+                      onError={() =>
+                        setFailedAssets((prev) => (prev[assetPath] ? prev : { ...prev, [assetPath]: true }))
+                      }
+                      className={cn(
+                        'w-full h-full object-contain group-hover:scale-110 transition-transform duration-150',
+                        isSvg && 'dark:invert dark:opacity-80'
+                      )}
+                    />
+                  )}
                 </Button>
               );
             })}

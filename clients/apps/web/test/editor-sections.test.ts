@@ -1,17 +1,28 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import React from 'react';
+import { jsx } from 'react/jsx-runtime';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { Button } from '../components/ui/button';
 import { ExportPresetsSection } from '../components/editor/sections/ExportPresetsSection';
+import { SectionWrapper } from '../components/editor/sections/SectionWrapper';
 import { EXPORT_SIZE_PRESETS } from '../lib/export/sizes';
 import { predefinedPresets } from '../components/editor/sections/QuickTemplatesSection';
 import { themes } from '../components/editor/sections/ScreenshotDesignSection';
 import { useImageStore } from '../lib/store';
+import { aspectRatios } from '../lib/constants/aspect-ratios';
 import { getAspectRatioPreset } from '../lib/aspect-ratio-utils';
 import { getBackgroundStyle } from '../lib/constants/backgrounds';
 import { ANIMATION_PRESETS, CATEGORY_LABELS } from '../lib/animation/presets';
 import { DEFAULT_ANIMATABLE_PROPERTIES } from '../types/animation';
 import { getClipLocalInterpolatedProperties } from '../lib/animation/interpolation';
+import {
+  hasEditorContent,
+  nextInspectorOverride,
+  reconcileInspectorOverride,
+  resolveInspectorShown,
+} from '../lib/editor/canvas-content';
+import { resolveNavigationLayout } from '../lib/settings/appearance';
 
 function buttons(node: React.ReactNode): React.ReactElement<{ onClick: () => void }>[] {
   if (!React.isValidElement<{ children?: React.ReactNode }>(node)) return [];
@@ -31,6 +42,19 @@ test('every export preset applies the advertised pixel dimensions to the export 
 });
 
 test('designs and templates clear inherited filters and keep their explicit frame settings', () => {
+  for (const preset of predefinedPresets) {
+    useImageStore.setState(useImageStore.getInitialState());
+    preset.apply();
+    const appliedRatio = aspectRatios.find(
+      (ratio) => ratio.id === useImageStore.getState().selectedAspectRatio
+    );
+    assert.ok(appliedRatio, preset.id);
+    const expectedRatioText = `${appliedRatio.width}:${appliedRatio.height}`;
+    assert.ok(
+      preset.hint.startsWith(expectedRatioText),
+      `${preset.id} hint "${preset.hint}" should advertise ${expectedRatioText}`
+    );
+  }
   for (const preset of [...predefinedPresets, ...themes]) {
     useImageStore.setState(useImageStore.getInitialState());
     preset.apply();
@@ -66,9 +90,80 @@ test('new motion presets have unique IDs, visible categories and finite playable
       assert.equal(track.keyframes[0].time, 0);
       assert.ok(track.keyframes.at(-1)!.time <= preset.duration);
     }
-    for (const time of [0, preset.duration / 2, preset.duration]) {
+      for (const time of [0, preset.duration / 2, preset.duration]) {
       const values = getClipLocalInterpolatedProperties(tracks, time, preset.duration, preset.duration, DEFAULT_ANIMATABLE_PROPERTIES);
       assert.ok(Object.values(values).every(Number.isFinite), preset.id);
     }
   }
+});
+
+test('inspector visibility auto-hides on empty canvas, honors per-state toggle, and auto-resets on content transitions', () => {
+  assert.equal(resolveInspectorShown(false, null), false);
+  assert.equal(resolveInspectorShown(true, null), true);
+
+  // User opens inspector on empty canvas; adding content clears stale override so clearing again stays hidden.
+  const openedEmpty = nextInspectorOverride(false, false);
+  assert.deepEqual(openedEmpty, { forHasContent: false, open: true });
+  assert.equal(resolveInspectorShown(false, openedEmpty), true);
+  const afterAdd = reconcileInspectorOverride(true, openedEmpty);
+  assert.equal(afterAdd, null);
+  assert.equal(resolveInspectorShown(true, afterAdd), true);
+  assert.equal(resolveInspectorShown(false, afterAdd), false);
+
+  // User hides inspector with content, then shows it again -> override clears to null,
+  // so removing the screenshot auto-collapses the inspector back to empty-canvas default.
+  const hiddenLoaded = nextInspectorOverride(true, true);
+  assert.deepEqual(hiddenLoaded, { forHasContent: true, open: false });
+  assert.equal(resolveInspectorShown(true, hiddenLoaded), false);
+  const shownAgain = nextInspectorOverride(true, false);
+  assert.equal(shownAgain, null);
+  assert.equal(resolveInspectorShown(false, shownAgain), false);
+
+  // While hidden on loaded canvas, clearing all content reconciles override to null,
+  // so uploading a new screenshot reopens the inspector cleanly (true -> false -> true).
+  const afterClear = reconcileInspectorOverride(false, hiddenLoaded);
+  assert.equal(afterClear, null);
+  assert.equal(resolveInspectorShown(false, afterClear), false);
+  assert.equal(resolveInspectorShown(true, afterClear), true);
+});
+
+test('hasEditorContent detects empty-canvas creations and slides, and editor navigation always starts compact', () => {
+  const blank = useImageStore.getInitialState();
+  assert.equal(hasEditorContent(blank), false);
+  assert.equal(hasEditorContent({ ...blank, uploadedImageUrl: 'blob:shot' }), true);
+  assert.equal(
+    hasEditorContent({
+      ...blank,
+      slides: [{ id: 's1', src: 'blob:s1', name: 's1.png', duration: 2 }],
+    }),
+    true
+  );
+
+  assert.equal(resolveNavigationLayout('expanded', 'expanded', 'editor'), 'compact');
+  assert.equal(resolveNavigationLayout('dynamic', 'dynamic', 'editor'), 'compact');
+  assert.equal(resolveNavigationLayout('expanded', undefined, 'page'), 'expanded');
+  assert.equal(resolveNavigationLayout('expanded', 'compact', 'page'), 'compact');
+});
+
+test('SectionWrapper supports controlled open state and omits collapsed children from markup', () => {
+  const closed = renderToStaticMarkup(
+    jsx(SectionWrapper, {
+      title: 'Visual brand kits',
+      open: false,
+      children: jsx('span', { children: 'Kit body' }),
+    })
+  );
+  assert.match(closed, /aria-expanded="false"/);
+  assert.match(closed, /hidden=""/);
+  assert.doesNotMatch(closed, /Kit body/);
+
+  const opened = renderToStaticMarkup(
+    jsx(SectionWrapper, {
+      title: 'Visual brand kits',
+      open: true,
+      children: jsx('span', { children: 'Kit body' }),
+    })
+  );
+  assert.match(opened, /aria-expanded="true"/);
+  assert.match(opened, /Kit body/);
 });

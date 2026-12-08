@@ -31,7 +31,7 @@ export default async function AutomateOverviewPage({
             Running workflows creates releases and campaign drafts, which need Pro.
           </PlanRequired>
         )}
-        <AreaNavigation label="Automate" items={automateLinks(access.canManage)} />
+        <AreaNavigation alwaysShow label="Automate" items={automateLinks(access.canManage)} />
         <AutomateOverview canManage={access.canManage} key={access.organization.id} />
       </Page>
     </PlatformShell>

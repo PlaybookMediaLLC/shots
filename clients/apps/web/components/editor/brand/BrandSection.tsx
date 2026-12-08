@@ -62,6 +62,7 @@ export function BrandSection() {
   const trpcClient = useTRPCClient()
   const { canManage, error, kits, loading } = useBrandKits()
   const binding = useImageStore((state) => state.brand)
+  const [open, setOpen] = React.useState(false)
   const [selectedName, setSelectedName] = React.useState<string | null>(null)
   const [categories, setCategories] = React.useState<ReadonlySet<BrandCategory>>(
     new Set(BRAND_CATEGORIES)
@@ -111,22 +112,27 @@ export function BrandSection() {
   }
 
   return (
-    <SectionWrapper
-      action={
-        session && canManage ? (
-          <Button variant="custom" size={null}
-            aria-label="New brand kit"
-            className="flex h-6 items-center gap-1 rounded-md bg-muted/60 px-2 text-[0.625rem] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-            onClick={() => setEditing({})}
-            type="button"
-          >
-            <PlusSignIcon size={10} />
-            New
-          </Button>
-        ) : null
-      }
-      title="Visual brand kits"
-    >
+    <>
+      <SectionWrapper
+        action={
+          session && canManage ? (
+            <Button
+              variant="custom"
+              size={null}
+              aria-label="New brand kit"
+              className="flex h-6 items-center gap-1 rounded-md bg-muted/60 px-2 text-[0.625rem] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+              onClick={() => setEditing({})}
+              type="button"
+            >
+              <PlusSignIcon size={10} />
+              New
+            </Button>
+          ) : null
+        }
+        onOpenChange={setOpen}
+        open={open}
+        title="Visual brand kits"
+      >
       {!session ? (
         <p className="px-2 text-[0.6875rem] text-muted-foreground">
           Sign in to use your workspace&apos;s brand kits.
@@ -150,7 +156,9 @@ export function BrandSection() {
               const isSelected = kit.name === selected?.name
               return (
                 <li className="relative" key={kit.id}>
-                  <Button variant="custom" size={null}
+                  <Button
+                    variant="custom"
+                    size={null}
                     aria-pressed={isSelected}
                     className={cn(
                       'flex w-full items-center gap-2 rounded-md border px-2 py-1.5 pr-7 text-left transition-colors',
@@ -178,7 +186,9 @@ export function BrandSection() {
                         ))}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[0.6875rem] font-medium">{kit.name}</span>
+                      <span className="block truncate text-[0.6875rem] font-medium">
+                        {kit.name}
+                      </span>
                       <span className="block truncate text-[0.5625rem] text-muted-foreground">
                         {kit.primaryFont ? fontName(kit.primaryFont) : 'No font'}
                         {kit.logos.length
@@ -221,7 +231,9 @@ export function BrandSection() {
                   const enabled = available(selected, category)
                   const on = enabled && categories.has(category)
                   return (
-                    <Button variant="custom" size={null}
+                    <Button
+                      variant="custom"
+                      size={null}
                       aria-pressed={on}
                       className={cn(
                         'h-6 rounded-md border px-2 text-[0.625rem] transition-colors disabled:opacity-40',
@@ -263,17 +275,19 @@ export function BrandSection() {
           ) : null}
         </div>
       )}
+      </SectionWrapper>
 
       <BrandKitDialog
         kit={editing?.kit}
-        onOpenChange={(open) => !open && setEditing(null)}
+        onOpenChange={(nextOpen) => !nextOpen && setEditing(null)}
         onSaved={(name) => {
           setSelectedName(name)
+          setOpen(true)
           toast.success(`Saved ${name}`)
         }}
         open={editing !== null}
       />
-      <AlertDialog onOpenChange={(open) => !open && setDeleting(null)} open={deleting !== null}>
+      <AlertDialog onOpenChange={(nextOpen) => !nextOpen && setDeleting(null)} open={deleting !== null}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Delete {deleting?.name}?</AlertDialogTitle>
@@ -298,6 +312,6 @@ export function BrandSection() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </SectionWrapper>
+    </>
   )
 }

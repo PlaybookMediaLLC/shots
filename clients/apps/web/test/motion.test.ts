@@ -6,11 +6,19 @@ import { cubicBezier, easeProgress } from '../lib/animation/bezier'
 import {
   addCaption,
   duplicateKeyframe,
+  MIN_KEYFRAME_GAP_MS,
+  moveKeyframeNonDestructive,
+  pasteKeyframeAt,
   removeKeyframe,
+  removeKeyframes,
+  retimeKeyframesProportionally,
   setKeyframe,
   setScroll,
+  translateKeyframes,
   updateKeyframe,
 } from '../lib/animation/motion-commands'
+import { stepNumericValue } from '../lib/editor-shortcuts'
+import { useMotionUI } from '../lib/store/motion-ui'
 import {
   captionsAt,
   coverOverflow,
@@ -380,4 +388,163 @@ test('motion edits are undoable steps that grow the timeline to fit', () => {
   useImageStore.temporal.getState().undo()
   assert.equal(useImageStore.getState().motion.captions.items.length, 0)
   assert.equal(useImageStore.getState().timeline.duration, before)
+})
+
+test('non-destructive keyframe moves preserve neighbors and enforce minimum spacing', () => {
+  const target = { kind: 'image' as const }
+  let motion = emptyMotion()
+  const a = setKeyframe(motion, { property: 'x', target, time: 1000, value: 0 })
+  motion = a.motion
+  const b = setKeyframe(motion, { property: 'x', target, time: 2000, value: 1 })
+  motion = b.motion
+
+  // Dragging A directly onto B separates by MIN_KEYFRAME_GAP_MS without deleting B.
+  const onto = moveKeyframeNonDestructive(motion, a.trackId, a.keyframeId, 2000, 5000)
+  assert.equal(onto.motion.layerTracks[0]!.keyframes.length, 2)
+  assert.ok(Math.abs(onto.time - 2000) >= MIN_KEYFRAME_GAP_MS)
+
+  // Dragging A past B reorders cleanly with original values intact.
+  const past = moveKeyframeNonDestructive(onto.motion, a.trackId, a.keyframeId, 2600, 5000)
+  const times = past.motion.layerTracks[0]!.keyframes.map((k) => [k.id, k.time, k.value])
+  assert.deepEqual(times, [
+    [b.keyframeId, 2000, 1],
+    [a.keyframeId, 2600, 0],
+  ])
+})
+
+test('multi-keyframe translate, proportional retime, and batch delete preserve rhythm and bounds', () => {
+  const target = { kind: 'image' as const }
+  let motion = emptyMotion()
+  const k1 = setKeyframe(motion, { property: 'x', target, time: 1000, value: 0 })
+  motion = k1.motion
+  const k2 = setKeyframe(motion, { property: 'x', target, time: 1500, value: 50 })
+  motion = k2.motion
+  const k3 = setKeyframe(motion, { property: 'x', target, time: 3000, value: 100 })
+  motion = k3.motion
+  const y1 = setKeyframe(motion, { property: 'y', target, time: 2000, value: 25 })
+  motion = y1.motion
+
+  const refs = [
+    { keyframeId: k1.keyframeId, trackId: k1.trackId },
+    { keyframeId: k2.keyframeId, trackId: k2.trackId },
+    { keyframeId: k3.keyframeId, trackId: k3.trackId },
+    { keyframeId: y1.keyframeId, trackId: y1.trackId },
+  ]
+
+  // Translate clamps group so no keyframe leaves [0, 4000] while preserving exact gaps.
+  const shifted = translateKeyframes(motion, refs, 1500, 4000)
+  assert.deepEqual(
+    shifted.layerTracks[0]!.keyframes.map((k) => k.time),
+    [2000, 2500, 4000]
+  )
+  assert.deepEqual(
+    shifted.layerTracks[1]!.keyframes.map((k) => k.time),
+    [3000]
+  )
+
+  // Proportional retime doubles span [1000..3000] -> [1000..5000] keeping 25% ratio at k2.
+  const stretched = retimeKeyframesProportionally(motion, refs, 1000, 4000, 6000)
+  assert.deepEqual(
+    stretched.layerTracks[0]!.keyframes.map((k) => k.time),
+    [1000, 2000, 5000]
+  )
+  assert.deepEqual(
+    stretched.layerTracks[1]!.keyframes.map((k) => k.time),
+    [3000]
+  )
+
+  // Extreme compression keeps all 3 keys separated by at least MIN_KEYFRAME_GAP_MS.
+  const compressed = retimeKeyframesProportionally(motion, refs, 1000, 1, 6000)
+  const ct = compressed.layerTracks[0]!.keyframes.map((k) => k.time)
+  assert.equal(ct.length, 3)
+  assert.ok(ct[1]! - ct[0]! >= MIN_KEYFRAME_GAP_MS)
+  assert.ok(ct[2]! - ct[1]! >= MIN_KEYFRAME_GAP_MS)
+
+  // Batch delete removes only the chosen refs and prunes empty tracks.
+  const pruned = removeKeyframes(motion, [
+    { keyframeId: k2.keyframeId, trackId: k2.trackId },
+    { keyframeId: y1.keyframeId, trackId: y1.trackId },
+  ])
+  assert.equal(pruned.layerTracks.length, 1)
+  assert.deepEqual(
+    pruned.layerTracks[0]!.keyframes.map((k) => k.id),
+    [k1.keyframeId, k3.keyframeId]
+  )
+})
+
+test('stepNumericValue applies normal, Shift×10, and Alt×0.1 increments with clamping', () => {
+  assert.equal(stepNumericValue(1.2, 1, 0.05, {}, 0, 10), 1.25)
+  assert.equal(stepNumericValue(1.2, 1, 0.05, { shiftKey: true }, 0, 10), 1.7)
+  assert.equal(stepNumericValue(1.2, 1, 0.1, { altKey: true }, 0, 10), 1.21)
+  assert.equal(stepNumericValue(9.8, 1, 0.5, { shiftKey: true }, 0, 10), 10)
+  assert.equal(stepNumericValue(0.2, -1, 0.5, { shiftKey: true }, 0, 10), 0)
+})
+
+test('multi-keyframe edits avoid unselected collisions, handle right-anchor retime, paste snapshots, and guard NaN', () => {
+  const target = { kind: 'image' as const }
+  let motion = emptyMotion()
+  const k1 = setKeyframe(motion, { property: 'x', target, time: 0, value: 0 })
+  motion = k1.motion
+  const k2 = setKeyframe(motion, { property: 'x', target, time: 500, value: 0.5 })
+  motion = k2.motion
+  const k3 = setKeyframe(motion, { property: 'x', target, time: 1000, value: 1 })
+  motion = k3.motion
+
+  // Moving [k1, k2] by +500 must not stack k2 onto unselected k3 at 1000ms.
+  const partialRefs = [
+    { keyframeId: k1.keyframeId, trackId: k1.trackId },
+    { keyframeId: k2.keyframeId, trackId: k2.trackId },
+  ]
+  const shifted = translateKeyframes(motion, partialRefs, 500, 5000)
+  const shiftedTimes = shifted.layerTracks[0]!.keyframes.map((k) => k.time)
+  assert.equal(shiftedTimes.length, 3)
+  assert.ok(shiftedTimes[1]! - shiftedTimes[0]! >= MIN_KEYFRAME_GAP_MS)
+  assert.ok(shiftedTimes[2]! - shiftedTimes[1]! >= MIN_KEYFRAME_GAP_MS)
+
+  // Right-anchored proportional retime around 1000ms keeps k3 fixed and scales left keys.
+  const allRefs = [...partialRefs, { keyframeId: k3.keyframeId, trackId: k3.trackId }]
+  const rightAnchored = retimeKeyframesProportionally(motion, allRefs, 1000, 500, 5000)
+  assert.deepEqual(
+    rightAnchored.layerTracks[0]!.keyframes.map((k) => k.time),
+    [500, 750, 1000]
+  )
+
+  // Non-finite inputs are ignored cleanly without corrupting keyframe times.
+  assert.equal(translateKeyframes(motion, partialRefs, Number.NaN, 5000), motion)
+  assert.equal(retimeKeyframesProportionally(motion, allRefs, 0, Number.NaN, 5000), motion)
+  assert.equal(
+    moveKeyframeNonDestructive(motion, k1.trackId, k1.keyframeId, Number.NaN, 5000).motion,
+    motion
+  )
+
+  // Non-10ms-aligned boundary slot (limit = 10, other = 0, desired = 5) resolves to 10.
+  let tight = emptyMotion()
+  const t1 = setKeyframe(tight, { property: 'x', target, time: 0, value: 0 })
+  tight = t1.motion
+  const t2 = setKeyframe(tight, { property: 'x', target, time: 10, value: 1 })
+  tight = t2.motion
+  const movedTight = moveKeyframeNonDestructive(tight, t2.trackId, t2.keyframeId, 5, 10)
+  assert.equal(movedTight.time, 10)
+  assert.equal(movedTight.motion, tight)
+
+  // Pasting a snapshot works non-destructively even after the original keyframe is removed.
+  const withoutK2 = removeKeyframe(motion, k2.trackId, k2.keyframeId)
+  const pasted = pasteKeyframeAt(
+    withoutK2,
+    { easing: 'ease-out', trackId: k1.trackId, value: 0.75 },
+    1000,
+    5000
+  )
+  assert.ok(pasted.keyframeId)
+  assert.equal(pasted.motion.layerTracks[0]!.keyframes.length, 3)
+
+  // useMotionUI toggle adds and removes refs cleanly.
+  useMotionUI.getState().selectKeyframe({ keyframeId: k1.keyframeId, trackId: k1.trackId })
+  useMotionUI.getState().toggleKeyframeSelection({ keyframeId: k2.keyframeId, trackId: k2.trackId })
+  assert.equal(useMotionUI.getState().selectedKeyframes.length, 2)
+  useMotionUI.getState().toggleKeyframeSelection({ keyframeId: k1.keyframeId, trackId: k1.trackId })
+  assert.deepEqual(useMotionUI.getState().selectedKeyframes, [
+    { keyframeId: k2.keyframeId, trackId: k2.trackId },
+  ])
+  useMotionUI.getState().selectKeyframe(null)
 })

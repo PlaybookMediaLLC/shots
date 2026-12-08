@@ -427,9 +427,10 @@ test('App Store opens from the editor by keyboard, mobile navigation reaches Cre
   await page.getByRole('menuitem', { name: 'Store screenshots', exact: true }).press('Enter')
   await expect(page).toHaveURL(/\/create\/store$/)
   await page.getByRole('button', { name: 'Use the sample set' }).click()
-  // Settings is one link; as in Polar, its sections replace the destinations there.
-  const workspace = page.getByRole('navigation', { name: 'Workspace', exact: true })
-  const settings = workspace.getByRole('link', { name: 'Settings', exact: true })
+  // Settings is one link on the sidebar rail; its sections replace the workspace destinations.
+  const sidebar = page.getByRole('complementary', { name: 'Primary navigation' })
+  const workspace = sidebar.getByRole('navigation', { name: 'Workspace', exact: true })
+  const settings = sidebar.getByRole('link', { name: 'Settings', exact: true })
   await expect(settings).toHaveAttribute('href', '/settings')
   await expect(page.getByRole('navigation', { name: 'Workspace settings' })).toHaveCount(0)
   await page.setViewportSize({ width: 1280, height: 1000 })
@@ -437,9 +438,14 @@ test('App Store opens from the editor by keyboard, mobile navigation reaches Cre
   await expect(page).toHaveURL(/\/settings$/)
   await expect(workspace).toHaveCount(0)
   const settingsLinks = page.getByRole('navigation', { name: 'Settings sections', exact: true })
-  // Every settings section, including RFC 024's Appearance, Install, Experimental,
-  // Social sets, Founder Hub, Voice notes, AI Models & Instructions, Queue schedule, and Preferences. Create workspace lives in the account menu.
-  await expect(settingsLinks.getByRole('link')).toHaveCount(29)
+  // Simplified SettingsNav shows <=12 essentials by default and tucks secondary/enterprise routes
+  // behind "More & Enterprise" (Founder Hub appears only when a desktop device is connected).
+  await expect(settingsLinks.getByRole('link')).toHaveCount(12)
+  const moreTrigger = settingsLinks.getByTestId('settings-more-trigger')
+  await expect(moreTrigger).toHaveAttribute('aria-expanded', 'false')
+  await moreTrigger.click()
+  await expect(moreTrigger).toHaveAttribute('aria-expanded', 'true')
+  await expect(settingsLinks.getByRole('link')).toHaveCount(28)
   await expect(
     settingsLinks.getByRole('link', { name: 'Notifications', exact: true })
   ).toHaveAttribute('href', '/settings/notifications')
@@ -447,6 +453,8 @@ test('App Store opens from the editor by keyboard, mobile navigation reaches Cre
     'aria-current',
     'page'
   )
+  await expect(settings).toHaveAttribute('aria-current', 'true')
+  await expect(sidebar.locator('[aria-current="page"]')).toHaveCount(1)
   await page.screenshot({
     path: '.context/editor-audit/settings-menu.png',
     animations: 'disabled',

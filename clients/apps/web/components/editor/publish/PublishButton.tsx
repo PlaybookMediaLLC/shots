@@ -24,7 +24,7 @@ import {
   publishKinds,
   type PublishKind,
 } from '@/lib/platform/publish-handoff'
-import { useProjectSession } from '@/lib/projects/session'
+import { suspendProjectAutosave, useProjectSession } from '@/lib/projects/session'
 import { useImageStore } from '@/lib/store'
 import { useTRPCClient } from '@/lib/trpc/react'
 import { cn } from '@/lib/utils'
@@ -80,6 +80,11 @@ export function PublishButton({
   // One key per post being started: a retry after a lost response gets the
   // same draft back instead of a second one.
   const requestKey = React.useRef(crypto.randomUUID())
+
+  React.useEffect(() => {
+    if (!open) return
+    return suspendProjectAutosave()
+  }, [open])
 
   if (!canStartPost) return null
 
@@ -162,10 +167,13 @@ export function PublishButton({
   const begin = () => {
     const returned = readEditorReturn(window.location.search).draftId ?? null
     const draft = returned ?? (workspaceId ? (lastDraftByWorkspace.get(workspaceId) ?? null) : null)
+    const isSavedProject = Boolean(useProjectSession.getState().projectId)
     setTarget(draft ? { id: draft, returned: Boolean(returned) } : null)
     setWhere(draft ? 'draft' : 'new')
-    // Nothing to choose: publish the picture into a new post.
-    if (kinds.length === 1 && !draft) void publish('image', 'new', null)
+    // Only skip the confirmation popover when the design is already a saved project
+    // and there is nothing to choose; unsaved designs always confirm first so canceling
+    // never creates an unintended project or draft.
+    if (kinds.length === 1 && !draft && isSavedProject) void publish('image', 'new', null)
     else setOpen(true)
   }
 

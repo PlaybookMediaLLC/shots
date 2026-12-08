@@ -43,7 +43,7 @@ export function ShadowSection() {
   );
 
   return (
-    <SectionWrapper title="Shadow" defaultOpen={true}>
+    <SectionWrapper title="Shadow" defaultOpen={false}>
       <div className="grid grid-cols-2 gap-2 p-1">
         {shadowPresets.map(({ value, label, shadow }) => {
           const isSelected = shadowPreset === value;

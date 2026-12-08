@@ -56,6 +56,14 @@ test('a lifecycle tab alone switches without a navigation', () => {
   })
 })
 
+test('dismissing the onboarding banner strips onboarding without a server navigation', () => {
+  const query = libraryQuery(() => '?set=brand&onboarding=audience')
+  assert.deepEqual(query.change({ onboarding: undefined }), {
+    navigate: false,
+    search: 'set=brand',
+  })
+})
+
 test('draft view, sort, counts schemas, defaultSortForTab, and draftHref support scheduled and in_review tabs', () => {
   assert.equal(contentDraftViewSchema.parse('scheduled'), 'scheduled')
   assert.equal(contentDraftViewSchema.parse('in_review'), 'in_review')

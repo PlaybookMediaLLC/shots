@@ -8,6 +8,7 @@ import {
 } from "./export/video-encoder";
 import {
   WebCodecsVideoEncoder,
+  isAlphaWebmSupported,
   isWebCodecsSupported,
   isH264Supported,
   isVpxSupported,
@@ -20,8 +21,12 @@ import {
 } from "./export/ffmpeg-encoder";
 import { useImageStore } from "@/lib/store";
 import { usePlaybackStore } from "@/lib/store/playback";
+import { hasCanvasContent } from "@/lib/editor/canvas-content";
 import { renderAudioMix } from "@/lib/animation/audio-mix";
 import { isAudioEncodingSupported } from "./export/audio-track";
+
+export const ALPHA_WEBM_UNSUPPORTED_MESSAGE =
+  "Transparent WebM video is not supported by this browser's video encoder. Export an opaque WebM/MP4 or a transparent PNG instead.";
 
 /**
  * The timeline's audio mixed for a video `durationMs` long, or null without
@@ -75,10 +80,19 @@ export interface VideoExportOptions {
   maxWidth?: number;
   /** Download name (default `shots-<kind>-<time>.<ext>`). */
   fileName?: string;
+  /** WebM only: render transparent background using VP9 alpha (`alpha: 'keep'`). */
+  transparent?: boolean;
 }
 
 /** Per-export encoder settings, resolved from {@link VideoExportOptions}. */
-type EncodeSettings = { slideDuration?: number; fileName?: string; fps: number; maxWidth?: number; onFile?: (blob: Blob) => void };
+type EncodeSettings = {
+  slideDuration?: number;
+  fileName?: string;
+  fps: number;
+  maxWidth?: number;
+  onFile?: (blob: Blob) => void;
+  transparent?: boolean;
+};
 
 /** The encoder's output size: the frame's, or a GIF scaled down to `maxWidth` (even sides). */
 function encodeSize(canvas: HTMLCanvasElement, format: string, maxWidth?: number) {
@@ -124,7 +138,8 @@ export async function preloadFFmpeg(
 function saveStoreState() {
   const { playhead, isPlaying } = usePlaybackStore.getState();
   usePlaybackStore.setState({ isPlaying: false });
-  return { activeSlideId: useImageStore.getState().activeSlideId, isPlaying, playhead };
+  const { activeSlideId } = useImageStore.getState();
+  return { activeSlideId, isPlaying, playhead };
 }
 
 /**
@@ -135,6 +150,52 @@ function restoreStoreState(saved: ReturnType<typeof saveStoreState>) {
   if (saved.activeSlideId) {
     useImageStore.getState().setActiveSlide(saved.activeSlideId);
   }
+}
+
+/**
+ * Hide canvas background, grain noise, and pattern layers strictly at the DOM
+ * layer during transparent WebM capture, without mutating `useImageStore`
+ * (avoiding undo snapshots, dirty project tracking, and server autosaves).
+ */
+function hideCanvasBackgroundForExport(): () => void {
+  if (typeof document === "undefined") return () => {};
+  const style = document.createElement("style");
+  style.id = "export-transparent-background-override";
+  style.textContent = `
+    [data-canvas-background="true"],
+    #canvas-background,
+    #canvas-noise-overlay {
+      opacity: 0 !important;
+      visibility: hidden !important;
+    }
+  `;
+  document.head.appendChild(style);
+  void document.body.offsetHeight;
+  return () => style.remove();
+}
+
+async function createWebCodecsEncoder(
+  canvas: HTMLCanvasElement,
+  format: "mp4" | "webm",
+  quality: VideoQuality,
+  settings: EncodeSettings,
+  audio: AudioBuffer | null
+): Promise<WebCodecsVideoEncoder> {
+  const alpha = format === "webm" && Boolean(settings.transparent);
+  if (alpha && !(await isAlphaWebmSupported(canvas.width, canvas.height, settings.fps))) {
+    throw new Error(ALPHA_WEBM_UNSUPPORTED_MESSAGE);
+  }
+  const encoder = new WebCodecsVideoEncoder({
+    width: canvas.width,
+    height: canvas.height,
+    fps: settings.fps,
+    bitrate: QUALITY_BITRATES[quality],
+    container: format,
+    alpha,
+    audio,
+  });
+  await encoder.initialize();
+  return encoder;
 }
 
 /**
@@ -163,9 +224,13 @@ function finishExport<F extends string>(
   fileName?: string,
   onFile?: (blob: Blob) => void
 ): { format: F } {
+  const resolvedName = fileName ?? `shots-${namePrefix}-${Date.now()}.${format}`;
+  if (!onFile) {
+    progress.recordLastExport({ blob, fileName: resolvedName });
+  }
   progress.done();
   if (onFile) onFile(blob);
-  else downloadBlob(blob, fileName ?? `shots-${namePrefix}-${Date.now()}.${format}`);
+  else downloadBlob(blob, resolvedName);
   return { format };
 }
 
@@ -201,9 +266,11 @@ export async function exportSlideshowVideo(options: VideoExportOptions = {}) {
   if (options.slideDuration !== undefined && (!Number.isFinite(options.slideDuration) || options.slideDuration < 0.5 || options.slideDuration > 30)) {
     throw new Error('Slide duration must be between 0.5 and 30 seconds.');
   }
-  const settings: EncodeSettings = { ...options, fps: options.fps ?? SLIDESHOW_FPS };
+  const transparent = format === "webm" && Boolean(options.transparent);
+  const settings: EncodeSettings = { ...options, fps: options.fps ?? SLIDESHOW_FPS, transparent };
   const progress = useExportProgress.getState();
   const savedState = saveStoreState();
+  let restoreBackground: (() => void) | null = null;
 
   const signal = progress.start();
 
@@ -218,7 +285,15 @@ export async function exportSlideshowVideo(options: VideoExportOptions = {}) {
     const audio = format === "gif" ? null : await mixExportAudio(slideshowMs);
 
     if (format === "webm") {
-      result = isWebCodecsSupported() && await isVpxSupported() && await canEncodeAudio("webm", audio)
+      const canUseWebCodecs =
+        isWebCodecsSupported() && (await isVpxSupported()) && (await canEncodeAudio("webm", audio));
+      if (transparent && !canUseWebCodecs) {
+        throw new Error(ALPHA_WEBM_UNSUPPORTED_MESSAGE);
+      }
+      if (transparent) {
+        restoreBackground = hideCanvasBackgroundForExport();
+      }
+      result = canUseWebCodecs
         ? await exportSlideshowWithWebCodecs("webm", quality, progress, signal, settings, audio)
         : await exportSlideshowWithFFmpeg("webm", quality, progress, signal, settings, audio);
     } else if (format === "gif") {
@@ -229,12 +304,13 @@ export async function exportSlideshowVideo(options: VideoExportOptions = {}) {
       result = await exportSlideshowWithFFmpeg("mp4", quality, progress, signal, settings, audio);
     }
 
-    restoreStoreState(savedState);
     return result;
   } catch (error) {
     progress.done();
-    restoreStoreState(savedState);
     throw error;
+  } finally {
+    restoreBackground?.();
+    restoreStoreState(savedState);
   }
 }
 
@@ -259,15 +335,7 @@ async function exportSlideshowWithWebCodecs(
       settings.fps,
       async (canvas, idx) => {
         if (!state.encoder) {
-          state.encoder = new WebCodecsVideoEncoder({
-            width: canvas.width,
-            height: canvas.height,
-            fps: settings.fps,
-            bitrate: QUALITY_BITRATES[quality],
-            container: format,
-            audio,
-          });
-          await state.encoder.initialize();
+          state.encoder = await createWebCodecsEncoder(canvas, format, quality, settings, audio);
         }
 
         await state.encoder.encodeFromCanvas(canvas, idx);
@@ -307,12 +375,13 @@ async function exportSlideshowWithFFmpeg(
   settings: EncodeSettings,
   audio: AudioBuffer | null = null
 ) {
-  const { slides, slideshow, uploadedImageUrl } = useImageStore.getState();
+  const state = useImageStore.getState();
+  const { slides, slideshow } = state;
 
   // Build ordered slide list
   const orderedSlides = [...slides];
   const slideList: (typeof orderedSlides[number] | null)[] =
-    orderedSlides.length > 0 ? orderedSlides : uploadedImageUrl ? [null] : [];
+    orderedSlides.length > 0 ? orderedSlides : hasCanvasContent(state) ? [null] : [];
 
   if (slideList.length === 0) {
     throw new Error("No frames to export");
@@ -388,9 +457,11 @@ async function exportSlideshowWithFFmpeg(
  */
 export async function exportAnimationVideo(options: VideoExportOptions = {}) {
   const { format = "mp4", quality = "high", encoder = "auto" } = options;
-  const settings: EncodeSettings = { ...options, fps: options.fps ?? ANIMATION_FPS };
+  const transparent = format === "webm" && Boolean(options.transparent);
+  const settings: EncodeSettings = { ...options, fps: options.fps ?? ANIMATION_FPS, transparent };
   const progress = useExportProgress.getState();
   const savedState = saveStoreState();
+  let restoreBackground: (() => void) | null = null;
 
   const signal = progress.start();
 
@@ -410,6 +481,10 @@ export async function exportAnimationVideo(options: VideoExportOptions = {}) {
       }
     }
 
+    if (transparent && selectedEncoder !== "webcodecs") {
+      throw new Error(ALPHA_WEBM_UNSUPPORTED_MESSAGE);
+    }
+
     // The timeline's audio, mixed to the video's length. GIF has no audio track.
     const audio = format === "gif" ? null : await mixExportAudio(useImageStore.getState().timeline.duration);
 
@@ -425,8 +500,14 @@ export async function exportAnimationVideo(options: VideoExportOptions = {}) {
         const codecSupported = webCodecsFormat === "webm" ? await isVpxSupported() : await isH264Supported();
         const audioSupported = await canEncodeAudio(webCodecsFormat, audio);
         if (isWebCodecsSupported() && codecSupported && audioSupported) {
+          if (transparent) {
+            restoreBackground = hideCanvasBackgroundForExport();
+          }
           result = await exportAnimationWithWebCodecs(webCodecsFormat, quality, progress, signal, settings, audio);
           break;
+        }
+        if (transparent) {
+          throw new Error(ALPHA_WEBM_UNSUPPORTED_MESSAGE);
         }
         // Fall through to FFmpeg when WebCodecs cannot encode the video or its audio.
         console.warn(
@@ -450,12 +531,13 @@ export async function exportAnimationVideo(options: VideoExportOptions = {}) {
         break;
     }
 
-    restoreStoreState(savedState);
     return result;
   } catch (error) {
     progress.done();
-    restoreStoreState(savedState);
     throw error;
+  } finally {
+    restoreBackground?.();
+    restoreStoreState(savedState);
   }
 }
 
@@ -542,15 +624,7 @@ async function exportAnimationWithWebCodecs(
       async (canvas, frameIndex) => {
         // Initialize encoder on first frame
         if (!state.encoder) {
-          state.encoder = new WebCodecsVideoEncoder({
-            width: canvas.width,
-            height: canvas.height,
-            fps: settings.fps,
-            bitrate: QUALITY_BITRATES[quality],
-            container: format,
-            audio,
-          });
-          await state.encoder.initialize();
+          state.encoder = await createWebCodecsEncoder(canvas, format, quality, settings, audio);
         }
 
         await state.encoder.encodeFromCanvas(canvas, frameIndex);

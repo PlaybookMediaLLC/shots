@@ -348,13 +348,13 @@ function FrameLayout({
         className="flex h-[calc(100dvh-3.5rem)] min-h-0 flex-col md:h-[calc(100vh-1rem-2px)]"
         data-testid="write-frame"
       >
-        {/* On a phone an open draft keeps the whole screen; its header leads back to the list. */}
-        <div className={cn(activeId && section === 'drafts' && 'hidden md:block')}>
+        {/* An open draft keeps the full screen height; its rail leads back to Posts and Bulk tools. */}
+        {activeId && section === 'drafts' ? null : (
           <WorkspaceNav
             active={section}
             scope={data.activeSet ? `?set=${data.activeSet.id}` : ''}
           />
-        </div>
+        )}
         <div className="flex min-h-0 flex-1">
           {activeId || section !== 'drafts' ? (
             <div

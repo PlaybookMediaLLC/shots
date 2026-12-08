@@ -80,7 +80,10 @@ export async function saveBrandKit(
 /** Delete a kit. Its versions are archived; designs that used it keep their values. */
 export async function deleteBrandKit(trpcClient: Client, kit: BrandKit) {
   await trpcClient.brandKit.archive.mutate({ id: kit.id })
-  await loadBrandKits(trpcClient)
+  useBrandKits.setState((state) => ({
+    kits: state.kits.filter((item) => item.id !== kit.id),
+  }))
+  await loadBrandKits(trpcClient).catch(() => undefined)
 }
 
 /**

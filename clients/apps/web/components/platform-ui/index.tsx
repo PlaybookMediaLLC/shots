@@ -10,8 +10,8 @@ import { cn } from '@/lib/utils'
  * empty state. Fork-owned so upstream editor files stay untouched.
  */
 
-// full: 1400px of content inside the 40px gutters.
-const PAGE_WIDTH = { md: 'max-w-3xl', sm: 'max-w-2xl', full: 'md:max-w-[1480px]' } as const
+// full spans the entire content panel width inside the 40px gutters.
+const PAGE_WIDTH = { md: 'max-w-3xl', sm: 'max-w-2xl', full: '' } as const
 
 /**
  * A page with Polar's dashboard header: the title in medium 22px type on one
@@ -21,12 +21,14 @@ export function Page({
   actions,
   children,
   description,
+  eyebrow,
   title,
   width = 'full',
 }: {
   actions?: ReactNode
   children: ReactNode
   description?: ReactNode
+  eyebrow?: ReactNode
   title: string
   width?: keyof typeof PAGE_WIDTH
 }) {
@@ -39,6 +41,9 @@ export function Page({
     >
       <header className="flex min-w-0 flex-wrap items-end justify-between gap-x-8 gap-y-6">
         <div className="min-w-0">
+          {eyebrow ? (
+            <p className="mb-1.5 text-caption font-medium text-muted-foreground">{eyebrow}</p>
+          ) : null}
           <h1 className="text-heading text-foreground [overflow-wrap:anywhere]">{title}</h1>
           {description ? (
             <p className="mt-2 max-w-2xl text-ui-lg font-normal text-pretty text-muted-foreground">

@@ -40,7 +40,7 @@ export function insertElement(type: ElementType) {
 /** Insert step badges, cursors, spotlights, and zoom callouts. */
 export function ElementsSection() {
   return (
-    <SectionWrapper title="Elements" defaultOpen>
+    <SectionWrapper title="Elements" defaultOpen={false}>
       <div className="grid grid-cols-2 gap-1.5">
         {INSERTABLE.map(({ hint, icon, type }) => (
           <Button variant="custom" size={null}

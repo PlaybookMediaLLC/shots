@@ -54,22 +54,33 @@ export interface FrameData {
   timestamp: number; // in microseconds
 }
 
+const alphaWebmSupportCache = new Map<string, Promise<boolean>>();
+
 /** Whether this browser encodes VP9 with transparency at a size, for transparent WebM. */
 export async function isAlphaWebmSupported(width: number, height: number, fps: number): Promise<boolean> {
   if (!isWebCodecsSupported()) return false;
-  try {
-    const result = await VideoEncoder.isConfigSupported({
-      codec: 'vp09.00.50.08',
-      width: width + (width % 2),
-      height: height + (height % 2),
-      bitrate: 1_000_000,
-      framerate: fps,
-      alpha: 'keep',
-    });
-    return !!result.supported;
-  } catch {
-    return false;
-  }
+  const evenWidth = width + (width % 2);
+  const evenHeight = height + (height % 2);
+  const key = `${evenWidth}x${evenHeight}@${fps}`;
+  const cached = alphaWebmSupportCache.get(key);
+  if (cached) return cached;
+  const probe = (async () => {
+    try {
+      const result = await VideoEncoder.isConfigSupported({
+        codec: 'vp09.00.50.08',
+        width: evenWidth,
+        height: evenHeight,
+        bitrate: 1_000_000,
+        framerate: fps,
+        alpha: 'keep',
+      });
+      return !!result.supported;
+    } catch {
+      return false;
+    }
+  })();
+  alphaWebmSupportCache.set(key, probe);
+  return probe;
 }
 
 /**

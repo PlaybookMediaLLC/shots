@@ -21,7 +21,7 @@ export default async function ConnectionsPage({ params }: { params: Promise<{ lo
         title="Signed-in capture"
         description="Screenshot the screens behind your app's sign-in, from a session you connect."
       >
-        <AreaNavigation label="Automate" items={automateLinks(access.canManage)} />
+        <AreaNavigation alwaysShow label="Automate" items={automateLinks(access.canManage)} />
         <SignedInCapture canManage={access.canManage} key={access.organization.id} />
       </Page>
     </PlatformShell>

@@ -306,11 +306,15 @@ function TextRevealSection({ textId }: { textId: string }) {
       {reveal ? (
         <>
           <SecondsField
+            ariaLabel="Text reveal start"
+            defaultValueMs={0}
             label="Start"
             onChange={(start) => updateMotion((motion) => setReveal(motion, { ...reveal, start }))}
             valueMs={reveal.start}
           />
           <SecondsField
+            ariaLabel="Text reveal duration"
+            defaultValueMs={1200}
             label="Duration"
             min={0.05}
             onChange={(duration) =>

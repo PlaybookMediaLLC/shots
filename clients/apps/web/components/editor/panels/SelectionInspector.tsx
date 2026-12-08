@@ -7,7 +7,11 @@ import { ScreenInspector } from '@/components/frames/panels/ScreenInspector'
 import { TextProperties } from '@/components/text-overlay/text-overlay-controls'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { Slider } from '@/components/ui/slider'
-import { clearEditorSelection, type SelectionKind, useEditorSelection } from '@/lib/editor/selection'
+import {
+  clearEditorSelection,
+  type SelectionKind,
+  useEditorSelection,
+} from '@/lib/editor/selection'
 import { useImageStore } from '@/lib/store'
 import {
   AdjustSection,
@@ -58,7 +62,9 @@ function RedactionProperties({ id }: { id: string }) {
           value={[region.blurAmount]}
           valueDisplay={`${region.blurAmount}`}
         />
-        <Button variant="custom" size={null}
+        <Button
+          variant="custom"
+          size={null}
           className="flex w-full items-center justify-center gap-1.5 rounded-md py-1.5 text-xs text-destructive hover:bg-destructive/10"
           onClick={() => removeBlurRegion(id)}
           type="button"
@@ -101,7 +107,8 @@ function ScreenshotProperties() {
         </>
       ) : (
         <p className="rounded-md border border-foreground/10 bg-foreground/[0.03] p-3 text-xs text-muted-foreground">
-          Add a screenshot to edit it here. Select text, a sticker, or a device on the canvas to edit it instead.
+          Add a screenshot to edit it here. Select text, a sticker, or a device on the canvas to
+          edit it instead.
         </p>
       )}
       <CanvasSection />
@@ -115,7 +122,13 @@ function ScreenshotProperties() {
  */
 export function SelectionInspector() {
   const selection = useEditorSelection()
-  const kind = selection?.kind ?? 'image'
+  const activeAnnotationTool = useImageStore((state) => state.activeAnnotationTool)
+  const setActiveAnnotationTool = useImageStore((state) => state.setActiveAnnotationTool)
+  const drawingActive = Boolean(activeAnnotationTool)
+  const kind: SelectionKind =
+    drawingActive && (!selection || selection.kind === 'image')
+      ? 'annotation'
+      : (selection?.kind ?? 'image')
   const id = selection?.id ?? null
 
   return (
@@ -125,11 +138,16 @@ export function SelectionInspector() {
           <span className="text-muted-foreground">Editing </span>
           <span className="font-medium text-foreground">{KIND_LABELS[kind]}</span>
         </p>
-        {selection ? (
-          <Button variant="custom" size={null}
+        {selection || drawingActive ? (
+          <Button
+            variant="custom"
+            size={null}
             aria-label="Clear selection"
             className="grid size-6 place-items-center rounded text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground"
-            onClick={clearEditorSelection}
+            onClick={() => {
+              clearEditorSelection()
+              if (drawingActive) setActiveAnnotationTool(null)
+            }}
             type="button"
           >
             <Cancel01Icon size={13} />
@@ -146,8 +164,8 @@ export function SelectionInspector() {
         <StickerProperties id={id} />
       ) : kind === 'device' && id ? (
         <ScreenInspector id={id} />
-      ) : kind === 'annotation' ? (
-        <AnnotateSection />
+      ) : kind === 'annotation' || drawingActive ? (
+        <AnnotateSection defaultOpen />
       ) : kind === 'redaction' && id ? (
         <RedactionProperties id={id} />
       ) : (

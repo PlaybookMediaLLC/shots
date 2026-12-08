@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation'
+import { WorkspaceNav } from '@/components/plan/WorkspaceNav'
 import { PlatformShell } from '@/components/platform-shell/PlatformShell'
 import { BatchWorkspace } from '@/components/write/batch/BatchWorkspace'
 import { contentBatchSchema } from '@/lib/api/contracts/content-batches'
@@ -43,11 +44,13 @@ export default async function BatchPage({
       ? `${account.handle} (${account.channel})`
       : (account.displayName ?? account.channel),
   }))
+  const scope = batch.socialSetId ? `?set=${encodeURIComponent(batch.socialSetId)}` : ''
   return (
     <PlatformShell
       campaignsEnabled={access.campaignWorkflowEnabled}
       organizationName={access.organization.name}
     >
+      <WorkspaceNav active="batches" scope={scope} />
       <BatchWorkspace
         accounts={accounts}
         canPublish={accessAllows(access, 'publish:manage')}

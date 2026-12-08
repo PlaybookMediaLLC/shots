@@ -875,7 +875,10 @@ test(
     ).toBeVisible()
 
     // Leave during the debounce, through an in-app link.
-    await page.getByRole('link', { name: 'Calendar', exact: true }).click()
+    await page
+      .getByRole('complementary', { name: 'Primary navigation' })
+      .getByRole('link', { name: 'Publish', exact: true })
+      .click()
     await expect
       .poll(async () => {
         const result = await apiRequest(page, `/api/v1/content-drafts/${draftId}`)

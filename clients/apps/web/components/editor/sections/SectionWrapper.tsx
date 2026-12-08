@@ -9,6 +9,8 @@ interface SectionWrapperProps {
   title: string;
   children: React.ReactNode;
   defaultOpen?: boolean;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
   className?: string;
   action?: React.ReactNode;
 }
@@ -17,10 +19,18 @@ export function SectionWrapper({
   title,
   children,
   defaultOpen = true,
+  open,
+  onOpenChange,
   className,
   action
 }: SectionWrapperProps) {
-  const [isOpen, setIsOpen] = React.useState(defaultOpen);
+  const [uncontrolledOpen, setUncontrolledOpen] = React.useState(defaultOpen);
+  const isOpen = open ?? uncontrolledOpen;
+  const toggle = () => {
+    const next = !isOpen;
+    if (open === undefined) setUncontrolledOpen(next);
+    onOpenChange?.(next);
+  };
   const contentId = React.useId();
 
   return (
@@ -29,7 +39,8 @@ export function SectionWrapper({
         className="w-full flex items-center justify-between gap-2 px-2 group"
       >
         <Button variant="custom" size={null}
-          onClick={() => setIsOpen(!isOpen)}
+          type="button"
+          onClick={toggle}
           aria-expanded={isOpen}
           aria-controls={contentId}
           className="flex min-h-11 items-center gap-2 flex-1 py-3 text-left"
@@ -49,9 +60,11 @@ export function SectionWrapper({
       </div>
 
       <div id={contentId} hidden={!isOpen}>
-        <div className="px-2 pb-4 space-y-4">
-          {children}
-        </div>
+        {isOpen ? (
+          <div className="px-2 pb-4 space-y-4">
+            {children}
+          </div>
+        ) : null}
       </div>
     </div>
   );

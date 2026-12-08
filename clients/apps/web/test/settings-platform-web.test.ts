@@ -4,8 +4,10 @@ import { test } from 'node:test'
 import {
   findSettingsSection,
   findSocialSetPage,
+  partitionSettingsNav,
   SETTING_GROUPS,
   SETTINGS_SECTIONS,
+  settingsGroupTitle,
   settingsSectionAt,
   socialSetHref,
 } from '@/components/workspace/settings-sections'
@@ -103,6 +105,185 @@ test('settings sections are grouped and each has its own address', () => {
   assert.equal(settingsSectionAt('/settings/publishing-brands/set1/scheduling')?.id, 'social-sets')
   assert.equal(settingsSectionAt('/settings/nope'), undefined)
   assert.equal(settingsSectionAt('/home'), undefined)
+})
+
+test('partitionSettingsNav trims visible essentials to <=12, enforces role/plan gating, hides Founder Hub by default, and auto-expands active secondary routes', () => {
+  // Defaults fail closed: no billing or workspace-admin sections leak when callers omit permissions.
+  const defaults = partitionSettingsNav({})
+  const defaultIds = [
+    ...defaults.primaryGroups.flatMap((group) => group.items.map((item) => item.id)),
+    ...defaults.secondaryGroups.flatMap((group) => group.items.map((item) => item.id)),
+  ]
+  assert.equal(defaultIds.includes('billing'), false)
+  assert.equal(defaultIds.includes('sso'), false)
+  assert.equal(defaultIds.includes('api'), false)
+
+  const ownerPaid = partitionSettingsNav({
+    canManageBilling: true,
+    canManageWorkspace: true,
+    currentId: 'general',
+    draftsEnabled: true,
+    paidPlan: true,
+  })
+  assert.ok(ownerPaid.primaryCount <= 12)
+  assert.equal(ownerPaid.primaryCount, 12)
+  assert.equal(ownerPaid.expandSecondaryByDefault, false)
+  const ownerPrimaryIds = ownerPaid.primaryGroups.flatMap((group) =>
+    group.items.map((item) => item.id)
+  )
+  const ownerSecondaryIds = ownerPaid.secondaryGroups.flatMap((group) =>
+    group.items.map((item) => item.id)
+  )
+  assert.equal(ownerPrimaryIds.includes('founder-hub'), false)
+  assert.equal(ownerSecondaryIds.includes('founder-hub'), false)
+  assert.equal(ownerPrimaryIds.includes('new-team'), false)
+  assert.equal(ownerSecondaryIds.includes('new-team'), false)
+  assert.equal(ownerSecondaryIds.includes('sso'), true)
+
+  // Partition completeness & disjointness: every section except new-team and hidden founder-hub appears once.
+  const combinedOwnerIds = [...ownerPrimaryIds, ...ownerSecondaryIds]
+  assert.equal(new Set(combinedOwnerIds).size, combinedOwnerIds.length)
+  const expectedOwnerIds = SETTINGS_SECTIONS.filter(
+    (section) => section.id !== 'new-team' && section.id !== 'founder-hub'
+  ).map((section) => section.id)
+  assert.deepEqual([...combinedOwnerIds].sort(), [...expectedOwnerIds].sort())
+
+  // Connected Founder Hub users see Founder Hub inside More & Enterprise without needing to navigate there first.
+  const founderConnected = partitionSettingsNav({
+    canManageBilling: false,
+    canManageWorkspace: false,
+    currentId: 'general',
+    founderHubConnected: true,
+  })
+  assert.equal(founderConnected.expandSecondaryByDefault, false)
+  assert.ok(
+    founderConnected.secondaryGroups.some((group) =>
+      group.items.some((item) => item.id === 'founder-hub')
+    )
+  )
+
+  // Visiting a secondary or Founder Hub route directly reveals and expands it.
+  const activeSso = partitionSettingsNav({
+    canManageBilling: true,
+    canManageWorkspace: true,
+    currentId: 'sso',
+    draftsEnabled: true,
+    paidPlan: true,
+  })
+  assert.equal(activeSso.expandSecondaryByDefault, true)
+
+  const activeFounderHub = partitionSettingsNav({
+    canManageBilling: false,
+    canManageWorkspace: false,
+    currentId: 'founder-hub',
+    draftsEnabled: true,
+    paidPlan: true,
+  })
+  assert.equal(activeFounderHub.expandSecondaryByDefault, true)
+  assert.ok(
+    activeFounderHub.secondaryGroups.some((group) =>
+      group.items.some((item) => item.id === 'founder-hub')
+    )
+  )
+
+  // Visiting /settings/new-team never resurrects the workspace-switcher action in SettingsNav.
+  const activeNewTeam = partitionSettingsNav({
+    canManageBilling: true,
+    canManageWorkspace: true,
+    currentId: 'new-team',
+  })
+  assert.equal(activeNewTeam.expandSecondaryByDefault, false)
+  assert.equal(
+    activeNewTeam.secondaryGroups.some((group) =>
+      group.items.some((item) => item.id === 'new-team')
+    ),
+    false
+  )
+
+  // Viewers without billing or workspace management do not see admin/enterprise rows,
+  // but still keep personal Voice notes consent on paid workspaces.
+  const viewer = partitionSettingsNav({
+    canManageBilling: false,
+    canManageWorkspace: false,
+    currentId: 'general',
+    draftsEnabled: true,
+    paidPlan: true,
+  })
+  const viewerAllIds = [
+    ...viewer.primaryGroups.flatMap((group) => group.items.map((item) => item.id)),
+    ...viewer.secondaryGroups.flatMap((group) => group.items.map((item) => item.id)),
+  ]
+  assert.equal(viewerAllIds.includes('billing'), false)
+  assert.equal(viewerAllIds.includes('sso'), false)
+  assert.equal(viewerAllIds.includes('audit'), false)
+  assert.equal(viewerAllIds.includes('api'), false)
+  assert.equal(viewerAllIds.includes('roles'), false)
+  assert.equal(viewerAllIds.includes('voice'), true)
+
+  // Free plan without drafts keeps Channels (used by Campaigns & Workflows) while hiding paid-only and drafts-only items.
+  const freeNoDrafts = partitionSettingsNav({
+    canManageBilling: true,
+    canManageWorkspace: true,
+    currentId: 'general',
+    draftsEnabled: false,
+    paidPlan: false,
+  })
+  const freePrimaryIds = freeNoDrafts.primaryGroups.flatMap((group) =>
+    group.items.map((item) => item.id)
+  )
+  const freeSecondaryIds = freeNoDrafts.secondaryGroups.flatMap((group) =>
+    group.items.map((item) => item.id)
+  )
+  assert.equal(freePrimaryIds.includes('channels'), true)
+  assert.equal(freePrimaryIds.includes('social-sets'), false)
+  assert.equal(freePrimaryIds.includes('ai-models'), false)
+  assert.equal(freeSecondaryIds.includes('voice'), false)
+  assert.equal(freeSecondaryIds.includes('queue-schedule'), false)
+  assert.equal(freeSecondaryIds.includes('publishing-preferences'), false)
+  assert.equal(freeSecondaryIds.includes('ai-instructions'), false)
+  assert.equal(freeSecondaryIds.includes('product'), false)
+  assert.equal(freeSecondaryIds.includes('surfaces'), false)
+  assert.equal(freeSecondaryIds.includes('sharing'), false)
+  assert.equal(freeSecondaryIds.includes('agents'), true)
+
+  // Searching matches across secondary sections and Founder Hub immediately, while respecting permissions.
+  const ssoSearch = partitionSettingsNav({
+    canManageWorkspace: true,
+    search: 'scim',
+  })
+  assert.equal(ssoSearch.searching, true)
+  assert.deepEqual(
+    ssoSearch.searchMatches.map((item) => item.id),
+    ['sso']
+  )
+
+  const viewerSsoSearch = partitionSettingsNav({
+    canManageBilling: false,
+    canManageWorkspace: false,
+    search: 'scim',
+  })
+  assert.deepEqual(viewerSsoSearch.searchMatches, [])
+
+  const viewerBillingSearch = partitionSettingsNav({
+    canManageBilling: false,
+    canManageWorkspace: false,
+    search: 'billing',
+  })
+  assert.deepEqual(viewerBillingSearch.searchMatches, [])
+
+  const founderSearch = partitionSettingsNav({
+    canManageWorkspace: false,
+    search: 'founder',
+  })
+  assert.deepEqual(
+    founderSearch.searchMatches.map((item) => item.id),
+    ['founder-hub']
+  )
+
+  // Group eyebrows match each section's sidebar group.
+  assert.equal(settingsGroupTitle('general'), 'Workspace')
+  assert.equal(settingsGroupTitle('sso'), 'Enterprise & advanced')
+  assert.equal(settingsGroupTitle('profile'), 'My account')
 })
 
 test('a writing sample cannot close the fence it is quoted in', async () => {

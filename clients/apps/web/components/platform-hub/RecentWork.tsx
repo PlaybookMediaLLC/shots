@@ -2,7 +2,6 @@
 
 import { useEffect, useState, type ReactNode } from 'react'
 import { ArrowForwardIcon as ArrowRight } from '@/components/platform-shell/icons'
-import { ButtonLink } from '@/components/platform-shell/ButtonLink'
 import { EmptyState } from '@/components/platform-ui'
 import { RecentIcon as Clock3 } from '@/components/platform-shell/icons'
 import { GridIcon, MenuIcon as ListIcon } from '@/components/platform-shell/icons'
@@ -10,16 +9,15 @@ import { useQuery } from '@tanstack/react-query'
 import { useTRPCClient } from '@/lib/trpc/react'
 import { SidebarLink } from '@/components/platform-shell/SidebarLink'
 import { Button } from '@/components/ui/button'
+import { Skeleton } from '@/components/ui/skeleton'
 import { ProjectPreview } from '@/components/projects/ProjectPreview'
 import { cn } from '@/lib/utils'
-import { CREATE_TOOLS, publishLinks } from '@/lib/platform/navigation'
+import { CREATE_TOOLS, publishLinks, STORE_SCREENSHOTS } from '@/lib/platform/navigation'
 import { relativeTime } from '@/components/workflows/workflow-ui'
 import { recentWorkQuery, type WorkItem } from './work'
 
 const FILTERS = [
   { label: 'All', type: null },
-  { label: 'Releases', type: 'Release', href: '/campaigns/releases' },
-  { label: 'Campaigns', type: 'Campaign', href: '/campaigns' },
   {
     label: 'Screenshots',
     type: 'Screenshot',
@@ -31,6 +29,8 @@ const FILTERS = [
     href: CREATE_TOOLS.find((tool) => tool.label === 'Canvas')!.library.href,
   },
   { label: 'Posts', type: 'Post', href: publishLinks()[0].href },
+  { label: 'Campaigns', type: 'Campaign', href: '/campaigns' },
+  { label: 'Releases', type: 'Release', href: '/campaigns/releases' },
 ] as const
 type View = 'list' | 'grid'
 const VIEW_KEY = 'shots:home-view'
@@ -65,14 +65,16 @@ function Thumb({ item, size }: { item: WorkItem; size: 'row' | 'card' }) {
 /** Bounded reads from existing tenant-authorized collections; failures stay visible. */
 export function RecentWork({
   campaignsEnabled = false,
+  canEdit = true,
   draftsEnabled,
   intro,
   organizationId,
   paidPlan = true,
 }: {
   campaignsEnabled?: boolean
+  canEdit?: boolean
   draftsEnabled: boolean
-  /** Shown between the filters and the list, as Home's starters are. */
+  /** Shown above the Recent header and filter bar. */
   intro?: ReactNode
   organizationId: string
   /** Without it, screenshots and canvases are a paid feature, so only posts are listed. */
@@ -85,19 +87,20 @@ export function RecentWork({
     refetchOnMount: 'always',
   })
   const [filter, setFilter] = useState<(typeof FILTERS)[number]['type']>(null)
-  const [view, setView] = useState<View>('list')
+  const [view, setView] = useState<View>('grid')
   // Read after hydration: the server cannot know this browser's choice.
   useEffect(() => {
     try {
-      if (localStorage.getItem(VIEW_KEY) === 'grid') setView('grid')
+      const saved = window.localStorage.getItem(VIEW_KEY)
+      if (saved === 'list' || saved === 'grid') setView(saved)
     } catch {
-      // Storage blocked: the list view stands.
+      // Storage blocked: visual card grid stands.
     }
   }, [])
   const choose = (next: View) => {
     setView(next)
     try {
-      localStorage.setItem(VIEW_KEY, next)
+      window.localStorage.setItem(VIEW_KEY, next)
     } catch {
       // Storage blocked: the choice lasts for this visit only.
     }
@@ -115,144 +118,185 @@ export function RecentWork({
   )
   // A filter whose kind is no longer offered falls back to All.
   const active = filters.some((item) => item.type === filter) ? filter : null
+  const activeFilter = filters.find((item) => item.type === active)
   const items = (query.data?.items ?? [])
     .filter((item) => !active || item.type === active)
-    .slice(0, 8)
+    .slice(0, view === 'grid' ? 5 : 8)
+
   return (
-    <section aria-label="Continue working" className="home-recent">
-      <div className="home-recent-bar">
-        <div className="platform-tabs" role="group" aria-label="Show">
-          {filters.map((item) => (
-            <Button
-              key={item.label}
-              type="button"
-              variant="custom"
-              size={null}
-              aria-pressed={active === item.type}
-              className="platform-tab"
-              onClick={() => setFilter(item.type)}
-            >
-              {item.label}
-            </Button>
-          ))}
-        </div>
-        <div className="flex items-center gap-1">
-          <div className="home-view-toggle" role="group" aria-label="Layout">
-            <Button
-              type="button"
-              variant="custom"
-              size={null}
-              aria-label="Grid view"
-              aria-pressed={view === 'grid'}
-              onClick={() => choose('grid')}
-            >
-              <GridIcon size={16} aria-hidden="true" />
-            </Button>
-            <Button
-              type="button"
-              variant="custom"
-              size={null}
-              aria-label="List view"
-              aria-pressed={view === 'list'}
-              onClick={() => choose('list')}
-            >
-              <ListIcon size={16} aria-hidden="true" />
-            </Button>
+    <div className="flex w-full min-w-0 flex-col gap-10">
+      {intro ? intro : null}
+
+      <section aria-label="Continue working" className="home-recent w-full">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex min-w-0 max-w-full flex-wrap items-center gap-3">
+            <h2 className="text-sm font-medium text-foreground">Recent</h2>
+            <div className="platform-tabs" role="group" aria-label="Show">
+              {filters.map((item) => (
+                <Button
+                  key={item.label}
+                  type="button"
+                  variant="custom"
+                  size={null}
+                  aria-pressed={active === item.type}
+                  className="platform-tab"
+                  onClick={() => setFilter(item.type)}
+                >
+                  {item.label}
+                </Button>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3">
+            {activeFilter && 'href' in activeFilter ? (
+              <>
+                <SidebarLink
+                  href={activeFilter.href}
+                  className="inline-flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
+                >
+                  View all {activeFilter.label.toLowerCase()}{' '}
+                  <ArrowRight size={12} aria-hidden="true" />
+                </SidebarLink>
+                {activeFilter.type === 'Screenshot' ? (
+                  <SidebarLink
+                    href={STORE_SCREENSHOTS.href}
+                    className="text-xs text-muted-foreground transition-colors hover:text-foreground"
+                  >
+                    {STORE_SCREENSHOTS.label}
+                  </SidebarLink>
+                ) : null}
+              </>
+            ) : paidPlan ? (
+              <SidebarLink
+                href="/library"
+                className="inline-flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
+              >
+                Open Library <ArrowRight size={12} aria-hidden="true" />
+              </SidebarLink>
+            ) : null}
+            <div className="home-view-toggle" role="group" aria-label="Layout">
+              <Button
+                type="button"
+                variant="custom"
+                size={null}
+                aria-label="Grid view"
+                aria-pressed={view === 'grid'}
+                onClick={() => choose('grid')}
+              >
+                <GridIcon size={16} aria-hidden="true" />
+              </Button>
+              <Button
+                type="button"
+                variant="custom"
+                size={null}
+                aria-label="List view"
+                aria-pressed={view === 'list'}
+                onClick={() => choose('list')}
+              >
+                <ListIcon size={16} aria-hidden="true" />
+              </Button>
+            </div>
           </div>
         </div>
-      </div>
-      {intro ? (
-        <>
-          {intro}
-          <h2 className="home-eyebrow home-divider">Recent</h2>
-        </>
-      ) : null}
-      {query.isPending ? (
-        <p role="status" className="py-6 text-sm text-muted-foreground">
-          Loading recent work…
-        </p>
-      ) : null}
-      {query.isError || query.data?.partial ? (
-        <div
-          role="status"
-          className="my-3 flex flex-wrap items-center gap-3 rounded-lg border p-3 text-sm"
-        >
-          <p>Some recent work could not load.</p>
-          <Button size="sm" variant="outline" onClick={() => void query.refetch()}>
-            Retry
-          </Button>
-        </div>
-      ) : null}
-      {items.length ? (
-        // One list for both layouts, so switching keeps each preview mounted and loaded.
-        <ul className={view === 'list' ? 'home-rows' : 'home-cards'}>
-          {items.map((item) => (
-            <li key={`${item.type}-${item.id}`}>
-              <SidebarLink className={view === 'list' ? 'home-row' : 'home-card'} href={item.href}>
-                <span className={view === 'grid' ? 'home-card-media' : 'contents'}>
-                  <Thumb item={item} size={view === 'list' ? 'row' : 'card'} />
-                </span>
-                <span className="home-item-text">
-                  <span className="block truncate text-[0.875rem] text-foreground">
-                    {item.title}
-                  </span>
-                  <span className="block truncate text-[0.75rem] text-muted-foreground">
-                    <span className={view === 'list' ? 'sm:hidden' : undefined}>
-                      {kindLabel(item)} ·{' '}
-                    </span>
-                    <time dateTime={item.updatedAt.toISOString()}>
-                      {relativeTime(item.updatedAt.toISOString())}
-                    </time>
-                  </span>
-                </span>
-                {view === 'list' ? <span className="home-row-kind">{kindLabel(item)}</span> : null}
-              </SidebarLink>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      {query.data?.items.length && !items.length ? (
-        <p className="py-8 text-center text-sm text-muted-foreground">
-          No {FILTERS.find((item) => item.type === active)?.label.toLowerCase()} in this recent
-          list. Open the full collection below to find older work.
-        </p>
-      ) : null}
-      {query.data && !query.data.items.length && !query.data.partial ? (
-        <EmptyState
-          icon={Clock3}
-          title="Your work will appear here"
-          description={
-            paidPlan && campaignsEnabled
-              ? 'Saved releases, campaigns, visuals, and posts appear here.'
-              : paidPlan
-                ? 'Save a screenshot, canvas, or post to keep everything close at hand.'
-                : 'Drafts you write in Publish appear here.'
-          }
-          action={
-            <ButtonLink href={paidPlan ? '/create' : '/publish'}>
-              {paidPlan ? 'Create your first visual' : 'Write your first post'}
-            </ButtonLink>
-          }
-        />
-      ) : null}
-      <p className="mt-4 flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground">
-        {filters.map((item) =>
-          'href' in item && (!active || item.type === active) ? (
-            <SidebarLink
-              key={item.type}
-              href={item.href}
-              className="inline-flex items-center gap-1 hover:text-foreground"
-            >
-              View all {item.label.toLowerCase()} <ArrowRight size={12} aria-hidden="true" />
-            </SidebarLink>
-          ) : null
-        )}
-        {paidPlan ? (
-          <SidebarLink href="/library?type=store" className="hover:text-foreground">
-            Store screenshots
-          </SidebarLink>
+
+        {query.isPending ? (
+          <div aria-busy="true" role="status">
+            <span className="sr-only">Loading recent work…</span>
+            {view === 'grid' ? (
+              <div className="home-cards">
+                {[0, 1, 2, 3, 4].map((index) => (
+                  <div className="flex flex-col gap-2" key={index}>
+                    <Skeleton className="aspect-[7/5] w-full rounded-2xl" />
+                    <Skeleton className="mx-auto h-3.5 w-2/3" />
+                    <Skeleton className="mx-auto h-3 w-1/2" />
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="grid gap-2 py-2">
+                {[0, 1, 2, 3, 4].map((index) => (
+                  <Skeleton className="h-14 w-full rounded-xl" key={index} />
+                ))}
+              </div>
+            )}
+          </div>
         ) : null}
-      </p>
-    </section>
+        {query.isError || query.data?.partial ? (
+          <div
+            role="status"
+            className="my-3 flex flex-wrap items-center gap-3 rounded-lg border p-3 text-sm"
+          >
+            <p>Some recent work could not load.</p>
+            <Button size="sm" variant="outline" onClick={() => void query.refetch()}>
+              Retry
+            </Button>
+          </div>
+        ) : null}
+        {items.length ? (
+          // One list for both layouts, so switching keeps each preview mounted and loaded.
+          <ul className={view === 'list' ? 'home-rows' : 'home-cards'}>
+            {items.map((item) => (
+              <li key={`${item.type}-${item.id}`}>
+                <SidebarLink
+                  className={view === 'list' ? 'home-row' : 'home-card'}
+                  href={item.href}
+                >
+                  <span className={view === 'grid' ? 'home-card-media' : 'contents'}>
+                    <Thumb item={item} size={view === 'list' ? 'row' : 'card'} />
+                  </span>
+                  <span className="home-item-text">
+                    <span className="block truncate text-[0.875rem] text-foreground">
+                      {item.title}
+                    </span>
+                    <span className="block truncate text-[0.75rem] text-muted-foreground">
+                      <span className={view === 'list' ? 'sm:hidden' : undefined}>
+                        {kindLabel(item)} ·{' '}
+                      </span>
+                      <time dateTime={item.updatedAt.toISOString()}>
+                        {relativeTime(item.updatedAt.toISOString())}
+                      </time>
+                    </span>
+                  </span>
+                  {view === 'list' ? (
+                    <span className="home-row-kind">{kindLabel(item)}</span>
+                  ) : null}
+                </SidebarLink>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        {query.data?.items.length && !items.length ? (
+          <p className="py-8 text-center text-sm text-muted-foreground">
+            No {activeFilter?.label.toLowerCase()} in this recent list. Open the full collection to
+            find older work.
+          </p>
+        ) : null}
+        {query.data && !query.data.items.length && !query.data.partial ? (
+          <EmptyState
+            icon={Clock3}
+            title="Your work will appear here"
+            description={
+              paidPlan && campaignsEnabled
+                ? 'Saved screenshots, canvases, posts, releases, and campaigns appear here.'
+                : paidPlan
+                  ? 'Save a screenshot, canvas, or post to keep everything close at hand.'
+                  : draftsEnabled
+                    ? 'Drafts you write in Publish appear here.'
+                    : 'Saved workspace items will appear here.'
+            }
+            action={
+              canEdit && (paidPlan || draftsEnabled) ? (
+                <Button asChild size="sm">
+                  <SidebarLink href={paidPlan ? '/create' : '/publish'}>
+                    {paidPlan ? 'Create your first visual' : 'Write your first post'}
+                  </SidebarLink>
+                </Button>
+              ) : undefined
+            }
+          />
+        ) : null}
+      </section>
+    </div>
   )
 }
