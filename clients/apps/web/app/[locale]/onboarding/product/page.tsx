@@ -18,9 +18,8 @@ type OnboardingProductPageProps = {
 }
 
 /**
- * The product onboarding step: paste a URL to build the product profile and
- * ideal customer profile, or use the audience-growth track to connect social
- * accounts and publish immediately on the Starter Free Sandbox.
+ * The final onboarding step: choose between Studio (visuals & social
+ * publishing) and Launches (URL-derived product brief, ICP & first campaign).
  */
 export default async function OnboardingProductPage({ params }: OnboardingProductPageProps) {
   const [{ locale }, requestHeaders] = await Promise.all([params, headers()])

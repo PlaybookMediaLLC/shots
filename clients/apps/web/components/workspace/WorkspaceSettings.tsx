@@ -2,7 +2,12 @@ import { ReturnToWork } from '@/components/platform-hub/ReturnToWork'
 import { Page } from '@/components/platform-ui'
 import { WorkspaceDeletionRecovery } from './WorkspaceDeletionSettings'
 import { WorkspaceSettingContent } from './WorkspaceSettingDetail'
-import { SETTINGS_SECTIONS, type SettingId, type SocialSetPage } from './settings-sections'
+import {
+  SETTINGS_SECTIONS,
+  settingsGroupTitle,
+  type SettingId,
+  type SocialSetPage,
+} from './settings-sections'
 import type { FounderHubPage } from '@/components/settings/founder-hub/pages'
 
 export type WorkspaceSettingsProps = {
@@ -75,7 +80,11 @@ export function WorkspaceSettings(props: WorkspaceSettingsProps) {
       </>
     )
   return (
-    <Page description={current.description} title={current.title}>
+    <Page
+      description={current.description}
+      eyebrow={settingsGroupTitle(current.id)}
+      title={current.title}
+    >
       <ReturnToWork />
       <WorkspaceSettingContent {...props} />
     </Page>

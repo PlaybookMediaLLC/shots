@@ -25,11 +25,15 @@ export function ColorField({ label, onChange, value }: { label: string; onChange
 
 /** A labelled on/off switch. */
 export function ToggleField({
+  ariaDescribedBy,
   checked,
+  disabled,
   label,
   onChange,
 }: {
+  ariaDescribedBy?: string
   checked: boolean
+  disabled?: boolean
   label: string
   onChange: (checked: boolean) => void
 }) {
@@ -39,7 +43,13 @@ export function ToggleField({
       <Label className="text-xs text-muted-foreground" htmlFor={id}>
         {label}
       </Label>
-      <Switch checked={checked} id={id} onCheckedChange={onChange} />
+      <Switch
+        aria-describedby={ariaDescribedBy}
+        checked={checked}
+        disabled={disabled}
+        id={id}
+        onCheckedChange={onChange}
+      />
     </div>
   )
 }

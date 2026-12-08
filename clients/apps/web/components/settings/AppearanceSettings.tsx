@@ -64,7 +64,7 @@ export function AppearanceSettings() {
             value: 'dynamic',
           },
           {
-            description: 'Icons and labels everywhere.',
+            description: 'Icons and labels on workspace pages; editors start compact.',
             label: 'Always expanded',
             value: 'expanded',
           },

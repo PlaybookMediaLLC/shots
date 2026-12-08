@@ -10,6 +10,8 @@ import { SlidersHorizontalIcon as SlidersHorizontalIcon } from '@phosphor-icons/
 import { SquareIcon as SquareIcon } from '@phosphor-icons/react/dist/ssr/Square'
 import { FilmScriptIcon as VideoReplayIcon } from '@phosphor-icons/react/dist/ssr/FilmScript'
 import type { ComposeTab, EditorPanelTab, InspectorTab } from '@/lib/store/editor-panels'
+import { hasEditorContent } from '@/lib/editor/canvas-content'
+import { useImageStore } from '@/lib/store'
 import {
   AnnotateSection,
   BackgroundEffectsSection,
@@ -50,23 +52,30 @@ export type PanelTabDefinition<Tab extends EditorPanelTab> = {
   label: string
 }
 
+function DesignTabContent() {
+  const hasContent = useImageStore(hasEditorContent)
+  return (
+    <div className="space-y-1">
+      <QuickTemplatesSection />
+      <BrandSection />
+      <TextSection />
+      <PresetLibrarySection />
+      <ElementsSection />
+      <ImageOverlaySection />
+      <AnnotateSection />
+      <div className={hasContent ? 'space-y-1' : 'hidden'}>
+        <ScreenshotDesignSection />
+        <TypographySection />
+        <RedactSection />
+      </div>
+    </div>
+  )
+}
+
 /** Left panel: build the composition. */
 export const COMPOSE_TABS: readonly PanelTabDefinition<ComposeTab>[] = [
   {
-    content: () => (
-      <div className="space-y-1">
-        <QuickTemplatesSection />
-        <BrandSection />
-        <PresetLibrarySection />
-        <ScreenshotDesignSection />
-        <TextSection />
-        <TypographySection />
-        <ElementsSection />
-        <ImageOverlaySection />
-        <AnnotateSection />
-        <RedactSection />
-      </div>
-    ),
+    content: () => <DesignTabContent />,
     hint: 'Templates, brand, presets, text, elements, stickers, markup, and redaction',
     icon: <PaintBoardIcon size={14} />,
     id: 'design',

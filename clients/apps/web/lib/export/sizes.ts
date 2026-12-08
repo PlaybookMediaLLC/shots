@@ -89,6 +89,8 @@ export const EXPORT_SIZE_PRESETS: readonly ExportTarget[] = [
   { group: 'app-store', height: 2778, id: 'iphone-6-5', label: 'iPhone 6.5"', width: 1284 },
   { group: 'app-store', height: 2208, id: 'iphone-5-5', label: 'iPhone 5.5"', width: 1242 },
   { group: 'app-store', height: 2732, id: 'ipad-13', label: 'iPad 13"', width: 2048 },
+  { group: 'app-store', height: 2752, id: 'ipad-13-m4', label: 'iPad Pro 13" (M4)', width: 2064 },
+  { group: 'app-store', height: 1800, id: 'macos-desktop', label: 'macOS App Store', width: 2880 },
   {
     group: 'app-store',
     height: 800,

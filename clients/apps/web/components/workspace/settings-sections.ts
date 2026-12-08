@@ -125,7 +125,8 @@ const SECTIONS = [
     title: 'Roles',
   },
   {
-    description: 'Voice notes from the Shots app, audio upload, drafts from notes, and voice commands.',
+    description:
+      'Voice notes from the Shots app, audio upload, drafts from notes, and voice commands.',
     group: 'workspace',
     id: 'voice',
     keywords: 'microphone recording transcript dictation',
@@ -161,7 +162,8 @@ const SECTIONS = [
       'Agents connect with OAuth and show up under connected agents. API keys are for the REST API, CLI, and clients without OAuth.',
     group: 'ai',
     id: 'agents',
-    keywords: 'mcp oauth api key claude chatgpt cursor codex opencode grok openclaw hermes gemini muse cli plugin skill',
+    keywords:
+      'mcp oauth api key claude chatgpt cursor codex opencode grok openclaw hermes gemini muse cli plugin skill',
     slug: 'ai-agents',
     title: 'Agents & API keys',
   },
@@ -323,4 +325,250 @@ export function settingsSectionAt(pathname: string): SettingSection | undefined 
 /** A brand settings page by its slug; General when omitted. */
 export function findSocialSetPage(slug: string | undefined): SocialSetPage | undefined {
   return SOCIAL_SET_PAGES.find((page) => page.slug === (slug ?? 'general'))?.slug
+}
+
+export interface SettingsNavGroup {
+  id: string
+  items: SettingSection[]
+  title: string
+}
+
+export interface SettingsNavPartition {
+  expandSecondaryByDefault: boolean
+  primaryCount: number
+  primaryGroups: SettingsNavGroup[]
+  searching: boolean
+  searchMatches: SettingSection[]
+  secondaryCount: number
+  secondaryGroups: SettingsNavGroup[]
+}
+
+const SECTION_BY_ID = new Map<SettingId, SettingSection>(
+  SETTINGS_SECTIONS.map((section) => [section.id, section])
+)
+
+const ADMIN_ONLY_SECONDARY_IDS = new Set<SettingId>([
+  'roles',
+  'sso',
+  'permission-groups',
+  'whitelabel',
+  'audit',
+  'api',
+])
+
+const PAID_ONLY_IDS = new Set<SettingId>([
+  'ai-models',
+  'ai-instructions',
+  'product',
+  'surfaces',
+  'sharing',
+  'voice',
+])
+
+const DRAFTS_ONLY_IDS = new Set<SettingId>([
+  'social-sets',
+  'queue-schedule',
+  'publishing-preferences',
+])
+
+const PRIMARY_GROUP_SPEC: readonly { id: string; itemIds: readonly SettingId[]; title: string }[] =
+  [
+    {
+      id: 'personal',
+      itemIds: ['profile', 'appearance', 'notifications', 'security'],
+      title: 'My account',
+    },
+    {
+      id: 'workspace',
+      itemIds: ['general', 'billing', 'members'],
+      title: 'Workspace',
+    },
+    {
+      id: 'brand-publishing',
+      itemIds: ['brand', 'channels', 'social-sets'],
+      title: 'Brand & publishing',
+    },
+    {
+      id: 'ai-integrations',
+      itemIds: ['ai-models', 'integrations'],
+      title: 'AI & integrations',
+    },
+  ]
+
+const SECONDARY_GROUP_SPEC: readonly {
+  id: string
+  itemIds: readonly SettingId[]
+  title: string
+}[] = [
+  {
+    id: 'more-workspace',
+    itemIds: ['roles', 'product', 'surfaces', 'voice'],
+    title: 'Team & brand',
+  },
+  {
+    id: 'more-publishing',
+    itemIds: ['queue-schedule', 'publishing-preferences', 'sharing', 'ai-instructions', 'agents'],
+    title: 'Publishing & AI',
+  },
+  {
+    id: 'more-enterprise',
+    itemIds: [
+      'sso',
+      'permission-groups',
+      'whitelabel',
+      'audit',
+      'api',
+      'experimental',
+      'install',
+      'founder-hub',
+    ],
+    title: 'Enterprise & advanced',
+  },
+]
+
+const GROUP_TITLE_BY_ID = new Map<SettingId, string>([
+  ...PRIMARY_GROUP_SPEC.flatMap((group) => group.itemIds.map((id) => [id, group.title] as const)),
+  ...SECONDARY_GROUP_SPEC.flatMap((group) => group.itemIds.map((id) => [id, group.title] as const)),
+])
+
+/** The sidebar group title for a settings section, reused in page eyebrows and search hints. */
+export function settingsGroupTitle(id: SettingId): string {
+  const fromNav = GROUP_TITLE_BY_ID.get(id)
+  if (fromNav) return fromNav
+  const section = SECTION_BY_ID.get(id)
+  if (!section) return 'Settings'
+  return SETTING_GROUPS.find((group) => group.id === section.group)?.title ?? 'Settings'
+}
+
+function isSectionEligible(
+  id: SettingId,
+  options: {
+    canManageBilling: boolean
+    canManageWorkspace: boolean
+    currentId?: SettingId
+    draftsEnabled: boolean
+    founderHubConnected: boolean
+    paidPlan: boolean
+  }
+): boolean {
+  if (id === 'new-team') return false
+  if (id === options.currentId) return true
+  if (id === 'founder-hub') return options.founderHubConnected
+  if (id === 'billing') return options.canManageBilling || options.canManageWorkspace
+  if (ADMIN_ONLY_SECONDARY_IDS.has(id) && !options.canManageWorkspace) return false
+  if (PAID_ONLY_IDS.has(id) && !options.paidPlan) return false
+  if (DRAFTS_ONLY_IDS.has(id) && !options.draftsEnabled) return false
+  return true
+}
+
+function matchesSettingSearch(section: SettingSection, needle: string): boolean {
+  return `${section.title} ${section.description} ${section.keywords ?? ''}`
+    .toLowerCase()
+    .includes(needle)
+}
+
+/**
+ * Partitions Settings navigation into <=12 role- and plan-aware primary essentials
+ * plus a collapsed "More & Enterprise" disclosure. Keeps every /settings/* route
+ * searchable and auto-expands the disclosure whenever the active route sits inside it.
+ */
+export function partitionSettingsNav({
+  canManageBilling = false,
+  canManageWorkspace = false,
+  currentId,
+  draftsEnabled = true,
+  founderHubConnected = false,
+  paidPlan = true,
+  search = '',
+}: {
+  canManageBilling?: boolean
+  canManageWorkspace?: boolean
+  currentId?: SettingId
+  draftsEnabled?: boolean
+  founderHubConnected?: boolean
+  paidPlan?: boolean
+  search?: string
+}): SettingsNavPartition {
+  const eligibility = {
+    canManageBilling,
+    canManageWorkspace,
+    currentId,
+    draftsEnabled,
+    founderHubConnected,
+    paidPlan,
+  }
+  const needle = search.trim().toLowerCase()
+  const searching = needle.length > 0
+
+  const primaryIds = new Set<SettingId>()
+  const primaryGroups: SettingsNavGroup[] = []
+  for (const spec of PRIMARY_GROUP_SPEC) {
+    const items: SettingSection[] = []
+    for (const id of spec.itemIds) {
+      if (!isSectionEligible(id, eligibility)) continue
+      const section = SECTION_BY_ID.get(id)
+      if (!section) continue
+      items.push(section)
+      primaryIds.add(id)
+    }
+    if (items.length > 0) {
+      primaryGroups.push({ id: spec.id, items, title: spec.title })
+    }
+  }
+
+  const secondaryIds = new Set<SettingId>()
+  const secondaryGroups: SettingsNavGroup[] = []
+  for (const spec of SECONDARY_GROUP_SPEC) {
+    const items: SettingSection[] = []
+    for (const id of spec.itemIds) {
+      if (primaryIds.has(id) || !isSectionEligible(id, eligibility)) continue
+      const section = SECTION_BY_ID.get(id)
+      if (!section) continue
+      items.push(section)
+      secondaryIds.add(id)
+    }
+    if (items.length > 0) {
+      secondaryGroups.push({ id: spec.id, items, title: spec.title })
+    }
+  }
+
+  // Guarantee any future section not listed in either spec stays reachable under More & Enterprise.
+  const extras: SettingSection[] = []
+  for (const section of SETTINGS_SECTIONS) {
+    if (
+      section.id === 'new-team' ||
+      primaryIds.has(section.id) ||
+      secondaryIds.has(section.id) ||
+      !isSectionEligible(section.id, eligibility)
+    ) {
+      continue
+    }
+    extras.push(section)
+    secondaryIds.add(section.id)
+  }
+  if (extras.length > 0) {
+    secondaryGroups.push({ id: 'more-other', items: extras, title: 'Other' })
+  }
+
+  const searchMatches = searching
+    ? SETTINGS_SECTIONS.filter((section) => {
+        if (section.id === 'new-team') return false
+        if (section.id === 'founder-hub') return matchesSettingSearch(section, needle)
+        return isSectionEligible(section.id, eligibility) && matchesSettingSearch(section, needle)
+      })
+    : []
+
+  const primaryCount = primaryGroups.reduce((sum, group) => sum + group.items.length, 0)
+  const secondaryCount = secondaryGroups.reduce((sum, group) => sum + group.items.length, 0)
+  const expandSecondaryByDefault = Boolean(currentId && secondaryIds.has(currentId))
+
+  return {
+    expandSecondaryByDefault,
+    primaryCount,
+    primaryGroups,
+    searching,
+    searchMatches,
+    secondaryCount,
+    secondaryGroups,
+  }
 }

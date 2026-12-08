@@ -42,6 +42,7 @@ export const writeQuerySchema = z.object({
   account: z.string().max(40).optional().catch(undefined),
   from: z.iso.date().optional().catch(undefined),
   kind: draftKindSchema.optional().catch(undefined),
+  onboarding: z.enum(['audience']).optional().catch(undefined),
   q: z.string().max(200).optional().catch(undefined),
   set: z.string().max(40).optional().catch(undefined),
   sort: contentDraftSortSchema.optional().catch(undefined),

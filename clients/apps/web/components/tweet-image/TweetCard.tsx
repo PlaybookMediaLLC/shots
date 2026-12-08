@@ -1,5 +1,6 @@
 
 import { publicImageUrl } from '@/lib/assets/public-image'
+import { isR2AssetUrl } from '@/lib/r2'
 export type TweetTheme = 'light' | 'dark';
 
 export function parseTweetId(input: string): string | null {
@@ -119,9 +120,10 @@ export function TweetCard({ tweet, theme }: { tweet: TweetData; theme: TweetThem
     : { bg: '#ffffff', text: '#0f1419', secondary: '#536471', border: '#cfd9de' };
 
   const avatarSource = tweet.user.profile_image_url_https;
-  const avatarUrl = avatarSource.startsWith('/')
-    ? avatarSource
-    : proxyUrl(avatarSource.replace('_normal', '_200x200'));
+  const avatarUrl =
+    avatarSource.startsWith('/') || isR2AssetUrl(avatarSource)
+      ? avatarSource
+      : proxyUrl(avatarSource.replace('_normal', '_200x200'));
   const displayText = processText(tweet);
   const date = formatDate(tweet.created_at);
 

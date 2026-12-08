@@ -6,6 +6,7 @@ import {
   areaLocked,
   automateLinks,
   campaignLinks,
+  campaignTabLinks,
   matchesDestination,
   paidCapability,
   platformArea,
@@ -15,7 +16,11 @@ import {
   PLATFORM_DESTINATIONS,
   CREATE_LINKS,
   CREATE_TOOLS,
+  firstQueryParam,
+  LIBRARY_CATEGORY_LINKS,
   LIBRARY_LINKS,
+  libraryPageTitle,
+  normalizeLibraryParams,
   STORE_SCREENSHOTS,
 } from '@/lib/platform/navigation'
 import { palettePages, searchPages, visitedPages } from '@/components/platform-shell/palette-pages'
@@ -243,6 +248,8 @@ test('the plan page names the paid capability a free workspace asked for', () =>
   assert.equal(paidCapability('/create/store/abc'), 'Store screenshots')
   assert.equal(paidCapability('/canvas/new'), 'Canvas')
   assert.equal(paidCapability('/compress-image'), 'Image tools')
+  assert.equal(paidCapability('/campaigns/releases'), 'Releases')
+  assert.equal(paidCapability('/releases/rel-1'), 'Releases')
   assert.equal(paidCapability('/campaigns/deliveries'), 'Campaigns')
   // There is no free plan: Publish is on Pro too (RFC 023, 2026-10-29).
   assert.equal(paidCapability('/publish'), 'Publish')
@@ -458,4 +465,56 @@ test('search finds every page by name, with its section, and the pages visited b
 test('every Publish link keeps the profile it was opened from', () => {
   for (const link of publishLinks('?set=brand'))
     assert.ok(link.href.endsWith('?set=brand'), link.href)
+})
+
+test('Library category pills exclude Brand assets and libraryPageTitle resolves Videos, Brand, and query precedence accurately', () => {
+  assert.equal(
+    LIBRARY_CATEGORY_LINKS.some((link) => link.href === '/library?view=brand'),
+    false
+  )
+  assert.equal(LIBRARY_CATEGORY_LINKS.length, LIBRARY_LINKS.length - 1)
+  assert.equal(libraryPageTitle({}), 'Screenshots · Library')
+  assert.equal(libraryPageTitle({ type: 'canvas' }), 'Canvas · Library')
+  assert.equal(libraryPageTitle({ type: 'story' }), 'Story Sets · Library')
+  assert.equal(libraryPageTitle({ type: 'store' }), 'Store screenshots · Library')
+  assert.equal(libraryPageTitle({ type: 'code' }), 'Code images · Library')
+  assert.equal(libraryPageTitle({ view: 'assets' }), 'Assets · Library')
+  assert.equal(libraryPageTitle({ view: 'assets', type: 'image' }), 'Assets · Library')
+  assert.equal(libraryPageTitle({ view: 'assets', type: 'canvas' }), 'Assets · Library')
+  assert.equal(libraryPageTitle({ view: 'assets', type: 'video' }), 'Videos · Library')
+  assert.equal(libraryPageTitle({ view: 'brand' }), 'Brand')
+  assert.equal(libraryPageTitle({ view: 'brand', type: 'canvas' }), 'Brand')
+  assert.equal(libraryPageTitle({ view: ['brand', 'assets'] }), 'Brand')
+  assert.equal(libraryPageTitle({ type: ['canvas', 'story'] }), 'Canvas · Library')
+  assert.equal(libraryPageTitle({ view: 'invalid', type: 'unknown' }), 'Screenshots · Library')
+  assert.equal(firstQueryParam(['first', 'second']), 'first')
+  assert.equal(firstQueryParam('single'), 'single')
+  assert.equal(firstQueryParam(undefined), undefined)
+
+  // activeLink on /library keeps Videos distinct from Assets and honors view=assets precedence.
+  assert.equal(
+    activeLink(LIBRARY_CATEGORY_LINKS, '/library', new URLSearchParams('view=assets&type=video'))
+      ?.label,
+    'Videos'
+  )
+  assert.equal(
+    activeLink(LIBRARY_CATEGORY_LINKS, '/library', new URLSearchParams('view=assets&type=canvas'))
+      ?.label,
+    'Assets'
+  )
+  assert.equal(
+    normalizeLibraryParams(new URLSearchParams('view=assets&type=canvas')).toString(),
+    'view=assets'
+  )
+  assert.equal(paidCapability('/library?view=brand'), 'Brand')
+
+  // Campaigns in-page tabs omit Release inbox since Releases is its own primary Launches pillar.
+  assert.deepEqual(
+    campaignTabLinks(true).map((item) => item.label),
+    ['All campaigns', 'Deliveries', 'Archived']
+  )
+  assert.deepEqual(
+    campaignTabLinks(false).map((item) => item.label),
+    ['All campaigns', 'Archived']
+  )
 })

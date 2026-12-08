@@ -9,6 +9,7 @@ export const predefinedPresets = [
   {
     id: "social-instagram",
     name: "Instagram Story",
+    hint: "9:16 · Vibrant",
     apply: () => {
       const store = useImageStore.getState();
       store.resetImageFilters();
@@ -24,6 +25,7 @@ export const predefinedPresets = [
   {
     id: "social-twitter",
     name: "Twitter/X Post",
+    hint: "16:9 · Clean",
     apply: () => {
       const store = useImageStore.getState();
       store.resetImageFilters();
@@ -38,6 +40,7 @@ export const predefinedPresets = [
   {
     id: "product-showcase",
     name: "Product Showcase",
+    hint: "4:3 · Dark",
     apply: () => {
       const store = useImageStore.getState();
       store.resetImageFilters();
@@ -53,6 +56,7 @@ export const predefinedPresets = [
   {
     id: "minimal-clean",
     name: "Minimal Clean",
+    hint: "3:2 · Light",
     apply: () => {
       const store = useImageStore.getState();
       store.resetImageFilters();
@@ -68,6 +72,7 @@ export const predefinedPresets = [
   {
     id: "dark-premium",
     name: "Dark Premium",
+    hint: "16:9 · Obsidian",
     apply: () => {
       const store = useImageStore.getState();
       store.resetImageFilters();
@@ -83,6 +88,7 @@ export const predefinedPresets = [
   {
     id: "vibrant-gradient",
     name: "Vibrant Gradient",
+    hint: "4:5 · Gradient",
     apply: () => {
       const store = useImageStore.getState();
       store.resetImageFilters();
@@ -116,10 +122,11 @@ export function QuickTemplatesSection() {
           Quick Presets
         </span>
         <Button variant="custom" size={null}
+          type="button"
           onClick={handleRandom}
           className="flex items-center gap-1 px-2 h-6 rounded-md bg-muted/60 hover:bg-accent text-[0.625rem] text-muted-foreground hover:text-foreground transition-all"
         >
-          <svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+          <svg aria-hidden="true" width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
             <path d="M12 2h2v4M14 2l-4.5 4.5M14 14h2v-4M16 14l-5.5-5.5M2 4h2v4M4 4L1 8M2 12h2v-4M4 12L1 9" />
           </svg>
           Random
@@ -130,11 +137,12 @@ export function QuickTemplatesSection() {
         {predefinedPresets.map((preset) => (
           <Button variant="custom" size={null}
             key={preset.id}
+            type="button"
             onClick={preset.apply}
             className="px-2.5 py-2 rounded-lg border border-border/30 hover:border-border/60 hover:bg-accent/50 transition-all text-left active:scale-[0.98]"
           >
             <p className="text-[0.6875rem] font-medium text-foreground">{preset.name}</p>
-            <p className="text-[0.5625rem] text-muted-foreground mt-0.5">Click to apply</p>
+            <p className="text-[0.625rem] text-muted-foreground mt-0.5">{preset.hint}</p>
           </Button>
         ))}
       </div>

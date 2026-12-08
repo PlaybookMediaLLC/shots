@@ -15,6 +15,102 @@ import { contentDraftIdSchema } from '@/lib/api/contracts/content-draft-list'
 export const EDITOR_PATH = '/editor'
 
 /**
+ * A File dropped, pasted, uploaded, or captured on Studio Home that waits in
+ * memory for the freshly opened `/editor?start=new&handoff=<id>` canvas to pick
+ * up. Passing raw `File` objects (instead of base64 data URLs) avoids 33%
+ * memory expansion, main-thread JSON hashing stalls, and unbounded cache leaks.
+ * A matching nonce ensures abandoned images never leak onto future blank starts.
+ */
+export type PendingEditorImage = { file: File; id: string; name: string }
+
+let pendingEditorImage: PendingEditorImage | null = null
+
+/** Stage a File for the next matching `/editor?start=new&handoff=<id>` session. */
+export function setPendingEditorImage(image: { file: File; name: string } | null): string | null {
+  if (!image) {
+    pendingEditorImage = null
+    return null
+  }
+  const id =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
+  pendingEditorImage = { file: image.file, id, name: image.name }
+  return id
+}
+
+/**
+ * Consume the staged Studio Home image when the URL carries the matching
+ * handoff nonce, clearing any stale/mismatched entry immediately.
+ */
+export function consumePendingEditorImage(handoffId?: string | null): PendingEditorImage | null {
+  const staged = pendingEditorImage
+  pendingEditorImage = null
+  if (!staged) return null
+  if (handoffId !== undefined && staged.id !== handoffId) return null
+  return staged
+}
+
+const NON_WEB_FILE_EXTENSIONS = new Set([
+  'png',
+  'jpg',
+  'jpeg',
+  'webp',
+  'gif',
+  'svg',
+  'pdf',
+  'mp4',
+  'mov',
+  'zip',
+  'js',
+  'ts',
+  'tsx',
+  'jsx',
+  'json',
+  'css',
+  'md',
+])
+
+const IPV4_PATTERN = /^\d{1,3}(?:\.\d{1,3}){3}$/
+
+/** Detect whether user input looks like a public website URL rather than a natural-language prompt. */
+export function parseCaptureUrl(raw: string): string | null {
+  const value = raw.trim()
+  if (!value || /\s/.test(value)) return null
+  const hasScheme = /^https?:\/\//i.test(value)
+  const candidate = hasScheme
+    ? value
+    : /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+(?::\d{1,5})?(?:[/?#].*)?$/i.test(
+          value
+        )
+      ? `https://${value}`
+      : null
+  if (!candidate) return null
+  try {
+    const parsed = new URL(candidate)
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null
+    if (parsed.username || parsed.password) return null
+    const host = parsed.hostname.toLowerCase()
+    if (!host.includes('.') || host.endsWith('.localhost') || host.endsWith('.local')) return null
+    if (IPV4_PATTERN.test(host)) return null
+    const tld = host.split('.').at(-1) ?? ''
+    if (!/^(?:[a-z]{2,}|xn--[a-z0-9-]+)$/.test(tld)) return null
+    if (
+      !hasScheme &&
+      NON_WEB_FILE_EXTENSIONS.has(tld) &&
+      parsed.pathname === '/' &&
+      !parsed.search &&
+      !parsed.hash
+    ) {
+      return null
+    }
+    return parsed.toString()
+  } catch {
+    return null
+  }
+}
+
+/**
  * What the editor should open: a flat image asset, or a saved design. A
  * screenshot handed over from a release or campaign names the workspace's
  * active brand kit, which the editor applies when the image opens.

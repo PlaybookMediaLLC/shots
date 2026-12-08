@@ -151,7 +151,7 @@ export const FORMAT_INFO: Record<OutputFormat, FormatInfo> = {
     mime: 'video/mp4',
   },
   webm: {
-    controls: ['fps', 'quality', 'duration'],
+    controls: ['fps', 'quality', 'duration', 'transparency'],
     description: 'VP9 video for the web',
     extension: 'webm',
     kind: 'animated',

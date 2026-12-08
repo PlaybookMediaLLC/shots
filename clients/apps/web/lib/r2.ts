@@ -51,6 +51,15 @@ function mapR2PathToLocal(path: string): string {
  * @returns The direct R2 CDN URL or local public path
  */
 export function getR2PublicUrl(path: string): string {
+  if (
+    path.startsWith('http://') ||
+    path.startsWith('https://') ||
+    path.startsWith('blob:') ||
+    path.startsWith('data:')
+  ) {
+    return path
+  }
+
   const publicUrl = process.env.NEXT_PUBLIC_R2_PUBLIC_URL?.replace(/\/+$/, '')
 
   if (path.startsWith('/r2-assets/')) {
@@ -91,20 +100,7 @@ export function getR2ImageUrl(options: {
   quality?: number | 'auto'
   format?: 'auto' | 'webp' | 'avif' | 'jpg' | 'png'
 }): string {
-  const { src } = options
-
-  // If it's already a full URL, return as-is
-  if (src.startsWith('http://') || src.startsWith('https://')) {
-    return src
-  }
-
-  // If it's a blob URL or data URL, return as-is
-  if (src.startsWith('blob:') || src.startsWith('data:')) {
-    return src
-  }
-
-  // Otherwise, construct the R2 public URL
-  return getR2PublicUrl(src)
+  return getR2PublicUrl(options.src)
 }
 
 /** Image URL resized by the Next.js image optimizer for local or R2 catalog assets; width must be a configured image size. */

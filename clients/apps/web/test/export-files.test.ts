@@ -1,5 +1,12 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { MAX_LAST_EXPORT_BYTES, useExportProgress } from '@/hooks/useExportProgress'
+import {
+  ALPHA_WEBM_UNSUPPORTED_MESSAGE,
+  exportAnimationVideo,
+  exportSlideshowVideo,
+} from '@/lib/export-slideshow-video'
+import { packageDeliveredFiles } from '@/lib/export/export-design'
 import {
   DEFAULT_EXPORT_SETTINGS,
   frameRateFor,
@@ -49,12 +56,14 @@ test('every format has a unique MIME type and extension that map back to it', ()
 })
 
 test('each format shows only the controls that change it', () => {
-  // Lossless and vector formats have no quality; JPEG, PDF, and video have no transparency.
+  // Lossless and vector formats have no quality; JPEG, PDF, and MP4 have no transparency.
   assert.ok(!formatHasControl('png', 'quality'))
   assert.ok(!formatHasControl('svg', 'quality'))
   assert.ok(formatHasControl('jpeg', 'quality'))
   assert.ok(!formatHasControl('jpeg', 'transparency'))
   assert.ok(!formatHasControl('pdf', 'transparency'))
+  assert.ok(formatHasControl('webm', 'transparency'))
+  assert.ok(!formatHasControl('mp4', 'transparency'))
   assert.ok(formatHasControl('pdf', 'compression'))
   // Several sizes come from the render frame, which draws stills only.
   for (const format of outputFormatSchema.options) {
@@ -80,6 +89,20 @@ test('size presets are valid, unique, and include every group', () => {
     id: 'instagram-story',
     label: 'Instagram story',
     width: 1080,
+  })
+  assert.deepEqual(getSizePreset('ipad-13-m4'), {
+    group: 'app-store',
+    height: 2752,
+    id: 'ipad-13-m4',
+    label: 'iPad Pro 13" (M4)',
+    width: 2064,
+  })
+  assert.deepEqual(getSizePreset('macos-desktop'), {
+    group: 'app-store',
+    height: 1800,
+    id: 'macos-desktop',
+    label: 'macOS App Store',
+    width: 2880,
   })
 })
 
@@ -186,4 +209,60 @@ test('stored export settings are read field by field, and bad values fall back',
   ])
   assert.equal(frameRateFor('gif', 60), 15)
   assert.equal(frameRateFor('mp4', 24), 24)
+})
+
+test('packageDeliveredFiles handles single file, multi-file ZIP, and empty input', async () => {
+  await assert.rejects(() => packageDeliveredFiles([], 'empty'), /No files to package/)
+
+  const singleBlob = new Blob(['png-bytes'], { type: 'image/png' })
+  const single = await packageDeliveredFiles([{ blob: singleBlob, name: 'shot.png' }], 'shot')
+  assert.equal(single.blob, singleBlob)
+  assert.equal(single.name, 'shot.png')
+
+  const multi = await packageDeliveredFiles(
+    [
+      { blob: new Blob(['a'], { type: 'image/png' }), name: 'shot-1.png' },
+      { blob: new Blob(['b'], { type: 'image/png' }), name: 'shot-2.png' },
+    ],
+    'shot'
+  )
+  assert.match(multi.name, /\.zip$/)
+  assert.ok(multi.blob.size > 0)
+})
+
+test('useExportProgress bounds lastExport size and clears it on new export', () => {
+  const progress = useExportProgress.getState()
+  const small = new Blob(['ok'], { type: 'image/png' })
+  progress.recordLastExport({ blob: small, fileName: 'shot.png' })
+  assert.equal(useExportProgress.getState().lastExport?.fileName, 'shot.png')
+
+  // Starting a new export clears the prior blob immediately to avoid doubling heap.
+  useExportProgress.getState().start()
+  assert.equal(useExportProgress.getState().lastExport, null)
+  useExportProgress.getState().done()
+
+  // Oversized deliverables are not retained in memory.
+  const oversized = { size: MAX_LAST_EXPORT_BYTES + 1 } as Blob
+  useExportProgress.getState().recordLastExport({ blob: oversized, fileName: 'huge.mp4' })
+  assert.equal(useExportProgress.getState().lastExport, null)
+})
+
+test('transparent WebM fails fast when WebCodecs is unavailable without mutating store', async () => {
+  const { useImageStore } = await import('@/lib/store')
+  useImageStore.getState().clearImage()
+  useImageStore.temporal.getState().clear()
+  const opacityBefore = useImageStore.getState().backgroundConfig.opacity
+  const pastBefore = useImageStore.temporal.getState().pastStates.length
+
+  await assert.rejects(
+    () => exportSlideshowVideo({ format: 'webm', transparent: true }),
+    (error: unknown) => error instanceof Error && error.message === ALPHA_WEBM_UNSUPPORTED_MESSAGE
+  )
+  await assert.rejects(
+    () => exportAnimationVideo({ encoder: 'ffmpeg', format: 'webm', transparent: true }),
+    (error: unknown) => error instanceof Error && error.message === ALPHA_WEBM_UNSUPPORTED_MESSAGE
+  )
+
+  assert.equal(useImageStore.getState().backgroundConfig.opacity, opacityBefore)
+  assert.equal(useImageStore.temporal.getState().pastStates.length, pastBefore)
 })

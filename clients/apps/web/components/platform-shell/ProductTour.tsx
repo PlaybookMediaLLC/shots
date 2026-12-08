@@ -477,7 +477,7 @@ export function ProductTourButton({ label, tourId }: { label: string; tourId: Pr
 }
 
 /** Every tour the workspace has, in one place: what each covers, which are seen, and Start. */
-export function ProductTourMenu() {
+export function ProductTourMenu({ align = 'end' }: { align?: 'start' | 'end' } = {}) {
   const { start, tours } = useProductTour()
   const [open, setOpen] = useState(false)
   // The menu closes when a tour starts; focus comes back to its button when the tour ends.
@@ -506,8 +506,9 @@ export function ProductTourMenu() {
         <TooltipContent side="right">Product tours</TooltipContent>
       </Tooltip>
       <PopoverContent
-        align="end"
+        align={align}
         className="w-80 rounded-xl p-0"
+        collisionPadding={12}
         // After Start, focus stays in the tour card. Back on the menu button, it would open
         // the button's tooltip, which then takes Escape from the card.
         onCloseAutoFocus={(event) => {

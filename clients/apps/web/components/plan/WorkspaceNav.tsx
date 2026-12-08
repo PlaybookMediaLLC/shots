@@ -1,7 +1,6 @@
 'use client'
 
 import { SidebarLink } from '@/components/platform-shell/SidebarLink'
-import { Button } from '@/components/ui/button'
 import { publishLinks } from '@/lib/platform/navigation'
 import { cn } from '@/lib/utils'
 
@@ -59,28 +58,21 @@ function TabRow({
   return (
     <nav
       aria-label={label}
-      // The expanded sidebar lists Publish's pages, so the shell hides this first row there.
-      data-area-tabs={secondary ? undefined : true}
       className={cn(
-        'flex shrink-0 gap-1 overflow-x-auto px-3 [scrollbar-width:none]',
-        secondary ? 'py-2' : 'border-b border-border py-2'
+        'flex shrink-0 items-center gap-1 overflow-x-auto px-4 [scrollbar-width:none] md:px-8',
+        secondary ? 'py-2' : 'border-b border-border bg-card py-2'
       )}
     >
       {items.map(({ href, label: name }) => (
-        <Button
-          asChild
-          className={cn(
-            'shrink-0 rounded-full',
-            name === active ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'
-          )}
+        <SidebarLink
+          aria-current={name === active ? 'page' : undefined}
+          className="platform-tab"
+          data-secondary={secondary ? '' : undefined}
+          href={href}
           key={name}
-          size={secondary ? 'sm' : 'default'}
-          variant={name === active ? 'secondary' : 'ghost'}
         >
-          <SidebarLink aria-current={name === active ? 'page' : undefined} href={href}>
-            {name}
-          </SidebarLink>
-        </Button>
+          {name}
+        </SidebarLink>
       ))}
     </nav>
   )

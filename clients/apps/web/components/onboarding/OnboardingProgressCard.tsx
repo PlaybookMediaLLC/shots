@@ -10,7 +10,7 @@ import { isTerminal, stageLabel, useOnboardingRun } from './run-progress'
 import { Button } from '@/components/ui/button'
 
 /** A finished run's card stays this long after the run ends, until dismissed. */
-const SHOW_FINISHED_MS = 30 * 60 * 1_000
+const SHOW_FINISHED_MS = 5 * 60 * 1_000
 
 const dismissedKey = (runId: string) => `onboarding-card-dismissed:${runId}`
 
@@ -21,11 +21,27 @@ const HEADINGS: Record<string, string> = {
   partial: 'Enrichment stopped early',
 }
 
+function readDismissed(runId: string): boolean {
+  if (typeof window === 'undefined') return false
+  try {
+    return window.localStorage.getItem(dismissedKey(runId)) === '1'
+  } catch {
+    return false
+  }
+}
+
+function writeDismissed(runId: string): void {
+  if (typeof window === 'undefined') return
+  try {
+    window.localStorage.setItem(dismissedKey(runId), '1')
+  } catch {
+    // Storage unavailable; dismissal still persists for this session in component state.
+  }
+}
+
 function Card({ initial }: { initial: StoredOnboardingRun }) {
   const { lost, run, retry } = useOnboardingRun(initial)
-  const [dismissed, setDismissed] = useState(
-    () => window.localStorage.getItem(dismissedKey(initial.id)) === '1'
-  )
+  const [dismissed, setDismissed] = useState(() => readDismissed(initial.id))
   const running = !isTerminal(run.status)
   const finishedAt = run.completedAt?.getTime() ?? 0
   if (dismissed || (!running && Date.now() - finishedAt > SHOW_FINISHED_MS)) return null
@@ -55,8 +71,8 @@ function Card({ initial }: { initial: StoredOnboardingRun }) {
             aria-label="Dismiss"
             className="text-muted-foreground hover:text-foreground"
             onClick={() => {
-              window.localStorage.setItem(dismissedKey(run.id), '1')
               setDismissed(true)
+              writeDismissed(run.id)
             }}
             type="button"
           >
@@ -89,7 +105,7 @@ function Card({ initial }: { initial: StoredOnboardingRun }) {
         className="w-fit text-xs text-foreground/80 underline underline-offset-4 hover:text-foreground"
         href="/settings/product"
       >
-        Review your profile
+        Review product brief
       </Link>
     </aside>
   )

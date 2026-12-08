@@ -37,13 +37,16 @@ export function WorkspaceDeletionSettings({
 
   return (
     <Section description="Irreversible after the 14-day restore window." title="Danger zone">
-      <Group>
+      <Group className="border-destructive/30">
         <Row
           description="Access stops immediately. You can restore this workspace for 14 days before its data is purged. Two-factor authentication and a fresh sign-in are required."
           label="Delete workspace"
           layout="stacked"
         >
-          <form className="flex w-full flex-col gap-3 sm:flex-row" onSubmit={handleSubmit}>
+          <form
+            className="flex w-full flex-col gap-3 sm:flex-row sm:items-center"
+            onSubmit={handleSubmit}
+          >
             <Input
               aria-label={`Type ${workspaceName} to confirm`}
               className="h-10 rounded-lg sm:max-w-xs"
@@ -51,12 +54,7 @@ export function WorkspaceDeletionSettings({
               placeholder={workspaceName}
               required
             />
-            <Button
-              className="rounded-lg"
-              disabled={isSubmitting}
-              type="submit"
-              variant="destructive"
-            >
+            <Button disabled={isSubmitting} type="submit" variant="destructive">
               {isSubmitting ? 'Scheduling deletion…' : 'Schedule deletion'}
             </Button>
           </form>

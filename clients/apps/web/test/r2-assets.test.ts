@@ -4,6 +4,7 @@ import test, { afterEach } from 'node:test';
 import { getBackgroundCSS, getBackgroundImageUrl } from '../lib/constants/backgrounds';
 import images from '../lib/assets/public-images.json';
 import { getR2ImageUrl, getR2PublicUrl, getResizedImageUrl, isR2AssetUrl } from '../lib/r2'
+import { getOverlayUrl, overlayAssetLabel } from '../lib/r2-overlays'
 
 const originalPublicUrl = process.env.NEXT_PUBLIC_R2_PUBLIC_URL
 afterEach(() => {
@@ -96,4 +97,40 @@ test('custom background URLs are unchanged', () => {
   ]) {
     assert.equal(getBackgroundImageUrl({ type: 'image', value }), value)
   }
+})
+
+test('getR2PublicUrl and getOverlayUrl preserve absolute CDN, blob, and data URLs', () => {
+  const cdn = 'https://shots-assets.oppulence.io/static/080e36eae8d1543428c6/overlay/Cube-Black.png'
+  const blob = 'blob:https://shots.playbookmedia.io/1234'
+  const data = 'data:image/png;base64,AA=='
+
+  delete process.env.NEXT_PUBLIC_R2_PUBLIC_URL
+  assert.equal(getR2PublicUrl(cdn), cdn)
+  assert.equal(getOverlayUrl(cdn), cdn)
+  assert.equal(getR2PublicUrl(blob), blob)
+  assert.equal(getR2PublicUrl(data), data)
+
+  process.env.NEXT_PUBLIC_R2_PUBLIC_URL = 'https://shots-assets.oppulence.io'
+  assert.equal(getR2PublicUrl(cdn), cdn)
+  assert.equal(getOverlayUrl(cdn), cdn)
+
+  assert.equal(overlayAssetLabel('/overlay/Cube Black.png'), 'Cube Black')
+  assert.equal(overlayAssetLabel(cdn), 'Cube Black')
+  assert.equal(
+    overlayAssetLabel(
+      'https://shots-assets.oppulence.io/static/abc/overlay/Sphere-Black_J0R1G4FTa.webp'
+    ),
+    'Sphere Black'
+  )
+  assert.equal(overlayAssetLabel('/overlay/Circle14-Blue_Q6rPGEiJM.webp'), 'Circle 14 Blue')
+  assert.equal(overlayAssetLabel('/overlay/Circle2-Blue_dbyn-_NY_6.webp'), 'Circle 2 Blue')
+  assert.equal(overlayAssetLabel('/overlay/Torus-Knot-Black.webp'), 'Torus Knot Black')
+  assert.equal(overlayAssetLabel('overlays/arrow/arrow-1.svg'), 'arrow 1')
+  assert.equal(overlayAssetLabel('https://cdn.example.com/50%_off.png'), '50% off')
+  assert.equal(overlayAssetLabel('/overlay/100%.png'), '100%')
+  assert.equal(overlayAssetLabel('https://cdn.example.com/'), null)
+  assert.equal(overlayAssetLabel('http://[invalid'), null)
+  assert.equal(overlayAssetLabel(''), null)
+  assert.equal(overlayAssetLabel(data), null)
+  assert.equal(overlayAssetLabel(blob), null)
 })

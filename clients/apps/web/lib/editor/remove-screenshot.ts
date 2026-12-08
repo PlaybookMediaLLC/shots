@@ -9,9 +9,18 @@ import { useImageStore } from '@/lib/store'
  * design does (Start over).
  */
 export function removeScreenshot() {
-  const { activeSlideId, imageName, removeMainImage, removeSlide, slides, timeline, uploadedImageUrl } =
-    useImageStore.getState()
+  const {
+    activeSlideId,
+    imageName,
+    removeMainImage,
+    removeSlide,
+    setActiveAnnotationTool,
+    slides,
+    timeline,
+    uploadedImageUrl,
+  } = useImageStore.getState()
   if (!uploadedImageUrl) return
+  setActiveAnnotationTool(null)
   if (activeSlideId) removeSlide(activeSlideId)
   else removeMainImage()
   // Undo puts back exactly what was removed, even after later edits.

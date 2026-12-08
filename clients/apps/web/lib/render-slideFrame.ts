@@ -2,6 +2,7 @@ import { useImageStore } from "@/lib/store";
 import { usePlaybackStore } from "@/lib/store/playback";
 import { exportSlideFrameAsCanvas } from "./export-slideFrame";
 import { hasMotionContent } from "@/lib/animation/motion-schema";
+import { hasCanvasContent } from "@/lib/editor/canvas-content";
 
 function wait(ms: number) {
   return new Promise((r) => setTimeout(r, ms));
@@ -187,7 +188,8 @@ export async function streamSlidesToEncoder(
   slideDuration?: number
 ): Promise<{ width: number; height: number; totalFrames: number }> {
   // Read a fresh snapshot of the store each time
-  const { slides, slideshow, uploadedImageUrl } = useImageStore.getState();
+  const state = useImageStore.getState();
+  const { slides, slideshow } = state;
 
   // Make an ordered copy so iteration order is deterministic
   const orderedSlides = [...slides];
@@ -197,7 +199,7 @@ export async function streamSlidesToEncoder(
   let globalFrameIndex = 0;
 
   const slideList: (typeof orderedSlides[number] | null)[] =
-    orderedSlides.length > 0 ? orderedSlides : uploadedImageUrl ? [null] : [];
+    orderedSlides.length > 0 ? orderedSlides : hasCanvasContent(state) ? [null] : [];
 
   for (let si = 0; si < slideList.length; si++) {
     throwIfAborted(signal);
@@ -250,7 +252,12 @@ export async function streamAnimationToEncoder(
   const { timeline, slides, slideshow, setActiveSlide } = store;
   const { duration, tracks } = timeline;
 
-  if (tracks.length === 0 && slides.length <= 1 && !hasMotionContent(store.motion)) {
+  if (
+    tracks.length === 0 &&
+    store.animationClips.length === 0 &&
+    slides.length <= 1 &&
+    !hasMotionContent(store.motion)
+  ) {
     throw new Error("No animation tracks to render");
   }
 

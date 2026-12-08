@@ -47,7 +47,7 @@ export default async function WorkflowsPage({ params, searchParams }: WorkflowsP
             Running workflows creates releases and campaign drafts, which need Pro.
           </PlanRequired>
         )}
-        <AreaNavigation label="Automate" items={automateLinks(access.canManage)} />
+        <AreaNavigation alwaysShow label="Automate" items={automateLinks(access.canManage)} />
         <WorkflowsDashboard canManage={access.canManage} key={access.organization.id} />
       </Page>
     </PlatformShell>

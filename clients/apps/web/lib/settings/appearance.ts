@@ -76,6 +76,19 @@ export function parseNavigation(value: string | undefined): z.infer<typeof navig
   return navigationLayoutSchema.catch('expanded').parse(value)
 }
 
+/**
+ * Resolve the default desktop sidebar layout for a shell variant.
+ * Editors always start compact to give the canvas room; workspace pages honor
+ * the user's saved navigation preference.
+ */
+export function resolveNavigationLayout(
+  initial: z.infer<typeof navigationLayoutSchema>,
+  preferred: z.infer<typeof navigationLayoutSchema> | undefined,
+  variant: 'editor' | 'page'
+): z.infer<typeof navigationLayoutSchema> {
+  return variant === 'editor' ? 'compact' : (preferred ?? initial)
+}
+
 /** The width from which a dynamic navigation shows its labels. */
 export const DYNAMIC_NAVIGATION_QUERY = '(min-width: 1280px)'
 

@@ -22,7 +22,7 @@ export default async function WorkflowSourcesPage({
     >
       <Page description="Workflows start from the repositories you watch." title="Repositories">
         <ReturnToWork />
-        <AreaNavigation label="Automate" items={automateLinks(access.canManage)} />
+        <AreaNavigation alwaysShow label="Automate" items={automateLinks(access.canManage)} />
         <WorkflowSources canManage={access.canManage} key={access.organization.id} />
       </Page>
     </PlatformShell>

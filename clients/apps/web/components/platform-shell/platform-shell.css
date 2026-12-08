@@ -3,7 +3,8 @@
    rules out of canvas and export geometry. */
 .platform-shell,
 .platform-overlay {
-  --platform-nav-expanded: 15rem;
+  --platform-nav-expanded: 18.5rem;
+  --platform-nav-utility: 3.5rem;
   --platform-nav-compact: 4.75rem;
   --platform-header-height: 3.5rem;
   --platform-form-width: 55rem;
@@ -124,7 +125,8 @@ body:has(.platform-shell[data-platform-variant='page']) {
   color: var(--muted-foreground);
 }
 
-[data-platform-sidebar] [data-platform-nav][aria-current='page'] {
+[data-platform-sidebar] [data-platform-nav][aria-current='page'],
+[data-platform-sidebar] [data-dual-rail='utility'] [data-platform-nav][aria-current='true'] {
   border-color: var(--border);
   background: var(--card);
   box-shadow: 0 1px 2px rgb(0 0 0 / 5%);
@@ -444,7 +446,8 @@ body:has([data-platform-shell]) [data-slot='button']:active {
 }
 
 @media (forced-colors: active) {
-  [data-platform-sidebar] [data-platform-nav][aria-current='page'] {
+  [data-platform-sidebar] [data-platform-nav][aria-current='page'],
+  [data-platform-sidebar] [data-dual-rail='utility'] [data-platform-nav][aria-current='true'] {
     outline: 2px solid Highlight;
     outline-offset: -2px;
   }

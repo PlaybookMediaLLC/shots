@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { CalendarIcon } from '@phosphor-icons/react/dist/ssr/Calendar'
 import { ImageIcon } from '@phosphor-icons/react/dist/ssr/Image'
 import { ListBulletsIcon } from '@phosphor-icons/react/dist/ssr/ListBullets'
+import { PlugsConnectedIcon } from '@phosphor-icons/react/dist/ssr/PlugsConnected'
 import { PushPinIcon } from '@phosphor-icons/react/dist/ssr/PushPin'
 import { SquaresFourIcon } from '@phosphor-icons/react/dist/ssr/SquaresFour'
 import { VideoCameraIcon } from '@phosphor-icons/react/dist/ssr/VideoCamera'
@@ -162,6 +163,7 @@ export function PostsWorkspace() {
   const {
     beforeLeaveRef,
     canEdit,
+    canManageSets,
     canPublish,
     data,
     libraryError,
@@ -199,8 +201,12 @@ export function PostsWorkspace() {
   const layout = React.useSyncExternalStore(subscribeLayout, readSavedLayout, () => 'list')
   const [expandedLinks, setExpandedLinks] = React.useState<Record<string, boolean>>({})
   const [busyRow, setBusyRow] = React.useState<string | null>(null)
+  const [dismissedOnboarding, setDismissedOnboarding] = React.useState(false)
   const busyRowRef = React.useRef<string | null>(null)
   const canSelect = canEdit || canPublish
+  const connectedAccountCount = data.activeSet?.accounts.length ?? 0
+  const showAudienceOnboarding =
+    data.query.onboarding === 'audience' && !dismissedOnboarding && (canEdit || canManageSets)
 
   const accountById = React.useMemo(() => {
     const map = new Map<string, SetAccount>()
@@ -304,7 +310,7 @@ export function PostsWorkspace() {
 
   return (
     <div
-      className="mx-auto flex w-full max-w-6xl flex-col px-4 pt-5 pb-20 md:px-8 md:py-6"
+      className="flex w-full min-w-0 flex-col px-4 pt-5 pb-20 md:px-8 md:py-6"
       data-posts-workspace="true"
       data-testid="write-rail"
     >
@@ -312,8 +318,8 @@ export function PostsWorkspace() {
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 flex-wrap items-center gap-2.5">
           <h1 className="text-heading font-medium text-foreground">Posts</h1>
-          <div className="w-56 max-w-full" data-tour-id="write-brand">
-            <SocialSetSwitcher />
+          <div className="min-w-0 max-w-full" data-tour-id="write-brand">
+            <SocialSetSwitcher className="w-auto max-w-[min(100%,20rem)] overflow-hidden sm:max-w-sm" />
           </div>
           {data.activeSet ? (
             <Button
@@ -344,6 +350,78 @@ export function PostsWorkspace() {
           {canEdit ? <NewDraftMenu compact /> : null}
         </div>
       </header>
+
+      {/* Studio onboarding welcome banner (?onboarding=audience) */}
+      {showAudienceOnboarding ? (
+        <section
+          aria-label="Get started publishing"
+          className="mt-4 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border bg-card p-4"
+          data-testid="audience-onboarding-banner"
+        >
+          <div className="flex min-w-0 items-start gap-3">
+            <span
+              aria-hidden="true"
+              className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg border border-border bg-foreground/[0.04] text-foreground"
+            >
+              <PlugsConnectedIcon className="size-4" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-sm font-medium text-foreground">
+                {connectedAccountCount === 0
+                  ? 'Connect your first social account to start publishing'
+                  : 'You’re ready to publish'}
+              </p>
+              <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+                {connectedAccountCount === 0
+                  ? 'Connect X, LinkedIn, Bluesky, or Threads — or draft your first post right now.'
+                  : `${connectedAccountCount} ${connectedAccountCount === 1 ? 'account is' : 'accounts are'} connected. Write your first post or craft a visual in Studio.`}
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {connectedAccountCount === 0 ? (
+              <>
+                {canManageSets ? (
+                  <Button asChild size="sm">
+                    <Link href="/settings/publishing-brands">Connect social accounts</Link>
+                  </Button>
+                ) : null}
+                {canEdit ? (
+                  <Button onClick={startDraft} size="sm" type="button" variant="outline">
+                    Write your first draft
+                  </Button>
+                ) : null}
+              </>
+            ) : (
+              <>
+                {canEdit ? (
+                  <>
+                    <Button onClick={startDraft} size="sm" type="button">
+                      Write your first post
+                    </Button>
+                    <Button asChild size="sm" variant="outline">
+                      <Link href="/create">Open Studio</Link>
+                    </Button>
+                  </>
+                ) : null}
+              </>
+            )}
+            <Button
+              aria-label="Dismiss welcome banner"
+              className="touch-hitbox grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground"
+              onClick={() => {
+                setDismissedOnboarding(true)
+                setQuery({ onboarding: undefined })
+              }}
+              size={null}
+              type="button"
+              variant="custom"
+            >
+              <XIcon aria-hidden="true" className="size-3.5" />
+            </Button>
+          </div>
+        </section>
+      ) : null}
 
       {/* Single-row lifecycle tabs with live server counts */}
       <div className="mt-4 border-b border-border" data-tour-id="write-tabs">
@@ -651,7 +729,7 @@ export function PostsWorkspace() {
                 </div>
               </div>
             ) : null}
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
               {shownLibrary.map((draft) => {
                 const shown = { ...draft, ...saved[draft.id] }
                 const destinations = resolveDestinations(shown.channelConnectionIds)
@@ -804,9 +882,9 @@ export function PostsWorkspace() {
                     </TableHead>
                   ) : null}
                   <TableHead className={cn(!canSelect && 'ps-4')}>Post</TableHead>
-                  <TableHead className="hidden w-36 md:table-cell">Platforms</TableHead>
+                  <TableHead className="hidden w-40 md:table-cell">Platforms</TableHead>
                   <TableHead className="hidden w-56 lg:table-cell">Status</TableHead>
-                  <TableHead className="hidden w-28 text-end sm:table-cell">Updated</TableHead>
+                  <TableHead className="hidden w-32 text-end sm:table-cell">Updated</TableHead>
                   <TableHead className="w-px pe-4 text-end whitespace-nowrap">
                     <span className="sr-only">Actions</span>
                   </TableHead>
@@ -844,10 +922,10 @@ export function PostsWorkspace() {
                         </TableCell>
                       ) : null}
                       <TableCell
-                        className={cn('max-w-md py-3 whitespace-normal', !canSelect && 'ps-4')}
+                        className={cn('max-w-0 py-3 whitespace-normal', !canSelect && 'ps-4')}
                       >
                         <Link
-                          className="block"
+                          className="block min-w-0"
                           href={draftHref(draft.id, data.activeSet?.id, undefined, tab)}
                           onClick={(event) => {
                             if (canSelect && (event.shiftKey || selected.length > 0)) {
@@ -856,7 +934,7 @@ export function PostsWorkspace() {
                             }
                           }}
                         >
-                          <div className="flex items-start gap-1.5">
+                          <div className="flex min-w-0 items-start gap-1.5">
                             {shown.pinned ? (
                               <PushPinIcon
                                 aria-label="Pinned"
@@ -864,7 +942,7 @@ export function PostsWorkspace() {
                                 role="img"
                               />
                             ) : null}
-                            <span className="line-clamp-2 text-ui leading-snug text-foreground">
+                            <span className="line-clamp-2 min-w-0 break-words text-ui leading-snug text-foreground">
                               {shown.excerpt || (
                                 <span className="text-muted-foreground">{draftName(shown)}</span>
                               )}
@@ -873,10 +951,10 @@ export function PostsWorkspace() {
                           {((shown.title && shown.title !== 'Untitled draft') ||
                             draft.kind !== 'standard' ||
                             draft.media) && (
-                            <div className="mt-1 flex flex-wrap items-center gap-1.5 text-caption text-muted-foreground">
+                            <div className="mt-1 flex min-w-0 flex-wrap items-center gap-1.5 text-caption text-muted-foreground">
                               <PostMetaBadges draft={draft} />
                               {shown.title && shown.title !== 'Untitled draft' ? (
-                                <span className="truncate">{shown.title}</span>
+                                <span className="min-w-0 max-w-full truncate">{shown.title}</span>
                               ) : null}
                             </div>
                           )}

@@ -17,7 +17,7 @@ test('the release Home preview preserves standalone creation and resumes its sav
   })
   await expect(starters.getByRole('link', { name: /Create a visual/ })).toBeVisible()
   await expect(starters.getByRole('button', { name: /Write a post/ })).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Find an existing release' })).toHaveAttribute(
+  await expect(starters.getByRole('link', { name: 'Releases', exact: true })).toHaveAttribute(
     'href',
     '/campaigns/releases'
   )
@@ -168,7 +168,7 @@ test('Home sends each recent-work kind to its owning collection', async ({ app, 
     'href',
     '/library'
   )
-  await expect(recent.getByText(/Open the full collection below/)).toBeVisible()
+  await expect(recent.getByText(/Open the full collection to find older work/)).toBeVisible()
   await app.open('/create')
   await expect(
     page.getByRole('link', {
@@ -178,15 +178,17 @@ test('Home sends each recent-work kind to its owning collection', async ({ app, 
   ).toBeVisible()
 })
 
-/** Each section with pages, as the sidebar lists them; the first is where the section opens. */
-const SECTIONS = [
-  ['Create', ['New', 'Recent', 'Templates', 'Tools']],
-  ['Campaigns', ['All campaigns', 'Release inbox', 'Deliveries', 'Archived']],
+/** Tabbed areas grouped by mode; the first tab is where each pillar opens. */
+const STUDIO_TAB_AREAS = [
   ['Publish', ['Posts', 'Calendar', 'Bulk tools', 'Analyze', 'Link checks']],
   [
     'Library',
-    ['Screenshots', 'Canvas', 'Story Sets', 'Store screenshots', 'Assets', 'Brand assets'],
+    ['Screenshots', 'Canvas', 'Videos', 'Story Sets', 'Store screenshots', 'Code images', 'Assets'],
   ],
+] as const
+
+const LAUNCHES_TAB_AREAS = [
+  ['Campaigns', ['All campaigns', 'Deliveries', 'Archived']],
   ['Automate', ['Overview', 'Workflows', 'Repositories', 'Runs', 'Deployments']],
 ] as const
 
@@ -199,47 +201,88 @@ test(
     const destinations = sidebar.getByRole('navigation', { name: 'Workspace' })
     const currentPage = sidebar.locator('[aria-current="page"]')
     const markedSections = sidebar.locator('[data-platform-nav][aria-current]')
-    for (const name of ['Home', 'Activity']) {
-      await destinations.getByRole('link', { name, exact: true }).click()
-      await expect(destinations.getByRole('link', { name, exact: true })).toHaveAttribute(
+
+    for (const name of ['Home', 'Brand']) {
+      await sidebar.getByRole('link', { name, exact: true }).click()
+      await expect(sidebar.getByRole('link', { name, exact: true })).toHaveAttribute(
         'aria-current',
         'page'
       )
+      await expect(markedSections).toHaveCount(1)
       await expect(currentPage).toHaveCount(1)
     }
-    for (const [section, pages] of SECTIONS) {
+
+    // Create is the one pillar with an expandable sidebar sub-tree on workspace pages.
+    const createRow = destinations.getByRole('link', { name: 'Create', exact: true })
+    await createRow.click()
+    const createSubpages = sidebar.getByRole('navigation', { name: 'Create', exact: true })
+    for (const name of ['New', 'Recent', 'Templates', 'Tools']) {
+      await createSubpages.getByRole('link', { name, exact: true }).click()
+      await expect(createSubpages.getByRole('link', { name, exact: true })).toHaveAttribute(
+        'aria-current',
+        'page'
+      )
+      await expect(createRow).toHaveAttribute('aria-current', 'true')
+      await expect(markedSections).toHaveCount(1)
+      await expect(currentPage).toHaveCount(1)
+    }
+    // Store screenshots enters the editor shell (compact rail by default); expanding it shows the active sub-link.
+    await createSubpages.getByRole('link', { name: 'Store screenshots', exact: true }).click()
+    await expect(sidebar).toHaveAttribute('data-navigation', 'compact')
+    await expect(createRow).toHaveAttribute('aria-current', 'page')
+    await sidebar.getByRole('button', { name: 'Expand navigation' }).click()
+    await expect(
+      createSubpages.getByRole('link', { name: 'Store screenshots', exact: true })
+    ).toHaveAttribute('aria-current', 'page')
+    await expect(createRow).toHaveAttribute('aria-current', 'true')
+    await expect(markedSections).toHaveCount(1)
+    await expect(currentPage).toHaveCount(1)
+
+    const verifyTabbedArea = async (section: string, pages: readonly string[]) => {
       const row = destinations.getByRole('link', { name: section, exact: true })
       await row.click()
-      const subpages = sidebar.getByRole('navigation', { name: section, exact: true })
-      // A section opens its first page, which has a name of its own.
-      await expect(subpages.getByRole('link', { name: pages[0], exact: true })).toHaveAttribute(
+      const tabs = page.getByRole('navigation', { name: section, exact: true })
+      await expect(tabs.getByRole('link', { name: pages[0], exact: true })).toHaveAttribute(
         'aria-current',
         'page'
       )
       for (const name of pages) {
-        await subpages.getByRole('link', { name, exact: true }).click()
-        await expect(subpages.getByRole('link', { name, exact: true })).toHaveAttribute(
+        await tabs.getByRole('link', { name, exact: true }).click()
+        await expect(tabs.getByRole('link', { name, exact: true })).toHaveAttribute(
           'aria-current',
           'page'
         )
-        // The section stays marked: the sidebar never jumps to another one.
-        await expect(row).toHaveAttribute('aria-current', 'true')
+        await expect(row).toHaveAttribute('aria-current', 'page')
         await expect(markedSections).toHaveCount(1)
         await expect(currentPage).toHaveCount(1)
       }
     }
+
+    for (const [section, pages] of STUDIO_TAB_AREAS) await verifyTabbedArea(section, pages)
+
+    await destinations.getByRole('button', { name: 'Launches', exact: true }).click()
+    await expect(page).toHaveURL(/\/home$/)
+    await destinations.getByRole('link', { name: 'Releases', exact: true }).click()
+    await expect(destinations.getByRole('link', { name: 'Releases', exact: true })).toHaveAttribute(
+      'aria-current',
+      'page'
+    )
+    await expect(markedSections).toHaveCount(1)
+    await expect(currentPage).toHaveCount(1)
+
+    for (const [section, pages] of LAUNCHES_TAB_AREAS) await verifyTabbedArea(section, pages)
   }
 )
 
-test('Activity and Settings stay on screen on a short window, whichever section is open', async ({
+test('Brand and Settings stay on screen on a short window, whichever section is open', async ({
   app,
   page,
 }) => {
   await page.setViewportSize({ width: 1156, height: 600 })
-  for (const path of ['/workflows/overview', '/library']) {
+  for (const path of ['/workflows/overview', '/library', '/create']) {
     await app.open(path)
     const sidebar = page.getByRole('complementary', { name: 'Primary navigation' })
-    for (const name of ['Activity', 'Settings']) {
+    for (const name of ['Brand', 'Settings']) {
       const link = sidebar.getByRole('link', { name, exact: true })
       await expect(link).toBeInViewport({ ratio: 1 })
       // On top where it is drawn: nothing covers or clips it.
@@ -275,18 +318,20 @@ test('Library shows brand kits in place, and leaving Settings returns there', as
     has: page.getByRole('heading', { name: 'Wayfinding kit', exact: true }),
   })
   await expect(card.getByRole('list', { name: 'Colours' })).toContainText('#ff3300')
-  await expect(page).toHaveTitle(/^Brand assets · Library \| Shots$/)
+  await expect(page).toHaveTitle(/^Brand \| Shots$/)
 
-  await page.getByRole('link', { name: 'Edit in Settings' }).click()
+  await page.getByRole('link', { name: 'Brand settings' }).click()
   await expect(page).toHaveURL(/\/settings\/brand-kit$/)
   await page.getByRole('link', { name: 'Back, leave settings', exact: true }).click()
   await expect(page).toHaveURL(/\/library\?view=brand$/)
-  await expect(
-    page
-      .getByRole('navigation', { name: 'Library', exact: true })
-      .first()
-      .getByRole('link', { name: 'Brand assets', exact: true })
-  ).toHaveAttribute('aria-current', 'page')
+  const sidebar = page.getByRole('complementary', { name: 'Primary navigation' })
+  await expect(sidebar.getByRole('link', { name: 'Brand', exact: true })).toHaveAttribute(
+    'aria-current',
+    'page'
+  )
+  await expect(sidebar.getByRole('link', { name: 'Library', exact: true })).not.toHaveAttribute(
+    'aria-current'
+  )
 })
 
 test('a brand’s settings open over the Calendar, on the same pages as Settings', async ({

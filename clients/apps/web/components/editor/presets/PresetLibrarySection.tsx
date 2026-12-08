@@ -51,20 +51,131 @@ function errorMessage(error: unknown): string {
  * rename, duplicate, update, or delete them. Previews show each preset on
  * the current screenshot.
  */
-export function PresetLibrarySection() {
-  const { data: session, isPending } = useHydratedSession()
+function PresetLibraryBody({
+  busy,
+  onDelete,
+  onRename,
+  onRun,
+  signedIn,
+}: {
+  busy: string | null
+  onDelete: (preset: DesignPreset) => void
+  onRename: (preset: DesignPreset) => void
+  onRun: (id: string, action: () => Promise<unknown>, success: string) => Promise<void>
+  signedIn: boolean
+}) {
   const trpcClient = useTRPCClient()
   const { error, loading, presets } = usePresetLibrary()
   const document = useEditorDocument()
   const canvas = useImageStore((state) => state.canvasDimensions)
+
+  React.useEffect(() => {
+    if (signedIn) void loadPresets(trpcClient).catch(() => undefined)
+  }, [signedIn, trpcClient])
+
+  const aspect = canvas ? `${canvas.canvasW} / ${canvas.canvasH}` : '4 / 3'
+
+  if (!signedIn) {
+    return (
+      <p className="px-2 text-[0.6875rem] text-muted-foreground">
+        Sign in to save designs as presets for your workspace.
+      </p>
+    )
+  }
+  if (error) {
+    return (
+      <p className="px-2 text-[0.6875rem] text-destructive" role="alert">
+        {error}
+      </p>
+    )
+  }
+  if (presets.length === 0) {
+    return (
+      <p className="px-2 text-[0.6875rem] text-muted-foreground">
+        {loading
+          ? 'Loading presets…'
+          : 'Save this design as a preset to reuse its layout, frame, background, text, and motion on other screenshots.'}
+      </p>
+    )
+  }
+  return (
+    <ul aria-label="Saved presets" className="grid grid-cols-2 gap-1.5">
+      {presets.map((preset) => (
+        <li className="group relative" key={preset.id}>
+          <Button
+            variant="custom"
+            size={null}
+            aria-label={`Apply preset ${preset.name}`}
+            className="w-full overflow-hidden rounded-md border border-foreground/10 text-left transition-colors hover:border-foreground/25 disabled:opacity-60"
+            disabled={busy !== null}
+            onClick={() =>
+              void onRun(
+                preset.id,
+                () => applyPreset(trpcClient, preset),
+                `Applied “${preset.name}”`
+              )
+            }
+            title={`Apply “${preset.name}” to this screenshot`}
+            type="button"
+          >
+            <div style={{ aspectRatio: aspect }}>
+              <PresetPreview document={document} preset={preset} />
+            </div>
+            <p className="truncate px-1.5 py-1 pr-6 text-[0.625rem] font-medium text-muted-foreground group-hover:text-foreground">
+              {preset.name}
+            </p>
+          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              aria-label={`${preset.name} options`}
+              className="absolute bottom-0.5 right-0.5 grid size-5 place-items-center rounded text-muted-foreground hover:bg-accent hover:text-foreground"
+            >
+              <MoreHorizontalIcon size={12} />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={() => onRename(preset)}>Rename</DropdownMenuItem>
+              <DropdownMenuItem
+                onSelect={() =>
+                  void onRun(
+                    preset.id,
+                    () => duplicatePreset(trpcClient, preset),
+                    `Duplicated “${preset.name}”`
+                  )
+                }
+              >
+                Duplicate
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onSelect={() =>
+                  void onRun(
+                    preset.id,
+                    () => updatePresetFromEditor(trpcClient, preset),
+                    `Updated “${preset.name}” from this design`
+                  )
+                }
+              >
+                Update from this design
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem className="text-destructive" onSelect={() => onDelete(preset)}>
+                Delete…
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+export function PresetLibrarySection() {
+  const { data: session, isPending } = useHydratedSession()
+  const trpcClient = useTRPCClient()
+  const [open, setOpen] = React.useState(false)
   const [saving, setSaving] = React.useState(false)
   const [renaming, setRenaming] = React.useState<DesignPreset | null>(null)
   const [deleting, setDeleting] = React.useState<DesignPreset | null>(null)
   const [busy, setBusy] = React.useState<string | null>(null)
-
-  React.useEffect(() => {
-    if (session) void loadPresets(trpcClient).catch(() => undefined)
-  }, [session, trpcClient])
 
   if (isPending) return null
 
@@ -80,104 +191,36 @@ export function PresetLibrarySection() {
     }
   }
 
-  const aspect = canvas ? `${canvas.canvasW} / ${canvas.canvasH}` : '4 / 3'
-
   return (
-    <SectionWrapper
-      action={
-        session ? (
-          <Button variant="custom" size={null}
-            aria-label="Save design as preset"
-            className="flex h-6 items-center gap-1 rounded-md bg-muted/60 px-2 text-[0.625rem] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-            onClick={() => setSaving(true)}
-            type="button"
-          >
-            <PlusSignIcon size={10} />
-            Save
-          </Button>
-        ) : null
-      }
-      title="My presets"
-    >
-      {!session ? (
-        <p className="px-2 text-[0.6875rem] text-muted-foreground">
-          Sign in to save designs as presets for your workspace.
-        </p>
-      ) : error ? (
-        <p className="px-2 text-[0.6875rem] text-destructive" role="alert">
-          {error}
-        </p>
-      ) : presets.length === 0 ? (
-        <p className="px-2 text-[0.6875rem] text-muted-foreground">
-          {loading
-            ? 'Loading presets…'
-            : 'Save this design as a preset to reuse its layout, frame, background, text, and motion on other screenshots.'}
-        </p>
-      ) : (
-        <ul aria-label="Saved presets" className="grid grid-cols-2 gap-1.5">
-          {presets.map((preset) => (
-            <li className="group relative" key={preset.id}>
-              <Button variant="custom" size={null}
-                aria-label={`Apply preset ${preset.name}`}
-                className="w-full overflow-hidden rounded-md border border-foreground/10 text-left transition-colors hover:border-foreground/25 disabled:opacity-60"
-                disabled={busy !== null}
-                onClick={() =>
-                  run(preset.id, () => applyPreset(trpcClient, preset), `Applied “${preset.name}”`)
-                }
-                title={`Apply “${preset.name}” to this screenshot`}
-                type="button"
-              >
-                <div style={{ aspectRatio: aspect }}>
-                  <PresetPreview document={document} preset={preset} />
-                </div>
-                <p className="truncate px-1.5 py-1 pr-6 text-[0.625rem] font-medium text-muted-foreground group-hover:text-foreground">
-                  {preset.name}
-                </p>
-              </Button>
-              <DropdownMenu>
-                <DropdownMenuTrigger
-                  aria-label={`${preset.name} options`}
-                  className="absolute bottom-0.5 right-0.5 grid size-5 place-items-center rounded text-muted-foreground hover:bg-accent hover:text-foreground"
-                >
-                  <MoreHorizontalIcon size={12} />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem onSelect={() => setRenaming(preset)}>Rename</DropdownMenuItem>
-                  <DropdownMenuItem
-                    onSelect={() =>
-                      run(
-                        preset.id,
-                        () => duplicatePreset(trpcClient, preset),
-                        `Duplicated “${preset.name}”`
-                      )
-                    }
-                  >
-                    Duplicate
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onSelect={() =>
-                      run(
-                        preset.id,
-                        () => updatePresetFromEditor(trpcClient, preset),
-                        `Updated “${preset.name}” from this design`
-                      )
-                    }
-                  >
-                    Update from this design
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    className="text-destructive"
-                    onSelect={() => setDeleting(preset)}
-                  >
-                    Delete…
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </li>
-          ))}
-        </ul>
-      )}
+    <>
+      <SectionWrapper
+        action={
+          session ? (
+            <Button
+              variant="custom"
+              size={null}
+              aria-label="Save design as preset"
+              className="flex h-6 items-center gap-1 rounded-md bg-muted/60 px-2 text-[0.625rem] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+              onClick={() => setSaving(true)}
+              type="button"
+            >
+              <PlusSignIcon size={10} />
+              Save
+            </Button>
+          ) : null
+        }
+        onOpenChange={setOpen}
+        open={open}
+        title="My presets"
+      >
+        <PresetLibraryBody
+          busy={busy}
+          onDelete={setDeleting}
+          onRename={setRenaming}
+          onRun={run}
+          signedIn={Boolean(session)}
+        />
+      </SectionWrapper>
 
       <ProjectNameDialog
         description="A preset keeps this design's layout, frame, background, text, elements, and motion. Your screenshot is not part of it."
@@ -186,6 +229,7 @@ export function PresetLibrarySection() {
         onOpenChange={setSaving}
         onSubmit={async (name) => {
           await savePresetFromEditor(trpcClient, name)
+          setOpen(true)
           toast.success(`Saved preset “${name}”`)
         }}
         open={saving}
@@ -196,7 +240,7 @@ export function PresetLibrarySection() {
         initialName={renaming?.name ?? ''}
         label="Preset name"
         maxLength={100}
-        onOpenChange={(open) => !open && setRenaming(null)}
+        onOpenChange={(nextOpen) => !nextOpen && setRenaming(null)}
         onSubmit={async (name) => {
           if (renaming) await renamePreset(trpcClient, renaming, name)
         }}
@@ -204,7 +248,10 @@ export function PresetLibrarySection() {
         submitLabel="Rename"
         title="Rename preset"
       />
-      <AlertDialog onOpenChange={(open) => !open && setDeleting(null)} open={deleting !== null}>
+      <AlertDialog
+        onOpenChange={(nextOpen) => !nextOpen && setDeleting(null)}
+        open={deleting !== null}
+      >
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Delete “{deleting?.name}”?</AlertDialogTitle>
@@ -231,7 +278,7 @@ export function PresetLibrarySection() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </SectionWrapper>
+    </>
   )
 }
 

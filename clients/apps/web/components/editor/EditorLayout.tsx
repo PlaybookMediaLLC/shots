@@ -20,12 +20,17 @@ import { useImageStore } from '@/lib/store'
 import { useShallow } from 'zustand/react/shallow'
 import { trackEditorOpen } from '@/lib/analytics'
 import { cn } from '@/lib/utils'
-import { hasVisibleMockups, shouldRenderSourceImage } from '@/lib/device-mockups/layouts'
+import {
+  hasEditorContent,
+  nextInspectorOverride,
+  reconcileInspectorOverride,
+  resolveInspectorShown,
+  type InspectorOverride,
+} from '@/lib/editor/canvas-content'
 import { SidebarSimpleIcon } from '@phosphor-icons/react/dist/ssr/SidebarSimple'
 
 const TemplateLibraryDrawer = dynamic(
-  () =>
-    import('@/components/templates/TemplateLibraryDrawer').then((m) => m.TemplateLibraryDrawer),
+  () => import('@/components/templates/TemplateLibraryDrawer').then((m) => m.TemplateLibraryDrawer),
   { ssr: false }
 )
 import { ALLOWED_IMAGE_TYPES, MAX_IMAGE_SIZE } from '@/lib/constants'
@@ -129,29 +134,33 @@ function TemplateMediaPrompt() {
 function EditorMain() {
   const isMobile = useIsMobile()
   const [mobileSheetOpen, setMobileSheetOpen] = React.useState(false)
-  const { uploadedImageUrl, slides, mockups, editorMode, showTimeline, showTemplates, toggleTimeline } =
-    useImageStore(
-      useShallow((state) => ({
-        uploadedImageUrl: state.uploadedImageUrl,
-        slides: state.slides,
-        mockups: state.mockups,
-        editorMode: state.editorMode,
-        showTimeline: state.showTimeline,
-        showTemplates: state.showTemplates,
-        toggleTimeline: state.toggleTimeline,
-      }))
-    )
+  const { hasContent, showTimeline, showTemplates, toggleTimeline } = useImageStore(
+    useShallow((state) => ({
+      hasContent: hasEditorContent(state),
+      showTimeline: state.showTimeline,
+      showTemplates: state.showTemplates,
+      toggleTimeline: state.toggleTimeline,
+    }))
+  )
 
   // enable autosave
   useAutosaveDraft()
   useHistoryGestures()
 
-  const hasSourceContent =
-    (!!uploadedImageUrl || slides.length > 0) && shouldRenderSourceImage(editorMode, mockups)
-  const hasContent = hasSourceContent || (editorMode === 'device' && hasVisibleMockups(mockups))
   const [composeShown, setComposeShown] = React.useState(true)
-  const [inspectorShown, setInspectorShown] = React.useState(true)
+  const [inspectorOverride, setInspectorOverride] = React.useState<InspectorOverride | null>(null)
+  const inspectorShown = resolveInspectorShown(hasContent, inspectorOverride)
+  const [inspectorMounted, setInspectorMounted] = React.useState(false)
   const [templatesMounted, setTemplatesMounted] = React.useState(false)
+  React.useEffect(() => {
+    setInspectorOverride((current) => reconcileInspectorOverride(hasContent, current))
+  }, [hasContent])
+  React.useEffect(() => {
+    if (inspectorShown && !isMobile) setInspectorMounted(true)
+  }, [inspectorShown, isMobile])
+  React.useEffect(() => {
+    if (!isMobile) setMobileSheetOpen(false)
+  }, [isMobile])
   React.useEffect(() => {
     if (showTemplates) setTemplatesMounted(true)
   }, [showTemplates])
@@ -164,7 +173,10 @@ function EditorMain() {
   }
 
   return (
-    <div className="h-[var(--editor-height,100dvh)] flex flex-col bg-background overflow-hidden overscroll-contain">
+    <div
+      className="notranslate h-[var(--editor-height,100dvh)] flex flex-col bg-background overflow-hidden overscroll-contain"
+      translate="no"
+    >
       <EditorPlatformLayer />
 
       <MobileBanner />
@@ -202,7 +214,7 @@ function EditorMain() {
               {/* The canvas can have the whole width; both panels stay mounted to keep their state. */}
               <Button
                 aria-label={composeShown ? 'Hide the tools panel' : 'Show the tools panel'}
-                aria-pressed={!composeShown}
+                aria-expanded={composeShown}
                 className="absolute top-2 left-2 z-20 hidden size-8 px-0 lg:inline-flex"
                 onClick={() => setComposeShown((shown) => !shown)}
                 size="sm"
@@ -212,9 +224,11 @@ function EditorMain() {
               </Button>
               <Button
                 aria-label={inspectorShown ? 'Hide the details panel' : 'Show the details panel'}
-                aria-pressed={!inspectorShown}
+                aria-expanded={inspectorShown}
                 className="absolute top-2 right-2 z-20 hidden size-8 px-0 lg:inline-flex"
-                onClick={() => setInspectorShown((shown) => !shown)}
+                onClick={() =>
+                  setInspectorOverride(nextInspectorOverride(hasContent, inspectorShown))
+                }
                 size="sm"
                 variant="ghost"
               >
@@ -227,7 +241,9 @@ function EditorMain() {
               <TemplateMediaPrompt />
 
               {hasContent && !showTimeline && !isMobile && (
-                <Button variant="custom" size={null}
+                <Button
+                  variant="custom"
+                  size={null}
                   type="button"
                   onClick={toggleTimeline}
                   className={cn(
@@ -248,9 +264,11 @@ function EditorMain() {
             </div>
           </div>
 
-          <div className={inspectorShown ? 'hidden lg:contents' : 'hidden'}>
-            <InspectorPanel />
-          </div>
+          {inspectorMounted || (inspectorShown && !isMobile) ? (
+            <div className={inspectorShown ? 'hidden lg:contents' : 'hidden'}>
+              <InspectorPanel />
+            </div>
+          ) : null}
 
           {isMobile && (
             <Sheet open={mobileSheetOpen} onOpenChange={handleMobileSheetOpenChange}>

@@ -136,7 +136,8 @@ export function AccountMenu({
         </PopoverTrigger>
         <PopoverContent
           align={align}
-          className="platform-overlay w-72 max-w-[calc(100vw-2rem)] p-2"
+          className="platform-overlay max-h-[min(32rem,var(--radix-popover-content-available-height,calc(100dvh-2rem)))] w-72 max-w-[calc(100vw-2rem)] overflow-y-auto p-2"
+          collisionPadding={12}
           side={side}
           onCloseAutoFocus={(event) => {
             if (creationOpen) event.preventDefault()

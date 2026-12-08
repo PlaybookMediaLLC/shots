@@ -1,4 +1,4 @@
-import { campaignLinks } from '@/lib/platform/navigation'
+import { campaignTabLinks } from '@/lib/platform/navigation'
 import { PlatformShell } from '@/components/platform-shell/PlatformShell'
 import { Page, Pill } from '@/components/platform-ui'
 import { SidebarLink } from '@/components/platform-shell/SidebarLink'
@@ -34,7 +34,7 @@ export default async function CampaignDeliveries({
         title="Deliveries"
         description="Campaign posts keep their original review and approval history. Choose a campaign to see where each of its posts is in delivery; freeform posts are in Publish › Calendar."
       >
-        <AreaNavigation label="Campaigns" items={campaignLinks(true)} />
+        <AreaNavigation alwaysShow label="Campaigns" items={campaignTabLinks(true)} />
         <nav aria-label="Choose campaign" className="flex flex-wrap gap-2">
           {campaigns.map((item) => (
             <SidebarLink

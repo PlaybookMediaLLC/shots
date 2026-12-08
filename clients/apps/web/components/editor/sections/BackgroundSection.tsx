@@ -260,7 +260,7 @@ export function BackgroundSection() {
 
   return (
     <>
-      <SectionWrapper title="Light & Shadow" defaultOpen={true}>
+      <SectionWrapper title="Light & Shadow" defaultOpen={false}>
         <div className="space-y-3">
           <div className="grid grid-cols-3 gap-2 p-1">
             <Button variant="custom" size={null}
@@ -457,7 +457,7 @@ export function BackgroundSection() {
         </div>
       </SectionWrapper>
 
-      <SectionWrapper title="Gradients" defaultOpen={true}>
+      <SectionWrapper title="Gradients" defaultOpen={false}>
         <div className="mb-3 grid grid-cols-2 gap-2 px-1">
           <HexColorField
             label="From"

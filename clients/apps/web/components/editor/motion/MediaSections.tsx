@@ -171,11 +171,12 @@ const WEIGHT_CHOICES = captionWeightSchema.options.map((value) => ({
 }))
 
 /** One caption's text and timing. Clearing the text keeps the last words until new ones are typed. */
-function CaptionRow({ item }: { item: CaptionItem }) {
+function CaptionRow({ index, item }: { index: number; item: CaptionItem }) {
   const duration = useImageStore((state) => state.timeline.duration)
   const updateMotion = useImageStore((state) => state.updateMotion)
   const [draft, setDraft] = React.useState(item.text)
   React.useEffect(() => setDraft(item.text), [item.text])
+  const captionLabel = `Caption ${index + 1}`
   return (
     <div
       className="space-y-2 rounded-md border border-foreground/10 p-2"
@@ -197,12 +198,14 @@ function CaptionRow({ item }: { item: CaptionItem }) {
         <p className="text-[0.6875rem] text-destructive">A caption needs some text.</p>
       ) : null}
       <SecondsField
+        ariaLabel={`${captionLabel} start`}
         label="Start"
         max={Math.max(0, Math.min(item.end, duration) - 1) / 1000}
         onChange={(start) => updateMotion((motion) => updateCaption(motion, item.id, { start }))}
         valueMs={item.start}
       />
       <SecondsField
+        ariaLabel={`${captionLabel} end`}
         label="End"
         min={(item.start + 1) / 1000}
         max={duration / 1000}
@@ -243,8 +246,8 @@ export function CaptionsSection() {
       >
         <Add01Icon size={14} /> Add caption at playhead
       </Button>
-      {captions.items.map((item) => (
-        <CaptionRow item={item} key={item.id} />
+      {captions.items.map((item, index) => (
+        <CaptionRow index={index} item={item} key={item.id} />
       ))}
       {captions.items.length > 0 ? (
         <div className="space-y-3 pt-1">

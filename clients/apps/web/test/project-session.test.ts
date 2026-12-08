@@ -5,13 +5,16 @@ import { exportDesignDocument } from '@/lib/design/export'
 import { changedSections } from '@/lib/projects/compare'
 import { trackDraftRestore } from '@/lib/projects/draft-ready'
 import {
+  autosaveDesignAsProject,
   closeProject,
   createProjectFromEditor,
   releaseDraft,
   saveProjectNow,
   startNewDesign,
+  suspendProjectAutosave,
   useProjectSession,
 } from '@/lib/projects/session'
+import { useExportProgress } from '@/hooks/useExportProgress'
 import { useImageStore } from '@/lib/store'
 import type { AppRouter } from '@/lib/trpc/router'
 
@@ -242,4 +245,48 @@ test("another tab's saved project never stands in for this tab's unsaved canvas"
     else delete (globalThis as { localStorage?: unknown }).localStorage
     useImageStore.setState(useImageStore.getInitialState(), true)
   }
+})
+
+test('suspendProjectAutosave defers automatic project creation while a handoff dialog is open', async () => {
+  trackDraftRestore(Promise.resolve())
+  const fake = fakeClient()
+  closeProject()
+  // Reset unlinkedByClosing via startNewDesign on an empty canvas
+  useImageStore.setState(useImageStore.getInitialState(), true)
+  await startNewDesign(fake.client, true)
+  editHeadline('Unsaved handoff preview')
+
+  const resumeA = suspendProjectAutosave()
+  const resumeB = suspendProjectAutosave()
+  try {
+    // Double-calling one resume must not lift another active suspender.
+    resumeA()
+    resumeA()
+    await autosaveDesignAsProject(fake.client)
+    assert.equal(
+      useProjectSession.getState().projectId,
+      null,
+      'overlapping suspender keeps autosave deferred'
+    )
+  } finally {
+    resumeB()
+  }
+
+  await autosaveDesignAsProject(fake.client)
+  assert.notEqual(useProjectSession.getState().projectId, null, 'resumed autosave creates project')
+
+  // Switching or closing a project clears any cached export deliverable from the previous design.
+  useExportProgress
+    .getState()
+    .recordLastExport({ blob: new Blob(['x']), fileName: 'previous-project.png' })
+  assert.notEqual(useExportProgress.getState().lastExport, null)
+  closeProject()
+  assert.equal(useExportProgress.getState().lastExport, null)
+
+  useExportProgress
+    .getState()
+    .recordLastExport({ blob: new Blob(['y']), fileName: 'before-new.png' })
+  await startNewDesign(fake.client, true)
+  assert.equal(useExportProgress.getState().lastExport, null)
+  useImageStore.setState(useImageStore.getInitialState(), true)
 })

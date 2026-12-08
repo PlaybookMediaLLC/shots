@@ -172,11 +172,14 @@ test(
       // 1–3. Workflows is a top-level destination in the workspace sidebar. Two-factor
       // setup left the page in Settings, whose sidebar lists settings, so go back first.
       await page.getByRole('link', { name: 'Back, leave settings', exact: true }).click()
-      await expect(page.getByRole('navigation', { name: 'Workspace' })).toBeVisible()
-      await page
-        .getByRole('navigation', { name: 'Workspace' })
-        .getByRole('link', { name: 'Automate', exact: true })
+      const workspaceNav = page.getByRole('navigation', { name: 'Workspace' })
+      await expect(workspaceNav).toBeVisible()
+      // Returning to /editor mounts the compact editor rail, where the mode switcher is a single toggle button.
+      await workspaceNav
+        .getByRole('button', { name: /^(?:Launches|Workspace mode: Studio\. Switch to Launches)$/ })
         .click()
+      await expect(page).toHaveURL(/\/home$/)
+      await workspaceNav.getByRole('link', { name: 'Automate', exact: true }).click()
       // Automate opens its overview, which says what to do next.
       await expect(page).toHaveURL(/\/workflows\/overview$/)
       await expect(page.getByRole('heading', { name: 'Automate', level: 1 })).toBeVisible()
