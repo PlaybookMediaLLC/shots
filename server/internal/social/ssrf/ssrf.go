@@ -38,11 +38,11 @@ func IsSafePublicHTTPSURL(ctx context.Context, value string) bool {
 		return false
 	}
 	parsed, err := url.Parse(value)
-	if err != nil || parsed.Scheme != "https" || parsed.Hostname() == "" {
+	if err != nil || parsed.Scheme != "https" || parsed.User != nil || parsed.Hostname() == "" {
 		return false
 	}
 	host := strings.ToLower(parsed.Hostname())
-	if host == "localhost" {
+	if !publicnet.IsPublicHost(host) {
 		return false
 	}
 	if _, err := netip.ParseAddr(host); err == nil {

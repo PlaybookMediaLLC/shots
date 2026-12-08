@@ -89,7 +89,7 @@ npm run format:check
 npm run lint -- --max-warnings=0
 npm run typecheck
 npm test
-DATABASE_URL='postgresql://user:password@127.0.0.1:5432/screenshot_studio' npm run build
+npm run build
 ```
 
 Test the happy path, invalid input, missing authentication, missing scope, and an organization-A to organization-B identifier attack. Use `clients/apps/web/scripts/verify-tenant-isolation.ts` when the operation reads or mutates stored tenant data.

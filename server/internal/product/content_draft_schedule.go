@@ -6,6 +6,8 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
+	"net/url"
+	"os"
 	"slices"
 	"strings"
 	"time"
@@ -45,6 +47,37 @@ var draftPlatformChannels = map[string]string{
 // the direct publisher refuses the platform outside e2e builds regardless.
 func EnableE2EDraftPlatform() {
 	draftPlatformChannels["e2e"] = "x"
+}
+
+// EnableE2EDraftPlatformFromEnv enables the E2E draft platform only when
+// PLATFORM_E2E_DRAFT_PLATFORM=enabled AND the process is explicitly running in
+// a non-production/loopback environment. Production Go containers leave
+// NODE_ENV/APP_ENV unset and set public HTTPS origins, so this fails closed.
+func EnableE2EDraftPlatformFromEnv() bool {
+	if os.Getenv("PLATFORM_E2E_DRAFT_PLATFORM") != "enabled" {
+		return false
+	}
+	nodeEnv := strings.ToLower(strings.TrimSpace(os.Getenv("NODE_ENV")))
+	appEnv := strings.ToLower(strings.TrimSpace(os.Getenv("APP_ENV")))
+	if nodeEnv == "production" || appEnv == "production" {
+		return false
+	}
+	explicitNonProd := nodeEnv == "development" || nodeEnv == "test" || appEnv == "development" || appEnv == "test"
+	loopbackOrigin := isLoopbackOrigin(os.Getenv("BETTER_AUTH_URL")) || isLoopbackOrigin(os.Getenv("FRONTEND_URL"))
+	if !explicitNonProd && !loopbackOrigin {
+		return false
+	}
+	EnableE2EDraftPlatform()
+	return true
+}
+
+func isLoopbackOrigin(raw string) bool {
+	parsed, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || parsed.Hostname() == "" {
+		return false
+	}
+	host := strings.ToLower(parsed.Hostname())
+	return host == "localhost" || host == "127.0.0.1" || host == "::1"
 }
 
 // draftChannelLimits is each channel's caption limit; the composer holds the

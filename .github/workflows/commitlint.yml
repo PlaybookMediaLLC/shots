@@ -3,12 +3,12 @@ name: Commitlint
 on:
   pull_request:
     branches: [develop, main]
-    types: [opened, reopened, synchronize, edited]
+    types: [opened, reopened, synchronize]
 
 permissions:
   contents: read
 
-# `edited` fires on every pull request description change; one run is enough.
+# Cancel superseded commitlint runs when new commits are pushed.
 concurrency:
   group: commitlint-${{ github.event.pull_request.number }}
   cancel-in-progress: true

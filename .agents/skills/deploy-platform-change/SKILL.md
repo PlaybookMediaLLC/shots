@@ -1,47 +1,16 @@
 ---
 name: deploy-platform-change
-description: Deliver a Screenshot Studio platform change safely. Use for Docker image changes, Fly or Helm configuration, PlanetScale migrations, Trigger.dev deployment, GitHub Actions, secrets, health checks, or a new development environment.
+description: Deliver a Shots platform change safely across Docker images, Helm charts, DigitalOcean, Cloud Run (Founder Hub API), PostgreSQL migrations, Temporal workers, GitHub Actions, secrets, and health/readiness probes.
 ---
 
-# Deploy Platform Change
+# Deploy a Shots Platform Change
 
-Use the existing small standalone Next.js image. Keep the UI, Better Auth,
-tRPC, and webhook adapters in that one web container. Trigger.dev and social
-work remain separate managed task execution.
+Shots deploys via container images, Helm (`infra/charts/screenshot-studio/`), DigitalOcean, and Go/Ent/Temporal workers. Founder Hub API deploys via `.github/workflows/founder-hub-api-deploy.yml`.
 
-## Delivery sequence
+## Workflow
 
-1. Inspect the changed paths and affected runtime configuration. Keep one
-   change set focused on one deployable concern.
-2. Build the Docker image and call `/api/health` as the non-root runtime user.
-3. Apply and record a reviewed Prisma migration first. PlanetScale Postgres
-   branches do not have deploy requests or automatic schema merging.
-4. Deploy Trigger.dev task changes with the web release when their payload
-   contract changes. Keep a compatible task version during a rolling release.
-5. Deploy the web container to the current Fly regions, US East and US West,
-   then verify health, auth, one tenant request, and one background task.
-
-## GitHub and secrets
-
-- Keep pull-request checks read-only and deployment workflows explicit.
-- Pin workflow actions to reviewed versions and use least-privilege token
-  permissions.
-- Store only references and environment variable names in the repository.
-  Never commit database URLs, R2 credentials, Better Auth secrets, Trigger
-  keys, or provider tokens.
-- Add an upstream-sync workflow only when it opens a reviewable PR; never let
-  it merge changes automatically.
-
-## Environment contract
-
-Use the same names in local, preview, and production: `DATABASE_URL`, Better
-Auth base URL and secret, private R2 bucket settings, Trigger environment key,
-and provider credentials. Keep the social API as an optional local integration fixture;
-it is not the application database or tenant authority.
-
-## Verification
-
-- Run the focused test suite, `npm run lint`, and a production Docker build.
-- Confirm the migration status and rollback or forward-fix plan.
-- Confirm `/api/health`, authenticated organization isolation, an R2 upload,
-  and a harmless task in the target environment.
+1. **Migrations first (expand-and-contract):** Apply additive, zero-downtime SQL migrations (`server/platformmigrations/sql/`) via `server/cmd/platform-migrate` before deploying code that reads new columns. Validate with `make check-queries`.
+2. **Temporal replay safety:** Keep existing `workflow.GetVersion` branches active until all in-flight executions finish; verify with `NewWorkflowReplayer()` tests.
+3. **Probes & secrets:** Keep liveness on `/api/health` and readiness checks on `/api/readyz` (verifying mandatory production env vars). Never expose server secrets via `NEXT_PUBLIC_*`.
+4. **Helm & Docker validation:** Run `helm lint` and `helm template` on `infra/charts/screenshot-studio/`, `python3 -m unittest discover -s infra/digitalocean -p 'test_*.py'`, and verify container builds.
+5. **Promotion flow:** Land work on `develop` first, verify CI + staging, then promote `develop` → `main` with a merge commit.

@@ -138,7 +138,7 @@ func PostWorkflowV2(ctx workflow.Context, input WorkflowInput) (WorkflowResult, 
 			return WorkflowResult{Outcome: OutcomePublished, ProviderID: submitted.ProviderID}, nil
 		}
 
-		result, err := awaitSocialConfirmation(ctx, checkCtx, recordCtx, attempt, job, runID, submitted.ProviderID)
+		result, err := awaitSocialConfirmation(ctx, checkCtx, recordCtx, input, attempt, job, runID, submitted.ProviderID)
 		if err != nil {
 			return WorkflowResult{}, err
 		}
@@ -151,6 +151,7 @@ func awaitSocialConfirmation(
 	ctx workflow.Context,
 	checkCtx workflow.Context,
 	recordCtx workflow.Context,
+	input WorkflowInput,
 	attempt BeginResult,
 	job PreparedPublication,
 	runID string,
@@ -177,6 +178,9 @@ func awaitSocialConfirmation(
 				}
 				if err := completeAttempt(ctx, recordCtx, attempt, job, runID, providerID, nil); err != nil {
 					return WorkflowResult{}, err
+				}
+				if workflow.GetVersion(ctx, "post-async-auto-actions", workflow.DefaultVersion, 1) >= 1 {
+					runAutoActions(ctx, input, job, providerID)
 				}
 				return WorkflowResult{Outcome: OutcomePublished, ProviderID: providerID}, nil
 			case OutcomeFailed:
@@ -316,6 +320,11 @@ func runAutoActions(ctx workflow.Context, input WorkflowInput, job PreparedPubli
 		if err != nil {
 			var failure *temporal.ApplicationError
 			if errors.As(err, &failure) && failure.Type() == FailureUnknownDelivery {
+				return
+			}
+			var timeoutErr *temporal.TimeoutError
+			if errors.As(err, &timeoutErr) &&
+				workflow.GetVersion(ctx, "auto-actions-stop-on-timeout", workflow.DefaultVersion, 1) >= 1 {
 				return
 			}
 			continue

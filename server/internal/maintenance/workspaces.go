@@ -10,7 +10,9 @@ import (
 
 func (s *Store) WorkspaceCleanup(ctx context.Context) (int, error) {
 	// Purges are idempotent: a crash before the transaction commits can resume.
-	if _, err := s.DB.ExecContext(ctx, `UPDATE workspace_deletion SET status='PENDING',"processingAt"=NULL,"updatedAt"=now() WHERE status='PROCESSING' AND "processingAt"<now()-interval '15 minutes'`); err != nil {
+	// Marking lastError='PURGE_TIMEOUT' prevents CancelDeletion from reviving a
+	// workspace whose R2 assets may already have been partially removed.
+	if _, err := s.DB.ExecContext(ctx, `UPDATE workspace_deletion SET status='PENDING',"processingAt"=NULL,"lastError"=COALESCE("lastError",'PURGE_TIMEOUT'),"updatedAt"=now() WHERE status='PROCESSING' AND "processingAt"<now()-interval '15 minutes'`); err != nil {
 		return 0, err
 	}
 	candidates, err := ids(ctx, s.DB, `SELECT id FROM workspace_deletion WHERE status='PENDING' AND "scheduledFor"<=now() ORDER BY ("lastError" IS NOT NULL), "scheduledFor" LIMIT 10`)
@@ -83,6 +85,11 @@ func (s *Store) purgeWorkspace(ctx context.Context, id, org string) error {
 		}
 	}
 	return transaction(ctx, s.DB, func(tx *sql.Tx) error {
+		// Enforce canonical lock order (organization -> workspace_deletion -> child tables)
+		// matching RequestDeletion and ExchangeAgentCode to prevent AB-BA deadlocks (40P01).
+		if _, err := tx.ExecContext(ctx, `SELECT id FROM organization WHERE id=$1 FOR NO KEY UPDATE`, org); err != nil {
+			return err
+		}
 		var status string
 		if err := tx.QueryRowContext(ctx, `SELECT status FROM workspace_deletion WHERE id=$1 AND "organizationId"=$2 FOR UPDATE`, id, org).Scan(&status); err != nil {
 			return err
@@ -127,7 +134,19 @@ func (s *Store) purgeWorkspace(ctx context.Context, id, org string) error {
 				}
 			}
 		}
-		for _, table := range []string{"video_transcode_job", "user_automation_email_log", "platform_kit_export", "platform_kit_review_decision", "platform_kit_source_pin", "platform_kit_member", "platform_kit_artifact_claim", "platform_kit_artifact_revision", "platform_release_kit_revision", "platform_release_kit", "platform_claim_path_binding", "platform_claim_verification", "platform_claim_support", "platform_claim_support_set", "platform_release_claim_version", "platform_release_claim", "platform_evidence_clearance", "platform_release_evidence", "platform_evidence_version", "platform_evidence_source", "platform_release_lineage_binding", "platform_release_lineage", "platform_release_qualification_source", "platform_release_source_observation", "platform_release_source_binding", "platform_release_readiness", "platform_readiness_command_receipt", "platform_release_qualification_decision", "platform_release_qualification_asset", "platform_release_qualification", "frontend_observation", "frontend_activation", "frontend_source", "calendar_mutation", "calendar_note", "analytics_snapshot", "analytics_post", "analytics_account", "platform_notification_inbox", "platform_notification_preference", "platform_notification_seen_action", "platform_notification_delivery", "platform_notification_policy", "platform_slack_connection", "github_observation", "github_production_policy", "github_recovery_scan", "release_automation_node", "release_automation_run", "release_source_event", "release_automation_version", "release_automation", "social_oauth_start", "social_tenant_binding", "github_install_start", "workspace_github_installation", "source_change", "deployment_event", "surface_capture", "product_profile", "conversation_message", "conversation", "launch_run_step", "page_knowledge", "enrichment_record", "ideal_customer_profile", "onboarding_run"} {
+		// DocSync tables use snake_case organization_id (see 20261205100000_docsync.sql).
+		for _, table := range []string{"doc_sync_conflict", "doc_sync_item", "doc_sync_binding", "doc_source_connection", "doc_sync_idempotency"} {
+			var exists bool
+			if err := tx.QueryRowContext(ctx, `SELECT to_regclass($1) IS NOT NULL`, table).Scan(&exists); err != nil {
+				return err
+			}
+			if exists {
+				if _, err := tx.ExecContext(ctx, `DELETE FROM "`+table+`" WHERE "organization_id"=$1`, org); err != nil {
+					return err
+				}
+			}
+		}
+		for _, table := range []string{"agent_authorization", "x_link_post_usage", "workspace_addon", "workspace_credit_grant", "billing_entitlement_event", "workspace_entitlement", "video_transcode_job", "user_automation_email_log", "platform_kit_export", "platform_kit_review_decision", "platform_kit_source_pin", "platform_kit_member", "platform_kit_artifact_claim", "platform_kit_artifact_revision", "platform_release_kit_revision", "platform_release_kit", "platform_claim_path_binding", "platform_claim_verification", "platform_claim_support", "platform_claim_support_set", "platform_release_claim_version", "platform_release_claim", "platform_evidence_clearance", "platform_release_evidence", "platform_evidence_version", "platform_evidence_source", "platform_release_lineage_binding", "platform_release_lineage", "platform_release_qualification_source", "platform_release_source_observation", "platform_release_source_binding", "platform_release_readiness", "platform_readiness_command_receipt", "platform_release_qualification_decision", "platform_release_qualification_asset", "platform_release_qualification", "frontend_observation", "frontend_activation", "frontend_source", "calendar_mutation", "calendar_note", "analytics_snapshot", "analytics_post", "analytics_account", "platform_notification_inbox", "platform_notification_preference", "platform_notification_seen_action", "platform_notification_delivery", "platform_notification_policy", "platform_slack_connection", "github_observation", "github_production_policy", "github_recovery_scan", "release_automation_node", "release_automation_run", "release_source_event", "release_automation_version", "release_automation", "social_oauth_start", "social_tenant_binding", "github_install_start", "workspace_github_installation", "source_change", "deployment_event", "surface_capture", "product_profile", "conversation_message", "conversation", "launch_run_step", "page_knowledge", "enrichment_record", "ideal_customer_profile", "onboarding_run"} {
 			var exists bool
 			if err := tx.QueryRowContext(ctx, `SELECT to_regclass($1) IS NOT NULL`, table).Scan(&exists); err != nil {
 				return err

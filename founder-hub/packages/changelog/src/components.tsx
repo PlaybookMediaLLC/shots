@@ -168,6 +168,7 @@ export const changelogComponents = {
       >
         <Streamdown
           components={baseChangelogComponents}
+          icons={undefined}
           isAnimating={false}
           linkSafety={{ enabled: false }}
         >

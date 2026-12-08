@@ -69,9 +69,10 @@ export function isPublicAddress(address: string): boolean {
       value.startsWith('2001::') ||
       value.startsWith('2001:0:') ||
       value.startsWith('2001:db8:') ||
-      value.startsWith('2001:2:') ||
+      value.startsWith('2001:2::') ||
+      value.startsWith('2001:2:0:') ||
       /^2001:[12][0-9a-f]:/.test(value) ||
-      value.startsWith('3fff:')
+      /^3fff:(?:0?[0-9a-f]{1,3}:|:)/.test(value)
     )
       return false
     return true
@@ -100,20 +101,51 @@ function isReservedNormalizedHost(normalized: string): boolean {
   )
 }
 
+/**
+ * Mirrors server/internal/publicnet.IsPublicHost: rejects single-label internal
+ * names (e.g. "intranet"), malformed/overlong/non-ASCII hostnames, and
+ * non-canonical numeric/octal/hex IPv4 literals (e.g. "0177.0.0.1", "0x7f.0.0.0x1",
+ * "169.254.0xa9fe", "2130706433", "127.1").
+ */
+function hasValidPublicDnsLabel(normalized: string): boolean {
+  if (normalized.length === 0 || normalized.length > 253) {
+    return false
+  }
+  const labels = normalized.split('.')
+  if (labels.length < 2) {
+    return false
+  }
+  for (const label of labels) {
+    if (
+      label.length === 0 ||
+      label.length > 63 ||
+      label.startsWith('-') ||
+      label.endsWith('-') ||
+      !/^[a-z0-9-]+$/.test(label)
+    ) {
+      return false
+    }
+  }
+  const tld = labels[labels.length - 1]
+  return /^[a-z]{2,}$/.test(tld) || /^xn--[a-z0-9-]+$/.test(tld)
+}
+
 /** Whether a hostname targets a local or internal reserved DNS suffix. */
 export function isReservedHostname(hostname: string): boolean {
   return isReservedNormalizedHost(normalizeHost(hostname))
 }
 
 /**
- * Canonical SSRF host/IP block check: rejects reserved local/internal hostnames
- * and any non-public IPv4 or IPv6 literal (including IPv4-mapped IPv6 hex forms).
+ * Canonical SSRF host/IP block check: rejects reserved local/internal hostnames,
+ * single-label hosts, non-canonical numeric IPv4 encodings, and any non-public
+ * IPv4 or IPv6 literal (including IPv4-mapped IPv6 hex forms).
  */
 export function isBlockedAddressOrHost(hostname: string): boolean {
   const normalized = normalizeHost(hostname)
   if (!normalized || isReservedNormalizedHost(normalized)) return true
   const family = isIP(normalized)
-  return family !== 0 && !isPublicAddress(normalized)
+  if (family !== 0) return !isPublicAddress(normalized)
+  return !hasValidPublicDnsLabel(normalized)
 }
 
 

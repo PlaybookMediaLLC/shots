@@ -16,7 +16,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ssrfguard"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publicnet"
 )
 
 const (
@@ -77,10 +77,16 @@ func NewFetcher() *Fetcher {
 			}
 		}
 	}
-	guarded := *ssrfguard.PublicClient()
-	guarded.CheckRedirect = f.checkRedirect(false)
-	f.guarded = &guarded
-	f.plain = &http.Client{Transport: &http.Transport{Proxy: nil, DialContext: (&net.Dialer{Timeout: 10 * time.Second}).DialContext}, CheckRedirect: f.checkRedirect(true)}
+	f.guarded = &http.Client{
+		Timeout:       30 * time.Second,
+		Transport:     publicnet.Transport(),
+		CheckRedirect: f.checkRedirect(false),
+	}
+	f.plain = &http.Client{
+		Timeout:       30 * time.Second,
+		Transport:     &http.Transport{Proxy: nil, DialContext: (&net.Dialer{Timeout: 10 * time.Second}).DialContext},
+		CheckRedirect: f.checkRedirect(true),
+	}
 	return f
 }
 
@@ -99,7 +105,7 @@ func (f *Fetcher) checkRedirect(testHostOnly bool) func(*http.Request, []*http.R
 // CheckURL refuses what onboarding never reads: other schemes, credentials,
 // non-web ports, and local names. The guard checks the dialed address.
 func (f *Fetcher) CheckURL(target *url.URL) error {
-	host := strings.ToLower(target.Hostname())
+	host := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(target.Hostname())), ".")
 	test := f.testHosts[host]
 	switch {
 	case target.Scheme != "http" && target.Scheme != "https":
@@ -110,7 +116,7 @@ func (f *Fetcher) CheckURL(target *url.URL) error {
 		return refused("The link has no host.")
 	case !test && !webPorts[target.Port()]:
 		return refused("Only standard web ports are read.")
-	case !test && (host == "localhost" || strings.HasSuffix(host, ".localhost") || strings.HasSuffix(host, ".local") || strings.HasSuffix(host, ".internal")):
+	case !test && !publicnet.IsPublicHost(host):
 		return refused("Local addresses are not read.")
 	}
 	return nil
@@ -148,7 +154,7 @@ func (f *Fetcher) Get(ctx context.Context, rawURL string, conditional Conditiona
 		switch {
 		case errors.As(err, &fetchErr):
 			return nil, fetchErr
-		case errors.Is(err, ssrfguard.ErrBlocked):
+		case errors.Is(err, publicnet.ErrBlocked):
 			return nil, refused("The site resolves to a private address.")
 		case ctx.Err() != nil:
 			return nil, &FetchError{Reason: "The site took too long to respond.", Retryable: true}

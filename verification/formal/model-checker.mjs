@@ -3,8 +3,9 @@
 // Verifies every reachable state and transition of all registered models AND
 // proves every deliberately defective control model fails with its exact expected
 // counterexample invariant.
-import { existsSync, readFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { spawnSync } from 'node:child_process'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { FORMAL_MODELS } from './models.mjs'
 
@@ -165,7 +166,77 @@ export function verifyAllModels(root = ROOT) {
     })
   }
 
-  return { ok: allPassed, engine: 'explicit-state-bfs-v1', results }
+  const specsDir = join(root, 'verification/specs')
+  const specChecks = []
+  if (existsSync(specsDir)) {
+    for (const entry of readdirSync(specsDir).sort()) {
+      if (!entry.endsWith('.tla')) continue
+      const full = join(specsDir, entry)
+      const moduleName = basename(entry, '.tla')
+      const src = readFileSync(full, 'utf8')
+      const errors = []
+      if (!src.includes(`MODULE ${moduleName}`)) {
+        errors.push(`Missing MODULE ${moduleName} header`)
+      }
+      // Binary subtraction (`a - b`) requires EXTENDS Integers in SANY/TLC; Naturals only defines natural arithmetic.
+      const extendsMatch = src.match(/^\s*EXTENDS\s+([^\n]+)/m)
+      const extendsList = extendsMatch ? extendsMatch[1] : ''
+      const usesBinaryMinus = /[A-Za-z0-9_)\]]\s+-\s+[A-Za-z0-9_(]/.test(
+        src.replace(/\\\*.*$/gm, '').replace(/\(\*[\s\S]*?\*\)/g, '')
+      )
+      if (usesBinaryMinus && /\bNaturals\b/.test(extendsList) && !/\bIntegers\b/.test(extendsList)) {
+        errors.push('Uses binary subtraction (-) with EXTENDS Naturals; must EXTENDS Integers for SANY/TLC')
+      }
+      const cfgPath = join(specsDir, `${moduleName}.cfg`)
+      if (existsSync(cfgPath)) {
+        const cfgSrc = readFileSync(cfgPath, 'utf8')
+        let section = null
+        for (const rawLine of cfgSrc.split('\n')) {
+          const line = rawLine.replace(/\\\*.*$/, '').trim()
+          if (!line) continue
+          if (/^(SPECIFICATION|CONSTANTS|INVARIANTS|PROPERTIES)\b/.test(line)) {
+            section = line.split(/\s+/)[0]
+            const rest = line.slice(section.length).trim()
+            if (section === 'SPECIFICATION' && rest) {
+              if (!new RegExp(`\\b${rest}\\s*==`).test(src)) {
+                errors.push(`${moduleName}.cfg references undeclared SPECIFICATION "${rest}"`)
+              }
+            }
+            continue
+          }
+          if (section === 'INVARIANTS' || section === 'PROPERTIES') {
+            const opName = line.split(/\s+/)[0]
+            if (opName && !new RegExp(`\\b${opName}\\s*==`).test(src)) {
+              errors.push(`${moduleName}.cfg references undeclared ${section} operator "${opName}"`)
+            }
+          } else if (section === 'CONSTANTS') {
+            const constName = line.split(/[=\s]/)[0]
+            if (constName && !new RegExp(`\\bCONSTANTS?\\b[\\s\\S]*?\\b${constName}\\b`).test(src)) {
+              errors.push(`${moduleName}.cfg assigns undeclared CONSTANT "${constName}"`)
+            }
+          }
+        }
+      }
+      let tlcResult = null
+      const tlaJar = process.env.TLA2TOOLS_JAR
+      if (tlaJar && existsSync(tlaJar) && existsSync(cfgPath) && !moduleName.endsWith('Defective')) {
+        const res = spawnSync(
+          'java',
+          ['-XX:+UseParallelGC', '-cp', tlaJar, 'tlc2.TLC', '-deadlock', '-config', cfgPath, full],
+          { cwd: specsDir, encoding: 'utf8', timeout: 60_000 }
+        )
+        const ok = (res.status ?? 1) === 0
+        tlcResult = { ok, exitCode: res.status ?? -1 }
+        if (!ok) {
+          errors.push(`TLC failed (exit ${res.status ?? -1}): ${(res.stderr || res.stdout || '').slice(0, 200)}`)
+        }
+      }
+      if (errors.length > 0) allPassed = false
+      specChecks.push({ file: `verification/specs/${entry}`, ok: errors.length === 0, errors, tlc: tlcResult })
+    }
+  }
+
+  return { ok: allPassed, engine: 'explicit-state-bfs-v1', results, specChecks }
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
@@ -192,6 +263,11 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
         console.log(
           `  ${d.caughtExpected ? 'PASS' : 'FAIL'} [defective control] ${d.id}: expected ${d.expectedViolatedInvariant}, got ${d.actualViolatedInvariant} via ${d.counterexampleTrace?.join(' -> ') ?? 'NONE'}`
         )
+      }
+    }
+    for (const sc of report.specChecks ?? []) {
+      if (!sc.ok) {
+        console.error(`  FAIL ${sc.file}: ${sc.errors.join('; ')}`)
       }
     }
   }

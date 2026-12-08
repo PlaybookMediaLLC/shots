@@ -1,17 +1,15 @@
 {
-  "schemaVersion": 1,
-  "description": "Cryptographic baseline of the pre-existing AGENTS.md (lines 1-481) prior to appending the mandatory golden path verification section. Used by verification/verify-integrity.mjs to prove zero pre-existing lines were removed, shortened, reordered, or edited.",
-  "originalPrefixBytes": 28642,
-  "originalPrefixLines": 481,
-  "originalPrefixSha256": "99ab15f4cbdb50ee8ccfe412f88918d1829d7e105c80b099a35b78044cc6f12e",
-  "requiredAppendedHeading": "## Mandatory Golden Path Protection and Regression Verification",
-  "requiredSubheadings": [
-    "### Canonical sources of truth",
-    "### Mandatory pre-implementation workflow",
-    "### Mandatory implementation requirements",
-    "### Mandatory post-implementation workflow",
-    "### Prohibited agent behavior",
-    "### Protected verification files"
+  "schemaVersion": 2,
+  "description": "Semantic invariant and size-budget baseline for AGENTS.md and founder-hub/AGENTS.md (ADR-0011). Enforces preservation of mandatory engineering/verification invariants while preventing prompt bloat and lost-in-the-middle degradation.",
+  "maxRootAgentsBytes": 12288,
+  "maxFounderHubAgentsBytes": 10240,
+  "requiredHeadings": [
+    "## Repository layout",
+    "## Reuse before writing new code",
+    "## Engineering standards",
+    "## Mandatory workflow (implement, verify, review, video evidence)",
+    "## Mandatory Golden Path Protection and Regression Verification",
+    "### Prohibited agent behavior"
   ],
   "requiredReferences": [
     "verification/golden-paths.json",
@@ -21,6 +19,11 @@
     "docs/adr/README.md",
     "verification/change-impact.mjs",
     "verification/validate-registry.mjs",
-    "verification/verify-integrity.mjs"
+    "verification/verify-integrity.mjs",
+    "verification/verify-agent-instructions.mjs",
+    "verification/smt/verify-policies.py",
+    "UNKNOWN_DELIVERY",
+    "web/lib/auth/access.ts",
+    "pr-video-evidence"
   ]
 }

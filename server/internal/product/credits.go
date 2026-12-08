@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	entsql "entgo.io/ent/dialect/sql"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/auditlog"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/organization"
@@ -109,31 +110,61 @@ func (c *Configuration) creditBalance(ctx context.Context, org string) (int, err
 	return balance, nil
 }
 
-// drawCredits takes up to amount from purchased packs, oldest first, and
-// returns how much it took and the balance left. Each take is a conditional
-// update, so concurrent draws never take the same credit twice.
+// drawCredits atomically takes amount from purchased packs, oldest first, inside
+// a single transaction locked FOR UPDATE. If total remaining credits across all
+// packs are less than amount, zero credits are deducted so partial draws never
+// burn purchased credits on rejected requests.
 func (c *Configuration) drawCredits(ctx context.Context, org string, amount int) (taken, balance int, err error) {
-	// ponytail: one pass; a grant raced empty is skipped, not retried, so a
-	// concurrent draw can refuse a call while another pack still has credit.
-	grants, err := c.creditGrants(ctx, org)
+	if amount <= 0 {
+		bal, err := c.creditBalance(ctx, org)
+		return 0, bal, err
+	}
+	tx, err := c.client.Tx(ctx)
 	if err != nil {
 		return 0, 0, err
 	}
-	for _, grant := range grants {
-		take := min(amount-taken, grant.Remaining)
-		if take > 0 {
-			updated, err := c.client.WorkspaceCreditGrant.Update().
-				Where(workspacecreditgrant.ID(grant.ID), workspacecreditgrant.RemainingGTE(take)).
-				AddRemaining(-take).Save(ctx)
-			if err != nil {
-				return taken, 0, err
-			}
-			if updated == 1 {
-				taken += take
-				grant.Remaining -= take
-			}
-		}
-		balance += grant.Remaining
+	defer tx.Rollback()
+	type lockedGrant struct {
+		id        string
+		remaining int
 	}
-	return taken, balance, nil
+	var grants []lockedGrant
+	totalAvailable := 0
+	if err := tx.PlatformQuery(ctx,
+		`SELECT id, remaining FROM workspace_credit_grant WHERE "organizationId" = $1 AND remaining > 0 ORDER BY "createdAt" ASC, id ASC FOR UPDATE`,
+		[]any{org},
+		func(row entsql.ColumnScanner) error {
+			var g lockedGrant
+			if err := row.Scan(&g.id, &g.remaining); err != nil {
+				return err
+			}
+			grants = append(grants, g)
+			totalAvailable += g.remaining
+			return nil
+		}); err != nil {
+		return 0, 0, err
+	}
+	if totalAvailable < amount {
+		return 0, totalAvailable, nil
+	}
+	for _, grant := range grants {
+		take := min(amount-taken, grant.remaining)
+		if take <= 0 {
+			break
+		}
+		updated, err := tx.WorkspaceCreditGrant.Update().
+			Where(workspacecreditgrant.ID(grant.id), workspacecreditgrant.RemainingGTE(take)).
+			AddRemaining(-take).Save(ctx)
+		if err != nil {
+			return 0, 0, err
+		}
+		if updated != 1 {
+			return 0, 0, fmt.Errorf("credit grant %s changed under lock", grant.id)
+		}
+		taken += take
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, 0, err
+	}
+	return taken, totalAvailable - taken, nil
 }

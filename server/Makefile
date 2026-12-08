@@ -1,4 +1,4 @@
-.PHONY: generate fmt fmt-check test race vet check build ci-check
+.PHONY: generate fmt fmt-check test race vet lint check build ci-check
 
 # The packages whose tests run under the race detector. This list is the one
 # source of truth: CI runs `make race`, so a package added here is covered
@@ -14,21 +14,28 @@ RACE_PACKAGES := \
 	./internal/docsync \
 	./internal/enrichment \
 	./internal/httpapi \
+	./internal/httpguard \
 	./internal/maintenance \
 	./internal/mcp \
 	./internal/media \
 	./internal/notifications \
 	./internal/onboarding \
+	./internal/publicnet \
 	./internal/publishing \
+	./internal/quota \
 	./internal/shotsapi \
+	./internal/social/ssrf \
 	./internal/social/tenantpublishing \
 	./internal/socialapi \
 	./internal/socialconnect \
+	./internal/telemetry \
 	./internal/temporaldocsync \
 	./internal/temporalmaintenance \
 	./internal/temporalonboarding \
 	./internal/temporalpublishing \
-	./internal/workspaceplan
+	./internal/webhooks \
+	./internal/workspaceplan \
+	./internal/workspaceroles
 
 # `go test ./...` would run every race package's tests a second time, without
 # the detector, against the one shared test database. Exclude them by their
@@ -90,6 +97,10 @@ race:
 
 vet:
 	go vet ./...
+
+lint:
+	@command -v golangci-lint >/dev/null 2>&1 || { echo "golangci-lint not installed; see server/.golangci.yml"; exit 1; }
+	golangci-lint run ./...
 
 check: generate fmt-check test race vet
 	git diff --exit-code -- ent internal/social/ent internal/frontenddeploy/vercelapi/client.gen.go

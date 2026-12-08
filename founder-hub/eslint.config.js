@@ -8,6 +8,7 @@ export default defineConfig(
       "**/target/**",
       "**/dist/**",
       "**/node_modules/**",
+      "**/generated/**",
       "**/*.gen.*",
       "apps/desktop/src/i18n/locales/*/messages.ts",
     ],
@@ -18,6 +19,15 @@ export default defineConfig(
       tseslint.configs.base,
       ...pluginQuery.configs["flat/recommended"],
     ],
+  },
+  {
+    files: [
+      "apps/web/**/*.{ts,tsx}",
+      "apps/desktop/**/*.{ts,tsx}",
+      "apps/mobile/**/*.{ts,tsx}",
+      "packages/**/*.{ts,tsx}",
+    ],
+    extends: [tseslint.configs.base],
     rules: {
       "no-restricted-imports": [
         "error",
@@ -28,6 +38,11 @@ export default defineConfig(
               importNames: ["Toaster"],
               message:
                 "Use Toaster from @anlg/ui/components/ui/toast for Hugeicons.",
+            },
+            {
+              name: "framer-motion",
+              message:
+                "Import from motion/react instead of framer-motion (founder-hub/AGENTS.md).",
             },
           ],
           patterns: [
@@ -59,6 +74,12 @@ export default defineConfig(
             "Pass streamdownIcons from @anlg/ui/components/streamdown-icons so markdown controls use Hugeicons.",
         },
       ],
+    },
+  },
+  {
+    files: ["packages/ui/src/components/icons.tsx"],
+    rules: {
+      "no-restricted-imports": "off",
     },
   },
 );

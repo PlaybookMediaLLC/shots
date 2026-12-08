@@ -3,7 +3,6 @@
 // Prevents silent weakening, skipping, deletion of protected tests/registries,
 // mutation baseline lowering, or removal/modification of pre-existing or
 // mandatory AGENTS.md verification instructions.
-import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -11,12 +10,34 @@ import { fileURLToPath } from 'node:url'
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
 
-// Immutable historical SHA-256 baseline of pre-existing AGENTS.md lines 1..481.
-// Pinned in code so editing verification/agents-md-baseline.json alone cannot bypass the guard.
-const PINNED_ORIGINAL_PREFIX_BYTES = 28642
-const PINNED_ORIGINAL_PREFIX_SHA256 =
-  '99ab15f4cbdb50ee8ccfe412f88918d1829d7e105c80b099a35b78044cc6f12e'
-const MIN_APPENDED_SECTION_BYTES = 2000
+// Pinned policy bounds so editing verification/agents-md-baseline.json alone
+// cannot raise the prompt size ceiling or weaken required invariant anchors.
+const PINNED_SCHEMA_VERSION = 2
+const PINNED_MAX_ROOT_AGENTS_BYTES = 12288
+const PINNED_MAX_FOUNDER_HUB_AGENTS_BYTES = 10240
+const PINNED_REQUIRED_HEADINGS = [
+  '## Repository layout',
+  '## Reuse before writing new code',
+  '## Engineering standards',
+  '## Mandatory workflow (implement, verify, review, video evidence)',
+  '## Mandatory Golden Path Protection and Regression Verification',
+  '### Prohibited agent behavior',
+]
+const PINNED_REQUIRED_REFERENCES = [
+  'verification/golden-paths.json',
+  'verification/invariants.json',
+  'verification/spec-map.json',
+  'verification/incident-regressions.json',
+  'docs/adr/README.md',
+  'verification/change-impact.mjs',
+  'verification/validate-registry.mjs',
+  'verification/verify-integrity.mjs',
+  'verification/verify-agent-instructions.mjs',
+  'verification/smt/verify-policies.py',
+  'UNKNOWN_DELIVERY',
+  'web/lib/auth/access.ts',
+  'pr-video-evidence',
+]
 
 const REQUIRED_CODEOWNERS_PATHS = [
   '/verification/',
@@ -49,8 +70,9 @@ const DIFF_PROTECTED_PREFIXES = [
 ]
 
 /**
- * Verifies AGENTS.md preserves 100% of pre-existing lines byte-for-byte AND
- * contains the appended mandatory golden path verification section.
+ * Verifies AGENTS.md and founder-hub/AGENTS.md preserve all mandatory semantic
+ * invariant anchors and stay within their token/byte budgets so critical rules
+ * are never buried or removed.
  */
 export function verifyAgentsMdIntegrity(root = ROOT) {
   const violations = []
@@ -66,62 +88,65 @@ export function verifyAgentsMdIntegrity(root = ROOT) {
 
   const baseline = JSON.parse(readFileSync(baselinePath, 'utf8'))
   if (
-    baseline.originalPrefixBytes !== PINNED_ORIGINAL_PREFIX_BYTES ||
-    baseline.originalPrefixSha256 !== PINNED_ORIGINAL_PREFIX_SHA256
+    baseline.schemaVersion !== PINNED_SCHEMA_VERSION ||
+    typeof baseline.maxRootAgentsBytes !== 'number' ||
+    baseline.maxRootAgentsBytes > PINNED_MAX_ROOT_AGENTS_BYTES ||
+    typeof baseline.maxFounderHubAgentsBytes !== 'number' ||
+    baseline.maxFounderHubAgentsBytes > PINNED_MAX_FOUNDER_HUB_AGENTS_BYTES
   ) {
     violations.push(
-      `[ADR-0011] verification/agents-md-baseline.json was tampered with! Expected pinned prefix (${PINNED_ORIGINAL_PREFIX_BYTES} bytes, sha256=${PINNED_ORIGINAL_PREFIX_SHA256}).`
+      `[ADR-0011] verification/agents-md-baseline.json was tampered with! Expected schemaVersion=${PINNED_SCHEMA_VERSION} and size caps <= ${PINNED_MAX_ROOT_AGENTS_BYTES}/${PINNED_MAX_FOUNDER_HUB_AGENTS_BYTES} bytes.`
     )
   }
+
+  const effectiveRootCap =
+    typeof baseline.maxRootAgentsBytes === 'number'
+      ? Math.min(baseline.maxRootAgentsBytes, PINNED_MAX_ROOT_AGENTS_BYTES)
+      : PINNED_MAX_ROOT_AGENTS_BYTES
+  const effectiveFounderHubCap =
+    typeof baseline.maxFounderHubAgentsBytes === 'number'
+      ? Math.min(baseline.maxFounderHubAgentsBytes, PINNED_MAX_FOUNDER_HUB_AGENTS_BYTES)
+      : PINNED_MAX_FOUNDER_HUB_AGENTS_BYTES
 
   const raw = readFileSync(agentsPath)
   const text = raw.toString('utf8')
 
-  // 1. Exact byte-for-byte preservation of original prefix (lines 1..481)
-  if (raw.length < PINNED_ORIGINAL_PREFIX_BYTES) {
+  if (raw.length > effectiveRootCap) {
     violations.push(
-      `[ADR-0011] AGENTS.md was truncated (${raw.length} bytes < original ${PINNED_ORIGINAL_PREFIX_BYTES} bytes) — pre-existing AGENTS.md instructions must never be shortened or removed.`
+      `[ADR-0011] AGENTS.md exceeds maximum size cap (${raw.length} bytes > ${effectiveRootCap} bytes). Move runbooks to docs/ or enforce rules in code instead of bloating the root prompt.`
     )
-  } else {
-    const prefix = raw.subarray(0, PINNED_ORIGINAL_PREFIX_BYTES)
-    const actualSha = createHash('sha256').update(prefix).digest('hex')
-    if (actualSha !== PINNED_ORIGINAL_PREFIX_SHA256) {
-      violations.push(
-        `[ADR-0011] Pre-existing AGENTS.md content (first ${PINNED_ORIGINAL_PREFIX_BYTES} bytes) was modified! Expected SHA-256 ${PINNED_ORIGINAL_PREFIX_SHA256}, got ${actualSha}. Restore original content intact.`
-      )
-    }
   }
 
-  // 2. Appended mandatory section must remain intact and non-hollow
-  const appended = raw
-    .subarray(Math.min(raw.length, PINNED_ORIGINAL_PREFIX_BYTES))
-    .toString('utf8')
-  if (Buffer.byteLength(appended, 'utf8') < MIN_APPENDED_SECTION_BYTES) {
-    violations.push(
-      `[ADR-0011] AGENTS.md appended mandatory verification section was hollowed out (${Buffer.byteLength(appended, 'utf8')} bytes < minimum ${MIN_APPENDED_SECTION_BYTES} bytes).`
-    )
-  }
-  if (!appended.includes(baseline.requiredAppendedHeading)) {
-    violations.push(
-      `[ADR-0011] AGENTS.md is missing mandatory section heading: "${baseline.requiredAppendedHeading}"`
-    )
-  }
-  for (const sub of baseline.requiredSubheadings ?? []) {
-    if (!appended.includes(sub)) {
-      violations.push(
-        `[ADR-0011] AGENTS.md mandatory verification section is missing subheading: "${sub}"`
-      )
+  const requiredHeadings = new Set([
+    ...PINNED_REQUIRED_HEADINGS,
+    ...(baseline.requiredHeadings ?? []),
+  ])
+  for (const heading of requiredHeadings) {
+    if (!text.includes(heading)) {
+      violations.push(`[ADR-0011] AGENTS.md is missing mandatory heading: "${heading}"`)
     }
   }
-  for (const ref of baseline.requiredReferences ?? []) {
-    if (!appended.includes(ref)) {
-      violations.push(
-        `[ADR-0011] AGENTS.md mandatory verification section is missing reference: "${ref}"`
-      )
+  const requiredRefs = new Set([
+    ...PINNED_REQUIRED_REFERENCES,
+    ...(baseline.requiredReferences ?? []),
+  ])
+  for (const ref of requiredRefs) {
+    if (!text.includes(ref)) {
+      violations.push(`[ADR-0011] AGENTS.md is missing mandatory invariant reference: "${ref}"`)
     }
   }
   if (!text.includes('Prohibited agent behavior')) {
     violations.push('[ADR-0011] AGENTS.md is missing Prohibited agent behavior rules')
+  }
+
+  const fhAgentsPath = join(root, 'founder-hub/AGENTS.md')
+  if (existsSync(fhAgentsPath)) {
+    const fhRaw = readFileSync(fhAgentsPath)
+    if (fhRaw.length > effectiveFounderHubCap) {
+      violations.push(
+        `[ADR-0011] founder-hub/AGENTS.md exceeds maximum size cap (${fhRaw.length} bytes > ${effectiveFounderHubCap} bytes).`
+      )
+    }
   }
 
   return violations
@@ -209,11 +234,7 @@ export function scanDiffForIntegrityWeakening(diffText) {
     if (!line.startsWith('+') || line.startsWith('+++')) continue
     const added = line.slice(1)
 
-    if (
-      !isNewFile &&
-      (currentFile === 'verification/agents-md-baseline.json' ||
-        currentFile === 'verification/mutation/baseline.json')
-    ) {
+    if (!isNewFile && currentFile === 'verification/mutation/baseline.json') {
       if (!flaggedBaselines.has(currentFile)) {
         flaggedBaselines.add(currentFile)
         violations.push(

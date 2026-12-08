@@ -1,0 +1,36 @@
+#!/usr/bin/env sh
+# Fast pre-commit guardrail (<2s): blocks leaked secrets in staged changes and
+# catches obvious formatting errors in staged Go blobs before they become fixup commits.
+set -eu
+
+ROOT_DIR="$(git rev-parse --show-toplevel)"
+cd "$ROOT_DIR"
+
+if [ "${SHOTS_SKIP_PRE_COMMIT:-0}" = "1" ]; then
+  exit 0
+fi
+
+# Scan staged changes for secrets before committing.
+node dev/secret-scan.mjs --staged
+
+# Verify Go formatting on staged .go blobs (including server/ent/schema/*.go,
+# excluding generated Ent code) when gofmt is available.
+if command -v gofmt >/dev/null 2>&1; then
+  staged_go="$(git diff --cached --name-only --diff-filter=ACM -- 'server/*.go' 'server/**/*.go' || true)"
+  unformatted=""
+  for file in $staged_go; do
+    case "$file" in
+      server/ent/schema/*.go|server/internal/social/ent/schema/*.go) ;;
+      server/ent/*|server/internal/social/ent/*|*.gen.go) continue ;;
+    esac
+    if [ -n "$(git show ":$file" | gofmt -l)" ]; then
+      unformatted="${unformatted}${file}
+"
+    fi
+  done
+  if [ -n "$unformatted" ]; then
+    echo "Unformatted Go files staged (run 'make -C server fmt' and re-stage):" >&2
+    printf '%s' "$unformatted" >&2
+    exit 1
+  fi
+fi

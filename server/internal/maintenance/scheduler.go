@@ -3,12 +3,15 @@ package maintenance
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"math/rand/v2"
 	"os"
+	"runtime/debug"
 	"sync"
 	"time"
 
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/telemetry"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
@@ -162,14 +165,19 @@ func (s *Scheduler) runOnce(ctx context.Context, job PollJob, sem chan struct{})
 	jobCtx, cancel := context.WithTimeout(ctx, defaultPollTimeout)
 	defer cancel()
 
+	started := time.Now()
 	jobCtx, span := otel.Tracer("screenshot-studio/maintenance").Start(jobCtx, "maintenance."+job.Name)
 	span.SetAttributes(attribute.String("maintenance.job", job.Name))
 	defer span.End()
 
 	defer func() {
 		if r := recover(); r != nil {
-			span.SetStatus(codes.Error, "maintenance job panicked")
-			slog.ErrorContext(jobCtx, "maintenance job panicked", "job", job.Name)
+			scrubbed := telemetry.Scrub(fmt.Sprint(r))
+			stack := telemetry.Scrub(string(debug.Stack()))
+			span.SetStatus(codes.Error, "maintenance job panicked: "+scrubbed)
+			span.RecordError(fmt.Errorf("panic: %s", scrubbed))
+			slog.ErrorContext(jobCtx, "maintenance job panicked", "job", job.Name, "panic", scrubbed, "stack", stack)
+			telemetry.RecordMaintenanceJob(jobCtx, job.Name, "panic", time.Since(started).Seconds())
 			err = errJobPanicked
 		}
 	}()
@@ -178,13 +186,19 @@ func (s *Scheduler) runOnce(ctx context.Context, job PollJob, sem chan struct{})
 	span.SetAttributes(attribute.Int("maintenance.count", count))
 	if err != nil {
 		if ctx.Err() != nil {
+			telemetry.RecordMaintenanceJob(jobCtx, job.Name, "canceled", time.Since(started).Seconds())
 			return count, err
 		}
-		// SQL/provider errors can contain data or credentials. Keep logs and traces safe.
-		span.SetStatus(codes.Error, "maintenance job failed")
-		slog.ErrorContext(jobCtx, "maintenance job failed", "job", job.Name)
+		// SQL/provider errors can contain data or credentials. Keep logs and traces safe
+		// while preserving error type and scrubbed summary for alerting.
+		errType := fmt.Sprintf("%T", err)
+		span.SetStatus(codes.Error, "maintenance job failed: "+errType)
+		span.SetAttributes(attribute.String("error.type", errType))
+		slog.ErrorContext(jobCtx, "maintenance job failed", "job", job.Name, "errorType", errType, "error", telemetry.Scrub(err.Error()))
+		telemetry.RecordMaintenanceJob(jobCtx, job.Name, "error", time.Since(started).Seconds())
 		return count, err
 	}
+	telemetry.RecordMaintenanceJob(jobCtx, job.Name, "ok", time.Since(started).Seconds())
 	if count > 0 {
 		slog.InfoContext(jobCtx, "maintenance job completed", "job", job.Name, "count", count)
 	}

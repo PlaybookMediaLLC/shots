@@ -91,7 +91,7 @@
       "title": "Workspace Deletion Monotonic Lifecycle & Agent OAuth Single-Use PKCE Exchange",
       "tlaFile": "verification/specs/WorkspaceDeletionAndOAuth.tla",
       "defectiveTlaFile": "verification/specs/WorkspaceDeletionAndOAuthDefective.tla",
-      "expectedDefectiveViolation": "PurgeIrreversible",
+      "expectedDefectiveViolation": "NoUserOverwriteProcessing",
       "goldenPaths": ["GP-03", "GP-12"],
       "invariants": ["INV-12", "INV-14"],
       "bounds": { "Workspaces": 1, "Codes": 1 },

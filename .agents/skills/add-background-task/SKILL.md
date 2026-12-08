@@ -1,44 +1,19 @@
 ---
 name: add-background-task
-description: Add or change a Screenshot Studio Go/Temporal background task. Use for artifact generation, media processing, Steel capture, scheduled delivery, provider reconciliation, retries, queues, outbox dispatch, or task observability.
+description: Add or change a Shots Go/Temporal background workflow or maintenance poller. Use for artifact generation, media processing, capture jobs, scheduled delivery, provider reconciliation, retries, queues, outbox dispatch, or task observability.
 ---
 
-# Add Background Task
+# Add or Change a Shots Background Task (Go + Temporal)
 
-Read the current deployment guide in `docs/digitalocean-deployment.md` and
-`server/internal/temporalmaintenance` / `server/internal/maintenance`.
-RFCs 050, 015, 011, 035 describe the original design; their Trigger.dev runtime has been replaced. A task executes a durable side
-effect; PlanetScale remains the tenant state and authorization source.
+Temporal (`server/internal/temporal*`) owns durable customer workflows, and `server/internal/maintenance/scheduler.go` owns high-frequency DB-locked pollers. PostgreSQL via Go Ent (`server/ent/schema/` + `server/platformmigrations/sql/`) owns all durable state.
 
-## Task contract
+## Workflow
 
-1. Define the business event, record lifecycle, queue, concurrency key, and
-   retry classes before writing task code.
-2. Write the state transition, audit event, and `OutboxEvent` in one database
-   transaction. Dispatch after commit.
-3. Send only stable IDs, versions, idempotency key, and request ID to Temporal.
-   Do not send sessions, raw keys, provider tokens, or R2 signed URLs.
-4. Re-read the record, organization status, approval, and connection state
-   immediately before an external side effect.
-5. Atomically claim the business action, save a receipt or safe failure code,
-   and make retries return when the prior action completed.
-
-Implement activities in Go and register durable Temporal schedules in the Go
-orchestrator. Do not add Trigger.dev tasks or call TypeScript handlers from a
-Temporal activity. Prisma migrations remain the schema authority.
-
-## Queue rules
-
-- Give costly work an explicit queue and tenant or connection concurrency key.
-- Limit captures by organization and publishing by channel connection.
-- Separate retryable, permanent, security, and unknown errors.
-- Reconcile an unknown provider result before attempting a second publication.
-- Schedule from durable PlanetScale state; do not rely on long-lived task waits
-  for calendar dates beyond the supported queue window.
-
-## Verification
-
-- Test duplicate dispatch, crash after commit, retry after provider timeout,
-  cancelled release, revoked approval, and cross-tenant IDs.
-- Check task logs contain IDs and redacted metadata only.
-- Measure queue age, duplicate side effects, failure rate, and worker cost.
+1. Choose the right runtime:
+   - **Customer-triggered durable work** (publishing, capture, docsync, onboarding, batches, release automation): Temporal workflow in `server/internal/temporal<domain>/`.
+   - **High-frequency periodic sweeps** (due posts, webhooks, outbox, token refresh): `maintenance.Scheduler` job with Postgres advisory locks/leases.
+2. Pass IDs only in workflow inputs; re-read authoritative PostgreSQL state inside activities and verify organization ownership.
+3. **Provider mutation idempotency (INV-07 / ADR-0008):** Set `RetryPolicy: &temporal.RetryPolicy{MaximumAttempts: 1}` on any activity performing non-idempotent external writes. Record ambiguous post-send timeouts as `UNKNOWN_DELIVERY`, never auto-retry blindly.
+4. **Replay compatibility (ADR-0009):** Gate workflow logic changes with `workflow.GetVersion(...)`, keep old branches, and add a `worker.NewWorkflowReplayer()` JSON history replay test.
+5. **Liveness & observability:** Heartbeat on real progress (never a blind background ticker) and emit OTel counters via `server/internal/telemetry/invariants.go`.
+6. Run `make -C server check` and `make verify-golden-paths`.

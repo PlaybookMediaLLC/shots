@@ -1,6 +1,6 @@
 ---
 name: test-release-workflow
-description: Test a Screenshot Studio release from intake through branded draft, approval, scheduling, and provider receipt. Use for end-to-end tests, release regression checks, new source types, artifact packs, brand-kit changes, Trigger.dev jobs, or provider integrations.
+description: Test a Shots release from intake through branded draft, approval, scheduling, and provider receipt. Use for end-to-end tests, release regression checks, new source types, artifact packs, brand-kit changes, Temporal workflows, or provider integrations.
 ---
 
 # Test Release Workflow
