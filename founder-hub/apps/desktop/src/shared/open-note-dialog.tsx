@@ -29,6 +29,7 @@ import { cn } from "@anlg/utils";
 import { trackAnalyticsEvent } from "~/analytics";
 import { useAuth } from "~/auth";
 import { useBillingAccess } from "~/auth/billing-context";
+import { useOptionalSearchEngine } from "~/search/contexts/engine";
 import { useSessionSummaries } from "~/session/queries";
 import { useDurableSharedNotes } from "~/shared-notes/cache";
 import { useMainContentCenterOffset } from "~/shared/main/content-offset";
@@ -232,21 +233,65 @@ export function OpenNoteDialog({
     );
   }, [allNotesSortedByDate, recentSessionIdSet]);
 
+  const searchEngine = useOptionalSearchEngine();
+  const search = searchEngine?.search;
+  const trimmedQuery = query.trim();
+  const [contentHits, setContentHits] = useState<{ query: string; ids: Set<string> }>(() => ({
+    query: "",
+    ids: new Set(),
+  }));
+
+  useEffect(() => {
+    if (!open || !search || trimmedQuery.length < 2) {
+      setContentHits((prev) =>
+        prev.ids.size === 0 && prev.query === "" ? prev : { query: "", ids: new Set() },
+      );
+      return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      void search(trimmedQuery)
+        .then((hits) => {
+          if (cancelled) return;
+          const ids = new Set<string>();
+          for (const hit of hits) {
+            if (hit.document.type === "session" && hit.document.id) {
+              ids.add(hit.document.id);
+            }
+          }
+          setContentHits({ query: trimmedQuery, ids });
+        })
+        .catch(() => {
+          if (!cancelled) {
+            setContentHits({ query: trimmedQuery, ids: new Set() });
+          }
+        });
+    }, 120);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [open, trimmedQuery, search]);
+
+  const activeContentHitIds = contentHits.query === trimmedQuery ? contentHits.ids : null;
+
   const filteredRecentSessions = useMemo(() => {
-    if (!query.trim()) return recentSessions;
-    const lowerQuery = query.toLowerCase();
-    return recentSessions.filter((s) =>
-      s.title.toLowerCase().includes(lowerQuery),
+    if (!trimmedQuery) return recentSessions;
+    const lowerQuery = trimmedQuery.toLowerCase();
+    return recentSessions.filter(
+      (s) => s.title.toLowerCase().includes(lowerQuery) || Boolean(activeContentHitIds?.has(s.id)),
     );
-  }, [recentSessions, query]);
+  }, [recentSessions, trimmedQuery, activeContentHitIds]);
 
   const filteredOtherNotes = useMemo(() => {
-    if (!query.trim()) return otherNotes;
-    const lowerQuery = query.toLowerCase();
-    return otherNotes.filter((note) =>
-      note.title.toLowerCase().includes(lowerQuery),
+    if (!trimmedQuery) return otherNotes;
+    const lowerQuery = trimmedQuery.toLowerCase();
+    return otherNotes.filter(
+      (note) =>
+        note.title.toLowerCase().includes(lowerQuery) ||
+        (note.resourceType === "session" && Boolean(activeContentHitIds?.has(note.id))),
     );
-  }, [otherNotes, query]);
+  }, [otherNotes, trimmedQuery, activeContentHitIds]);
 
   const hasAnyResults =
     filteredPages.length > 0 ||

@@ -10,6 +10,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/hubclient"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publishing"
 )
 
@@ -56,7 +57,7 @@ func TestFounderHubNangoCreatesProviderScopedSession(t *testing.T) {
 	}))
 	defer server.Close()
 
-	got, err := NewFounderHubNangoClient("secret", server.URL, "https://connect.example.test").createSession(context.Background(), "user-1", "user@example.com", FounderHubCRMConnectInput{Provider: "attio", Mode: "connect"})
+	got, err := NewFounderHubNangoClient("secret", server.URL, "https://connect.example.test").createSession(context.Background(), "user-1", "user@example.com", nil, FounderHubCRMConnectInput{Provider: "attio", Mode: "connect"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -76,6 +77,29 @@ func TestFounderHubNangoRejectsMissingConnectionList(t *testing.T) {
 	}
 }
 
+func TestFounderHubNangoGetConnectionEnforcesWorkspaceVsPersonalScope(t *testing.T) {
+	wsA := "30000000-0000-4000-8000-000000000001"
+	wsB := "30000000-0000-4000-8000-000000000002"
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"data":{"connection_id":"conn-ws","provider_config_key":"hubspot","provider":"hubspot","end_user":{"id":"creator-1","tags":{"end_user_organization_id":"` + wsA + `"}},"organization":{"id":"` + wsA + `"}}}`))
+	}))
+	defer server.Close()
+
+	client := NewFounderHubNangoClient("secret", server.URL, "")
+	// Personal-scope (workspaceID == nil) MUST reject a workspace-tagged connection even for its creator.
+	if _, err := client.getConnection(context.Background(), "creator-1", nil, "hubspot", "conn-ws"); !errors.Is(err, publishing.ErrForbidden) {
+		t.Fatalf("personal getConnection on workspace-tagged connection = %v, want ErrForbidden", err)
+	}
+	// A different workspace admin (not the original creator) succeeds when workspaceID matches.
+	if conn, err := client.getConnection(context.Background(), "admin-2", &wsA, "hubspot", "conn-ws"); err != nil || conn == nil || conn.ConnectionID != "conn-ws" {
+		t.Fatalf("matching workspace admin getConnection = (%#v, %v), want conn-ws", conn, err)
+	}
+	// A mismatched workspaceID is rejected.
+	if _, err := client.getConnection(context.Background(), "creator-1", &wsB, "hubspot", "conn-ws"); !errors.Is(err, publishing.ErrForbidden) {
+		t.Fatalf("mismatched workspace getConnection = %v, want ErrForbidden", err)
+	}
+}
+
 func TestFounderHubCRMRegistrationPersistsForNativeConsumersAndDisconnectRemovesIt(t *testing.T) {
 	w := newTestWorkspace(t)
 	profile, err := w.repo.GetFounderHubProfile(w.ctx, w.owner.UserID)
@@ -83,30 +107,34 @@ func TestFounderHubCRMRegistrationPersistsForNativeConsumersAndDisconnectRemoves
 		t.Fatal(err)
 	}
 	userID := profile.AccountUserID.String()
-	callerTx, err := w.db.SQL.BeginTx(w.ctx, nil)
+	const hubToken = "test-hub-internal-service-token-thirty-two-bytes"
+	var registered atomic.Int32
+	hubServer := httptest.NewServer(http.HandlerFunc(func(wr http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("x-hub-internal-service") != hubToken {
+			wr.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		if r.URL.Path != "/internal/nango/connections" {
+			wr.WriteHeader(http.StatusNotFound)
+			return
+		}
+		switch r.Method {
+		case http.MethodPost:
+			registered.Add(1)
+			wr.WriteHeader(http.StatusNoContent)
+		case http.MethodDelete:
+			if registered.Load() > 0 {
+				registered.Add(-1)
+			}
+			wr.WriteHeader(http.StatusNoContent)
+		default:
+			wr.WriteHeader(http.StatusMethodNotAllowed)
+		}
+	}))
+	defer hubServer.Close()
+	hubClient, err := hubclient.New(hubServer.URL, hubToken, nil)
 	if err != nil {
 		t.Fatal(err)
-	}
-	defer callerTx.Rollback()
-	if _, err := callerTx.ExecContext(w.ctx, `SET LOCAL ROLE shots_hub_authenticated`); err != nil {
-		t.Fatal(err)
-	}
-	claims, err := json.Marshal(map[string]string{"sub": userID, "role": "shots_hub_authenticated"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := callerTx.ExecContext(w.ctx, `SELECT set_config('request.jwt.claims',$1,true)`, string(claims)); err != nil {
-		t.Fatal(err)
-	}
-	var canWrite bool
-	if err := callerTx.QueryRowContext(w.ctx, `SELECT has_function_privilege('shots_hub_authenticated', 'founder_hub.upsert_nango_connection(uuid,text,text,text)', 'EXECUTE')`).Scan(&canWrite); err != nil {
-		t.Fatal(err)
-	}
-	if canWrite {
-		t.Fatal("authenticated role can execute the Nango ownership registration function")
-	}
-	if _, err := callerTx.ExecContext(w.ctx, `SELECT founder_hub.upsert_nango_connection($1::uuid,'hubspot','unverified','HubSpot')`, userID); err == nil {
-		t.Fatal("authenticated client directly registered an unverified Nango connection")
 	}
 	var listRequests atomic.Int32
 	var unhealthy atomic.Bool
@@ -138,7 +166,7 @@ func TestFounderHubCRMRegistrationPersistsForNativeConsumersAndDisconnectRemoves
 		}
 	}))
 	defer server.Close()
-	repo := w.repo.WithFounderHubNango(NewFounderHubNangoClient("secret", server.URL, ""))
+	repo := w.repo.WithFounderHubNango(NewFounderHubNangoClient("secret", server.URL, "")).WithFounderHubClient(hubClient)
 	input := FounderHubCRMRegisterInput{Provider: "hubspot", ConnectionID: "conn-1"}
 	unhealthy.Store(true)
 	if err := repo.RegisterFounderHubCRMConnection(w.ctx, w.owner, input); !errors.Is(err, publishing.ErrConflict) {
@@ -148,9 +176,8 @@ func TestFounderHubCRMRegistrationPersistsForNativeConsumersAndDisconnectRemoves
 	if err := repo.RegisterFounderHubCRMConnection(w.ctx, w.owner, input); err != nil {
 		t.Fatal(err)
 	}
-	var count int
-	if err := w.db.SQL.QueryRowContext(w.ctx, `SELECT count(*) FROM founder_hub.nango_connections WHERE user_id=$1 AND integration_id='hubspot' AND connection_id='conn-1'`, userID).Scan(&count); err != nil || count != 1 {
-		t.Fatalf("native connection rows=%d err=%v", count, err)
+	if registered.Load() != 1 {
+		t.Fatalf("native connection rows=%d", registered.Load())
 	}
 	if err := repo.DeleteFounderHubCRMConnection(w.ctx, w.owner, "hubspot", "conn-1"); err != nil {
 		t.Fatal(err)
@@ -158,8 +185,8 @@ func TestFounderHubCRMRegistrationPersistsForNativeConsumersAndDisconnectRemoves
 	if err := repo.DeleteFounderHubCRMConnection(w.ctx, w.owner, "hubspot", "conn-1"); err != nil {
 		t.Fatalf("repeated disconnect after Nango deletion failed: %v", err)
 	}
-	if err := w.db.SQL.QueryRowContext(w.ctx, `SELECT count(*) FROM founder_hub.nango_connections WHERE user_id=$1 AND integration_id='hubspot' AND connection_id='conn-1'`, userID).Scan(&count); err != nil || count != 0 {
-		t.Fatalf("native connection rows after disconnect=%d err=%v", count, err)
+	if registered.Load() != 0 {
+		t.Fatalf("native connection rows after disconnect=%d", registered.Load())
 	}
 	if _, err := w.db.SQL.ExecContext(w.ctx, `DELETE FROM session WHERE id=$1`, w.owner.SessionID); err != nil {
 		t.Fatal(err)

@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/hubclient"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/notifications"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/webhooks"
 	"github.com/lucsky/cuid"
@@ -56,6 +57,7 @@ type Store struct {
 	Drains      *DrainSender
 	Mail        *Mailer
 	Events      ProductEvents
+	HubClient   *hubclient.Client
 	// Onboarding stops a workspace's onboarding run before its data is purged.
 	Onboarding OnboardingCanceller
 	// Webhooks delivers outbound customer webhooks (RFC 024).

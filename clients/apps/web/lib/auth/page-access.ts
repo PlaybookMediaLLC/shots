@@ -1,4 +1,5 @@
 import 'server-only'
+import { locales } from '@/i18n/routing'
 import { platformHref, safeReturnPath } from '@/lib/platform/navigation'
 
 import { redirect } from 'next/navigation'
@@ -59,6 +60,7 @@ async function getBackendPageAccess(requestHeaders: Headers, session: SignedInSe
     onboardingAgentEnabled: Boolean(workspace) && features['onboarding:agent'] === true,
     hasBasicScheduling: features['content:drafts'] === true,
     hasAdvancedScheduling: features['content:scheduling-advanced'] === true,
+    hasFounderHubCloud: features['founder_hub:pro'] === true,
     hasPaidPlan: features['workspace:paid'] === true,
     isWorkspaceOperational: Boolean(workspace),
     organization: backendPageOrganization(active, workspace),
@@ -100,8 +102,13 @@ export function getPageAccess(requestHeaders: Headers) {
   return pending
 }
 
+const SUPPORTED_LOCALES = new Set<string>(locales)
+
 export function getLocalizedPath(locale: string, path: string): string {
-  return locale === 'en' ? path : `/${locale}${path}`
+  if (!SUPPORTED_LOCALES.has(locale) || locale === 'en') {
+    return path
+  }
+  return `/${locale}${path}`
 }
 
 /**

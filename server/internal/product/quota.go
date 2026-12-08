@@ -34,6 +34,8 @@ const (
 var planQuotas = map[string]map[string]int{
 	"free": {QuotaAPIWriteMinute: 60, QuotaJobsConcurrent: 2,
 		QuotaAICredits: 50, QuotaPosts: 10, QuotaEmails: 0},
+	"founder_hub": {QuotaAPIWriteMinute: 120, QuotaJobsConcurrent: 3,
+		QuotaAICredits: 300, QuotaPosts: 60, QuotaEmails: 500},
 	"pro": {QuotaAPIWriteMinute: 300, QuotaJobsConcurrent: 5,
 		QuotaAICredits: 600, QuotaPosts: 250, QuotaEmails: 5_000},
 	"business": {QuotaAPIWriteMinute: 1_500, QuotaJobsConcurrent: 25,

@@ -4,17 +4,13 @@ import { platform } from "@tauri-apps/plugin-os";
 import { AnimatePresence } from "motion/react";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 
-import { commands as sfxCommands } from "@anlg/plugin-sfx";
 import {
   CalendarBlank,
   ClockCounterClockwise,
   Microphone,
-  SpeakerHigh,
-  SpeakerX,
   User,
 } from "@anlg/ui/components/icons";
 import { toast } from "@anlg/ui/components/ui/toast";
-import { useMountEffect } from "@anlg/ui/hooks/use-mount-effect";
 
 import { LoginSection } from "./account";
 import { CalendarSection } from "./calendar";
@@ -95,7 +91,6 @@ function OnboardingScreenContent({
   );
   const currentPlatform = platform();
   const steps = getOnboardingSteps();
-  const [isMuted, setIsMuted] = useState(false);
 
   const leaveStep = useCallback((from: OnboardingStep, wasSkipped: boolean) => {
     setSkipped((prev) => {
@@ -146,17 +141,6 @@ function OnboardingScreenContent({
     });
   }, [currentPlatform, currentStep]);
 
-  useMountEffect(() => {
-    sfxCommands.play("BGM").catch(console.error);
-    return () => {
-      sfxCommands.stop("BGM").catch(console.error);
-    };
-  });
-
-  useEffect(() => {
-    sfxCommands.setVolume("BGM", isMuted ? 0 : 0.2).catch(console.error);
-  }, [isMuted]);
-
   const handleFinish = useCallback(
     (sessionId: string) => {
       trackAnalyticsEvent("onboarding_step_completed", {
@@ -185,10 +169,10 @@ function OnboardingScreenContent({
         description: t`Microphone and system audio`,
       },
       login: {
-        title: t`Create your account`,
+        title: t`Sign in with Shots`,
         description: auth.session
           ? t`Signed in`
-          : t`Free Pro with a work email`,
+          : t`Required to connect your workspace`,
       },
       calendar: {
         title: t`Connect your calendar`,
@@ -218,20 +202,21 @@ function OnboardingScreenContent({
       lead: (
         <Trans>
           Shots Founder Hub uses your microphone and system audio to transcribe
-          meetings, and Accessibility to read meeting controls and visible chat.
+          meetings locally. Accessibility is optional and can be enabled later
+          for system-wide dictation or automatic meeting controls.
         </Trans>
       ),
-      // Production requires these; dev builds can step past them for testing.
+      // Production requires mic + system audio; dev builds can step past them.
       skippable: import.meta.env.DEV,
       body: <PermissionsSection onContinue={goNext} />,
     },
     login: {
       icon: <User className="size-5" />,
-      title: <Trans>Create your account</Trans>,
+      title: <Trans>Sign in with Shots</Trans>,
       lead: (
         <Trans>
-          Sign in with your Shots account. A work email unlocks a free Pro
-          trial.
+          Sign in with your free or paid Shots account ($14/mo Founder Hub for
+          Cloud STT, LLM, dictation, E2EE sync, and Send-to-Shots).
         </Trans>
       ),
       skippable: !isShotsAuthRequired(auth.cloudClient),
@@ -291,26 +276,13 @@ function OnboardingScreenContent({
           <div className="flex flex-col gap-10">
             <div className="flex items-center gap-2.5">
               <img
-                src="/assets/anarlog-icon.png"
+                src="/assets/shots-icon.png"
                 alt=""
                 className="size-7 rounded-lg"
               />
               <span className="flex-1 text-sm font-semibold tracking-tight">
                 Shots Founder Hub
               </span>
-              <button
-                type="button"
-                onClick={() => setIsMuted((prev) => !prev)}
-                data-tauri-drag-region="false"
-                className="text-muted-foreground hover:text-foreground hover:bg-foreground/10 rounded-pill p-1.5 transition-colors"
-                aria-label={isMuted ? t`Play music` : t`Mute music`}
-              >
-                {isMuted ? (
-                  <SpeakerX className="size-4" />
-                ) : (
-                  <SpeakerHigh className="size-4" />
-                )}
-              </button>
             </div>
             <OnboardingStepList steps={stepList} />
           </div>

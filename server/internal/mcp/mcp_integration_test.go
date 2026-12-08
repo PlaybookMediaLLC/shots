@@ -600,7 +600,7 @@ func TestEntitlementRefusalMatchesREST(t *testing.T) {
 	body, isError := f.call(f.session("free"), "listReleases", map[string]any{})
 	refusedWith(t, "listReleases", body, isError, "workspace_feature_not_entitled")
 	if body["status"] != float64(403) || body["feature"] != "workspace:paid" || body["currentPlan"] != "free" ||
-		body["requiredPlan"] != "pro" {
+		body["requiredPlan"] != "founder_hub" {
 		t.Fatalf("free workspace: %v", body)
 	}
 	// A contract override that withholds the campaign workflow refuses the

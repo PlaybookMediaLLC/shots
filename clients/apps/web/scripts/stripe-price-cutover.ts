@@ -23,8 +23,10 @@ import {
  *   npx tsx scripts/stripe-price-cutover.ts finish   # after the new IDs are deployed
  */
 
-/** The variables that hold the five Stripe prices Shots sells. */
+/** The variables that hold the Stripe prices Shots sells. */
 export const PRICE_KEYS = [
+  'STRIPE_PRICE_FOUNDER_HUB_MONTHLY',
+  'STRIPE_PRICE_FOUNDER_HUB_ANNUAL',
   'STRIPE_PRICE_PRO_MONTHLY',
   'STRIPE_PRICE_PRO_ANNUAL',
   'STRIPE_PRICE_BUSINESS_MONTHLY',
@@ -41,6 +43,14 @@ export function targetPrices(): Record<PriceKey, TargetPrice> {
   const pack = /^\$(\d+)$/.exec(CREDIT_PACKS.launch.price)
   if (!pack) throw new Error(`Cannot read the pack price "${CREDIT_PACKS.launch.price}".`)
   return {
+    STRIPE_PRICE_FOUNDER_HUB_MONTHLY: {
+      interval: 'month',
+      unitAmount: PLAN_PRICES.founder_hub * 100,
+    },
+    STRIPE_PRICE_FOUNDER_HUB_ANNUAL: {
+      interval: 'year',
+      unitAmount: annualMonthlyPrice('founder_hub') * 1200,
+    },
     STRIPE_PRICE_PRO_MONTHLY: { interval: 'month', unitAmount: PLAN_PRICES.pro * 100 },
     STRIPE_PRICE_PRO_ANNUAL: { interval: 'year', unitAmount: annualMonthlyPrice('pro') * 1200 },
     STRIPE_PRICE_BUSINESS_MONTHLY: { interval: 'month', unitAmount: PLAN_PRICES.business * 100 },
@@ -53,6 +63,8 @@ export function targetPrices(): Record<PriceKey, TargetPrice> {
 }
 
 const PLAN_OF: Partial<Record<PriceKey, z.infer<typeof checkoutPlanSchema>>> = {
+  STRIPE_PRICE_FOUNDER_HUB_MONTHLY: 'founder_hub',
+  STRIPE_PRICE_FOUNDER_HUB_ANNUAL: 'founder_hub',
   STRIPE_PRICE_PRO_MONTHLY: 'pro',
   STRIPE_PRICE_PRO_ANNUAL: 'pro',
   STRIPE_PRICE_BUSINESS_MONTHLY: 'business',

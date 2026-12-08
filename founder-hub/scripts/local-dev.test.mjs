@@ -139,7 +139,7 @@ test("local setup preserves credentials and data ownership across reruns, includ
   assert.deepEqual(JSON.parse(readFileSync(capturedEnvPath, "utf8")), {
     ...nangoEnv,
     GOOGLE_DRIVE_PICKER_REDIRECT_URI:
-      "http://localhost:4300/app/google-drive-picker",
+      "http://localhost:4301/app/google-drive-picker",
   });
   const nativeAPI = invokeWithEnv({ PATH: servicePath }, "_run", "hub-core");
   assert.equal(nativeAPI.status, 0, nativeAPI.stderr + nativeAPI.stdout);
@@ -148,7 +148,7 @@ test("local setup preserves credentials and data ownership across reruns, includ
     NANGO_API_BASE: nangoEnv.NANGO_API_BASE,
     NANGO_WEBHOOK_SIGNING_KEY: nangoEnv.NANGO_WEBHOOK_SIGNING_KEY,
     GOOGLE_DRIVE_PICKER_REDIRECT_URI:
-      "http://localhost:4300/app/google-drive-picker",
+      "http://localhost:4301/app/google-drive-picker",
   });
   const restartedServicesPath = join(directory, "restarted-services.txt");
   const processComposePath = join(fakeBin, "process-compose");

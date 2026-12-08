@@ -13,6 +13,10 @@ import {
   founderHubCRMConnectSessionSchema,
   founderHubCRMRegisterInputSchema,
   founderHubCRMRegisterResultSchema,
+  founderHubAccountSnapshotSchema,
+  founderHubWorkspaceSnapshotSchema,
+  founderHubChangesPageSchema,
+  founderHubWorkspacesPageSchema,
 } from 'screenshot-studio-backend-sdk'
 import { defineContract } from '@/lib/api/contract'
 import { permissionSchema } from '@/lib/api/access-requirements'
@@ -151,4 +155,56 @@ export const deleteFounderHubCRMConnectionContract = defineContract({
   output: z.object({ disconnected: z.boolean() }),
   path: '/api/founder-hub/crm/connections/{id}',
   summary: 'Disconnect an owned CRM connection',
+})
+
+/** Resolve an internal account snapshot for Founder Hub Separate-DB reconciliation. */
+export const getFounderHubInternalAccountContract = defineContract({
+  method: 'GET',
+  name: 'founder-hub.internal.account',
+  params: z.object({ accountUserId: z.uuid() }),
+  output: founderHubAccountSnapshotSchema,
+  path: '/api/founder-hub/internal/accounts/{accountUserId}',
+  summary: 'Fetch an internal Founder Hub account snapshot by accountUserId',
+})
+
+/** Resolve an internal workspace snapshot for Founder Hub Separate-DB reconciliation. */
+export const getFounderHubInternalWorkspaceContract = defineContract({
+  method: 'GET',
+  name: 'founder-hub.internal.workspace',
+  params: z.object({ workspaceId: z.uuid() }),
+  output: founderHubWorkspaceSnapshotSchema.extend({
+    members: z.array(
+      founderHubWorkspaceSnapshotSchema.shape.members.element.extend({
+        permissions: z.array(permissionSchema),
+      })
+    ),
+  }),
+  path: '/api/founder-hub/internal/workspaces/{workspaceId}',
+  summary: 'Fetch an internal Founder Hub workspace snapshot by workspaceId',
+})
+
+/** List mapped Founder Hub workspace UUIDs for nightly full reconciliation. */
+export const listFounderHubInternalWorkspacesContract = defineContract({
+  method: 'GET',
+  name: 'founder-hub.internal.workspaces',
+  query: z.object({
+    after: z.string().max(128).optional(),
+    limit: z.coerce.number().int().min(1).max(500).optional(),
+  }),
+  output: founderHubWorkspacesPageSchema,
+  path: '/api/founder-hub/internal/workspaces',
+  summary: 'List Founder Hub workspace IDs for reconciliation',
+})
+
+/** Read ordered authority change-feed events for Founder Hub reconciliation. */
+export const listFounderHubInternalChangesContract = defineContract({
+  method: 'GET',
+  name: 'founder-hub.internal.changes',
+  query: z.object({
+    after: z.coerce.number().int().min(0).optional(),
+    limit: z.coerce.number().int().min(1).max(500).optional(),
+  }),
+  output: founderHubChangesPageSchema,
+  path: '/api/founder-hub/internal/changes',
+  summary: 'Read Founder Hub authority change-feed entries',
 })

@@ -269,8 +269,8 @@ export function IntegrationsPage() {
             a: "Delivery is built and tested. During early access we connect each workspace's channels with you and verify the first posts together.",
           },
           {
-            q: 'Do you have Slack or Zapier integrations?',
-            a: 'Not today. The REST API and signed webhooks cover most automation. Tell us what you need.',
+            q: 'Do you have Slack, Zapier, or Founder Hub integrations?',
+            a: 'Yes. Slack workspace notifications, signed outbound webhooks, a Zapier integration, REST API, MCP servers (Shots + Shots Founder Hub), and native desktop Send-to-Shots handoffs are built in.',
           },
           {
             q: 'Can I bring my own model provider?',

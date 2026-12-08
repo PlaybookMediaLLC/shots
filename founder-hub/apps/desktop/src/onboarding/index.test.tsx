@@ -94,7 +94,7 @@ describe("StandaloneOnboardingScreen login step gating", () => {
     renderOnboarding();
 
     expect(
-      screen.getByRole("heading", { name: "Create your account" }),
+      screen.getByRole("heading", { name: "Sign in with Shots" }),
     ).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Skip for now" })).toBeNull();
   });

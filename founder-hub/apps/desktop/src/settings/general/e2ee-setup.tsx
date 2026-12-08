@@ -220,7 +220,7 @@ export function E2eeSetupDialog({
                     aria-label="Recovery key"
                     value={field.state.value}
                     onChange={(event) => field.handleChange(event.target.value)}
-                    placeholder="anarlog-e2ee-v1:..."
+                    placeholder="Paste your saved recovery key"
                     autoComplete="off"
                     spellCheck={false}
                     className="font-mono text-xs"

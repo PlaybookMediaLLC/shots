@@ -14,6 +14,7 @@ use uuid::Uuid;
 
 use crate::{
     CloudApiError,
+    auth::CloudApiScope,
     mcp::mcp_service,
     state::{AppState, StoreError},
 };
@@ -39,6 +40,8 @@ pub struct ApiKeyInfo {
     pub key_prefix: String,
     pub created_at: String,
     pub last_used_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workspace_id: Option<String>,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -51,6 +54,9 @@ pub struct CreatedApiKey {
 #[derive(Debug, Deserialize, ToSchema)]
 pub struct CreateApiKeyBody {
     pub name: String,
+    #[serde(default)]
+    #[schema(value_type = Option<String>)]
+    pub workspace_id: Option<Uuid>,
 }
 
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
@@ -69,6 +75,7 @@ pub struct PublishSnapshotBody {
 
 #[derive(Debug, Default, Deserialize)]
 pub(crate) struct ListMeetingsQuery {
+    pub(crate) workspace_id: Option<Uuid>,
     pub(crate) query: Option<String>,
     pub(crate) series_id: Option<String>,
     pub(crate) limit: Option<u32>,
@@ -207,6 +214,11 @@ pub(crate) async fn create_key(
             "key name must be between 1 and 128 bytes".to_string(),
         ));
     }
+    if let (Some(ws_id), Some(shots)) = (body.workspace_id, auth.shots.as_ref())
+        && !shots.allows(&ws_id.to_string(), "workspace:read")
+    {
+        return Err(CloudApiError::PermissionDenied);
+    }
     let key = format!("anl_{}{}", Uuid::new_v4().simple(), Uuid::new_v4().simple());
     let key_hash = Sha256::digest(key.as_bytes())
         .iter()
@@ -220,6 +232,7 @@ pub(crate) async fn create_key(
             name,
             &key_hash,
             key_prefix,
+            body.workspace_id,
         )
         .await
         .map_err(map_store_error)?;
@@ -349,8 +362,14 @@ pub(crate) async fn delete_snapshot(
 pub(crate) async fn list_meetings(
     State(state): State<AppState>,
     Extension(auth): Extension<AuthContext>,
-    Query(params): Query<ListMeetingsQuery>,
+    scope: Option<Extension<CloudApiScope>>,
+    Query(mut params): Query<ListMeetingsQuery>,
 ) -> Result<Json<access::MeetingPage>, CloudApiError> {
+    if let Some(Extension(scope)) = scope
+        && scope.workspace_id.is_some()
+    {
+        params.workspace_id = scope.workspace_id;
+    }
     list_meetings_for_user(&state, &auth.claims.sub, params)
         .await
         .map(Json)
@@ -369,6 +388,7 @@ pub(crate) async fn list_meetings_for_user(
     let mut exports = state
         .list_snapshots(
             user_id,
+            params.workspace_id,
             params.query.as_deref(),
             params.series_id.as_deref(),
             limit + 1,
@@ -411,9 +431,11 @@ pub(crate) async fn list_meetings_for_user(
 pub(crate) async fn get_meeting(
     State(state): State<AppState>,
     Extension(auth): Extension<AuthContext>,
+    scope: Option<Extension<CloudApiScope>>,
     Path(meeting_id): Path<String>,
 ) -> Result<Json<access::Meeting>, CloudApiError> {
-    read_export(&state, &auth.claims.sub, &meeting_id)
+    let workspace_id = scope.and_then(|Extension(s)| s.workspace_id);
+    read_export(&state, &auth.claims.sub, &meeting_id, workspace_id)
         .await
         .map(|export| Json(export.meeting))
 }
@@ -438,10 +460,12 @@ pub(crate) async fn get_meeting(
 pub(crate) async fn get_transcript(
     State(state): State<AppState>,
     Extension(auth): Extension<AuthContext>,
+    scope: Option<Extension<CloudApiScope>>,
     Path(meeting_id): Path<String>,
     Query(params): Query<TranscriptQuery>,
 ) -> Result<Json<access::TranscriptPage>, CloudApiError> {
-    let export = read_export(&state, &auth.claims.sub, &meeting_id).await?;
+    let workspace_id = scope.and_then(|Extension(s)| s.workspace_id);
+    let export = read_export(&state, &auth.claims.sub, &meeting_id, workspace_id).await?;
     Ok(Json(access::paginate_transcripts(
         &meeting_id,
         &export.transcripts,
@@ -470,10 +494,12 @@ pub(crate) async fn get_transcript(
 pub(crate) async fn get_history(
     State(state): State<AppState>,
     Extension(auth): Extension<AuthContext>,
+    scope: Option<Extension<CloudApiScope>>,
     Path(meeting_id): Path<String>,
     Query(params): Query<HistoryQuery>,
 ) -> Result<Json<access::MeetingPage>, CloudApiError> {
-    history_for_user(&state, &auth.claims.sub, meeting_id, params)
+    let workspace_id = scope.and_then(|Extension(s)| s.workspace_id);
+    history_for_user(&state, &auth.claims.sub, meeting_id, workspace_id, params)
         .await
         .map(Json)
 }
@@ -482,9 +508,10 @@ pub(crate) async fn history_for_user(
     state: &AppState,
     user_id: &str,
     meeting_id: String,
+    workspace_id: Option<Uuid>,
     params: HistoryQuery,
 ) -> Result<access::MeetingPage, CloudApiError> {
-    let export = read_export(state, user_id, &meeting_id).await?;
+    let export = read_export(state, user_id, &meeting_id, workspace_id).await?;
     let limit = params
         .limit
         .unwrap_or(access::DEFAULT_LIST_LIMIT)
@@ -506,6 +533,7 @@ pub(crate) async fn history_for_user(
         state,
         user_id,
         ListMeetingsQuery {
+            workspace_id,
             query: None,
             series_id: Some(export.meeting.series_id),
             limit: Some(limit),
@@ -535,10 +563,12 @@ pub(crate) async fn history_for_user(
 pub(crate) async fn export_meeting(
     State(state): State<AppState>,
     Extension(auth): Extension<AuthContext>,
+    scope: Option<Extension<CloudApiScope>>,
     Path(meeting_id): Path<String>,
     Query(params): Query<ExportQuery>,
 ) -> Result<Response, CloudApiError> {
-    let export = read_export(&state, &auth.claims.sub, &meeting_id).await?;
+    let workspace_id = scope.and_then(|Extension(s)| s.workspace_id);
+    let export = read_export(&state, &auth.claims.sub, &meeting_id, workspace_id).await?;
     match params.format.as_deref().unwrap_or("json") {
         "json" => Ok(Json(export).into_response()),
         "markdown" => Ok((
@@ -556,9 +586,10 @@ pub(crate) async fn read_export(
     state: &AppState,
     user_id: &str,
     meeting_id: &str,
+    workspace_id: Option<Uuid>,
 ) -> Result<access::MeetingExport, CloudApiError> {
     state
-        .read_snapshot(user_id, meeting_id)
+        .read_snapshot(user_id, meeting_id, workspace_id)
         .await
         .map_err(map_store_error)?
         .ok_or_else(|| CloudApiError::NotFound(format!("meeting '{meeting_id}' not found")))
@@ -697,11 +728,11 @@ mod tests {
             .await
             .unwrap();
         state
-            .read_snapshot(&id.to_string(), "meeting-1")
+            .read_snapshot(&id.to_string(), "meeting-1", None)
             .await
             .unwrap();
         state
-            .list_snapshots(&id.to_string(), None, None, 20, 0)
+            .list_snapshots(&id.to_string(), None, None, None, 20, 0)
             .await
             .unwrap();
         let key = format!("anl_{}{}", Uuid::new_v4().simple(), Uuid::new_v4().simple());
@@ -716,6 +747,7 @@ mod tests {
                 "Integration",
                 &key_hash,
                 &key[..12],
+                None,
             )
             .await
             .unwrap();
@@ -879,7 +911,14 @@ mod tests {
         );
         let body = to_bytes(response.into_body(), usize::MAX).await.unwrap();
         let body = serde_json::from_slice::<serde_json::Value>(&body).unwrap();
-        assert_eq!(body["result"]["tools"].as_array().unwrap().len(), 5);
+        assert_eq!(body["result"]["tools"].as_array().unwrap().len(), 6);
+        assert!(
+            body["result"]["tools"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|tool| tool["name"] == "list_workspaces")
+        );
         assert!(
             body["result"]["tools"]
                 .as_array()

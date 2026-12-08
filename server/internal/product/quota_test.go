@@ -34,14 +34,14 @@ func TestPlanQuotasCoverEveryPlan(t *testing.T) {
 			t.Fatalf("free %s=%d want %d", name, limit, freeWant[name])
 		}
 	}
-	for _, plan := range []string{"pro", "business", "enterprise"} {
+	for _, plan := range []string{"founder_hub", "pro", "business", "enterprise"} {
 		for name := range planQuotas["free"] {
 			if planQuotas[plan][name] <= 0 {
 				t.Fatalf("%s has no %s allowance", plan, name)
 			}
 		}
 	}
-	want := map[string]int{"free": 50, "pro": 600, "business": 3_000, "enterprise": 15_000}
+	want := map[string]int{"free": 50, "founder_hub": 300, "pro": 600, "business": 3_000, "enterprise": 15_000}
 	for plan, credits := range want {
 		if planQuotas[plan][QuotaAICredits] != credits {
 			t.Fatalf("%s AI credits=%d want %d", plan, planQuotas[plan][QuotaAICredits], credits)

@@ -396,7 +396,7 @@ func (c *Configuration) clearUploadID(ctx context.Context, row *ent.Asset) error
 // storageLimits are each plan's stored bytes, counting reserved and failed
 // uploads until maintenance removes them. They mirror storage:bytes in
 // lib/billing/plans.ts.
-var storageLimits = map[string]int64{"free": 2 << 30, "pro": 50 << 30, "business": 250 << 30, "enterprise": 5 << 40}
+var storageLimits = map[string]int64{"free": 2 << 30, "founder_hub": 15 << 30, "pro": 50 << 30, "business": 250 << 30, "enterprise": 5 << 40}
 
 func storageUsed(ctx context.Context, client *ent.Client, organizationID string) (int64, error) {
 	var total int64

@@ -184,7 +184,7 @@ func (s *Service) CompleteOAuth(ctx context.Context, p Principal, provider Provi
 	if auth == nil {
 		auth = &Authenticator{db: s.db, now: s.now}
 	}
-	if _, err := auth.verifyLiveGrantAndMember(ctx, p.UserID, p.SessionID, p.OrganizationID); err != nil {
+	if _, err := auth.verifyLiveGrantAndMember(ctx, p.UserID, p.SessionID, p.ClientID, p.OrganizationID); err != nil {
 		return nil, err
 	}
 

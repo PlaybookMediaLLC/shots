@@ -1,5 +1,7 @@
 mod auth;
+mod credits;
 mod env;
+mod internal;
 mod observability;
 mod openapi;
 mod proxy;
@@ -97,13 +99,24 @@ async fn app_with_session_gate(
 ) -> Router {
     let service = env.anarlog_service;
     let analytics = build_analytics_client(env);
+    let redis = rate_limit::connect_redis(env.redis_url.as_deref()).await;
     let mut routes = Router::new();
     if let Some(shots) = &env.shots {
         routes = routes.nest("/cloud", shots::router(shots.clone(), env.database.clone()));
     }
+    if let Some(token) = env.hub_internal_service_token.as_deref() {
+        match internal::InternalState::new(env.database.clone(), token) {
+            Ok(internal_state) => {
+                routes = routes.nest("/internal", internal::router(internal_state));
+            }
+            Err(error) => {
+                tracing::error!(%error, "HUB_INTERNAL_SERVICE_TOKEN is invalid; /internal routes disabled");
+            }
+        }
+    }
     if service.includes(Service::Ai) {
         routes = routes.merge(proxy::route(
-            routes::ai(env, session_gate.clone(), analytics.clone()),
+            routes::ai(env, session_gate.clone(), analytics.clone(), redis.clone()),
             &env.upstreams.anarlog_ai_origin,
             &session_gate,
             &env.cloud_signing_key,
@@ -111,7 +124,7 @@ async fn app_with_session_gate(
     }
     if service.includes(Service::Sync) {
         routes = routes.merge(proxy::route(
-            routes::sync(env),
+            routes::sync(env, redis),
             &env.upstreams.anarlog_sync_origin,
             &session_gate,
             &env.cloud_signing_key,
@@ -456,6 +469,16 @@ fn main() -> std::io::Result<()> {
                 );
                 tokio::spawn(worker.run(cancellation.clone()))
             });
+            let reconciler_task = env
+                .anarlog_service
+                .includes(Service::Core)
+                .then(|| env.shots.as_ref())
+                .flatten()
+                .map(|shots| {
+                    let reconciler =
+                        anlg_api_auth::ShotsReconciler::new(shots.clone(), env.database.clone());
+                    tokio::spawn(reconciler.run(cancellation.clone()))
+                });
             tracing::info!(addr = %addr, "server_listening");
 
             let shutdown_cancellation = cancellation.clone();
@@ -474,6 +497,15 @@ fn main() -> std::io::Result<()> {
                 {
                     tracing::warn!("durable_cleanup_worker_shutdown_timed_out");
                     worker_task.abort();
+                }
+            }
+            if let Some(mut reconciler_task) = reconciler_task {
+                if tokio::time::timeout(Duration::from_secs(10), &mut reconciler_task)
+                    .await
+                    .is_err()
+                {
+                    tracing::warn!("shots_reconciler_shutdown_timed_out");
+                    reconciler_task.abort();
                 }
             }
             server_result.unwrap();

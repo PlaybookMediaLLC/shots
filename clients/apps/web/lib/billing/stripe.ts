@@ -45,6 +45,8 @@ const stripeEnvironmentSchema = z.object({
   STRIPE_PRICE_BUSINESS_ANNUAL: z.string().min(1).optional(),
   STRIPE_PRICE_BUSINESS_MONTHLY: z.string().min(1).optional(),
   STRIPE_PRICE_EXTRA_LAUNCH: z.string().min(1).optional(),
+  STRIPE_PRICE_FOUNDER_HUB_ANNUAL: z.string().min(1).optional(),
+  STRIPE_PRICE_FOUNDER_HUB_MONTHLY: z.string().min(1).optional(),
   STRIPE_PRICE_PRO_ANNUAL: z.string().min(1).optional(),
   STRIPE_PRICE_PRO_MONTHLY: z.string().min(1).optional(),
   STRIPE_PRICE_X_LINKS_MONTHLY: z.string().min(1).optional(),
@@ -57,6 +59,8 @@ function stripeEnvironment() {
     STRIPE_PRICE_BUSINESS_ANNUAL: process.env.STRIPE_PRICE_BUSINESS_ANNUAL || undefined,
     STRIPE_PRICE_BUSINESS_MONTHLY: process.env.STRIPE_PRICE_BUSINESS_MONTHLY || undefined,
     STRIPE_PRICE_EXTRA_LAUNCH: process.env.STRIPE_PRICE_EXTRA_LAUNCH || undefined,
+    STRIPE_PRICE_FOUNDER_HUB_ANNUAL: process.env.STRIPE_PRICE_FOUNDER_HUB_ANNUAL || undefined,
+    STRIPE_PRICE_FOUNDER_HUB_MONTHLY: process.env.STRIPE_PRICE_FOUNDER_HUB_MONTHLY || undefined,
     STRIPE_PRICE_PRO_ANNUAL: process.env.STRIPE_PRICE_PRO_ANNUAL || undefined,
     STRIPE_PRICE_PRO_MONTHLY: process.env.STRIPE_PRICE_PRO_MONTHLY || undefined,
     STRIPE_PRICE_X_LINKS_MONTHLY: process.env.STRIPE_PRICE_X_LINKS_MONTHLY || undefined,
@@ -68,6 +72,8 @@ function stripeEnvironment() {
 function priceIds(): Record<string, z.infer<typeof checkoutPlanSchema>> {
   const env = stripeEnvironment()
   const entries = [
+    [env.STRIPE_PRICE_FOUNDER_HUB_MONTHLY, 'founder_hub'],
+    [env.STRIPE_PRICE_FOUNDER_HUB_ANNUAL, 'founder_hub'],
     [env.STRIPE_PRICE_PRO_MONTHLY, 'pro'],
     [env.STRIPE_PRICE_PRO_ANNUAL, 'pro'],
     [env.STRIPE_PRICE_BUSINESS_MONTHLY, 'business'],
@@ -86,6 +92,11 @@ function planPriceId(
   interval: z.infer<typeof billingIntervalSchema>
 ): string | undefined {
   const env = stripeEnvironment()
+  if (plan === 'founder_hub') {
+    return interval === 'annual'
+      ? env.STRIPE_PRICE_FOUNDER_HUB_ANNUAL
+      : env.STRIPE_PRICE_FOUNDER_HUB_MONTHLY
+  }
   if (plan === 'pro') {
     return interval === 'annual' ? env.STRIPE_PRICE_PRO_ANNUAL : env.STRIPE_PRICE_PRO_MONTHLY
   }

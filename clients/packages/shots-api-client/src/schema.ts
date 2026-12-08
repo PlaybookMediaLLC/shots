@@ -7636,11 +7636,11 @@ export interface components {
                 releaseId: string | null;
             };
             /** @enum {string} */
-            currentPlan: "free" | "pro" | "business" | "enterprise";
+            currentPlan: "free" | "founder_hub" | "pro" | "business" | "enterprise";
             /** @enum {string} */
-            feature: "asset:create" | "asset:read" | "asset:update" | "asset:delete" | "release:create" | "source-app:create" | "workspace:use" | "workspace:paid" | "content:scheduling-advanced" | "enterprise:audit-drain" | "enterprise:sso" | "enterprise:scim" | "enterprise:white-label" | "enterprise:permission-groups" | "campaign:workflow" | "content:drafts" | "onboarding:agent";
+            feature: "asset:create" | "asset:read" | "asset:update" | "asset:delete" | "release:create" | "source-app:create" | "workspace:use" | "workspace:paid" | "founder_hub:pro" | "content:scheduling-advanced" | "enterprise:audit-drain" | "enterprise:sso" | "enterprise:scim" | "enterprise:white-label" | "enterprise:permission-groups" | "campaign:workflow" | "content:drafts" | "onboarding:agent";
             /** @enum {string} */
-            requiredPlan: "free" | "pro" | "business" | "enterprise";
+            requiredPlan: "free" | "founder_hub" | "pro" | "business" | "enterprise";
         };
         WorkspaceQuotaError: {
             /**

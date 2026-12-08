@@ -1,3 +1,4 @@
+import type { WorkspacePlan } from '@/lib/billing/plans'
 import type { PillTone } from '@/components/platform-ui'
 import type { useTRPCClient } from '@/lib/trpc/react'
 
@@ -13,10 +14,11 @@ export type BillingInvoice = Awaited<
   ReturnType<ReturnType<typeof useTRPCClient>['billing']['recentInvoices']['query']>
 >['invoices'][number]
 
-export const PLAN_TITLES: Record<string, string> = {
+export const PLAN_TITLES: Record<WorkspacePlan, string> = {
   business: 'Business Plan',
   enterprise: 'Enterprise Plan',
-  free: 'No active plan',
+  founder_hub: 'Founder Hub Plan',
+  free: 'Starter Free Sandbox',
   pro: 'Pro Plan',
 }
 

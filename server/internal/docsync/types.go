@@ -203,6 +203,7 @@ type Principal struct {
 	UserID         string
 	MemberID       string
 	SessionID      string
+	ClientID       string
 	Display        string
 	RequestID      string
 }

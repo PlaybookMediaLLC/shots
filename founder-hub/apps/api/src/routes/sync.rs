@@ -112,26 +112,31 @@ pub(crate) fn build_sync_routes(
         .merge(file_routes)
 }
 
-pub(crate) fn router(env: &RuntimeConfig) -> Router {
-    let build_sync_rate_limit = || {
+pub(crate) fn router(env: &RuntimeConfig, redis: Option<redis::aio::ConnectionManager>) -> Router {
+    let build_sync_rate_limit = |namespace: &'static str| {
         let quota = || {
             governor::Quota::with_period(Duration::from_secs(30))
                 .unwrap()
                 .allow_burst(NonZeroU32::new(20).unwrap())
         };
         rate_limit::RateLimitState::builder()
+            .namespace(namespace)
+            .redis(redis.clone())
             .pro(quota())
             .free(quota())
             .build()
     };
-    let cloudsync_rate_limit = build_sync_rate_limit();
+    let cloudsync_rate_limit = build_sync_rate_limit("cloudsync");
     let device_quota = rate_limit::device_management_quota();
     let device_rate_limit = rate_limit::RateLimitState::builder()
+        .namespace("device")
+        .redis(redis.clone())
         .pro(device_quota)
         .free(device_quota)
         .build();
-    let session_share_rate_limit = build_sync_rate_limit();
+    let session_share_rate_limit = build_sync_rate_limit("session_share");
     let e2ee_witness_rate_limit = rate_limit::RateLimitState::builder()
+        .namespace("e2ee_witness")
         .pro(
             governor::Quota::with_period(Duration::from_millis(100))
                 .unwrap()
@@ -149,6 +154,8 @@ pub(crate) fn router(env: &RuntimeConfig) -> Router {
             .allow_burst(NonZeroU32::new(30).unwrap()),
     );
     let cloud_api_rate_limit = rate_limit::RateLimitState::builder()
+        .namespace("cloud_api")
+        .redis(redis)
         .pro(
             governor::Quota::with_period(Duration::from_millis(200))
                 .unwrap()

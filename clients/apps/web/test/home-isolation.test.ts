@@ -18,10 +18,20 @@ test('API Cache-Control default keeps private no-store for API routes without cl
   const cacheRules = rules.filter((rule) =>
     rule.headers.some((header) => header.key.toLowerCase() === 'cache-control')
   )
-  const matchingAssetContent = cacheRules.filter(
-    (rule) => getPathMatch(rule.source)('/api/v1/assets/asset-123/content') !== false
-  )
-  assert.deepEqual(matchingAssetContent, [])
+  for (const publicOrEtagPath of [
+    '/api/v1/assets/asset-123/content',
+    '/api/shortcuts',
+    '/api/templates',
+  ]) {
+    const matching = cacheRules.filter(
+      (rule) => getPathMatch(rule.source)(publicOrEtagPath) !== false
+    )
+    assert.deepEqual(
+      matching,
+      [],
+      `expected global private no-store rule not to clobber ${publicOrEtagPath}`
+    )
+  }
 
   const apiNoStore = cacheRules.filter((rule) =>
     rule.headers.some(

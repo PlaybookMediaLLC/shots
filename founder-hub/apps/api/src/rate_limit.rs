@@ -86,11 +86,96 @@ impl IpRateLimitState {
 }
 
 const USER_RATE_LIMIT_CLEANUP_EVERY: usize = 1024;
+const REDIS_RATE_LIMIT_TIMEOUT: std::time::Duration = std::time::Duration::from_millis(75);
+const REDIS_COOLDOWN_MS: u64 = 5_000;
+
+/// Atomic GCRA rate limiter in Redis (Redis 6 & 7 compatible).
+/// KEYS[1] = key, ARGV[1] = period_ms, ARGV[2] = burst.
+/// Returns `{1, 0}` if allowed or `{0, wait_ms}` if rate limited.
+const REDIS_GCRA_LUA: &str = r#"
+if redis.replicate_commands then redis.replicate_commands() end
+local key = KEYS[1]
+local period = tonumber(ARGV[1])
+local burst = tonumber(ARGV[2])
+local t = redis.call('TIME')
+local now = tonumber(t[1]) * 1000 + math.floor(tonumber(t[2]) / 1000)
+local emission = period
+local delay_tol = period * math.max(burst - 1, 0)
+local tat = tonumber(redis.call('GET', key)) or now
+local new_tat = math.max(tat, now) + emission
+local allow_at = new_tat - delay_tol - emission
+if now < allow_at then
+  return {0, math.max(allow_at - now, 1)}
+end
+local ttl = math.max(new_tat - now, period) + 1000
+redis.call('SET', key, tostring(new_tat), 'PX', ttl)
+return {1, 0}
+"#;
+
+static REDIS_GCRA_SCRIPT: std::sync::LazyLock<redis::Script> =
+    std::sync::LazyLock::new(|| redis::Script::new(REDIS_GCRA_LUA));
+
+static REDIS_COOLDOWN_UNTIL_MS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+fn now_epoch_ms() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0)
+}
+
+pub async fn connect_redis(url: Option<&str>) -> Option<redis::aio::ConnectionManager> {
+    let url = url?.trim();
+    if url.is_empty() {
+        return None;
+    }
+    let client = match redis::Client::open(url) {
+        Ok(client) => client,
+        Err(error) => {
+            tracing::warn!(%error, "invalid REDIS_URL; falling back to in-memory rate limits");
+            return None;
+        }
+    };
+    let config = redis::aio::ConnectionManagerConfig::new()
+        .set_connection_timeout(std::time::Duration::from_secs(2))
+        .set_response_timeout(REDIS_RATE_LIMIT_TIMEOUT)
+        .set_number_of_retries(0);
+    match tokio::time::timeout(
+        std::time::Duration::from_secs(3),
+        redis::aio::ConnectionManager::new_with_config(client, config),
+    )
+    .await
+    {
+        Ok(Ok(manager)) => {
+            tracing::info!("connected Redis distributed rate limiter");
+            Some(manager)
+        }
+        Ok(Err(error)) => {
+            tracing::warn!(%error, "failed to connect Redis; falling back to in-memory rate limits");
+            None
+        }
+        Err(_) => {
+            tracing::warn!("timed out connecting to Redis; falling back to in-memory rate limits");
+            None
+        }
+    }
+}
+
+#[derive(Clone)]
+struct RedisQuotaConfig {
+    conn: redis::aio::ConnectionManager,
+    namespace: Arc<str>,
+    pro_period_ms: u64,
+    pro_burst: u32,
+    free_period_ms: u64,
+    free_burst: u32,
+}
 
 #[derive(Clone)]
 pub struct RateLimitState {
     limiter_pro: Arc<KeyedLimiter>,
     limiter_free: Arc<KeyedLimiter>,
+    redis: Option<RedisQuotaConfig>,
     checks: Arc<AtomicUsize>,
     cleanup_every: usize,
     enforce_in_debug: bool,
@@ -101,6 +186,8 @@ impl RateLimitState {
         RateLimitStateBuilder {
             pro: None,
             free: None,
+            namespace: "default",
+            redis: None,
             cleanup_every: USER_RATE_LIMIT_CLEANUP_EVERY,
             enforce_in_debug: false,
         }
@@ -132,6 +219,50 @@ impl RateLimitState {
         result
     }
 
+    async fn check_distributed(&self, auth: &AuthContext) -> Result<(), std::time::Duration> {
+        if let Some(cfg) = &self.redis
+            && now_epoch_ms() >= REDIS_COOLDOWN_UNTIL_MS.load(Ordering::Relaxed)
+        {
+            let (tier, period_ms, burst) = if auth.claims.is_paid() {
+                ("pro", cfg.pro_period_ms, cfg.pro_burst)
+            } else {
+                ("free", cfg.free_period_ms, cfg.free_burst)
+            };
+            let key = format!("fh:rl:{}:{}:{}", cfg.namespace, tier, auth.claims.sub);
+            let mut conn = cfg.conn.clone();
+            let eval = tokio::time::timeout(
+                REDIS_RATE_LIMIT_TIMEOUT,
+                REDIS_GCRA_SCRIPT
+                    .key(&key)
+                    .arg(period_ms)
+                    .arg(burst)
+                    .invoke_async::<(i64, i64)>(&mut conn),
+            )
+            .await;
+            match eval {
+                Ok(Ok((1, _))) => return Ok(()),
+                Ok(Ok((_, wait_ms))) => {
+                    return Err(std::time::Duration::from_millis(wait_ms.max(1) as u64));
+                }
+                Ok(Err(error)) => {
+                    REDIS_COOLDOWN_UNTIL_MS.store(
+                        now_epoch_ms().saturating_add(REDIS_COOLDOWN_MS),
+                        Ordering::Relaxed,
+                    );
+                    tracing::warn!(%error, namespace = %cfg.namespace, "Redis rate-limit error; falling back to local governor");
+                }
+                Err(_) => {
+                    REDIS_COOLDOWN_UNTIL_MS.store(
+                        now_epoch_ms().saturating_add(REDIS_COOLDOWN_MS),
+                        Ordering::Relaxed,
+                    );
+                    tracing::warn!(namespace = %cfg.namespace, "Redis rate-limit timeout; falling back to local governor");
+                }
+            }
+        }
+        self.check(auth)
+    }
+
     async fn wait(&self, auth: &AuthContext) {
         let limiter = if auth.claims.is_paid() {
             &self.limiter_pro
@@ -146,6 +277,8 @@ impl RateLimitState {
 pub struct RateLimitStateBuilder {
     pro: Option<Quota>,
     free: Option<Quota>,
+    namespace: &'static str,
+    redis: Option<redis::aio::ConnectionManager>,
     cleanup_every: usize,
     enforce_in_debug: bool,
 }
@@ -158,6 +291,16 @@ impl RateLimitStateBuilder {
 
     pub fn free(mut self, quota: Quota) -> Self {
         self.free = Some(quota);
+        self
+    }
+
+    pub fn namespace(mut self, namespace: &'static str) -> Self {
+        self.namespace = namespace;
+        self
+    }
+
+    pub fn redis(mut self, redis: Option<redis::aio::ConnectionManager>) -> Self {
+        self.redis = redis;
         self
     }
 
@@ -175,11 +318,20 @@ impl RateLimitStateBuilder {
     }
 
     pub fn build(self) -> RateLimitState {
+        let pro = self.pro.expect("pro quota is required");
+        let free = self.free.expect("free quota is required");
+        let redis = self.redis.map(|conn| RedisQuotaConfig {
+            conn,
+            namespace: Arc::from(self.namespace),
+            pro_period_ms: pro.replenish_interval().as_millis().max(1) as u64,
+            pro_burst: pro.burst_size().get(),
+            free_period_ms: free.replenish_interval().as_millis().max(1) as u64,
+            free_burst: free.burst_size().get(),
+        });
         RateLimitState {
-            limiter_pro: Arc::new(RateLimiter::keyed(self.pro.expect("pro quota is required"))),
-            limiter_free: Arc::new(RateLimiter::keyed(
-                self.free.expect("free quota is required"),
-            )),
+            limiter_pro: Arc::new(RateLimiter::keyed(pro)),
+            limiter_free: Arc::new(RateLimiter::keyed(free)),
+            redis,
             checks: Arc::new(AtomicUsize::new(0)),
             cleanup_every: self.cleanup_every,
             enforce_in_debug: self.enforce_in_debug,
@@ -197,11 +349,14 @@ pub async fn rate_limit(
     }
 
     if let Some(auth) = request.extensions().get::<AuthContext>() {
-        if let Err(wait) = state.check(auth) {
+        if let Err(wait) = state.check_distributed(auth).await {
             let retry_after = wait.as_secs().max(1).to_string();
             return Err((
                 StatusCode::TOO_MANY_REQUESTS,
-                [("retry-after", retry_after)],
+                [
+                    ("retry-after", retry_after.as_str()),
+                    ("cache-control", "no-store"),
+                ],
                 "rate limit exceeded",
             )
                 .into_response());
@@ -425,5 +580,12 @@ mod tests {
 
         assert!(state.limiter_free.len() <= 2);
         assert_eq!(state.limiter_pro.len(), 0);
+    }
+
+    #[tokio::test]
+    async fn connect_redis_returns_none_for_missing_or_invalid_url() {
+        assert!(connect_redis(None).await.is_none());
+        assert!(connect_redis(Some("   ")).await.is_none());
+        assert!(connect_redis(Some("not-a-valid-redis-url")).await.is_none());
     }
 }

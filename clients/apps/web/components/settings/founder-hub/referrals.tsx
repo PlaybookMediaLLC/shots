@@ -1,7 +1,8 @@
 'use client'
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useSearchParams } from 'next/navigation'
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -105,6 +106,21 @@ export function SettingsReferrals() {
   )
 }
 
+function ReferralCodeQuerySync({
+  onQueryCode,
+}: {
+  onQueryCode: (code: string) => void
+}) {
+  const searchParams = useSearchParams()
+  const rawCode = searchParams.get('code')?.trim().toLowerCase() ?? ''
+  useEffect(() => {
+    if (/^[a-f0-9]{24}$/.test(rawCode)) {
+      onQueryCode(rawCode)
+    }
+  }, [onQueryCode, rawCode])
+  return null
+}
+
 function ReferralClaim({
   onClaim,
   pending,
@@ -117,8 +133,18 @@ function ReferralClaim({
   result?: boolean
 }) {
   const [code, setCode] = useState('')
+  const editedRef = useRef(false)
+  const applyQueryCode = useCallback((next: string) => {
+    if (!editedRef.current) {
+      setCode(next)
+    }
+  }, [])
+
   return (
     <div className="flex max-w-lg flex-col gap-2">
+      <Suspense fallback={null}>
+        <ReferralCodeQuerySync onQueryCode={applyQueryCode} />
+      </Suspense>
       <Label htmlFor="referral-claim-code" className="text-sm font-medium">
         Claim a referral code
       </Label>
@@ -127,6 +153,7 @@ function ReferralClaim({
           id="referral-claim-code"
           value={code}
           onChange={(event) => {
+            editedRef.current = true
             setCode(event.target.value)
           }}
           placeholder="24 character code"

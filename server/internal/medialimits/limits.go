@@ -146,7 +146,7 @@ func init() {
 // UploadBytes is the ingestion ceiling, independent of publication eligibility.
 func UploadBytes(mime, plan string) int {
 	if strings.HasPrefix(mime, "image/") {
-		if plan == "pro" || plan == "business" || plan == "enterprise" {
+		if plan == "founder_hub" || plan == "pro" || plan == "business" || plan == "enterprise" {
 			return Limits.PaidImageBytes
 		}
 		return Limits.FreeImageBytes

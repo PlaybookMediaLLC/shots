@@ -3,6 +3,8 @@
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import { Button } from '@/components/ui/button'
+import { isDrivePickerPath } from '@/lib/founder-hub/drive-picker'
+import { isIntegrationRoutePath } from '@/lib/founder-hub/integration-handoff'
 
 const PATH_KEY = "ss-path";
 const PREV_PATH_KEY = "ss-prev-path";
@@ -13,7 +15,9 @@ export function PathTracker(): null {
 
   useEffect(() => {
     try {
-      const current = `${pathname}${window.location.search}`;
+      // Never persist OAuth/Nango callback query strings in sessionStorage.
+      const omitSearch = isDrivePickerPath(pathname) || isIntegrationRoutePath(pathname);
+      const current = omitSearch ? pathname : `${pathname}${window.location.search}`;
       const previous = sessionStorage.getItem(PATH_KEY);
       if (previous && previous !== current) {
         sessionStorage.setItem(PREV_PATH_KEY, previous);

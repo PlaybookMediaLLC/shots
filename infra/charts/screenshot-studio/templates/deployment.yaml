@@ -93,6 +93,14 @@ spec:
             - name: NANGO_CONNECT_URL
               value: {{ . | quote }}
             {{- end }}
+            {{- with .Values.config.founderHubMcpUrl }}
+            - name: FOUNDER_HUB_MCP_URL
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.config.founderHubWebOrigin }}
+            - name: FOUNDER_HUB_WEB_ORIGIN
+              value: {{ . | quote }}
+            {{- end }}
             {{- with .Values.existingSecret }}
             - name: PUBLISHING_SERVICE_TOKEN
               valueFrom:

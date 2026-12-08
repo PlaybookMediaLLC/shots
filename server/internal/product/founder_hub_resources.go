@@ -3,10 +3,9 @@ package product
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"slices"
 
-	entsql "entgo.io/ent/dialect/sql"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/hubclient"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publishing"
 	"github.com/google/uuid"
 )
@@ -48,69 +47,87 @@ func (c *Configuration) FounderHubShareWorkspaces(ctx context.Context, actor Act
 	return result, nil
 }
 
-// The original resource-sharing functions keep their plan, guest and workspace rules in Shots' namespaced database.
+// FounderHubResourceAction forwards shared-resource management over Founder
+// Hub's authenticated `/internal/resources` HTTP API (Separate-DB Phase 4).
 func (c *Configuration) FounderHubResourceAction(ctx context.Context, actor Actor, input FounderHubResourceAction) (json.RawMessage, error) {
 	if !actor.IsSession() {
 		return nil, publishing.ErrForbidden
 	}
-	var query string
-	var args []any
+	if c.founderHubClient == nil {
+		return nil, ErrStorageUnavailable
+	}
 	switch input.Action {
 	case "list":
-		query, args = `SELECT coalesce(jsonb_agg(item), '[]'::jsonb) FROM founder_hub.list_shared_resources($1) item`, []any{input.ResourceType}
 	case "publish":
 		if !json.Valid(input.Payload) || len(input.Payload) > 1_900_000 {
 			return nil, ErrInvalidInput
 		}
-		query, args = `SELECT coalesce(jsonb_agg(item), '[]'::jsonb) FROM founder_hub.upsert_shared_resource($1,$2,$3,$4::jsonb,$5::uuid) item`, []any{input.ResourceType, input.SourceID, input.Title, string(input.Payload), input.WorkspaceID}
-	case "guests":
+	case "guests", "delete":
 		if input.ShareID == nil {
 			return nil, ErrInvalidInput
 		}
-		query, args = `SELECT coalesce(jsonb_agg(item), '[]'::jsonb) FROM founder_hub.list_shared_resource_guests($1) item`, []any{*input.ShareID}
 	case "invite":
 		if input.ShareID == nil || len(input.Email) > 320 {
 			return nil, ErrInvalidInput
 		}
-		query, args = `SELECT coalesce(jsonb_agg(item), '[]'::jsonb) FROM founder_hub.grant_shared_resource_access($1,$2) item`, []any{*input.ShareID, input.Email}
 	case "revoke":
 		if input.GuestID == nil {
 			return nil, ErrInvalidInput
 		}
-		query, args = `SELECT coalesce(jsonb_agg(item), '[]'::jsonb) FROM founder_hub.revoke_shared_resource_access($1) item`, []any{*input.GuestID}
-	case "delete":
-		if input.ShareID == nil {
-			return nil, ErrInvalidInput
-		}
-		query, args = `SELECT coalesce(jsonb_agg(item), '[]'::jsonb) FROM founder_hub.delete_shared_resource($1) item`, []any{*input.ShareID}
 	default:
 		return nil, ErrInvalidInput
 	}
 	if (input.Action == "list" || input.Action == "publish") && !slices.Contains([]string{"folder", "template", "automation"}, input.ResourceType) {
 		return nil, ErrInvalidInput
 	}
-	tx, _, err := c.founderHubAuthenticatedTx(ctx, actor)
+	if err := c.AuthorizeSession(ctx, actor); err != nil {
+		return nil, err
+	}
+	profile, err := c.GetFounderHubProfile(ctx, actor.UserID)
 	if err != nil {
 		return nil, err
 	}
-	defer tx.Rollback()
-	var result json.RawMessage
-	if err := tx.PlatformQuery(ctx, query, args, func(row entsql.ColumnScanner) error { return row.Scan(&result) }); err != nil {
-		var state interface{ SQLState() string }
-		if errors.As(err, &state) {
-			switch state.SQLState() {
-			case "42501":
-				return nil, publishing.ErrForbidden
-			case "22023", "22P02":
-				return nil, ErrInvalidInput
-			case "40001":
-				return nil, publishing.ErrConflict
-			}
+	entitlements := []string{}
+	for _, ws := range profile.Workspaces {
+		if (ws.Features["founder_hub:pro"] || ws.Features["workspace:paid"]) && slices.Contains(ws.Permissions, "workspace:read") {
+			entitlements = []string{"hyprnote_pro"}
+			break
 		}
-		return nil, err
 	}
-	if err := tx.Commit(); err != nil {
-		return nil, err
+	email := ""
+	if profile.User != nil {
+		email = profile.User.Email
+	}
+	req := hubclient.ResourceActionRequest{
+		Principal: hubclient.Principal{
+			AccountUserID: profile.AccountUserID.String(),
+			Email:         email,
+			Revision:      profile.Revision,
+			SessionID:     actor.SessionID,
+			Entitlements:  entitlements,
+		},
+		Action:       input.Action,
+		ResourceType: input.ResourceType,
+		SourceID:     input.SourceID,
+		Title:        input.Title,
+		Payload:      input.Payload,
+		Email:        input.Email,
+	}
+	if input.WorkspaceID != nil {
+		ws := input.WorkspaceID.String()
+		req.WorkspaceID = &ws
+	}
+	if input.ShareID != nil {
+		s := input.ShareID.String()
+		req.ShareID = &s
+	}
+	if input.GuestID != nil {
+		g := input.GuestID.String()
+		req.GuestID = &g
+	}
+	result, err := c.founderHubClient.ResourceAction(ctx, req)
+	if err != nil {
+		return nil, mapHubClientError(err)
 	}
 	return result, nil
 }

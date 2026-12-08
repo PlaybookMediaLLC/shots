@@ -48,4 +48,6 @@ jobs:
           scripts/verify-linux-audio-qa-evidence.test.mjs
           scripts/update-apt-repository.test.mjs
           scripts/update-aur-pkgbuild.test.mjs
+          scripts/update-homebrew.test.mjs
+          scripts/update-winget-manifest.test.mjs
           scripts/verify-pr-video-evidence.test.mjs

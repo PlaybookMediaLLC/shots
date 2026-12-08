@@ -44,7 +44,7 @@ const PLATFORM_TABS: readonly {
     mobileLabel: 'macOS',
     icon: AppleLogoIcon,
     footerNote:
-      'Signed & Apple notarized · macOS 15 or later · Open the DMG and drag to Applications.',
+      'macOS 15 or later · SHA-256 checksums & signed Tauri updater manifests · Open the DMG and drag to Applications.',
   },
   {
     id: 'windows',

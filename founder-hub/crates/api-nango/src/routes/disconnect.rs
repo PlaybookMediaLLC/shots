@@ -34,9 +34,9 @@ pub async fn delete_connection(
     Extension(auth): Extension<AuthContext>,
     Json(body): Json<DeleteConnectionRequest>,
 ) -> Result<Json<DeleteConnectionResponse>> {
-    let owns = state
+    let can_manage = state
         .store
-        .verify_connection_ownership(
+        .can_manage_connection(
             &auth,
             &auth.claims.sub,
             &body.connection_id,
@@ -44,10 +44,10 @@ pub async fn delete_connection(
         )
         .await?;
 
-    if !owns {
-        tracing::warn!("disconnect denied: connection not owned by user");
+    if !can_manage {
+        tracing::warn!("disconnect denied: connection not owned or lacking connection:manage");
         return Err(crate::error::NangoError::Forbidden(
-            "connection not found or not owned by user".to_string(),
+            "connection not found or permission denied".to_string(),
         ));
     }
 

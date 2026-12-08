@@ -1,22 +1,40 @@
 use anlg_agent_access as access;
 use anlg_mcp::McpAuth;
 use rmcp::{
-    ErrorData as McpError, ServerHandler, handler::server::wrapper::Parameters, model::*, tool,
-    tool_handler, tool_router,
+    ErrorData as McpError, ServerHandler,
+    handler::server::{common::FromContextPart, tool::ToolCallContext, wrapper::Parameters},
+    model::*,
+    tool, tool_handler, tool_router,
 };
 use serde::Serialize;
 
 use crate::{
+    auth::CloudApiScope,
     routes::{
         HistoryQuery, ListMeetingsQuery, history_for_user, list_meetings_for_user, read_export,
     },
     state::AppState,
 };
 
+struct McpScope(Option<CloudApiScope>);
+
+impl<S> FromContextPart<ToolCallContext<'_, S>> for McpScope {
+    fn from_context_part(context: &mut ToolCallContext<S>) -> Result<Self, McpError> {
+        let scope = context
+            .request_context
+            .extensions
+            .get::<axum::http::request::Parts>()
+            .and_then(|parts| parts.extensions.get::<CloudApiScope>().copied());
+        Ok(McpScope(scope))
+    }
+}
+
 #[derive(Debug, serde::Deserialize, rmcp::schemars::JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 #[serde(rename_all = "snake_case")]
 struct ListMeetingsInput {
+    #[schemars(description = "Optional Shots Founder Hub workspace UUID to filter results")]
+    workspace_id: Option<String>,
     #[schemars(description = "Case-insensitive title or meeting id substring")]
     query: Option<String>,
     #[schemars(description = "Exact recurring series id")]
@@ -28,6 +46,21 @@ struct ListMeetingsInput {
     offset: Option<u32>,
 }
 
+#[derive(Debug, serde::Serialize, rmcp::schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+struct WorkspaceSummary {
+    workspace_id: String,
+    organization_id: String,
+    name: String,
+    role: String,
+}
+
+#[derive(Debug, serde::Serialize, rmcp::schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+struct WorkspacesResponse {
+    workspaces: Vec<WorkspaceSummary>,
+}
+
 #[derive(Clone)]
 pub(crate) struct CloudMcpServer {
     state: AppState,
@@ -36,8 +69,53 @@ pub(crate) struct CloudMcpServer {
 #[tool_router]
 impl CloudMcpServer {
     #[tool(
+        title = "List workspaces",
+        description = "List the Shots workspaces authorized for the current Founder Hub session so subsequent meeting queries can be scoped by workspace_id.",
+        output_schema = rmcp::handler::server::tool::schema_for_type::<WorkspacesResponse>(),
+        meta = oauth_security_meta(),
+        annotations(
+            title = "List workspaces",
+            read_only_hint = true,
+            destructive_hint = false,
+            idempotent_hint = true,
+            open_world_hint = false
+        )
+    )]
+    async fn list_workspaces(
+        &self,
+        McpAuth(auth): McpAuth,
+        McpScope(scope): McpScope,
+    ) -> Result<CallToolResult, McpError> {
+        let Some(auth) = auth else {
+            return Ok(authentication_required(&self.state));
+        };
+        let pinned_ws = scope.and_then(|s| s.workspace_id);
+        let workspaces = auth
+            .shots
+            .as_ref()
+            .map(|shots| {
+                shots
+                    .workspaces
+                    .iter()
+                    .filter(|ws| {
+                        ws.permissions.iter().any(|p| p == "workspace:read")
+                            && pinned_ws.is_none_or(|pinned| ws.workspace_id == pinned)
+                    })
+                    .map(|ws| WorkspaceSummary {
+                        workspace_id: ws.workspace_id.to_string(),
+                        organization_id: ws.organization_id.clone(),
+                        name: ws.name.clone(),
+                        role: ws.role.clone(),
+                    })
+                    .collect::<Vec<_>>()
+            })
+            .unwrap_or_default();
+        structured(&WorkspacesResponse { workspaces })
+    }
+
+    #[tool(
         title = "List meetings",
-        description = "List Shots Founder Hub meetings with optional title/id search, recurring series filter, and pagination.",
+        description = "List Shots Founder Hub meetings with optional workspace_id filter, title/id search, recurring series filter, and pagination.",
         output_schema = rmcp::handler::server::tool::schema_for_type::<access::MeetingPage>(),
         meta = oauth_security_meta(),
         annotations(
@@ -51,15 +129,32 @@ impl CloudMcpServer {
     async fn list_meetings(
         &self,
         McpAuth(auth): McpAuth,
+        McpScope(scope): McpScope,
         Parameters(input): Parameters<ListMeetingsInput>,
     ) -> Result<CallToolResult, McpError> {
-        let Some(user_id) = user_id(auth) else {
+        let Some(auth) = auth else {
             return Ok(authentication_required(&self.state));
         };
+        let requested_ws = match input
+            .workspace_id
+            .as_deref()
+            .map(str::trim)
+            .filter(|v| !v.is_empty())
+        {
+            Some(raw) => Some(
+                uuid::Uuid::parse_str(raw)
+                    .map_err(|_| McpError::invalid_params("invalid workspace_id", None))?,
+            ),
+            None => None,
+        };
+        let pinned_ws = scope.and_then(|s| s.workspace_id);
+        let effective =
+            crate::auth::resolve_scope(&auth, pinned_ws, requested_ws).map_err(command_error)?;
         let page = list_meetings_for_user(
             &self.state,
-            &user_id,
+            &auth.claims.sub,
             ListMeetingsQuery {
+                workspace_id: effective.workspace_id,
                 query: input.query,
                 series_id: input.series_id,
                 limit: input.limit,
@@ -87,12 +182,14 @@ impl CloudMcpServer {
     async fn get_meeting(
         &self,
         McpAuth(auth): McpAuth,
+        McpScope(scope): McpScope,
         Parameters(input): Parameters<access::GetMeetingInput>,
     ) -> Result<CallToolResult, McpError> {
         let Some(user_id) = user_id(auth) else {
             return Ok(authentication_required(&self.state));
         };
-        let export = read_export(&self.state, &user_id, &input.meeting_id)
+        let workspace_id = scope.and_then(|s| s.workspace_id);
+        let export = read_export(&self.state, &user_id, &input.meeting_id, workspace_id)
             .await
             .map_err(command_error)?;
         structured(&export.meeting)
@@ -114,12 +211,14 @@ impl CloudMcpServer {
     async fn get_meeting_transcript(
         &self,
         McpAuth(auth): McpAuth,
+        McpScope(scope): McpScope,
         Parameters(input): Parameters<access::GetMeetingTranscriptInput>,
     ) -> Result<CallToolResult, McpError> {
         let Some(user_id) = user_id(auth) else {
             return Ok(authentication_required(&self.state));
         };
-        let export = read_export(&self.state, &user_id, &input.meeting_id)
+        let workspace_id = scope.and_then(|s| s.workspace_id);
+        let export = read_export(&self.state, &user_id, &input.meeting_id, workspace_id)
             .await
             .map_err(command_error)?;
         structured(&access::paginate_transcripts(
@@ -146,15 +245,18 @@ impl CloudMcpServer {
     async fn get_recurring_meeting_history(
         &self,
         McpAuth(auth): McpAuth,
+        McpScope(scope): McpScope,
         Parameters(input): Parameters<access::GetRecurringMeetingHistoryInput>,
     ) -> Result<CallToolResult, McpError> {
         let Some(user_id) = user_id(auth) else {
             return Ok(authentication_required(&self.state));
         };
+        let workspace_id = scope.and_then(|s| s.workspace_id);
         let page = history_for_user(
             &self.state,
             &user_id,
             input.meeting_id,
+            workspace_id,
             HistoryQuery {
                 limit: input.limit,
                 offset: input.offset,
@@ -181,12 +283,14 @@ impl CloudMcpServer {
     async fn export_meeting(
         &self,
         McpAuth(auth): McpAuth,
+        McpScope(scope): McpScope,
         Parameters(input): Parameters<access::GetMeetingInput>,
     ) -> Result<CallToolResult, McpError> {
         let Some(user_id) = user_id(auth) else {
             return Ok(authentication_required(&self.state));
         };
-        let export = read_export(&self.state, &user_id, &input.meeting_id)
+        let workspace_id = scope.and_then(|s| s.workspace_id);
+        let export = read_export(&self.state, &user_id, &input.meeting_id, workspace_id)
             .await
             .map_err(command_error)?;
         structured(&export)

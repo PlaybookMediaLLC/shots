@@ -18,6 +18,7 @@ func TestResolveSubscriptionStanding(t *testing.T) {
 		active bool
 	}{
 		{"unsubscribed", nil, "free", "active", true},
+		{"founder_hub", &ent.WorkspaceEntitlement{Plan: "founder_hub", Status: "active"}, "founder_hub", "active", true},
 		{"active", &ent.WorkspaceEntitlement{Plan: "pro", Status: "active"}, "pro", "active", true},
 		{"trial", &ent.WorkspaceEntitlement{Plan: "business", Status: "trialing", ValidUntil: &future}, "business", "trialing", true},
 		{"cancelled", &ent.WorkspaceEntitlement{Plan: "pro", Status: "cancelled"}, "pro", "cancelled", false},
@@ -45,7 +46,7 @@ func TestResolveSubscriptionStanding(t *testing.T) {
 // allowances live with assets and quotas), and none of them counts the teams a
 // person creates or joins: there is no Agency plan or team quota (Teams spec §8).
 func TestPlansHaveNoTeamLimit(t *testing.T) {
-	sold := []string{"free", "pro", "business", "enterprise"}
+	sold := []string{"free", "founder_hub", "pro", "business", "enterprise"}
 	if len(limits) != len(sold) {
 		t.Fatalf("plans=%v", limits)
 	}

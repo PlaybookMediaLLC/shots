@@ -35,7 +35,6 @@ jobs:
       cli: ${{ steps.areas.outputs.cli }}
       enterprise: ${{ steps.areas.outputs.enterprise }}
       mobile: ${{ steps.areas.outputs.mobile }}
-      web: ${{ steps.areas.outputs.web }}
     steps:
       # A pull request's merge commit, a queue's merge group and a push to
       # develop or main all have the revision's base as their first parent.
@@ -57,16 +56,15 @@ jobs:
           }
           # The patterns are the old repository's per-workflow path filters,
           # prefixed with founder-hub/.
-          area checks '^(founder-hub/|\.claude-plugin/|\.cursor-plugin/|\.github/plugin/|\.agents/plugins/|\.github/workflows/founder-hub-(ci|checks)\.yml$)'
+          area checks '^(founder-hub/|\.claude-plugin/|\.cursor-plugin/|\.github/plugin/|\.agents/plugins/|\.github/workflows/founder-hub-.*\.ya?ml$)'
           area lint '^(founder-hub/|\.github/workflows/founder-hub-(ci|lint)\.yml$)'
           area fmt '^(founder-hub/|\.github/workflows/founder-hub-(ci|fmt)\.yml$)'
-          area api '^(\.github/workflows/founder-hub-api-deploy\.yml$|\.github/workflows/founder-hub-api\.yml$|\.github/workflows/founder-hub-ci\.yml$|founder-hub/\.github/scripts/prepare_api_service_secrets\.py$|founder-hub/\.github/scripts/render_cloud_run_spec\.py$|founder-hub/\.github/scripts/test_prepare_api_service_secrets\.py$|founder-hub/\.github/scripts/test_render_cloud_run_spec\.py$|founder-hub/apps/api/.*|founder-hub/crates/agent-access/.*|founder-hub/crates/api-auth/.*|founder-hub/crates/api-calendar/.*|founder-hub/crates/api-cloud/.*|founder-hub/crates/api-nango/.*|founder-hub/crates/api-notion/.*|founder-hub/crates/api-subscription/.*|founder-hub/crates/api-sync/.*|founder-hub/crates/cloud-db/.*|founder-hub/crates/llm-proxy/.*|founder-hub/crates/mcp/.*|founder-hub/crates/r2-storage/.*|founder-hub/crates/session-auth/.*|founder-hub/crates/transcribe-proxy/.*|founder-hub/packages/cloud-client/.*|founder-hub/packages/user-error/.*|founder-hub/postgres/.*)'
+          area api '^(\.github/workflows/founder-hub-api-deploy\.yml$|\.github/workflows/founder-hub-api\.yml$|\.github/workflows/founder-hub-ci\.yml$|founder-hub/\.github/scripts/prepare_api_service_secrets\.py$|founder-hub/\.github/scripts/render_cloud_run_spec\.py$|founder-hub/\.github/scripts/test_prepare_api_service_secrets\.py$|founder-hub/\.github/scripts/test_render_cloud_run_spec\.py$|founder-hub/apps/api/.*|founder-hub/crates/agent-access/.*|founder-hub/crates/api-auth/.*|founder-hub/crates/api-calendar/.*|founder-hub/crates/api-cloud/.*|founder-hub/crates/api-nango/.*|founder-hub/crates/api-notion/.*|founder-hub/crates/api-subscription/.*|founder-hub/crates/api-sync/.*|founder-hub/crates/cloud-db/.*|founder-hub/crates/llm-proxy/.*|founder-hub/crates/mcp/.*|founder-hub/crates/nango/.*|founder-hub/crates/r2-storage/.*|founder-hub/crates/session-auth/.*|founder-hub/crates/transcribe-proxy/.*|founder-hub/packages/cloud-client/.*|founder-hub/packages/user-error/.*|founder-hub/postgres/.*)'
           area db '^(\.github/workflows/founder-hub-ci\.yml$|\.github/workflows/founder-hub-db\.yml$|founder-hub/crates/cloud-db/.*|founder-hub/postgres/.*)'
-          area desktop '^(\.github/workflows/founder-hub-ci\.yml$|\.github/workflows/founder-hub-desktop\.yml$|founder-hub/\.github/actions/install_desktop_deps/.*|founder-hub/Cargo\.lock$|founder-hub/Cargo\.toml$|founder-hub/apps/cli/.*|founder-hub/apps/desktop/.*|founder-hub/crates/.*|founder-hub/packages/.*|founder-hub/plugins/.*|founder-hub/scripts/repack-linux-appimage\.mjs$|founder-hub/scripts/repack-linux-appimage\.test\.mjs$)'
-          area cli '^(\.claude-plugin/|\.cursor-plugin/|\.github/plugin/|\.agents/plugins/|\.github/workflows/founder-hub-ci\.yml$|\.github/workflows/founder-hub-cli\.yml$|founder-hub/\.agents/plugins/.*|founder-hub/\.agents/skills/.*|founder-hub/\.cargo/.*|founder-hub/\.github/actions/rust_install/.*|founder-hub/Cargo\.lock$|founder-hub/Cargo\.toml$|founder-hub/agent-plugins/.*|founder-hub/apps/cli/.*|founder-hub/apps/web/public/llms\.txt$|founder-hub/apps/web/vercel-build-config\.ts$|founder-hub/clippy\.toml$|founder-hub/crates/agent-access/.*|founder-hub/crates/cli-docs/.*|founder-hub/crates/cloudsync/.*|founder-hub/crates/db-app/.*|founder-hub/crates/db-change/.*|founder-hub/crates/db-core/.*|founder-hub/crates/db-migrate/.*|founder-hub/crates/db-reactive/.*|founder-hub/crates/db-sync/.*|founder-hub/crates/e2ee/.*|founder-hub/crates/tiptap/.*|founder-hub/docs/.*|founder-hub/rust-toolchain\.toml$|founder-hub/rustfmt\.toml$|founder-hub/scripts/publish-sfh-skill\.mjs$|founder-hub/scripts/publish-sfh-skill\.test\.mjs$|founder-hub/skills/.*)'
-          area enterprise '^(\.github/workflows/founder-hub-ci\.yml$|\.github/workflows/founder-hub-enterprise\.yml$|founder-hub/Cargo\.toml$|founder-hub/crates/agent-access/.*|founder-hub/crates/db-app/.*|founder-hub/crates/db-core/.*|founder-hub/crates/meeting-capture/.*|founder-hub/crates/session-ingest/.*|founder-hub/enterprise/.*|founder-hub/rust-toolchain\.toml$)'
+          area desktop '^(\.github/workflows/founder-hub-ci\.yml$|\.github/workflows/founder-hub-desktop\.yml$|founder-hub/\.github/actions/install_desktop_deps/.*|founder-hub/\.github/actions/pnpm_install/.*|founder-hub/Cargo\.lock$|founder-hub/Cargo\.toml$|founder-hub/apps/cli/.*|founder-hub/apps/desktop/.*|founder-hub/crates/.*|founder-hub/package\.json$|founder-hub/packages/.*|founder-hub/plugins/.*|founder-hub/pnpm-lock\.yaml$|founder-hub/pnpm-workspace\.yaml$|founder-hub/scripts/repack-linux-appimage\.mjs$|founder-hub/scripts/repack-linux-appimage\.test\.mjs$)'
+          area cli '^(\.claude-plugin/|\.cursor-plugin/|\.github/plugin/|\.agents/plugins/|\.github/workflows/founder-hub-ci\.yml$|\.github/workflows/founder-hub-cli\.yml$|founder-hub/\.agents/plugins/.*|founder-hub/\.agents/skills/.*|founder-hub/\.cargo/.*|founder-hub/\.github/actions/rust_install/.*|founder-hub/Cargo\.lock$|founder-hub/Cargo\.toml$|founder-hub/agent-plugins/.*|founder-hub/apps/cli/.*|founder-hub/clippy\.toml$|founder-hub/crates/agent-access/.*|founder-hub/crates/cli-docs/.*|founder-hub/crates/cloudsync/.*|founder-hub/crates/db-app/.*|founder-hub/crates/db-change/.*|founder-hub/crates/db-core/.*|founder-hub/crates/db-migrate/.*|founder-hub/crates/db-reactive/.*|founder-hub/crates/db-sync/.*|founder-hub/crates/e2ee/.*|founder-hub/crates/tiptap/.*|founder-hub/docs/.*|founder-hub/rust-toolchain\.toml$|founder-hub/rustfmt\.toml$|founder-hub/scripts/publish-sfh-skill\.mjs$|founder-hub/scripts/publish-sfh-skill\.test\.mjs$|founder-hub/skills/.*)'
+          area enterprise '^(\.github/workflows/founder-hub-ci\.yml$|\.github/workflows/founder-hub-enterprise\.yml$|founder-hub/\.github/actions/rust_install/.*|founder-hub/Cargo\.toml$|founder-hub/crates/agent-access/.*|founder-hub/crates/db-app/.*|founder-hub/crates/db-core/.*|founder-hub/crates/meeting-capture/.*|founder-hub/crates/session-ingest/.*|founder-hub/enterprise/.*|founder-hub/rust-toolchain\.toml$)'
           area mobile '^(\.github/workflows/founder-hub-ci\.yml$|\.github/workflows/founder-hub-mobile\.yml$|founder-hub/\.github/actions/pnpm_install/.*|founder-hub/Cargo\.lock$|founder-hub/Cargo\.toml$|founder-hub/apps/mobile/.*|founder-hub/apps/watch/apple/.*|founder-hub/crates/cloudsync/.*|founder-hub/crates/db-app/.*|founder-hub/crates/db-core/.*|founder-hub/crates/db-execute/.*|founder-hub/crates/mobile-bridge/.*|founder-hub/crates/ws-client/.*|founder-hub/crates/xtask/.*|founder-hub/package\.json$|founder-hub/packages/db-react/.*|founder-hub/packages/db-runtime/.*|founder-hub/packages/mobile-bridge-rn/.*|founder-hub/packages/provider-validation/.*|founder-hub/packages/utils/.*|founder-hub/patches/expo-audio[^/]*\.patch$|founder-hub/pnpm-lock\.yaml$|founder-hub/pnpm-workspace\.yaml$|founder-hub/release-version\.json$|founder-hub/rust-toolchain\.toml$|founder-hub/scripts/release-version\.mjs$)'
-          area web '^(\.github/workflows/founder-hub-ci\.yml$|\.github/workflows/founder-hub-web\.yml$|founder-hub/\.github/actions/doxxer_install/.*|founder-hub/\.github/actions/pnpm_install/.*|founder-hub/apps/web/.*|founder-hub/doxxer\.web\.toml$|founder-hub/package\.json$|founder-hub/packages/.*|founder-hub/pnpm-lock\.yaml$|founder-hub/pnpm-workspace\.yaml$|founder-hub/turbo\.json$)'
           cat "$GITHUB_OUTPUT" >> "$GITHUB_STEP_SUMMARY"
 
   checks:
@@ -115,11 +113,6 @@ jobs:
     if: needs.changes.outputs.mobile == 'true'
     uses: ./.github/workflows/founder-hub-mobile.yml
 
-  web:
-    needs: changes
-    if: needs.changes.outputs.web == 'true'
-    uses: ./.github/workflows/founder-hub-web.yml
-
   api-deploy:
     needs: [changes, api]
     if: >-
@@ -134,7 +127,7 @@ jobs:
   validate:
     name: Founder Hub validation
     if: always()
-    needs: [changes, checks, lint, fmt, api, db, desktop, cli, enterprise, mobile, web]
+    needs: [changes, checks, lint, fmt, api, db, desktop, cli, enterprise, mobile]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

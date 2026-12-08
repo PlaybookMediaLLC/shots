@@ -17,7 +17,7 @@ import (
 var bootstrapFeatures = []string{
 	"asset:create", "asset:read", "asset:update", "asset:delete", "release:create", "source-app:create",
 	"workspace:use", "enterprise:audit-drain", "enterprise:sso", "enterprise:scim", "campaign:workflow",
-	"content:drafts", "workspace:paid", "content:scheduling-advanced", OnboardingFeature, CreativeSetsFeature, WhitelabelFeature, PermissionGroupsFeature,
+	"content:drafts", "workspace:paid", "founder_hub:pro", "content:scheduling-advanced", OnboardingFeature, CreativeSetsFeature, WhitelabelFeature, PermissionGroupsFeature,
 }
 
 type BootstrapSnapshot struct {
@@ -211,12 +211,14 @@ func evaluateBootstrapEntitlement(entitlement *ent.WorkspaceEntitlement, now tim
 		case "workspace:use", "content:drafts", "asset:create", "asset:read", "asset:update", "asset:delete",
 			"release:create", "source-app:create":
 			allowed = true
-		case "workspace:paid", "campaign:workflow", "content:scheduling-advanced":
+		case "workspace:paid", "founder_hub:pro", "content:scheduling-advanced":
 			allowed = plan != "free"
+		case "campaign:workflow":
+			allowed = plan != "free" && plan != "founder_hub"
 		case "enterprise:audit-drain", "enterprise:sso", "enterprise:scim", WhitelabelFeature, PermissionGroupsFeature:
 			allowed = plan == "enterprise"
 		case CreativeSetsFeature:
-			allowed = plan != "free" && os.Getenv("PLATFORM_CREATIVE_SETS") == "enabled"
+			allowed = plan != "free" && plan != "founder_hub" && os.Getenv("PLATFORM_CREATIVE_SETS") == "enabled"
 		case OnboardingFeature:
 			// PLATFORM_ONBOARDING_AGENT=internal limits it to workspaces an override grants.
 			allowed = os.Getenv("PLATFORM_ONBOARDING_AGENT") != "internal"
@@ -226,7 +228,7 @@ func evaluateBootstrapEntitlement(entitlement *ent.WorkspaceEntitlement, now tim
 		}
 		features[feature] = active && allowed
 	}
-	if os.Getenv("PLATFORM_CAMPAIGN_WORKFLOW") == "enabled" && active && plan != "free" {
+	if os.Getenv("PLATFORM_CAMPAIGN_WORKFLOW") == "enabled" && active && plan != "free" && plan != "founder_hub" {
 		features["campaign:workflow"] = true
 	}
 	// The rollback switch: onboarding becomes manual-only everywhere.

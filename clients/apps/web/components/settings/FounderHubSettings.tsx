@@ -121,11 +121,13 @@ const PAGE_ICONS = {
 export function FounderHubSettings({
   userId,
   page = 'general',
+  mode = 'settings',
   canManageDeveloper = false,
   canManageBilling = false,
 }: {
   userId: string
   page?: FounderHubPage
+  mode?: 'settings' | 'hub'
   canManageDeveloper?: boolean
   canManageBilling?: boolean
 }) {
@@ -207,6 +209,7 @@ export function FounderHubSettings({
               </div>
             )}
             <SettingsSurface
+              mode={mode}
               page={page}
               canManageDeveloper={canManageDeveloper}
               canManageBilling={canManageBilling}
@@ -222,6 +225,7 @@ export function FounderHubSettings({
 }
 
 function SettingsSurface({
+  mode,
   page,
   canManageDeveloper,
   canManageBilling,
@@ -229,6 +233,7 @@ function SettingsSurface({
   onDeviceChange,
   devices,
 }: {
+  mode: 'settings' | 'hub'
   page: FounderHubPage
   canManageDeveloper: boolean
   canManageBilling: boolean
@@ -238,14 +243,35 @@ function SettingsSurface({
 }) {
   const [search, setSearch] = useState('')
   const Component = PAGE_CONTENT[page]
+  const currentMeta = FOUNDER_HUB_PAGES.find((item) => item.id === page)
   const visible = FOUNDER_HUB_PAGES.filter((item) =>
     item.title.toLowerCase().includes(search.trim().toLowerCase())
   )
+  const isHubMode = mode === 'hub'
   return (
-    <div className="flex min-h-0 flex-1 flex-col p-2">
-      <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border bg-background text-foreground">
-        <div className="flex min-h-12 shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b px-4 py-2">
-          <span className="text-sm font-medium">Shots Founder Hub</span>
+    <div className={isHubMode ? 'flex min-h-0 flex-1 flex-col' : 'flex min-h-0 flex-1 flex-col p-2'}>
+      <div
+        className={
+          isHubMode
+            ? 'relative flex min-h-0 flex-1 flex-col overflow-hidden bg-background text-foreground'
+            : 'relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border bg-background text-foreground'
+        }
+      >
+        <div className="flex min-h-12 shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b px-6 py-2.5">
+          {isHubMode ? (
+            <h1 className="sr-only">
+              {currentMeta ? `${currentMeta.title} · Founder Hub` : 'Founder Hub'}
+            </h1>
+          ) : null}
+          <div className="flex items-center gap-2">
+            {!isHubMode ? (
+              <span className="text-sm font-medium">Shots Founder Hub</span>
+            ) : page === 'billing' || page === 'templates' ? (
+              <span className="text-sm font-medium">{currentMeta?.title}</span>
+            ) : (
+              <span className="text-xs font-medium text-muted-foreground">Desktop &amp; Cloud Sync</span>
+            )}
+          </div>
           {devices.length ? (
             <Select value={deviceId} onValueChange={onDeviceChange}>
               <SelectTrigger aria-label="Computer settings" className="h-8 w-52">
@@ -271,42 +297,50 @@ function SettingsSurface({
           )}
         </div>
         <div className="flex min-h-0 flex-1">
-          <nav
-            aria-label="Founder Hub settings"
-            className="scrollbar-hide flex w-52 shrink-0 flex-col gap-5 overflow-y-auto p-2"
+          {!isHubMode ? (
+            <nav
+              aria-label="Founder Hub settings"
+              className="scrollbar-hide flex w-52 shrink-0 flex-col gap-5 overflow-y-auto p-2"
+            >
+              <Input
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Search settings"
+                aria-label="Search Founder Hub settings"
+                className="h-8"
+              />
+              {[...new Set(visible.map((item) => item.group))].map((group) => (
+                <div key={group} className="flex flex-col gap-0.5">
+                  <span className="text-muted-foreground/60 px-3 pb-1 text-[0.6875rem] font-medium tracking-wider uppercase">
+                    {group}
+                  </span>
+                  {visible
+                    .filter((item) => item.group === group)
+                    .map((item) => {
+                      const Icon = PAGE_ICONS[item.id]
+                      return (
+                        <Link
+                          href={`/settings/founder-hub/${item.id}`}
+                          key={item.id}
+                          aria-current={page === item.id ? 'page' : undefined}
+                          className={`flex w-full items-center gap-2 rounded-full px-3 py-2 text-left text-sm transition-colors ${page === item.id ? 'bg-sidebar-accent text-foreground font-medium' : 'text-muted-foreground hover:bg-sidebar-accent/50 hover:text-foreground'}`}
+                        >
+                          <Icon size={15} className="shrink-0" />
+                          <span>{item.title}</span>
+                        </Link>
+                      )
+                    })}
+                </div>
+              ))}
+            </nav>
+          ) : null}
+          <div
+            className={
+              isHubMode
+                ? 'bg-card min-h-0 min-w-0 flex-1 overflow-hidden'
+                : 'bg-card min-h-0 min-w-0 flex-1 overflow-hidden rounded-tl-xl'
+            }
           >
-            <Input
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search settings"
-              aria-label="Search Founder Hub settings"
-              className="h-8"
-            />
-            {[...new Set(visible.map((item) => item.group))].map((group) => (
-              <div key={group} className="flex flex-col gap-0.5">
-                <span className="text-muted-foreground/60 px-3 pb-1 text-[0.6875rem] font-medium tracking-wider uppercase">
-                  {group}
-                </span>
-                {visible
-                  .filter((item) => item.group === group)
-                  .map((item) => {
-                    const Icon = PAGE_ICONS[item.id]
-                    return (
-                      <Link
-                        href={`/settings/founder-hub/${item.id}`}
-                        key={item.id}
-                        aria-current={page === item.id ? 'page' : undefined}
-                        className={`flex w-full items-center gap-2 rounded-full px-3 py-2 text-left text-sm transition-colors ${page === item.id ? 'bg-sidebar-accent text-foreground font-medium' : 'text-muted-foreground hover:bg-sidebar-accent/50 hover:text-foreground'}`}
-                      >
-                        <Icon size={15} className="shrink-0" />
-                        <span>{item.title}</span>
-                      </Link>
-                    )
-                  })}
-              </div>
-            ))}
-          </nav>
-          <div className="bg-card min-h-0 min-w-0 flex-1 overflow-hidden rounded-tl-xl">
             <div className="scrollbar-hide h-full min-h-0 w-full min-w-0 overflow-x-hidden overflow-y-auto px-6 pt-6 pb-10">
               <fieldset
                 disabled={

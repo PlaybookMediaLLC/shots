@@ -24,6 +24,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/docsync"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/githubapp"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/httpapi"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/hubclient"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/mcp"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/media"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/notifications"
@@ -98,6 +99,13 @@ func run(ctx context.Context) error {
 		WithAssetDownloads(cfg.ServiceToken, os.Getenv("BETTER_AUTH_URL"))
 	if nangoKey := os.Getenv("NANGO_API_KEY"); nangoKey != "" {
 		configuration.WithFounderHubNango(product.NewFounderHubNangoClient(nangoKey, os.Getenv("NANGO_API_BASE"), os.Getenv("NANGO_CONNECT_URL")))
+	}
+	hubClient, err := hubclient.FromEnv()
+	if err != nil {
+		return fmt.Errorf("invalid founder hub internal client config: %w", err)
+	}
+	if hubClient != nil {
+		configuration.WithFounderHubClient(hubClient)
 	}
 	if objects != nil {
 		configuration.WithObjectStore(objects)

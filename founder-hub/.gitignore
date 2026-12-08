@@ -41,3 +41,4 @@ internal
 .vercel/
 .output/
 .nitro/
+packages/plugin-sdk/dist/

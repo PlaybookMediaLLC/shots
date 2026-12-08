@@ -84,7 +84,8 @@ pub mod nango_connection {
     pub struct Model {
         #[sea_orm(primary_key, auto_increment = false)]
         pub id: Uuid,
-        pub user_id: Uuid,
+        pub user_id: Option<Uuid>,
+        pub workspace_id: Option<Uuid>,
         pub integration_id: String,
         pub connection_id: String,
         pub provider: String,

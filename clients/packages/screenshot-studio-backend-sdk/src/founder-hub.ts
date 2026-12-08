@@ -43,6 +43,57 @@ export const founderHubProfileSchema = founderHubSessionSchema.omit({
   expiresAt: true,
 })
 
+/** Internal Separate-DB Phase 3 account snapshot keyed by accountUserId. */
+export const founderHubAccountSnapshotSchema = z.object({
+  accountUserId: z.uuid(),
+  status: z.enum(['active', 'deleting', 'deleted']),
+  revision: z.string().regex(/^\d+$/),
+  emailVerified: z.boolean(),
+  createdAt: z.iso.datetime(),
+  user: z
+    .object({
+      id: z.string().min(1),
+      email: z.string().email(),
+      name: z.string(),
+      image: z.string().nullable(),
+    })
+    .optional(),
+  workspaces: founderHubSessionSchema.shape.workspaces,
+})
+
+/** Internal Separate-DB Phase 3 workspace snapshot keyed by workspaceId. */
+export const founderHubWorkspaceSnapshotSchema = z.object({
+  workspaceId: z.uuid(),
+  organizationId: z.string().min(1),
+  name: z.string(),
+  ownerUserId: z.uuid(),
+  owner: memberSchema.optional(),
+  deleted: z.boolean(),
+  validUntil: z.iso.datetime().nullable(),
+  revision: z.string().regex(/^\d+$/),
+  features: z.record(z.string(), z.boolean()),
+  members: z.array(memberSchema),
+})
+
+/** Internal Separate-DB Phase 3 change-feed page for the Hub reconciler. */
+export const founderHubChangesPageSchema = z.object({
+  changes: z.array(
+    z.object({
+      seq: z.number().int().nonnegative(),
+      kind: z.enum(['account', 'workspace']),
+      id: z.uuid(),
+      at: z.iso.datetime(),
+    })
+  ),
+  nextCursor: z.number().int().nonnegative(),
+})
+
+/** Internal Separate-DB Phase 3 paginated workspace UUID list for nightly full refresh. */
+export const founderHubWorkspacesPageSchema = z.object({
+  workspaces: z.array(z.uuid()),
+  nextCursor: z.string().optional(),
+})
+
 /** Live native session and OAuth grant authorization without a workspace roster. */
 export const founderHubAuthorizationSchema = founderHubSessionSchema
   .pick({

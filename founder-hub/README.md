@@ -24,13 +24,13 @@ Shots Founder Hub is a fork of [Anarlog](https://github.com/fastrepl/anarlog). U
     <a href="mailto:team@playbookmedia.io">Contact Playbook</a>
   </p>
 
-<img width="100%" src="apps/web/public/og.jpg" alt="Shots Founder Hub" />
+<img width="100%" src="docs/og.jpg" alt="Shots Founder Hub" />
 
 </div>
 
 <br />
 
-Shots Founder Hub is developed by Playbook Media Interactive LLC to help founders create content and visuals with Shots. Speak an idea or extract takeaways from meeting notes and transcripts, add your point of view, then review and schedule your content.
+Shots Founder Hub is developed by PlaybookMedia LLC as the local-first voice and meeting capture companion for Shots. Sign in with your free or paid Shots account ($14/mo Founder Hub for Cloud STT, Cloud LLM, dictation, E2EE CloudSync, sharing, automations, and Send-to-Shots), speak an idea or extract takeaways from meeting notes and transcripts, then review and ship in Shots.
 
 The desktop capture foundation stores its core record locally in SQLite and supports notes, audio, transcripts, summaries, and exports. Connected features have separate processing requirements and depend on the services you configure.
 
@@ -67,34 +67,33 @@ The active provider and model are always visible under **Settings → Transcript
 
 ## Get started
 
-1. Build this fork from source using the instructions below. Existing [upstream downloads](https://anarlog.so/download) are Anarlog release artifacts; this change does not publish fork-branded binaries.
-2. Open it and join a meeting. Shots Founder Hub records on your device and transcribes with the model you selected.
-3. Generate a note, edit it like a document, and export Markdown when you need it.
-4. Optional: connect an LLM provider or a local model in settings for summaries and chat.
+1. Download the desktop installer for macOS, Windows, or Linux at [shots.playbookmedia.io/founder-hub](https://shots.playbookmedia.io/founder-hub) (or build from source below).
+2. Sign in with your Shots account (required — free Starter Sandbox or $14/mo Founder Hub plan).
+3. Join a meeting or record a voice memo. Audio and SQLite notes stay local on your device with your selected on-device or hosted model.
+4. Send verified takeaways, quotes, or voice notes straight to Shots to draft posts, release evidence, and visuals.
 
-Product docs live at [shots.playbookmedia.io/docs](https://shots.playbookmedia.io/docs). To build the desktop app or website from source, follow [Local development](#local-development).
+Product docs live at [shots.playbookmedia.io/docs](https://shots.playbookmedia.io/docs). To build the desktop app from source, follow [Local development](#local-development).
 
 ## Repository map
 
 | Path               | What lives there                                                                           |
 | ------------------ | ------------------------------------------------------------------------------------------ |
 | `apps/desktop`     | Tauri v2 desktop app: React and TypeScript UI, Rust backend                                |
-| `apps/web`         | anarlog.so website, account portal, and shared-note pages; not the desktop notepad         |
 | `apps/api`         | Optional hosted services for AI, sync, sharing, and integrations                           |
 | `apps/cli`         | Local CLI and MCP server                                                                   |
 | `apps/mobile`      | iOS and Android client, available as a beta through TestFlight and Google Play             |
-| `apps/stripe`      | Billing integration                                                                        |
 | `apps/watch/apple` | watchOS companion source built with the mobile app                                         |
 | `plugins/*`        | Tauri capabilities such as local STT, database access, calendar, export, and notifications |
 | `crates/*`         | Rust libraries for audio capture, transcription, diarization, storage, and services        |
-| `packages/*`       | Shared TypeScript packages for the editor, database, UI, and plugin SDK                    |
-| `postgres/`        | PostgreSQL sharing, sync, Shots authority projection, and Cloud API data                          |
+| `packages/*`       | Shared TypeScript packages for the editor, database, UI, and `@shots/plugin-sdk`           |
+| `packaging/*`      | APT, AUR, Homebrew, Winget, and standalone `sfh` installer definitions                     |
+| `postgres/`        | PostgreSQL sharing, sync, Shots authority projection, and Cloud API data                   |
 | `skills/sfh`       | Published agent skill for the CLI and MCP server                                           |
 | `enterprise/`      | Source-visible enterprise components, commercially licensed                                |
 
 ## Local development
 
-The local-first desktop app and website start without secrets. Hosted AI, CloudSync, authentication, billing, and connected integrations need their optional local services and configuration.
+The local-first desktop app starts without secrets. Hosted AI, CloudSync, authentication, billing, and connected integrations need their optional local services and configuration.
 
 You need Node.js 22 or later, pnpm 11.1.1, Rust 1.94.0, [process-compose](https://f1bonacc1.github.io/process-compose/installation/) 1.122.0 or later (`brew install process-compose` on macOS), and the [Tauri v2 system dependencies](https://v2.tauri.app/start/prerequisites/). Apple Silicon Macs also need Xcode with its Metal Toolchain component to compile the MLX shader library (Xcode 26 and later: `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcodebuild -downloadComponent MetalToolchain`); the Command Line Tools alone are not enough. On Debian or Ubuntu, the repository can install the required toolchains and system packages:
 
@@ -107,11 +106,9 @@ Install the workspace and start the app you want to work on:
 ```bash
 pnpm install --frozen-lockfile
 pnpm dev:desktop
-# or
-pnpm dev:web
 ```
 
-Process Compose builds shared UI first, manages the app processes, and saves logs under `.process-compose/`. Use `pnpm dev` for the combined desktop, web, API, and PostgreSQL/R2 stack after configuring the backend.
+Process Compose builds shared UI first, manages the app processes, and saves logs under `.process-compose/`. Use `pnpm dev` for the combined desktop, API, and PostgreSQL/R2 stack after configuring the backend.
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) for backend setup, process controls, validation commands, code ownership, and the contribution workflow. Ask [DeepWiki](https://deepwiki.com/PlaybookMediaLLC/shots) for a code-indexed explanation of a subsystem.
 
@@ -129,7 +126,7 @@ Use `corepack pnpm dev:local:pinned watch shots-api --profile test` or `watch hu
 
 ## Upstream history and attribution
 
-Shots Founder Hub is a separate fork of **Anarlog** developed by **Playbook Media Interactive LLC**. Anarlog's upstream project previously used the **Hyprnote** and **Char** names. The upstream team also maintains a separate productivity product at [char.com](https://char.com).
+Shots Founder Hub is a separate fork of **Anarlog** developed by **PlaybookMedia LLC**. Anarlog's upstream project previously used the **Hyprnote** and **Char** names. The upstream team also maintains a separate productivity product at [char.com](https://char.com).
 
 That history, upstream customers, contributors, and release notes are not claims about Playbook's company history or customer base. Required copyright, contributor attribution, and component license notices are preserved.
 
@@ -148,7 +145,7 @@ Contributions outside `enterprise/` are distributed under the MIT license.
 - Enterprise components: [commercial](LICENSE.enterprise)
 - Full boundary: [LICENSING.md](LICENSING.md)
 
-Maintained by Playbook Media Interactive LLC.
+Maintained by PlaybookMedia LLC.
 
 ## Contributors
 

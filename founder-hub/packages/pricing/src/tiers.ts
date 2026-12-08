@@ -66,15 +66,14 @@ export const MARKETING_PLAN_TIERS: MarketingPlanData[] = [
   },
   {
     id: "pro",
-    name: "Pro",
+    name: "Founder Hub",
     price: {
       kind: "fixed",
       monthly: 14,
-      yearly: 140,
-      billingUnit: "person",
+      yearly: 144,
     },
     description:
-      "Hosted transcription, AI, dictation, sync, and collaboration for individuals and teams.",
+      "Hosted transcription, AI, dictation, E2EE sync, sharing, and Send-to-Shots for solo founders (upgrade to Shots Pro at $29/mo for teams up to 10 seats).",
     popular: true,
     features: [
       { label: "Everything in Free", included: true },
@@ -109,21 +108,8 @@ export const MARKETING_PLAN_TIERS: MarketingPlanData[] = [
         included: true,
       },
       { label: "Custom dictionaries and summary formats", included: true },
-      { label: "Shared workspaces and notes", included: true },
-      { label: "Members, roles, and invitations", included: true },
-      { label: "Centralized per-seat billing", included: true },
-      {
-        label: "Shared team folders",
-        included: true,
-      },
-      {
-        label: "Shared team templates",
-        included: true,
-      },
-      {
-        label: "Shared team automations",
-        included: true,
-      },
+      { label: "Send takeaways straight to Shots Publish & Releases", included: true },
+      { label: "5 social channels, 300 AI credits/mo, 15 GiB storage", included: true },
     ],
   },
   {
@@ -133,7 +119,7 @@ export const MARKETING_PLAN_TIERS: MarketingPlanData[] = [
     description:
       "Organization-wide security, policy, and deployment controls with a founder-led rollout.",
     features: [
-      { label: "Everything in Pro", included: true },
+      { label: "Everything in Founder Hub & Shots Pro", included: true },
       { label: "Domain SSO and SCIM", included: true },
       { label: "Sharing, retention, and consent policies", included: true },
       { label: "Usage and audit visibility", included: true },
