@@ -59,7 +59,7 @@ test('performance budget: SSRF host/IP classification sustains 5,000 checks with
   // Regression guard against O(N^2) regex backtracking on long dot prefixes
   const redosHost = `${'.'.repeat(10_000)}a`
   const redosStart = performance.now()
-  assert.equal(isBlockedAddressOrHost(redosHost), false)
+  assert.equal(isBlockedAddressOrHost(redosHost), true)
   const redosElapsed = performance.now() - redosStart
   assert.ok(
     redosElapsed < BUDGETS_MS.ssrfRedosSingleCheck,

@@ -149,11 +149,10 @@ func (c *Configuration) meterMonthly(ctx context.Context, org, plan, name string
 		return 0, exceeded
 	}
 	usage, err := c.meter.Meter(ctx, monthlyMeterKey(name, org, now), int64(amount), int64(limit))
+	// An unavailable meter fails closed, like an exhausted one.
 	if err != nil || usage.Reached || (amount == 0 && usage.Remaining == 0) {
 		if err != nil {
 			slog.Error("monthly meter unavailable", "quota", name, "error", err)
-		} else if usage.Reached && amount > 0 {
-			c.refundMonthly(org, name, amount, now)
 		}
 		return 0, exceeded
 	}
@@ -165,8 +164,9 @@ func (c *Configuration) meterMonthly(ctx context.Context, org, plan, name string
 const exactMeterLimit = 1 << 40
 
 // meterAICredits spends the monthly allowance first, then purchased packs.
-// If purchased packs cannot cover the overflow (or fail), the Redis monthly
-// increment is refunded so rejected requests never leak monthly quota.
+// The call that crosses both is still recorded, so overrun is at most one
+// call; the next one is refused. If the credit balance lookup/draw fails due to
+// a database error, the Redis monthly increment is refunded.
 func (c *Configuration) meterAICredits(ctx context.Context, org, plan string, amount int, now time.Time) (int, error) {
 	limit := planQuotas[plan][QuotaAICredits]
 	exceeded := &QuotaExceededError{Limit: limit, Quota: QuotaAICredits, ResetAt: nextMonthStart(now)}
@@ -196,9 +196,6 @@ func (c *Configuration) meterAICredits(ctx context.Context, org, plan string, am
 		return 0, exceeded
 	}
 	if taken < overflow || (amount == 0 && allowance+balance == 0) {
-		if amount > 0 {
-			c.refundMonthly(org, QuotaAICredits, amount, now)
-		}
 		return 0, exceeded
 	}
 	return allowance + balance, nil

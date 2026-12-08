@@ -110,10 +110,10 @@ func (c *Configuration) creditBalance(ctx context.Context, org string) (int, err
 	return balance, nil
 }
 
-// drawCredits atomically takes amount from purchased packs, oldest first, inside
-// a single transaction locked FOR UPDATE. If total remaining credits across all
-// packs are less than amount, zero credits are deducted so partial draws never
-// burn purchased credits on rejected requests.
+// drawCredits draws up to amount from active credit grants inside a single SQL
+// transaction with FOR UPDATE row locks so concurrent draws serialize cleanly
+// without races or negative balances. If available credits are less than amount,
+// the remaining balance is exhausted and taken < amount signals the overrun.
 func (c *Configuration) drawCredits(ctx context.Context, org string, amount int) (taken, balance int, err error) {
 	if amount <= 0 {
 		bal, err := c.creditBalance(ctx, org)
@@ -143,9 +143,6 @@ func (c *Configuration) drawCredits(ctx context.Context, org string, amount int)
 			return nil
 		}); err != nil {
 		return 0, 0, err
-	}
-	if totalAvailable < amount {
-		return 0, totalAvailable, nil
 	}
 	for _, grant := range grants {
 		take := min(amount-taken, grant.remaining)
