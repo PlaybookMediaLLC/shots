@@ -1,5 +1,5 @@
 Package: shots-founder-hub
-Version: 1.7.0
+Version: 1.7.1
 Architecture: arm64
 Installed-Size: 1124140
 Maintainer: you
@@ -10,8 +10,8 @@ Conflicts: char
 Replaces: char
 Description: Shots Founder Hub Desktop App
  (none)
-Filename: pool/founder-hub-v1.7.0/arm64/shots-founder-hub.deb
-Size: 310676742
-MD5sum: c2439b9e599e21c6382d641c2862ccc4
-SHA1: 2b06d1d61af5bb2603da65872d7bffffec736515
-SHA256: 3489947063ef1527aa931cea58e0f16cfbd9a3ee7e8c4d54e890ed5d5306470b
+Filename: pool/founder-hub-v1.7.1/arm64/shots-founder-hub.deb
+Size: 310674396
+MD5sum: b04cd92c2355161112a4417dbf46a652
+SHA1: 5e36fab23849631401e7ff1657e61eb0675f0de7
+SHA256: ea18205c0496bebb72137abad4249264e02f435ebe88c939141b964d1ee66425
