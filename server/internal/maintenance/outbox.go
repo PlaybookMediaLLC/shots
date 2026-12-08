@@ -20,12 +20,15 @@ func (s *Store) Outbox(ctx context.Context) (int, error) {
 	// GitHub enrichment retries at exponentially spaced offsets from acceptance
 	// (1, 2, 4, ... 64 minutes), independent of worker restarts. Other event
 	// families retain their existing retry behavior.
-	candidates, err := ids(ctx, s.DB, `SELECT id FROM outbox_event WHERE "deliveredAt" IS NULL AND type NOT LIKE 'webhook.%' AND NOT (notification_version=0 AND type IN ('campaign_posts.submitted','campaign_posts.decided')) AND "deadLetteredAt" IS NULL AND "processingAt" IS NULL AND (type <> 'github.observation' OR attempts=0 OR "createdAt" <= now() - power(2,LEAST(attempts,8))*interval '30 seconds') ORDER BY "createdAt" LIMIT 100`)
+	candidates, err := ids(ctx, s.DB, `SELECT e.id FROM outbox_event e WHERE e."deliveredAt" IS NULL AND e.type NOT LIKE 'webhook.%' AND NOT (e.notification_version=0 AND e.type IN ('campaign_posts.submitted','campaign_posts.decided')) AND e."deadLetteredAt" IS NULL AND e."processingAt" IS NULL AND (e.type <> 'github.observation' OR e.attempts=0 OR e."createdAt" <= now() - power(2,LEAST(e.attempts,8))*interval '30 seconds') AND ((e."aggregateType"='asset' AND e.type='asset.deleted') OR NOT EXISTS(SELECT 1 FROM workspace_deletion w WHERE w."organizationId"=e."organizationId" AND w.status <> 'CANCELLED')) ORDER BY e."createdAt" LIMIT 100`)
 	if err != nil {
 		return 0, err
 	}
 	count := 0
 	for _, id := range candidates {
+		if ctx.Err() != nil {
+			return count, ctx.Err()
+		}
 		var org, kind, aggregate, resource string
 		var attempts int
 		var created time.Time
@@ -43,6 +46,10 @@ func (s *Store) Outbox(ctx context.Context) (int, error) {
 		case strings.HasPrefix(kind, "activity."):
 		// Notification delivery has independent processing state.
 		case aggregate == "asset" && kind == "asset.deleted":
+			if s.Objects == nil {
+				failure = errors.New("object storage is unavailable")
+				break
+			}
 			var key string
 			var uploadID sql.NullString
 			failure = s.DB.QueryRowContext(ctx, `SELECT "objectKey","uploadId" FROM asset WHERE id=$1 AND "organizationId"=$2 AND status='DELETED'`, resource, org).Scan(&key, &uploadID)
@@ -70,30 +77,36 @@ func (s *Store) Outbox(ctx context.Context) (int, error) {
 				failure = fmt.Errorf("tenant resource is no longer eligible for dispatch")
 			}
 		}
-		if ctx.Err() != nil {
+		if ctx.Err() != nil && failure != nil {
 			return count, ctx.Err()
 		}
-		err = transaction(ctx, s.DB, func(tx *sql.Tx) error {
+		// Persist a completed side effect even if ctx was cancelled right after it succeeded.
+		recordCtx, recordCancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		err = transaction(recordCtx, s.DB, func(tx *sql.Tx) error {
 			if failure == nil {
-				if _, e := tx.ExecContext(ctx, `UPDATE outbox_event SET "deliveredAt"=now(),"lastError"=NULL,"processingAt"=NULL WHERE id=$1`, id); e != nil {
+				if _, e := tx.ExecContext(recordCtx, `UPDATE outbox_event SET "deliveredAt"=now(),"lastError"=NULL,"processingAt"=NULL WHERE id=$1`, id); e != nil {
 					return e
 				}
-				return audit(ctx, tx, org, "product.outbox_dispatched", "outbox_event", id, "SUCCEEDED", nil)
+				return audit(recordCtx, tx, org, "product.outbox_dispatched", "outbox_event", id, "SUCCEEDED", nil)
 			}
 			// Persist a stable error code; network errors may include credentialed URLs.
-			if _, e := tx.ExecContext(ctx, `UPDATE outbox_event SET "processingAt"=NULL,"lastError"='DISPATCH_FAILED',"deadLetteredAt"=CASE WHEN attempts>=8 THEN now() ELSE NULL END WHERE id=$1`, id); e != nil {
+			if _, e := tx.ExecContext(recordCtx, `UPDATE outbox_event SET "processingAt"=NULL,"lastError"='DISPATCH_FAILED',"deadLetteredAt"=CASE WHEN attempts>=8 THEN now() ELSE NULL END WHERE id=$1`, id); e != nil {
 				return e
 			}
 			if attempts >= 8 {
-				return audit(ctx, tx, org, "product.outbox_dead_lettered", "outbox_event", id, "FAILED", map[string]any{"attempts": attempts, "failureCode": "DISPATCH_FAILED"})
+				return audit(recordCtx, tx, org, "product.outbox_dead_lettered", "outbox_event", id, "FAILED", map[string]any{"attempts": attempts, "failureCode": "DISPATCH_FAILED"})
 			}
 			return nil
 		})
+		recordCancel()
 		if err != nil {
 			return count, err
 		}
 		if failure == nil {
 			count++
+		}
+		if ctx.Err() != nil {
+			return count, ctx.Err()
 		}
 	}
 	return count, nil

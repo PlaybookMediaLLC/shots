@@ -308,13 +308,21 @@ func recordPanics(next http.Handler) http.Handler {
 			}
 			span := trace.SpanFromContext(r.Context())
 			span.RecordError(fmt.Errorf("panic: %v", value))
-			slog.Error("handler panicked", "method", r.Method, "path", r.URL.Path, "panic", fmt.Sprint(value), "stack", string(debug.Stack()))
+			slog.Error("handler panicked", "method", r.Method, "path", r.URL.Path, "requestId", r.Header.Get("X-Request-Id"), "panic", fmt.Sprint(value), "stack", string(debug.Stack()))
 			if sent.Code != 0 || sent.Written > 0 {
 				// otelhttp sets no status for an aborted response.
 				span.SetStatus(codes.Error, fmt.Sprint("panic: ", value))
 				panic(http.ErrAbortHandler)
 			}
-			w.Header().Set("Content-Type", "application/json")
+			h := w.Header()
+			h.Del("Content-Encoding")
+			h.Del("Content-Length")
+			h.Del("Content-Disposition")
+			h.Del("Location")
+			h.Del("ETag")
+			h.Set("Cache-Control", "no-store")
+			h.Set("X-Content-Type-Options", "nosniff")
+			h.Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusInternalServerError)
 			_, _ = w.Write([]byte(`{"error":"internal server error"}` + "\n"))
 		}()

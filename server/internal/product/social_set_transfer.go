@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"path"
+	"runtime/debug"
 	"slices"
 	"strings"
 	"sync"
@@ -433,7 +435,18 @@ func (c *Configuration) copyTransferAssets(ctx context.Context, source, destinat
 		wait.Add(1)
 		slots <- struct{}{}
 		go func() {
-			defer func() { <-slots; wait.Done() }()
+			defer func() {
+				if rec := recover(); rec != nil {
+					slog.ErrorContext(ctx, "social set transfer asset copy panicked", "assetId", row.ID, "panic", rec, "stack", string(debug.Stack()))
+					mu.Lock()
+					if failed == nil {
+						failed = fmt.Errorf("%w: copy panic", ErrStorageUnavailable)
+					}
+					mu.Unlock()
+				}
+				<-slots
+				wait.Done()
+			}()
 			err := c.objects.Copy(ctx, row.ObjectKey, key)
 			mu.Lock()
 			defer mu.Unlock()

@@ -31,6 +31,7 @@ type PoolConfig struct {
 	ConnMaxIdleTime   time.Duration
 	StatementTimeout  time.Duration
 	IdleInTxTimeout   time.Duration
+	LockTimeout       time.Duration
 	QueryExecMode     pgx.QueryExecMode
 	TransactionPooler bool
 }
@@ -38,7 +39,7 @@ type PoolConfig struct {
 // DefaultPoolConfig returns the default pool settings, overridden by
 // DB_MAX_OPEN_CONNS, DB_MAX_IDLE_CONNS, DB_CONN_MAX_LIFETIME,
 // DB_CONN_MAX_IDLE_TIME, DB_STATEMENT_TIMEOUT, DB_IDLE_IN_TX_TIMEOUT,
-// DB_QUERY_EXEC_MODE, and DB_POOLER_MODE when set to valid values.
+// DB_LOCK_TIMEOUT, DB_QUERY_EXEC_MODE, and DB_POOLER_MODE when set to valid values.
 func DefaultPoolConfig() PoolConfig {
 	return PoolConfigFromEnv(15, 15)
 }
@@ -46,7 +47,7 @@ func DefaultPoolConfig() PoolConfig {
 // PoolConfigFromEnv builds a PoolConfig with caller-specified defaults,
 // honoring DB_MAX_OPEN_CONNS, DB_MAX_IDLE_CONNS, DB_CONN_MAX_LIFETIME,
 // DB_CONN_MAX_IDLE_TIME, DB_STATEMENT_TIMEOUT, DB_IDLE_IN_TX_TIMEOUT,
-// DB_QUERY_EXEC_MODE, and DB_POOLER_MODE overrides when present.
+// DB_LOCK_TIMEOUT, DB_QUERY_EXEC_MODE, and DB_POOLER_MODE overrides when present.
 func PoolConfigFromEnv(defaultOpen, defaultIdle int) PoolConfig {
 	txPooler := strings.EqualFold(strings.TrimSpace(os.Getenv("DB_POOLER_MODE")), "transaction")
 	cfg := PoolConfig{
@@ -56,6 +57,7 @@ func PoolConfigFromEnv(defaultOpen, defaultIdle int) PoolConfig {
 		ConnMaxIdleTime:   envPositiveDuration("DB_CONN_MAX_IDLE_TIME", 5*time.Minute),
 		StatementTimeout:  envPositiveDuration("DB_STATEMENT_TIMEOUT", 30*time.Second),
 		IdleInTxTimeout:   envPositiveDuration("DB_IDLE_IN_TX_TIMEOUT", 30*time.Second),
+		LockTimeout:       envPositiveDuration("DB_LOCK_TIMEOUT", 5*time.Second),
 		QueryExecMode:     envQueryExecMode(txPooler),
 		TransactionPooler: txPooler,
 	}
@@ -154,6 +156,14 @@ func sessionTimeoutSQL(config *pgx.ConnConfig, pool PoolConfig) string {
 		ms := max(int64(1), idleTxTimeout.Milliseconds())
 		statements = append(statements, fmt.Sprintf("SET idle_in_transaction_session_timeout = %d", ms))
 	}
+	lockTimeout := pool.LockTimeout
+	if lockTimeout == 0 {
+		lockTimeout = 5 * time.Second
+	}
+	if lockTimeout > 0 && !dsnSetsParam(config, "lock_timeout") {
+		ms := max(int64(1), lockTimeout.Milliseconds())
+		statements = append(statements, fmt.Sprintf("SET lock_timeout = %d", ms))
+	}
 	return strings.Join(statements, "; ")
 }
 
@@ -171,6 +181,9 @@ func OpenWithOptions(ctx context.Context, databaseURL string, pool PoolConfig) (
 	config, err := pgx.ParseConfig(databaseURL)
 	if err != nil {
 		return nil, fmt.Errorf("open database: %w", err)
+	}
+	if config.ConnectTimeout == 0 {
+		config.ConnectTimeout = 5 * time.Second
 	}
 	applyQueryExecMode(config, databaseURL, pool.QueryExecMode)
 	timeoutSQL := sessionTimeoutSQL(config, pool)

@@ -83,11 +83,9 @@ func NewAuthenticator(db *sql.DB, authBaseURL, audience string) *Authenticator {
 func (a *Authenticator) AuthenticateRequest(r *http.Request) (Principal, error) {
 	ctx := r.Context()
 	authHeader := strings.TrimSpace(r.Header.Get("Authorization"))
-	if !strings.HasPrefix(authHeader, "Bearer ") || len(authHeader) > maxBearerTokenLen {
-		return Principal{}, userErr(ErrUnauthorized, "UNAUTHORIZED", "A signed-in Dante user session is required.")
-	}
-	rawToken := strings.TrimSpace(strings.TrimPrefix(authHeader, "Bearer "))
-	if rawToken == "" {
+	rawToken, hasBearer := strings.CutPrefix(authHeader, "Bearer ")
+	rawToken = strings.TrimSpace(rawToken)
+	if !hasBearer || len(authHeader) > maxBearerTokenLen || rawToken == "" {
 		return Principal{}, userErr(ErrUnauthorized, "UNAUTHORIZED", "A signed-in Dante user session is required.")
 	}
 	// Organization API keys (ss_...) are strictly refused per Blueprint Decision #3.

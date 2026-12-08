@@ -217,13 +217,17 @@ func (s *Server) scheduleContentDraft(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var wakeup error
-	for _, postID := range result.Cancelled {
-		wakeup = errors.Join(wakeup, s.scheduler.Cancel(r.Context(), postID))
-	}
-	for _, post := range result.Scheduled {
-		wakeup = errors.Join(wakeup, s.scheduler.Start(r.Context(), temporalpublishing.ScheduleInput{
-			OrganizationID: post.OrganizationID, PostID: post.ID, ScheduledFor: post.ScheduledFor,
-		}))
+	if s.scheduler != nil {
+		for _, postID := range result.Cancelled {
+			wakeup = errors.Join(wakeup, s.scheduler.Cancel(r.Context(), postID))
+		}
+		for _, post := range result.Scheduled {
+			wakeup = errors.Join(wakeup, s.scheduler.Start(r.Context(), temporalpublishing.ScheduleInput{
+				OrganizationID: post.OrganizationID, PostID: post.ID, ScheduledFor: post.ScheduledFor,
+			}))
+		}
+	} else if len(result.Cancelled) > 0 || len(result.Scheduled) > 0 {
+		wakeup = errors.New("publishing scheduler is not configured")
 	}
 	if wakeup != nil {
 		slog.WarnContext(r.Context(), "scheduled post workflows were not woken", "draft", id, "error", wakeup)
@@ -252,11 +256,13 @@ func (s *Server) createPost(w http.ResponseWriter, r *http.Request) {
 		writeContentDraftError(w, err)
 		return
 	}
-	for _, post := range result.Scheduled {
-		if err := s.scheduler.Start(r.Context(), temporalpublishing.ScheduleInput{
-			OrganizationID: post.OrganizationID, PostID: post.ID, ScheduledFor: post.ScheduledFor,
-		}); err != nil {
-			slog.WarnContext(r.Context(), "scheduled post workflow was not woken", "post", post.ID, "error", err)
+	if s.scheduler != nil {
+		for _, post := range result.Scheduled {
+			if err := s.scheduler.Start(r.Context(), temporalpublishing.ScheduleInput{
+				OrganizationID: post.OrganizationID, PostID: post.ID, ScheduledFor: post.ScheduledFor,
+			}); err != nil {
+				slog.WarnContext(r.Context(), "scheduled post workflow was not woken", "post", post.ID, "error", err)
+			}
 		}
 	}
 	status := http.StatusOK

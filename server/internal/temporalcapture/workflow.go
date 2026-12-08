@@ -111,7 +111,8 @@ func JobWorkflow(ctx workflow.Context, input Input) error {
 		if outcome.Done {
 			return nil
 		}
-		if err := workflow.Sleep(ctx, time.Duration(outcome.RetryAfterSeconds)*time.Second); err != nil {
+		retryAfter := max(outcome.RetryAfterSeconds, 1)
+		if err := workflow.Sleep(ctx, time.Duration(retryAfter)*time.Second); err != nil {
 			return err
 		}
 	}
@@ -197,28 +198,41 @@ func DeploymentWorkflow(ctx workflow.Context, input Input) error {
 type Activities struct{ Store *product.Configuration }
 
 func keepAlive(ctx context.Context) func() {
-	done := make(chan struct{})
+	if !activity.IsActivity(ctx) {
+		return func() {}
+	}
+	hbCtx, cancelHB := context.WithCancel(ctx)
+	exited := make(chan struct{})
 	go func() {
+		defer close(exited)
+		// time.NewTicker waits one interval before the first tick so fast activities emit zero RPCs.
 		ticker := time.NewTicker(10 * time.Second)
 		defer ticker.Stop()
 		for {
 			select {
-			case <-done:
-				return
-			case <-ctx.Done():
+			case <-hbCtx.Done():
 				return
 			case <-ticker.C:
-				activity.RecordHeartbeat(ctx)
+				activity.RecordHeartbeat(hbCtx)
 			}
 		}
 	}()
-	return func() { close(done) }
+	return func() {
+		cancelHB()
+		<-exited
+	}
 }
 
 // safeError keeps provider and database text out of workflow history.
 func safeError(err error) error {
 	if err == nil {
 		return nil
+	}
+	if errors.Is(err, context.Canceled) {
+		return context.Canceled
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		return context.DeadlineExceeded
 	}
 	if errors.Is(err, product.ErrNotEligible) {
 		return temporal.NewNonRetryableApplicationError("Capture target is no longer eligible", "CaptureNotEligible", nil)
@@ -298,7 +312,12 @@ func Register(w worker.Worker, a *Activities) {
 // the same workflow, since its ID derives from the job.
 type Client struct{ Temporal client.Client }
 
+var errCaptureClientUnconfigured = errors.New("capture temporal client is not configured")
+
 func (c *Client) start(ctx context.Context, id, name string, input Input) error {
+	if c == nil || c.Temporal == nil {
+		return errCaptureClientUnconfigured
+	}
 	_, err := c.Temporal.ExecuteWorkflow(ctx, client.StartWorkflowOptions{ID: id, TaskQueue: TaskQueue, WorkflowExecutionTimeout: 2 * time.Hour,
 		WorkflowIDConflictPolicy: enumspb.WORKFLOW_ID_CONFLICT_POLICY_USE_EXISTING, WorkflowIDReusePolicy: enumspb.WORKFLOW_ID_REUSE_POLICY_REJECT_DUPLICATE}, name, input)
 	var duplicate *serviceerror.WorkflowExecutionAlreadyStarted
@@ -316,6 +335,9 @@ func (c *Client) StartCaptureJob(ctx context.Context, org, jobID string, resume 
 // StartMotionClip launches MotionClipOrchestratorWorkflow to render a branded
 // MP4 launch clip on video-worker and update the Asset row upon completion.
 func (c *Client) StartMotionClip(ctx context.Context, workflowID, org, assetID string, req videoprocessing.MotionClipRequest) error {
+	if c == nil || c.Temporal == nil {
+		return errCaptureClientUnconfigured
+	}
 	_, err := c.Temporal.ExecuteWorkflow(ctx, client.StartWorkflowOptions{
 		ID:                       workflowID,
 		TaskQueue:                TaskQueue,
@@ -337,6 +359,9 @@ func (c *Client) StartMotionClip(ctx context.Context, workflowID, org, assetID s
 // StartCaptureConnection validates a finished sign-in. Each sign-in has its own
 // outbox event, so a reconnect must not collide with an earlier workflow.
 func (c *Client) StartCaptureConnection(ctx context.Context, org, connectionID string) error {
+	if c == nil || c.Temporal == nil {
+		return errCaptureClientUnconfigured
+	}
 	_, err := c.Temporal.ExecuteWorkflow(ctx, client.StartWorkflowOptions{ID: "capture-connection-" + connectionID, TaskQueue: TaskQueue, WorkflowExecutionTimeout: 10 * time.Minute,
 		WorkflowIDConflictPolicy: enumspb.WORKFLOW_ID_CONFLICT_POLICY_USE_EXISTING, WorkflowIDReusePolicy: enumspb.WORKFLOW_ID_REUSE_POLICY_ALLOW_DUPLICATE}, ConnectWorkflow, Input{OrganizationID: org, ID: connectionID})
 	return err
@@ -344,6 +369,9 @@ func (c *Client) StartCaptureConnection(ctx context.Context, org, connectionID s
 
 // StartCaptureBootstrap starts one unattended bootstrap renewal for a connection.
 func (c *Client) StartCaptureBootstrap(ctx context.Context, org, connectionID string) error {
+	if c == nil || c.Temporal == nil {
+		return errCaptureClientUnconfigured
+	}
 	_, err := c.Temporal.ExecuteWorkflow(ctx, client.StartWorkflowOptions{ID: "capture-bootstrap-" + connectionID, TaskQueue: TaskQueue, WorkflowExecutionTimeout: 10 * time.Minute,
 		WorkflowIDConflictPolicy: enumspb.WORKFLOW_ID_CONFLICT_POLICY_USE_EXISTING, WorkflowIDReusePolicy: enumspb.WORKFLOW_ID_REUSE_POLICY_ALLOW_DUPLICATE}, BootstrapWorkflowName, Input{OrganizationID: org, ID: connectionID})
 	return err
@@ -351,6 +379,9 @@ func (c *Client) StartCaptureBootstrap(ctx context.Context, org, connectionID st
 
 // StartCaptureVaultRecovery starts one unattended vault credential / token-exchange recovery.
 func (c *Client) StartCaptureVaultRecovery(ctx context.Context, org, connectionID string) error {
+	if c == nil || c.Temporal == nil {
+		return errCaptureClientUnconfigured
+	}
 	_, err := c.Temporal.ExecuteWorkflow(ctx, client.StartWorkflowOptions{ID: "capture-vault-" + connectionID, TaskQueue: TaskQueue, WorkflowExecutionTimeout: 10 * time.Minute,
 		WorkflowIDConflictPolicy: enumspb.WORKFLOW_ID_CONFLICT_POLICY_USE_EXISTING, WorkflowIDReusePolicy: enumspb.WORKFLOW_ID_REUSE_POLICY_ALLOW_DUPLICATE}, VaultWorkflowName, Input{OrganizationID: org, ID: connectionID})
 	return err

@@ -32,9 +32,14 @@ func PostWorkflowV2(ctx workflow.Context, input WorkflowInput) (WorkflowResult, 
 			MaximumAttempts:    3,
 		},
 	})
+	mutationHeartbeat := 2 * time.Minute
+	if input.ActivityTimeout > 0 && input.ActivityTimeout < mutationHeartbeat {
+		mutationHeartbeat = input.ActivityTimeout
+	}
 	mutationCtx := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{
 		TaskQueue:           input.ActivityTaskQueue,
 		StartToCloseTimeout: input.ActivityTimeout,
+		HeartbeatTimeout:    mutationHeartbeat,
 		RetryPolicy:         &temporal.RetryPolicy{MaximumAttempts: 1},
 	})
 	// Recording an outcome is idempotent and must outlast a database outage: a
@@ -280,7 +285,8 @@ func runAutoActions(ctx workflow.Context, input WorkflowInput, job PreparedPubli
 	actionCtx := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{
 		TaskQueue:           input.ActivityTaskQueue,
 		StartToCloseTimeout: 2 * time.Minute,
-		RetryPolicy:         &temporal.RetryPolicy{MaximumAttempts: 2},
+		HeartbeatTimeout:    45 * time.Second,
+		RetryPolicy:         &temporal.RetryPolicy{MaximumAttempts: 1},
 	})
 	repost, plug, quote := actions.RepostAtLikes > 0, actions.PlugAtLikes > 0, actions.QuoteAfterHours > 0
 	quoteAt := time.Duration(actions.QuoteAfterHours) * time.Hour

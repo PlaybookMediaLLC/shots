@@ -9,10 +9,12 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log/slog"
 	"math/rand/v2"
 	"net"
 	"net/http"
 	"net/url"
+	"runtime/debug"
 	"strings"
 	"sync"
 	"time"
@@ -37,6 +39,7 @@ const (
 	ErrorDNS                = "dns"
 	ErrorHTTPStatus         = "http_status"
 	ErrorInvalidEndpoint    = "invalid_endpoint"
+	ErrorInvalidPayload     = "invalid_payload"
 	ErrorRedirect           = "redirect_refused"
 	ErrorSecret             = "secret_unavailable"
 	ErrorTimeout            = "timeout"
@@ -178,8 +181,12 @@ func (d *Dispatcher) deliverBatch(ctx context.Context) (int, int, error) {
 	if len(due) == 0 {
 		return 0, 0, nil
 	}
-	workers := max(d.Workers, 1)
-	queue := make(chan string)
+	workers := min(max(d.Workers, 1), len(due))
+	queue := make(chan string, len(due))
+	for _, id := range due {
+		queue <- id
+	}
+	close(queue)
 	var wait sync.WaitGroup
 	var mu sync.Mutex
 	var firstErr error
@@ -188,7 +195,20 @@ func (d *Dispatcher) deliverBatch(ctx context.Context) (int, int, error) {
 		wait.Add(1)
 		go func() {
 			defer wait.Done()
+			defer func() {
+				if rec := recover(); rec != nil {
+					slog.ErrorContext(ctx, "webhook worker panicked", "panic", rec, "stack", string(debug.Stack()))
+					mu.Lock()
+					if firstErr == nil {
+						firstErr = errors.New("webhook worker panicked")
+					}
+					mu.Unlock()
+				}
+			}()
 			for id := range queue {
+				if ctx.Err() != nil {
+					return
+				}
 				ok, err := d.deliverOne(ctx, id)
 				mu.Lock()
 				if err != nil && firstErr == nil {
@@ -201,10 +221,6 @@ func (d *Dispatcher) deliverBatch(ctx context.Context) (int, int, error) {
 			}
 		}()
 	}
-	for _, id := range due {
-		queue <- id
-	}
-	close(queue)
 	wait.Wait()
 	return len(due), sent, firstErr
 }
@@ -231,28 +247,37 @@ func (d *Dispatcher) deliverOne(ctx context.Context, id string) (bool, error) {
 	status, class := 0, ""
 	var envelope Envelope
 	if err := json.Unmarshal([]byte(c.body), &envelope); err != nil {
-		return false, err
-	}
-	visible := true
-	if envelope.SocialSetID != nil {
-		if err := d.DB.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM social_set WHERE id=$1 AND "organizationId"=$2 AND visibility='WORKSPACE')`, *envelope.SocialSetID, c.org).Scan(&visible); err != nil {
-			return false, err
-		}
-	}
-	if !visible {
-		class = ErrorResourcePrivate
-	} else if secret, err := OpenForTenant(d.Key, c.org, "webhook_subscription", current); err != nil {
-		class = ErrorSecret
+		class = ErrorInvalidPayload
 	} else {
-		c.secrets = []string{secret}
-		if previous.Valid && previousExpires.Valid && previousExpires.Time.After(time.Now()) {
-			if old, err := OpenForTenant(d.Key, c.org, "webhook_subscription", previous.String); err == nil {
-				c.secrets = append(c.secrets, old)
+		visible := true
+		if envelope.SocialSetID != nil {
+			if err := d.DB.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM social_set WHERE id=$1 AND "organizationId"=$2 AND visibility='WORKSPACE')`, *envelope.SocialSetID, c.org).Scan(&visible); err != nil {
+				return false, err
 			}
 		}
-		status, class = d.send(ctx, c)
+		if !visible {
+			class = ErrorResourcePrivate
+		} else if secret, err := OpenForTenant(d.Key, c.org, "webhook_subscription", current); err != nil {
+			class = ErrorSecret
+		} else {
+			c.secrets = []string{secret}
+			if previous.Valid && previousExpires.Valid && previousExpires.Time.After(time.Now()) {
+				if old, err := OpenForTenant(d.Key, c.org, "webhook_subscription", previous.String); err == nil {
+					c.secrets = append(c.secrets, old)
+				}
+			}
+			status, class = d.send(ctx, c)
+		}
 	}
-	return class == "", d.record(ctx, c, started, status, class)
+	// If graceful shutdown interrupted an in-flight HTTP attempt, leave the
+	// delivery lease to expire cleanly instead of marking manual/final rows DEAD.
+	// Confirmed 2xx successes (class == "") always persist via WithoutCancel.
+	if ctx.Err() != nil && class != "" {
+		return false, ctx.Err()
+	}
+	recordCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	return class == "", d.record(recordCtx, c, started, status, class)
 }
 
 // send posts the body once and classifies the outcome.
@@ -344,7 +369,7 @@ func (d *Dispatcher) record(ctx context.Context, c claim, started time.Time, sta
 		if err == nil {
 			_, err = tx.ExecContext(ctx, `UPDATE webhook_subscription SET "lastSuccessAt" = $2 WHERE id = $1`, c.sub, started.UTC())
 		}
-	case c.manual || c.attempts >= MaxAttempts || class == ErrorResourcePrivate:
+	case c.manual || c.attempts >= MaxAttempts || class == ErrorResourcePrivate || class == ErrorInvalidPayload:
 		_, err = tx.ExecContext(ctx, `UPDATE webhook_delivery SET status = 'DEAD', "leaseUntil" = NULL, "lastAttemptAt" = $2,
 			"responseStatus" = $3, "errorClass" = $4, "updatedAt" = now() WHERE id = $1`, c.id, started.UTC(), responseStatus, errorClass)
 		if err == nil {

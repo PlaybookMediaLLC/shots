@@ -171,6 +171,8 @@ func startAirGapProxy(policy airGapPolicy) (string, func(), error) {
 	}
 	srv := &http.Server{
 		ReadHeaderTimeout: 10 * time.Second,
+		IdleTimeout:       60 * time.Second,
+		MaxHeaderBytes:    64 << 10,
 		Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if r.Method == http.MethodConnect {
 				host, port, err := net.SplitHostPort(r.Host)

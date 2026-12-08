@@ -2,6 +2,7 @@ package mcp
 
 import (
 	"context"
+	"net/http"
 	"time"
 
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/product"
@@ -24,21 +25,21 @@ func getContentDraft(ctx context.Context, s *Server, actor product.Actor, args m
 func createContentDraft(ctx context.Context, s *Server, actor product.Actor, args map[string]any) (any, error) {
 	var input product.ContentDraftInput
 	if err := decode(args, &input); err != nil {
-		return nil, err
+		return nil, failWith(http.StatusBadRequest, "The content draft input is invalid.")
 	}
 	return s.config.Product.CreateContentDraft(ctx, actor, input)
 }
 func createPost(ctx context.Context, s *Server, actor product.Actor, args map[string]any) (any, error) {
 	var input product.CreatePostInput
 	if err := decode(args, &input); err != nil {
-		return nil, err
+		return nil, failWith(http.StatusBadRequest, "The post input is invalid.")
 	}
 	return s.config.Product.CreatePost(ctx, actor, input)
 }
 func updateContentDraft(ctx context.Context, s *Server, actor product.Actor, args map[string]any) (any, error) {
 	var input product.ContentDraftUpdate
 	if err := decode(args, &input); err != nil {
-		return nil, err
+		return nil, failWith(http.StatusBadRequest, "The content draft update is invalid.")
 	}
 	return s.config.Product.UpdateContentDraft(ctx, actor, stringArg(args, "id"), input)
 }
@@ -57,7 +58,7 @@ func deleteContentDraftPost(ctx context.Context, s *Server, actor product.Actor,
 func planContentDraft(ctx context.Context, s *Server, actor product.Actor, args map[string]any) (any, error) {
 	var input product.ContentDraftPlanInput
 	if err := decode(args, &input); err != nil {
-		return nil, err
+		return nil, failWith(http.StatusBadRequest, "The content draft plan input is invalid.")
 	}
 	return s.config.Product.PlanContentDraft(ctx, actor, stringArg(args, "id"), input)
 }
@@ -67,7 +68,7 @@ func duplicateContentDraft(ctx context.Context, s *Server, actor product.Actor, 
 func updateContentDraftProperties(ctx context.Context, s *Server, actor product.Actor, args map[string]any) (any, error) {
 	var input product.ContentDraftPropertiesInput
 	if err := decode(args, &input); err != nil {
-		return nil, err
+		return nil, failWith(http.StatusBadRequest, "The content draft properties input is invalid.")
 	}
 	return s.config.Product.UpdateContentDraftProperties(ctx, actor, stringArg(args, "id"), input)
 }
@@ -85,7 +86,7 @@ func getSocialSet(ctx context.Context, s *Server, actor product.Actor, args map[
 func updateSocialSetQueue(ctx context.Context, s *Server, actor product.Actor, args map[string]any) (any, error) {
 	var input product.SocialSetQueueUpdate
 	if err := decode(args, &input); err != nil {
-		return nil, err
+		return nil, failWith(http.StatusBadRequest, "The social set queue input is invalid.")
 	}
 	return s.config.Product.UpdateSocialSetQueue(ctx, actor, stringArg(args, "id"), input)
 }
@@ -105,7 +106,7 @@ func listCalendarPosts(ctx context.Context, s *Server, actor product.Actor, args
 		SocialSetID string    `json:"socialSetId"`
 	}
 	if err := decode(args, &input); err != nil {
-		return nil, err
+		return nil, failWith(http.StatusBadRequest, "The calendar range input is invalid.")
 	}
 	items, err := s.config.Product.ListContentDraftPostsBetween(ctx, actor, input.From, input.To, input.SocialSetID)
 	return map[string]any{"items": items}, err
@@ -117,7 +118,7 @@ func listDraftComments(ctx context.Context, s *Server, actor product.Actor, args
 func mutateDraftComment(ctx context.Context, s *Server, actor product.Actor, args map[string]any) (any, error) {
 	var input product.ContentDraftCommentInput
 	if err := decode(args, &input); err != nil {
-		return nil, err
+		return nil, failWith(http.StatusBadRequest, "The draft comment input is invalid.")
 	}
 	draft, err := s.config.Product.MutateContentDraftComment(ctx, actor, stringArg(args, "id"), input)
 	if err != nil {

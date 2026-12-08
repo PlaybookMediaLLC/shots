@@ -195,6 +195,10 @@ func (s *Server) scheduleCampaignPost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if result.ScheduledPost.Status == scheduledpost.StatusSCHEDULED {
+		if s.scheduler == nil {
+			writeError(w, http.StatusServiceUnavailable, "could not start publishing workflow")
+			return
+		}
 		if err := s.scheduler.Start(r.Context(), temporalpublishing.ScheduleInput{
 			OrganizationID: result.ScheduledPost.OrganizationID,
 			PostID:         result.ScheduledPost.ID,

@@ -28,6 +28,7 @@ func main() {
 		MaxIdleConns:     1,
 		StatementTimeout: 5 * time.Minute,
 		IdleInTxTimeout:  5 * time.Minute,
+		LockTimeout:      -1,
 	}
 	db, err := database.OpenWithOptions(ctx, os.Getenv("DATABASE_URL"), migratePool)
 	if err != nil {

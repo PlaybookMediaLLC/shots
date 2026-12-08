@@ -2,7 +2,10 @@ package onboarding
 
 import (
 	"context"
+	"errors"
+	"log/slog"
 	"net/url"
+	"runtime/debug"
 	"strings"
 	"sync"
 	"time"
@@ -90,10 +93,21 @@ func (f *FastPath) Run(ctx context.Context, input FastPathInput) *FastPathResult
 		wait.Add(2)
 		go func() {
 			defer wait.Done()
+			defer func() {
+				if rec := recover(); rec != nil {
+					slog.ErrorContext(ctx, "onboarding fastpath scrape panicked", "panic", rec, "stack", string(debug.Stack()))
+					scraped = scrapeResult{err: errors.New("could not read the homepage")}
+				}
+			}()
 			scraped = f.scrape(ctx, input.URL)
 		}()
 		go func() {
 			defer wait.Done()
+			defer func() {
+				if rec := recover(); rec != nil {
+					slog.ErrorContext(ctx, "onboarding fastpath sitemap panicked", "panic", rec, "stack", string(debug.Stack()))
+				}
+			}()
 			sitemapCtx, cancel := context.WithTimeout(ctx, FastPathBudget.Sitemap)
 			defer cancel()
 			discovery = f.Fetcher.Discover(sitemapCtx, input.URL)
@@ -170,11 +184,25 @@ func (f *FastPath) scrape(ctx context.Context, target string) scrapeResult {
 	}
 	result.doc = ParseHTML(page.Body, page.URL)
 	done := make(chan Brand, 1)
-	go func() { done <- ExtractBrand(result.doc, page.URL) }()
+	go func() {
+		defer func() {
+			if rec := recover(); rec != nil {
+				slog.ErrorContext(ctx, "onboarding fastpath brand extraction panicked", "panic", rec, "stack", string(debug.Stack()))
+				close(done)
+			}
+		}()
+		done <- ExtractBrand(result.doc, page.URL)
+	}()
+	timer := time.NewTimer(FastPathBudget.Brand)
+	defer timer.Stop()
 	select {
-	case brand := <-done:
-		result.brand = &brand
-	case <-time.After(FastPathBudget.Brand):
+	case brand, ok := <-done:
+		if ok {
+			result.brand = &brand
+		}
+	case <-timer.C:
+		result.timedOut = append(result.timedOut, "brand")
+	case <-ctx.Done():
 		result.timedOut = append(result.timedOut, "brand")
 	}
 	return result

@@ -3,6 +3,7 @@ package temporalpublishing
 import (
 	"context"
 	"errors"
+	"net"
 	"sort"
 	"strconv"
 	"strings"
@@ -22,8 +23,9 @@ import (
 // pending receipts and the steps then do nothing.
 
 const (
-	PlanAutomationsActivityName = "PlanPostAutomations"
-	RunAutomationActivityName   = "RunPostAutomation"
+	PlanAutomationsActivityName        = "PlanPostAutomations"
+	RunAutomationActivityName          = "RunPostAutomation"
+	SettleFailedAutomationActivityName = "SettleFailedPostAutomation"
 )
 
 // The step kinds; they match post_automation_run.kind.
@@ -191,11 +193,26 @@ func (a *Activities) PlanAutomations(ctx context.Context, input PlanAutomationsI
 	return pending, nil
 }
 
+// SettleFailedAutomationInput records UNKNOWN_DELIVERY on a pending receipt
+// after RunAutomation failed without confirming whether the provider acted.
+type SettleFailedAutomationInput struct {
+	PostID          string
+	StepKey         string
+	FailureCode     string
+	ProviderMessage string
+}
+
 // RunAutomation runs one step unless its receipt is settled. A removal runs
 // only after its repost is done. A gated step whose threshold is not met
 // stays pending until its final try, then expires. A failed step is not
 // retried into a duplicate; its receipt keeps the failure code.
 func (a *Activities) RunAutomation(ctx context.Context, input AutomationInput) (AutomationResult, error) {
+	return withActivityHeartbeat(ctx, func(ctx context.Context) (AutomationResult, error) {
+		return a.runAutomation(ctx, input)
+	})
+}
+
+func (a *Activities) runAutomation(ctx context.Context, input AutomationInput) (AutomationResult, error) {
 	store, hasStore := a.store.(automationStore)
 	actor, hasActor := a.provider.(automator)
 	if !hasStore {
@@ -211,7 +228,9 @@ func (a *Activities) RunAutomation(ctx context.Context, input AutomationInput) (
 	}
 	message := ""
 	settle := func(status, remoteID, code string) (AutomationResult, error) {
-		_, err := store.RecordAutomation(ctx, postID, step.Key, status, remoteID, code, message)
+		recordCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer cancel()
+		_, err := store.RecordAutomation(recordCtx, postID, step.Key, status, remoteID, code, message)
 		return AutomationResult{Settled: status != ReceiptPending}, err
 	}
 	if !hasActor {
@@ -261,7 +280,7 @@ func (a *Activities) RunAutomation(ctx context.Context, input AutomationInput) (
 		}
 		var apiErr *socialapi.Error
 		if errors.As(err, &apiErr) && !apiErr.UnknownDelivery && apiErr.Code == publishing.FailurePublisherUnavailable {
-			return AutomationResult{}, err
+			return AutomationResult{}, temporal.NewApplicationError("publisher unavailable before send", publishing.FailurePublisherUnavailable, err)
 		}
 		message = providerMessage(err)
 		return settle(ReceiptFailed, "", automationFailureCode(err))
@@ -275,17 +294,42 @@ func (a *Activities) RunAutomation(ctx context.Context, input AutomationInput) (
 	return settle(ReceiptDone, result.RemoteID, "")
 }
 
-// automationFailureCode is a short code for a receipt: structured platform
-// failure codes (e.g. X_LINK_QUOTA_EXCEEDED) take priority over HTTP status.
-// Never the message, which may quote the post.
+// SettleFailedAutomation marks a still-pending automation receipt failed after
+// RunAutomation failed ambiguously (timeout, crash, or post-send DB error),
+// preventing future duplicate retries and stranded pending receipts.
+func (a *Activities) SettleFailedAutomation(ctx context.Context, input SettleFailedAutomationInput) error {
+	store, ok := a.store.(automationStore)
+	if !ok {
+		return nil
+	}
+	code := input.FailureCode
+	if code == "" {
+		code = "UNKNOWN_DELIVERY"
+	}
+	_, err := store.RecordAutomation(ctx, input.PostID, input.StepKey, ReceiptFailed, "", code, input.ProviderMessage)
+	return err
+}
+
+// automationFailureCode is a short code for a receipt: unknown delivery and
+// structured platform failure codes (e.g. X_LINK_QUOTA_EXCEEDED) take priority
+// over HTTP status. Never the message, which may quote the post.
 func automationFailureCode(err error) string {
 	var failure *temporal.ApplicationError
 	if errors.As(err, &failure) && failure.Type() == FailureUnknownDelivery {
 		return "UNKNOWN_DELIVERY"
 	}
 	var apiErr *socialapi.Error
-	if errors.As(err, &apiErr) && apiErr.Code != "" {
-		return apiErr.Code
+	if errors.As(err, &apiErr) {
+		if apiErr.UnknownDelivery {
+			return "UNKNOWN_DELIVERY"
+		}
+		if apiErr.Code != "" {
+			return apiErr.Code
+		}
+	}
+	var netErr net.Error
+	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) || errors.As(err, &netErr) {
+		return "UNKNOWN_DELIVERY"
 	}
 	var status interface{ HTTPStatus() int }
 	if errors.As(err, &status) && status.HTTPStatus() > 0 {
@@ -294,10 +338,16 @@ func automationFailureCode(err error) string {
 	return "provider_error"
 }
 
+func isPreSendPublisherUnavailable(err error) bool {
+	var appErr *temporal.ApplicationError
+	return errors.As(err, &appErr) && appErr.Type() == publishing.FailurePublisherUnavailable
+}
+
 // runAutomations runs a live post's follow-ups in order: each step waits
 // for its time, then runs once; a key settles at its first settled step.
-// A step's activity failing outright leaves its key pending for its next
-// step, if any. The post is live either way.
+// Only a proven pre-send publisher-unavailable error leaves a key pending for
+// its next engagement check; any ambiguous failure settles the key as
+// UNKNOWN_DELIVERY so a follow-up is never double-posted. The post is live either way.
 func runAutomations(ctx workflow.Context, input WorkflowInput, job PreparedPublication, providerID string) {
 	mainCtx := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{
 		TaskQueue: mainQueue(input), StartToCloseTimeout: time.Minute,
@@ -312,6 +362,7 @@ func runAutomations(ctx workflow.Context, input WorkflowInput, job PreparedPubli
 	}
 	stepCtx := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{
 		TaskQueue: input.ActivityTaskQueue, StartToCloseTimeout: 2 * time.Minute,
+		HeartbeatTimeout: 45 * time.Second,
 		// Provider mutations are not idempotent: never auto-retry a follow-up write.
 		RetryPolicy: &temporal.RetryPolicy{MaximumAttempts: 1},
 	})
@@ -329,6 +380,22 @@ func runAutomations(ctx workflow.Context, input WorkflowInput, job PreparedPubli
 		if err := workflow.ExecuteActivity(stepCtx, RunAutomationActivityName, AutomationInput{
 			Job: job, ProviderID: providerID, Step: step,
 		}).Get(ctx, &result); err != nil {
+			if isPreSendPublisherUnavailable(err) {
+				continue
+			}
+			// Ambiguous outcome (timeout, worker crash, or post-send DB failure):
+			// never retry a later engagement step into a duplicate post.
+			if workflow.GetVersion(ctx, "settle-failed-automation", workflow.DefaultVersion, 1) == 1 {
+				settled[step.Key] = true
+				if settleErr := workflow.ExecuteActivity(mainCtx, SettleFailedAutomationActivityName, SettleFailedAutomationInput{
+					PostID:          job.PostID,
+					StepKey:         step.Key,
+					FailureCode:     "UNKNOWN_DELIVERY",
+					ProviderMessage: "automation delivery outcome could not be confirmed",
+				}).Get(ctx, nil); settleErr != nil {
+					workflow.GetLogger(ctx).Warn("failed to settle ambiguous automation receipt", "post", job.PostID, "step", step.Key, "error", settleErr)
+				}
+			}
 			continue
 		}
 		settled[step.Key] = result.Settled

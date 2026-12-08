@@ -81,26 +81,32 @@ func (a *Activities) authorize(ctx context.Context, run Input) (product.Actor, e
 	return service(run), err
 }
 
-// heartbeat records progress every few seconds until stop is called, so a
-// long fetch is still seen alive and a cancel reaches it within seconds.
+// heartbeat records progress every 10 seconds until stop is called, so a
+// long fetch is still seen alive and a cancel reaches it promptly while fast
+// activities emit zero heartbeat RPCs.
 func heartbeat(ctx context.Context, detail string) (stop func()) {
-	done := make(chan struct{})
+	if !activity.IsActivity(ctx) {
+		return func() {}
+	}
+	hbCtx, cancelHB := context.WithCancel(ctx)
+	exited := make(chan struct{})
 	go func() {
-		ticker := time.NewTicker(5 * time.Second)
+		defer close(exited)
+		ticker := time.NewTicker(10 * time.Second)
 		defer ticker.Stop()
 		for {
 			select {
-			case <-done:
-				return
-			case <-ctx.Done():
+			case <-hbCtx.Done():
 				return
 			case <-ticker.C:
-				activity.RecordHeartbeat(ctx, detail)
+				activity.RecordHeartbeat(hbCtx, detail)
 			}
 		}
 	}()
-	activity.RecordHeartbeat(ctx, detail)
-	return func() { close(done) }
+	return func() {
+		cancelHB()
+		<-exited
+	}
 }
 
 // CrawlPage reads one page and stores it. A page read within the cache age is
@@ -112,8 +118,6 @@ func (a *Activities) CrawlPage(ctx context.Context, run Input, pageURL string) (
 	if err != nil {
 		return PageOutcome{}, err
 	}
-	stop := heartbeat(ctx, pageURL)
-	defer stop()
 	stored, err := a.Store.GetPageKnowledge(ctx, actor, pageURL)
 	if err != nil {
 		return PageOutcome{}, err
@@ -121,6 +125,8 @@ func (a *Activities) CrawlPage(ctx context.Context, run Input, pageURL string) (
 	if stored != nil && time.Since(stored.FetchedAt) < product.OnboardingCacheAge {
 		return PageOutcome{Skipped: true, URL: pageURL}, nil
 	}
+	stop := heartbeat(ctx, pageURL)
+	defer stop()
 	conditional := onboarding.Conditional{}
 	if stored != nil {
 		conditional = onboarding.Conditional{ETag: stored.ETag, LastModified: stored.LastModified}
@@ -156,12 +162,11 @@ func (a *Activities) CrawlPage(ctx context.Context, run Input, pageURL string) (
 
 // modelAllowed is a model configured and the workspace's AI switch on.
 // Onboarding spends no AI credits: the platform pays, within the token budget.
-func (a *Activities) modelAllowed(ctx context.Context, actor product.Actor) bool {
+func (a *Activities) modelAllowed(ctx context.Context, actor product.Actor) (bool, error) {
 	if a.Model == nil {
-		return false
+		return false, nil
 	}
-	enabled, err := a.Store.AIAgentEnabled(ctx, actor.OrganizationID)
-	return err == nil && enabled
+	return a.Store.AIAgentEnabled(ctx, actor.OrganizationID)
 }
 
 // sourcesFromPages fences in-memory pages as untrusted sources S1..Sn, within
@@ -211,9 +216,15 @@ func (a *Activities) draft(ctx context.Context, run Input, sources []onboarding.
 // profile they support, as an automated change that skips locked fields.
 func (a *Activities) EnrichProfile(ctx context.Context, batch BatchInput) (ModelOutcome, error) {
 	actor, err := a.authorize(ctx, batch.Run)
-	if err != nil || !a.modelAllowed(ctx, actor) {
+	if err != nil {
 		return ModelOutcome{}, err
 	}
+	allowed, err := a.modelAllowed(ctx, actor)
+	if err != nil || !allowed {
+		return ModelOutcome{}, err
+	}
+	stop := heartbeat(ctx, "enrich-profile")
+	defer stop()
 	sources, err := a.sources(ctx, actor, batch.URLs)
 	if err != nil || len(sources) == 0 {
 		return ModelOutcome{}, err
@@ -289,9 +300,15 @@ func (a *Activities) Enrich(ctx context.Context, run Input) (EnrichOutcome, erro
 // DeriveICP reads the run's best pages and derives the ideal customer profile.
 func (a *Activities) DeriveICP(ctx context.Context, run Input) (ModelOutcome, error) {
 	actor, err := a.authorize(ctx, run)
-	if err != nil || !a.modelAllowed(ctx, actor) {
+	if err != nil {
 		return ModelOutcome{}, err
 	}
+	allowed, err := a.modelAllowed(ctx, actor)
+	if err != nil || !allowed {
+		return ModelOutcome{}, err
+	}
+	stop := heartbeat(ctx, "derive-icp")
+	defer stop()
 	pages, err := a.Store.ListPageKnowledge(ctx, actor)
 	if err != nil {
 		return ModelOutcome{}, err
@@ -334,9 +351,18 @@ func (a *Activities) DeriveICP(ctx context.Context, run Input) (ModelOutcome, er
 		if draft.ThirdParty["competitors"] {
 			source = product.ProfileSourceEnrichment
 		}
-		if _, err := a.Store.UpsertProductProfile(ctx, actor, product.UpsertProductProfileInput{Competitors: competitors, Source: source,
-			Confidence: map[string]float64{"competitors": draft.Profile.Confidence["competitors"]},
-			SourceURLs: map[string]string{"competitors": draft.Profile.SourceURLs["competitors"]}}); err != nil {
+		current, err := a.Store.GetProductProfile(ctx, actor)
+		if err != nil {
+			return spent, err
+		}
+		update := product.UpsertProductProfileInput{
+			Competitors: competitors,
+			Source:      source,
+			Confidence:  map[string]float64{"competitors": draft.Profile.Confidence["competitors"]},
+			SourceURLs:  map[string]string{"competitors": draft.Profile.SourceURLs["competitors"]},
+		}
+		unionLists(&update, current)
+		if _, err := a.Store.UpsertProductProfile(ctx, actor, update); err != nil {
 			return spent, err
 		}
 		spent.Applied = true

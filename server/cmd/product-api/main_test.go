@@ -201,3 +201,72 @@ func TestPublicMediaRouteStreamsPastAPIDeadlineWithoutExposingProductAPI(t *test
 		}
 	}
 }
+
+func TestPublicPortMiddlewareGuards(t *testing.T) {
+	t.Setenv("PLATFORM_MCP_URL", "https://mcp.shots.test/mcp")
+	t.Setenv("FRONTEND_URL", "https://shots.test")
+	t.Setenv("JWT_SECRET", "test-secret")
+	t.Setenv("CLIENT_IP_SOURCE", "")
+
+	handler, err := publicHandler(nil, nil, agentclients.New(nil), nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Well-known metadata gets OWASP headers + X-Request-Id while preserving max-age=3600.
+	wkReq := httptest.NewRequest(http.MethodGet, "/.well-known/oauth-protected-resource/mcp", nil)
+	wkReq.RemoteAddr = "203.0.113.10:1234"
+	wkRec := httptest.NewRecorder()
+	handler.ServeHTTP(wkRec, wkReq)
+	if wkRec.Code != http.StatusOK {
+		t.Fatalf("well-known status=%d", wkRec.Code)
+	}
+	if wkRec.Header().Get("X-Content-Type-Options") != "nosniff" ||
+		wkRec.Header().Get("X-Frame-Options") != "DENY" ||
+		wkRec.Header().Get("Referrer-Policy") != "no-referrer" ||
+		wkRec.Header().Get("X-Request-Id") == "" ||
+		wkRec.Header().Get("Cache-Control") != "max-age=3600" {
+		t.Fatalf("unexpected well-known headers: %v", wkRec.Header())
+	}
+
+	// TRACE method rejected with 405 before reaching MCP/OAuth handlers.
+	traceReq := httptest.NewRequest(http.MethodTrace, "/mcp", nil)
+	traceReq.RemoteAddr = "203.0.113.11:1234"
+	traceRec := httptest.NewRecorder()
+	handler.ServeHTTP(traceRec, traceReq)
+	if traceRec.Code != http.StatusMethodNotAllowed {
+		t.Fatalf("TRACE expected 405, got %d", traceRec.Code)
+	}
+
+	// Backslash path rejected with 400.
+	badReq := httptest.NewRequest(http.MethodGet, "/mcp", nil)
+	badReq.URL.Path = `/mcp\..\secret`
+	badReq.RemoteAddr = "203.0.113.12:1234"
+	badRec := httptest.NewRecorder()
+	handler.ServeHTTP(badRec, badReq)
+	if badRec.Code != http.StatusBadRequest {
+		t.Fatalf("backslash path expected 400, got %d", badRec.Code)
+	}
+
+	// Repeated unauthenticated POST /oauth/register requests from one IP allow burst (5) then return 429 on #6.
+	for i := 0; i < 6; i++ {
+		regReq := httptest.NewRequest(http.MethodPost, "/oauth/register", strings.NewReader(`{}`))
+		regReq.RemoteAddr = "203.0.113.99:4444"
+		regRec := httptest.NewRecorder()
+		handler.ServeHTTP(regRec, regReq)
+		if i < 5 {
+			if regRec.Code == http.StatusTooManyRequests {
+				t.Fatalf("request %d within burst=5 unexpectedly rate limited (429)", i+1)
+			}
+			continue
+		}
+		if regRec.Code != http.StatusTooManyRequests {
+			t.Fatalf("request 6 expected 429 after burst=5, got %d", regRec.Code)
+		}
+		if regRec.Header().Get("Retry-After") == "" ||
+			regRec.Header().Get("X-RateLimit-Limit") != "10" ||
+			regRec.Header().Get("Access-Control-Allow-Origin") != "*" {
+			t.Fatalf("429 missing required headers: %v", regRec.Header())
+		}
+	}
+}
