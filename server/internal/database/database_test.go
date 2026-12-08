@@ -14,6 +14,7 @@ func TestPoolConfigFromEnvDefaultsAndOverrides(t *testing.T) {
 	t.Setenv("DB_CONN_MAX_IDLE_TIME", "")
 	t.Setenv("DB_STATEMENT_TIMEOUT", "")
 	t.Setenv("DB_IDLE_IN_TX_TIMEOUT", "")
+	t.Setenv("DB_LOCK_TIMEOUT", "")
 
 	cfg := PoolConfigFromEnv(15, 10)
 	if cfg.MaxOpenConns != 15 || cfg.MaxIdleConns != 10 {
@@ -22,7 +23,7 @@ func TestPoolConfigFromEnvDefaultsAndOverrides(t *testing.T) {
 	if cfg.ConnMaxLifetime != 30*time.Minute || cfg.ConnMaxIdleTime != 5*time.Minute {
 		t.Fatalf("unexpected default durations: %+v", cfg)
 	}
-	if cfg.StatementTimeout != 30*time.Second || cfg.IdleInTxTimeout != 30*time.Second {
+	if cfg.StatementTimeout != 30*time.Second || cfg.IdleInTxTimeout != 30*time.Second || cfg.LockTimeout != 5*time.Second {
 		t.Fatalf("unexpected default session timeouts: %+v", cfg)
 	}
 
@@ -32,6 +33,7 @@ func TestPoolConfigFromEnvDefaultsAndOverrides(t *testing.T) {
 	t.Setenv("DB_CONN_MAX_IDLE_TIME", "2m")
 	t.Setenv("DB_STATEMENT_TIMEOUT", "45s")
 	t.Setenv("DB_IDLE_IN_TX_TIMEOUT", "15s")
+	t.Setenv("DB_LOCK_TIMEOUT", "3s")
 
 	cfg = PoolConfigFromEnv(15, 10)
 	if cfg.MaxOpenConns != 8 || cfg.MaxIdleConns != 8 {
@@ -40,7 +42,7 @@ func TestPoolConfigFromEnvDefaultsAndOverrides(t *testing.T) {
 	if cfg.ConnMaxLifetime != 15*time.Minute || cfg.ConnMaxIdleTime != 2*time.Minute {
 		t.Fatalf("unexpected overridden durations: %+v", cfg)
 	}
-	if cfg.StatementTimeout != 45*time.Second || cfg.IdleInTxTimeout != 15*time.Second {
+	if cfg.StatementTimeout != 45*time.Second || cfg.IdleInTxTimeout != 15*time.Second || cfg.LockTimeout != 3*time.Second {
 		t.Fatalf("unexpected overridden session timeouts: %+v", cfg)
 	}
 
@@ -50,10 +52,11 @@ func TestPoolConfigFromEnvDefaultsAndOverrides(t *testing.T) {
 	t.Setenv("DB_CONN_MAX_IDLE_TIME", "0s")
 	t.Setenv("DB_STATEMENT_TIMEOUT", "500us")
 	t.Setenv("DB_IDLE_IN_TX_TIMEOUT", "-1s")
+	t.Setenv("DB_LOCK_TIMEOUT", "500us")
 
 	cfg = PoolConfigFromEnv(12, 6)
 	if cfg.MaxOpenConns != 12 || cfg.MaxIdleConns != 6 || cfg.ConnMaxLifetime != 30*time.Minute || cfg.ConnMaxIdleTime != 5*time.Minute ||
-		cfg.StatementTimeout != 30*time.Second || cfg.IdleInTxTimeout != 30*time.Second {
+		cfg.StatementTimeout != 30*time.Second || cfg.IdleInTxTimeout != 30*time.Second || cfg.LockTimeout != 5*time.Second {
 		t.Fatalf("invalid or sub-ms env should fall back to defaults: %+v", cfg)
 	}
 }
@@ -63,21 +66,21 @@ func TestSessionTimeoutSQLPreservesDSNAndBoundsSubMillisecond(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := sessionTimeoutSQL(cfg, PoolConfig{}); got != "SET statement_timeout = 30000; SET idle_in_transaction_session_timeout = 30000" {
+	if got := sessionTimeoutSQL(cfg, PoolConfig{}); got != "SET statement_timeout = 30000; SET idle_in_transaction_session_timeout = 30000; SET lock_timeout = 5000" {
 		t.Fatalf("unexpected default SQL: %q", got)
 	}
 
 	// Sub-millisecond positive values clamp to 1ms, never 0 (which disables timeouts in Postgres).
-	if got := sessionTimeoutSQL(&pgx.ConnConfig{}, PoolConfig{StatementTimeout: 500 * time.Microsecond, IdleInTxTimeout: -1}); got != "SET statement_timeout = 1" {
+	if got := sessionTimeoutSQL(&pgx.ConnConfig{}, PoolConfig{StatementTimeout: 500 * time.Microsecond, IdleInTxTimeout: -1, LockTimeout: -1}); got != "SET statement_timeout = 1" {
 		t.Fatalf("unexpected clamped/opt-out SQL: %q", got)
 	}
 
 	// DSN RuntimeParams and options=-c overrides take precedence.
-	explicit, err := pgx.ParseConfig("postgres://user:pass@localhost:5432/db?statement_timeout=120000&idle_in_transaction_session_timeout=60000")
+	explicit, err := pgx.ParseConfig("postgres://user:pass@localhost:5432/db?statement_timeout=120000&idle_in_transaction_session_timeout=60000&lock_timeout=2000")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := sessionTimeoutSQL(explicit, PoolConfig{StatementTimeout: 30 * time.Second, IdleInTxTimeout: 10 * time.Second}); got != "" {
+	if got := sessionTimeoutSQL(explicit, PoolConfig{StatementTimeout: 30 * time.Second, IdleInTxTimeout: 10 * time.Second, LockTimeout: 5 * time.Second}); got != "" {
 		t.Fatalf("DSN params must suppress SET SQL, got %q", got)
 	}
 
@@ -85,7 +88,7 @@ func TestSessionTimeoutSQLPreservesDSNAndBoundsSubMillisecond(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := sessionTimeoutSQL(viaOptions, PoolConfig{StatementTimeout: 30 * time.Second, IdleInTxTimeout: 10 * time.Second}); got != "SET idle_in_transaction_session_timeout = 10000" {
+	if got := sessionTimeoutSQL(viaOptions, PoolConfig{StatementTimeout: 30 * time.Second, IdleInTxTimeout: 10 * time.Second, LockTimeout: -1}); got != "SET idle_in_transaction_session_timeout = 10000" {
 		t.Fatalf("DSN options=-c statement_timeout must suppress statement_timeout only, got %q", got)
 	}
 }

@@ -103,15 +103,20 @@ function SettingsView({ tab }: { tab: Extract<Tab, { type: "settings" }> }) {
   return (
     <div
       data-settings-content
-      className="bg-background flex h-full min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden"
+      className="bg-card flex h-full min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden"
     >
       <div className="relative min-h-0 w-full min-w-0 flex-1 overflow-hidden">
         <div
           className={cn([
-            "scroll-fade-y scrollbar-hide h-full min-h-0 w-full min-w-0 overflow-x-hidden overflow-y-auto px-6 pt-6 pb-10",
+            "scroll-fade-y scrollbar-hide h-full min-h-0 w-full min-w-0 overflow-x-hidden overflow-y-auto px-6 py-7 @xl:px-10 @xl:py-9",
           ])}
         >
-          {renderContent()}
+          <div
+            data-testid="settings-content-measure"
+            className="mx-auto w-full max-w-3xl"
+          >
+            {renderContent()}
+          </div>
         </div>
       </div>
     </div>

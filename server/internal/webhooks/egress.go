@@ -54,8 +54,7 @@ func ValidateEndpoint(ctx context.Context, resolver Resolver, raw string) (strin
 		return "", &ErrUnsafeEndpoint{"Use a host name, not an IP address."}
 	}
 	lower := strings.ToLower(strings.TrimSuffix(host, "."))
-	if lower == "localhost" || strings.HasSuffix(lower, ".localhost") || strings.HasSuffix(lower, ".internal") ||
-		strings.HasSuffix(lower, ".local") || !strings.Contains(lower, ".") {
+	if !publicnet.IsPublicHost(lower) {
 		return "", &ErrUnsafeEndpoint{"Use a public host name."}
 	}
 	lookupCtx, cancel := context.WithTimeout(ctx, 5*time.Second)

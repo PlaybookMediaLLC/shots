@@ -36,6 +36,9 @@ func (c *Configuration) RequestDeletion(ctx context.Context, actor Actor, confir
 		return nil, invalid("Enter the exact workspace name to continue.")
 	}
 	scheduledFor := time.Now().UTC().Add(14 * 24 * time.Hour)
+	if _, err := tx.PlatformExec(ctx, `SELECT id FROM workspace_deletion WHERE "organizationId"=$1 FOR UPDATE`, actor.OrganizationID); err != nil {
+		return nil, err
+	}
 	current, err := tx.WorkspaceDeletion.Query().Where(workspacedeletion.OrganizationID(actor.OrganizationID)).Only(ctx)
 	if err != nil && !ent.IsNotFound(err) {
 		return nil, err
@@ -45,6 +48,9 @@ func (c *Configuration) RequestDeletion(ctx context.Context, actor Actor, confir
 		deletion, err = tx.WorkspaceDeletion.Create().SetID(cuid.New()).SetOrganizationID(actor.OrganizationID).
 			SetRequestedByUserID(actor.UserID).SetStatus(workspacedeletion.StatusPENDING).SetScheduledFor(scheduledFor).Save(ctx)
 	} else {
+		if current.Status != workspacedeletion.StatusCANCELLED {
+			return nil, conflict("Workspace deletion is already scheduled or in progress.")
+		}
 		deletion, err = tx.WorkspaceDeletion.UpdateOneID(current.ID).SetRequestedByUserID(actor.UserID).
 			SetStatus(workspacedeletion.StatusPENDING).SetScheduledFor(scheduledFor).
 			ClearCancelledAt().ClearProcessingAt().ClearLastError().Save(ctx)

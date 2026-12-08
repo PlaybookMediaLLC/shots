@@ -63,7 +63,7 @@ function InlineCustomSidebarHeader({ children }: { children?: ReactNode }) {
     <div
       data-tauri-drag-region
       className={cn([
-        "flex h-12 shrink-0 items-start py-0 pr-1",
+        "-mx-2 flex h-11 shrink-0 items-start py-0 pr-2",
         showWindowControlsGutter
           ? [
               WINDOW_CONTROLS_GUTTER_CLASS,
@@ -117,8 +117,8 @@ function CustomSidebarHeaderButton({
       data-tauri-drag-region="false"
       disabled={disabled}
       className={cn([
-        "relative z-50 flex size-7 shrink-0 items-center justify-center rounded-full",
-        "text-muted-foreground hover:bg-accent hover:text-foreground transition-colors",
+        "relative z-50 flex size-7 shrink-0 items-center justify-center rounded-md",
+        "text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground transition-colors",
         "focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-hidden",
         "disabled:text-muted-foreground/70 disabled:hover:text-muted-foreground/70 disabled:hover:bg-transparent",
       ])}

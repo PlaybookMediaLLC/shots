@@ -28,8 +28,16 @@ function getSafeSegment(value: string): string {
 }
 
 export function assertTenantObjectKey(organizationId: string, objectKey: string): void {
-  if (!objectKey.startsWith(`org/${getSafeSegment(organizationId)}/`)) {
+  const prefix = `org/${getSafeSegment(organizationId)}/`
+  if (!objectKey.startsWith(prefix)) {
     throw new InvalidTenantObjectKeyError('The object key is outside the active organization.')
+  }
+  const remainder = objectKey.slice(prefix.length)
+  if (!remainder) {
+    throw new InvalidTenantObjectKeyError('The object key is missing a storage path.')
+  }
+  for (const segment of remainder.split('/')) {
+    getSafeSegment(segment)
   }
 }
 

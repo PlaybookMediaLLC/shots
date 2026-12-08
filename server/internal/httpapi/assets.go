@@ -3,6 +3,7 @@ package httpapi
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"strconv"
@@ -291,7 +292,16 @@ func (s *Server) storeGeneratedAsset(w http.ResponseWriter, r *http.Request) {
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 50<<20+1)
 	body, err := io.ReadAll(r.Body)
-	if err != nil || len(body) > 50<<20 {
+	if err != nil {
+		var maxBytesErr *http.MaxBytesError
+		if errors.As(err, &maxBytesErr) {
+			writeError(w, http.StatusRequestEntityTooLarge, "asset exceeds 50 MiB")
+			return
+		}
+		writeError(w, http.StatusBadRequest, "failed to read asset body")
+		return
+	}
+	if len(body) > 50<<20 {
 		writeError(w, http.StatusRequestEntityTooLarge, "asset exceeds 50 MiB")
 		return
 	}

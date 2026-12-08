@@ -12,6 +12,17 @@ export const organizationRoles = [
 
 export type OrganizationRole = (typeof organizationRoles)[number]
 
+/** Non-owner roles assignable through invitations and role-change commands (including legacy member alias). */
+export const assignableOrganizationRoles = [
+  'admin',
+  'creator',
+  'approver',
+  'publisher',
+  'writer_publisher',
+  'viewer',
+  'member',
+] as const
+
 export const permissions = [
   'workspace:read',
   'workspace:update',

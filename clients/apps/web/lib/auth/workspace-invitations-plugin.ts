@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { APIError, createAuthEndpoint, sessionMiddleware } from 'better-auth/api'
 import { BackendSDKError } from 'screenshot-studio-backend-sdk'
 import { z } from 'zod'
+import { assignableOrganizationRoles } from '@/lib/auth/permissions'
 import { backendSDK } from '@/lib/backend/sdk'
 
 const id = z.string().min(1).max(128)
@@ -12,15 +13,7 @@ const actorSession = z.object({
 })
 const invitationInput = z.strictObject({
   email: z.email().max(320),
-  role: z.enum([
-    'admin',
-    'creator',
-    'approver',
-    'publisher',
-    'writer_publisher',
-    'viewer',
-    'member',
-  ]),
+  role: z.enum(assignableOrganizationRoles),
   organizationId: id.optional(),
   resend: z.boolean().optional(),
 })

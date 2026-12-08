@@ -83,7 +83,7 @@ export function TabContentAutomations() {
   return (
     <StandardContentWrapper>
       <SettingsHydrationBoundary>
-        <div className="bg-background flex w-full flex-1 flex-col overflow-hidden">
+        <div className="bg-card flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden">
           <AutomationsContent />
         </div>
       </SettingsHydrationBoundary>
@@ -120,8 +120,8 @@ export function AutomationsContent() {
 
 function AutomationsOverview() {
   return (
-    <div className="scroll-fade-y scrollbar-hide h-full w-full flex-1 overflow-y-auto px-6 pt-3 pb-8">
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+    <div className="scroll-fade-y scrollbar-hide h-full w-full flex-1 overflow-y-auto px-6 pt-6 pb-8 @xl:px-10 @xl:pt-8">
+      <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
         <div className="flex flex-col gap-2">
           <SettingsPageTitle title={<Trans>Automations</Trans>} />
           <p className="text-muted-foreground max-w-2xl text-sm leading-relaxed">

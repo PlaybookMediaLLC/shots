@@ -12,6 +12,8 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/postoptions"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publishing"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/socialapi"
+	"go.temporal.io/sdk/activity"
+	"go.temporal.io/sdk/temporal"
 )
 
 type ActivityStore interface {
@@ -98,12 +100,63 @@ func (a *Activities) Prepare(ctx context.Context, input PrepareInput) (PreparedP
 	}, nil
 }
 
+// errScheduleUnreadable marks a transient DB failure reading ScheduledFor
+// before any provider request is attempted.
+var errScheduleUnreadable = errors.New("publication schedule is temporarily unreadable")
+
+func hasThreadProgress(p postoptions.ThreadProgress) bool {
+	return p.Publication != nil || len(p.Receipts) > 0 || len(p.Quotes) > 0 || p.Posted > 0 || p.Total > 0 || p.LastReplyID != ""
+}
+
+func nonRetryableStoreErr(err error) error {
+	if errors.Is(err, publishing.ErrNotFound) || errors.Is(err, publishing.ErrInvalidState) {
+		return temporal.NewNonRetryableApplicationError(err.Error(), "store_permanent_error", err)
+	}
+	return err
+}
+
+const activityHeartbeatInterval = 15 * time.Second
+
+func withActivityHeartbeat[T any](ctx context.Context, fn func(context.Context) (T, error)) (T, error) {
+	if !activity.IsActivity(ctx) {
+		return fn(ctx)
+	}
+	label := activity.GetInfo(ctx).ActivityType.Name
+	hbCtx, cancelHB := context.WithCancel(ctx)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		// time.NewTicker waits one interval before the first tick so fast activities emit zero RPCs.
+		ticker := time.NewTicker(activityHeartbeatInterval)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-hbCtx.Done():
+				return
+			case <-ticker.C:
+				activity.RecordHeartbeat(hbCtx, label)
+			}
+		}
+	}()
+	defer func() {
+		cancelHB()
+		<-done
+	}()
+	return fn(ctx)
+}
+
 func (a *Activities) Publish(ctx context.Context, input PublishInput) (PublishResult, error) {
+	return withActivityHeartbeat(ctx, func(ctx context.Context) (PublishResult, error) {
+		return a.publishV1(ctx, input)
+	})
+}
+
+func (a *Activities) publishV1(ctx context.Context, input PublishInput) (PublishResult, error) {
 	runID := input.RunID
 	post := &ent.ScheduledPost{ID: input.Job.PostID, OrganizationID: input.Job.OrganizationID, Caption: input.Job.Caption, TriggerRunID: &runID}
 	attempt, err := a.store.StartAttempt(ctx, post, input.RunID, input.AttemptNumber)
 	if err != nil {
-		return PublishResult{NextAttempt: input.AttemptNumber, Outcome: OutcomeRetry, RetryAfter: time.Second}, nil
+		return PublishResult{}, nonRetryableStoreErr(err)
 	}
 	receipt, publishErr := a.publish(ctx, socialapi.PublishInput{
 		AssetMediaType: input.Job.AssetMediaType, AssetObjectKey: input.Job.AssetObjectKey, Assets: input.Job.Assets, Replies: input.Job.Replies, ReplyTo: input.Job.ReplyTo, Poll: input.Job.Poll,
@@ -116,7 +169,7 @@ func (a *Activities) Publish(ctx context.Context, input PublishInput) (PublishRe
 	providerID := receipt.PostID
 	if publishErr == nil {
 		if err := a.store.Complete(ctx, post, attempt, providerID, input.RunID); err != nil {
-			return PublishResult{}, err
+			return PublishResult{}, nonRetryableStoreErr(err)
 		}
 		return PublishResult{Outcome: OutcomePublished, ProviderID: providerID}, nil
 	}
@@ -126,15 +179,15 @@ func (a *Activities) Publish(ctx context.Context, input PublishInput) (PublishRe
 	failureCode := failureCodeFor(ctx, input.Job, publishErr)
 	if providerErr.UnknownDelivery {
 		if err := a.store.FailUnknown(ctx, post.ID, input.RunID, input.AttemptNumber, providerMessage(publishErr)); err != nil {
-			return PublishResult{}, err
+			return PublishResult{}, nonRetryableStoreErr(err)
 		}
 		return PublishResult{FailureCode: failureCode, Outcome: OutcomeFailed}, nil
 	}
 	attempt.ProviderMessage = providerMessage(publishErr)
-	if providerErr.Status == 429 && !providerErr.UnknownDelivery && input.AttemptNumber < input.MaxAttempts {
+	if ((providerErr.Status == 429 && !providerErr.UnknownDelivery) || errors.Is(publishErr, errScheduleUnreadable)) && input.AttemptNumber < input.MaxAttempts {
 		retryAt := a.now().UTC().Add(input.RetryDelay)
 		if err := a.store.Fail(ctx, post, attempt, failureCode, &retryAt, input.RunID); err != nil {
-			return PublishResult{}, err
+			return PublishResult{}, nonRetryableStoreErr(err)
 		}
 		return PublishResult{
 			FailureCode: failureCode, NextAttempt: input.AttemptNumber + 1,
@@ -142,7 +195,7 @@ func (a *Activities) Publish(ctx context.Context, input PublishInput) (PublishRe
 		}, nil
 	}
 	if err := a.store.Fail(ctx, post, attempt, failureCode, nil, input.RunID); err != nil {
-		return PublishResult{}, err
+		return PublishResult{}, nonRetryableStoreErr(err)
 	}
 	return PublishResult{FailureCode: failureCode, Outcome: OutcomeFailed}, nil
 }
@@ -168,9 +221,9 @@ func failureCodeFor(ctx context.Context, job PreparedPublication, err error) str
 
 func (a *Activities) MarkUnknown(ctx context.Context, input MarkUnknownInput) error {
 	if err := a.recordProgress(ctx, input.PostID, input.Progress); err != nil {
-		return err
+		return nonRetryableStoreErr(err)
 	}
-	return a.store.FailUnknown(ctx, input.PostID, input.RunID, input.AttemptNumber, input.ProviderMessage)
+	return nonRetryableStoreErr(a.store.FailUnknown(ctx, input.PostID, input.RunID, input.AttemptNumber, input.ProviderMessage))
 }
 
 func (a *Activities) Begin(ctx context.Context, input BeginInput) (BeginResult, error) {
@@ -181,7 +234,7 @@ func (a *Activities) Begin(ctx context.Context, input BeginInput) (BeginResult, 
 	}
 	attempt, err := a.store.StartAttempt(ctx, post, input.RunID, input.AttemptNumber)
 	if err != nil {
-		return BeginResult{}, err
+		return BeginResult{}, nonRetryableStoreErr(err)
 	}
 	return BeginResult{AttemptID: attempt.ID, AttemptNumber: attempt.Number}, nil
 }
@@ -226,6 +279,9 @@ func (a *Activities) publish(ctx context.Context, input socialapi.PublishInput) 
 	scheduledFor, err := a.store.PostScheduledFor(ctx, input.OrganizationID, input.PostID)
 	if err != nil {
 		slog.ErrorContext(ctx, "publication not sent: its schedule could not be read", "post", input.PostID, "error", err)
+		if !errors.Is(err, publishing.ErrNotFound) {
+			return socialapi.Receipt{}, fmt.Errorf("%w: %w", errScheduleUnreadable, err)
+		}
 		return socialapi.Receipt{}, err
 	}
 	if late := a.now().UTC().Sub(scheduledFor); late > LatePublicationWindow {
@@ -238,7 +294,7 @@ func (a *Activities) publish(ctx context.Context, input socialapi.PublishInput) 
 		return socialapi.Receipt{PostID: id}, err
 	}
 	receipt, err := threads.PublishThread(ctx, input)
-	if err != nil && receipt.Thread.Publication == nil {
+	if err != nil && !hasThreadProgress(receipt.Thread) {
 		return socialapi.Receipt{}, err
 	}
 	if recorder, ok := a.store.(threadRecorder); ok {
@@ -268,6 +324,12 @@ type connectionChecker interface {
 // nothing to do, so every one reports done. An account removed from its
 // social set since the post went out (RFC 024) takes no further action.
 func (a *Activities) RunAutoActions(ctx context.Context, input AutoActionsInput) (AutoActionsResult, error) {
+	return withActivityHeartbeat(ctx, func(ctx context.Context) (AutoActionsResult, error) {
+		return a.runAutoActions(ctx, input)
+	})
+}
+
+func (a *Activities) runAutoActions(ctx context.Context, input AutoActionsInput) (AutoActionsResult, error) {
 	actor, ok := a.provider.(autoActor)
 	actions := input.Job.AutoActions
 	if !ok || actions == nil {
@@ -306,6 +368,12 @@ func (a *Activities) RunAutoActions(ctx context.Context, input AutoActionsInput)
 }
 
 func (a *Activities) Submit(ctx context.Context, input SubmitInput) (PublishResult, error) {
+	return withActivityHeartbeat(ctx, func(ctx context.Context) (PublishResult, error) {
+		return a.submit(ctx, input)
+	})
+}
+
+func (a *Activities) submit(ctx context.Context, input SubmitInput) (PublishResult, error) {
 	receipt, err := a.publish(ctx, socialapi.PublishInput{
 		AssetMediaType: input.Job.AssetMediaType, AssetObjectKey: input.Job.AssetObjectKey, Assets: input.Job.Assets, Replies: input.Job.Replies, ReplyTo: input.Job.ReplyTo, Poll: input.Job.Poll,
 		Options: input.Job.Options, Document: input.Job.Document, Cover: input.Job.Cover, Captions: input.Job.Captions,
@@ -316,7 +384,7 @@ func (a *Activities) Submit(ctx context.Context, input SubmitInput) (PublishResu
 	})
 	providerID := receipt.PostID
 	var progress *postoptions.ThreadProgress
-	if receipt.Thread.Publication != nil {
+	if hasThreadProgress(receipt.Thread) {
 		progress = &receipt.Thread
 	}
 	if err == nil {
@@ -326,6 +394,9 @@ func (a *Activities) Submit(ctx context.Context, input SubmitInput) (PublishResu
 			return PublishResult{Outcome: OutcomePublished, ProviderID: providerID, Progress: progress}, nil
 		}
 		return PublishResult{Outcome: OutcomePending, ProviderID: providerID}, nil
+	}
+	if errors.Is(err, errScheduleUnreadable) {
+		return PublishResult{FailureCode: publishing.FailurePublisherError, Outcome: OutcomeRetry, ProviderMessage: errScheduleUnreadable.Error()}, nil
 	}
 	providerErr := &socialapi.Error{}
 	errors.As(err, &providerErr)
@@ -361,14 +432,14 @@ func (a *Activities) Check(ctx context.Context, input CheckInput) (PublishResult
 
 func (a *Activities) CompleteV2(ctx context.Context, input CompleteInput) error {
 	if err := a.recordProgress(ctx, input.Job.PostID, input.Progress); err != nil {
-		return err
+		return nonRetryableStoreErr(err)
 	}
 	runID := input.RunID
 	post := &ent.ScheduledPost{
 		ID: input.Job.PostID, OrganizationID: input.Job.OrganizationID,
 		Caption: input.Job.Caption, TriggerRunID: &runID,
 	}
-	return a.store.Complete(ctx, post, publishing.Attempt{ID: input.AttemptID}, input.ProviderID, input.RunID)
+	return nonRetryableStoreErr(a.store.Complete(ctx, post, publishing.Attempt{ID: input.AttemptID}, input.ProviderID, input.RunID))
 }
 
 func (a *Activities) FailV2(ctx context.Context, input FailInput) error {
@@ -381,8 +452,8 @@ func (a *Activities) FailV2(ctx context.Context, input FailInput) error {
 	if !input.RetryAt.IsZero() {
 		retryAt = &input.RetryAt
 	}
-	return a.store.Fail(ctx, post, publishing.Attempt{ID: input.AttemptID, Number: input.AttemptNumber, ProviderMessage: input.ProviderMessage},
-		input.FailureCode, retryAt, input.RunID)
+	return nonRetryableStoreErr(a.store.Fail(ctx, post, publishing.Attempt{ID: input.AttemptID, Number: input.AttemptNumber, ProviderMessage: input.ProviderMessage},
+		input.FailureCode, retryAt, input.RunID))
 }
 
 // providerMessage is the provider's explanation of a failure when the

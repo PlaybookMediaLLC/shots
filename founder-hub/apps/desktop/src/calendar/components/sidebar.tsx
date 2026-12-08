@@ -192,7 +192,7 @@ export function CalendarSidebarContent({
         provider.disabled ? (
           <div
             key={provider.id}
-            className="-mx-2 flex items-center gap-2 px-2 py-3 opacity-50"
+            className="flex items-center gap-2 rounded-lg px-2 py-2.5 opacity-50"
           >
             <ProviderIcon provider={provider} />
             <span className="text-sm font-medium">{provider.displayName}</span>
@@ -389,7 +389,7 @@ function ProviderAccordionItem({
           providerMenuItems.length > 0 ? showProviderMenu : undefined
         }
         className={cn([
-          "group/row hover:bg-accent relative -mx-2 grid items-center gap-1 rounded-full px-2",
+          "group/row hover:bg-foreground/[0.04] relative grid items-center gap-1 rounded-lg px-2 transition-colors",
           hasAddAccountButton || hasProviderMenuButton
             ? "grid-cols-[minmax(0,1fr)_auto_auto]"
             : "grid-cols-[minmax(0,1fr)_auto]",

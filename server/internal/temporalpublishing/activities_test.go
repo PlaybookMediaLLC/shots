@@ -10,6 +10,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/postoptions"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publishing"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/socialapi"
+	"go.temporal.io/sdk/temporal"
 )
 
 type activityStore struct {
@@ -317,6 +318,115 @@ func TestFailureCodeNamesTheCause(t *testing.T) {
 	} {
 		if got := failureCodeFor(ctx, PreparedPublication{}, test.err); got != test.want {
 			t.Errorf("failureCodeFor(%v) = %q, want %q", test.err, got, test.want)
+		}
+	}
+}
+
+type threadOnlyReceiptProvider struct{ directProvider }
+
+func (threadOnlyReceiptProvider) PublishThread(context.Context, socialapi.PublishInput) (socialapi.Receipt, error) {
+	return socialapi.Receipt{
+		PostID: "root-1",
+		Thread: postoptions.ThreadProgress{
+			Posted: 2,
+			Total:  3,
+			Receipts: []postoptions.ThreadReceipt{
+				{Position: 0, RemoteID: "root-1"},
+				{Position: 1, RemoteID: "reply-1"},
+			},
+		},
+	}, socialapi.NewError(502, true, "reply 2 ambiguous")
+}
+
+func TestThreadProgressPreservedWithoutPublication(t *testing.T) {
+	store := &quoteReceiptStore{recordErr: context.DeadlineExceeded}
+	activities := NewActivities(store, threadOnlyReceiptProvider{})
+	res, err := activities.Submit(context.Background(), SubmitInput{})
+	if err != nil || res.Outcome != OutcomeUnknown || res.Progress == nil || len(res.Progress.Receipts) != 2 {
+		t.Fatalf("expected Receipts-only ThreadProgress preserved on Submit, got res=%+v err=%v", res, err)
+	}
+}
+
+type failingScheduleStore struct {
+	activityStore
+	scheduleErr error
+	startErr    error
+	completeErr error
+	failErr     error
+	unknownErr  error
+}
+
+func (s *failingScheduleStore) PostScheduledFor(context.Context, string, string) (time.Time, error) {
+	return time.Time{}, s.scheduleErr
+}
+func (s *failingScheduleStore) StartAttempt(context.Context, *ent.ScheduledPost, string, int) (publishing.Attempt, error) {
+	return publishing.Attempt{}, s.startErr
+}
+func (s *failingScheduleStore) Complete(context.Context, *ent.ScheduledPost, publishing.Attempt, string, string) error {
+	return s.completeErr
+}
+func (s *failingScheduleStore) Fail(context.Context, *ent.ScheduledPost, publishing.Attempt, string, *time.Time, string) error {
+	return s.failErr
+}
+func (s *failingScheduleStore) FailUnknown(context.Context, string, string, int, string) error {
+	return s.unknownErr
+}
+
+func TestSubmitRetriesTransientScheduleReadErrorWithoutSending(t *testing.T) {
+	store := &failingScheduleStore{scheduleErr: errors.New("connection reset by peer postgres://secret")}
+	provider := &sendCounter{}
+	res, err := NewActivities(store, provider).Submit(context.Background(), SubmitInput{Job: PreparedPublication{PostID: "p1"}})
+	if err != nil || res.Outcome != OutcomeRetry || provider.sends != 0 {
+		t.Fatalf("expected OutcomeRetry with 0 sends, got res=%+v sends=%d err=%v", res, provider.sends, err)
+	}
+	if res.ProviderMessage != errScheduleUnreadable.Error() {
+		t.Fatalf("expected redacted schedule error %q, got %q", errScheduleUnreadable.Error(), res.ProviderMessage)
+	}
+}
+
+func TestOutcomeActivitiesMarkPermanentStoreErrorsNonRetryable(t *testing.T) {
+	store := &failingScheduleStore{
+		startErr:    publishing.ErrInvalidState,
+		completeErr: publishing.ErrNotFound,
+		failErr:     publishing.ErrInvalidState,
+		unknownErr:  publishing.ErrNotFound,
+	}
+	a := NewActivities(store, directProvider{})
+	_, beginErr := a.Begin(context.Background(), BeginInput{})
+	for name, err := range map[string]error{
+		"Begin":       beginErr,
+		"CompleteV2":  a.CompleteV2(context.Background(), CompleteInput{}),
+		"FailV2":      a.FailV2(context.Background(), FailInput{}),
+		"MarkUnknown": a.MarkUnknown(context.Background(), MarkUnknownInput{}),
+	} {
+		var appErr *temporal.ApplicationError
+		if !errors.As(err, &appErr) || !appErr.NonRetryable() {
+			t.Errorf("%s: expected NonRetryable ApplicationError, got %v", name, err)
+		}
+	}
+
+	// Negative control: transient DB errors must remain retryable.
+	transient := errors.New("db connection timeout")
+	transientStore := &failingScheduleStore{
+		startErr:    transient,
+		completeErr: transient,
+		failErr:     transient,
+		unknownErr:  transient,
+	}
+	ta := NewActivities(transientStore, directProvider{})
+	_, tBeginErr := ta.Begin(context.Background(), BeginInput{})
+	for name, err := range map[string]error{
+		"Begin":       tBeginErr,
+		"CompleteV2":  ta.CompleteV2(context.Background(), CompleteInput{}),
+		"FailV2":      ta.FailV2(context.Background(), FailInput{}),
+		"MarkUnknown": ta.MarkUnknown(context.Background(), MarkUnknownInput{}),
+	} {
+		var appErr *temporal.ApplicationError
+		if errors.As(err, &appErr) && appErr.NonRetryable() {
+			t.Errorf("%s: transient error must remain retryable, got %v", name, err)
+		}
+		if !errors.Is(err, transient) {
+			t.Errorf("%s: expected transient error %v, got %v", name, transient, err)
 		}
 	}
 }

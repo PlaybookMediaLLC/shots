@@ -13,8 +13,10 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"net/url"
 	"os"
+	"runtime/debug"
 	"slices"
 	"strings"
 	"sync"
@@ -265,6 +267,9 @@ func (r *Registry) maybePruneAbandoned(ctx context.Context) {
 
 	go func() {
 		defer func() {
+			if rec := recover(); rec != nil {
+				slog.Error("agentclients prune goroutine panicked", "panic", rec, "stack", string(debug.Stack()))
+			}
 			r.pruneMu.Lock()
 			r.pruning = false
 			r.pruneMu.Unlock()

@@ -19,11 +19,12 @@ import (
 // Deleting a published post (docs/scheduling/post-delete): one workflow per
 // post plans the parts, removes each with safe retries, then settles.
 const (
-	DeleteWorkflowName         = "PostDeleteWorkflowV1"
-	PlanDeletionActivityName   = "PlanPostDeletion"
-	DeletePartActivityName     = "DeletePostPart"
-	SettleDeletionActivityName = "SettlePostDeletion"
-	ReceiptUnsupported         = "unsupported"
+	DeleteWorkflowName             = "PostDeleteWorkflowV1"
+	PlanDeletionActivityName       = "PlanPostDeletion"
+	DeletePartActivityName         = "DeletePostPart"
+	SettleFailedDeletePartActivity = "SettleFailedPostDeletePart"
+	SettleDeletionActivityName     = "SettlePostDeletion"
+	ReceiptUnsupported             = "unsupported"
 	// deleteMaxAttempts bounds the retries of a transient answer; the last
 	// one records the part failed, so no receipt stays pending.
 	deleteMaxAttempts = 8
@@ -52,6 +53,14 @@ type DeletePartInput struct {
 	Part publishing.DeletionPart
 }
 
+// SettleFailedDeletePartInput marks a delete part failed when its activity
+// crashed or timed out before recording its own outcome.
+type SettleFailedDeletePartInput struct {
+	PostID      string
+	PartKey     string
+	FailureCode string
+}
+
 type deletionStore interface {
 	PlanDeletion(ctx context.Context, organizationID, postID, requestedBy string) (*publishing.DeletionPlan, error)
 	RecordDeletion(ctx context.Context, postID, key, status, failureCode string) error
@@ -68,6 +77,7 @@ func PostDeleteWorkflow(ctx workflow.Context, input DeleteWorkflowInput) error {
 	})
 	social := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{
 		TaskQueue: queueOr(input.ActivityTaskQueue, DefaultActivityQueue), StartToCloseTimeout: 2 * time.Minute,
+		HeartbeatTimeout: 45 * time.Second,
 		RetryPolicy: &temporal.RetryPolicy{
 			InitialInterval: 10 * time.Second, BackoffCoefficient: 2, MaximumInterval: deleteMaxRetryDelay,
 			MaximumAttempts: deleteMaxAttempts,
@@ -86,7 +96,16 @@ func PostDeleteWorkflow(ctx workflow.Context, input DeleteWorkflowInput) error {
 			tried[part.Key] = true
 			parts := plan
 			parts.Parts = nil
-			_ = workflow.ExecuteActivity(social, DeletePartActivityName, DeletePartInput{Plan: parts, Part: part}).Get(ctx, nil)
+			if err := workflow.ExecuteActivity(social, DeletePartActivityName, DeletePartInput{Plan: parts, Part: part}).Get(ctx, nil); err != nil {
+				workflow.GetLogger(ctx).Warn("post delete part activity failed", "post", input.PostID, "part", part.Key, "error", err)
+				if workflow.GetVersion(ctx, "settle-failed-delete-part", workflow.DefaultVersion, 1) == 1 {
+					_ = workflow.ExecuteActivity(main, SettleFailedDeletePartActivity, SettleFailedDeletePartInput{
+						PostID:      input.PostID,
+						PartKey:     part.Key,
+						FailureCode: "delete_activity_failed",
+					}).Get(ctx, nil)
+				}
+			}
 		}
 	}
 	return workflow.ExecuteActivity(main, SettleDeletionActivityName, input.PostID).Get(ctx, nil)
@@ -115,6 +134,13 @@ func (a *Activities) PlanDeletion(ctx context.Context, input DeleteWorkflowInput
 // DeletePart removes one part and records the outcome. A transient answer
 // is retried by Temporal until the last attempt, which records it failed.
 func (a *Activities) DeletePart(ctx context.Context, input DeletePartInput) error {
+	_, err := withActivityHeartbeat(ctx, func(ctx context.Context) (struct{}, error) {
+		return struct{}{}, a.deletePart(ctx, input)
+	})
+	return err
+}
+
+func (a *Activities) deletePart(ctx context.Context, input DeletePartInput) error {
 	store, hasStore := a.store.(deletionStore)
 	if !hasStore {
 		return nil
@@ -137,8 +163,10 @@ func (a *Activities) DeletePart(ctx context.Context, input DeletePartInput) erro
 	if retry && wait > deleteMaxRetryDelay {
 		retry, status = false, ReceiptFailed
 	}
+	recordCtx, cancelRecord := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancelRecord()
 	if retry && activity.GetInfo(ctx).Attempt < deleteMaxAttempts {
-		if err := store.RecordDeletion(ctx, plan.PostID, part.Key, ReceiptPending, code); err != nil {
+		if err := store.RecordDeletion(recordCtx, plan.PostID, part.Key, ReceiptPending, code); err != nil {
 			return err
 		}
 		return temporal.NewApplicationErrorWithOptions("the platform did not answer the delete; it will be retried",
@@ -147,7 +175,17 @@ func (a *Activities) DeletePart(ctx context.Context, input DeletePartInput) erro
 	if retry {
 		status = ReceiptFailed
 	}
-	return store.RecordDeletion(ctx, plan.PostID, part.Key, status, code)
+	return store.RecordDeletion(recordCtx, plan.PostID, part.Key, status, code)
+}
+
+// SettleFailedDeletePart marks a delete part failed after its worker activity
+// failed before recording its own receipt.
+func (a *Activities) SettleFailedDeletePart(ctx context.Context, input SettleFailedDeletePartInput) error {
+	store, ok := a.store.(deletionStore)
+	if !ok {
+		return nil
+	}
+	return store.RecordDeletion(ctx, input.PostID, input.PartKey, ReceiptFailed, input.FailureCode)
 }
 
 // SettleDeletion marks the post deleted once its root is gone.
@@ -177,10 +215,10 @@ func retryDelay(err error, now time.Time) time.Duration {
 }
 
 // deletionOutcome classifies a delete: gone (404, 410) counts as done; a
-// timeout, a network failure, 429 or 5xx is transient; another status is a
-// refusal; a platform without the call is unsupported. A coded error is
-// Shots' own cause, such as a removed account, never the platform's answer,
-// so it is not done.
+// timeout, a cancellation, a network failure, 429 or 5xx is transient; another
+// status is a refusal; a platform without the call is unsupported. A coded
+// error is Shots' own cause, such as a removed account, never the platform's
+// answer, so it is not done.
 func deletionOutcome(err error) (status, code string, retry bool) {
 	if err == nil {
 		return ReceiptDone, "", false
@@ -204,7 +242,7 @@ func deletionOutcome(err error) (status, code string, retry bool) {
 		}
 	}
 	var network net.Error
-	if errors.As(err, &network) || errors.Is(err, context.DeadlineExceeded) {
+	if errors.As(err, &network) || errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
 		return ReceiptPending, "network", true
 	}
 	return ReceiptFailed, "provider_error", false

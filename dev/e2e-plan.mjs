@@ -40,6 +40,7 @@ export const SHARD_OVERHEAD_MS = { 1: 130_000, 2: 45_000 }
 export const FULL_SUITE_PATTERNS = [
   /^server\//,
   /^dev\//,
+  /^verification\/(?!(?:quality-dashboard|acceptance-proof)\.json$|mutation\/last-report\.json$)/,
   /^infra\//,
   /^Makefile$/,
   /^\.github\/workflows\//,
@@ -67,6 +68,7 @@ export const FULL_SUITE_PATTERNS = [
 export const CI_CONFIG_PATTERNS = [
   /^\.github\//,
   /^dev\//,
+  /^verification\/(?!(?:quality-dashboard|acceptance-proof)\.json$|mutation\/last-report\.json$)/,
   /(^|\/)Dockerfile[^/]*$/,
   /(^|\/)package-lock\.json$/,
   /^server\/go\.(mod|sum)$/,

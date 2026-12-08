@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
 	"net/url"
@@ -222,7 +223,7 @@ func getJSON(ctx context.Context, rawURL, accessToken string, out any) error {
 	if res.StatusCode < 200 || res.StatusCode > 299 {
 		return statusError{res.StatusCode}
 	}
-	return json.NewDecoder(res.Body).Decode(out)
+	return json.NewDecoder(io.LimitReader(res.Body, 4<<20)).Decode(out)
 }
 
 // profilePhoto returns the location's PROFILE photo, else its first media item.

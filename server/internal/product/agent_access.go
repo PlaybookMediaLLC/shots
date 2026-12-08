@@ -244,19 +244,35 @@ func (c *Configuration) ExchangeAgentCode(ctx context.Context, clientID, code, c
 		return nil, ErrInvalidGrant
 	}
 	if subtle.ConstantTimeCompare([]byte(grant.ClientID), []byte(clientID)) != 1 ||
-		!time.Now().UTC().Before(grant.ExpiresAt) || (redirectURI != "" && redirectURI != grant.RedirectURI) ||
+		!time.Now().UTC().Before(grant.ExpiresAt) || (grant.RedirectURI != "" && redirectURI != grant.RedirectURI) ||
 		!verifierMatches(grant.CodeChallenge, codeVerifier) {
 		return nil, ErrInvalidGrant
 	}
-	// The consenting member may have left since: their consent leaves with them.
-	// The row lock orders this exchange with a removal, which revokes the key it mints.
+	// The consenting member may have left or been demoted since: their consent leaves with their authority.
+	// The row lock orders this exchange with a removal or demotion.
 	current := false
-	if err := tx.PlatformQuery(ctx, `SELECT id FROM member WHERE "organizationId"=$1 AND "userId"=$2 FOR SHARE`, []any{grant.OrganizationID, grant.UserID},
+	if err := tx.PlatformQuery(ctx, `SELECT id FROM member WHERE "organizationId"=$1 AND "userId"=$2 AND role IN ('owner', 'admin') FOR SHARE`, []any{grant.OrganizationID, grant.UserID},
 		func(row entsql.ColumnScanner) error { current = true; var id string; return row.Scan(&id) }); err != nil {
 		return nil, err
 	}
 	if !current {
 		return nil, ErrInvalidGrant
+	}
+	// Do not mint new agent keys while workspace deletion is pending, processing, or purged,
+	// or if the consenting member's brand:manage permission was subsequently denied.
+	deleting := false
+	if err := tx.PlatformQuery(ctx, `SELECT id FROM workspace_deletion WHERE "organizationId"=$1 AND status <> 'CANCELLED' FOR SHARE`, []any{grant.OrganizationID},
+		func(row entsql.ColumnScanner) error { deleting = true; var id string; return row.Scan(&id) }); err != nil {
+		return nil, err
+	}
+	if deleting {
+		return nil, ErrInvalidGrant
+	}
+	if err := requireNotDenied(ctx, tx.Client(), Actor{OrganizationID: grant.OrganizationID, UserID: grant.UserID}, "brand:manage"); err != nil {
+		if errors.Is(err, publishing.ErrForbidden) {
+			return nil, ErrInvalidGrant
+		}
+		return nil, err
 	}
 	var expiresAt *time.Time
 	if grant.KeyExpiresInDays != nil {

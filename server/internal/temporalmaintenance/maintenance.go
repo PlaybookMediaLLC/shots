@@ -88,7 +88,7 @@ func (a *Activities) Run(ctx context.Context, job string) (int, error) {
 	if heartbeat == nil {
 		heartbeat = func(ctx context.Context) { activity.RecordHeartbeat(ctx) }
 	}
-	done := make(chan struct{})
+	hbCtx, cancelHB := context.WithCancel(ctx)
 	exited := make(chan struct{})
 	go func() {
 		defer close(exited)
@@ -97,21 +97,25 @@ func (a *Activities) Run(ctx context.Context, job string) (int, error) {
 		defer ticker.Stop()
 		for {
 			select {
-			case <-done:
-				return
-			case <-ctx.Done():
+			case <-hbCtx.Done():
 				return
 			case <-ticker.C:
-				heartbeat(ctx)
+				heartbeat(hbCtx)
 			}
 		}
 	}()
 	defer func() {
-		close(done)
+		cancelHB()
 		<-exited
 	}()
 	n, err := a.Runner.Run(ctx, job)
 	if err != nil {
+		if errors.Is(err, context.Canceled) {
+			return n, context.Canceled
+		}
+		if errors.Is(err, context.DeadlineExceeded) {
+			return n, context.DeadlineExceeded
+		}
 		// SQL/provider errors can contain data or credentials. Keep history/logs safe.
 		activity.GetLogger(ctx).Error("maintenance job failed", "job", job)
 		return n, fmt.Errorf("maintenance job %s failed", job)

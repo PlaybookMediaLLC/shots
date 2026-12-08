@@ -64,11 +64,13 @@ func (s *Server) confirmVoiceCommand(w http.ResponseWriter, r *http.Request) {
 		writeContentDraftError(w, err)
 		return
 	}
-	for _, post := range result.Scheduled {
-		if err := s.scheduler.Start(r.Context(), temporalpublishing.ScheduleInput{
-			OrganizationID: post.OrganizationID, PostID: post.ID, ScheduledFor: post.ScheduledFor,
-		}); err != nil {
-			slog.WarnContext(r.Context(), "scheduled post workflow was not woken", "post", post.ID, "error", err)
+	if s.scheduler != nil {
+		for _, post := range result.Scheduled {
+			if err := s.scheduler.Start(r.Context(), temporalpublishing.ScheduleInput{
+				OrganizationID: post.OrganizationID, PostID: post.ID, ScheduledFor: post.ScheduledFor,
+			}); err != nil {
+				slog.WarnContext(r.Context(), "scheduled post workflow was not woken", "post", post.ID, "error", err)
+			}
 		}
 	}
 	writeJSON(w, http.StatusOK, result)

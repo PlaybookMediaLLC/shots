@@ -46,7 +46,9 @@ function StandaloneNoteContent({ sessionId }: { sessionId: string }) {
           leftSidebarAvailable={false}
           noteSurfaceMinWidth={STANDALONE_NOTE_SURFACE_MIN_WIDTH_PX}
         >
-          <TabContentNote tab={tab} standaloneWindow />
+          <div className="h-full min-h-0 p-2">
+            <TabContentNote tab={tab} standaloneWindow />
+          </div>
         </MainChatPanels>
       </div>
     </StandaloneWindowShell>

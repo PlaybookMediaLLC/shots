@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"sync"
 	"time"
 
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
@@ -199,6 +200,9 @@ func (c *Configuration) meterAICredits(ctx context.Context, org, plan string, am
 // before work that costs money. The returned refund gives it back if that
 // work then fails, so a rolled-back schedule does not use the allowance.
 func (c *Configuration) ChargeMonthlyQuota(ctx context.Context, org, name string, amount int) (func(), error) {
+	if !monthlyQuotas[name] || amount <= 0 || amount > maxQuotaAmount(name) {
+		return nil, ErrInvalidInput
+	}
 	plan, active, err := c.workspacePlan(ctx, org)
 	if err != nil {
 		return nil, err
@@ -213,7 +217,7 @@ func (c *Configuration) ChargeMonthlyQuota(ctx context.Context, org, name string
 		slog.Error("monthly meter unavailable", "quota", name, "error", err)
 		return nil, exceeded
 	}
-	refund := func() { c.refundMonthly(org, name, amount, now) }
+	refund := singleUseRefund(func() { c.refundMonthly(org, name, amount, now) })
 	if usage.Reached {
 		// The meter recorded the overrun; give it back so a refused request
 		// does not count against the month.
@@ -221,6 +225,15 @@ func (c *Configuration) ChargeMonthlyQuota(ctx context.Context, org, name string
 		return nil, exceeded
 	}
 	return refund, nil
+}
+
+// singleUseRefund wraps a quota refund callback so concurrent or repeated
+// invocations execute the underlying refund at most once (INV-05).
+func singleUseRefund(fn func()) func() {
+	var once sync.Once
+	return func() {
+		once.Do(fn)
+	}
 }
 
 func (c *Configuration) refundMonthly(org, name string, amount int, at time.Time) {

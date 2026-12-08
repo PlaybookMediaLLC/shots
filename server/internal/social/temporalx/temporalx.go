@@ -234,31 +234,37 @@ func SetHeartbeatDetails(ctx context.Context, value string) {
 const HeartbeatInterval = 15 * time.Second
 
 // WithHeartbeat runs fn inside an activity, heartbeating the last recorded
-// details every 15 seconds. The first details are "<activityType>: entered" so
-// a timeout with no details at all proves the activity never ran.
+// details every 15 seconds. Fast activities complete before the first tick and
+// emit zero heartbeat RPCs; long runs report "<activityType>: entered" or the
+// latest SetHeartbeatDetails stage so timeouts identify the stalled call.
 func WithHeartbeat[T any](ctx context.Context, fn func(context.Context) (T, error)) (T, error) {
 	if !activity.IsActivity(ctx) {
 		return fn(ctx)
 	}
 	d := &details{value: activity.GetInfo(ctx).ActivityType.Name + ": entered"}
 	ctx = context.WithValue(ctx, detailsKey{}, d)
-	stop := make(chan struct{})
+	hbCtx, cancelHB := context.WithCancel(ctx)
+	done := make(chan struct{})
 	go func() {
+		defer close(done)
 		ticker := time.NewTicker(HeartbeatInterval)
 		defer ticker.Stop()
 		for {
 			select {
-			case <-stop:
+			case <-hbCtx.Done():
 				return
 			case <-ticker.C:
 				d.mu.Lock()
 				value := d.value
 				d.mu.Unlock()
-				activity.RecordHeartbeat(ctx, value)
+				activity.RecordHeartbeat(hbCtx, value)
 			}
 		}
 	}()
-	defer close(stop)
+	defer func() {
+		cancelHB()
+		<-done
+	}()
 	return fn(ctx)
 }
 

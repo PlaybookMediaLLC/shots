@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
+	"runtime/debug"
 	"slices"
 	"strings"
 	"sync"
@@ -105,6 +107,16 @@ func (s *Service) Process(ctx context.Context) error {
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
+				defer func() {
+					if rec := recover(); rec != nil {
+						slog.ErrorContext(ctx, "notification delivery worker panicked", "panic", rec, "stack", string(debug.Stack()))
+						mu.Lock()
+						if firstErr == nil {
+							firstErr = fmt.Errorf("notification delivery panic: %v", rec)
+						}
+						mu.Unlock()
+					}
+				}()
 				runWorker()
 			}()
 		}

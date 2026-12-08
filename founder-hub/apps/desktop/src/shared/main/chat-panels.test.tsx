@@ -224,8 +224,8 @@ describe("MainChatPanels", () => {
   });
 
   it.each([
-    ["automations", "automations", {}, "800"],
-    ["settings", "settings", {}, "min(900px, 100%)"],
+    ["automations", "automations", {}, "856"],
+    ["settings", "settings", {}, "min(956px, 100%)"],
     ["sessions", "sessions", {}, "700"],
     ["empty", "empty", {}, "700"],
     [
@@ -259,7 +259,7 @@ describe("MainChatPanels", () => {
         rightPanelWidth: 320,
       },
       props: { leftSidebarAvailable: false, noteSurfaceMinWidth: 420 },
-      sidebarAttr: "data-left-sidebar-chrome",
+      sidebarAttr: "data-left-sidebar-panel-content",
       tabType: "sessions",
       expectedArgs: [20, null, false, false, true],
     },
@@ -268,7 +268,7 @@ describe("MainChatPanels", () => {
       chatMode: "FloatingClosed",
       leftSidebarExpanded: true,
       widths: { bodyPanelWidth: 640, leftSidebarWidth: 200 },
-      sidebarAttr: "data-left-sidebar-chrome",
+      sidebarAttr: "data-left-sidebar-panel-content",
       tabType: "sessions",
       expectedArgs: [60, null, false, true, false],
     },
@@ -278,7 +278,7 @@ describe("MainChatPanels", () => {
       leftSidebarExpanded: true,
       zoom: "3",
       widths: { bodyPanelWidth: 640, leftSidebarWidth: 200 },
-      sidebarAttr: "data-left-sidebar-chrome",
+      sidebarAttr: "data-left-sidebar-panel-content",
       tabType: "sessions",
       expectedArgs: [180, null, false, true, false],
     },
@@ -313,7 +313,7 @@ describe("MainChatPanels", () => {
         leftSidebarWidth: 200,
         rightPanelWidth: 120,
       },
-      sidebarAttr: "data-left-sidebar-chrome",
+      sidebarAttr: "data-left-sidebar-panel-content",
       tabType: "sessions",
       expectedArgs: [200, null, false, false, true],
     },
@@ -354,7 +354,7 @@ describe("MainChatPanels", () => {
       rightPanelWidth: 320,
     });
 
-    render(renderPanels("data-left-sidebar-chrome"));
+    render(renderPanels("data-left-sidebar-panel-content"));
 
     expect(mocks.setLeftSidebarExpanded).toHaveBeenCalledWith(false);
     expect(mocks.windowExpandWidth).not.toHaveBeenCalled();
@@ -368,7 +368,9 @@ describe("MainChatPanels", () => {
       leftSidebarWidth: 200,
     });
 
-    const { rerender } = render(renderPanels("data-left-sidebar-chrome"));
+    const { rerender } = render(
+      renderPanels("data-left-sidebar-panel-content"),
+    );
 
     expect(mocks.windowExpandWidth).toHaveBeenCalledWith(
       60,
@@ -379,7 +381,7 @@ describe("MainChatPanels", () => {
     );
 
     mocks.leftSidebarExpanded = false;
-    rerender(renderPanels("data-left-sidebar-chrome"));
+    rerender(renderPanels("data-left-sidebar-panel-content"));
 
     expect(mocks.windowRestoreWidth).not.toHaveBeenCalled();
   });
@@ -401,7 +403,7 @@ describe("MainChatPanels", () => {
         leftSidebarWidth: 200,
         rightPanelWidth: 120,
       },
-      "data-left-sidebar-chrome",
+      "data-left-sidebar-panel-content",
     ],
   ] as const)(
     "restores window width after docked chat closes with the sidebar expanded=%s",
@@ -434,13 +436,15 @@ describe("MainChatPanels", () => {
       rightPanelWidth: 120,
     });
 
-    const { rerender } = render(renderPanels("data-left-sidebar-chrome"));
+    const { rerender } = render(
+      renderPanels("data-left-sidebar-panel-content"),
+    );
 
     expect(mocks.windowExpandWidth).toHaveBeenCalled();
     mocks.windowRestoreWidth.mockClear();
 
     mocks.currentTab = { type: "settings" };
-    rerender(renderPanels("data-left-sidebar-chrome"));
+    rerender(renderPanels("data-left-sidebar-panel-content"));
 
     expect(mocks.windowRestoreWidth).not.toHaveBeenCalled();
   });
@@ -474,7 +478,7 @@ describe("MainChatPanels", () => {
         leftsidebar: result.current,
       }));
     const view = () =>
-      renderPanels("data-left-sidebar-chrome", {}, <Sidebar />);
+      renderPanels("data-left-sidebar-panel-content", {}, <Sidebar />);
     const { rerender } = render(view());
     panelWidths.bodyPanelWidth = 690;
     fireEvent.resize(window);

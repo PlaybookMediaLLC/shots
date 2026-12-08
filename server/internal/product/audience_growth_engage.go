@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"runtime/debug"
 	"slices"
 	"sort"
 	"strings"
@@ -439,6 +440,11 @@ func (c *Configuration) ScanEngagementTopics(ctx context.Context, actor Actor, t
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
+				defer func() {
+					if rec := recover(); rec != nil {
+						slog.ErrorContext(scanCtx, "engagement radar source panicked", "source", source, "topicId", t.ID, "panic", rec, "stack", string(debug.Stack()))
+					}
+				}()
 				select {
 				case sem <- struct{}{}:
 					defer func() { <-sem }()
@@ -1338,6 +1344,8 @@ func (c *Configuration) ListEvergreenWinners(ctx context.Context, actor Actor, s
 	}
 	if minAgeDays < 0 {
 		minAgeDays = 30
+	} else if minAgeDays > 3650 {
+		minAgeDays = 3650
 	}
 	if limit <= 0 || limit > 30 {
 		limit = 10

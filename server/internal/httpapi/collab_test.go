@@ -82,3 +82,38 @@ func TestCollabEpochsReportsGlobalAndWorkspaceCounts(t *testing.T) {
 		t.Fatalf("body=%s", body)
 	}
 }
+
+func TestCollabStrictBearerAndJSONContentTypeGuards(t *testing.T) {
+	t.Setenv("COLLAB_SERVICE_TOKEN", "collab-secret")
+	handler := NewWithConfiguration(&fakeStore{}, &fakeScheduler{}, &fakeVerifier{}, "secret", &collabFake{})
+
+	// Raw token without "Bearer " prefix must fail closed with 401.
+	for _, auth := range []string{"collab-secret", "Bearer "} {
+		r := httptest.NewRequest(http.MethodGet, "/v1/collab/epochs", nil)
+		r.Header.Set("Authorization", auth)
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, r)
+		if w.Code != http.StatusUnauthorized {
+			t.Fatalf("Authorization=%q expected 401, got %d", auth, w.Code)
+		}
+	}
+
+	// PUT /v1/collab/documents/{draftId} rejects non-JSON Content-Type and trailing JSON objects.
+	badCT := httptest.NewRequest(http.MethodPut, "/v1/collab/documents/draft_1234567890", strings.NewReader(`{"state":"AQ=="}`))
+	badCT.Header.Set("Authorization", "Bearer collab-secret")
+	badCT.Header.Set("Content-Type", "text/plain")
+	badCTRec := httptest.NewRecorder()
+	handler.ServeHTTP(badCTRec, badCT)
+	if badCTRec.Code != http.StatusBadRequest {
+		t.Fatalf("text/plain collab store expected 400, got %d", badCTRec.Code)
+	}
+
+	trailing := httptest.NewRequest(http.MethodPut, "/v1/collab/documents/draft_1234567890", strings.NewReader(`{"state":"AQ=="}{"extra":1}`))
+	trailing.Header.Set("Authorization", "Bearer collab-secret")
+	trailing.Header.Set("Content-Type", "application/json")
+	trailingRec := httptest.NewRecorder()
+	handler.ServeHTTP(trailingRec, trailing)
+	if trailingRec.Code != http.StatusBadRequest {
+		t.Fatalf("trailing JSON object expected 400, got %d", trailingRec.Code)
+	}
+}

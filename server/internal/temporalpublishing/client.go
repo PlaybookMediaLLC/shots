@@ -7,12 +7,14 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/google/uuid"
 	enumspb "go.temporal.io/api/enums/v1"
 	"go.temporal.io/api/serviceerror"
 	workflowservice "go.temporal.io/api/workflowservice/v1"
 	"go.temporal.io/sdk/client"
 	temporalotel "go.temporal.io/sdk/contrib/opentelemetry"
 	"go.temporal.io/sdk/interceptor"
+	temporallog "go.temporal.io/sdk/log"
 )
 
 type ConnectionConfig struct {
@@ -37,7 +39,11 @@ type Scheduler struct {
 }
 
 func Dial(ctx context.Context, cfg ConnectionConfig) (client.Client, error) {
-	options := client.Options{HostPort: cfg.Address, Namespace: cfg.Namespace}
+	options := client.Options{
+		HostPort:  cfg.Address,
+		Namespace: cfg.Namespace,
+		Logger:    temporallog.NewStructuredLogger(slog.Default()),
+	}
 	if cfg.TLS {
 		options.ConnectionOptions.TLS = &tls.Config{MinVersion: tls.VersionTLS12}
 	}
@@ -82,7 +88,12 @@ func (s *Scheduler) postWorkflowArgs(input ScheduleInput) (client.StartWorkflowO
 		}
 }
 
+var errSchedulerUnconfigured = errors.New("publishing temporal client is not configured")
+
 func (s *Scheduler) Start(ctx context.Context, input ScheduleInput) error {
+	if s == nil || s.client == nil {
+		return errSchedulerUnconfigured
+	}
 	opts, args := s.postWorkflowArgs(input)
 	_, err := s.client.SignalWithStartWorkflow(ctx, opts.ID, PokeSignalName, PokeSignal{}, opts, WorkflowNameV2, args)
 	var alreadyStarted *serviceerror.WorkflowExecutionAlreadyStarted
@@ -96,6 +107,9 @@ func (s *Scheduler) Start(ctx context.Context, input ScheduleInput) error {
 // PokeSignal into an already-running execution. Used by periodic recovery and
 // due-post sweeps to avoid appending redundant signal events to history.
 func (s *Scheduler) EnsureStarted(ctx context.Context, input ScheduleInput) error {
+	if s == nil || s.client == nil {
+		return errSchedulerUnconfigured
+	}
 	opts, args := s.postWorkflowArgs(input)
 	_, err := s.client.ExecuteWorkflow(ctx, opts, WorkflowNameV2, args)
 	var alreadyStarted *serviceerror.WorkflowExecutionAlreadyStarted
@@ -109,12 +123,16 @@ func (s *Scheduler) EnsureStarted(ctx context.Context, input ScheduleInput) erro
 // already running for the post is joined; a finished one runs again, which
 // retries its refused parts.
 func (s *Scheduler) StartDelete(ctx context.Context, organizationID, postID, requestedBy string) error {
+	if s == nil || s.client == nil {
+		return errSchedulerUnconfigured
+	}
 	_, err := s.client.ExecuteWorkflow(ctx, client.StartWorkflowOptions{
 		ID:                       DeleteWorkflowID(postID),
 		TaskQueue:                s.config.WorkflowTaskQueue,
 		WorkflowIDConflictPolicy: enumspb.WORKFLOW_ID_CONFLICT_POLICY_USE_EXISTING,
 		WorkflowIDReusePolicy:    enumspb.WORKFLOW_ID_REUSE_POLICY_ALLOW_DUPLICATE,
 		Memo:                     map[string]any{"organizationId": organizationID, "postId": postID},
+		TypedSearchAttributes:    postSearchAttributes(organizationID, postID),
 	}, DeleteWorkflowName, DeleteWorkflowInput{
 		ActivityTaskQueue: s.config.ActivityTaskQueue, MainTaskQueue: s.config.WorkflowTaskQueue,
 		OrganizationID: organizationID, PostID: postID, RequestedBy: requestedBy,
@@ -126,6 +144,9 @@ func (s *Scheduler) StartDelete(ctx context.Context, organizationID, postID, req
 // is still open. MissingPostWorkflow remains registered for replay safety while
 // that cancellation settles.
 func (s *Scheduler) CancelMissingWorkflow(ctx context.Context) error {
+	if s == nil || s.client == nil {
+		return errSchedulerUnconfigured
+	}
 	err := s.client.CancelWorkflow(ctx, MissingWorkflowID, "")
 	var missing *serviceerror.NotFound
 	var alreadyRequested *serviceerror.CancellationAlreadyRequested
@@ -136,6 +157,9 @@ func (s *Scheduler) CancelMissingWorkflow(ctx context.Context) error {
 }
 
 func (s *Scheduler) Cancel(ctx context.Context, postID string) error {
+	if s == nil || s.client == nil {
+		return errSchedulerUnconfigured
+	}
 	err := s.client.SignalWorkflow(ctx, WorkflowID(postID), "", CancelSignalName, CancelSignal{})
 	var notFound *serviceerror.NotFound
 	if errors.As(err, &notFound) {
@@ -148,6 +172,14 @@ func (s *Scheduler) Cancel(ctx context.Context, postID string) error {
 // no longer knows, or a run ID it never issued (a pre-Temporal publisher's),
 // is not running.
 func (s *Scheduler) Running(ctx context.Context, postID, runID string) (bool, error) {
+	if s == nil || s.client == nil {
+		return false, errSchedulerUnconfigured
+	}
+	if runID != "" {
+		if _, err := uuid.Parse(runID); err != nil {
+			return false, nil
+		}
+	}
 	described, err := s.client.DescribeWorkflowExecution(ctx, WorkflowID(postID), runID)
 	var notFound *serviceerror.NotFound
 	var invalid *serviceerror.InvalidArgument
@@ -161,6 +193,9 @@ func (s *Scheduler) Running(ctx context.Context, postID, runID string) (bool, er
 }
 
 func (s *Scheduler) Ping(ctx context.Context) error {
+	if s == nil || s.client == nil {
+		return errSchedulerUnconfigured
+	}
 	_, err := s.client.WorkflowService().DescribeNamespace(ctx, &workflowservice.DescribeNamespaceRequest{Namespace: s.config.Namespace})
 	return err
 }

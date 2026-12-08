@@ -21,6 +21,7 @@ import { useSettingsThemeReady } from "./use-settings-theme-ready";
 import { useConfigValue } from "~/shared/config";
 
 let activeThemePreference: ThemePreference = "system";
+let activeAppIconPreference: AppIconPreference = "default";
 
 export function AppThemeProvider({ children }: { children: ReactNode }) {
   const theme = useConfigValue("theme") as ThemePreference;
@@ -50,6 +51,7 @@ function ThemeSync({
 }) {
   useMountEffect(() => {
     activeThemePreference = theme;
+    activeAppIconPreference = appIcon;
     const appWindow = getCurrentWindow();
     const systemTheme = window.matchMedia("(prefers-color-scheme: dark)");
     let cancelled = false;
@@ -115,9 +117,10 @@ function ThemeSync({
 
 export async function applyThemePreference(
   theme: ThemePreference,
-  appIcon: AppIconPreference = "default",
+  appIcon: AppIconPreference = activeAppIconPreference,
 ) {
   activeThemePreference = theme;
+  activeAppIconPreference = appIcon;
   const appWindow = getCurrentWindow();
 
   if (theme !== "system") {
@@ -129,7 +132,11 @@ export async function applyThemePreference(
   }
 
   await setNativeThemePreference(appWindow, theme);
-  await applyAppearance(theme, appIcon, await readSystemIsDark(appWindow));
+  const systemIsDark = await readSystemIsDark(appWindow);
+  if (activeThemePreference !== theme) {
+    return;
+  }
+  await applyAppearance(theme, appIcon, systemIsDark);
 }
 
 async function applyAppearance(
@@ -137,6 +144,9 @@ async function applyAppearance(
   appIcon: AppIconPreference,
   systemIsDark: boolean,
 ) {
+  if (activeThemePreference !== theme) {
+    return;
+  }
   applyDocumentTheme(theme, systemIsDark);
   writeStoredThemePreference(theme);
   await applyDockIcon(appIcon, theme, systemIsDark);
@@ -146,6 +156,7 @@ export async function applyAppIconPreference(
   appIcon: AppIconPreference,
   theme: ThemePreference = "system",
 ) {
+  activeAppIconPreference = appIcon;
   await applyDockIcon(
     appIcon,
     theme,

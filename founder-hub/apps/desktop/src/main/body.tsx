@@ -53,13 +53,11 @@ import { useSidebarNotes } from "~/sidebar/note-filter";
 import {
   hasCustomSidebarTab,
   hasLeftSurfaceCustomSidebarTab,
-  hasOwnSidebarHeaderTab,
 } from "~/sidebar/use-custom-sidebar";
 import { type Tab, uniqueIdfromTab, useTabs } from "~/store/zustand/tabs";
 
 type LeftSidebarSizeStyle = CSSProperties & {
   "--left-sidebar-panel-size": string;
-  "--left-sidebar-panel-width": string;
 };
 
 export function ClassicMainBody() {
@@ -100,7 +98,6 @@ export function ClassicMainBody() {
     showSidebarTimelineChrome && !leftsidebar.expanded;
   const mountLeftSidebarPanel = !isOnboarding;
   const showLeftSidebarPanel = mountLeftSidebarPanel && leftsidebar.expanded;
-  const sidebarOwnsChromeRow = hasOwnSidebarHeaderTab(currentTab);
   const enableMainAreaTopDrag =
     showSidebarTimelineChrome || hasLeftSurfaceCustomSidebar;
   const mainAreaTopDrag = useMainAreaTopWindowDrag(enableMainAreaTopDrag);
@@ -118,7 +115,6 @@ export function ClassicMainBody() {
     }
 
     bodyRoot.style.setProperty("--left-sidebar-panel-size", `${size}`);
-    bodyRoot.style.setProperty("--left-sidebar-panel-width", `${size}%`);
   }, []);
   const commitLeftSidebarPanelSize = useCallback((size: number) => {
     setLeftSidebarPanelSize(size);
@@ -352,19 +348,6 @@ export function ClassicMainBody() {
   const leftSidebarMinWidth = showWindowControlsGutter
     ? WINDOW_CONTROLS_SIDEBAR_MIN_WIDTH
     : LEFT_SIDEBAR_MIN_WIDTH_PX;
-  const leftSidebarChromeStyle = useMemo(
-    () =>
-      ({
-        width: canResizeLeftSidebarPanel
-          ? "var(--left-sidebar-panel-width)"
-          : LEFT_SIDEBAR_DEFAULT_WIDTH_PX,
-        minWidth: leftSidebarMinWidth,
-        maxWidth: canResizeLeftSidebarPanel
-          ? LEFT_SIDEBAR_MAX_WIDTH_PX
-          : LEFT_SIDEBAR_DEFAULT_WIDTH_PX,
-      }) satisfies CSSProperties,
-    [canResizeLeftSidebarPanel, leftSidebarMinWidth],
-  );
   const leftSidebarPanelStyle = useMemo(() => {
     if (!leftsidebar.expanded) {
       return {
@@ -399,7 +382,6 @@ export function ClassicMainBody() {
     : leftSidebarPanelSize;
   const leftSidebarSizeStyle = {
     "--left-sidebar-panel-size": `${renderedLeftSidebarPanelSize}`,
-    "--left-sidebar-panel-width": `${renderedLeftSidebarPanelSize}%`,
   } as LeftSidebarSizeStyle;
   const timelineHeader =
     showSidebarTimelineChrome && !usesTitleBarSidebarActions() ? (
@@ -407,7 +389,7 @@ export function ClassicMainBody() {
         data-tauri-drag-region
         data-sidebar-timeline-header
         className={cn([
-          "flex min-h-9 shrink-0 items-start pr-1",
+          "flex h-11 shrink-0 items-start pr-2",
           showWindowControlsGutter
             ? [
                 WINDOW_CONTROLS_GUTTER_CLASS,
@@ -431,27 +413,37 @@ export function ClassicMainBody() {
       </div>
     ) : null;
 
+  const hasWindowsTitleBar = usesWindowsStyleTitleBar();
+  const showTopCollapsedBar =
+    showCollapsedSidebarTimelineChrome && !hasWindowsTitleBar;
+  const mainContentPaddingClassName = isOnboarding
+    ? "p-0"
+    : showLeftSidebarPanel
+      ? hasWindowsTitleBar
+        ? "pt-1 pr-2 pb-2 pl-0"
+        : "py-2 pr-2 pl-0"
+      : showTopCollapsedBar
+        ? "px-2 pt-0 pb-2"
+        : hasWindowsTitleBar
+          ? "px-2 pt-1 pb-2"
+          : "p-2";
+
   return (
     <div
       ref={bodyRootRef}
       style={leftSidebarSizeStyle}
       className="relative flex h-full min-w-0 flex-1 flex-col"
     >
-      {isOnboarding ||
-      showSidebarTimeline ? null : showCollapsedSidebarTimelineChrome ? (
+      {showTopCollapsedBar ? (
         <div
           data-tauri-drag-region
           data-left-sidebar-chrome
-          style={leftSidebarChromeStyle}
-          className={cn([
-            "absolute top-0 z-40 h-12",
-            "pointer-events-none left-1",
-          ])}
+          className="flex h-11 shrink-0 items-start pr-2"
         >
           <div
             data-tauri-drag-region
             className={cn([
-              "flex h-full min-w-0 items-start pr-1",
+              "flex h-full min-w-0 items-start",
               showWindowControlsGutter
                 ? [
                     WINDOW_CONTROLS_GUTTER_CLASS,
@@ -471,27 +463,7 @@ export function ClassicMainBody() {
             />
           </div>
         </div>
-      ) : hasLeftSurfaceCustomSidebar ? (
-        <div
-          data-tauri-drag-region
-          data-left-sidebar-chrome
-          style={leftSidebarChromeStyle}
-          className={cn([
-            "absolute top-0 left-0 z-40 h-10",
-            sidebarOwnsChromeRow && "pointer-events-none",
-          ])}
-        />
-      ) : (
-        <div data-tauri-drag-region className="relative h-10 shrink-0">
-          <div
-            data-tauri-drag-region
-            className={cn([
-              "flex h-full min-w-0 items-start pt-1",
-              showWindowControlsGutter ? WINDOW_CONTROLS_GUTTER_CLASS : "pl-2",
-            ])}
-          />
-        </div>
-      )}
+      ) : null}
       <ResizablePanelGroup
         autoSaveId={
           mountLeftSidebarPanel && canResizeLeftSidebarPanel
@@ -547,7 +519,7 @@ export function ClassicMainBody() {
               className={cn([
                 "z-10 cursor-ew-resize !bg-transparent after:w-2",
                 showLeftSidebarPanel && canResizeLeftSidebarPanel
-                  ? "w-1"
+                  ? "w-1.5"
                   : "pointer-events-none w-0 after:w-0",
               ])}
               onDragging={
@@ -569,9 +541,12 @@ export function ClassicMainBody() {
                 : boundedMinWidthPx(mainContentMinWidth),
           }}
         >
-          <div
+          <main
             data-main-content-panel
-            className="relative h-full min-h-0 min-w-0 flex-1 overflow-auto"
+            className={cn([
+              "relative h-full min-h-0 min-w-0 flex-1 overflow-hidden",
+              mainContentPaddingClassName,
+            ])}
             onClickCapture={mainAreaTopDrag.onClickCapture}
             onDoubleClickCapture={mainAreaTopDrag.onDoubleClickCapture}
             onPointerCancel={mainAreaTopDrag.onPointerEnd}
@@ -585,7 +560,7 @@ export function ClassicMainBody() {
                 tab={currentTab as Tab}
               />
             ) : null}
-          </div>
+          </main>
         </ResizablePanel>
       </ResizablePanelGroup>
     </div>

@@ -287,7 +287,10 @@ func heartbeatPrivateRunner(w http.ResponseWriter, r *http.Request, store captur
 	var body struct {
 		Version string `json:"version"`
 	}
-	_ = decodeJSON(r, &body)
+	if err := decodeOptionalJSON(r, &body); err != nil {
+		writeDecodeError(w, err, "invalid heartbeat payload")
+		return
+	}
 	runner, err := store.HeartbeatPrivateRunner(r.Context(), r.PathValue("id"), token, body.Version)
 	if err != nil {
 		writeCaptureError(w, err)
