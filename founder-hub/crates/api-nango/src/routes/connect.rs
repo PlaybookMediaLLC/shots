@@ -13,6 +13,9 @@ pub struct CreateSessionRequest {
     pub mode: SessionMode,
     #[serde(default)]
     pub connection_id: Option<String>,
+    #[serde(default)]
+    #[schema(value_type = Option<String>)]
+    pub workspace_id: Option<uuid::Uuid>,
 }
 
 fn default_session_mode() -> SessionMode {
@@ -54,6 +57,22 @@ pub async fn create_session(
 ) -> Result<Json<SessionResponse>> {
     let user_id = auth.claims.sub.clone();
 
+    if let Some(workspace_id) = body.workspace_id {
+        let allowed = auth.shots.as_ref().is_some_and(|shots| {
+            workspace_id != shots.account_user_id
+                && shots.workspaces.iter().any(|ws| {
+                    ws.workspace_id == workspace_id
+                        && ws.permissions.iter().any(|p| p == "workspace:read")
+                        && ws.permissions.iter().any(|p| p == "connection:manage")
+                })
+        });
+        if !allowed {
+            return Err(crate::error::NangoError::Forbidden(
+                "workspace connection:manage permission required".to_string(),
+            ));
+        }
+    }
+
     match body.mode {
         SessionMode::Connect => {
             // Always create a new connection
@@ -65,14 +84,14 @@ pub async fn create_session(
                 )
             })?;
 
-            let owns = state
+            let can_manage = state
                 .store
-                .verify_connection_ownership(&auth, &user_id, connection_id, &body.integration_id)
+                .can_manage_connection(&auth, &user_id, connection_id, &body.integration_id)
                 .await?;
 
-            if !owns {
+            if !can_manage {
                 return Err(crate::error::NangoError::Forbidden(
-                    "connection not found or not owned by user".to_string(),
+                    "connection not found or permission denied".to_string(),
                 ));
             }
 
@@ -94,11 +113,32 @@ pub async fn create_session(
             }));
         }
         SessionMode::Auto => {
-            if let Some(existing) = state
-                .store
-                .lookup_connection(&auth, &user_id, &body.integration_id)
-                .await?
-            {
+            let existing = if let Some(ws_id) = body.workspace_id {
+                state
+                    .store
+                    .lookup_connection_scoped(&auth, &user_id, &body.integration_id, Some(ws_id))
+                    .await?
+            } else {
+                state
+                    .store
+                    .lookup_personal_connection(&auth, &user_id, &body.integration_id)
+                    .await?
+            };
+            if let Some(existing) = existing {
+                if !state
+                    .store
+                    .can_manage_connection(
+                        &auth,
+                        &user_id,
+                        &existing.connection_id,
+                        &body.integration_id,
+                    )
+                    .await?
+                {
+                    return Err(crate::error::NangoError::Forbidden(
+                        "connection permission denied".to_string(),
+                    ));
+                }
                 let reconnect_req = anlg_nango::ReconnectSessionRequest {
                     connection_id: existing.connection_id.clone(),
                     integration_id: body.integration_id.clone(),
@@ -144,6 +184,24 @@ pub async fn create_session(
     if let Some(ref e) = email {
         tags.insert("end_user_email".to_string(), e.clone());
     }
+    let organization = body.workspace_id.map(|workspace_id| {
+        let workspace_id_str = workspace_id.to_string();
+        tags.insert(
+            "end_user_organization_id".to_string(),
+            workspace_id_str.clone(),
+        );
+        let display_name = auth.shots.as_ref().and_then(|shots| {
+            shots
+                .workspaces
+                .iter()
+                .find(|ws| ws.workspace_id == workspace_id)
+                .map(|ws| ws.name.clone())
+        });
+        anlg_nango::Organization {
+            id: workspace_id_str,
+            display_name,
+        }
+    });
 
     let req = anlg_nango::CreateConnectSessionRequest {
         end_user: anlg_nango::EndUser {
@@ -152,7 +210,7 @@ pub async fn create_session(
             email,
             tags: Some(tags),
         },
-        organization: None,
+        organization,
         allowed_integrations: Some(vec![body.integration_id.clone()]),
         integrations_config_defaults: crate::integrations::integrations_config_defaults(
             &body.integration_id,

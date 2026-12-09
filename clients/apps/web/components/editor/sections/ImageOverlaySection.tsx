@@ -69,7 +69,7 @@ export function ImageOverlaySection() {
   const previewOverlays = imageOverlays.slice(-4);
 
   return (
-    <SectionWrapper title="Stickers" defaultOpen={true}>
+    <SectionWrapper title="Stickers" defaultOpen={false}>
       <div className="space-y-2">
         <Input
           ref={fileInputRef}

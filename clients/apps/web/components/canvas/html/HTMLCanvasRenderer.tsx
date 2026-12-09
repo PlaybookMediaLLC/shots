@@ -25,8 +25,9 @@ export const HTMLCanvasRenderer = forwardRef<HTMLDivElement, HTMLCanvasRendererP
     return (
       <div
         ref={ref}
-        className={className}
+        className={className ? `notranslate ${className}` : 'notranslate'}
         data-html-canvas="true"
+        translate="no"
         onClick={onClick}
         onPointerDown={onPointerDown}
         style={{

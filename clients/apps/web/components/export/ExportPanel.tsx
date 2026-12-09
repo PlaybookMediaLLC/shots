@@ -17,7 +17,14 @@ import { useCanStartPost } from '@/lib/platform/can-start-post'
 import { useExportProgress } from '@/hooks/useExportProgress'
 import { trackExportComplete, trackExportError, trackExportStart } from '@/lib/analytics'
 import { getAspectRatioPreset } from '@/lib/aspect-ratio-utils'
-import { deliverFiles, exportStill, stillFormatSchema } from '@/lib/export/export-design'
+import { hasMotionContent } from '@/lib/animation/motion-schema'
+import {
+  deliverFiles,
+  downloadBlob,
+  exportStill,
+  stillFormatSchema,
+} from '@/lib/export/export-design'
+import { isAlphaWebmSupported } from '@/lib/export/webcodecs-encoder'
 import { frameRateFor, withCurrentCanvas } from '@/lib/export/export-settings'
 import {
   animatedFormatSchema,
@@ -172,7 +179,9 @@ export function ExportPanel({ embed, onBusyChange, onExported, onOpenBatch }: Ex
   const canStartPost = useCanStartPost()
   const editor = useImageStore(
     useShallow((state) => ({
+      animationClipCount: state.animationClips.length,
       customDimensions: state.customDimensions,
+      hasModernMotion: hasMotionContent(state.motion),
       imageName: state.imageName,
       selectedAspectRatio: state.selectedAspectRatio,
       slideCount: state.slides.length,
@@ -188,6 +197,7 @@ export function ExportPanel({ embed, onBusyChange, onExported, onOpenBatch }: Ex
   const videoProgress = useExportProgress()
   const [still, setStill] = React.useState<{ done: number; total: number } | null>(null)
   const [error, setError] = React.useState<string | null>(null)
+  const [webmAlphaSupported, setWebmAlphaSupported] = React.useState<boolean | null>(null)
   const controller = React.useRef<AbortController | null>(null)
 
   const preset = React.useMemo(
@@ -203,11 +213,26 @@ export function ExportPanel({ embed, onBusyChange, onExported, onOpenBatch }: Ex
   const { format } = settings
   const info = FORMAT_INFO[format]
   const animated = isAnimatedFormat(format)
-  const hasAnimation = editor.trackCount > 0
+  const hasAnimation = editor.trackCount > 0 || editor.animationClipCount > 0 || editor.hasModernMotion
+  const missingSize = !animated && targets.length === 0
   const slides = !animated && editor.slideCount > 1 && settings.allSlides ? editor.slideCount : 1
   const fileCount = format === 'pdf' ? 1 : targets.length * slides
   const busy = still !== null || videoProgress.active
   const name = safeBaseName(editor.imageName ?? '')
+
+  const webmFps = frameRateFor('webm', settings.fps)
+  const webmAlphaNoteId = React.useId()
+  React.useEffect(() => {
+    if (format !== 'webm') return
+    let cancelled = false
+    setWebmAlphaSupported(null)
+    void isAlphaWebmSupported(canvas.width, canvas.height, webmFps).then((supported) => {
+      if (!cancelled) setWebmAlphaSupported(supported)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [format, canvas.width, canvas.height, webmFps])
 
   React.useEffect(() => onBusyChange?.(busy), [busy, onBusyChange])
 
@@ -231,7 +256,12 @@ export function ExportPanel({ embed, onBusyChange, onExported, onOpenBatch }: Ex
         targets,
         transparent: formatHasControl(format, 'transparency') && settings.transparent,
       })
-      const downloaded = await deliverFiles(files, name)
+      const packaged = await deliverFiles(files, name)
+      useExportProgress.getState().recordLastExport({
+        blob: packaged.blob,
+        fileName: packaged.name,
+      })
+      const downloaded = packaged.name
       const bytes = files.reduce((sum, file) => sum + file.blob.size, 0)
       trackExportComplete(
         format,
@@ -255,6 +285,7 @@ export function ExportPanel({ embed, onBusyChange, onExported, onOpenBatch }: Ex
       fps: frameRateFor(animatedFormat, settings.fps),
       maxWidth: format === 'gif' && settings.gifWidth > 0 ? settings.gifWidth : undefined,
       quality: settings.quality,
+      transparent: format === 'webm' && settings.transparent && webmAlphaSupported === true,
     }
   }
 
@@ -309,7 +340,7 @@ export function ExportPanel({ embed, onBusyChange, onExported, onOpenBatch }: Ex
       pdfCompression: settings.pdfCompression,
       quality: settings.quality,
       scale: settings.scale,
-      targets: [canvasTarget(canvas.width, canvas.height)],
+      targets: [targets[0] ?? canvasTarget(canvas.width, canvas.height)],
       transparent: formatHasControl(format, 'transparency') && settings.transparent,
     })
     if (!file) throw new Error('Nothing was exported.')
@@ -438,11 +469,22 @@ export function ExportPanel({ embed, onBusyChange, onExported, onOpenBatch }: Ex
           </>
         ) : null}
         {formatHasControl(format, 'transparency') ? (
-          <ToggleField
-            checked={settings.transparent}
-            label="Transparent background"
-            onChange={(transparent) => update({ transparent })}
-          />
+          <div className="space-y-1">
+            <ToggleField
+              ariaDescribedBy={
+                format === 'webm' && webmAlphaSupported === false ? webmAlphaNoteId : undefined
+              }
+              checked={format === 'webm' && webmAlphaSupported !== true ? false : settings.transparent}
+              disabled={format === 'webm' && webmAlphaSupported !== true}
+              label="Transparent background"
+              onChange={(transparent) => update({ transparent })}
+            />
+            {format === 'webm' && webmAlphaSupported === false ? (
+              <p className="text-[0.6875rem] text-muted-foreground" id={webmAlphaNoteId}>
+                Transparent WebM is not supported in this browser. Use PNG or WebP for alpha images.
+              </p>
+            ) : null}
+          </div>
         ) : null}
         {formatHasControl(format, 'fps') && animated ? (
           <ChoiceField
@@ -510,16 +552,26 @@ export function ExportPanel({ embed, onBusyChange, onExported, onOpenBatch }: Ex
 
         {error ? (
           <div
-            className="rounded-md border border-destructive/20 bg-destructive/10 p-2.5 text-xs text-destructive"
+            className="flex items-start justify-between gap-2 rounded-md border border-destructive/20 bg-destructive/10 p-2.5 text-xs text-destructive"
             role="alert"
           >
-            {error}
+            <span>{error}</span>
+            <Button
+              className="h-6 shrink-0 px-2 text-[0.6875rem]"
+              disabled={missingSize || busy}
+              onClick={() => void handleExport()}
+              size="sm"
+              type="button"
+              variant="outline"
+            >
+              Retry
+            </Button>
           </div>
         ) : null}
 
         <Button
           className="h-10 w-full rounded-md text-ui-lg font-semibold"
-          disabled={!animated && targets.length === 0}
+          disabled={missingSize}
           onClick={handleExport}
         >
           {fileCount > 1 ? (
@@ -530,15 +582,32 @@ export function ExportPanel({ embed, onBusyChange, onExported, onOpenBatch }: Ex
           {actionLabel}
         </Button>
 
+        {videoProgress.lastExport ? (
+          <Button
+            className="w-full justify-center gap-1.5 text-xs"
+            onClick={() => {
+              const last = videoProgress.lastExport
+              if (last) downloadBlob(last.blob, last.fileName)
+            }}
+            size="sm"
+            type="button"
+            variant="outline"
+          >
+            <Download01Icon size={14} />
+            <span className="truncate">Download last ({videoProgress.lastExport.fileName})</span>
+          </Button>
+        ) : null}
+
         {info.kind === 'raster' || animated ? (
           <>
             {canStartPost ? (
               <UseInPostButton
                 createExport={createWorkspaceExport}
+                disabled={missingSize}
                 mediaType={FORMAT_INFO[format].mime}
               />
             ) : null}
-            <SaveToWorkspaceButton createExport={createWorkspaceExport} />
+            <SaveToWorkspaceButton createExport={createWorkspaceExport} disabled={missingSize} />
           </>
         ) : null}
 

@@ -67,7 +67,7 @@ func validEntitlementSync(input EntitlementSyncInput) bool {
 	return input.EventID != "" && len(input.EventID) <= 255 && input.EventType != "" && len(input.EventType) <= 120 &&
 		input.ExpectedVersion >= 0 && bounded(input.ExternalCustomerID) && bounded(input.ExternalSubscriptionID) &&
 		input.OrganizationID != "" && len(input.OrganizationID) <= 128 &&
-		slices.Contains([]string{"free", "pro", "business", "enterprise"}, input.Plan) &&
+		slices.Contains([]string{"free", "founder_hub", "pro", "business", "enterprise"}, input.Plan) &&
 		input.Provider != "" && len(input.Provider) <= 80 &&
 		slices.Contains([]string{"active", "trialing", "past_due", "paused", "suspended", "cancelled"}, input.Status)
 }

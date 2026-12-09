@@ -449,3 +449,59 @@ func TestDeliverBatchDoesNotDeadlockOnWorkerPanic(t *testing.T) {
 		t.Fatal("deliverBatch deadlocked after workers panicked")
 	}
 }
+
+func TestRecordLeaseFencePreventsStaleWorkerOverwrite(t *testing.T) {
+	state := &webhookStubState{
+		claimRow: []driver.Value{},
+	}
+	// Custom connector whose UPDATE webhook_delivery returns 0 rows affected
+	// (simulating an expired lease already reclaimed/completed by Worker B).
+	db := sql.OpenDB(&staleFenceConnector{state: state})
+	defer db.Close()
+
+	d := &Dispatcher{DB: db}
+	c := claim{id: "del_stale", org: "org_1", sub: "sub_1", attempts: 1}
+	if err := d.record(context.Background(), c, time.Now().UTC(), 500, ErrorHTTPStatus); err != nil {
+		t.Fatalf("record failed: %v", err)
+	}
+	sawFencedUpdate := false
+	for _, ex := range state.execs {
+		if strings.Contains(ex.query, "UPDATE webhook_delivery SET") {
+			if !strings.Contains(ex.query, "status = 'SENDING' AND attempts =") {
+				t.Fatalf("expected lease fence predicate in UPDATE webhook_delivery, got: %s", ex.query)
+			}
+			sawFencedUpdate = true
+		}
+		if strings.Contains(ex.query, "UPDATE webhook_subscription") {
+			t.Fatalf("stale worker with 0 affected rows must not mutate webhook_subscription: %s", ex.query)
+		}
+	}
+	if !sawFencedUpdate {
+		t.Fatal("expected fenced UPDATE webhook_delivery statement")
+	}
+}
+
+type staleFenceConnector struct{ state *webhookStubState }
+
+func (c *staleFenceConnector) Connect(context.Context) (driver.Conn, error) {
+	return &staleFenceConn{state: c.state}, nil
+}
+func (*staleFenceConnector) Driver() driver.Driver { return nil }
+
+type staleFenceConn struct{ state *webhookStubState }
+
+func (*staleFenceConn) Prepare(string) (driver.Stmt, error) { return nil, errors.New("unused") }
+func (*staleFenceConn) Close() error                        { return nil }
+func (*staleFenceConn) Begin() (driver.Tx, error)           { return &webhookStubTx{}, nil }
+func (*staleFenceConn) BeginTx(context.Context, driver.TxOptions) (driver.Tx, error) {
+	return &webhookStubTx{}, nil
+}
+func (c *staleFenceConn) ExecContext(_ context.Context, query string, args []driver.NamedValue) (driver.Result, error) {
+	c.state.mu.Lock()
+	c.state.execs = append(c.state.execs, webhookStubExec{query: query, args: args})
+	c.state.mu.Unlock()
+	if strings.Contains(query, "UPDATE webhook_delivery SET") {
+		return driver.RowsAffected(0), nil
+	}
+	return driver.RowsAffected(1), nil
+}

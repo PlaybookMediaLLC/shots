@@ -2,10 +2,9 @@
 
 import { useQuery } from '@tanstack/react-query'
 import { CheckCircleIcon } from '@phosphor-icons/react/dist/ssr/CheckCircle'
-import { CircleIcon } from '@phosphor-icons/react/dist/ssr/Circle'
 import Link from 'next/link'
 import { ButtonLink } from '@/components/platform-shell/ButtonLink'
-import { Group, Row, Section } from '@/components/platform-ui'
+import { Group, Pill, Row, Section } from '@/components/platform-ui'
 import { useGitHubConnections } from '@/components/workspace/GitHubConnections'
 import type { AutomationOverview } from '@/lib/api/contracts/release-automation'
 import { useTRPC } from '@/lib/trpc/react'
@@ -30,8 +29,14 @@ export function WorkflowSetup({ overview }: { overview: AutomationOverview }) {
     },
   ]
   const next = steps.findIndex((step) => !step.done)
+  const activeStep = next === -1 ? steps.length : next + 1
   return (
     <Section
+      actions={
+        <Pill tone="blue">
+          Step {activeStep} of {steps.length}
+        </Pill>
+      }
       description={
         <>
           Turn a published release, a merged pull request, or a production deployment into campaign
@@ -46,24 +51,40 @@ export function WorkflowSetup({ overview }: { overview: AutomationOverview }) {
       <Group>
         {steps.map((step, index) => (
           <Row key={step.label}>
-            <div className="flex flex-wrap items-center justify-between gap-3">
+            <div
+              aria-current={index === next ? 'step' : undefined}
+              className="flex flex-wrap items-center justify-between gap-3"
+            >
               <span
                 className={
                   index === next
-                    ? 'flex items-center gap-2 text-ui-lg font-medium text-foreground'
-                    : 'flex items-center gap-2 text-ui-lg text-muted-foreground'
+                    ? 'flex items-center gap-2.5 text-ui-lg font-medium text-foreground'
+                    : 'flex items-center gap-2.5 text-ui-lg text-muted-foreground'
                 }
               >
                 {step.done ? (
                   <CheckCircleIcon
-                    aria-label="Done"
+                    aria-hidden="true"
                     className="shrink-0 text-emerald-600 dark:text-emerald-400"
-                    size={18}
+                    size={20}
                     weight="fill"
                   />
                 ) : (
-                  <CircleIcon aria-label="To do" className="shrink-0" size={18} />
+                  <span
+                    aria-hidden="true"
+                    className={
+                      index === next
+                        ? 'grid size-5 shrink-0 place-items-center rounded-full bg-foreground text-[0.6875rem] font-semibold text-background tabular-nums'
+                        : 'grid size-5 shrink-0 place-items-center rounded-full bg-foreground/[0.08] text-[0.6875rem] font-medium text-muted-foreground tabular-nums'
+                    }
+                  >
+                    {index + 1}
+                  </span>
                 )}
+                <span className="sr-only">
+                  Step {index + 1},{' '}
+                  {step.done ? 'completed' : index === next ? 'current step' : 'upcoming'}:{' '}
+                </span>
                 {step.label}
               </span>
               {index === next ? (

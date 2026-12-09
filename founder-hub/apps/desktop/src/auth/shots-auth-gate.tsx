@@ -18,7 +18,7 @@ import { BrandLoadingView } from "~/shared/brand-loading-view";
 import { usesWindowsStyleTitleBar } from "~/shared/hooks/useWindowControlsGutter";
 import { StandaloneWindowShell } from "~/shared/window-shell";
 
-const SHOTS_ICON_SRC = "/assets/anarlog-icon.png";
+const SHOTS_ICON_SRC = "/assets/shots-icon.png";
 
 type SignInStatus = "idle" | "opening" | "awaiting" | "failed";
 
@@ -264,8 +264,9 @@ function ShotsSignInScreen({
               </h1>
               <p className="text-muted-foreground text-sm leading-relaxed text-balance">
                 <Trans>
-                  Sign in with your Shots account to access your notes,
-                  transcripts, and synced workspace.
+                  Sign in with your Shots account to access Shots Founder Hub.
+                  Audio capture and local SQLite notes stay private on your
+                  device; CloudSync and hosted AI are opt-in.
                 </Trans>
               </p>
             </div>

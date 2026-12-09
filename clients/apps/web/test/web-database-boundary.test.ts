@@ -11,17 +11,32 @@ import test from 'node:test'
  */
 
 const ROOT = process.cwd()
-const RUNTIME_DIRECTORIES = ['app', 'components', 'lib', 'hooks', '../../packages']
+const RUNTIME_DIRECTORIES = [
+  'app',
+  'components',
+  'lib',
+  'hooks',
+  '../../packages',
+  '../collab-server/src',
+]
 const RUNTIME_FILES = ['middleware.ts', 'proxy.ts', 'instrumentation.ts', 'next.config.ts']
 const FORBIDDEN = [
-  { pattern: /from ['"]@prisma\/client['"]/, reason: 'imports the Prisma client' },
-  { pattern: /from ['"]@\/lib\/db['"]/, reason: 'imports the removed database module' },
   {
-    pattern: /from ['"](pg|postgres|kysely|drizzle-orm)(\/[^'"]*)?['"]/,
+    pattern: /(?:from|import\s*\(|require\s*\()\s*['"]@prisma\/client['"]/,
+    reason: 'imports the Prisma client',
+  },
+  {
+    pattern: /(?:from|import\s*\(|require\s*\()\s*['"]@\/lib\/db['"]/,
+    reason: 'imports the removed database module',
+  },
+  {
+    pattern:
+      /(?:from|import\s*\(|require\s*\()\s*['"](pg|postgres|kysely|drizzle-orm|mysql2|better-sqlite3|@neondatabase\/serverless|@planetscale\/database)(\/[^'"]*)?['"]/,
     reason: 'imports a database driver',
   },
   {
-    pattern: /process\.env\.(DATABASE_URL|DIRECT_URL|DATABASE_POOL_URL)\b/,
+    pattern:
+      /process\.env(?:\.(DATABASE_URL|DIRECT_URL|DATABASE_POOL_URL)\b|\[\s*['"](DATABASE_URL|DIRECT_URL|DATABASE_POOL_URL)['"]\s*\])/,
     reason: 'reads a database URL',
   },
 ]

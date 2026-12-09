@@ -31,6 +31,7 @@ export function createMotionSlice(set: SetState): MotionSlice {
     updateMotion: (change) =>
       set((state) => {
         const motion = change(state.motion)
+        if (motion === state.motion) return state
         const end = Math.min(MAX_TIMELINE_MS, Math.ceil(motionEnd(motion)))
         return end > state.timeline.duration
           ? { motion, timeline: { ...state.timeline, duration: end } }

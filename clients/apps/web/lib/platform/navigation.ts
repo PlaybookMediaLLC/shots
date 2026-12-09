@@ -192,6 +192,52 @@ export const LIBRARY_LINKS = [
   { href: '/library?view=assets', label: 'Assets' },
   { href: '/library?view=brand', label: 'Brand assets' },
 ]
+
+/** Library filter pills shown on `/library` (Brand has its own bottom-rail destination). */
+export const LIBRARY_CATEGORY_LINKS = LIBRARY_LINKS.filter(
+  (link) => link.href !== '/library?view=brand'
+)
+
+/** Normalize a Next.js App Router search param (`string | string[] | undefined`) to its first value. */
+export function firstQueryParam(value: string | string[] | undefined): string | undefined {
+  return Array.isArray(value) ? value[0] : value
+}
+
+/**
+ * Canonicalize `/library` query parameters so `view=brand` and `view=assets`
+ * take precedence over unrelated project `type` params, matching `LibraryPage`.
+ */
+export function normalizeLibraryParams(params: URLSearchParams): URLSearchParams {
+  const normalized = new URLSearchParams()
+  const view = params.get('view')
+  const type = params.get('type')
+  if (view === 'brand') {
+    normalized.set('view', 'brand')
+  } else if (view === 'assets') {
+    normalized.set('view', 'assets')
+    if (type === 'video') normalized.set('type', 'video')
+  } else if (type) {
+    normalized.set('type', type)
+  }
+  return normalized
+}
+
+/** Resolve the browser tab title for `/library` (including combined `view` + `type` queries like Videos). */
+export function libraryPageTitle(query: {
+  type?: string | string[]
+  view?: string | string[]
+}): string {
+  const view = firstQueryParam(query.view)
+  const type = firstQueryParam(query.type)
+  if (view === 'brand') return 'Brand'
+  const raw = new URLSearchParams()
+  if (view) raw.set('view', view)
+  if (type) raw.set('type', type)
+  const label =
+    activeLink(LIBRARY_CATEGORY_LINKS, '/library', normalizeLibraryParams(raw))?.label ??
+    'Screenshots'
+  return `${label} · Library`
+}
 const CAMPAIGN_LINKS = [
   { href: '/campaigns', label: 'All campaigns' },
   { href: '/campaigns/releases', label: 'Release inbox' },
@@ -241,6 +287,11 @@ export function campaignLinks(draftsEnabled: boolean): AreaLink[] {
     : CAMPAIGN_LINKS.filter((link) => link.href !== '/campaigns/deliveries')
 }
 
+/** Campaigns in-page tabs; Releases is its own primary pillar in Launches mode. */
+export function campaignTabLinks(draftsEnabled: boolean): AreaLink[] {
+  return campaignLinks(draftsEnabled).filter((link) => link.href !== '/campaigns/releases')
+}
+
 /**
  * Each area's pages, for the sidebar and the page tabs. Publish's pages carry
  * the profile and Campaigns' depend on drafts, so they come from
@@ -264,16 +315,24 @@ export function activeLink<T extends { href: string }>(
 ): T | undefined {
   // A store project (`/create/store/<id>`) is a page of Store screenshots.
   const page = pathname.startsWith(`${STORE_SCREENSHOTS.href}/`) ? STORE_SCREENSHOTS.href : pathname
-  const matches = (href: string) => {
+  const effectiveParams = page === '/library' ? normalizeLibraryParams(params) : params
+  const matchScore = (href: string): number => {
     const [path, query] = href.split('?')
-    return (
-      page === path &&
-      [...new URLSearchParams(query)].every(([key, value]) => params.get(key) === value)
-    )
+    if (page !== path) return -1
+    const entries = [...new URLSearchParams(query)]
+    return entries.every(([key, value]) => effectiveParams.get(key) === value) ? entries.length : -1
+  }
+  let best: T | undefined
+  let bestScore = -1
+  for (const item of items) {
+    const score = matchScore(item.href)
+    if (score > bestScore) {
+      best = item
+      bestScore = score
+    }
   }
   return (
-    items.find((item) => item.href.includes('?') && matches(item.href)) ??
-    items.find((item) => matches(item.href)) ??
+    best ??
     // A link that only carries context, like a profile, still marks its page.
     items.find((item) => item.href.split('?')[0] === page)
   )
@@ -365,6 +424,8 @@ export function paidCapability(from: string | null | undefined): string | null {
   const params = new URLSearchParams(query)
   if (path === '/' || path === '/editor')
     return params.get('editor') === 'app-store' ? 'Store screenshots' : 'The screenshot editor'
+  if (path === '/library' && params.get('view') === 'brand') return 'Brand'
+  if (path === '/campaigns/releases' || path.startsWith('/releases/')) return 'Releases'
   const tools: [string, string][] = [
     ['/canvas', 'Canvas'],
     ['/creative-sets', 'Story Sets'],

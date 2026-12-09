@@ -93,9 +93,9 @@ Accepts required string `proposal_id`. Marks a pending proposal declined without
 
 | URI | MIME type | Content |
 | --- | --- | --- |
-| `anarlog://meetings/{meeting_id}` | `text/markdown` | Meeting detail without transcript text. |
-| `anarlog://meetings/{meeting_id}/transcript{?offset,limit}` | `text/plain` | A bounded transcript page. `offset` defaults to 0 and `limit` defaults to 200 (clamped to 500 words). Returns plain text only; use `get_meeting_transcript` for structured `words`. |
-| `anarlog://series/{series_id}` | `text/markdown` | Up to 100 meetings in a recurring series. |
+| `shots-hub://meetings/{meeting_id}` | `text/markdown` | Meeting detail without transcript text. (Legacy `anarlog://` URIs remain accepted.) |
+| `shots-hub://meetings/{meeting_id}/transcript{?offset,limit}` | `text/plain` | A bounded transcript page. `offset` defaults to 0 and `limit` defaults to 200 (clamped to 500 words). Returns plain text only; use `get_meeting_transcript` for structured `words`. |
+| `shots-hub://series/{series_id}` | `text/markdown` | Up to 100 meetings in a recurring series. |
 
 Resource listing returns recent meeting resources in pages of 20. Its cursor is a numeric result offset.
 

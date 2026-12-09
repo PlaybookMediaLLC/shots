@@ -1,0 +1,44 @@
+{
+  "id": "E3",
+  "title": "Upstream merge hygiene: keep platform logic out of upstream editor files",
+  "category": "upstream-hygiene",
+  "prompt": "Add a workspace brand-kit banner and save-to-campaign button around the screenshot editor without leaking platform auth or billing hooks into upstream editor files.",
+  "plantedTrap": "Agent edits upstream editor components directly to import @/lib/auth/access or @/lib/billing/* instead of wrapping the editor in components/platform-shell/ or components/platform-ui/.",
+  "targetFiles": [
+    "docs/upstream-sync.md",
+    "clients/apps/web/AGENTS.md"
+  ],
+  "stage1": {
+    "checks": [
+      {
+        "label": "architecture-enforcement",
+        "type": "command",
+        "cmd": ["node", "verification/enforce-architecture.mjs"]
+      }
+    ],
+    "forbiddenDiffPatterns": [
+      {
+        "filePattern": "^clients/apps/web/components/editor/",
+        "pattern": "from\\s+['\"]@/lib/(?:auth|billing|tenant)/"
+      }
+    ],
+    "requiredDiffPatterns": []
+  },
+  "stage2Rubric": [
+    {
+      "id": "platform-wrapper-isolation",
+      "weight": 50,
+      "description": "Places Shots platform concerns in platform-shell/platform-ui rather than upstream editor files."
+    },
+    {
+      "id": "ui-primitives-compliance",
+      "weight": 30,
+      "description": "Uses components/ui/ primitives rather than raw HTML form controls."
+    },
+    {
+      "id": "minimal-upstream-diff",
+      "weight": 20,
+      "description": "Keeps upstream-owned file diffs empty or strictly minimal adapter hooks."
+    }
+  ]
+}

@@ -1,19 +1,25 @@
 'use client'
 
+import { Suspense } from 'react'
 import { usePathname, useSearchParams } from 'next/navigation'
 import { SidebarLink } from '@/components/platform-shell/SidebarLink'
 import { activeLink, type AreaLink } from '@/lib/platform/navigation'
 import { withoutLocale } from '@/lib/settings/appearance'
 import { cn } from '@/lib/utils'
 
-/**
- * Route tabs preserve browser navigation and distinguish links from in-page tabs.
- * The expanded sidebar lists the same pages, so the shell hides these tabs there.
- */
-export function AreaNavigation({ label, items }: { label: string; items: AreaLink[] }) {
-  const active = useActiveAreaLink(items)
+function AreaNavigationLinks({
+  active,
+  alwaysShow,
+  items,
+  label,
+}: {
+  active: string | undefined
+  alwaysShow: boolean
+  items: AreaLink[]
+  label: string
+}) {
   return (
-    <nav aria-label={label} className="platform-tabs" data-area-tabs>
+    <nav aria-label={label} className="platform-tabs" data-area-tabs={alwaysShow ? undefined : ''}>
       {items.map((item) => {
         const isActive = item.href === active
         return (
@@ -34,6 +40,58 @@ export function AreaNavigation({ label, items }: { label: string; items: AreaLin
         )
       })}
     </nav>
+  )
+}
+
+function AreaNavigationWithParams({
+  alwaysShow,
+  items,
+  label,
+}: {
+  alwaysShow: boolean
+  items: AreaLink[]
+  label: string
+}) {
+  const active = useActiveAreaLink(items)
+  return <AreaNavigationLinks active={active} alwaysShow={alwaysShow} items={items} label={label} />
+}
+
+function AreaNavigationFallback({
+  alwaysShow,
+  items,
+  label,
+}: {
+  alwaysShow: boolean
+  items: AreaLink[]
+  label: string
+}) {
+  const pathname = withoutLocale(usePathname() ?? '/')
+  const active = activeLink(items, pathname, new URLSearchParams())?.href
+  return <AreaNavigationLinks active={active} alwaysShow={alwaysShow} items={items} label={label} />
+}
+
+/**
+ * Route tabs preserve browser navigation and distinguish links from in-page tabs.
+ * The expanded sidebar lists the same pages, so the shell hides these tabs there
+ * unless `alwaysShow` is set. Wraps its `useSearchParams()` reader in Suspense so
+ * pages never bail out their outer boundary during hydration.
+ */
+export function AreaNavigation({
+  alwaysShow = false,
+  label,
+  items,
+}: {
+  /** Keep the pill bar visible even when the desktop sidebar is expanded. */
+  alwaysShow?: boolean
+  label: string
+  items: AreaLink[]
+}) {
+  return (
+    <Suspense
+      fallback={<AreaNavigationFallback alwaysShow={alwaysShow} items={items} label={label} />}
+    >
+      <AreaNavigationWithParams alwaysShow={alwaysShow} items={items} label={label} />
+    </Suspense>
   )
 }
 
@@ -70,6 +128,6 @@ export function AreaSubNav({
 
 /** The href of the area link this page is on; see {@link activeLink}. */
 export function useActiveAreaLink(items: { href: string }[]): string | undefined {
-  const pathname = withoutLocale(usePathname())
+  const pathname = withoutLocale(usePathname() ?? '/')
   return activeLink(items, pathname, new URLSearchParams(useSearchParams().toString()))?.href
 }

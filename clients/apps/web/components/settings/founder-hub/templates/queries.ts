@@ -23,10 +23,13 @@ type RetainedDraft = { draft: UserTemplate; baseline: UserTemplate; attempted?: 
 const draftsKey = (userId: string) => ['founder-hub-template-drafts', userId]
 export function useTemplateDrafts() {
   const userId = useFounderHubUserId()
+  const client = useQueryClient()
   return useQuery<Record<string, RetainedDraft>>({
     queryKey: draftsKey(userId),
-    initialData: {},
+    queryFn: () => client.getQueryData<Record<string, RetainedDraft>>(draftsKey(userId)) ?? {},
+    initialData: () => ({}),
     enabled: false,
+    staleTime: Infinity,
     gcTime: Infinity,
   }).data
 }

@@ -20,7 +20,7 @@ const rawControls = [
   },
   {
     selector:
-      "JSXOpeningElement[name.name='Input']:has(JSXAttribute[name.name='type'][value.value=/^(date|datetime-local|checkbox|range)$/])",
+      "JSXOpeningElement[name.name='Input']:has(JSXAttribute[name.name='type'][value.value=/^(date|datetime-local|checkbox|range)$/]), JSXOpeningElement[name.name='Input']:has(JSXAttribute[name.name='type'] > JSXExpressionContainer > Literal[value=/^(date|datetime-local|checkbox|range)$/])",
     message: 'Use DatePicker for a day, Checkbox for a checkbox and Slider for a range.',
   },
 ]
@@ -33,7 +33,7 @@ const nativePickers = [
   },
   {
     selector:
-      "JSXOpeningElement[name.name='Input']:has(JSXAttribute[name.name='type'][value.value=/^(time|color)$/])",
+      "JSXOpeningElement[name.name='Input']:has(JSXAttribute[name.name='type'][value.value=/^(time|color)$/]), JSXOpeningElement[name.name='Input']:has(JSXAttribute[name.name='type'] > JSXExpressionContainer > Literal[value=/^(time|color)$/])",
     message: 'Use TimePicker for a time and SwatchColorPicker for a color.',
   },
   {
@@ -68,15 +68,15 @@ export default defineConfig([
       'react/react-in-jsx-scope': 'off',
       'react/prop-types': 'off',
       '@typescript-eslint/no-unused-vars': [
-        'warn',
+        'error',
         {
           argsIgnorePattern: '^_',
           varsIgnorePattern: '^_',
         },
       ],
-      '@typescript-eslint/no-explicit-any': 'warn',
+      '@typescript-eslint/no-explicit-any': 'error',
       '@typescript-eslint/explicit-module-boundary-types': 'off',
-      'no-console': ['warn', { allow: ['warn', 'error'] }],
+      'no-console': ['error', { allow: ['warn', 'error'] }],
       'react-hooks/set-state-in-effect': 'off',
       'react-hooks/purity': 'off',
       'react-hooks/preserve-manual-memoization': 'off',

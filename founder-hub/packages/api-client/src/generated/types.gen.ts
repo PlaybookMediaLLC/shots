@@ -40,6 +40,7 @@ export type ApiKeyInfo = {
     key_prefix: string;
     last_used_at?: string | null;
     name: string;
+    workspace_id?: string | null;
 };
 
 export type Attachment = {
@@ -331,6 +332,7 @@ export type ConnectionItem = {
     last_error_type?: string | null;
     status?: string | null;
     updated_at?: string | null;
+    workspace_id?: string | null;
 };
 
 export type ConsumeE2EeDeviceEnrollmentRequest = {
@@ -339,6 +341,7 @@ export type ConsumeE2EeDeviceEnrollmentRequest = {
 
 export type CreateApiKeyBody = {
     name: string;
+    workspace_id?: string | null;
 };
 
 export type CreateEventRequest = {
@@ -350,6 +353,7 @@ export type CreateSessionRequest = {
     connection_id?: string | null;
     integration_id: string;
     mode?: SessionMode;
+    workspace_id?: string | null;
 };
 
 export type CreatedApiKey = ApiKeyInfo & {
@@ -3884,9 +3888,17 @@ export type SendSharedNoteRecapEmailErrors = {
      */
     401: unknown;
     /**
+     * Pro plan required
+     */
+    403: unknown;
+    /**
      * Shared note unavailable
      */
     404: unknown;
+    /**
+     * Recap email limit reached
+     */
+    429: unknown;
     /**
      * Recap email service unavailable
      */

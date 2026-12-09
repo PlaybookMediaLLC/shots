@@ -34,17 +34,17 @@ test(
     await app.open('/home')
     const sidebar = page.getByRole('complementary', { name: 'Primary navigation' })
     await expect(sidebar).toHaveAttribute('data-navigation', 'expanded')
-    for (const name of [
-      'Home',
-      'Create',
-      'Campaigns',
-      'Publish',
-      'Library',
-      'Automate',
-      'Activity',
-      'Settings',
-    ])
+    const modeSwitcher = sidebar.getByRole('group', { name: 'Workspace mode' })
+    await expect(modeSwitcher.getByRole('button', { name: 'Studio', exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    )
+    for (const name of ['Home', 'Create', 'Publish', 'Library', 'Brand', 'Settings'])
       await expect(sidebar.getByRole('link', { name, exact: true })).toBeVisible()
+    await modeSwitcher.getByRole('button', { name: 'Launches', exact: true }).click()
+    for (const name of ['Home', 'Releases', 'Campaigns', 'Automate', 'Brand', 'Settings'])
+      await expect(sidebar.getByRole('link', { name, exact: true })).toBeVisible()
+    await modeSwitcher.getByRole('button', { name: 'Studio', exact: true }).click()
     await expect(page.getByRole('main')).toHaveCount(1)
     // Home's own list; the sidebar's Recents names the same work.
     await expect(
@@ -64,7 +64,11 @@ test(
     await expect(search).toBeFocused()
     await sidebar.getByRole('link', { name: 'Library', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible()
-    await expect(page.getByText('Screenshot projects · Saved to workspace')).toBeVisible()
+    await expect(
+      page
+        .getByRole('navigation', { name: 'Library', exact: true })
+        .getByRole('link', { name: 'Screenshots', exact: true })
+    ).toHaveAttribute('aria-current', 'page')
     await expect(page.getByRole('link', { name: 'Open Navigation proof' })).toBeVisible()
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.screenshot({ path: '.context/ux-redesign/library-desktop.png', fullPage: true })
@@ -93,8 +97,13 @@ test(
         await opener.click()
         const drawer = page.getByRole('dialog', { name: 'Navigation', exact: true })
         await expect(drawer).toBeVisible()
-        await drawer.getByRole('searchbox', { name: 'Search settings' }).fill('security')
+        const searchbox = drawer.getByRole('searchbox', { name: 'Search settings' })
+        await searchbox.fill('security')
         await expect(drawer.getByRole('link', { name: 'Security', exact: true })).toBeVisible()
+        // First Escape clears the active search without dismissing the drawer; second closes it.
+        await page.keyboard.press('Escape')
+        await expect(searchbox).toHaveValue('')
+        await expect(drawer).toBeVisible()
         await page.keyboard.press('Escape')
         await expect(opener).toBeFocused()
         // Choosing a section closes the drawer on the new page.
@@ -144,7 +153,7 @@ test(
       .click()
     await expect(page.getByRole('heading', { name: 'Workflows', exact: true })).toBeVisible()
     await app.open('/campaigns/releases')
-    await expect(page.getByRole('heading', { name: 'Release inbox', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Releases', exact: true })).toBeVisible()
     await app.open('/settings/appearance')
     await page.getByRole('radio', { name: /^Always compact/ }).check()
     await expect(page.getByRole('status').filter({ hasText: 'Saved' }).first()).toBeVisible()
@@ -153,9 +162,9 @@ test(
       'data-navigation',
       'compact'
     )
-    // The compact rail lists every settings section as an icon, without the search box.
+    // The compact rail lists every eligible settings section as an icon, without the search box.
     const sections = page.getByRole('navigation', { name: 'Settings sections', exact: true })
-    await expect(sections.getByRole('link')).toHaveCount(29)
+    await expect(sections.getByRole('link')).toHaveCount(28)
     await expect(sections.getByRole('searchbox')).toHaveCount(0)
     await page.getByRole('button', { name: 'Expand navigation' }).click()
     await expect(page.getByRole('complementary', { name: 'Primary navigation' })).toHaveAttribute(
@@ -569,27 +578,37 @@ test(
     for (const [name, heading] of [
       ['Home', 'Home'],
       ['Library', 'Library'],
-      ['Automate', 'Workflows'],
       ['Create', 'Create'],
     ]) {
       await sidebar.getByRole('link', { name, exact: true }).click()
       await expect(page.getByRole('heading', { name: heading, exact: true }).first()).toBeVisible()
       await expect(sidebar).toHaveAttribute('data-navigation', 'expanded')
     }
+    await sidebar.getByRole('button', { name: 'Launches', exact: true }).click()
+    await expect(page).toHaveURL(/\/home$/)
+    await sidebar.getByRole('link', { name: 'Automate', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Automate', exact: true }).first()).toBeVisible()
+    await expect(sidebar).toHaveAttribute('data-navigation', 'expanded')
+    await sidebar.getByRole('button', { name: 'Studio', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Home', exact: true })).toBeVisible()
     expect(documents).toEqual([])
     await expect(sidebar).toHaveCSS('border-right-width', '0px')
     // The shell's icons are Phosphor, on a 256-unit viewBox.
     await expect(
       sidebar.getByRole('link', { name: 'Home', exact: true }).locator('svg')
     ).toHaveAttribute('viewBox', '0 0 256 256')
-    // The collapse control shares the footer row with the theme switch, above the switcher.
+    // Dual-rail layout: theme sits above the account switcher in the outer utility rail,
+    // and the collapse control sits in the inner panel header above the account switcher.
     const toggle = sidebar.getByRole('button', { name: 'Collapse navigation' })
     const theme = sidebar.getByRole('button', { name: /^Switch to (light|dark) mode$/ })
     const account = sidebar.getByRole('button', { name: 'Open account menu' })
-    expect(Math.abs((await toggle.boundingBox())!.y - (await theme.boundingBox())!.y)).toBeLessThan(
-      4
-    )
-    expect((await toggle.boundingBox())!.y).toBeLessThan((await account.boundingBox())!.y)
+    const toggleBox = (await toggle.boundingBox())!
+    const themeBox = (await theme.boundingBox())!
+    const accountBox = (await account.boundingBox())!
+    expect(Math.abs(themeBox.x - accountBox.x)).toBeLessThan(12)
+    expect(toggleBox.x).toBeGreaterThan(themeBox.x)
+    expect(themeBox.y).toBeLessThan(accountBox.y)
+    expect(toggleBox.y).toBeLessThan(accountBox.y)
     await toggle.click()
     await expect(sidebar).toHaveAttribute('data-navigation', 'compact')
     await sidebar.getByRole('link', { name: 'Home', exact: true }).click()
@@ -642,11 +661,10 @@ test(
     expect(await page.evaluate(() => scrollY)).toBe(0)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     await page.getByRole('button', { name: 'Open navigation' }).click()
-    await expect(page.getByRole('dialog', { name: 'Navigation', exact: true })).toBeVisible()
-    await page
-      .getByRole('dialog', { name: 'Navigation', exact: true })
-      .getByRole('link', { name: 'Automate', exact: true })
-      .click()
+    const drawer = page.getByRole('dialog', { name: 'Navigation', exact: true })
+    await expect(drawer).toBeVisible()
+    await drawer.getByRole('button', { name: 'Launches', exact: true }).click()
+    await drawer.getByRole('link', { name: 'Automate', exact: true }).click()
     await expect(
       page.getByRole('heading', { name: 'Automate', exact: true, level: 1 })
     ).toBeVisible()

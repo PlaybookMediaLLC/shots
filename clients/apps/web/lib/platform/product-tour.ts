@@ -90,11 +90,11 @@ export const PRODUCT_TOURS = [
         description: 'Find your screenshots, canvases, Story Sets, assets and brand assets.',
       },
       {
-        id: 'automate',
-        anchor: 'nav-automate',
-        title: 'Automate',
+        id: 'mode-switcher',
+        anchor: 'mode-switcher',
+        title: 'Studio and Launches',
         description:
-          'Workflows that turn releases and deployments into campaigns, with their runs.',
+          'Switch between Studio visuals and Launches campaigns and automation any time.',
       },
       {
         id: 'search',
@@ -106,8 +106,7 @@ export const PRODUCT_TOURS = [
         id: 'settings',
         anchor: 'nav-settings',
         title: 'Settings',
-        description:
-          'Connect social accounts in Profiles, invite your team and manage your plan.',
+        description: 'Connect social accounts in Profiles, invite your team and manage your plan.',
       },
     ],
   },

@@ -200,6 +200,10 @@ type ConfigurationStore interface {
 	GetFounderHubKeySession(context.Context, product.Actor) (*product.FounderHubSession, error)
 	GetFounderHubConnectorSession(context.Context, product.Actor, string) (*product.FounderHubSession, error)
 	GetFounderHubProfile(context.Context, string) (*product.FounderHubProfile, error)
+	GetFounderHubAccountSnapshot(context.Context, string) (*product.FounderHubAccountSnapshot, error)
+	GetFounderHubWorkspaceSnapshot(context.Context, string) (*product.FounderHubWorkspaceSnapshot, error)
+	ListFounderHubWorkspaces(context.Context, string, int) (*product.FounderHubWorkspacesPage, error)
+	ListFounderHubChanges(context.Context, int64, int) (*product.FounderHubChangesPage, error)
 	FounderHubReferralSummary(context.Context, product.Actor) (json.RawMessage, error)
 	ClaimFounderHubReferral(context.Context, product.Actor, string) (*product.FounderHubReferralClaim, error)
 	RevokeFounderHubSession(context.Context, product.Actor) error

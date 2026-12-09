@@ -21,7 +21,8 @@ export function libraryQuery(location: () => string) {
         else query.delete(key)
       }
       const navigate =
-        pending !== null || Object.keys(next).some((key) => key !== 'q' && key !== 'tab')
+        pending !== null ||
+        Object.keys(next).some((key) => key !== 'q' && key !== 'tab' && key !== 'onboarding')
       if (navigate) pending = query.toString()
       return { navigate, search: query.toString() }
     },

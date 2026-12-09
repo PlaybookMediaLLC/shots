@@ -1,5 +1,5 @@
 {
-  "name": "@char/plugin-hello-world",
+  "name": "@shots/plugin-hello-world",
   "private": true,
   "version": "0.1.0",
   "type": "module",
@@ -9,7 +9,7 @@
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
-    "@anlg/plugin-sdk": "workspace:*",
+    "@shots/plugin-sdk": "workspace:*",
     "@types/react": "^19.2.14",
     "esbuild": "^0.28.2",
     "typescript": "^5.9.3"

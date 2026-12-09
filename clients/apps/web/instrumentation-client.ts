@@ -2,6 +2,13 @@ import { loadPostHog } from '@/lib/analytics'
 import { scrubEvent } from '@/lib/analytics-scrub'
 import { CONSENT_CHANGE_EVENT, readConsent, type Consent } from '@/lib/consent'
 import { canvasNavigationFailure } from '@/lib/canvas/navigation-diagnostics'
+import { prepareDrivePickerHandoff } from '@/lib/founder-hub/drive-picker'
+import { prepareNangoSessionHandoff } from '@/lib/founder-hub/integration-handoff'
+
+// Scrub OAuth codes, Drive authorization URLs, and Nango Connect session tokens from
+// window.location synchronously before analytics or observers read the URL.
+prepareDrivePickerHandoff()
+prepareNangoSessionHandoff()
 
 // A blocked or failed analytics download must not surface as an unhandled
 // rejection, which the deployment-recovery notice treats as a broken update.

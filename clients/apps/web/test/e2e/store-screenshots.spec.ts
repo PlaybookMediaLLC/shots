@@ -135,11 +135,18 @@ test('Store screenshots is one click from any page, highlighted and titled, and 
   await createWorkspace(identity, page)
   await app.open('/home')
   const sidebar = page.getByRole('complementary', { name: 'Primary navigation' })
-  await sidebar.getByRole('link', { name: 'Store screenshots', exact: true }).click()
+  await sidebar.getByRole('button', { name: 'New', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Store screenshots', exact: true }).click()
   await app.expectPath('/create/store')
   await expect(page.getByRole('button', { name: 'Use the sample set' })).toBeVisible()
   await expect(page).toHaveTitle('Store screenshots · Create | Shots')
-  // Create marks the section; Store screenshots, its page, is the current link.
+  // Editors start with a compact rail; expanding it reveals the Create sub-tree with Store screenshots active.
+  await expect(sidebar).toHaveAttribute('data-navigation', 'compact')
+  await expect(sidebar.getByRole('link', { name: 'Create', exact: true })).toHaveAttribute(
+    'aria-current',
+    'page'
+  )
+  await sidebar.getByRole('button', { name: 'Expand navigation' }).click()
   await expect(sidebar.getByRole('link', { name: 'Create', exact: true })).toHaveAttribute(
     'aria-current',
     'true'

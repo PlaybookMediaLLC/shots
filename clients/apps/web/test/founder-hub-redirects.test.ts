@@ -42,6 +42,33 @@ test('the /download alias and localized variants permanently redirect (308) to /
     destination: '/fr/founder-hub',
     statusCode: 308,
   })
+  assert.deepEqual(await redirectFor('/download/nightly'), {
+    destination: '/founder-hub',
+    statusCode: 308,
+  })
+})
+
+test('platform download aliases resolve to the rolling Founder Hub release assets', async () => {
+  assert.deepEqual(await redirectFor('/download/apple-silicon'), {
+    destination: `${releases}/founder-hub-desktop-latest/shots-founder-hub-macos-aarch64.dmg`,
+    statusCode: 302,
+  })
+  assert.deepEqual(await redirectFor('/download/apple-intel'), {
+    destination: `${releases}/founder-hub-desktop-latest/shots-founder-hub-macos-x86_64.dmg`,
+    statusCode: 302,
+  })
+  assert.deepEqual(await redirectFor('/download/linux-deb'), {
+    destination: `${releases}/founder-hub-desktop-latest/shots-founder-hub-linux-x86_64.deb`,
+    statusCode: 302,
+  })
+  assert.deepEqual(await redirectFor('/download/linux-appimage'), {
+    destination: `${releases}/founder-hub-desktop-latest/shots-founder-hub-linux-x86_64.AppImage`,
+    statusCode: 302,
+  })
+  assert.deepEqual(await redirectFor('/download/windows'), {
+    destination: `${releases}/founder-hub-desktop-latest/shots-founder-hub-windows-x86_64-setup.exe`,
+    statusCode: 302,
+  })
 })
 
 test('the Founder Hub updater feed points at the rolling release in this repository', async () => {
@@ -68,12 +95,22 @@ test('APT packages released before the move resolve to the archived repository',
       'https://github.com/PlaybookMediaLLC/dante-founder-hub/releases/download/desktop_v1.5.1/shots-founder-hub-linux-x86_64.deb',
     statusCode: 302,
   })
+  assert.deepEqual(await redirectFor('/apt/pool/desktop_v1.5.1/arm64/shots-founder-hub.deb'), {
+    destination:
+      'https://github.com/PlaybookMediaLLC/dante-founder-hub/releases/download/desktop_v1.5.1/shots-founder-hub-linux-aarch64.deb',
+    statusCode: 302,
+  })
 })
 
-test('APT metadata is read from founder-hub/ on develop', async () => {
+test('APT metadata and GPG keyring are read from founder-hub/ on develop', async () => {
   assert.deepEqual(await redirectFor('/apt/dists/stable/InRelease'), {
     destination:
-      'https://raw.githubusercontent.com/PlaybookMediaLLC/shots/develop/founder-hub/apps/web/public/apt/dists/stable/InRelease',
+      'https://raw.githubusercontent.com/PlaybookMediaLLC/shots/develop/founder-hub/packaging/apt/dists/stable/InRelease',
+    statusCode: 302,
+  })
+  assert.deepEqual(await redirectFor('/apt/shots-founder-hub-archive-keyring.asc'), {
+    destination:
+      'https://raw.githubusercontent.com/PlaybookMediaLLC/shots/develop/founder-hub/packaging/apt/shots-founder-hub-archive-keyring.asc',
     statusCode: 302,
   })
 })

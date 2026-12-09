@@ -18,7 +18,7 @@ Create and manage workspace API keys in **Settings → Developer API** (`/settin
 Utility endpoints accept either a signed-in session cookie (used by the browser editor) or a workspace API key with the `artifact:read` scope in the `X-API-Key` header.
 
 - A request with neither credential returns `401` with code `unauthorized`.
-- There is no free plan: a workspace without an active paid subscription receives `403` with code `workspace_feature_not_entitled`.
+- Paid-only endpoints return `403` with code `workspace_feature_not_entitled` on the Starter Free Sandbox until the workspace upgrades to Founder Hub ($14/mo), Pro, Business, or Enterprise.
 
 ```bash
 curl -X POST https://shots.playbookmedia.io/api/screenshot \

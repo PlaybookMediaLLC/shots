@@ -45,6 +45,9 @@ config:
   # Optional Nango API base for Founder Hub CRM connections.
   nangoApiBase: ''
   nangoConnectUrl: ''
+  # Optional Shots Founder Hub MCP URL and web origin (SHOTS_AUTH_SERVICE_TOKEN lives in existingSecret).
+  founderHubMcpUrl: ''
+  founderHubWebOrigin: ''
   screenshotApiUrl: 'https://api.microlink.io'
   # Content drafts (RFC 013): 'enabled' turns on the Drafts pages and API.
   contentDrafts: ''
@@ -174,7 +177,7 @@ livenessProbe:
 
 readinessProbe:
   httpGet:
-    path: /api/health
+    path: /api/readyz
     port: http
 
 autoscaling:

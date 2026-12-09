@@ -455,7 +455,13 @@ function OutlookCalendarProvider({ onSignIn }: { onSignIn: () => void }) {
 
       <OAuthCalendarProviderAction
         provider={OUTLOOK_PROVIDER}
-        connectLabel={<Trans>Connect Outlook</Trans>}
+        connectLabel={
+          isPro ? (
+            <Trans>Connect Outlook</Trans>
+          ) : (
+            <Trans>Connect Outlook ($14/mo+)</Trans>
+          )
+        }
         isConnected={isConnected}
         isHovered={isHovered}
         isOpening={isOpening || isUpgradingToPro}
@@ -541,7 +547,13 @@ function GoogleCalendarProvider({ onSignIn }: { onSignIn: () => void }) {
 
       <OAuthCalendarProviderAction
         provider={GOOGLE_PROVIDER}
-        connectLabel={<Trans>Connect Google Calendar</Trans>}
+        connectLabel={
+          isPro ? (
+            <Trans>Connect Google Calendar</Trans>
+          ) : (
+            <Trans>Connect Google Calendar ($14/mo+)</Trans>
+          )
+        }
         isConnected={isConnected}
         isHovered={isHovered}
         isOpening={isOpening || isUpgradingToPro}

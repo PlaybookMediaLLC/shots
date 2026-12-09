@@ -8,24 +8,29 @@ import { ArrowsVerticalIcon as ScrollVerticalIcon } from '@phosphor-icons/react/
 import { TextAaIcon as TextFontIcon } from '@phosphor-icons/react/dist/ssr/TextAa'
 import {
   duplicateKeyframe,
+  type KeyframeRef,
+  moveKeyframeNonDestructive,
+  pasteKeyframeAt,
   removeAudioClip,
   removeCaption,
   removeKeyframe,
+  removeKeyframes,
   removeReveal,
   removeScroll,
   removeTrack,
+  retimeKeyframesProportionally,
   setKeyframe,
   setReveal,
   setScroll,
+  translateKeyframes,
   updateAudioClip,
   updateCaption,
-  updateKeyframe,
 } from '@/lib/animation/motion-commands'
 import { audioClipLength, targetKey, trackValueAt } from '@/lib/animation/motion-evaluate'
 import type { KeyframeTrack, TimelineMotion } from '@/lib/animation/motion-schema'
 import { PROPERTY_LABELS, targetLabel } from '@/lib/animation/motion-targets'
 import { useShallow } from 'zustand/react/shallow'
-import { useImageStore } from '@/lib/store'
+import { endHistoryGesture, startHistoryGesture, useImageStore } from '@/lib/store'
 import { useMotionUI } from '@/lib/store/motion-ui'
 import { usePlaybackStore } from '@/lib/store/playback'
 import { cn } from '@/lib/utils'
@@ -47,8 +52,10 @@ export function motionRowCount(motion: TimelineMotion): number {
 
 type Geometry = { duration: number; labelWidth: number; trackWidth: number }
 
-const timeAt = (geometry: Geometry, px: number) => (px / geometry.trackWidth) * geometry.duration
-const pxAt = (geometry: Geometry, time: number) => (time / geometry.duration) * geometry.trackWidth
+const timeAt = (geometry: Geometry, px: number) =>
+  geometry.trackWidth > 0 ? (px / geometry.trackWidth) * geometry.duration : 0
+const pxAt = (geometry: Geometry, time: number) =>
+  geometry.duration > 0 ? (time / geometry.duration) * geometry.trackWidth : 0
 const snap = (time: number) => Math.round(time / 10) * 10
 
 /**
@@ -294,23 +301,54 @@ function Diamond({
   trackId: string
 }) {
   const updateMotion = useImageStore((state) => state.updateMotion)
-  const selected = useMotionUI(
-    (state) =>
-      state.selectedKeyframe?.keyframeId === keyframeId &&
-      state.selectedKeyframe.trackId === trackId
+  const selected = useMotionUI((state) =>
+    state.selectedKeyframes.some(
+      (item) => item.keyframeId === keyframeId && item.trackId === trackId
+    )
   )
   const selectKeyframe = useMotionUI((state) => state.selectKeyframe)
-  const drag = React.useRef<{ pointerX: number; time: number } | null>(null)
+  const toggleKeyframeSelection = useMotionUI((state) => state.toggleKeyframeSelection)
+  const setClipboardKeyframe = useMotionUI((state) => state.setClipboardKeyframe)
+  const pointerFocusRef = React.useRef(false)
+  const drag = React.useRef<{
+    anchorMs: number
+    initialMotion: TimelineMotion
+    initialSpanMs: number
+    lastAltKey?: boolean
+    lastDeltaMs?: number
+    lastTargetMs?: number
+    pointerX: number
+    refs: KeyframeRef[]
+    time: number
+  } | null>(null)
 
   const select = () => {
     selectKeyframe({ keyframeId, trackId })
     usePlaybackStore.getState().pause()
   }
   const move = (next: number) => {
-    const clamped = Math.max(0, Math.min(geometry.duration, next))
-    updateMotion((motion) => updateKeyframe(motion, trackId, keyframeId, { time: clamped }))
-    usePlaybackStore.getState().seek(clamped)
+    let resolved = Math.max(0, Math.min(geometry.duration, next))
+    updateMotion((motion) => {
+      const result = moveKeyframeNonDestructive(
+        motion,
+        trackId,
+        keyframeId,
+        next,
+        geometry.duration
+      )
+      resolved = result.time
+      return result.motion
+    })
+    usePlaybackStore.getState().seek(resolved)
   }
+
+  const endDrag = React.useCallback(() => {
+    if (!drag.current) return
+    drag.current = null
+    endHistoryGesture()
+  }, [])
+
+  React.useEffect(() => () => endDrag(), [endDrag])
 
   return (
     <Button variant="custom" size={null}
@@ -328,11 +366,49 @@ function Diamond({
         const step = event.shiftKey ? 100 : 10
         if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
           event.preventDefault()
-          move(time + (event.key === 'ArrowLeft' ? -step : step))
+          const delta = event.key === 'ArrowLeft' ? -step : step
+          const refs = useMotionUI.getState().selectedKeyframes
+          if (refs.length > 1) {
+            updateMotion((motion) => translateKeyframes(motion, refs, delta, geometry.duration))
+          } else {
+            move(time + delta)
+          }
         } else if (event.key === 'Delete' || event.key === 'Backspace') {
           event.preventDefault()
-          updateMotion((motion) => removeKeyframe(motion, trackId, keyframeId))
+          const refs = useMotionUI.getState().selectedKeyframes
+          if (refs.length > 1) {
+            updateMotion((motion) => removeKeyframes(motion, refs))
+          } else {
+            updateMotion((motion) => removeKeyframe(motion, trackId, keyframeId))
+          }
           selectKeyframe(null)
+        } else if (event.key.toLowerCase() === 'c' && (event.metaKey || event.ctrlKey)) {
+          const source = useImageStore
+            .getState()
+            .motion.layerTracks.find((item) => item.id === trackId)
+            ?.keyframes.find((item) => item.id === keyframeId)
+          if (!source) return
+          event.preventDefault()
+          event.stopPropagation()
+          setClipboardKeyframe({
+            bezier: source.bezier,
+            easing: source.easing,
+            trackId,
+            value: source.value,
+          })
+        } else if (event.key.toLowerCase() === 'v' && (event.metaKey || event.ctrlKey)) {
+          const copied = useMotionUI.getState().clipboardKeyframe
+          if (!copied) return
+          event.preventDefault()
+          event.stopPropagation()
+          const targetTime = Math.round(usePlaybackStore.getState().playhead)
+          let pasted: string | null = null
+          updateMotion((motion) => {
+            const result = pasteKeyframeAt(motion, copied, targetTime, geometry.duration)
+            pasted = result.keyframeId
+            return result.motion
+          })
+          if (pasted) selectKeyframe({ keyframeId: pasted, trackId: copied.trackId })
         } else if (event.key.toLowerCase() === 'd' && (event.metaKey || event.ctrlKey)) {
           event.preventDefault()
           let copy: string | null = null
@@ -346,20 +422,93 @@ function Diamond({
       }}
       onPointerDown={(event) => {
         event.stopPropagation()
+        if (event.shiftKey) {
+          event.preventDefault()
+          toggleKeyframeSelection({ keyframeId, trackId })
+          usePlaybackStore.getState().pause()
+          return
+        }
+        pointerFocusRef.current = true
         event.currentTarget.setPointerCapture(event.pointerId)
-        drag.current = { pointerX: event.clientX, time }
-        select()
+        const currentSelected = useMotionUI.getState().selectedKeyframes
+        const isPartOfMulti =
+          currentSelected.length > 1 &&
+          currentSelected.some((item) => item.keyframeId === keyframeId && item.trackId === trackId)
+        const refs = isPartOfMulti ? currentSelected : [{ keyframeId, trackId }]
+        if (!isPartOfMulti) select()
+        const initialMotion = useImageStore.getState().motion
+        const times: number[] = []
+        for (const track of initialMotion.layerTracks) {
+          for (const kf of track.keyframes) {
+            if (refs.some((r) => r.trackId === track.id && r.keyframeId === kf.id)) {
+              times.push(kf.time)
+            }
+          }
+        }
+        const minSelected = times.length > 0 ? Math.min(...times) : time
+        const maxSelected = times.length > 0 ? Math.max(...times) : time
+        const anchorMs = Math.abs(time - minSelected) <= Math.abs(time - maxSelected) ? maxSelected : minSelected
+        startHistoryGesture()
+        drag.current = {
+          anchorMs,
+          initialMotion,
+          initialSpanMs: Math.max(0, maxSelected - minSelected),
+          pointerX: event.clientX,
+          refs,
+          time,
+        }
         usePlaybackStore.getState().seek(time)
       }}
       onPointerMove={(event) => {
         if (!drag.current) return
-        move(snap(drag.current.time + timeAt(geometry, event.clientX - drag.current.pointerX)))
+        const deltaMs = snap(timeAt(geometry, event.clientX - drag.current.pointerX))
+        if (drag.current.refs.length > 1) {
+          if (drag.current.lastDeltaMs === deltaMs && drag.current.lastAltKey === event.altKey) {
+            return
+          }
+          drag.current.lastDeltaMs = deltaMs
+          drag.current.lastAltKey = event.altKey
+          const { anchorMs, initialMotion, initialSpanMs, refs } = drag.current
+          if (event.altKey && initialSpanMs > 0) {
+            const signedSpan =
+              drag.current.time >= anchorMs
+                ? initialSpanMs + deltaMs
+                : initialSpanMs - deltaMs
+            updateMotion(() =>
+              retimeKeyframesProportionally(
+                initialMotion,
+                refs,
+                anchorMs,
+                signedSpan,
+                geometry.duration
+              )
+            )
+          } else {
+            updateMotion(() => translateKeyframes(initialMotion, refs, deltaMs, geometry.duration))
+          }
+          return
+        }
+        const targetMs = snap(drag.current.time + deltaMs)
+        if (drag.current.lastTargetMs === targetMs) return
+        drag.current.lastTargetMs = targetMs
+        move(targetMs)
       }}
-      onPointerUp={() => (drag.current = null)}
-      onPointerCancel={() => (drag.current = null)}
-      onFocus={select}
+      onPointerUp={endDrag}
+      onPointerCancel={endDrag}
+      onLostPointerCapture={endDrag}
+      onFocus={() => {
+        if (pointerFocusRef.current) {
+          pointerFocusRef.current = false
+          return
+        }
+        const current = useMotionUI.getState().selectedKeyframes
+        const alreadySelected = current.some(
+          (item) => item.keyframeId === keyframeId && item.trackId === trackId
+        )
+        if (current.length <= 1 && !alreadySelected) select()
+      }}
       style={{ left: pxAt(geometry, time) }}
-      title="Drag to move · ←/→ nudge · ⌘D duplicate · Delete remove"
+      title="Drag to move · Shift+click multi-select · Alt+drag retime · ⌘C/⌘V copy/paste · Delete remove"
       type="button"
     />
   )

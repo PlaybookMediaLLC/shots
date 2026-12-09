@@ -49,7 +49,7 @@ import { divLinesAsParagraphs } from '@/lib/content-drafts/paste'
 import { socialMentionMarkdownRules } from '@/lib/editor/services'
 import { cn } from '@/lib/utils'
 import { filenameCaptionIfEligible } from '@/lib/write/filename-caption'
-import { POST_COLUMN } from './layout'
+import { POST_COLUMN, POST_COLUMN_MEASURE_PX } from './layout'
 import { OverLimitPlugin } from './over-limit'
 import {
   insertPostBreak,
@@ -703,9 +703,9 @@ function DraftEditorSession({
           options: { placeholders: { [KEYS.p]: 'Write your post' } },
         }),
         // Comments sit in a column beside the post once the text reaches its
-        // full measure (POST_COLUMN's 42rem); a narrower editor opens them as a
+        // full measure (POST_COLUMN's 48rem); a narrower editor opens them as a
         // popover over the text instead.
-        commentPlugin.configure({ options: { overlapWidth: 672 } }),
+        commentPlugin.configure({ options: { overlapWidth: POST_COLUMN_MEASURE_PX } }),
         discussionPlugin.configure({
           options: {
             currentUserId: user.id,

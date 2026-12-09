@@ -48,6 +48,28 @@ func TestPaidPlansIncludeCampaignWorkflow(t *testing.T) {
 			t.Fatalf("%s plan lacks campaign:workflow", plan)
 		}
 	}
+	if _, _, features := evaluateBootstrapEntitlement(&ent.WorkspaceEntitlement{Plan: "founder_hub", Status: "active"}, now); features["campaign:workflow"] {
+		t.Fatal("founder_hub workspace has campaign:workflow")
+	}
+	if _, _, features := evaluateBootstrapEntitlement(&ent.WorkspaceEntitlement{Plan: "founder_hub", Status: "active"}, now); !features["founder_hub:pro"] || !features["workspace:paid"] {
+		t.Fatal("founder_hub workspace is missing founder_hub:pro or workspace:paid")
+	}
+	t.Setenv("PLATFORM_CAMPAIGN_WORKFLOW", "enabled")
+	t.Setenv("PLATFORM_CREATIVE_SETS", "enabled")
+	if _, _, features := evaluateBootstrapEntitlement(&ent.WorkspaceEntitlement{Plan: "founder_hub", Status: "active"}, now); features["campaign:workflow"] || features[CreativeSetsFeature] {
+		t.Fatal("founder_hub workspace leaked pro rollout features")
+	}
+	t.Setenv("PLATFORM_CAMPAIGN_WORKFLOW", "")
+	t.Setenv("PLATFORM_CREATIVE_SETS", "")
+	if !validEntitlementSync(EntitlementSyncInput{
+		EventID: "evt-fh-1", EventType: "checkout.session.completed", ExpectedVersion: 0,
+		OrganizationID: "org-1", Plan: "founder_hub", Provider: "stripe", Status: "active",
+	}) {
+		t.Fatal("validEntitlementSync rejected founder_hub plan")
+	}
+	if _, _, features := evaluateBootstrapEntitlement(&ent.WorkspaceEntitlement{Plan: "free", Status: "active"}, now); features["founder_hub:pro"] {
+		t.Fatal("free workspace has founder_hub:pro")
+	}
 	if _, _, features := evaluateBootstrapEntitlement(&ent.WorkspaceEntitlement{Plan: "free", Status: "active"}, now); features["campaign:workflow"] {
 		t.Fatal("free workspace has campaign:workflow")
 	}
@@ -86,7 +108,7 @@ func TestOnboardingAgentFlagModes(t *testing.T) {
 func TestFeaturesFollowTheirMinimumPlan(t *testing.T) {
 	t.Setenv("PLATFORM_CAMPAIGN_WORKFLOW", "")
 	t.Setenv("PLATFORM_ONBOARDING_AGENT", "")
-	rank := []string{"free", "pro", "business", "enterprise"}
+	rank := []string{"free", "founder_hub", "pro", "business", "enterprise"}
 	now := time.Now().UTC()
 	for _, plan := range rank {
 		_, _, features := evaluateBootstrapEntitlement(&ent.WorkspaceEntitlement{Plan: plan, Status: "active"}, now)

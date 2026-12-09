@@ -25,6 +25,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/enrichment"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/githubapp"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/httpguard"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/hubclient"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/maintenance"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/media"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/notifications"
@@ -345,9 +346,7 @@ func run(ctx context.Context) error {
 	automationStore.WithMotionClipDispatcher(&temporalcapture.Client{Temporal: temporalClient})
 	automationStore.WithCaptureCompletedSignaler(&temporalreleaseautomation.Client{Temporal: temporalClient})
 	// A batch submit schedules with the same media, standing and quota as the API.
-	if os.Getenv("PLATFORM_E2E_DRAFT_PLATFORM") == "enabled" {
-		product.EnableE2EDraftPlatform()
-	}
+	product.EnableE2EDraftPlatformFromEnv()
 	if !slices.Contains(cfg.ExcludedQueues, temporalbatches.TaskQueue) {
 		batchWorker := worker.New(temporalClient, temporalbatches.TaskQueue, worker.Options{
 			MaxConcurrentActivityExecutionSize: max(1, 5/cfg.WorkerConcurrencyDivider),
@@ -489,7 +488,11 @@ func run(ctx context.Context) error {
 		}
 		activityService := notifications.New(db.SQL, db.Client)
 		activityService.DispatchWorkers = 4
-		jobs := &maintenance.Store{Analytics: events, Tokens: provider, Activity: activityService, DB: db.SQL, RetentionDB: retentionSQL, Objects: tenantObjects, Events: events,
+		hubClient, err := hubclient.FromEnv()
+		if err != nil {
+			return fmt.Errorf("invalid founder hub internal client config: %w", err)
+		}
+		jobs := &maintenance.Store{Analytics: events, Tokens: provider, Activity: activityService, DB: db.SQL, RetentionDB: retentionSQL, Objects: tenantObjects, Events: events, HubClient: hubClient,
 			Onboarding: &temporalonboarding.Client{Temporal: temporalClient},
 			Drains:     maintenance.NewDrainSender(cfg.AuditDrainEncryptionKey),
 			Webhooks:   webhooks.NewDispatcher(db.SQL, cfg.WebhookEncryptionKey),

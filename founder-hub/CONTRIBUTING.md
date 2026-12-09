@@ -32,19 +32,16 @@ Then install the workspace:
 pnpm install --frozen-lockfile
 ```
 
-The desktop app and website start without secrets for local-first workflows.
+The desktop app starts without secrets for local-first workflows.
 
 ## Run the apps
 
 ```bash
 # Tauri desktop app
 pnpm dev:desktop
-
-# Website
-pnpm dev:web
 ```
 
-Process Compose manages the processes and logs. It runs the shared UI build through Turbo before starting either app. The existing `pnpm exec turbo dev:desktop` and `pnpm exec turbo dev:web` commands also work.
+Process Compose manages the processes and logs. It runs the shared UI build through Turbo before starting the app. The existing `pnpm exec turbo dev:desktop` command also works.
 
 On macOS, install and select the full Xcode application, including its Metal
 toolchain (`xcodebuild -downloadComponent MetalToolchain`). Command Line Tools
@@ -53,11 +50,11 @@ path contains spaces, set `CARGO_TARGET_DIR` to a path without spaces before
 starting the desktop app; some native dependencies use Autotools, which rejects
 build directories containing spaces.
 
-`pnpm dev:desktop` and `pnpm dev:web` start individual applications. Use the
-paired local stack below for PostgreSQL, S3 storage, Shots authentication, and
-billing. `pnpm dev` starts the configured desktop/web/API processes; `pnpm
-dev:api` starts the configured API. Both apply `task db-migrate` using
-`DATABASE_URL` from `.env.cloud` and require the dependencies to be running.
+`pnpm dev:desktop` starts the desktop application. Use the paired local stack
+below for Shots web, PostgreSQL, S3 storage, Shots authentication, and billing.
+`pnpm dev` starts the configured desktop/API processes; `pnpm dev:api` starts
+the configured API. Both apply `task db-migrate` using `DATABASE_URL` from
+`.env.cloud` and require the dependencies to be running.
 Package `.env` files remain supported. See [apps/api/AGENTS.md](apps/api/AGENTS.md)
 for required server configuration.
 
@@ -161,21 +158,21 @@ accounts by matching email addresses.
 
 Use the Process Compose TUI to view logs or restart individual processes. Logs are also written under `.process-compose/<target>/`, with rotation; set `PC_LOG_DIR` to override that directory. The launcher disables the TUI automatically without a terminal, or you can set `PC_DISABLE_TUI=1`.
 
-The control ports are 18080 for `pnpm dev`, 18081 for desktop, 18082 for web, and 18083 for API. Set `PC_PORT_NUM` to override a control port; app ports remain 1422 (desktop Vite), 3000 (web), and 3001 (API). Stop other apps using those app ports before starting the same services here.
+The control ports are 18080 for `pnpm dev`, 18081 for desktop, and 18083 for API. Set `PC_PORT_NUM` to override a control port; app ports remain 1422 (desktop Vite) and 3001 (API). Stop other apps using those app ports before starting the same services here.
 
 ```bash
 # Validate configuration without starting apps
 pnpm dev --dry-run
 
-# Start web without the TUI and restart it from another terminal
-pnpm dev:web -t=false
-process-compose -p 18082 process restart web
-process-compose -p 18082 down
+# Start API without the TUI and restart it from another terminal
+pnpm dev:api -t=false
+process-compose -p 18083 process restart api
+process-compose -p 18083 down
 ```
 
 ### Develop the Google Drive automation
 
-Run the desktop, web (`:3000`), and API (`:3001`) development commands above in
+Run the desktop (`:1422`), Shots web (`:3000` / `:3011`), and API (`:3001`) development commands above in
 separate terminals. Configure the existing Nango `google-drive` integration with
 `https://www.googleapis.com/auth/drive.file` and the team's development OAuth
 client. Enable the Google Drive and Google Picker APIs in that client's Google
@@ -221,7 +218,6 @@ build that exposes the action.
 | Path             | Scope                                                   |
 | ---------------- | ------------------------------------------------------- |
 | `apps/desktop`   | React desktop UI and Tauri application                  |
-| `apps/web`       | Marketing site, account portal, and shared-note pages   |
 | `apps/api`       | Hosted API routes                                       |
 | `apps/cli`       | CLI and MCP server                                      |
 | `apps/mobile`    | Expo mobile client                                      |

@@ -3,7 +3,7 @@ name: CI
 on:
   pull_request:
     branches: [develop, main]
-    types: [opened, synchronize, reopened, edited, closed]
+    types: [opened, synchronize, reopened, closed]
   push:
     branches: [develop, main]
   # The full suite, on the exact tree a pull request will land as. With a
@@ -100,7 +100,7 @@ jobs:
           # Each pattern covers every file the area's tests read, including
           # web files the Go tests compare against and the web modules the
           # Raycast tests import; test/ci-gates.test.ts recomputes both.
-          area go '^(server/|Makefile$|\.github/workflows/|clients/apps/web/lib/auth/(permissions|api-key-scopes)\.ts$|clients/apps/web/test/workspace-name-cases\.json$)'
+          area go '^(server/|Makefile$|\.github/workflows/|clients/apps/web/lib/auth/(permissions|api-key-scopes)\.ts$|clients/apps/web/test/workspace-name-cases\.json$|verification/differential/)'
           area native '^(clients/|server/internal/medialimits/|\.github/workflows/(ci|publish-chrome-extension)\.yml$)'
       # A pull request's run may leave the Docker stack to the merge queue only
       # when its base has a queue that waits for `CI validation`, so the full
@@ -340,6 +340,7 @@ jobs:
       SOCIAL_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/social_test?sslmode=disable
       PUBLISHING_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/shared_cutover_test?sslmode=disable
       NOTIFICATIONS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/notifications_test?sslmode=disable
+      QUOTA_TEST_REDIS_URL: redis://127.0.0.1:6379
     services:
       postgres:
         # An empty image starts no container: generate and vet need no database.
@@ -355,6 +356,15 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 20
+      redis:
+        image: ${{ matrix.suite == 'race' && 'redis:7.4-alpine' || '' }}
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 2s
+          --health-timeout 2s
+          --health-retries 10
     defaults:
       run:
         working-directory: server
@@ -410,10 +420,10 @@ jobs:
         run: |
           psql postgresql://postgres:postgres@127.0.0.1:5432/publishing_acceptance -c 'CREATE DATABASE social_test'
           psql postgresql://postgres:postgres@127.0.0.1:5432/publishing_acceptance -c 'CREATE DATABASE platform_migration_test'
-      - name: Create and migrate Founder Hub test databases
+      - name: Create and migrate platform test databases
         if: matrix.suite == 'test-1' || matrix.suite == 'test-2' || matrix.suite == 'race'
         run: |
-          create_founder_hub_database() {
+          create_platform_database() {
             database="$1"
             case "$database" in
               maintenance_test) database_url="$MAINTENANCE_TEST_DATABASE_URL" ;;
@@ -422,13 +432,11 @@ jobs:
               *) return 2 ;;
             esac
             psql postgresql://postgres:postgres@127.0.0.1:5432/publishing_acceptance -c "CREATE DATABASE ${database}"
-            DATABASE_URL="$database_url" go run ./cmd/platform-migrate -founder-hub bootstrap
-            psql "$database_url" -v ON_ERROR_STOP=1 -f founderhubmigrations/testdata/storage.sql
-            DATABASE_URL="$database_url" go run ./cmd/platform-migrate -founder-hub apply
+            DATABASE_URL="$database_url" go run ./cmd/platform-migrate
           }
-          create_founder_hub_database maintenance_test
-          create_founder_hub_database shared_cutover_test
-          create_founder_hub_database notifications_test
+          create_platform_database maintenance_test
+          create_platform_database shared_cutover_test
+          create_platform_database notifications_test
       - name: Verify one public schema for product and social Ent models
         if: matrix.suite == 'test-1'
         run: |
@@ -557,6 +565,10 @@ jobs:
         if: matrix.shard == 2
         working-directory: clients
         run: npm test -w shots-api-client
+      - name: Backend SDK unit tests
+        if: matrix.shard == 2
+        working-directory: clients
+        run: npm test -w screenshot-studio-backend-sdk
       - name: Editor unit tests
         if: matrix.shard == 1
         working-directory: clients
@@ -975,6 +987,10 @@ jobs:
         run: node verification/enforce-architecture.mjs
       - name: Verify formal state-machine specifications and defective controls
         run: node verification/formal/model-checker.mjs
+      - name: Verify SMT policy, plan monotonicity, and workspace purge invariants
+        run: python3 verification/smt/verify-policies.py
+      - name: Verify agent instructions and skill parity
+        run: node verification/verify-agent-instructions.mjs
       - name: Verify verification infrastructure and AGENTS.md integrity
         env:
           PR_BASE: ${{ github.event.pull_request.base.sha }}
@@ -989,8 +1005,8 @@ jobs:
           else
             node verification/verify-integrity.mjs
           fi
-      - name: Run verification infrastructure self-tests
-        run: node --test verification/test/*.test.mjs
+      - name: Run verification infrastructure and eval self-tests
+        run: node --test verification/test/*.test.mjs evals/agent-instructions/harness.test.mjs
       - name: Report change-impact analysis
         env:
           PR_BASE: ${{ github.event.pull_request.base.sha }}

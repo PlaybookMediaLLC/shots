@@ -1,11 +1,34 @@
 {
-  "name": "@anlg/plugin-sdk",
-  "private": true,
+  "name": "@shots/plugin-sdk",
+  "version": "0.1.0",
+  "description": "Typed plugin SDK for extending Shots Founder Hub Desktop with custom views, templates, capture hooks, and export targets.",
+  "license": "MIT",
   "type": "module",
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js",
+        "default": "./dist/index.js"
+      }
+    }
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/PlaybookMediaLLC/shots.git",
+    "directory": "founder-hub/packages/plugin-sdk"
+  },
+  "homepage": "https://shots.playbookmedia.io/founder-hub",
   "exports": {
     ".": "./src/index.ts"
   },
+  "files": [
+    "dist",
+    "README.md"
+  ],
   "scripts": {
+    "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {

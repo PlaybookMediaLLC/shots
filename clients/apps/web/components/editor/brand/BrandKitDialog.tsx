@@ -105,11 +105,14 @@ function LogoThumb({ src }: { src: string }) {
  * and the background and frame designs start from (taken from the current design).
  */
 export function BrandKitDialog({
+  allowCurrentDesign = true,
   kit,
   onOpenChange,
   onSaved,
   open,
 }: {
+  /** Offer "This design's" background/frame defaults (only valid inside an open editor). */
+  allowCurrentDesign?: boolean
   kit?: BrandKit
   onOpenChange: (open: boolean) => void
   onSaved: (name: string) => void
@@ -123,9 +126,11 @@ export function BrandKitDialog({
   const [pending, setPending] = React.useState(false)
   const [uploading, setUploading] = React.useState(false)
   const fileRef = React.useRef<HTMLInputElement>(null)
+  const sessionRef = React.useRef(0)
   const nameId = React.useId()
 
   React.useEffect(() => {
+    sessionRef.current += 1
     if (!open) return
     setDraft(initialDraft(kit))
     setBackground(kit?.background ? 'saved' : 'brand')
@@ -138,6 +143,7 @@ export function BrandKitDialog({
 
   async function addLogos(files: FileList | null) {
     if (!files?.length) return
+    const session = sessionRef.current
     setUploading(true)
     setError(null)
     try {
@@ -158,11 +164,13 @@ export function BrandKitDialog({
           URL.revokeObjectURL(local)
         }
       }
+      if (session !== sessionRef.current) return
       setDraft((current) => ({ ...current, logos: [...current.logos, ...added].slice(0, 6) }))
     } catch (failure) {
+      if (session !== sessionRef.current) return
       setError(failure instanceof Error ? failure.message : 'The logo could not be uploaded.')
     } finally {
-      setUploading(false)
+      if (session === sessionRef.current) setUploading(false)
       if (fileRef.current) fileRef.current.value = ''
     }
   }
@@ -244,7 +252,7 @@ export function BrandKitDialog({
   const savedBackground = kit?.background ? backgroundCss(kit.background) : undefined
 
   return (
-    <Dialog onOpenChange={pending ? undefined : onOpenChange} open={open}>
+    <Dialog onOpenChange={pending || uploading ? undefined : onOpenChange} open={open}>
       <DialogContent className="max-h-[90vh] overflow-y-auto bg-background sm:max-w-[520px]">
         <form className="grid gap-5" onSubmit={handleSubmit}>
           <DialogHeader>
@@ -427,36 +435,48 @@ export function BrandKitDialog({
             ) : null}
           </fieldset>
 
-          <fieldset className="grid gap-2">
-            <legend className="mb-1 text-ui-lg font-medium">Defaults for designs</legend>
-            <ChoiceField
-              label="Background"
-              onChange={setBackground}
-              options={[
-                { label: 'Brand gradient', value: 'brand' },
-                ...(kit?.background ? [{ label: 'Saved', value: 'saved' as const }] : []),
-                { label: 'This design’s', value: 'design' },
-              ]}
-              value={background}
-            />
-            {background === 'saved' && savedBackground ? (
-              <div
-                aria-hidden
-                className="h-6 rounded border border-foreground/10"
-                style={{ background: savedBackground }}
-              />
-            ) : null}
-            <ChoiceField
-              label="Frame"
-              onChange={setFrame}
-              options={[
-                { label: 'None', value: 'brand' },
-                ...(kit?.frame ? [{ label: 'Saved', value: 'saved' as const }] : []),
-                { label: 'This design’s', value: 'design' },
-              ]}
-              value={frame}
-            />
-          </fieldset>
+          {allowCurrentDesign || kit?.background || kit?.frame ? (
+            <fieldset className="grid gap-2">
+              <legend className="mb-1 text-ui-lg font-medium">Defaults for designs</legend>
+              {allowCurrentDesign || kit?.background ? (
+                <>
+                  <ChoiceField
+                    label="Background"
+                    onChange={setBackground}
+                    options={[
+                      { label: 'Brand gradient', value: 'brand' },
+                      ...(kit?.background ? [{ label: 'Saved', value: 'saved' as const }] : []),
+                      ...(allowCurrentDesign
+                        ? [{ label: 'This design’s', value: 'design' as const }]
+                        : []),
+                    ]}
+                    value={background}
+                  />
+                  {background === 'saved' && savedBackground ? (
+                    <div
+                      aria-hidden
+                      className="h-6 rounded border border-foreground/10"
+                      style={{ background: savedBackground }}
+                    />
+                  ) : null}
+                </>
+              ) : null}
+              {allowCurrentDesign || kit?.frame ? (
+                <ChoiceField
+                  label="Frame"
+                  onChange={setFrame}
+                  options={[
+                    { label: 'None', value: 'brand' },
+                    ...(kit?.frame ? [{ label: 'Saved', value: 'saved' as const }] : []),
+                    ...(allowCurrentDesign
+                      ? [{ label: 'This design’s', value: 'design' as const }]
+                      : []),
+                  ]}
+                  value={frame}
+                />
+              ) : null}
+            </fieldset>
+          ) : null}
 
           {error && error !== 'Enter a name.' ? (
             <p className="text-xs text-destructive" role="alert">
@@ -465,7 +485,7 @@ export function BrandKitDialog({
           ) : null}
           <DialogFooter className="sticky -bottom-6 border-t bg-background py-4">
             <Button
-              disabled={pending}
+              disabled={pending || uploading}
               onClick={() => onOpenChange(false)}
               type="button"
               variant="outline"

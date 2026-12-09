@@ -125,6 +125,9 @@ func IncludedXLinksLimit(plan string) *int {
 	case "pro":
 		n := 15
 		return &n
+	case "founder_hub":
+		n := 5
+		return &n
 	default:
 		n := 0
 		return &n

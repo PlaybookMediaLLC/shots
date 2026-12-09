@@ -21,7 +21,7 @@ export default async function WorkflowRunsPage({ params }: WorkflowRunsPageProps
         description="What happened each time a watched repository shipped something."
         title="Runs"
       >
-        <AreaNavigation label="Automate" items={automateLinks(access.canManage)} />
+        <AreaNavigation alwaysShow label="Automate" items={automateLinks(access.canManage)} />
         <WorkflowRuns key={access.organization.id} />
       </Page>
     </PlatformShell>

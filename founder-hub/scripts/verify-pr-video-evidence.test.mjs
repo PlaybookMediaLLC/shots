@@ -619,7 +619,7 @@ test("render-pr-block keeps commit_sha immutable and validates before writing, r
     const pkgOnlyChanged = path.join(tmpDir, "pkg-only.txt");
     await writeFile(
       pkgOnlyChanged,
-      "packaging/aur/shots-founder-hub-bin/PKGBUILD\napps/web/public/apt/Release\n",
+      "packaging/aur/shots-founder-hub-bin/PKGBUILD\npackaging/apt/Release\n",
     );
     assert.equal(
       spawnSync(

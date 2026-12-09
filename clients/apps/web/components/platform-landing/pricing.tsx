@@ -51,6 +51,11 @@ const PLAN_COPY: Record<
   DisplayedPlan,
   { name: string; tagline: string; cta: { href: string; label: string } }
 > = {
+  founder_hub: {
+    name: 'Founder Hub',
+    tagline: 'For solo founders capturing calls & shipping',
+    cta: { href: '/contact', label: 'Choose Founder Hub' },
+  },
   pro: {
     name: 'Pro',
     tagline: 'For teams that ship every week',
@@ -108,9 +113,11 @@ const ALLOWANCES: { key: string; label: string; format: (plan: WorkspacePlan) =>
 
 /** Plan features read from the entitlement code, so the cards cannot drift from enforcement. */
 const CODE_FEATURES: { feature: WorkspaceFeature; label: string }[] = [
+  { feature: 'founder_hub:pro', label: 'Founder Hub Cloud STT, LLM, dictation, E2EE sync & MCP' },
   { feature: 'release:create', label: 'Release intake: form, API, webhooks' },
   { feature: 'asset:create', label: 'Save visuals to the workspace' },
   { feature: 'asset:update', label: 'Edit and delete saved visuals' },
+  { feature: 'campaign:workflow', label: 'Multi-channel release campaigns & approval queues' },
   { feature: 'enterprise:sso', label: 'SAML and OIDC single sign-on' },
   { feature: 'enterprise:scim', label: 'SCIM user provisioning' },
   { feature: 'enterprise:audit-drain', label: 'Signed audit log export to your SIEM' },
@@ -159,86 +166,139 @@ function featuresFor(plan: DisplayedPlan, previous: DisplayedPlan | null): strin
 /**
  * Polar-style plan columns: price, limits, and what each plan adds. Set
  * `withExtras` to false to show only the plans, e.g. while choosing a first plan.
+ * Set `compact` to tighten spacing inside framed onboarding screens.
  */
 export function PlanCards({
+  compact = false,
   location,
   withExtras = true,
 }: {
+  compact?: boolean
   location: string
   withExtras?: boolean
 }) {
   const plans = DISPLAYED_PLANS
   return (
     <div>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className={cn('grid gap-4 sm:grid-cols-2', !compact && 'lg:grid-cols-4')}>
         {plans.map((plan, index) => {
           const copy = PLAN_COPY[plan]
           const previous = index === 0 ? null : plans[index - 1]
+          const isPopular = plan === PLAN.pro
           return (
             <div
               className={cn(
-                'flex flex-col p-6',
-                plan === PLAN.pro ? 'bg-[#181818] ring-1 ring-white/15' : 'bg-[#111]'
+                'flex flex-col rounded-xl border transition-colors',
+                compact ? 'p-5' : 'p-6',
+                isPopular
+                  ? 'border-white/25 bg-[#161618] shadow-[0_0_0_1px_rgba(255,255,255,0.06)]'
+                  : 'border-white/[0.08] bg-[#111113]'
               )}
               key={plan}
             >
-              <div className="flex items-center justify-between">
-                <h3 className="text-2xl tracking-[-0.015em] text-white">{copy.name}</h3>
-                {plan === PLAN.pro ? (
+              <div className="flex items-center justify-between gap-2">
+                <h3
+                  className={cn(
+                    'font-medium tracking-[-0.015em] text-white',
+                    compact ? 'text-xl' : 'text-2xl'
+                  )}
+                >
+                  {copy.name}
+                </h3>
+                {isPopular ? (
                   <span
                     className={cn(
                       MONO,
-                      'rounded-full bg-white px-2 py-0.5 text-[10px] uppercase tracking-[0.06em] text-black'
+                      'rounded-full bg-white px-2.5 py-0.5 text-[10px] font-medium uppercase tracking-[0.06em] text-black'
                     )}
                   >
                     Popular
                   </span>
                 ) : null}
               </div>
-              <p className={cn('mt-1 min-h-[56px] text-[17px] leading-snug', MUTED)}>
+              <p
+                className={cn(
+                  'mt-1 leading-snug',
+                  compact ? 'min-h-[40px] text-sm' : 'min-h-[56px] text-[17px]',
+                  MUTED
+                )}
+              >
                 {copy.tagline}
               </p>
-              <p className="mt-8 text-[30px] leading-none tracking-[-0.03em] text-white">
+              <p
+                className={cn(
+                  'leading-none font-medium tracking-[-0.03em] text-white tabular-nums',
+                  compact ? 'mt-5 text-[28px]' : 'mt-8 text-[30px]'
+                )}
+              >
                 {priceLabel(plan).price}
               </p>
-              <p className={cn('mt-2 text-[15px]', MUTED)}>{priceLabel(plan).note}</p>
+              <p
+                className={cn('mt-1.5', compact ? 'text-xs leading-relaxed' : 'text-[15px]', MUTED)}
+              >
+                {priceLabel(plan).note}
+              </p>
               {checkoutPlanSchema.safeParse(plan).success ? (
                 <CheckoutButton
                   choices={[
                     { body: { interval: 'monthly', plan }, label: copy.cta.label },
                     { body: { interval: 'annual', plan }, label: 'or pay annually' },
                   ]}
-                  className="mt-6"
+                  className={compact ? 'mt-4' : 'mt-6'}
                   location={`${location}_${plan}`}
                   path={checkoutPathSchema.enum['/api/billing/checkout']}
+                  tone={isPopular ? ctaToneSchema.enum.primary : ctaToneSchema.enum.secondary}
                 />
               ) : (
                 <CtaLink
-                  className="mt-6 justify-center"
+                  className={cn(compact ? 'mt-4' : 'mt-6', 'justify-center')}
                   href={copy.cta.href}
                   label={copy.cta.label}
                   location={`${location}_${plan}`}
                   tone={ctaToneSchema.enum.secondary}
                 />
               )}
-              <dl className="mt-8 space-y-2.5 border-t border-[#212121] pt-6 text-[15px]">
+              <dl
+                className={cn(
+                  'border-t border-white/[0.08]',
+                  compact ? 'mt-5 space-y-2 pt-4 text-xs' : 'mt-8 space-y-2.5 pt-6 text-[15px]'
+                )}
+              >
                 {ALLOWANCES.map((allowance) => (
                   <div className="flex items-baseline justify-between gap-4" key={allowance.key}>
                     <dt className={MUTED}>{allowance.label}</dt>
-                    <dd className={cn(MONO, 'text-[13px] text-white')}>{allowance.format(plan)}</dd>
+                    <dd
+                      className={cn(
+                        MONO,
+                        compact ? 'text-xs text-white' : 'text-[13px] text-white'
+                      )}
+                    >
+                      {allowance.format(plan)}
+                    </dd>
                   </div>
                 ))}
               </dl>
-              <div className="mt-6 flex-1 border-t border-[#212121] pt-6">
+              <div
+                className={cn(
+                  'flex-1 border-t border-white/[0.08]',
+                  compact ? 'mt-4 pt-4' : 'mt-6 pt-6'
+                )}
+              >
                 {previous ? (
-                  <p className={cn('mb-3 text-[13px]', MUTED)}>
+                  <p className={cn('mb-2.5 text-xs', MUTED)}>
                     Everything in {PLAN_COPY[previous].name}, plus
                   </p>
                 ) : null}
-                <ul className="space-y-3">
+                <ul className={compact ? 'space-y-2' : 'space-y-3'}>
                   {featuresFor(plan, previous).map((feature) => (
-                    <li className="flex items-start gap-3 text-[15px] text-white/85" key={feature}>
-                      <Check className="mt-0.5" />
+                    <li
+                      className={cn(
+                        'flex items-start gap-2.5 text-white/85',
+                        compact ? 'text-xs leading-relaxed' : 'gap-3 text-[15px]'
+                      )}
+                      key={feature}
+                    >
+                      <Check className="mt-0.5 shrink-0" />
                       {feature}
                     </li>
                   ))}
@@ -259,7 +319,7 @@ export function PlanCards({
       </p>
       {withExtras ? (
         <>
-          <div className="mt-4 flex flex-col gap-6 bg-[#111] p-6 sm:flex-row sm:items-center sm:justify-between">
+          <div className="mt-4 flex flex-col gap-6 rounded-xl border border-white/[0.08] bg-[#111113] p-6 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h3 className="text-xl tracking-[-0.015em] text-white">
                 Extra launch{' '}
@@ -270,8 +330,7 @@ export function PlanCards({
               <p className={cn('mt-1 max-w-[560px] text-[15px] leading-[1.6]', MUTED)}>
                 {CREDIT_PACKS.launch.credits.toLocaleString('en-US')} AI credits, about{' '}
                 {Math.round(CREDIT_PACKS.launch.credits / LAUNCH_CREDITS)} launches, for any
-                subscribed workspace. They are spent after the monthly allowance and do not
-                expire.
+                subscribed workspace. They are spent after the monthly allowance and do not expire.
               </p>
             </div>
             <CheckoutButton

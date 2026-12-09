@@ -1,0 +1,16 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.6.0.schema.json
+
+PackageIdentifier: PlaybookMediaLLC.ShotsFounderHub
+PackageVersion: 1.8.0
+PackageLocale: en-US
+Publisher: PlaybookMedia LLC
+PublisherUrl: https://shots.playbookmedia.io
+PublisherSupportUrl: https://shots.playbookmedia.io/docs
+PackageName: Shots Founder Hub
+PackageUrl: https://shots.playbookmedia.io/founder-hub
+License: MIT
+LicenseUrl: https://github.com/PlaybookMediaLLC/shots/blob/main/founder-hub/LICENSE
+ShortDescription: Local-first meeting notes, transcription, and launch capture for Shots
+ReleaseNotesUrl: https://github.com/PlaybookMediaLLC/shots/releases/tag/founder-hub-v1.8.0
+ManifestType: defaultLocale
+ManifestVersion: 1.6.0

@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { z } from 'zod'
 import { locales } from '@/i18n/routing'
 import { trackCTAClick } from '@/lib/analytics'
@@ -28,6 +28,7 @@ export function CheckoutButton({
   location,
   path,
   surface = 'landing',
+  tone = ctaToneSchema.enum.secondary,
 }: {
   choices: { body: Record<string, string>; label: string }[]
   className?: string
@@ -35,12 +36,28 @@ export function CheckoutButton({
   path: z.infer<typeof checkoutPathSchema>
   /** `'app'` renders a theme-aware outline button for signed-in settings pages. */
   surface?: 'landing' | 'app'
+  /** Button emphasis on dark landing and onboarding surfaces. */
+  tone?: z.infer<typeof ctaToneSchema>
 }) {
   const [busy, setBusy] = useState(false)
+  const busyRef = useRef(false)
   const [error, setError] = useState<string | null>(null)
   const [needsWorkspace, setNeedsWorkspace] = useState(false)
 
+  // Restore button interactivity if the user hits Back from Stripe Checkout via bfcache.
+  useEffect(() => {
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (!event.persisted) return
+      busyRef.current = false
+      setBusy(false)
+    }
+    window.addEventListener('pageshow', onPageShow)
+    return () => window.removeEventListener('pageshow', onPageShow)
+  }, [])
+
   async function start(choice: (typeof choices)[number]) {
+    if (busyRef.current) return
+    busyRef.current = true
     trackCTAClick(location, choice.label)
     setBusy(true)
     setError(null)
@@ -70,6 +87,7 @@ export function CheckoutButton({
       )
     }
     if (response?.status === 503) return window.location.assign('/contact')
+    busyRef.current = false
     setBusy(false)
     if (response?.status === 403 && body?.message === NO_PERMISSION) {
       return setError('Only workspace owners and admins can manage billing.')
@@ -99,19 +117,18 @@ export function CheckoutButton({
         <Button
           variant="custom"
           size={null}
-          className={cn(
-            ctaClassName(ctaToneSchema.enum.secondary),
-            'w-full justify-center disabled:opacity-60'
-          )}
+          className={cn(ctaClassName(tone), 'w-full justify-center disabled:opacity-60')}
           disabled={busy}
           onClick={() => start(main)}
           type="button"
         >
-          {main.label}
+          {busy ? 'Opening Stripe…' : main.label}
         </Button>
       )}
       {others.map((choice) => (
-        <Button variant="custom" size={null}
+        <Button
+          variant="custom"
+          size={null}
           className={cn(
             'text-[13px] underline-offset-4 hover:underline disabled:opacity-60',
             surface === 'app'

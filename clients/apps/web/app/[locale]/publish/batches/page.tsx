@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { WorkspaceNav } from '@/components/plan/WorkspaceNav'
 import { PlatformShell } from '@/components/platform-shell/PlatformShell'
 import { EmptyState, Group, Page, Pill, Section } from '@/components/platform-ui'
 import { BatchIcon, ChevronRightIcon, LibraryIcon } from '@/components/platform-shell/icons'
@@ -28,11 +29,14 @@ export default async function BatchesPage({
     listSocialSets(access.tenant),
   ])
   const canEdit = accessAllows(access, 'artifact:edit')
+  const selectedSet = typeof query.set === 'string' && /^[\w-]+$/.test(query.set) ? query.set : null
+  const scope = selectedSet ? `?set=${encodeURIComponent(selectedSet)}` : ''
   return (
     <PlatformShell
       campaignsEnabled={access.campaignWorkflowEnabled}
       organizationName={access.organization.name}
     >
+      <WorkspaceNav active="batches" scope={scope} />
       <Page
         title="Bulk tools"
         description="Prepare up to 100 separate posts at once from written text, videos, folders of images or a CSV. Each becomes its own draft, so review and scheduling work as they do for one draft. A batch saves as you go."

@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -1262,10 +1263,12 @@ func (s *Service) markItemReadOnly(ctx context.Context, orgID, ownerUserID, item
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
+		slog.WarnContext(ctx, "docsync markItemReadOnly begin tx failed", "itemId", itemID, "error", err)
 		return
 	}
 	defer tx.Rollback()
 	if err := lockUserRevisionTx(ctx, tx, orgID, ownerUserID); err != nil {
+		slog.WarnContext(ctx, "docsync markItemReadOnly lock failed", "itemId", itemID, "error", err)
 		return
 	}
 	if _, err := tx.ExecContext(ctx, `
@@ -1274,9 +1277,12 @@ func (s *Service) markItemReadOnly(ctx context.Context, orgID, ownerUserID, item
 		    revision = nextval('doc_sync_revision_seq'), updated_at = $2
 		WHERE id = $3 AND organization_id = $4 AND owner_user_id = $5`,
 		rPtr, s.now(), itemID, orgID, ownerUserID); err != nil {
+		slog.WarnContext(ctx, "docsync markItemReadOnly update failed", "itemId", itemID, "error", err)
 		return
 	}
-	_ = tx.Commit()
+	if err := tx.Commit(); err != nil {
+		slog.WarnContext(ctx, "docsync markItemReadOnly commit failed", "itemId", itemID, "error", err)
+	}
 }
 
 func (s *Service) refreshItemSignedURL(ctx context.Context, orgID, ownerUserID, itemID string, body *string, signedURL *string) error {

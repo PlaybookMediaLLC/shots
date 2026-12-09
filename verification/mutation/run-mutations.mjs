@@ -4,8 +4,9 @@
 // broken transitions, broken SSRF/HMAC/idempotency), runs the real test suites against each
 // mutant, always restores original bytes in a finally block, computes exact mutation scores,
 // and enforces verification/mutation/baseline.json.
-import { spawnSync } from 'node:child_process'
-import { readFileSync, writeFileSync } from 'node:fs'
+import { execFileSync, spawnSync } from 'node:child_process'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -199,18 +200,42 @@ export const MUTANTS = [
   },
 ]
 
-const activeBackups = new Map()
+let activeWorktreeBase = null
+let activeWorktreeDir = null
+let activeWorktreeRepo = null
 let signalHooksInstalled = false
 
-function restoreAllActiveBackups() {
-  for (const [fullPath, original] of activeBackups.entries()) {
+function cleanupActiveWorktree() {
+  const base = activeWorktreeBase
+  const dir = activeWorktreeDir
+  const repo = activeWorktreeRepo
+  activeWorktreeBase = null
+  activeWorktreeDir = null
+  activeWorktreeRepo = null
+  if (repo && dir) {
     try {
-      writeFileSync(fullPath, original)
+      execFileSync('git', ['worktree', 'remove', '--force', dir], {
+        cwd: repo,
+        stdio: 'ignore',
+      })
     } catch {
-      // Best-effort emergency restore during signal handling.
+      // Fallback to direct removal below.
     }
   }
-  activeBackups.clear()
+  if (dir) {
+    try {
+      rmSync(dir, { recursive: true, force: true })
+    } catch {
+      // Best-effort emergency cleanup during signal handling.
+    }
+  }
+  if (base) {
+    try {
+      rmSync(base, { recursive: true, force: true })
+    } catch {
+      // Best-effort emergency cleanup during signal handling.
+    }
+  }
 }
 
 function installSignalHooks() {
@@ -218,9 +243,105 @@ function installSignalHooks() {
   signalHooksInstalled = true
   for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
     process.on(sig, () => {
-      restoreAllActiveBackups()
+      cleanupActiveWorktree()
       process.exit(130)
     })
+  }
+}
+
+const FALLBACK_SKIP_SEGMENTS = new Set([
+  '.git',
+  'node_modules',
+  '.next',
+  '.local',
+  'target',
+  'playwright-report',
+  'test-results',
+])
+
+function createIsolatedMutationRoot(root, mutants) {
+  const worktreeBase = mkdtempSync(join(tmpdir(), 'shots-mutation-wt-'))
+  const worktreeDir = join(worktreeBase, 'repo')
+  let usedGitWorktree = false
+
+  activeWorktreeBase = worktreeBase
+  activeWorktreeDir = worktreeDir
+
+  try {
+    try {
+      execFileSync('git', ['worktree', 'add', '--detach', '--quiet', worktreeDir, 'HEAD'], {
+        cwd: root,
+        stdio: 'pipe',
+      })
+      usedGitWorktree = true
+      activeWorktreeRepo = root
+    } catch {
+      cpSync(root, worktreeDir, {
+        recursive: true,
+        filter: (src) => {
+          const parts = src.slice(root.length).split(/[\\/]/)
+          return !parts.some((p) => FALLBACK_SKIP_SEGMENTS.has(p))
+        },
+      })
+    }
+
+    const nmSrc = join(root, 'clients/node_modules')
+    const nmDst = join(worktreeDir, 'clients/node_modules')
+    if (existsSync(nmSrc) && !existsSync(nmDst)) {
+      mkdirSync(dirname(nmDst), { recursive: true })
+      symlinkSync(nmSrc, nmDst, 'dir')
+    }
+
+    // Overlay any local uncommitted edits (including renames/deletes) so
+    // mutation testing evaluates the exact current working tree safely.
+    if (usedGitWorktree) {
+      const statusOut = execFileSync('git', ['status', '--porcelain', '-z', '-uall'], {
+        cwd: root,
+        encoding: 'utf8',
+      })
+      const tokens = statusOut.split('\0')
+      for (let i = 0; i < tokens.length; i++) {
+        const entry = tokens[i]
+        if (!entry || entry.length < 4) continue
+        const xy = entry.slice(0, 2)
+        const rel = entry.slice(3)
+        let oldRel = null
+        if (xy.includes('R') || xy.includes('C')) {
+          oldRel = tokens[++i] ?? null
+        }
+        if (oldRel) {
+          const oldDst = join(worktreeDir, oldRel)
+          if (existsSync(oldDst)) rmSync(oldDst, { recursive: true, force: true })
+        }
+        if (!rel || rel.startsWith('.local/') || rel.includes('node_modules/')) continue
+        const src = join(root, rel)
+        const dst = join(worktreeDir, rel)
+        if (existsSync(src)) {
+          mkdirSync(dirname(dst), { recursive: true })
+          cpSync(src, dst, { recursive: true })
+        } else if (existsSync(dst)) {
+          rmSync(dst, { recursive: true, force: true })
+        }
+      }
+      for (const m of mutants) {
+        const src = join(root, m.file)
+        const dst = join(worktreeDir, m.file)
+        if (existsSync(src)) {
+          mkdirSync(dirname(dst), { recursive: true })
+          cpSync(src, dst)
+        }
+      }
+    }
+  } catch (err) {
+    cleanupActiveWorktree()
+    throw err
+  }
+
+  return {
+    worktreeDir,
+    cleanup() {
+      cleanupActiveWorktree()
+    },
   }
 }
 
@@ -251,81 +372,85 @@ export function runMutationSuite(root = ROOT, opts = {}) {
 
   const results = []
   const byModule = new Map()
+  const isolated = createIsolatedMutationRoot(root, selected)
+  const execRoot = isolated.worktreeDir
 
-  for (const mutant of selected) {
-    const fullPath = join(root, mutant.file)
-    const originalBuf = readFileSync(fullPath)
-    const original = originalBuf.toString('utf8')
-    const firstIdx = original.indexOf(mutant.find)
-    if (firstIdx === -1) {
-      results.push({
-        id: mutant.id,
-        file: mutant.file,
-        category: mutant.category,
-        description: mutant.description,
-        status: 'error',
-        error: `Mutation anchor not found in ${mutant.file}`,
-      })
-      continue
-    }
-    if (original.lastIndexOf(mutant.find) !== firstIdx) {
-      results.push({
-        id: mutant.id,
-        file: mutant.file,
-        category: mutant.category,
-        description: mutant.description,
-        status: 'error',
-        error: `Ambiguous mutation anchor (multiple matches) in ${mutant.file}`,
-      })
-      continue
-    }
-
-    const mutated = original.replace(mutant.find, () => mutant.replace)
-    const resolvedCmd = resolveCommand(root, mutant.cmd)
-    const started = Date.now()
-    let status = 'survived'
-    let exitCode = 0
-    let errorDetail
-    try {
-      activeBackups.set(fullPath, originalBuf)
-      writeFileSync(fullPath, mutated, 'utf8')
-      const res = spawnSync(resolvedCmd[0], resolvedCmd.slice(1), {
-        cwd: join(root, mutant.cwd),
-        encoding: 'utf8',
-        timeout: 120_000,
-        env: { ...process.env, GOMAXPROCS: '2' },
-      })
-      exitCode = res.status ?? -1
-      if (isHarnessOrCompileError(res)) {
-        status = 'error'
-        errorDetail =
-          res.error?.message ?? (res.signal ? `terminated by ${res.signal}` : 'compile/module error')
-      } else if (exitCode !== 0) {
-        status = 'killed'
-      } else {
-        status = 'survived'
+  try {
+    for (const mutant of selected) {
+      const fullPath = join(execRoot, mutant.file)
+      const originalBuf = readFileSync(fullPath)
+      const original = originalBuf.toString('utf8')
+      const firstIdx = original.indexOf(mutant.find)
+      if (firstIdx === -1) {
+        results.push({
+          id: mutant.id,
+          file: mutant.file,
+          category: mutant.category,
+          description: mutant.description,
+          status: 'error',
+          error: `Mutation anchor not found in ${mutant.file}`,
+        })
+        continue
       }
-    } finally {
-      writeFileSync(fullPath, originalBuf)
-      activeBackups.delete(fullPath)
-    }
+      if (original.lastIndexOf(mutant.find) !== firstIdx) {
+        results.push({
+          id: mutant.id,
+          file: mutant.file,
+          category: mutant.category,
+          description: mutant.description,
+          status: 'error',
+          error: `Ambiguous mutation anchor (multiple matches) in ${mutant.file}`,
+        })
+        continue
+      }
 
-    const durationMs = Date.now() - started
-    const entry = {
-      id: mutant.id,
-      file: mutant.file,
-      category: mutant.category,
-      description: mutant.description,
-      status,
-      exitCode,
-      durationMs,
-      ...(errorDetail ? { error: errorDetail } : {}),
+      const mutated = original.replace(mutant.find, () => mutant.replace)
+      const resolvedCmd = resolveCommand(execRoot, mutant.cmd)
+      const started = Date.now()
+      let status = 'survived'
+      let exitCode = 0
+      let errorDetail
+      try {
+        writeFileSync(fullPath, mutated, 'utf8')
+        const res = spawnSync(resolvedCmd[0], resolvedCmd.slice(1), {
+          cwd: join(execRoot, mutant.cwd),
+          encoding: 'utf8',
+          timeout: 120_000,
+          env: { ...process.env, GOMAXPROCS: '2' },
+        })
+        exitCode = res.status ?? -1
+        if (isHarnessOrCompileError(res)) {
+          status = 'error'
+          errorDetail =
+            res.error?.message ?? (res.signal ? `terminated by ${res.signal}` : 'compile/module error')
+        } else if (exitCode !== 0) {
+          status = 'killed'
+        } else {
+          status = 'survived'
+        }
+      } finally {
+        writeFileSync(fullPath, originalBuf)
+      }
+
+      const durationMs = Date.now() - started
+      const entry = {
+        id: mutant.id,
+        file: mutant.file,
+        category: mutant.category,
+        description: mutant.description,
+        status,
+        exitCode,
+        durationMs,
+        ...(errorDetail ? { error: errorDetail } : {}),
+      }
+      results.push(entry)
+      if (!byModule.has(mutant.file)) byModule.set(mutant.file, { killed: 0, total: 0 })
+      const agg = byModule.get(mutant.file)
+      agg.total++
+      if (status === 'killed') agg.killed++
     }
-    results.push(entry)
-    if (!byModule.has(mutant.file)) byModule.set(mutant.file, { killed: 0, total: 0 })
-    const agg = byModule.get(mutant.file)
-    agg.total++
-    if (status === 'killed') agg.killed++
+  } finally {
+    isolated.cleanup()
   }
 
   const total = results.length

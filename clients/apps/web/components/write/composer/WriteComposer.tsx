@@ -1642,7 +1642,7 @@ export function WriteComposer({
               title={`Writing as ${set.name}`}
             >
               <SetDot color={set.color} />
-              <span className="max-w-32 truncate">{set.name}</span>
+              <span className="max-w-48 truncate">{set.name}</span>
             </span>
           ) : null}
           <span className="flex items-center gap-1 text-muted-foreground md:hidden">
@@ -1653,7 +1653,7 @@ export function WriteComposer({
           <Input
             aria-label="Draft title"
             hidden={focus}
-            className="h-8 min-w-20 max-w-64 flex-1 truncate border-transparent bg-transparent text-ui-lg font-medium text-foreground focus:text-foreground"
+            className="h-8 min-w-24 max-w-md flex-1 truncate border-transparent bg-transparent text-ui-lg font-medium text-foreground focus:text-foreground"
             disabled={!canEdit}
             maxLength={200}
             onChange={(event) => update({ title: event.target.value })}
@@ -2512,10 +2512,7 @@ export function WriteComposer({
           {/* Below the post, so the caret comes first, and pinned so it stays in view. */}
           {showSchedule || (canEdit && !focus) ? (
             <div
-              className={cn(
-                'sticky bottom-0 z-10 grid gap-2 border-t border-border bg-background pt-3',
-                POST_COLUMN
-              )}
+              className="sticky bottom-0 z-10 grid gap-2 border-t border-border bg-background px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6"
               data-testid="publish-bar"
             >
               {focus ? null : (

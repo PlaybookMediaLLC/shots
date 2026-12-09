@@ -91,6 +91,27 @@ impl NangoAuthWebhook {
                     .and_then(|tags| tags.get("end_user_id").map(String::as_str))
             })
     }
+
+    pub fn organization_id(&self) -> Option<&str> {
+        fn from_tags(tags: &HashMap<String, String>) -> Option<&str> {
+            [
+                "end_user_organization_id",
+                "organization_id",
+                "organizationId",
+            ]
+            .iter()
+            .find_map(|key| {
+                tags.get(*key)
+                    .map(|value| value.trim())
+                    .filter(|value| !value.is_empty())
+            })
+        }
+        self.end_user
+            .as_ref()
+            .and_then(|end_user| end_user.tags.as_ref())
+            .and_then(from_tags)
+            .or_else(|| self.tags.as_ref().and_then(from_tags))
+    }
 }
 
 common_derives! {
@@ -267,6 +288,7 @@ mod tests {
 
         let webhook: NangoAuthWebhook = serde_json::from_str(json).unwrap();
         assert_eq!(webhook.end_user_id(), Some("user-456"));
+        assert_eq!(webhook.organization_id(), Some("org-789"));
         assert!(webhook.end_user.is_none());
         assert_eq!(
             webhook
@@ -306,5 +328,27 @@ mod tests {
         assert_eq!(results.added, 5);
         assert_eq!(results.updated, 2);
         assert_eq!(results.deleted, 1);
+    }
+
+    #[test]
+    fn organization_id_ignores_whitespace_only_tag_values() {
+        let json = r#"{
+            "type": "auth",
+            "operation": "creation",
+            "connectionId": "conn-123",
+            "authMode": "OAUTH2",
+            "providerConfigKey": "google-calendar",
+            "provider": "google-calendar",
+            "environment": "DEV",
+            "success": true,
+            "tags": {
+                "end_user_id": "user-456",
+                "end_user_organization_id": "   ",
+                "organization_id": " org-valid "
+            }
+        }"#;
+
+        let webhook: NangoAuthWebhook = serde_json::from_str(json).unwrap();
+        assert_eq!(webhook.organization_id(), Some("org-valid"));
     }
 }

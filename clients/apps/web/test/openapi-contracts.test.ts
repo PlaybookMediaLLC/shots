@@ -35,8 +35,11 @@ import * as integrations from '@/lib/api/contracts/integrations'
 import * as githubProduction from '@/lib/api/contracts/github-production'
 import * as internal from '@/lib/api/contracts/internal'
 import * as founderHub from '@/lib/api/contracts/founder-hub'
+import * as founderHubCredits from '@/lib/api/contracts/founder-hub-credits'
 import * as founderHubDevices from '@/lib/api/contracts/founder-hub-devices'
+import * as founderHubHandoff from '@/lib/api/contracts/founder-hub-handoff'
 import * as founderHubResources from '@/lib/api/contracts/founder-hub-resources'
+import * as founderHubShortcuts from '@/lib/api/contracts/founder-hub-shortcuts'
 import * as founderHubTemplates from '@/lib/api/contracts/founder-hub-templates'
 import * as founderHubVoice from '@/lib/api/contracts/founder-hub-voice'
 import * as linkPreview from '@/lib/api/contracts/link-preview'
@@ -107,8 +110,11 @@ const contracts = new Map<string, RouteContract>(
     githubProduction,
     internal,
     founderHub,
+    founderHubCredits,
     founderHubDevices,
+    founderHubHandoff,
     founderHubResources,
+    founderHubShortcuts,
     founderHubTemplates,
     founderHubVoice,
     linkPreview,

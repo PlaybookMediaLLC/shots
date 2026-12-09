@@ -224,7 +224,25 @@ func (c *Configuration) ExchangeAgentCode(ctx context.Context, clientID, code, c
 		return nil, err
 	}
 	defer tx.Rollback()
-	grant, err := tx.AgentAuthorization.Query().Where(agentauthorization.CodeHash(hashAgentCode(code))).Only(ctx)
+	// Enforce canonical lock order (organization FOR SHARE -> agent_authorization FOR UPDATE ->
+	// member/workspace_deletion FOR SHARE). FOR SHARE conflicts with RequestDeletion and
+	// purgeWorkspace's FOR NO KEY UPDATE on organization, preventing both phantom-row races
+	// and AB-BA deadlocks (SQLSTATE 40P01).
+	codeHash := hashAgentCode(code)
+	initialGrant, err := tx.AgentAuthorization.Query().Where(agentauthorization.CodeHash(codeHash)).Only(ctx)
+	if ent.IsNotFound(err) {
+		return nil, ErrInvalidGrant
+	}
+	if err != nil {
+		return nil, err
+	}
+	if _, err := tx.PlatformExec(ctx, `SELECT id FROM organization WHERE id=$1 FOR SHARE`, initialGrant.OrganizationID); err != nil {
+		return nil, err
+	}
+	if _, err := tx.PlatformExec(ctx, `SELECT id FROM agent_authorization WHERE "codeHash"=$1 FOR UPDATE`, codeHash); err != nil {
+		return nil, err
+	}
+	grant, err := tx.AgentAuthorization.Query().Where(agentauthorization.CodeHash(codeHash)).Only(ctx)
 	if ent.IsNotFound(err) {
 		return nil, ErrInvalidGrant
 	}

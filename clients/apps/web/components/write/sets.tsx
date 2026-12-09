@@ -58,7 +58,7 @@ export function SetDot({ color, className }: { color: string; className?: string
  * same name stay apart: each shows its accounts' handles, and the id is what
  * is used. Sets are created and edited in workspace settings.
  */
-export function SocialSetSwitcher() {
+export function SocialSetSwitcher({ className }: { className?: string } = {}) {
   const router = useWriteRouter()
   const { activeId, canManageSets, data, setQuery } = useWrite()
   const active = data.activeSet
@@ -67,7 +67,10 @@ export function SocialSetSwitcher() {
       <DropdownMenuTrigger asChild>
         <Button
           aria-label={`Profile: ${active?.name ?? 'none'}`}
-          className="flex h-9 w-full min-w-0 items-center gap-2 rounded-lg px-2 text-left text-sm text-foreground hover:bg-foreground/[0.05]"
+          className={cn(
+            'flex h-9 w-full min-w-0 items-center gap-2 rounded-lg px-2 text-left text-sm text-foreground hover:bg-foreground/[0.05]',
+            className
+          )}
           data-testid="social-set-switcher"
           size={null}
           type="button"

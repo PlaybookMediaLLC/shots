@@ -1,6 +1,7 @@
 'use client'
 
 import { useImageStore } from '@/lib/store'
+import { publicImageUrl } from '@/lib/assets/public-image'
 import { useShallow } from 'zustand/react/shallow'
 import { useResponsiveCanvasDimensions } from '@/hooks/useAspectRatioDimensions'
 import { Button } from '@/components/ui/button'
@@ -11,7 +12,7 @@ const OVERLAY_SHADOW_IDS = [
 ]
 
 const OVERLAY_SHADOW_URLS = OVERLAY_SHADOW_IDS.map(
-  (id) => `/overlay-shadow/${id}.webp`
+  (id) => publicImageUrl(`/overlay-shadow/${id}.webp`)
 )
 
 export function OverlayShadowsGallery() {

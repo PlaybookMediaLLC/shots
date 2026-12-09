@@ -14,7 +14,7 @@ import { useTRPC } from '@/lib/trpc/react'
 const STORAGE_KEY_PREFIX = 'shots:readiness-card-hidden'
 
 const SETUP_PROMPT =
-  'Check my workspace setup with inspectWorkspaceSetup, tell me what is still missing, and walk me step by step through configuring my product profile, brand kit, product pages, and first campaign or AI agent. I will review and enter any secrets myself.'
+  'Review my workspace setup, tell me what is still missing, and walk me step by step through configuring my product profile, brand kit, product pages, and first campaign or AI agent. I will review and enter any secrets myself.'
 
 /**
  * Bottom-left workspace readiness card anchored above the sidebar footer.

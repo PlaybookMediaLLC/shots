@@ -6,7 +6,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const source = path.resolve(process.argv[2] ?? '../shots-founder-hub')
+const source = path.resolve(process.argv[2] ?? path.join(root, 'founder-hub'))
 const migration = 'crates/db-app/migrations/20260524000000_default_templates.sql'
 const sql = await readFile(path.join(source, migration), 'utf8')
 const db = new DatabaseSync(':memory:')

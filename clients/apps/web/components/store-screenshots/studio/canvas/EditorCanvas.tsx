@@ -248,11 +248,19 @@ export function EditorCanvas({ onFiles }: EditorCanvasProps): React.JSX.Element 
     const up = (event: KeyboardEvent) => {
       if (event.code === 'Space') setSpaceHeld(false)
     }
+    const clearSpace = () => setSpaceHeld(false)
+    const onVisibilityChange = () => {
+      if (window.document.visibilityState !== 'visible') setSpaceHeld(false)
+    }
     window.addEventListener('keydown', down)
     window.addEventListener('keyup', up)
+    window.addEventListener('blur', clearSpace)
+    window.document.addEventListener('visibilitychange', onVisibilityChange)
     return () => {
       window.removeEventListener('keydown', down)
       window.removeEventListener('keyup', up)
+      window.removeEventListener('blur', clearSpace)
+      window.document.removeEventListener('visibilitychange', onVisibilityChange)
     }
   }, [])
 

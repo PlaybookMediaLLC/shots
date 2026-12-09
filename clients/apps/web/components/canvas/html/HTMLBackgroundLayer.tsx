@@ -228,6 +228,7 @@ export function HTMLBackgroundLayer({
       {/* Layer A */}
       <div
         id={activeLayer === 'a' ? 'canvas-background' : undefined}
+        data-canvas-background="true"
         style={{
           ...sharedStyle,
           ...layerAStyle,
@@ -240,6 +241,7 @@ export function HTMLBackgroundLayer({
       {/* Layer B */}
       <div
         id={activeLayer === 'b' ? 'canvas-background' : undefined}
+        data-canvas-background="true"
         style={{
           ...sharedStyle,
           ...layerBStyle,
@@ -253,6 +255,7 @@ export function HTMLBackgroundLayer({
       {noiseDataUrl && backgroundNoise > 0 && (
         <div
           id="canvas-noise-overlay"
+          data-canvas-background="true"
           style={{
             position: 'absolute',
             inset: 0,

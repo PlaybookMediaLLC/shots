@@ -64,6 +64,35 @@ export function getOverlayUrl(path: string): string {
   return getR2PublicUrl(path);
 }
 
+/** Derive a human-readable label for a built-in overlay from a local path or CDN URL. */
+export function overlayAssetLabel(assetPath: string): string | null {
+  if (!assetPath || assetPath.startsWith('blob:') || assetPath.startsWith('data:')) return null;
+  let pathname = assetPath;
+  if (assetPath.startsWith('http://') || assetPath.startsWith('https://')) {
+    try {
+      pathname = new URL(assetPath).pathname;
+    } catch {
+      return null;
+    }
+  } else if (!assetPath.startsWith('/') && !assetPath.startsWith('overlays/')) {
+    return null;
+  }
+  const rawSegment = pathname.split('/').pop() ?? '';
+  let fileName = rawSegment;
+  try {
+    fileName = decodeURIComponent(rawSegment);
+  } catch {
+    fileName = rawSegment;
+  }
+  const cleaned = fileName
+    .replace(/\.\w+$/, '')
+    .replace(/_[A-Za-z0-9_-]{6,}$/, '')
+    .replace(/([a-zA-Z])(\d+)/g, '$1 $2')
+    .replace(/[-_]+/g, ' ')
+    .trim();
+  return cleaned || null;
+}
+
 /**
  * Check if a path is a known overlay path
  */

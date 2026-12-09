@@ -68,6 +68,17 @@ ensure_e2e_social_secrets() {
   done
 }
 
+ensure_git_hooks() {
+  if [[ -n "${CI:-}" ]]; then
+    return
+  fi
+  if [[ -d "$ROOT_DIR/.githooks" ]] && command -v git >/dev/null 2>&1; then
+    if [[ -z "$(git -C "$ROOT_DIR" config --get core.hooksPath 2>/dev/null || true)" ]]; then
+      git -C "$ROOT_DIR" config --local core.hooksPath .githooks 2>/dev/null || true
+    fi
+  fi
+}
+
 ensure_env() {
   if [[ -f "$LOCAL_ENV" ]]; then
     local database_url
@@ -504,7 +515,7 @@ check() {
   # Those run on the host: inside the container a worktree's .git points at
   # a host path that does not exist.
   compose run --rm --no-deps app sh -c \
-    'npm run format:check && npm run lint -- --max-warnings=0 && npm run typecheck && npm run test'
+    'npm run build:sdk && npm run format:check && npm run lint -- --max-warnings=0 && npm run typecheck && npm run test'
   (cd "$ROOT_DIR" && python3 dev/verify-rfcs.py)
 }
 
@@ -544,30 +555,12 @@ dev_login() {
   echo "Dev login: $email (password: STUDIO_DEV_PASSWORD in .local/dev.env)"
 }
 
-# Founder Hub's domain schema, installed as the Go integration tests do it:
-# its roles, a stand-in for the Supabase Storage schema production provides,
-# then its migrations. The backend's login switches into the Founder Hub roles
-# per request, so it is granted them. Every step is safe to repeat.
-install_founder_hub() {
-  local password superuser
-  password="$(grep '^POSTGRES_SUPER_PASSWORD=' "$LOCAL_ENV" | cut -d= -f2-)"
-  superuser="postgresql://postgres:${password}@postgres:5432/screenshot_studio?sslmode=disable"
-  local psql=(exec -T postgres psql --quiet --set ON_ERROR_STOP=1 --username=postgres --dbname=screenshot_studio)
-  compose run --rm --no-deps -e DATABASE_URL="$superuser" platform-go-migrate -founder-hub bootstrap
-  if [[ "$(compose "${psql[@]}" --tuples-only --no-align --command "SELECT to_regclass('storage.buckets') IS NULL")" == t ]]; then
-    compose "${psql[@]}" <"$ROOT_DIR/server/founderhubmigrations/testdata/storage.sql"
-  fi
-  compose run --rm --no-deps -e DATABASE_URL="$superuser" platform-go-migrate -founder-hub apply
-  compose "${psql[@]}" --command "GRANT shots_hub_authenticated, shots_hub_service_role TO screenshot_studio"
-}
-
 # Everything the app depends on. CI starts these first so the stack is ready
 # while the production web image is still being built in another job.
 services() {
   ensure_env
   compose rm --force --stop rustfs-init >/dev/null 2>&1 || true
   compose_up postgres redis rustfs rustfs-init publishing-backend publishing-orchestrator collab
-  install_founder_hub
   sync_dependencies
 }
 
@@ -599,6 +592,7 @@ up() {
     *) echo "Unknown app lane: $lane" >&2; exit 2 ;;
   esac
 
+  ensure_git_hooks
   services
   if [[ "$lane" == "none" ]]; then
     smoke --services-only

@@ -1,28 +1,26 @@
 # Repository review agents
 
-These definitions are copied without changes from
+These definitions originated from
 [VoltAgent/awesome-codex-subagents](https://github.com/VoltAgent/awesome-codex-subagents)
-at commit `9abe3279a0aa4ee518381af800ca1062398f5433`:
+at commit `9abe3279a0aa4ee518381af800ca1062398f5433` and are customized for Shots:
 
-- [reviewer.toml](https://github.com/VoltAgent/awesome-codex-subagents/blob/9abe3279a0aa4ee518381af800ca1062398f5433/categories/04-quality-security/reviewer.toml)
-- [workflow-orchestrator.toml](https://github.com/VoltAgent/awesome-codex-subagents/blob/9abe3279a0aa4ee518381af800ca1062398f5433/categories/09-meta-orchestration/workflow-orchestrator.toml)
+- `reviewer.toml` (customized for Shots independent read-only engineering review)
+- `workflow-orchestrator.toml` (model pin removed to inherit caller model)
 
 The accompanying [LICENSE](LICENSE) is the unmodified upstream MIT license,
 including Copyright (c) 2026 VoltAgent. Retain it with the definitions.
-No repository-local agent definitions or customizations existed at installation.
 Before updating these files, compare local changes against this pinned source
 and preserve any subsequent customizations.
 
 ## Execution and compatibility
 
-The repository policy is [Mandatory implementation review](../../AGENTS.md#mandatory-implementation-review).
+The repository policy is [Mandatory workflow](../../AGENTS.md#mandatory-workflow-implement-verify-review-video-evidence).
 It requires explicit parent delegation after implementation and verification;
 installing these files adds no watcher, automatic trigger, or CI enforcement.
 
-Both agents request `gpt-6.1-sol` with `high` reasoning. Keep that model unless
-a deliberate compatibility change is needed. Account access and runtime
-support must be checked on each target machine; a catalog entry alone does
-not prove an inference request will succeed. Standalone project definitions
+Both agents inherit the caller's configured model unless a user explicitly
+overrides it. Account access and runtime support must be checked on each target
+machine; a catalog entry alone does not prove an inference request will succeed. Standalone project definitions
 are discovered from `.codex/agents/` by name on supported Codex versions;
 this integration does not add role registrations or alter personal config.
 

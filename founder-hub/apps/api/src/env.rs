@@ -40,6 +40,10 @@ pub struct Env {
     pub founder_hub_mcp_url: Option<String>,
     #[serde(default, deserialize_with = "anlg_api_env::filter_empty")]
     shots_auth_service_token: Option<String>,
+    #[serde(default, deserialize_with = "anlg_api_env::filter_empty")]
+    pub hub_internal_service_token: Option<String>,
+    #[serde(default, deserialize_with = "anlg_api_env::filter_empty")]
+    pub redis_url: Option<String>,
     #[serde(default)]
     pub anarlog_service: Service,
     #[serde(flatten)]

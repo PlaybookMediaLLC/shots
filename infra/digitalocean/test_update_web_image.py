@@ -69,11 +69,17 @@ class UpdateWebImageTest(unittest.TestCase):
                 "PLATFORM_RENDER_CDP_TOKEN": "cdp-token"}
         without = module.update_web_image(self.base, tag, base)
         self.assertFalse({item["key"] for item in without["services"][0]["envs"]} & set(module.STRIPE_PRICE_KEYS))
-        stripe = {"STRIPE_SECRET_KEY": "sk", "STRIPE_WEBHOOK_SECRET": "whsec", "STRIPE_PRICE_PRO_MONTHLY": "price_pro"}
+        stripe = {"STRIPE_SECRET_KEY": "sk", "STRIPE_WEBHOOK_SECRET": "whsec",
+                  "STRIPE_PRICE_FOUNDER_HUB_MONTHLY": "price_fh", "STRIPE_PRICE_FOUNDER_HUB_ANNUAL": "price_fh_yr",
+                  "STRIPE_PRICE_PRO_MONTHLY": "price_pro"}
         result = module.update_web_image(self.base, tag, {**base, **stripe})
         envs = {item["key"]: item for item in result["services"][0]["envs"]}
         self.assertEqual((envs["STRIPE_SECRET_KEY"]["type"], envs["STRIPE_SECRET_KEY"]["value"]), ("SECRET", "sk"))
         self.assertEqual((envs["STRIPE_WEBHOOK_SECRET"]["type"], envs["STRIPE_WEBHOOK_SECRET"]["value"]), ("SECRET", "whsec"))
+        self.assertEqual((envs["STRIPE_PRICE_FOUNDER_HUB_MONTHLY"]["type"], envs["STRIPE_PRICE_FOUNDER_HUB_MONTHLY"]["value"]),
+                         ("GENERAL", "price_fh"))
+        self.assertEqual((envs["STRIPE_PRICE_FOUNDER_HUB_ANNUAL"]["type"], envs["STRIPE_PRICE_FOUNDER_HUB_ANNUAL"]["value"]),
+                         ("GENERAL", "price_fh_yr"))
         self.assertEqual((envs["STRIPE_PRICE_PRO_MONTHLY"]["type"], envs["STRIPE_PRICE_PRO_MONTHLY"]["value"]),
                          ("GENERAL", "price_pro"))
         again = module.update_web_image(result, tag, {**base, **stripe})
@@ -105,7 +111,8 @@ class UpdateWebImageTest(unittest.TestCase):
         token_v1 = "fh-secret-token-" + "1" * 24
         token_v2 = "fh-rotated-token-" + "2" * 24
         founder_hub = {"SHOTS_AUTH_SERVICE_TOKEN": token_v1,
-                       "FOUNDER_HUB_MCP_URL": "https://hub.example/mcp"}
+                       "FOUNDER_HUB_MCP_URL": "https://hub.example/mcp",
+                       "FOUNDER_HUB_WEB_ORIGIN": "https://hub.example"}
         result = module.update_web_image(self.base, tag, {**base, **founder_hub})
         envs = {item["key"]: item for item in result["services"][0]["envs"]}
         self.assertEqual((envs["SHOTS_AUTH_SERVICE_TOKEN"]["type"], envs["SHOTS_AUTH_SERVICE_TOKEN"]["scope"],
@@ -114,6 +121,9 @@ class UpdateWebImageTest(unittest.TestCase):
         self.assertEqual((envs["FOUNDER_HUB_MCP_URL"]["type"], envs["FOUNDER_HUB_MCP_URL"]["scope"],
                           envs["FOUNDER_HUB_MCP_URL"]["value"]),
                          ("GENERAL", "RUN_TIME", "https://hub.example/mcp"))
+        self.assertEqual((envs["FOUNDER_HUB_WEB_ORIGIN"]["type"], envs["FOUNDER_HUB_WEB_ORIGIN"]["scope"],
+                          envs["FOUNDER_HUB_WEB_ORIGIN"]["value"]),
+                         ("GENERAL", "RUN_TIME", "https://hub.example"))
         # Re-deploys update both values in place without duplicating keys.
         updated = module.update_web_image(
             result, tag, {**base, "SHOTS_AUTH_SERVICE_TOKEN": token_v2,

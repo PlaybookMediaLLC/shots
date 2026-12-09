@@ -24,6 +24,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/docsync"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/githubapp"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/httpapi"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/hubclient"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/mcp"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/media"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/notifications"
@@ -99,6 +100,13 @@ func run(ctx context.Context) error {
 	if nangoKey := os.Getenv("NANGO_API_KEY"); nangoKey != "" {
 		configuration.WithFounderHubNango(product.NewFounderHubNangoClient(nangoKey, os.Getenv("NANGO_API_BASE"), os.Getenv("NANGO_CONNECT_URL")))
 	}
+	hubClient, err := hubclient.FromEnv()
+	if err != nil {
+		return fmt.Errorf("invalid founder hub internal client config: %w", err)
+	}
+	if hubClient != nil {
+		configuration.WithFounderHubClient(hubClient)
+	}
 	if objects != nil {
 		configuration.WithObjectStore(objects)
 	}
@@ -135,9 +143,8 @@ func run(ctx context.Context) error {
 	}
 	configuration.WithWebhooks(webhookKey, nil)
 	// End-to-end runs publish drafts through the local provider fixture (RFC 025).
-	if os.Getenv("PLATFORM_E2E_DRAFT_PLATFORM") == "enabled" {
-		product.EnableE2EDraftPlatform()
-	}
+	// Fail closed in production so test fixtures can never be enabled on live pods.
+	product.EnableE2EDraftPlatformFromEnv()
 	// Content draft collaboration (RFC 013): only the backend can sign tokens.
 	if key := os.Getenv("COLLAB_TOKEN_SECRET"); key != "" {
 		configuration.WithCollabKey([]byte(key))

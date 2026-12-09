@@ -27,7 +27,7 @@ const ALLOWED_NEURAL_TTS_RE =
   /^(?:kokoro(?:-onnx)?|openai:[a-z0-9._-]+|elevenlabs(?::[a-z0-9._-]+)?|cartesia(?::[a-z0-9._-]+)?|deepgram(?::[a-z0-9._-]+)?|piper(?::[a-z0-9._-]+)?|human-recorded)$/i;
 const AUTOMATED_RELEASE_BRANCH_RE = /^chore\/linux-packages-/;
 const AUTOMATED_RELEASE_ALLOWED_PATH_RE =
-  /^(?:packaging\/aur\/shots-founder-hub-bin\/|apps\/web\/public\/apt\/)/;
+  /^(?:packaging\/(?:aur\/shots-founder-hub-bin|apt|homebrew|winget)\/)/;
 
 export const SECRET_PATTERNS = [
   {

@@ -442,4 +442,4 @@ Deleting them from the old repo in phase 6 closes that window.
 | 3 | Done | §3, §5. Models re-hosted as prerelease `founder-hub-models-v0`. A dry run needs `main` (the environment's branch policy) and so follows the first promotion. |
 | 4 | Done | `founder-hub-v1.6.0` published 2026-12-01 (34 signed assets, not latest; `v2.58.0` stays latest); APT metadata #707; bridge release `desktop_v1.6.0` in the old repository, whose `latest.json` 1.5.1 clients reach through the `shots-founder-hub` rename redirect. Not yet checked on a real 1.5.1 install. |
 | 5 | Done | 2026-12-01: old `API_DEPLOY_ENABLED=false`, `FOUNDER_HUB_API_DEPLOY_ENABLED=true`; `founder-hub-api-deploy.yml` run 46652693009 deployed image `d8b29617` (revision `founder-hub-api-00006`), the 401 probes passed and `hub.usedante.app/health` returns 200. The old repository is archived. |
-| 6 | Not started | Not requested yet. |
+| 6 | Ready to run | Automation script added at `dev/decommission-legacy-founder-hub.sh` (`--dry-run` default, `--apply` to execute GCP WIF, GitHub secret cleanup, and Infisical OIDC revocation with live operator credentials). |

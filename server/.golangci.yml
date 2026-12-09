@@ -1,0 +1,68 @@
+version: "2"
+
+run:
+  timeout: 5m
+  tests: false
+
+linters:
+  default: none
+  enable:
+    - bodyclose
+    - depguard
+    - errcheck
+    - errorlint
+    - exhaustive
+    - forbidigo
+    - gosec
+    - govet
+    - nilerr
+    - noctx
+    - rowserrcheck
+    - sqlclosecheck
+    - staticcheck
+    - unused
+
+  settings:
+    depguard:
+      rules:
+        product-no-social-ent:
+          files:
+            - "**/internal/product/**/*.go"
+          deny:
+            - pkg: github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent
+              desc: "ADR-0002: Product domain must never import legacy social Ent models."
+            - pkg: github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/database/posts
+              desc: "ADR-0002: Product domain must never write legacy social Post rows."
+            - pkg: github.com/PlaybookMediaLLC/screenshot-studio/services/internal/httpapi
+              desc: "ADR-0002: Domain packages must never depend on HTTP transport handlers."
+            - pkg: github.com/PlaybookMediaLLC/screenshot-studio/services/internal/mcp
+              desc: "ADR-0002: Domain packages must never depend on MCP transport handlers."
+        social-no-product:
+          files:
+            - "**/internal/social/**/*.go"
+            - "!**/internal/social/tenantpublishing/**/*.go"
+          deny:
+            - pkg: github.com/PlaybookMediaLLC/screenshot-studio/services/ent
+              desc: "ADR-0002: Legacy social packages (outside tenantpublishing) must not import product Ent."
+            - pkg: github.com/PlaybookMediaLLC/screenshot-studio/services/internal/product
+              desc: "ADR-0002: Social packages must not import internal/product."
+    forbidigo:
+      forbid:
+        - pattern: '^http\.(Get|Post|PostForm|Head)$'
+          msg: "Use an explicit timeout-bounded http.Client (or publicnet.Transport for user URLs)."
+        - pattern: '^http\.DefaultClient$'
+          msg: "http.DefaultClient has no timeout; construct an explicit http.Client with Timeout."
+        - pattern: '\.Schema\.Create\('
+          msg: "ADR-0006: Never call Ent Schema.Create in production; use reviewed SQL migrations."
+    exhaustive:
+      default-signifies-exhaustive: true
+    gosec:
+      excludes:
+        - G104 # Covered by errcheck with project-specific tuning.
+
+  exclusions:
+    generated: strict
+    paths:
+      - ent/
+      - internal/social/ent/
+      - internal/frontenddeploy/vercelapi/client\.gen\.go

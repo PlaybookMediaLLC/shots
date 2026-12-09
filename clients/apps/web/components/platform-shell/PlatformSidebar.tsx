@@ -3,40 +3,55 @@
 import { publicImageUrl } from '@/lib/assets/public-image'
 import { accessAllows } from '@/lib/auth/permissions'
 
+import { PaletteIcon } from '@phosphor-icons/react/dist/ssr/Palette'
+import { RocketLaunchIcon } from '@phosphor-icons/react/dist/ssr/RocketLaunch'
+import { SparkleIcon } from '@phosphor-icons/react/dist/ssr/Sparkle'
 import {
   ActivityIcon,
   AutomateIcon,
   CampaignsIcon,
+  CategoryIcon,
   ChevronDownIcon,
   CreateIcon,
   HomeIcon,
+  HubIcon,
   LibraryIcon,
   MenuIcon,
   OutwardIcon,
   PublishIcon,
   SettingsIcon,
   SidebarIcon,
-  StoreIcon,
 } from './icons'
 import {
-  AREA_LINKS,
-  automateLinks,
   type AreaLink,
   areaLocked,
-  campaignLinks,
   createLinks,
   PLATFORM_DESTINATIONS,
   platformArea,
-  publishLinks,
-  STORE_SCREENSHOTS,
+  platformHref,
   withPublishAccess,
 } from '@/lib/platform/navigation'
-import { AreaSubNav, useActiveAreaLink } from '@/components/platform-hub/AreaNavigation'
+import { prepareLinkNavigation } from '@/lib/platform/navigation-guard'
+import {
+  areaDefaultMode,
+  useWorkspaceMode,
+  type WorkspaceMode,
+} from '@/lib/platform/workspace-mode'
+import { AreaSubNav } from '@/components/platform-hub/AreaNavigation'
 import { SearchButton, ShellActions, ShellSearch } from './ShellActions'
 import Image from 'next/image'
 import { useTranslations } from 'next-intl'
-import { usePathname } from 'next/navigation'
-import { Suspense, useCallback, useState, useSyncExternalStore } from 'react'
+import { usePathname, useRouter, useSearchParams } from 'next/navigation'
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type RefObject,
+} from 'react'
+import { toast } from 'sonner'
 import { NotificationCenter } from '@/components/notifications/NotificationCenter'
 import { AccountMenu } from '@/components/auth/AccountMenu'
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
@@ -46,7 +61,11 @@ import { useVoiceSettings } from '@/lib/voice/client'
 import { cn } from '@/lib/utils'
 import { usePreferences } from '@/components/settings/PreferencesProvider'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
-import { DYNAMIC_NAVIGATION_QUERY } from '@/lib/settings/appearance'
+import {
+  DYNAMIC_NAVIGATION_QUERY,
+  resolveNavigationLayout,
+  withoutLocale,
+} from '@/lib/settings/appearance'
 import type { navigationLayoutSchema } from '@/lib/api/contracts/settings-platform'
 import type { z } from 'zod'
 import { surface } from './shell-config'
@@ -56,6 +75,7 @@ import { ProductTourMenu } from './ProductTour'
 import { SidebarLink } from './SidebarLink'
 import { SidebarRecents } from './SidebarRecents'
 import { AssistantLauncher } from '@/components/assistant/AssistantBar'
+import { FounderHubNav } from '@/components/founder-hub/FounderHubNav'
 import { SettingsNav } from '@/components/settings/SettingsNav'
 import { RememberVisits } from './PageVisits'
 import { ThemeToggle } from './ThemeToggle'
@@ -80,20 +100,103 @@ const ICONS = {
 }
 const withIcons = (items: readonly (typeof PLATFORM_DESTINATIONS)[number][]) =>
   items.map((item) => ({ ...item, icon: ICONS[item.key] }))
-type NavGroup = { items: ReturnType<typeof withIcons>; label?: string }
+type NavGroup = { items: ReturnType<typeof withIcons> }
 const AREAS_GROUP: NavGroup = { items: withIcons(PLATFORM_DESTINATIONS.slice(0, 6)) }
-const WORKSPACE_GROUP: NavGroup = {
-  items: withIcons(PLATFORM_DESTINATIONS.slice(6)),
-  label: 'Workspace',
+
+const STUDIO_KEYS = new Set<NavItem['key']>(['home', 'create', 'library', 'publish'])
+const STUDIO_NO_CAMPAIGNS_KEYS = new Set<NavItem['key']>([...STUDIO_KEYS, 'automate'])
+const LAUNCHES_KEYS = new Set<NavItem['key']>(['home', 'campaigns', 'automate'])
+
+function ModeSwitcher({
+  collapsed,
+  mode,
+  onSelect,
+}: {
+  collapsed: boolean
+  mode: WorkspaceMode
+  onSelect: (next: WorkspaceMode) => void
+}) {
+  if (collapsed) {
+    const next: WorkspaceMode = mode === 'studio' ? 'launches' : 'studio'
+    const Icon = mode === 'studio' ? PaletteIcon : RocketLaunchIcon
+    return (
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            aria-label={`Workspace mode: ${mode === 'studio' ? 'Studio' : 'Launches'}. Switch to ${next === 'studio' ? 'Studio' : 'Launches'}`}
+            className="mx-auto grid size-9 place-items-center rounded-lg border border-border bg-card text-foreground transition-colors hover:bg-foreground/[0.06]"
+            data-testid="workspace-mode-switcher"
+            data-tour-id="mode-switcher"
+            onClick={() => onSelect(next)}
+            size={null}
+            type="button"
+            variant="custom"
+          >
+            <Icon aria-hidden="true" className="size-4" />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent side="right">
+          {mode === 'studio'
+            ? 'Studio mode — click for Launches'
+            : 'Launches mode — click for Studio'}
+        </TooltipContent>
+      </Tooltip>
+    )
+  }
+
+  return (
+    <div
+      aria-label="Workspace mode"
+      className="grid grid-cols-2 gap-1 rounded-xl border border-border bg-foreground/[0.03] p-1"
+      data-testid="workspace-mode-switcher"
+      data-tour-id="mode-switcher"
+      role="group"
+    >
+      <Button
+        aria-pressed={mode === 'studio'}
+        className={cn(
+          'flex h-8 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-medium transition-colors',
+          mode === 'studio'
+            ? 'bg-card text-foreground shadow-xs ring-1 ring-border'
+            : 'text-muted-foreground hover:text-foreground'
+        )}
+        onClick={() => onSelect('studio')}
+        size={null}
+        type="button"
+        variant="custom"
+      >
+        <PaletteIcon aria-hidden="true" className="size-3.5 shrink-0" />
+        Studio
+      </Button>
+      <Button
+        aria-pressed={mode === 'launches'}
+        className={cn(
+          'flex h-8 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-medium transition-colors',
+          mode === 'launches'
+            ? 'bg-card text-foreground shadow-xs ring-1 ring-border'
+            : 'text-muted-foreground hover:text-foreground'
+        )}
+        onClick={() => onSelect('launches')}
+        size={null}
+        type="button"
+        variant="custom"
+      >
+        <RocketLaunchIcon aria-hidden="true" className="size-3.5 shrink-0" />
+        Launches
+      </Button>
+    </div>
+  )
 }
 
 function NavLink({
+  activeOverride,
   collapsed,
   item: { href, icon, key },
   locked,
   onNavigate,
   subs,
 }: {
+  activeOverride?: boolean
   collapsed: boolean
   item: NavItem
   /** The plan does not include the area: it is marked Pro and opens the plan page. */
@@ -104,11 +207,8 @@ function NavLink({
 }) {
   const t = useTranslations('platformNavigation')
   const pathname = usePathname()
-  const active = platformArea(pathname) === platformArea(href)
+  const active = activeOverride ?? platformArea(pathname) === platformArea(href)
   const listed = active && subs && !collapsed && !locked
-  // Store screenshots is pinned under Create; when it is the page, Create is its section.
-  const pinned = key === 'create' && !locked && !listed
-  const storeActive = useActiveAreaLink([STORE_SCREENSHOTS]) === STORE_SCREENSHOTS.href
   return (
     <>
       <NavRow
@@ -127,122 +227,425 @@ function NavLink({
         label={t(key)}
         name={locked ? `${t(key)} (Pro)` : undefined}
         onNavigate={onNavigate}
-        section={Boolean(listed) || (pinned && storeActive)}
+        section={Boolean(listed)}
         tourId={`nav-${key}`}
       />
-      {listed ? (
-        <AreaSubNav items={subs} label={t(key)} onNavigate={onNavigate} />
-      ) : pinned ? (
-        <StoreScreenshotsLink
-          active={storeActive}
-          collapsed={collapsed}
-          label={t(key)}
-          onNavigate={onNavigate}
-        />
-      ) : null}
+      {listed ? <AreaSubNav items={subs} label={t(key)} onNavigate={onNavigate} /> : null}
     </>
   )
 }
 
-/** Store screenshots stays pinned under Create, one click from every page and in the icon rail. */
-function StoreScreenshotsLink({
+function BrandNavRow({
   active,
   collapsed,
-  label,
   onNavigate,
+  paidPlan,
 }: {
   active: boolean
   collapsed: boolean
-  label: string
   onNavigate?: () => void
+  paidPlan: boolean
 }) {
-  return collapsed ? (
+  const brandLocked = !paidPlan
+  const row = (
     <NavRow
       active={active}
-      collapsed
-      href={STORE_SCREENSHOTS.href}
-      icon={StoreIcon}
-      label={STORE_SCREENSHOTS.label}
+      badge={
+        brandLocked ? (
+          <span aria-hidden="true" className="platform-pro-badge ms-auto">
+            Pro
+          </span>
+        ) : null
+      }
+      collapsed={collapsed}
+      href={
+        brandLocked
+          ? `/upgrade?from=${encodeURIComponent('/library?view=brand')}`
+          : '/library?view=brand'
+      }
+      icon={CategoryIcon}
+      label="Brand"
+      name={brandLocked ? 'Brand (Pro)' : undefined}
       onNavigate={onNavigate}
     />
-  ) : (
-    <AreaSubNav items={[STORE_SCREENSHOTS]} label={label} onNavigate={onNavigate} />
+  )
+  if (!collapsed || !brandLocked) return row
+  return (
+    <div className="relative">
+      {row}
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute end-1 top-1 size-1.5 rounded-full bg-primary ring-2 ring-[var(--sidebar)]"
+      />
+    </div>
   )
 }
 
-function Navigation({
-  campaignsEnabled,
+function isFounderHubAppPath(pathname: string): boolean {
+  const path = withoutLocale(pathname).replace(/\/+$/, '') || '/'
+  return path === '/hub' || path.startsWith('/hub/')
+}
+
+function SharedBottomRail({
+  brandActive,
   collapsed,
-  deniedPermissions,
-  draftsEnabled,
-  draftsPlan,
   onNavigate,
   paidPlan,
-  role,
-  workspaceId,
 }: {
+  brandActive: boolean
+  collapsed: boolean
+  onNavigate?: () => void
+  paidPlan: boolean
+}) {
+  const t = useTranslations('platformNavigation')
+
+  return (
+    <div className="grid gap-0.5 border-t border-border/70 pt-2">
+      <NavRow
+        active={false}
+        collapsed={collapsed}
+        href="/hub"
+        icon={HubIcon}
+        label="Founder Hub"
+        onNavigate={onNavigate}
+        tourId="nav-founder-hub"
+      />
+      <BrandNavRow
+        active={brandActive}
+        collapsed={collapsed}
+        onNavigate={onNavigate}
+        paidPlan={paidPlan}
+      />
+      <NavRow
+        active={false}
+        collapsed={collapsed}
+        href="/settings"
+        icon={SettingsIcon}
+        label={t('settings')}
+        onNavigate={onNavigate}
+        tourId="nav-settings"
+      />
+    </div>
+  )
+}
+
+type NavigationProps = {
   campaignsEnabled: boolean
   collapsed: boolean
   deniedPermissions: readonly string[]
   draftsEnabled: boolean
   draftsPlan: boolean
+  hideBottomRail?: boolean
+  initialMode: WorkspaceMode
   onNavigate?: () => void
   paidPlan: boolean
   role: string
+  userId?: string
   workspaceId?: string
+}
+
+function OuterRailBrandRowContent({ paidPlan }: { paidPlan: boolean }) {
+  const searchParams = useSearchParams()
+  return <BrandNavRow active={searchParams.get('view') === 'brand'} collapsed paidPlan={paidPlan} />
+}
+
+function OuterRailBrandRow({
+  area,
+  paidPlan,
+}: {
+  area: ReturnType<typeof platformArea>
+  paidPlan: boolean
+}) {
+  const fallback = <BrandNavRow active={false} collapsed paidPlan={paidPlan} />
+  if (area !== 'library') return fallback
+  return (
+    <Suspense fallback={fallback}>
+      <OuterRailBrandRowContent paidPlan={paidPlan} />
+    </Suspense>
+  )
+}
+
+function NavigationToggleButton({
+  buttonRef,
+  expanded,
+  onToggle,
+  ready,
+}: {
+  buttonRef?: RefObject<HTMLButtonElement | null>
+  expanded: boolean
+  onToggle: () => void
+  ready: boolean
 }) {
   const t = useTranslations('platformNavigation')
-  const area = platformArea(usePathname())
+  const label = expanded ? t('collapse') : t('expand')
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          aria-expanded={expanded}
+          aria-label={label}
+          className="touch-hitbox grid size-8 shrink-0 place-items-center rounded-lg text-muted-foreground hover:text-foreground"
+          disabled={!ready}
+          onClick={onToggle}
+          ref={buttonRef}
+          size={null}
+          type="button"
+          variant="custom"
+        >
+          <SidebarIcon className="size-4" aria-hidden="true" />
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent side="right">{label}</TooltipContent>
+    </Tooltip>
+  )
+}
+
+function SidebarFooterCards({
+  onNavigate,
+  paidPlan,
+  workspaceId,
+}: {
+  onNavigate?: () => void
+  paidPlan: boolean
+  workspaceId?: string
+}) {
+  return (
+    <>
+      {!paidPlan ? <PlanCard /> : null}
+      {paidPlan && workspaceId ? (
+        <WorkspaceReadinessCard onNavigate={onNavigate} workspaceId={workspaceId} />
+      ) : null}
+    </>
+  )
+}
+
+/**
+ * Far-left slim utility rail for the expanded desktop dual-rail sidebar:
+ * owns global identity, Search, Notifications, Brand, Settings, Theme, and
+ * Account so nothing is duplicated in the inner navigation panel.
+ */
+function DualRailUtilityBar({
+  brand,
+  notificationIdentity,
+  organizationName,
+  paidPlan,
+}: {
+  brand: SidebarBrand
+  notificationIdentity?: { userId: string; workspaceId: string }
+  organizationName: string
+  paidPlan: boolean
+}) {
+  const t = useTranslations('platformNavigation')
+  const pathname = usePathname()
+  const area = platformArea(pathname)
+  const inSettings = area === 'settings'
+  const inFounderHub = isFounderHubAppPath(pathname)
+
+  return (
+    <div
+      data-dual-rail="utility"
+      className={cn(
+        'flex h-full min-h-0 w-[var(--platform-nav-utility)] shrink-0 flex-col items-center gap-3 overflow-x-hidden overflow-y-auto overscroll-contain border-e border-border/70 px-1 pt-3.5 pb-3',
+        process.env.NODE_ENV === 'development' && 'pb-14'
+      )}
+    >
+      <div className="flex shrink-0 flex-col items-center gap-1.5">
+        <div className="grid size-8 place-items-center">
+          <Brand brand={brand} collapsed />
+        </div>
+        <div aria-hidden="true" className="my-1 h-px w-5 bg-border" />
+        <SearchButton />
+        <NotificationCenter initialIdentity={notificationIdentity} side="right" />
+        {inSettings || inFounderHub ? null : <ProductTourMenu align="start" />}
+      </div>
+
+      <div className="mt-auto flex shrink-0 flex-col items-center gap-1.5">
+        <nav aria-label="Utilities" className="flex flex-col items-center gap-1.5">
+          <NavRow
+            active={inFounderHub}
+            collapsed
+            href="/hub"
+            icon={HubIcon}
+            label="Founder Hub"
+            section={inFounderHub}
+            tourId="nav-founder-hub"
+          />
+          <OuterRailBrandRow area={area} paidPlan={paidPlan} />
+          <NavRow
+            active={inSettings}
+            collapsed
+            href="/settings"
+            icon={SettingsIcon}
+            label={t('settings')}
+            section={inSettings}
+            tourId="nav-settings"
+          />
+        </nav>
+        <div aria-hidden="true" className="my-1 h-px w-5 bg-border" />
+        <ThemeToggle />
+        <WorkspaceSwitcher collapsed organizationName={organizationName} />
+      </div>
+    </div>
+  )
+}
+
+function DualRailPanelFooter({
+  paidPlan,
+  workspaceId,
+}: {
+  paidPlan: boolean
+  workspaceId?: string
+}) {
+  const pathname = usePathname()
+  const settings = platformArea(pathname) === 'settings'
+  if (settings || isFounderHubAppPath(pathname)) return null
+  return (
+    <div className="mt-2 grid w-full min-w-0 shrink-0 grid-cols-[minmax(0,1fr)] gap-2">
+      <SidebarFooterCards paidPlan={paidPlan} workspaceId={workspaceId} />
+      <a
+        className="flex w-fit items-center gap-1.5 ps-2 pt-1 text-sm text-muted-foreground transition-colors hover:text-foreground"
+        href="/docs"
+        rel="noopener"
+        target="_blank"
+      >
+        Documentation <OutwardIcon aria-hidden="true" className="size-3.5 shrink-0" />
+      </a>
+    </div>
+  )
+}
+
+function LibraryNavigation(props: NavigationProps) {
+  const searchParams = useSearchParams()
+  return <NavigationContent {...props} isBrandView={searchParams.get('view') === 'brand'} />
+}
+
+/** Isolates `useSearchParams()` to Library routes so query changes elsewhere do not re-render the sidebar. */
+function Navigation(props: NavigationProps) {
+  const pathname = usePathname()
+  if (platformArea(pathname) === 'library') {
+    return (
+      <Suspense fallback={<NavigationContent {...props} isBrandView={false} />}>
+        <LibraryNavigation {...props} />
+      </Suspense>
+    )
+  }
+  return <NavigationContent {...props} isBrandView={false} />
+}
+
+function NavigationContent({
+  campaignsEnabled,
+  collapsed,
+  deniedPermissions,
+  draftsEnabled,
+  draftsPlan,
+  hideBottomRail = false,
+  initialMode,
+  isBrandView,
+  onNavigate,
+  paidPlan,
+  role,
+  userId,
+  workspaceId,
+}: NavigationProps & { isBrandView: boolean }) {
+  const t = useTranslations('platformNavigation')
+  const pathname = usePathname()
+  const router = useRouter()
+  const area = platformArea(pathname)
+  // Brand sits on the shared bottom rail across both modes, like Home and Settings.
+  const modeArea = isBrandView ? undefined : area
+  const [mode, setMode] = useWorkspaceMode(campaignsEnabled, modeArea, initialMode)
+  const mountedRef = useRef(true)
+  const switchSeqRef = useRef(0)
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
   // Create lists Voice notes only while it is open, so other pages never ask.
   const voice = useVoiceSettings(area === 'create' && paidPlan)
+  // Dedicated Founder Hub application experience swaps the panel for its own navigation.
+  if (isFounderHubAppPath(pathname)) {
+    return (
+      <div className="flex h-full min-h-0 flex-col gap-3">
+        <AssistantLauncher collapsed={collapsed} onNavigate={onNavigate} />
+        <div className="min-h-0 flex-1">
+          <FounderHubNav collapsed={collapsed} onNavigate={onNavigate} />
+        </div>
+      </div>
+    )
+  }
+
   // As in Polar, settings swap the destinations for their own sections.
   if (area === 'settings') {
     return (
       <div className="flex h-full min-h-0 flex-col gap-3">
         <AssistantLauncher collapsed={collapsed} onNavigate={onNavigate} />
         <div className="min-h-0 flex-1">
-          <SettingsNav collapsed={collapsed} onNavigate={onNavigate} />
+          <SettingsNav
+            collapsed={collapsed}
+            deniedPermissions={deniedPermissions}
+            draftsEnabled={draftsEnabled}
+            onNavigate={onNavigate}
+            paidPlan={paidPlan}
+            role={role}
+            userId={userId}
+          />
         </div>
       </div>
     )
   }
-  const navGroup = (group: NavGroup) => (
-    <div className="grid gap-0.5">
-      {group.label && !collapsed ? (
-        <p className="platform-eyebrow mb-1 px-3">{t('workspace')}</p>
-      ) : null}
-      {group.items
-        .filter((item) => campaignsEnabled || item.href !== '/campaigns')
-        .map((item) => withPublishAccess(item, draftsEnabled))
-        .map((item) => (
-          <NavLink
-            collapsed={collapsed}
-            item={item}
-            key={item.href}
-            locked={areaLocked(item.key, { draftsEnabled, draftsPlan, paidPlan })}
-            onNavigate={onNavigate}
-            subs={
-              item.key === 'publish'
-                ? draftsEnabled
-                  ? publishLinks()
-                  : undefined
-                : item.key === 'campaigns'
-                  ? campaignLinks(draftsEnabled)
-                  : item.key === 'automate'
-                    ? automateLinks(accessAllows({ deniedPermissions, role }, 'workspace:update'))
-                    : item.key === 'create'
-                      ? createLinks(voice.data?.workspace.voiceNotes ?? false)
-                      : AREA_LINKS[item.key]
-            }
-          />
-        ))}
-    </div>
-  )
+
+  const handleSelectMode = (next: WorkspaceMode) => {
+    if (next === mode) {
+      switchSeqRef.current += 1
+      return
+    }
+    const owner = areaDefaultMode(modeArea)
+    if (!owner || owner === next) {
+      switchSeqRef.current += 1
+      setMode(next)
+      return
+    }
+    const seq = ++switchSeqRef.current
+    void prepareLinkNavigation()
+      .then(() => {
+        if (!mountedRef.current || seq !== switchSeqRef.current) return
+        setMode(next)
+        onNavigate?.()
+        router.push(platformHref(pathname, '/home'))
+      })
+      .catch((caught: unknown) => {
+        if (!mountedRef.current || seq !== switchSeqRef.current) return
+        toast.error(
+          caught instanceof Error ? caught.message : 'Save your work before switching modes.'
+        )
+      })
+  }
+
+  const normalizedPath = withoutLocale(pathname).replace(/\/+$/, '') || '/'
+  const isReleaseInbox =
+    normalizedPath === '/campaigns/releases' || normalizedPath.startsWith('/releases/')
+  const allowedKeys = !campaignsEnabled
+    ? STUDIO_NO_CAMPAIGNS_KEYS
+    : mode === 'launches'
+      ? LAUNCHES_KEYS
+      : STUDIO_KEYS
+  const visibleAreas = AREAS_GROUP.items
+    .filter((item) => allowedKeys.has(item.key))
+    .map((item) => withPublishAccess(item, draftsEnabled))
+  const releasesLocked = areaLocked('campaigns', { draftsEnabled, draftsPlan, paidPlan })
+
   return (
     <nav aria-label={t('workspace')} className="flex h-full min-h-0 flex-col gap-3">
-      {/* Only the areas scroll, so Activity and Settings are never cut off on a short window.
+      {campaignsEnabled ? (
+        <div className="shrink-0">
+          <ModeSwitcher collapsed={collapsed} mode={mode} onSelect={handleSelectMode} />
+        </div>
+      ) : null}
+      {/* Only the areas scroll, so Brand and Settings are never cut off on a short window.
           The fade says there is more below; the padding clears it at rest. */}
-      <div className="flex min-h-24 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain pb-6 [mask-image:linear-gradient(to_bottom,black_calc(100%-1.5rem),transparent)]">
+      <div className="-mx-1.5 flex min-h-24 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-1.5 pt-1.5 pb-6 scroll-pb-6 [mask-image:linear-gradient(to_bottom,black_calc(100%-1.5rem),transparent)]">
         <ShellActions
           collapsed={collapsed}
           campaignsEnabled={campaignsEnabled}
@@ -254,7 +657,51 @@ function Navigation({
           role={role}
         />
         <AssistantLauncher collapsed={collapsed} onNavigate={onNavigate} />
-        {navGroup(AREAS_GROUP)}
+        <div className="grid gap-0.5">
+          {visibleAreas.map((item) => (
+            <div className="contents" key={item.href}>
+              <NavLink
+                activeOverride={
+                  (item.key === 'campaigns' && isReleaseInbox) ||
+                  (item.key === 'library' && isBrandView)
+                    ? false
+                    : undefined
+                }
+                collapsed={collapsed}
+                item={item}
+                locked={areaLocked(item.key, { draftsEnabled, draftsPlan, paidPlan })}
+                onNavigate={onNavigate}
+                subs={
+                  item.key === 'create'
+                    ? createLinks(voice.data?.workspace.voiceNotes ?? false)
+                    : undefined
+                }
+              />
+              {mode === 'launches' && item.key === 'home' && campaignsEnabled ? (
+                <NavRow
+                  active={isReleaseInbox}
+                  badge={
+                    releasesLocked ? (
+                      <span aria-hidden="true" className="platform-pro-badge ms-auto">
+                        Pro
+                      </span>
+                    ) : null
+                  }
+                  collapsed={collapsed}
+                  href={
+                    releasesLocked
+                      ? `/upgrade?from=${encodeURIComponent('/campaigns/releases')}`
+                      : '/campaigns/releases'
+                  }
+                  icon={SparkleIcon}
+                  label="Releases"
+                  name={releasesLocked ? 'Releases (Pro)' : undefined}
+                  onNavigate={onNavigate}
+                />
+              ) : null}
+            </div>
+          ))}
+        </div>
         {collapsed ? null : (
           <SidebarRecents
             initialWorkspaceId={workspaceId}
@@ -263,7 +710,16 @@ function Navigation({
           />
         )}
       </div>
-      <div className="shrink-0">{navGroup(WORKSPACE_GROUP)}</div>
+      {hideBottomRail ? null : (
+        <div className="shrink-0">
+          <SharedBottomRail
+            brandActive={isBrandView}
+            collapsed={collapsed}
+            onNavigate={onNavigate}
+            paidPlan={paidPlan}
+          />
+        </div>
+      )}
     </nav>
   )
 }
@@ -282,7 +738,7 @@ function WorkspaceSwitcher({
   const { data: session, isPending } = useHydratedSession()
   const triggerClassName = cn(
     'flex h-11 w-full min-w-0 items-center gap-2.5 rounded-xl px-2 text-start transition-colors hover:bg-foreground/[0.05]',
-    collapsed && 'mx-auto size-10 justify-center px-0'
+    collapsed && 'mx-auto size-9 justify-center px-0'
   )
   const row = (
     <>
@@ -302,10 +758,7 @@ function WorkspaceSwitcher({
               {session?.user.email ?? 'Account'}
             </span>
           </span>
-          <ChevronDownIcon
-            className="size-3.5 shrink-0 text-muted-foreground"
-            aria-hidden="true"
-          />
+          <ChevronDownIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
         </>
       )}
     </>
@@ -353,20 +806,24 @@ function SidebarFooter({
   collapsed,
   navigation,
   onNavigate,
+  onToggleNavigation,
   organizationName,
   paidPlan,
+  toggleButtonRef,
   workspaceId,
 }: {
   collapsed: boolean
-  navigation?: { expanded: boolean; ready: boolean; setTemporary: (value: boolean) => void }
+  navigation?: { expanded: boolean; ready: boolean }
   onNavigate?: () => void
+  onToggleNavigation?: () => void
   organizationName: string
   paidPlan: boolean
+  toggleButtonRef?: RefObject<HTMLButtonElement | null>
   workspaceId?: string
 }) {
-  const t = useTranslations('platformNavigation')
-  // As in Polar, the settings sidebar drops the plan card and the docs link.
-  const settings = platformArea(usePathname()) === 'settings'
+  const pathname = usePathname()
+  const inFounderHub = isFounderHubAppPath(pathname)
+  const settings = platformArea(pathname) === 'settings' || inFounderHub
   return (
     <div
       className={cn(
@@ -376,9 +833,8 @@ function SidebarFooter({
         process.env.NODE_ENV === 'development' && 'mb-12'
       )}
     >
-      {!collapsed && !paidPlan && !settings ? <PlanCard /> : null}
-      {!collapsed && paidPlan && !settings && workspaceId ? (
-        <WorkspaceReadinessCard onNavigate={onNavigate} workspaceId={workspaceId} />
+      {!collapsed && !settings ? (
+        <SidebarFooterCards onNavigate={onNavigate} paidPlan={paidPlan} workspaceId={workspaceId} />
       ) : null}
       <div
         className={cn(
@@ -401,26 +857,13 @@ function SidebarFooter({
         {/* The settings sidebar lists its own sections, not the places the tours show. */}
         {settings ? null : <ProductTourMenu />}
         <ThemeToggle />
-        {navigation ? (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                aria-expanded={navigation.expanded}
-                aria-label={navigation.expanded ? t('collapse') : t('expand')}
-                disabled={!navigation.ready}
-                className="touch-hitbox grid size-8 shrink-0 place-items-center rounded-lg text-muted-foreground hover:text-foreground"
-                onClick={() => navigation.setTemporary(!navigation.expanded)}
-                size={null}
-                type="button"
-                variant="custom"
-              >
-                <SidebarIcon className="size-4" aria-hidden="true" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent side="right">
-              {navigation.expanded ? t('collapse') : t('expand')}
-            </TooltipContent>
-          </Tooltip>
+        {navigation && onToggleNavigation ? (
+          <NavigationToggleButton
+            buttonRef={toggleButtonRef}
+            expanded={navigation.expanded}
+            onToggle={onToggleNavigation}
+            ready={navigation.ready}
+          />
         ) : null}
       </div>
       <div className="border-t border-border pt-2">
@@ -464,6 +907,8 @@ export interface PlatformSidebarProps {
   campaignsEnabled: boolean
   /** Show Drafts; content drafts are behind PLATFORM_CONTENT_DRAFTS. */
   draftsEnabled?: boolean
+  /** The mode the workspace-mode cookie names, for zero-CLS SSR. */
+  initialMode?: WorkspaceMode
   /** The layout the navigation cookie names, for the first paint. */
   initialNavigation?: z.infer<typeof navigationLayoutSchema>
   /** Who is signed in where, from the server, for the notification count. */
@@ -486,20 +931,20 @@ function subscribeNavigation(callback: () => void) {
   return () => window.removeEventListener('shots:navigation', callback)
 }
 
-/** Keep the user's toggle across destinations and editor/page shell remounts. */
+/**
+ * Keep the user's temporary sidebar toggle scoped per workspace and shell
+ * variant so expanding the rail inside an editor does not affect page routes.
+ */
 function useNavigationExpanded(
   initial: z.infer<typeof navigationLayoutSchema>,
   variant: 'editor' | 'page'
 ) {
   const { preferences, status } = usePreferences()
   const { data: session } = useHydratedSession()
-  const layout =
-    variant === 'editor' && !preferences?.version && initial === 'expanded'
-      ? 'compact'
-      : (preferences?.navigation ?? initial)
+  const layout = resolveNavigationLayout(initial, preferences?.navigation, variant)
   const wide = useMediaQuery(DYNAMIC_NAVIGATION_QUERY)
   const key = session
-    ? `shots:nav:${session.user.id}:${session.session.activeOrganizationId}:${preferences?.navigation ?? initial}`
+    ? `shots:nav:${session.user.id}:${session.session.activeOrganizationId}:${variant}:${layout}`
     : null
   const temporary = useSyncExternalStore(
     subscribeNavigation,
@@ -532,15 +977,26 @@ function useNavigationExpanded(
 }
 
 /**
- * Desktop: section icons in the fixed rail, with labels in tooltips.
- * Mobile: a full drawer of the same links.
+ * Desktop expanded: dual-rail navigation (slim global utility rail + contextual panel).
+ * Desktop compact: single slim icon rail with tooltips (default inside editors).
+ * Mobile: full-height navigation drawer.
  */
+function PanelHeading({ brandName }: { brandName: string }) {
+  const pathname = usePathname()
+  return (
+    <span className="truncate text-[0.9375rem] font-semibold tracking-[-0.01em] text-foreground">
+      {isFounderHubAppPath(pathname) ? 'Founder Hub' : brandName}
+    </span>
+  )
+}
+
 export function PlatformSidebar({
   brand = { name: 'Shots' },
   campaignsEnabled,
   deniedPermissions = [],
   draftsEnabled = false,
   draftsPlan = true,
+  initialMode = 'studio',
   initialNavigation = 'expanded',
   notificationIdentity,
   organizationName = 'Workspace',
@@ -551,8 +1007,22 @@ export function PlatformSidebar({
   const t = useTranslations('platformNavigation')
   // Keep the same account position in every workspace.
   const [mobileOpen, setMobileOpen] = useState(false)
+  const isDesktop = useMediaQuery('(min-width: 768px)')
   const navigation = useNavigationExpanded(initialNavigation, variant)
   const collapsed = !navigation.expanded
+  const toggleButtonRef = useRef<HTMLButtonElement | null>(null)
+  const restoreToggleFocusRef = useRef(false)
+
+  useEffect(() => {
+    if (!restoreToggleFocusRef.current) return
+    restoreToggleFocusRef.current = false
+    toggleButtonRef.current?.focus()
+  }, [collapsed])
+
+  const handleToggleNavigation = () => {
+    restoreToggleFocusRef.current = true
+    navigation.setTemporary(!navigation.expanded)
+  }
 
   return (
     <>
@@ -571,47 +1041,98 @@ export function PlatformSidebar({
         aria-label="Primary navigation"
         data-platform-sidebar
         className={cn(
-          'hidden h-full shrink-0 flex-col px-3 pt-4 pb-3 md:flex',
+          'hidden h-full shrink-0 md:flex',
           collapsed
-            ? 'w-[var(--platform-nav-compact)] items-center'
-            : 'w-[var(--platform-nav-expanded)]',
+            ? 'w-[var(--platform-nav-compact)] flex-col items-center px-3 pt-4 pb-3'
+            : 'w-[var(--platform-nav-expanded)] flex-row',
           surface.base
         )}
         data-navigation={collapsed ? 'compact' : 'expanded'}
       >
-        <div
-          className={cn(
-            'flex w-full items-center',
-            collapsed ? 'flex-col gap-2' : 'h-8 justify-between gap-2 ps-2'
-          )}
-        >
-          <Brand brand={brand} collapsed={collapsed} />
-          <div className={cn('flex items-center gap-0.5', collapsed && 'flex-col')}>
-            <NotificationCenter initialIdentity={notificationIdentity} />
-            <SearchButton />
-          </div>
-        </div>
+        {collapsed ? (
+          <>
+            <div className="flex w-full flex-col items-center gap-2">
+              <Brand brand={brand} collapsed />
+              <div className="flex flex-col items-center gap-0.5">
+                <NotificationCenter initialIdentity={notificationIdentity} side="right" />
+                <SearchButton />
+              </div>
+            </div>
 
-        <div className="mt-5 min-h-0 w-full flex-1 overflow-y-auto overscroll-contain px-0.5 py-1">
-          <Navigation
-            campaignsEnabled={campaignsEnabled}
-            collapsed={collapsed}
-            draftsEnabled={draftsEnabled}
-            draftsPlan={draftsPlan}
-            paidPlan={paidPlan}
-            deniedPermissions={deniedPermissions}
-            role={role}
-            workspaceId={notificationIdentity?.workspaceId}
-          />
-        </div>
+            <div className="mt-5 min-h-0 w-full flex-1 overflow-y-auto overscroll-contain px-1.5 py-1.5">
+              <Suspense fallback={null}>
+                <Navigation
+                  campaignsEnabled={campaignsEnabled}
+                  collapsed
+                  draftsEnabled={draftsEnabled}
+                  draftsPlan={draftsPlan}
+                  initialMode={initialMode}
+                  paidPlan={paidPlan}
+                  deniedPermissions={deniedPermissions}
+                  role={role}
+                  userId={notificationIdentity?.userId}
+                  workspaceId={notificationIdentity?.workspaceId}
+                />
+              </Suspense>
+            </div>
 
-        <SidebarFooter
-          collapsed={collapsed}
-          navigation={navigation}
-          organizationName={organizationName}
-          paidPlan={paidPlan}
-          workspaceId={notificationIdentity?.workspaceId}
-        />
+            <SidebarFooter
+              collapsed
+              navigation={navigation}
+              onToggleNavigation={handleToggleNavigation}
+              organizationName={organizationName}
+              paidPlan={paidPlan}
+              toggleButtonRef={toggleButtonRef}
+              workspaceId={notificationIdentity?.workspaceId}
+            />
+          </>
+        ) : (
+          <>
+            <DualRailUtilityBar
+              brand={brand}
+              notificationIdentity={notificationIdentity}
+              organizationName={organizationName}
+              paidPlan={paidPlan}
+            />
+            <div
+              data-dual-rail="panel"
+              className="flex h-full min-w-0 flex-1 flex-col px-3 pt-3.5 pb-3"
+            >
+              <div className="flex h-8 shrink-0 items-center justify-between gap-2 ps-1.5">
+                <PanelHeading brandName={brand.name} />
+                <NavigationToggleButton
+                  buttonRef={toggleButtonRef}
+                  expanded={navigation.expanded}
+                  onToggle={handleToggleNavigation}
+                  ready={navigation.ready}
+                />
+              </div>
+
+              <div className="mt-3.5 min-h-0 w-full flex-1 overflow-y-auto overscroll-contain px-1.5 py-1.5">
+                <Suspense fallback={null}>
+                  <Navigation
+                    campaignsEnabled={campaignsEnabled}
+                    collapsed={false}
+                    draftsEnabled={draftsEnabled}
+                    draftsPlan={draftsPlan}
+                    hideBottomRail
+                    initialMode={initialMode}
+                    paidPlan={paidPlan}
+                    deniedPermissions={deniedPermissions}
+                    role={role}
+                    userId={notificationIdentity?.userId}
+                    workspaceId={notificationIdentity?.workspaceId}
+                  />
+                </Suspense>
+              </div>
+
+              <DualRailPanelFooter
+                paidPlan={paidPlan}
+                workspaceId={notificationIdentity?.workspaceId}
+              />
+            </div>
+          </>
+        )}
       </aside>
 
       <header
@@ -624,7 +1145,7 @@ export function PlatformSidebar({
         <div className="ms-auto flex items-center gap-1">
           <ThemeToggle />
           <NotificationCenter initialIdentity={notificationIdentity} />
-          <Sheet onOpenChange={setMobileOpen} open={mobileOpen}>
+          <Sheet onOpenChange={setMobileOpen} open={mobileOpen && !isDesktop}>
             <SheetTrigger asChild>
               <Button
                 variant="custom"
@@ -639,6 +1160,15 @@ export function PlatformSidebar({
             <SheetContent
               data-platform-sidebar
               className="platform-overlay platform-navigation-drawer gap-0 border-border p-3"
+              onEscapeKeyDown={(event) => {
+                if (
+                  event.target instanceof HTMLInputElement &&
+                  event.target.type === 'search' &&
+                  event.target.value.length > 0
+                ) {
+                  event.preventDefault()
+                }
+              }}
               side="left"
             >
               <SheetTitle className="sr-only">{t('navigation')}</SheetTitle>
@@ -647,17 +1177,21 @@ export function PlatformSidebar({
                 <SearchButton />
               </div>
               <div className="mt-5 min-h-0 flex-1 overflow-y-auto overscroll-contain px-1 py-1">
-                <Navigation
-                  campaignsEnabled={campaignsEnabled}
-                  collapsed={false}
-                  draftsEnabled={draftsEnabled}
-                  draftsPlan={draftsPlan}
-                  paidPlan={paidPlan}
-                  deniedPermissions={deniedPermissions}
-                  role={role}
-                  workspaceId={notificationIdentity?.workspaceId}
-                  onNavigate={() => setMobileOpen(false)}
-                />
+                <Suspense fallback={null}>
+                  <Navigation
+                    campaignsEnabled={campaignsEnabled}
+                    collapsed={false}
+                    draftsEnabled={draftsEnabled}
+                    draftsPlan={draftsPlan}
+                    initialMode={initialMode}
+                    paidPlan={paidPlan}
+                    deniedPermissions={deniedPermissions}
+                    role={role}
+                    userId={notificationIdentity?.userId}
+                    workspaceId={notificationIdentity?.workspaceId}
+                    onNavigate={() => setMobileOpen(false)}
+                  />
+                </Suspense>
               </div>
               <SidebarFooter
                 collapsed={false}

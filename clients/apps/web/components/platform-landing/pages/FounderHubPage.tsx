@@ -68,7 +68,7 @@ const WHAT_RUNS_WHERE = [
 const FAQS: Faq[] = [
   {
     q: 'Should I download Apple Silicon or Intel on macOS?',
-    a: 'Open Apple menu → About This Mac. If Chip shows Apple M1, M2, M3, or M4, download Apple Silicon. If Processor says Intel, download Intel. Both builds are Developer ID signed, Apple notarized, and require macOS 15 or later.',
+    a: 'Open Apple menu → About This Mac. If Chip shows Apple M1, M2, M3, or M4, download Apple Silicon. If Processor says Intel, download Intel. Both builds require macOS 15 or later, are Developer ID signed and Apple notarized, and ship with published SHA-256 checksums and signed Tauri updater manifests.',
   },
   {
     q: 'Why does Windows SmartScreen prompt on the EXE installer?',
@@ -211,8 +211,9 @@ export function FounderHubPage({ release }: { release: FounderHubReleaseMeta }) 
               Built for founders
             </h2>
             <p className={cn('mt-3 max-w-[38ch] text-lg leading-[1.55]', MUTED)}>
-              Private on your computer by default. Connected to your Shots workspace only when you
-              sign in.
+              Sign in with a free or paid Shots account ($14/mo Founder Hub for Cloud STT, LLM,
+              dictation, E2EE sync, and Send-to-Shots). Audio and SQLite notes stay private on your
+              computer by default.
             </p>
           </div>
           <ol className="divide-y divide-[#212121] border-t border-[#212121]">

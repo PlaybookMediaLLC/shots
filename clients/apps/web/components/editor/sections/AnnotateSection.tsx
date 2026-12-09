@@ -99,7 +99,7 @@ const COLORS = [
 
 // ── Component ─────────────────────────────────────────────────────────────────
 
-export function AnnotateSection() {
+export function AnnotateSection({ defaultOpen = false }: { defaultOpen?: boolean } = {}) {
   const {
     annotations,
     activeAnnotationTool,
@@ -161,7 +161,7 @@ export function AnnotateSection() {
   const totalItems = annotations.length + blurRegions.length;
 
   return (
-    <SectionWrapper title="Draw & Markup" defaultOpen={true}>
+    <SectionWrapper title="Draw & Markup" defaultOpen={defaultOpen}>
       <div className="space-y-3">
 
         <div className="grid grid-cols-3 gap-1.5 p-1">

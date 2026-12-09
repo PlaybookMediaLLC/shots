@@ -167,13 +167,34 @@ export function downloadBlob(blob: Blob, name: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
-/** Download exported files: one file as it is, several as one ZIP. Returns the downloaded name. */
-export async function deliverFiles(files: readonly ExportedFile[], name: string): Promise<string> {
+/** Package exported files: one file as it is, or several as one ZIP archive. */
+export async function packageDeliveredFiles(
+  files: readonly ExportedFile[],
+  name: string
+): Promise<{ blob: Blob; name: string }> {
+  if (files.length === 0) {
+    throw new Error('No files to package')
+  }
   if (files.length === 1) {
-    downloadBlob(files[0]!.blob, files[0]!.name)
-    return files[0]!.name
+    return { blob: files[0]!.blob, name: files[0]!.name }
   }
   const archive = zipFileName(name, 'sizes')
-  downloadBlob(await zipFiles(files.map((file) => ({ data: file.blob, path: file.name }))), archive)
-  return archive
+  const entries = await Promise.all(
+    files.map(async (file) => ({
+      data: new Uint8Array(await file.blob.arrayBuffer()),
+      path: file.name,
+    }))
+  )
+  const blob = await zipFiles(entries)
+  return { blob, name: archive }
+}
+
+/** Download exported files: one file as it is, several as one ZIP. Returns the delivered file. */
+export async function deliverFiles(
+  files: readonly ExportedFile[],
+  name: string
+): Promise<{ blob: Blob; name: string }> {
+  const packaged = await packageDeliveredFiles(files, name)
+  downloadBlob(packaged.blob, packaged.name)
+  return packaged
 }

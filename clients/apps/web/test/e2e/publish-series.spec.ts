@@ -297,7 +297,7 @@ test(
     await page.getByTestId('new-draft').first().click()
     await expect(blank).toBeVisible()
     await page
-      .getByRole('complementary', { name: 'Primary navigation' })
+      .getByRole('navigation', { name: 'Publish', exact: true })
       .getByRole('link', { name: 'Calendar', exact: true })
       .click()
     await page.waitForURL(/\/publish\/calendar/)

@@ -10,6 +10,7 @@ import { accessAllows } from '@/lib/auth/permissions'
 import { contentDraftsEnabled } from '@/lib/content-drafts/flag'
 import { NAVIGATION_COOKIE, parseNavigation } from '@/lib/settings/appearance'
 import type { PlatformAccess } from '@/lib/platform/navigation'
+import { parseWorkspaceMode, WORKSPACE_MODE_COOKIE } from '@/lib/platform/workspace-mode-shared'
 import { brandIdentity, brandThemeCss } from '@/lib/whitelabeling'
 import { cn } from '@/lib/utils'
 import { PlatformSidebar } from './PlatformSidebar'
@@ -48,6 +49,7 @@ export async function PlatformShell({
 }: PlatformShellProps) {
   const [cookieStore, access] = await Promise.all([cookies(), headers().then(getPageAccess)])
   const navigation = parseNavigation(cookieStore.get(NAVIGATION_COOKIE)?.value)
+  const initialMode = parseWorkspaceMode(cookieStore.get(WORKSPACE_MODE_COOKIE)?.value)
   // One reading of the plan and flags for the sidebar and the product tours.
   const platformAccess: PlatformAccess = {
     campaignsEnabled,
@@ -86,6 +88,7 @@ export async function PlatformShell({
               deniedPermissions={access?.deniedPermissions}
               draftsEnabled={platformAccess.draftsEnabled}
               draftsPlan={platformAccess.draftsPlan}
+              initialMode={initialMode}
               initialNavigation={navigation}
               notificationIdentity={
                 access?.organization

@@ -2,7 +2,10 @@ import 'server-only'
 
 import { timingSafeEqual } from 'node:crypto'
 import { z } from 'zod'
-import { founderHubSessionSchema } from 'screenshot-studio-backend-sdk'
+import {
+  founderHubSessionSchema,
+  founderHubWorkspaceSnapshotSchema,
+} from 'screenshot-studio-backend-sdk'
 import {
   type MemberAccessRequirement,
   memberAccessRequirementSchema,
@@ -211,6 +214,21 @@ export function withFounderHubPermissions(session: z.infer<typeof founderHubSess
           (permission) => !member.deniedPermissions.includes(permission)
         ),
       })),
+    })),
+  }
+}
+
+/** Apply effective member permissions to an internal Separate-DB workspace snapshot. */
+export function withFounderHubWorkspacePermissions(
+  snapshot: z.infer<typeof founderHubWorkspaceSnapshotSchema>
+) {
+  return {
+    ...snapshot,
+    members: snapshot.members.map((member) => ({
+      ...member,
+      permissions: getRolePermissions(member.role).filter(
+        (permission) => !member.deniedPermissions.includes(permission)
+      ),
     })),
   }
 }

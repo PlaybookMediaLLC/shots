@@ -1,39 +1,20 @@
 ---
 name: add-tenant-schema
-description: Add or change a Screenshot Studio PlanetScale Prisma data model. Use for tenant tables, lifecycle state, indexes, relations, migrations, lineage, retention fields, idempotency records, audit records, R2 metadata, or schema review.
+description: Add or change a Shots Go Ent data model and reviewed PostgreSQL migration. Use for tenant tables, lifecycle state, indexes, relations, migrations, lineage, retention fields, idempotency records, audit records, R2 metadata, or schema review.
 ---
 
-# Add Tenant Schema
+# Add or Change a Shots Tenant Schema (Go Ent + SQL)
 
-Read RFC 010, RFC 009, RFC 050, RFC 015, and RFC 011. Make the smallest schema
-change that represents a durable product fact.
+Go, Ent (`server/ent/schema/`), and reviewed PostgreSQL migrations (`server/platformmigrations/sql/`) own all product schemas. The web app never touches the database directly.
 
-## Modeling rules
+## Workflow
 
-1. Decide whether Better Auth or Screenshot Studio owns the record. Do not
-   duplicate generated Better Auth tables or API-key key material.
-2. Add `organizationId` to every Screenshot Studio business record, including
-   an index for the tenant list or task lookup it supports.
-3. Model lifecycle states, immutable revision lineage, external references,
-   idempotency, and retention only where the product needs them.
-4. Store R2 object keys and verified metadata, never media blobs, permanent
-   URLs, OAuth tokens, browser secrets, or raw API keys.
-5. Keep JSON compact, validated, and versioned. Do not hide authorization,
-   user IDs, or queryable relationships inside JSON.
-
-## Migration procedure
-
-- Generate Better Auth Prisma models after plugin changes, then review the
-  resulting schema with application changes as one migration.
-- Test a normal Prisma migration on the PlanetScale development branch.
-- Review the SQL, lock risk, backfill, rollback or forward-fix path, and
-  cross-tenant query plan.
-- Apply the reviewed migration separately to production. PlanetScale Postgres
-  does not merge branch schemas through deploy requests.
-
-## Verification
-
-- Add organization-A to organization-B isolation tests and required indexes.
-- Test lifecycle transitions, uniqueness, replay/idempotency, retention, and
-  migration on an empty and representative development dataset.
-- Run Prisma generation, focused tests, and `npm run lint`.
+1. Check `server/ent/schema/` and `server/platformmigrations/sql/` for existing models and conventions (`server/README.md`).
+2. Add or update the Ent schema under `server/ent/schema/` with explicit `organizationId` foreign keys, typed `field.Enum(...)` states, and non-negative/domain bounds.
+3. Author a reviewed, zero-downtime SQL migration in `server/platformmigrations/sql/<YYYYMMDDHHMMSS>_<name>.sql`:
+   - Use `CREATE INDEX CONCURRENTLY IF NOT EXISTS` with `-- +migrate no-transaction` on existing tables.
+   - Add `NOT NULL` columns with a `DEFAULT`, and add `CHECK`/`FOREIGN KEY` constraints with `NOT VALID` + `VALIDATE CONSTRAINT` where appropriate.
+   - Include `CHECK` constraints (`>= 0`, valid ranges) and unique idempotency keys directly in SQL.
+4. If the new table is tenant-owned, add it to `server/internal/maintenance/workspaces.go` workspace purge lists (verified by `verification/smt/verify-policies.py`).
+5. Run `make -C server generate` and verify `git diff --exit-code -- server/ent`.
+6. Run `make check-queries` (`server/platformmigrations` safety linter, fresh/repeat idempotency, and `schema_conformance_test.go`) and `make -C server check`.

@@ -13,7 +13,7 @@ type OnboardingPlanPageProps = {
   params: Promise<{ locale: string }>
 }
 
-/** A new workspace chooses a plan before continuing; there is no free plan. */
+/** A new workspace can start on Founder Hub ($14/mo), Pro, Business, or the Starter Free Sandbox. */
 export default async function OnboardingPlanPage({ params }: OnboardingPlanPageProps) {
   const [{ locale }, requestHeaders] = await Promise.all([params, headers()])
   const access = await getPageAccess(requestHeaders)
@@ -40,14 +40,15 @@ export default async function OnboardingPlanPage({ params }: OnboardingPlanPageP
       }
       steps={ONBOARDING_STEPS}
     >
-      <div className="flex flex-1 flex-col gap-8 px-6 py-10">
+      <div className="flex flex-1 flex-col gap-6 px-6 py-8 md:py-9">
         <div>
-          <h1 className="text-xl font-medium text-white">Choose a plan</h1>
-          <p className="mt-1.5 text-neutral-400">
-            Pick Pro or Business to start using Shots. Change or cancel any time.
+          <h1 className="text-2xl font-semibold tracking-tight text-white">Choose a plan</h1>
+          <p className="mt-1.5 text-sm leading-relaxed text-neutral-400">
+            Start with Founder Hub ($14/mo) for voice-to-content capture, Pro for small teams, or
+            Business for multi-channel workspaces. Change or cancel any time.
           </p>
         </div>
-        <PlanCards location="onboarding_plan" withExtras={false} />
+        <PlanCards compact location="onboarding_plan" withExtras={false} />
       </div>
     </OnboardingShell>
   )

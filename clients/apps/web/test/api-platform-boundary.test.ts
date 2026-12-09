@@ -38,6 +38,8 @@ const ROUTE_EXEMPTIONS: Record<string, string> = {
   'app/api/auth/[...all]/route.ts':
     'Better Auth owns this pipeline; it shares the zod parsing and rate-limit helpers instead.',
   'app/api/health/route.ts': 'Polled constantly; a log line per probe would be noise.',
+  'app/api/readyz/route.ts':
+    'Polled constantly by Kubernetes readiness probes; verifies mandatory runtime env.',
   'app/api/md/[...path]/route.ts': 'A cacheable content route, not an API operation.',
   'app/api/trpc/[trpc]/route.ts': 'tRPC has its own middleware and shares toApiFailure.',
 }
@@ -59,7 +61,8 @@ const read = (file: string) => readFileSync(join(ROOT, file), 'utf8')
 /** Problems with how a route file serves requests, or null when it is fine. */
 function routeProblem(file: string, source: string): string | null {
   if (ROUTE_EXEMPTIONS[file]) return null
-  if (/^export \{[^}]+\} from '@\/app\/api\/v1\/[^']+'$/m.test(source.trim())) return null
+  // Only a pure re-export alias file (no additional handlers or statements) is exempt.
+  if (/^export \{[^}]+\} from '@\/app\/api\/v1\/[^']+'$/.test(source.trim())) return null
   const handlers = source.match(
     /^export (const|async function|function) (GET|POST|PUT|PATCH|DELETE)\b.*$/gm
   )
@@ -77,10 +80,13 @@ function nakedTypes(source: string): string[] {
   for (const match of source.matchAll(/^(?:export )?interface (\w+)/gm)) {
     problems.push(`interface ${match[1]}`)
   }
-  for (const match of source.matchAll(/[:<,=]\s*'[^'\n]*'\s*\|\s*'[^'\n]*'/g)) {
+  for (const match of source.matchAll(/^(?:export )?(?:const )?enum (\w+)/gm)) {
+    problems.push(`enum ${match[1]}`)
+  }
+  for (const match of source.matchAll(/[:<,=]\s*['"][^'"\n]*['"]\s*\|\s*['"][^'"\n]*['"]/g)) {
     problems.push(`string-literal union ${match[0].trim()}`)
   }
-  for (const match of source.matchAll(/typeof \w+\)\[number\]/g)) {
+  for (const match of source.matchAll(/typeof \w+\)?\[number\]/g)) {
     problems.push(`const-array union ${match[0]}`)
   }
   return problems

@@ -28,7 +28,6 @@ run_client_fast() {
   step "Client format, lint (--max-warnings=0), typecheck, and unit/guardrail tests"
   (
     cd "$ROOT_DIR/clients"
-    npm run build:sdk
     npm run quality:check
   )
 }
@@ -193,11 +192,13 @@ run_pre_push() {
   fi
 
   if [[ "$diff_known" == false ]] || grep -qE '^(clients/|\.github/workflows/|dev/|Makefile$)' <<<"$changed"; then
-    step "Pre-push client guardrails (format, cached lint, boundary/guardrail tests)"
+    step "Pre-push client guardrails (format, cached lint, typecheck, boundary/guardrail tests)"
     (
       cd "$ROOT_DIR/clients"
+      npm run build:sdk
       npm run format:check
       npm run lint -- --max-warnings=0 --cache-strategy content
+      npm run typecheck
       cd apps/web
       npx tsx --test \
         test/web-database-boundary.test.ts \
@@ -210,6 +211,17 @@ run_pre_push() {
     )
   fi
 
+  if grep -qE '^founder-hub/' <<<"$changed"; then
+    if [[ -d "$ROOT_DIR/founder-hub/node_modules" ]]; then
+      step "Pre-push Founder Hub lint guardrails"
+      (
+        cd "$ROOT_DIR/founder-hub"
+        pnpm exec oxlint --type-aware apps/desktop/src/ apps/web/src/ packages/
+        pnpm exec eslint apps/desktop apps/web apps/mobile packages
+      )
+    fi
+  fi
+
   if [[ "$diff_known" == false ]] || grep -qE '^(server/|Makefile$|\.github/workflows/)' <<<"$changed"; then
     run_go_fast
   fi
@@ -220,12 +232,19 @@ run_pre_push() {
 }
 
 run_golden_paths() {
-  step "Golden path registry, ADR enforcement, formal verification, and integrity checks"
+  step "Golden path registry, ADR enforcement, policy SMT, instruction hygiene, formal verification, and integrity checks"
   node verification/validate-registry.mjs
   node verification/enforce-architecture.mjs
+  python3 verification/smt/verify-policies.py
+  node verification/verify-agent-instructions.mjs
   node verification/formal/model-checker.mjs
   node verification/verify-integrity.mjs
-  node --test verification/test/*.test.mjs
+  node --test verification/test/*.test.mjs evals/agent-instructions/harness.test.mjs
+}
+
+run_affected() {
+  step "Change-impact affected checks"
+  node verification/change-impact.mjs --run "$@"
 }
 
 mode="${1:-fast}"
@@ -234,6 +253,9 @@ shift || true
 case "$mode" in
   golden-paths)
     run_golden_paths
+    ;;
+  affected)
+    run_affected "$@"
     ;;
   fast)
     run_secret_scan
@@ -279,7 +301,7 @@ case "$mode" in
     echo "Pre-push guardrails passed."
     ;;
   *)
-    echo "Usage: dev/guardrails [golden-paths|fast|queries|bundle|full|pre-push]" >&2
+    echo "Usage: dev/guardrails [golden-paths|affected|fast|queries|bundle|full|pre-push]" >&2
     exit 2
     ;;
 esac

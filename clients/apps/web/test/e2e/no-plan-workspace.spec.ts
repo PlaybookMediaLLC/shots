@@ -34,6 +34,11 @@ test.describe('a workspace without an active plan', () => {
     await expect(
       navigation.getByRole('link', { exact: true, name: 'Publish (Pro)' })
     ).toHaveAttribute('href', '/upgrade?from=%2Fpublish')
+    await expect(
+      page
+        .getByRole('complementary', { exact: true, name: 'Primary navigation' })
+        .getByRole('link', { exact: true, name: 'Brand (Pro)' })
+    ).toHaveAttribute('href', '/upgrade?from=%2Flibrary%3Fview%3Dbrand')
 
     // New → Post opens the plan page, not a composer that cannot save.
     await page.getByRole('button', { exact: true, name: 'New' }).click()

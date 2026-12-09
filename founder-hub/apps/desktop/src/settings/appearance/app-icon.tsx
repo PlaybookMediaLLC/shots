@@ -53,7 +53,7 @@ export function AppIconSelector() {
   const labels = {
     default: t`Default`,
     stable: t`Production`,
-    anagram: t`Anagram`,
+    anagram: t`Classic`,
     dev: t`Blueprint`,
     staging: t`Sketch`,
     journal: t`Field Journal`,

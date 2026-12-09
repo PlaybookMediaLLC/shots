@@ -108,6 +108,10 @@ import {
 export * from './release-readiness.ts'
 import {
   founderHubProfileSchema,
+  founderHubAccountSnapshotSchema,
+  founderHubWorkspaceSnapshotSchema,
+  founderHubChangesPageSchema,
+  founderHubWorkspacesPageSchema,
   founderHubAuthorizationSchema,
   founderHubSessionSchema,
   founderHubSettingsSchema,
@@ -2193,7 +2197,7 @@ export type BackendEntitlementSync = {
   featureOverrides: Partial<Record<string, boolean>>
   graceUntil?: Date | null
   organizationId: string
-  plan: 'business' | 'enterprise' | 'free' | 'pro'
+  plan: 'business' | 'enterprise' | 'founder_hub' | 'free' | 'pro'
   provider: string
   status: 'active' | 'cancelled' | 'past_due' | 'paused' | 'suspended' | 'trialing'
   validUntil?: Date | null
@@ -2705,6 +2709,7 @@ export class ScreenshotStudioBackendSDK {
       method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'
       rawBody?: BodyInit
       responseType?: 'bytes' | 'response'
+      schema?: z.ZodType<T>
       signal?: AbortSignal
       timeoutMs?: number
     } = {}
@@ -2793,13 +2798,23 @@ export class ScreenshotStudioBackendSDK {
         ) ?? 503
       throw new BackendSDKError(error?.error ?? 'Publishing request failed.', status, error ?? {})
     }
-    return (
-      init.responseType === 'response'
-        ? response
-        : init.responseType === 'bytes'
-          ? new Uint8Array(await response.arrayBuffer())
-          : await response.json()
-    ) as T
+    if (init.responseType === 'response') {
+      return response as T
+    }
+    if (init.responseType === 'bytes') {
+      return new Uint8Array(await response.arrayBuffer()) as T
+    }
+    const payload: unknown = await response.json()
+    if (init.schema) {
+      const parsed = init.schema.safeParse(payload)
+      if (!parsed.success) {
+        throw new BackendSDKError('Backend response did not match expected schema.', 502, {
+          issues: parsed.error.issues,
+        })
+      }
+      return parsed.data
+    }
+    return payload as T
   }
 
   async listScheduledPosts(limit: number) {
@@ -3330,6 +3345,46 @@ export class ScreenshotStudioBackendSDK {
   async getFounderHubProfile(userId: string) {
     return founderHubProfileSchema.parse(
       await this.request(`v1/internal/founder-hub/users/${encodeURIComponent(userId)}`)
+    )
+  }
+
+  async getFounderHubAccountSnapshot(accountUserId: string) {
+    return founderHubAccountSnapshotSchema.parse(
+      await this.request(
+        `v1/internal/founder-hub/accounts/${encodeURIComponent(accountUserId)}`
+      )
+    )
+  }
+
+  async getFounderHubWorkspaceSnapshot(workspaceId: string) {
+    return founderHubWorkspaceSnapshotSchema.parse(
+      await this.request(
+        `v1/internal/founder-hub/workspaces/${encodeURIComponent(workspaceId)}`
+      )
+    )
+  }
+
+  async listFounderHubWorkspaces(after?: string, limit?: number) {
+    const params = new URLSearchParams()
+    if (after) params.set('after', after)
+    if (limit !== undefined) params.set('limit', String(limit))
+    const query = params.toString()
+    return founderHubWorkspacesPageSchema.parse(
+      await this.request(
+        query ? `v1/internal/founder-hub/workspaces?${query}` : 'v1/internal/founder-hub/workspaces'
+      )
+    )
+  }
+
+  async listFounderHubChanges(after?: number, limit?: number) {
+    const params = new URLSearchParams()
+    if (after !== undefined) params.set('after', String(after))
+    if (limit !== undefined) params.set('limit', String(limit))
+    const query = params.toString()
+    return founderHubChangesPageSchema.parse(
+      await this.request(
+        query ? `v1/internal/founder-hub/changes?${query}` : 'v1/internal/founder-hub/changes'
+      )
     )
   }
 

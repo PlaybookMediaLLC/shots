@@ -41,9 +41,7 @@
     "**/*.tsx",
     ".next/types/**/*.ts",
     ".next/dev/types/**/*.ts",
-    "**/*.mts",
-    ".next-founder-hub-founder-hub-76d2fd2c3f/types/**/*.ts",
-    ".next-founder-hub-founder-hub-76d2fd2c3f/dev/types/**/*.ts"
+    "**/*.mts"
   ],
   "exclude": [
     "node_modules"

@@ -2,11 +2,11 @@
 
 import { type FormEvent, type ReactNode, useCallback, useEffect, useState } from 'react'
 import { z } from 'zod'
-import Link from 'next/link'
 import { useQuery } from '@tanstack/react-query'
 import { useHydratedSession } from '@/lib/auth/client'
 import { useTRPCClient } from '@/lib/trpc/react'
-import { Group, Row, Section } from '@/components/platform-ui'
+import { ButtonLink } from '@/components/platform-shell/ButtonLink'
+import { Group, Pill, Row, Section } from '@/components/platform-ui'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -52,7 +52,7 @@ export function WorkspaceIdentitySettings({
   organizationId,
 }: WorkspaceIdentitySettingsProps) {
   const trpcClient = useTRPCClient()
-  const { data: session } = useHydratedSession()
+  const { data: session, isPending: sessionPending } = useHydratedSession()
   const billing = useQuery({
     enabled: canManage,
     queryFn: () => trpcClient.billing.summary.query(),
@@ -175,43 +175,79 @@ export function WorkspaceIdentitySettings({
     )
   return (
     <div className="flex flex-col gap-10">
-      <Section title="Before you connect">
-        <ul className="grid gap-3 text-sm">
-          <li>
-            Enterprise plan:{' '}
-            {billing.isPending
-              ? 'Checking…'
-              : billing.isError
-                ? 'Could not verify'
-                : enterprise
-                  ? 'Active'
-                  : 'Required'}{' '}
-            ·{' '}
-            <Link className="underline" href="/settings/billing">
+      <Section
+        description={
+          ready
+            ? 'All prerequisites are satisfied. You can register SSO and SCIM providers below.'
+            : 'Complete these steps to enter your provider credentials.'
+        }
+        title="Before you connect"
+      >
+        <Group>
+          <Row
+            description="SSO and SCIM directory sync require an active Enterprise workspace plan."
+            label="Enterprise plan"
+          >
+            <Pill
+              tone={
+                billing.isPending
+                  ? 'gray'
+                  : billing.isError
+                    ? 'red'
+                    : enterprise
+                      ? 'green'
+                      : 'yellow'
+              }
+            >
+              {billing.isPending
+                ? 'Checking…'
+                : billing.isError
+                  ? 'Could not verify'
+                  : enterprise
+                    ? 'Active'
+                    : 'Required'}
+            </Pill>
+            {billing.isError ? (
+              <Button
+                onClick={() => void billing.refetch()}
+                size="sm"
+                type="button"
+                variant="outline"
+              >
+                Retry
+              </Button>
+            ) : null}
+            <ButtonLink href="/settings/billing" size="sm" variant="outline">
               View billing
-            </Link>
-          </li>
-          <li>
-            Two-factor authentication: {twoFactor ? 'Enabled' : 'Required'} ·{' '}
-            <Link className="underline" href="/settings/security">
+            </ButtonLink>
+          </Row>
+          <Row
+            description="Protect identity provider changes with an authenticator app."
+            label="Two-factor authentication"
+          >
+            <Pill tone={sessionPending ? 'gray' : twoFactor ? 'green' : 'yellow'}>
+              {sessionPending ? 'Checking…' : twoFactor ? 'Enabled' : 'Required'}
+            </Pill>
+            <ButtonLink href="/settings/security" size="sm" variant="outline">
               Security settings
-            </Link>
-          </li>
-          <li>
-            Sign-in within the last 15 minutes: {fresh ? 'Confirmed' : 'Required'} ·{' '}
-            <Link
-              className="underline"
-              href="/sign-in?reauthenticate=1&callbackURL=%2Fworkspace%2Fsso"
+            </ButtonLink>
+          </Row>
+          <Row
+            description="Confirm a fresh sign-in within the last 15 minutes before registering credentials."
+            label="Sign-in within the last 15 minutes"
+          >
+            <Pill tone={sessionPending ? 'gray' : fresh ? 'green' : 'yellow'}>
+              {sessionPending ? 'Checking…' : fresh ? 'Confirmed' : 'Required'}
+            </Pill>
+            <ButtonLink
+              href="/sign-in?reauthenticate=1&callbackURL=%2Fsettings%2Fsso"
+              size="sm"
+              variant="outline"
             >
               Verify identity
-            </Link>
-          </li>
-        </ul>
-        {!ready ? (
-          <p className="text-sm text-muted-foreground">
-            Complete these steps to enter your provider credentials.
-          </p>
-        ) : null}
+            </ButtonLink>
+          </Row>
+        </Group>
       </Section>
       {token ? <ScimTokenNotice onDismiss={() => setToken(null)} token={token} /> : null}
       <Section

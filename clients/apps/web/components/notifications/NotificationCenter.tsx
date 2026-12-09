@@ -47,10 +47,12 @@ function subscribeTab(callback: () => void) {
 export function NotificationCenter({
   collapsed = true,
   initialIdentity,
+  side = 'bottom',
 }: {
   collapsed?: boolean
   /** The signed-in person and workspace from the server, so the count need not wait for the session. */
   initialIdentity?: { userId: string; workspaceId: string }
+  side?: 'bottom' | 'right'
 }) {
   const identity = useNotificationIdentity(initialIdentity)
   const visible = useNotificationPageVisible()
@@ -154,10 +156,10 @@ export function NotificationCenter({
           }}
           aria-label="Notifications"
           align="start"
-          side="bottom"
+          side={side}
           sideOffset={12}
           collisionPadding={12}
-          className="platform-overlay flex h-[min(38rem,calc(100dvh-6rem))] w-[min(25rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-xl p-0"
+          className="platform-overlay flex h-[min(38rem,var(--radix-popover-content-available-height,calc(100dvh-6rem)))] w-[min(25rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-xl p-0"
         >
           <Tabs value={view} onValueChange={selectTab} className="min-h-0 flex-1 gap-0">
             <div className="flex items-center justify-between gap-2 border-b p-3">

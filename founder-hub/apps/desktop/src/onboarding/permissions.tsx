@@ -1,4 +1,4 @@
-import { useLingui } from "@lingui/react/macro";
+import { Trans, useLingui } from "@lingui/react/macro";
 import { platform } from "@tauri-apps/plugin-os";
 import { useRef } from "react";
 
@@ -11,6 +11,7 @@ import {
   Microphone,
   SpeakerHigh,
 } from "@anlg/ui/components/icons";
+import { Button } from "@anlg/ui/components/ui/button";
 import { useMountEffect } from "@anlg/ui/hooks/use-mount-effect";
 import { cn } from "@anlg/utils";
 
@@ -155,10 +156,13 @@ function PermissionsSectionContent({
     "onboarding",
   );
 
-  const isComplete =
-    mic.status === "authorized" &&
-    systemAudio.status === "authorized" &&
-    (!accessibility || accessibility.status === "authorized");
+  // Mic and system audio are required; Accessibility is optional on first launch.
+  // Auto-advance once every shown permission is granted, or let users continue
+  // immediately once required audio permissions are authorized.
+  const requiredComplete =
+    mic.status === "authorized" && systemAudio.status === "authorized";
+  const allShownComplete =
+    requiredComplete && (!accessibility || accessibility.status === "authorized");
 
   const handleAction = (
     permission: string,
@@ -189,7 +193,7 @@ function PermissionsSectionContent({
 
   return (
     <div>
-      {isComplete && (
+      {allShownComplete && (
         <ContinueWhenComplete
           onContinue={onContinue}
           hasContinuedRef={hasContinuedRef}
@@ -240,12 +244,12 @@ function PermissionsSectionContent({
         {accessibility && (
           <PermissionBlock
             enabledLabel={t`Shots Founder Hub can read meeting details`}
-            enableLabel={t`Help Shots Founder Hub read meeting activity`}
+            enableLabel={t`Help Shots Founder Hub read meeting activity (Optional)`}
             enabledBody={t`Meeting details access turned on`}
             enableBody={
               accessibilityGuidance
-                ? t`Opens System Settings and guides you to add Shots Founder Hub to the ${accessibilityGuidance.paneTitle ?? "Privacy"} list`
-                : t`Read meeting controls and visible chat`
+                ? t`Optional — opens System Settings and guides you to add Shots Founder Hub to the ${accessibilityGuidance.paneTitle ?? "Privacy"} list`
+                : t`Optional — read meeting controls, visible chat, and system-wide dictation`
             }
             Icon={Cursor}
             permissionName={t`Accessibility`}
@@ -264,6 +268,22 @@ function PermissionsSectionContent({
           />
         )}
       </div>
+      {requiredComplete && !allShownComplete && onContinue ? (
+        <div className="mt-4 flex justify-end">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              if (hasContinuedRef.current) return;
+              hasContinuedRef.current = true;
+              onContinue();
+            }}
+          >
+            <Trans>Continue without Accessibility</Trans>
+          </Button>
+        </div>
+      ) : null}
     </div>
   );
 }

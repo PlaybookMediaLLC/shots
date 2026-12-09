@@ -64,8 +64,9 @@ func accountDeletionRecord(row *ent.AccountDeletionRequest) *AccountDeletionReco
 	return &AccountDeletionRecord{ExecuteAfter: row.ExecuteAfter, ID: row.ID, RequestedAt: row.RequestedAt, Status: string(row.Status)}
 }
 
-// accountDeletionBlockers lists the live workspaces the person owns.
-func accountDeletionBlockers(ctx context.Context, client *ent.Client, userID string) ([]AccountDeletionBlocker, error) {
+// accountDeletionBlockers lists the live workspaces the person owns and any
+// retained Founder Hub shared attachments reported over the internal HTTP API.
+func (c *Configuration) accountDeletionBlockers(ctx context.Context, client *ent.Client, userID string) ([]AccountDeletionBlocker, error) {
 	blockers := []AccountDeletionBlocker{}
 	if err := client.PlatformQuery(ctx, `SELECT m."organizationId", o.name
 		FROM member m
@@ -91,15 +92,34 @@ func accountDeletionBlockers(ctx context.Context, client *ent.Client, userID str
 	}); err != nil {
 		return nil, err
 	}
-	if err := client.PlatformQuery(ctx, `SELECT workspace_id, workspace_name FROM platform_account_attachment_blockers($1)`, []any{userID}, func(row entsql.ColumnScanner) error {
-		blocker := AccountDeletionBlocker{Code: "shared_attachments", Message: "This workspace has shared attachments stored under your account. They must be transferred or removed before your account can be deleted."}
-		if err := row.Scan(&blocker.WorkspaceID, &blocker.WorkspaceName); err != nil {
-			return err
-		}
-		blockers = append(blockers, blocker)
-		return nil
+	var accountUserID string
+	if err := client.PlatformQuery(ctx, `SELECT "accountUserId"::text FROM platform_founder_hub_user WHERE "userId" = $1`, []any{userID}, func(row entsql.ColumnScanner) error {
+		return row.Scan(&accountUserID)
 	}); err != nil {
 		return nil, err
+	}
+	if accountUserID != "" {
+		if c.founderHubClient == nil {
+			return nil, ErrStorageUnavailable
+		}
+		hubBlockers, err := c.founderHubClient.DeletionBlockers(ctx, accountUserID)
+		if err != nil {
+			return nil, mapHubClientError(err)
+		}
+		for _, hb := range hubBlockers {
+			name := hb.OrganizationID
+			if err := client.PlatformQuery(ctx, `SELECT name FROM organization WHERE id = $1`, []any{hb.OrganizationID}, func(row entsql.ColumnScanner) error {
+				return row.Scan(&name)
+			}); err != nil {
+				return nil, err
+			}
+			blockers = append(blockers, AccountDeletionBlocker{
+				Code:          "shared_attachments",
+				WorkspaceID:   hb.OrganizationID,
+				WorkspaceName: name,
+				Message:       "This workspace has shared attachments stored under your account. They must be transferred or removed before your account can be deleted.",
+			})
+		}
 	}
 	return blockers, nil
 }
@@ -118,7 +138,7 @@ func (c *Configuration) GetAccountDeletion(ctx context.Context, actor Actor) (*A
 	if err := c.AuthorizeSession(ctx, actor); err != nil {
 		return nil, err
 	}
-	blockers, err := accountDeletionBlockers(ctx, c.client, actor.UserID)
+	blockers, err := c.accountDeletionBlockers(ctx, c.client, actor.UserID)
 	if err != nil {
 		return nil, err
 	}
@@ -153,7 +173,7 @@ func (c *Configuration) RequestAccountDeletion(ctx context.Context, actor Actor,
 	if time.Since(session.CreatedAt) > freshSessionAge {
 		return nil, userError{publishing.ErrUnauthorized, "Sign in again to confirm it is you, then request deletion."}
 	}
-	blockers, err := accountDeletionBlockers(ctx, c.client, actor.UserID)
+	blockers, err := c.accountDeletionBlockers(ctx, c.client, actor.UserID)
 	if err != nil {
 		return nil, err
 	}

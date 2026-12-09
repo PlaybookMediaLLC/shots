@@ -19,7 +19,7 @@ export default async function DeploymentPage({ params }: { params: Promise<{ loc
         title="Deployments"
         description="Send an alert or start a workflow when a production deployment goes live."
       >
-        <AreaNavigation label="Automate" items={automateLinks(access.canManage)} />
+        <AreaNavigation alwaysShow label="Automate" items={automateLinks(access.canManage)} />
         <FrontendDeployments canManage={access.canManage} key={access.organization.id} />
       </Page>
     </PlatformShell>

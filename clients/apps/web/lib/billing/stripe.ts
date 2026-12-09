@@ -45,6 +45,8 @@ const stripeEnvironmentSchema = z.object({
   STRIPE_PRICE_BUSINESS_ANNUAL: z.string().min(1).optional(),
   STRIPE_PRICE_BUSINESS_MONTHLY: z.string().min(1).optional(),
   STRIPE_PRICE_EXTRA_LAUNCH: z.string().min(1).optional(),
+  STRIPE_PRICE_FOUNDER_HUB_ANNUAL: z.string().min(1).optional(),
+  STRIPE_PRICE_FOUNDER_HUB_MONTHLY: z.string().min(1).optional(),
   STRIPE_PRICE_PRO_ANNUAL: z.string().min(1).optional(),
   STRIPE_PRICE_PRO_MONTHLY: z.string().min(1).optional(),
   STRIPE_PRICE_X_LINKS_MONTHLY: z.string().min(1).optional(),
@@ -57,6 +59,8 @@ function stripeEnvironment() {
     STRIPE_PRICE_BUSINESS_ANNUAL: process.env.STRIPE_PRICE_BUSINESS_ANNUAL || undefined,
     STRIPE_PRICE_BUSINESS_MONTHLY: process.env.STRIPE_PRICE_BUSINESS_MONTHLY || undefined,
     STRIPE_PRICE_EXTRA_LAUNCH: process.env.STRIPE_PRICE_EXTRA_LAUNCH || undefined,
+    STRIPE_PRICE_FOUNDER_HUB_ANNUAL: process.env.STRIPE_PRICE_FOUNDER_HUB_ANNUAL || undefined,
+    STRIPE_PRICE_FOUNDER_HUB_MONTHLY: process.env.STRIPE_PRICE_FOUNDER_HUB_MONTHLY || undefined,
     STRIPE_PRICE_PRO_ANNUAL: process.env.STRIPE_PRICE_PRO_ANNUAL || undefined,
     STRIPE_PRICE_PRO_MONTHLY: process.env.STRIPE_PRICE_PRO_MONTHLY || undefined,
     STRIPE_PRICE_X_LINKS_MONTHLY: process.env.STRIPE_PRICE_X_LINKS_MONTHLY || undefined,
@@ -68,6 +72,8 @@ function stripeEnvironment() {
 function priceIds(): Record<string, z.infer<typeof checkoutPlanSchema>> {
   const env = stripeEnvironment()
   const entries = [
+    [env.STRIPE_PRICE_FOUNDER_HUB_MONTHLY, 'founder_hub'],
+    [env.STRIPE_PRICE_FOUNDER_HUB_ANNUAL, 'founder_hub'],
     [env.STRIPE_PRICE_PRO_MONTHLY, 'pro'],
     [env.STRIPE_PRICE_PRO_ANNUAL, 'pro'],
     [env.STRIPE_PRICE_BUSINESS_MONTHLY, 'business'],
@@ -86,6 +92,11 @@ function planPriceId(
   interval: z.infer<typeof billingIntervalSchema>
 ): string | undefined {
   const env = stripeEnvironment()
+  if (plan === 'founder_hub') {
+    return interval === 'annual'
+      ? env.STRIPE_PRICE_FOUNDER_HUB_ANNUAL
+      : env.STRIPE_PRICE_FOUNDER_HUB_MONTHLY
+  }
   if (plan === 'pro') {
     return interval === 'annual' ? env.STRIPE_PRICE_PRO_ANNUAL : env.STRIPE_PRICE_PRO_MONTHLY
   }
@@ -936,11 +947,13 @@ export async function syncStripeEvent(event: Stripe.Event): Promise<{ synced: bo
   return { synced: entitlement !== null }
 }
 
-async function withVersionRetry<T>(run: (expectedVersion: number) => Promise<T>): Promise<T> {
+async function withVersionRetry<T>(
+  run: (expectedVersion: number, attempt: number) => Promise<T>
+): Promise<T> {
   let expectedVersion = 0
   for (let attempt = 0; ; attempt += 1) {
     try {
-      return await run(expectedVersion)
+      return await run(expectedVersion, attempt)
     } catch (error) {
       const current = error instanceof BackendSDKError ? error.details.currentVersion : undefined
       if (
@@ -961,8 +974,9 @@ async function withVersionRetry<T>(run: (expectedVersion: number) => Promise<T>)
  * Re-reads every subscription the workspace has and applies the plan of the
  * one that governs, so events delivered out of order, or a second
  * subscription ending, still leave the right plan. A stale entitlement
- * version is retried with the one the backend reports. Returns what was
- * applied, or null when the subscriptions grant no change.
+ * version is retried after re-fetching fresh Stripe state so an older webhook
+ * snapshot cannot overwrite a newer commit. Returns what was applied, or null
+ * when the subscriptions grant no change.
  */
 async function syncSubscription(
   api: Stripe,
@@ -971,21 +985,26 @@ async function syncSubscription(
   preloadedSiblings?: Stripe.Subscription[]
 ) {
   const organizationId = changed.metadata.organizationId
-  const siblings =
-    preloadedSiblings ?? (organizationId ? await workspaceSubscriptions(api, organizationId) : [])
   const plans = priceIds()
   const addons = addonPriceIds()
-  const governing = governingSubscription(
-    [changed, ...siblings.filter((subscription) => subscription.id !== changed.id)],
-    plans,
-    addons
-  )
-  const entitlement = governing && entitlementForSubscription(governing, event, plans)
-  if (!entitlement) return null
-  await withVersionRetry((expectedVersion) =>
-    syncWorkspaceEntitlement(entitlementSyncSchema.parse({ ...entitlement, expectedVersion }))
-  )
-  return entitlement
+  return withVersionRetry(async (expectedVersion, attempt) => {
+    const latestChanged = attempt > 0 ? await api.subscriptions.retrieve(changed.id) : changed
+    const siblings =
+      attempt === 0 && preloadedSiblings
+        ? preloadedSiblings
+        : organizationId
+          ? await workspaceSubscriptions(api, organizationId)
+          : []
+    const governing = governingSubscription(
+      [latestChanged, ...siblings.filter((subscription) => subscription.id !== latestChanged.id)],
+      plans,
+      addons
+    )
+    const entitlement = governing && entitlementForSubscription(governing, event, plans)
+    if (!entitlement) return null
+    await syncWorkspaceEntitlement(entitlementSyncSchema.parse({ ...entitlement, expectedVersion }))
+    return entitlement
+  })
 }
 
 async function syncAddonSubscription(
@@ -998,18 +1017,22 @@ async function syncAddonSubscription(
   const addons = addonPriceIds()
   const addonKey = isAddonSubscription(changed, addons)
   if (!organizationId || !addonKey) return null
-  const siblings = preloadedSiblings ?? (await workspaceSubscriptions(api, organizationId))
-  const governing = governingAddonSubscription(
-    [changed, ...siblings.filter((subscription) => subscription.id !== changed.id)],
-    addons,
-    addonKey
-  )
-  const payload = governing && addonEntitlementForSubscription(governing, event, addons)
-  if (!payload) return null
-  await withVersionRetry((expectedVersion) =>
-    syncWorkspaceAddon(addonSyncSchema.parse({ ...payload, expectedVersion }))
-  )
-  return payload
+  return withVersionRetry(async (expectedVersion, attempt) => {
+    const latestChanged = attempt > 0 ? await api.subscriptions.retrieve(changed.id) : changed
+    const siblings =
+      attempt === 0 && preloadedSiblings
+        ? preloadedSiblings
+        : await workspaceSubscriptions(api, organizationId)
+    const governing = governingAddonSubscription(
+      [latestChanged, ...siblings.filter((subscription) => subscription.id !== latestChanged.id)],
+      addons,
+      addonKey
+    )
+    const payload = governing && addonEntitlementForSubscription(governing, event, addons)
+    if (!payload) return null
+    await syncWorkspaceAddon(addonSyncSchema.parse({ ...payload, expectedVersion }))
+    return payload
+  })
 }
 
 /**

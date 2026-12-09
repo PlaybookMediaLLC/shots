@@ -7,9 +7,11 @@ use axum::{
 };
 
 pub use anlg_session_auth::Claims;
+mod reconcile;
 mod shots;
 mod shots_authority;
-pub use shots::{ShotsAuth, ShotsSession, ShotsUser, ShotsWorkspace};
+pub use reconcile::{ChangeEntry, ChangesPage, ShotsReconciler, WorkspacesPage};
+pub use shots::{CreditAction, ShotsAuth, ShotsMember, ShotsSession, ShotsUser, ShotsWorkspace};
 pub use shots_authority::ShotsAuthority;
 
 #[derive(Clone)]

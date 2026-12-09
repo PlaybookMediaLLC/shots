@@ -1269,12 +1269,14 @@ func (c *Configuration) commitCapture(ctx context.Context, claim *captureClaim, 
 		if receipt.AssetID != assetID {
 			keepSequence = false
 		}
-		_ = webhooks.Emit(ctx, tx, webhooks.NewEnvelope(org, webhooks.CaptureUpdated, nil, webhooks.Resource{ID: receipt.ID, Type: "surface_capture"}, map[string]any{
+		if err := webhooks.Emit(ctx, tx, webhooks.NewEnvelope(org, webhooks.CaptureUpdated, nil, webhooks.Resource{ID: receipt.ID, Type: "surface_capture"}, map[string]any{
 			"captureJobId": job.ID,
 			"surfaceId":    receipt.SurfaceID,
 			"assetId":      receipt.AssetID,
 			"observedSha":  observed,
-		}))
+		})); err != nil {
+			return nil, err
+		}
 	}
 	if keepSequence {
 		jobUpdate.SetSequenceAssetIds(sequenceAssetIDs)

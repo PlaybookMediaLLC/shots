@@ -13,6 +13,7 @@ import {
 import { cn, parseEventInstant, safeParseDate } from "@anlg/utils";
 
 import { FolderPicker } from "../folder-picker";
+import { SendToShotsButton } from "../send-to-shots";
 import { RecordingIcon, useHasTranscript } from "../shared";
 import { TitleInput } from "../title-input";
 import { OverflowButton } from "./overflow";
@@ -112,6 +113,7 @@ export function OuterHeader({
           sessionMode={sessionMode}
           meetingOver={meetingOver}
         />
+        <SendToShotsButton sessionId={sessionId} />
         <OverflowButton
           standaloneWindow={standaloneWindow}
           sessionId={sessionId}
@@ -288,7 +290,7 @@ function HeaderMeetingAction({
         title: t`Join meeting and record`,
         icon: isWelcomeDemo ? (
           <img
-            src="/assets/anarlog-icon.png"
+            src="/assets/shots-icon.png"
             alt=""
             className="size-3.5 shrink-0"
           />
