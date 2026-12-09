@@ -61,6 +61,7 @@ import {
   syncAssistantOrganization,
   toggleAssistant,
   updateAssistantActivity,
+  updateAssistantEntryText,
   useAssistantStore,
 } from './assistant-store'
 import { AssistantContextRibbon } from './AssistantContextRibbon'
@@ -388,6 +389,50 @@ export function AssistantBar({
       queryClient,
       trpc.workspace.readiness,
     ]
+  )
+
+  const persistTimerRef = useRef<number | null>(null)
+  const flushPersistedThread = useCallback(() => {
+    if (persistTimerRef.current !== null) {
+      window.clearTimeout(persistTimerRef.current)
+      persistTimerRef.current = null
+    }
+    const latest = useAssistantStore.getState()
+    if (!latest.threadId) return
+    const kept = savedEntries(latest.entries)
+    if (kept.length === 0) return
+    const titleText = kept.find((item) => item.kind === 'user')?.text.slice(0, 120) ?? 'Chat'
+    void queueChatWrite(() =>
+      client.assistantThread.save.mutate({
+        entries: kept,
+        id: latest.threadId!,
+        title: titleText.trim().slice(0, 120) || 'Chat',
+      })
+    ).catch(() => undefined)
+  }, [client])
+
+  useEffect(
+    () => () => {
+      if (persistTimerRef.current !== null) flushPersistedThread()
+    },
+    [flushPersistedThread]
+  )
+
+  const handlePersistOpenUiMessage = useCallback(
+    (entryId: number, serialized: string) => {
+      updateAssistantEntryText(entryId, serialized)
+      if (persistTimerRef.current !== null) window.clearTimeout(persistTimerRef.current)
+      persistTimerRef.current = window.setTimeout(flushPersistedThread, 500)
+    },
+    [flushPersistedThread]
+  )
+
+  const handleFollowUpOrRetry = useCallback(
+    (prompt: string) => {
+      if (persistTimerRef.current !== null) flushPersistedThread()
+      void send(prompt, [])
+    },
+    [flushPersistedThread, send]
   )
 
   const addImageFiles = useCallback(async (files: readonly File[]) => {
@@ -856,7 +901,9 @@ export function AssistantBar({
                 key={entry.id}
                 entry={entry}
                 canUndo={!running && entry === lastChange}
-                onRetry={(prompt) => void send(prompt, [])}
+                onFollowUp={handleFollowUpOrRetry}
+                onPersistStoredMessage={handlePersistOpenUiMessage}
+                onRetry={handleFollowUpOrRetry}
                 target={ability.target}
               />
             ))
@@ -900,7 +947,9 @@ export function AssistantBar({
                   key={entry.id}
                   entry={entry}
                   canUndo={!running && entry === lastChange}
-                  onRetry={(prompt) => void send(prompt, [])}
+                  onFollowUp={handleFollowUpOrRetry}
+                  onPersistStoredMessage={handlePersistOpenUiMessage}
+                  onRetry={handleFollowUpOrRetry}
                   target={ability.target}
                 />
               ))}

@@ -1,7 +1,9 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import dynamic from 'next/dynamic'
 import Link from 'next/link'
+import { SparkleIcon } from '@phosphor-icons/react/dist/ssr/Sparkle'
 import { toast } from 'sonner'
 import { WorkspaceNav } from '@/components/plan/WorkspaceNav'
 import {
@@ -21,6 +23,10 @@ import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
 import { useTRPCClient } from '@/lib/trpc/react'
+
+const EmailOpenUiDesigner = dynamic(() => import('@/components/openui/EmailOpenUiDesigner'), {
+  ssr: false,
+})
 
 type SubscriberItem = {
   createdAt: string | Date
@@ -92,6 +98,7 @@ export function BroadcastComposer({ canPublish }: { canPublish: boolean }) {
   const [summary, setSummary] = useState('')
   const [ctaUrl, setCtaUrl] = useState('')
   const [sending, setSending] = useState(false)
+  const [showAiDesigner, setShowAiDesigner] = useState(false)
   // Keep a stable per-draft idempotency key across retries / double-Enter until the draft changes or succeeds.
   const idempotencyKeyRef = useRef<string>(newIdempotencyKey())
 
@@ -294,10 +301,33 @@ export function BroadcastComposer({ canPublish }: { canPublish: boolean }) {
                           </strong>
                         </span>
                       </div>
-                      <Pill tone={reach > 0 ? 'green' : 'yellow'}>
-                        {reach > 0 ? 'Ready to queue' : 'Add 1 subscriber first'}
-                      </Pill>
+                      <div className="flex items-center gap-2">
+                        <Button
+                          onClick={() => setShowAiDesigner((current) => !current)}
+                          size="sm"
+                          type="button"
+                          variant={showAiDesigner ? 'secondary' : 'outline'}
+                        >
+                          <SparkleIcon aria-hidden="true" className="size-3.5" />
+                          {showAiDesigner ? 'Hide OpenUI Designer' : 'Design with OpenUI AI'}
+                        </Button>
+                        <Pill tone={reach > 0 ? 'green' : 'yellow'}>
+                          {reach > 0 ? 'Ready to queue' : 'Add 1 subscriber first'}
+                        </Pill>
+                      </div>
                     </div>
+
+                    {showAiDesigner ? (
+                      <div className="border-b border-[var(--divider,var(--border))] bg-muted/10">
+                        <EmailOpenUiDesigner
+                          onApplyDraft={(draft) => {
+                            updateSubject(draft.subject)
+                            updateSummary(draft.bodyMarkdown)
+                            if (draft.ctaUrl) updateCtaUrl(draft.ctaUrl)
+                          }}
+                        />
+                      </div>
+                    ) : null}
 
                     <form
                       className="flex flex-col divide-y divide-[var(--divider,var(--border))]"

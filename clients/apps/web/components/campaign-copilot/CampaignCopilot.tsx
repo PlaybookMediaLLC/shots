@@ -1,5 +1,6 @@
 'use client'
 
+import dynamic from 'next/dynamic'
 import { SpinnerGapIcon as LoaderCircle } from '@phosphor-icons/react/dist/ssr/SpinnerGap'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -14,10 +15,16 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet'
+import { hasOpenUiContent } from '@/lib/openui/detect'
 import { useTRPCClient } from '@/lib/trpc/react'
 import { cn } from '@/lib/utils'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
+
+const OpenUiMessage = dynamic(() => import('@/components/openui/OpenUiMessage'), {
+  loading: () => <p className="py-1 text-xs text-muted-foreground">Loading interactive UI…</p>,
+  ssr: false,
+})
 
 type Client = ReturnType<typeof useTRPCClient>
 type ConversationView = Awaited<ReturnType<Client['conversation']['get']['query']>>
@@ -142,30 +149,46 @@ function RunTrace({
   )
 }
 
-/** A message as plain text: never markdown, HTML, or auto-linked. */
+/** A message as plain text, or an interactive OpenUI block when the assistant emits one. */
 function MessageBubble({
   message,
+  onFollowUp,
   onResend,
 }: {
   message: MessageView
+  onFollowUp?: (prompt: string) => void
   onResend: (() => void) | null
 }) {
   const user = message.role === 'user'
+  const isOpenUi = !user && hasOpenUiContent(message.content)
   return (
     <div className={cn('flex flex-col gap-1.5', user ? 'items-end' : 'items-start')}>
       {message.kind === 'clarification' ? (
         <span className="text-xs text-muted-foreground">One question</span>
       ) : null}
-      <p
-        className={cn(
-          'max-w-[90%] rounded-xl px-3 py-2 text-sm break-words whitespace-pre-wrap',
-          user
-            ? 'bg-foreground/[0.08] text-foreground'
-            : 'bg-foreground/[0.02] text-foreground ring-1 ring-foreground/[0.06]'
-        )}
-      >
-        {message.content}
-      </p>
+      {isOpenUi ? (
+        <div className="w-full rounded-xl bg-foreground/[0.02] p-2.5 text-sm text-foreground ring-1 ring-foreground/[0.06]">
+          <OpenUiMessage
+            isStreaming={false}
+            onFollowUp={onFollowUp}
+            renderMarkdown={(markdown) => (
+              <p className="text-sm break-words whitespace-pre-wrap">{markdown}</p>
+            )}
+            text={message.content}
+          />
+        </div>
+      ) : (
+        <p
+          className={cn(
+            'max-w-[90%] rounded-xl px-3 py-2 text-sm break-words whitespace-pre-wrap',
+            user
+              ? 'bg-foreground/[0.08] text-foreground'
+              : 'bg-foreground/[0.02] text-foreground ring-1 ring-foreground/[0.06]'
+          )}
+        >
+          {message.content}
+        </p>
+      )}
       {message.action === 'onboarding' ? (
         <ButtonLink className="rounded-lg" href="/onboarding/product" size="sm" variant="outline">
           Add your product
@@ -326,6 +349,7 @@ export function CampaignCopilot({
               <MessageBubble
                 key={message.id}
                 message={message}
+                onFollowUp={aiEnabled && !running ? (prompt) => void send(prompt) : undefined}
                 onResend={
                   message.action === 'resend' && !running
                     ? () => {

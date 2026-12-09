@@ -220,3 +220,6 @@ export const documentCopilotContract = defineContract({
   query: documentVoiceQuerySchema,
   summary: 'Suggest an inline completion in the document editor',
 })
+
+/** Re-exported OpenUI release email generation contract (`POST /api/ai/openui/email`). */
+export { openUiEmailGenerateContract } from '@/lib/api/contracts/openui'
