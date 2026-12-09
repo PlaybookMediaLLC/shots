@@ -236,7 +236,10 @@ export function OpenNoteDialog({
   const searchEngine = useOptionalSearchEngine();
   const search = searchEngine?.search;
   const trimmedQuery = query.trim();
-  const [contentHits, setContentHits] = useState<{ query: string; ids: Set<string> }>(() => ({
+  const [contentHits, setContentHits] = useState<{
+    query: string;
+    ids: Set<string>;
+  }>(() => ({
     query: "",
     ids: new Set(),
   }));
@@ -244,7 +247,9 @@ export function OpenNoteDialog({
   useEffect(() => {
     if (!open || !search || trimmedQuery.length < 2) {
       setContentHits((prev) =>
-        prev.ids.size === 0 && prev.query === "" ? prev : { query: "", ids: new Set() },
+        prev.ids.size === 0 && prev.query === ""
+          ? prev
+          : { query: "", ids: new Set() },
       );
       return;
     }
@@ -273,13 +278,16 @@ export function OpenNoteDialog({
     };
   }, [open, trimmedQuery, search]);
 
-  const activeContentHitIds = contentHits.query === trimmedQuery ? contentHits.ids : null;
+  const activeContentHitIds =
+    contentHits.query === trimmedQuery ? contentHits.ids : null;
 
   const filteredRecentSessions = useMemo(() => {
     if (!trimmedQuery) return recentSessions;
     const lowerQuery = trimmedQuery.toLowerCase();
     return recentSessions.filter(
-      (s) => s.title.toLowerCase().includes(lowerQuery) || Boolean(activeContentHitIds?.has(s.id)),
+      (s) =>
+        s.title.toLowerCase().includes(lowerQuery) ||
+        Boolean(activeContentHitIds?.has(s.id)),
     );
   }, [recentSessions, trimmedQuery, activeContentHitIds]);
 
@@ -289,7 +297,8 @@ export function OpenNoteDialog({
     return otherNotes.filter(
       (note) =>
         note.title.toLowerCase().includes(lowerQuery) ||
-        (note.resourceType === "session" && Boolean(activeContentHitIds?.has(note.id))),
+        (note.resourceType === "session" &&
+          Boolean(activeContentHitIds?.has(note.id))),
     );
   }, [otherNotes, trimmedQuery, activeContentHitIds]);
 

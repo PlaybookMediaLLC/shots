@@ -3,7 +3,11 @@ import { useEffect, useRef, useState } from "react";
 
 import { json2md, parseJsonContent } from "@anlg/editor/markdown";
 import { commands as openerCommands } from "@anlg/plugin-opener2";
-import { ArrowSquareOut, CircleNotch, Sparkle } from "@anlg/ui/components/icons";
+import {
+  ArrowSquareOut,
+  CircleNotch,
+  Sparkle,
+} from "@anlg/ui/components/icons";
 import { Button } from "@anlg/ui/components/ui/button";
 import {
   Popover,
@@ -60,7 +64,9 @@ export function SendToShotsButton({ sessionId }: { sessionId: string }) {
   const workspaces = useAvailableShareWorkspaces(auth?.session?.user.id);
   const [selectedWorkspaceId, setSelectedWorkspaceId] = useState<string>("");
   const [open, setOpen] = useState(false);
-  const [pendingTarget, setPendingTarget] = useState<HandoffTarget | null>(null);
+  const [pendingTarget, setPendingTarget] = useState<HandoffTarget | null>(
+    null,
+  );
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
 
@@ -156,7 +162,7 @@ export function SendToShotsButton({ sessionId }: { sessionId: string }) {
           type="button"
           size="sm"
           variant="ghost"
-          className="h-7 gap-1.5 px-2 text-xs text-muted-foreground hover:text-foreground"
+          className="text-muted-foreground hover:text-foreground h-7 gap-1.5 px-2 text-xs"
           data-tauri-drag-region="false"
         >
           <Sparkle className="size-3.5" aria-hidden="true" />
@@ -164,7 +170,7 @@ export function SendToShotsButton({ sessionId }: { sessionId: string }) {
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-64 p-2">
-        <p className="px-2 py-1 text-xs font-medium text-muted-foreground">
+        <p className="text-muted-foreground px-2 py-1 text-xs font-medium">
           <Trans>Turn this note into</Trans>
         </p>
         {workspaces.length > 1 ? (
@@ -218,21 +224,21 @@ export function SendToShotsButton({ sessionId }: { sessionId: string }) {
                 className="h-auto w-full justify-between px-2 py-2 text-left"
               >
                 <span className="min-w-0">
-                  <span className="block truncate text-xs font-medium text-foreground">
+                  <span className="text-foreground block truncate text-xs font-medium">
                     {item.label}
                   </span>
-                  <span className="block truncate text-[11px] text-muted-foreground">
+                  <span className="text-muted-foreground block truncate text-[11px]">
                     {item.hint}
                   </span>
                 </span>
                 {busy ? (
                   <CircleNotch
-                    className="size-3.5 shrink-0 animate-spin text-muted-foreground"
+                    className="text-muted-foreground size-3.5 shrink-0 animate-spin"
                     aria-hidden="true"
                   />
                 ) : (
                   <ArrowSquareOut
-                    className="size-3.5 shrink-0 text-muted-foreground"
+                    className="text-muted-foreground size-3.5 shrink-0"
                     aria-hidden="true"
                   />
                 )}
@@ -241,7 +247,7 @@ export function SendToShotsButton({ sessionId }: { sessionId: string }) {
           })}
         </div>
         {errorMessage ? (
-          <p className="mt-1.5 px-2 text-[11px] text-destructive" role="alert">
+          <p className="text-destructive mt-1.5 px-2 text-[11px]" role="alert">
             {errorMessage}
           </p>
         ) : null}

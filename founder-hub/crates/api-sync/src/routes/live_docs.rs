@@ -142,7 +142,7 @@ async fn resolve_connection_access(
 ) -> Result<LiveAccess> {
     if let Some(shots) = &state.replica.shots {
         let auth = shots
-            .authenticate(access_token.ok_or(SyncError::SnapshotPublicationForbidden)?)
+            .authenticate_live(access_token.ok_or(SyncError::SnapshotPublicationForbidden)?)
             .await
             .map_err(|_| SyncError::SnapshotPublicationForbidden)?;
         if auth.claims.sub != ticket.user_id
