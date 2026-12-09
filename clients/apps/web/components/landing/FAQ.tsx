@@ -33,7 +33,7 @@ const defaultFAQs: FAQItem[] = [
   {
     question: "How much does Shots cost?",
     answer:
-      `Shots has no free plan. Plans: Pro (${planPriceSummary('pro')}), Business (${planPriceSummary('business')}), and Enterprise (${planPriceSummary('enterprise')}). The editor and image tools are included in every plan, with unlimited exports and no watermark. The AI launch features are in early access for design partners.`,
+      `Start free in the Starter Sandbox ($0, 1 seat, 2 channels, 10 posts/mo, 50 AI credits/mo), or upgrade to Founder Hub (${planPriceSummary('founder_hub')}), Pro (${planPriceSummary('pro')}), Business (${planPriceSummary('business')}), or Enterprise (${planPriceSummary('enterprise')}). The editor and image tools are included with unlimited exports and no watermark.`,
   },
   {
     question: "Do I need to create an account?",

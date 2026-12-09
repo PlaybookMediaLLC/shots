@@ -177,19 +177,37 @@ pub(crate) async fn handle_auth_webhook(state: &AppState, payload: NangoAuthWebh
             tracing::warn!("nango auth webhook missing end user id, skipping persistence");
             return Ok(());
         };
+        let workspace_id = match payload.organization_id() {
+            Some(raw) => Some(uuid::Uuid::parse_str(raw).map_err(|_| {
+                NangoError::BadRequest("invalid organization_id in nango webhook".to_string())
+            })?),
+            None => None,
+        };
+        let is_refresh = matches!(
+            payload.operation,
+            AuthOperation::Refresh | AuthOperation::Override
+        );
 
         state
             .store
-            .upsert_connection(
+            .upsert_connection_scoped(
                 end_user_id,
+                workspace_id,
                 &payload.provider_config_key,
                 &payload.connection_id,
                 &payload.provider,
+                is_refresh,
             )
             .await
-            .map_err(|_| {
-                tracing::error!("failed_to_upsert_nango_connection");
-                NangoError::Internal("failed to store connection".to_string())
+            .map_err(|error| match error {
+                NangoError::Forbidden(msg) => {
+                    tracing::warn!(%msg, "nango webhook rejected due to workspace permissions");
+                    NangoError::Forbidden(msg)
+                }
+                _ => {
+                    tracing::error!("failed_to_upsert_nango_connection");
+                    NangoError::Internal("failed to store connection".to_string())
+                }
             })?;
 
         tracing::info!(
@@ -378,7 +396,7 @@ mod tests {
             .await
             .unwrap()
             .unwrap();
-        assert_eq!(row.user_id, user);
+        assert_eq!(row.user_id, Some(user));
         assert_eq!(row.status, "connected");
         nango_mock.verify().await;
     }

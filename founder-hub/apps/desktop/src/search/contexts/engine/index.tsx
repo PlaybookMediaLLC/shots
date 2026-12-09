@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext } from "react";
+import { createContext, useCallback, useContext, useMemo } from "react";
 
 import { commands as tantivy } from "@anlg/plugin-tantivy";
 
@@ -81,9 +81,12 @@ export function SearchEngineProvider({
     [],
   );
 
-  const value = {
-    search,
-  };
+  const value = useMemo(
+    () => ({
+      search,
+    }),
+    [search],
+  );
 
   return (
     <SearchEngineContext.Provider value={value}>
@@ -98,4 +101,8 @@ export function useSearchEngine() {
     throw new Error("useSearchEngine must be used within SearchEngineProvider");
   }
   return context;
+}
+
+export function useOptionalSearchEngine() {
+  return useContext(SearchEngineContext);
 }

@@ -12,6 +12,8 @@ pub struct ConnectionItem {
     pub integration_id: String,
     pub connection_id: String,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub workspace_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub status: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub last_error_type: Option<String>,
@@ -81,6 +83,7 @@ pub async fn list_connections(
             ConnectionItem {
                 integration_id: row.integration_id,
                 connection_id: row.connection_id,
+                workspace_id: row.workspace_id,
                 status: Some(row.status),
                 last_error_type: row.last_error_type,
                 last_error_description: row.last_error_description,

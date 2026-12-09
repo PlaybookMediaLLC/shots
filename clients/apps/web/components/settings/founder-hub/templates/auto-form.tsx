@@ -249,7 +249,7 @@ export function AutoFormatForm({
       </div>
 
       <div className="scroll-fade-y min-h-0 flex-1 overflow-y-auto px-6 pt-3 pb-6">
-        <div className="flex max-w-4xl flex-col gap-5">
+        <div className="flex w-full flex-col gap-5">
           <div className="flex items-start justify-between gap-4">
             <div>
               <h1 className="text-lg font-semibold">

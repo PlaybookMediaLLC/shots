@@ -14,7 +14,7 @@ permissions:
 env:
   APP_VARIANT: stable
   CI: '1'
-  EXPO_PUBLIC_API_URL: https://founder-hub-api.shots.playbookmedia.io
+  EXPO_PUBLIC_API_URL: ${{ vars.FOUNDER_HUB_API_URL || 'https://hub.usedante.app' }}
   EXPO_NO_GIT_STATUS: '1'
   SENTRY_DISABLE_AUTO_UPLOAD: 'true'
 

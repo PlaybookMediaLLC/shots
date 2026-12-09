@@ -5567,6 +5567,12 @@
           },
           "name": {
             "type": "string"
+          },
+          "workspace_id": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       },
@@ -6836,6 +6842,12 @@
               "string",
               "null"
             ]
+          },
+          "workspace_id": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       },
@@ -6859,6 +6871,12 @@
         "properties": {
           "name": {
             "type": "string"
+          },
+          "workspace_id": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       },
@@ -6894,6 +6912,12 @@
           },
           "mode": {
             "$ref": "#/components/schemas/SessionMode"
+          },
+          "workspace_id": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       },

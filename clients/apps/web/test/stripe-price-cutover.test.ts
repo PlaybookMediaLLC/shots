@@ -9,6 +9,8 @@ import {
 
 test('the cutover charges the prices RFC 023 lists, in cents', () => {
   assert.deepEqual(targetPrices(), {
+    STRIPE_PRICE_FOUNDER_HUB_MONTHLY: { interval: 'month', unitAmount: 1_400 },
+    STRIPE_PRICE_FOUNDER_HUB_ANNUAL: { interval: 'year', unitAmount: 14_400 },
     STRIPE_PRICE_PRO_MONTHLY: { interval: 'month', unitAmount: 2_900 },
     STRIPE_PRICE_PRO_ANNUAL: { interval: 'year', unitAmount: 30_000 },
     STRIPE_PRICE_BUSINESS_MONTHLY: { interval: 'month', unitAmount: 7_900 },
@@ -18,6 +20,10 @@ test('the cutover charges the prices RFC 023 lists, in cents', () => {
 })
 
 test('Checkout describes each plan with the allowances it grants', () => {
+  assert.equal(
+    productDescription('founder_hub'),
+    '300 AI credits, 60 scheduled posts, and 500 release emails each month.'
+  )
   assert.equal(
     productDescription('pro'),
     '600 AI credits, 250 scheduled posts, and 5,000 release emails each month.'

@@ -51,6 +51,11 @@ const PLAN_COPY: Record<
   DisplayedPlan,
   { name: string; tagline: string; cta: { href: string; label: string } }
 > = {
+  founder_hub: {
+    name: 'Founder Hub',
+    tagline: 'For solo founders capturing calls & shipping',
+    cta: { href: '/contact', label: 'Choose Founder Hub' },
+  },
   pro: {
     name: 'Pro',
     tagline: 'For teams that ship every week',
@@ -108,9 +113,11 @@ const ALLOWANCES: { key: string; label: string; format: (plan: WorkspacePlan) =>
 
 /** Plan features read from the entitlement code, so the cards cannot drift from enforcement. */
 const CODE_FEATURES: { feature: WorkspaceFeature; label: string }[] = [
+  { feature: 'founder_hub:pro', label: 'Founder Hub Cloud STT, LLM, dictation, E2EE sync & MCP' },
   { feature: 'release:create', label: 'Release intake: form, API, webhooks' },
   { feature: 'asset:create', label: 'Save visuals to the workspace' },
   { feature: 'asset:update', label: 'Edit and delete saved visuals' },
+  { feature: 'campaign:workflow', label: 'Multi-channel release campaigns & approval queues' },
   { feature: 'enterprise:sso', label: 'SAML and OIDC single sign-on' },
   { feature: 'enterprise:scim', label: 'SCIM user provisioning' },
   { feature: 'enterprise:audit-drain', label: 'Signed audit log export to your SIEM' },
@@ -173,7 +180,7 @@ export function PlanCards({
   const plans = DISPLAYED_PLANS
   return (
     <div>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className={cn('grid gap-4 sm:grid-cols-2', !compact && 'lg:grid-cols-4')}>
         {plans.map((plan, index) => {
           const copy = PLAN_COPY[plan]
           const previous = index === 0 ? null : plans[index - 1]

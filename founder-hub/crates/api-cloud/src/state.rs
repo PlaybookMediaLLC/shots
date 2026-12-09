@@ -57,6 +57,8 @@ pub(crate) struct ShotsKeyBinding {
     pub user_id: String,
     pub shots_user_id: String,
     pub shots_session_id: String,
+    #[serde(default)]
+    pub workspace_id: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -99,6 +101,12 @@ impl AppState {
         &self,
         token: &str,
     ) -> Result<anlg_api_auth::AuthContext, anlg_api_auth::AuthError> {
+        if let Some(shots) = self.shots() {
+            return shots
+                .authenticate_live(token)
+                .await
+                .map_err(anlg_api_auth::AuthError::from);
+        }
         self.auth.authenticate(token).await
     }
 
@@ -193,13 +201,27 @@ impl AppState {
     pub(crate) async fn list_snapshots(
         &self,
         user_id: &str,
+        workspace_id: Option<uuid::Uuid>,
         query: Option<&str>,
         series_id: Option<&str>,
         limit: u32,
         offset: u32,
     ) -> Result<Vec<MeetingExport>, StoreError> {
-        let rows: Vec<SnapshotRow> = self
-            .rpc(
+        let rows: Vec<SnapshotRow> = if let Some(ws_id) = workspace_id {
+            self.rpc(
+                "list_workspace_cloud_api_snapshots",
+                serde_json::json!({
+                    "p_user_id": user_id,
+                    "p_workspace_id": ws_id,
+                    "p_query": query,
+                    "p_series_id": series_id,
+                    "p_limit": limit,
+                    "p_offset": offset,
+                }),
+            )
+            .await?
+        } else {
+            self.rpc(
                 "list_cloud_api_snapshots",
                 serde_json::json!({
                     "p_user_id": user_id,
@@ -209,7 +231,8 @@ impl AppState {
                     "p_offset": offset,
                 }),
             )
-            .await?;
+            .await?
+        };
         Ok(rows.into_iter().map(|row| row.content_json).collect())
     }
 
@@ -217,16 +240,28 @@ impl AppState {
         &self,
         user_id: &str,
         session_id: &str,
+        workspace_id: Option<uuid::Uuid>,
     ) -> Result<Option<MeetingExport>, StoreError> {
-        let mut rows: Vec<SnapshotRow> = self
-            .rpc(
+        let mut rows: Vec<SnapshotRow> = if let Some(ws_id) = workspace_id {
+            self.rpc(
+                "read_workspace_cloud_api_snapshot",
+                serde_json::json!({
+                    "p_user_id": user_id,
+                    "p_session_id": session_id,
+                    "p_workspace_id": ws_id,
+                }),
+            )
+            .await?
+        } else {
+            self.rpc(
                 "read_cloud_api_snapshot",
                 serde_json::json!({
                     "p_user_id": user_id,
                     "p_session_id": session_id,
                 }),
             )
-            .await?;
+            .await?
+        };
         Ok(rows.pop().map(|row| row.content_json))
     }
 
@@ -237,6 +272,7 @@ impl AppState {
         name: &str,
         key_hash: &str,
         key_prefix: &str,
+        workspace_id: Option<uuid::Uuid>,
     ) -> Result<ApiKeyInfo, StoreError> {
         let mut body = serde_json::json!({
             "p_actor_user_id": auth.claims.sub,
@@ -248,7 +284,12 @@ impl AppState {
         let function = if let Some(shots) = &auth.shots {
             body["p_shots_user_id"] = serde_json::json!(shots.user.id);
             body["p_shots_session_id"] = serde_json::json!(shots.session_id);
-            "create_shots_cloud_api_key"
+            if let Some(ws_id) = workspace_id {
+                body["p_workspace_id"] = serde_json::json!(ws_id);
+                "create_workspace_shots_cloud_api_key"
+            } else {
+                "create_shots_cloud_api_key"
+            }
         } else {
             "create_cloud_api_key"
         };
@@ -262,7 +303,7 @@ impl AppState {
 
     pub(crate) async fn list_keys(&self, user_id: &str) -> Result<Vec<ApiKeyInfo>, StoreError> {
         self.rpc(
-            "list_cloud_api_keys",
+            "list_workspace_cloud_api_keys",
             serde_json::json!({ "p_actor_user_id": user_id }),
         )
         .await
@@ -302,7 +343,7 @@ impl AppState {
     ) -> Result<Option<ShotsKeyBinding>, StoreError> {
         let mut rows: Vec<ShotsKeyBinding> = self
             .rpc(
-                "lookup_shots_cloud_api_key",
+                "lookup_shots_cloud_api_key_scoped",
                 serde_json::json!({ "p_key_hash": key_hash }),
             )
             .await?;

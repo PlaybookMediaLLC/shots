@@ -9,9 +9,10 @@ Commits), independent review, golden path protection, and PR video evidence.
 
 - `apps/desktop/`: Tauri 2 + React + TypeScript + Vite + Tailwind (Zustand for UI
   state; TanStack Query/Form for queries, mutations, and forms).
-- `apps/web/`: **NOT DEPLOYED** legacy TanStack web app. Live Founder Hub web
-  screens live in `../clients/apps/web/components/settings/founder-hub/` and
-  `../clients/apps/web/app/api/founder-hub/`.
+- Live Founder Hub web screens live in `../clients/apps/web/` (`/hub`, `/hub/*`,
+  `components/founder-hub/`, `components/settings/founder-hub/`,
+  `app/api/founder-hub/`, `/app/google-drive-picker`, `/app/integration`,
+  `/share/*`, `/api/templates`, `/api/shortcuts`); legacy `apps/web/` was retired.
 - `apps/mobile/` & `apps/watch/apple/`: Expo/React Native + Rust UniFFI bridge +
   watchOS app.
 - `apps/api/`: Rust/Axum API (SeaORM, PostgreSQL, R2). Shots owns auth & billing.
@@ -24,6 +25,7 @@ Commits), independent review, golden path protection, and PR video evidence.
 - `enterprise/`: Separate commercially licensed Cargo workspace (`--manifest-path
   enterprise/Cargo.toml`). Community packages must NEVER depend on it (enforced
   by `.github/scripts/check_license_boundary.py`).
+- `packaging/`: APT, AUR, Homebrew, Winget, and standalone `sfh` installer definitions.
 
 Sessions are the core entity; ProseMirror (`packages/editor`) stores TipTap JSON
 validated by `crates/tiptap`.

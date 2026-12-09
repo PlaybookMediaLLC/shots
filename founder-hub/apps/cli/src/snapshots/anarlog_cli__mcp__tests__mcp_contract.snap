@@ -1,5 +1,6 @@
 ---
 source: apps/cli/src/mcp.rs
+assertion_line: 757
 expression: "canonicalize_json(serde_json::json!({\n    \"protocol_version\": info.protocol_version, \"instructions\":\n    info.instructions, \"tools\": tools, \"resource_templates\": templates,\n}))"
 ---
 {
@@ -10,19 +11,19 @@ expression: "canonicalize_json(serde_json::json!({\n    \"protocol_version\": in
       "description": "Meeting metadata, note, summaries, people, and action items",
       "mimeType": "text/markdown",
       "name": "Shots Founder Hub meeting",
-      "uriTemplate": "anarlog://meetings/{meeting_id}"
+      "uriTemplate": "shots-hub://meetings/{meeting_id}"
     },
     {
       "description": "A bounded page of meeting transcript text",
       "mimeType": "text/plain",
       "name": "Shots Founder Hub meeting transcript",
-      "uriTemplate": "anarlog://meetings/{meeting_id}/transcript{?offset,limit}"
+      "uriTemplate": "shots-hub://meetings/{meeting_id}/transcript{?offset,limit}"
     },
     {
       "description": "Recurring meeting history",
       "mimeType": "text/markdown",
       "name": "Shots Founder Hub meeting series",
-      "uriTemplate": "anarlog://series/{series_id}"
+      "uriTemplate": "shots-hub://series/{series_id}"
     }
   ],
   "tools": [

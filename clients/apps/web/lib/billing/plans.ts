@@ -5,11 +5,11 @@ import { z } from 'zod'
  * channels, 10 posts/mo, 50 AI credits/mo) so developers and solo founders can
  * experience real drafting, voice, and scheduling before upgrading.
  */
-export const workspacePlanSchema = z.enum(['free', 'pro', 'business', 'enterprise'])
+export const workspacePlanSchema = z.enum(['free', 'founder_hub', 'pro', 'business', 'enterprise'])
 export type WorkspacePlan = z.infer<typeof workspacePlanSchema>
 
 /** Plans a workspace can buy without talking to sales. */
-export const checkoutPlanSchema = workspacePlanSchema.extract(['pro', 'business'])
+export const checkoutPlanSchema = workspacePlanSchema.extract(['founder_hub', 'pro', 'business'])
 
 /** How often a self-serve plan is billed. */
 export const billingIntervalSchema = z.enum(['monthly', 'annual'])
@@ -53,6 +53,7 @@ export const WORKSPACE_ADDONS = {
  */
 export const INCLUDED_X_LINKS_LIMIT: Record<WorkspacePlan, number | null> = {
   free: 0,
+  founder_hub: 5,
   pro: 15,
   business: 50,
   enterprise: null,
@@ -72,6 +73,7 @@ export const LAUNCH_CREDITS = 20
  * Enterprise is the lowest sales-led price, billed annually.
  */
 export const PLAN_PRICES: Record<Exclude<WorkspacePlan, 'free'>, number> = {
+  founder_hub: 14,
   pro: 29,
   business: 79,
   enterprise: 799,
@@ -108,6 +110,9 @@ export const workspaceFeatureSchema = z.enum([
   // Using the product at all: the editor, the tools, and the API.
   'workspace:use',
   'workspace:paid',
+  // Shots Founder Hub Cloud (Cloud STT/LLM, dictation, E2EE CloudSync, sharing,
+  // integrations/automations, Cloud API & Remote MCP). Included in Founder Hub ($14) and above.
+  'founder_hub:pro',
   'content:scheduling-advanced',
   'enterprise:audit-drain',
   'enterprise:sso',
@@ -158,8 +163,9 @@ const minimumPlanByFeature: Record<WorkspaceFeature, WorkspacePlan> = {
   'release:create': 'free',
   'source-app:create': 'free',
   'workspace:use': 'free',
-  'workspace:paid': 'pro',
-  'content:scheduling-advanced': 'pro',
+  'workspace:paid': 'founder_hub',
+  'founder_hub:pro': 'founder_hub',
+  'content:scheduling-advanced': 'founder_hub',
   'enterprise:audit-drain': 'enterprise',
   'enterprise:sso': 'enterprise',
   'enterprise:scim': 'enterprise',
@@ -179,6 +185,14 @@ const planQuotas = {
     'jobs:concurrent': 2,
     'posts:monthly': 10,
     'storage:bytes': 2 * 1024 * 1024 * 1024,
+  },
+  founder_hub: {
+    'ai:credits:monthly': 300,
+    'api:write:minute': 120,
+    'emails:monthly': 500,
+    'jobs:concurrent': 3,
+    'posts:monthly': 60,
+    'storage:bytes': 15 * 1024 * 1024 * 1024,
   },
   pro: {
     'ai:credits:monthly': 600,
@@ -212,6 +226,7 @@ const planQuotas = {
  */
 const planLimits = {
   free: { channels: 2, seats: 1 },
+  founder_hub: { channels: 5, seats: 1 },
   pro: { channels: 15, seats: 10 },
   business: { channels: 100, seats: null },
   enterprise: { channels: null, seats: null },

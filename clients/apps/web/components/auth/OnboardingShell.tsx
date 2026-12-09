@@ -10,7 +10,7 @@ export type OnboardingStep = { description: string; title: string }
 export const ONBOARDING_STEPS: OnboardingStep[] = [
   { description: 'Your sign-in details.', title: 'Create your account' },
   { description: "Name your team's shared home.", title: 'Create your workspace' },
-  { description: 'Pro or Business — cancel any time.', title: 'Choose a plan' },
+  { description: 'Founder Hub ($14), Pro, or Business — cancel any time.', title: 'Choose a plan' },
   { description: 'Studio visuals or team launches.', title: 'Your product' },
 ]
 

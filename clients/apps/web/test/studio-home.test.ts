@@ -1248,6 +1248,82 @@ test('PlatformSidebar renders non-duplicated dual rails on expanded desktop, hig
     assert.equal(aside.getAttribute('data-navigation'), 'compact')
     assert.equal(aside.querySelector('[data-dual-rail="utility"]'), null)
     assert.ok(aside.querySelector('nav[aria-label="Workspace"] a[href="/settings"]'))
+    assert.ok(aside.querySelector('nav[aria-label="Workspace"] a[href="/hub"]'))
+
+    // 6. On /hub, outer-rail Founder Hub is marked active, panel switches to FounderHubNav with Overview active,
+    // and alias routes (/hub/app -> General) highlight their canonical destination.
+    renderSidebar({ initialNavigation: 'expanded', pathname: '/hub' })
+    const hubUtilityLink = aside.querySelector(
+      '[data-dual-rail="utility"] a[aria-label="Founder Hub"]'
+    )
+    assert.equal(hubUtilityLink?.getAttribute('aria-current'), 'true')
+    assert.ok(aside.querySelector('[data-testid="founder-hub-nav"]'))
+    assert.equal(
+      aside.querySelector('[data-testid="founder-hub-nav"] a[aria-current="page"]')?.textContent,
+      'Overview'
+    )
+    assert.equal(aside.querySelector('a[href="/docs"]'), null)
+
+    renderSidebar({ initialNavigation: 'expanded', pathname: '/hub/app' })
+    assert.equal(
+      aside.querySelector('[data-testid="founder-hub-nav"] a[aria-current="page"]')?.textContent,
+      'General'
+    )
+
+    // 7. FounderHubNav search shows a status empty state on no matches, clears on Escape,
+    // and ignores any active filter when collapsed so the icon rail never traps blank.
+    const hubSearch = aside.querySelector(
+      'input[aria-label="Search Founder Hub"]'
+    ) as HTMLInputElement | null
+    assert.ok(hubSearch)
+    act(() => {
+      const valueSetter = Object.getOwnPropertyDescriptor(
+        dom.window.HTMLInputElement.prototype,
+        'value'
+      )?.set
+      valueSetter?.call(hubSearch, 'zzz-no-match')
+      hubSearch.dispatchEvent(new dom.window.Event('input', { bubbles: true }))
+    })
+    assert.match(aside.querySelector('[role="status"]')?.textContent ?? '', /No Founder Hub pages/)
+    act(() => {
+      hubSearch.dispatchEvent(
+        new dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })
+      )
+    })
+    assert.equal(hubSearch.value, '')
+
+    // Clear button clears active search and restores keyboard focus to the input.
+    act(() => {
+      const valueSetter = Object.getOwnPropertyDescriptor(
+        dom.window.HTMLInputElement.prototype,
+        'value'
+      )?.set
+      valueSetter?.call(hubSearch, 'templates')
+      hubSearch.dispatchEvent(new dom.window.Event('input', { bubbles: true }))
+    })
+    const clearHubSearch = aside.querySelector(
+      'button[aria-label="Clear Founder Hub search"]'
+    ) as HTMLButtonElement | null
+    assert.ok(clearHubSearch)
+    act(() => {
+      clearHubSearch.click()
+    })
+    assert.equal(hubSearch.value, '')
+    assert.equal(dom.window.document.activeElement, hubSearch)
+
+    act(() => {
+      const valueSetter = Object.getOwnPropertyDescriptor(
+        dom.window.HTMLInputElement.prototype,
+        'value'
+      )?.set
+      valueSetter?.call(hubSearch, 'crm')
+      hubSearch.dispatchEvent(new dom.window.Event('input', { bubbles: true }))
+    })
+    renderSidebar({ initialNavigation: 'compact', pathname: '/hub/crm' })
+    assert.ok(
+      aside.querySelectorAll('[data-testid="founder-hub-nav"] a').length > 5,
+      'collapsed FounderHubNav must ignore search filters and show all destinations'
+    )
   } finally {
     act(() => {
       root.unmount()

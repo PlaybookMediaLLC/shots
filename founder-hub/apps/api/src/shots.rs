@@ -88,6 +88,10 @@ pub fn router(shots: ShotsAuth, database: anlg_cloud_db::Database) -> Router {
                 .delete(voice)
                 .layer(DefaultBodyLimit::max(1024 * 1024)),
         )
+        .route(
+            "/shots/handoff",
+            post(handoff).layer(DefaultBodyLimit::max(512 * 1024)),
+        )
         .route("/data/rpc/{function}", post(rpc))
         .route("/data/workspaces", get(workspaces))
         .route("/data/devices", get(devices))
@@ -239,6 +243,78 @@ async fn voice(
                 .into_response()
         }
         Err(_) => error(StatusCode::BAD_GATEWAY, "shots_voice_unavailable"),
+    }
+}
+
+async fn handoff(
+    State(state): State<Gateway>,
+    headers: HeaderMap,
+    body: axum::body::Bytes,
+) -> Response {
+    let token = match access_token(&headers) {
+        Ok(token) => token,
+        Err(response) => return response,
+    };
+    let mut forwarded = HeaderMap::new();
+    for name in [CONTENT_TYPE.as_str(), "x-shots-organization-id"] {
+        if let Some(value) = headers.get(name) {
+            forwarded.insert(name, value.clone());
+        }
+    }
+    if !forwarded.contains_key("x-shots-organization-id") {
+        let session = match state.shots.session(token).await {
+            Ok(session) => session,
+            Err(anlg_session_auth::server::Error::InvalidToken) => {
+                return error(StatusCode::UNAUTHORIZED, "invalid_token");
+            }
+            Err(_) => return error(StatusCode::BAD_GATEWAY, "session_authority_unavailable"),
+        };
+        let editable: Vec<_> = session
+            .workspaces
+            .iter()
+            .filter(|ws| ws.permissions.iter().any(|perm| perm == "artifact:edit"))
+            .collect();
+        let chosen = if editable.len() == 1 {
+            Some(editable[0])
+        } else if editable.is_empty() && session.workspaces.len() == 1 {
+            Some(&session.workspaces[0])
+        } else {
+            None
+        };
+        let Some(workspace) = chosen else {
+            return error(StatusCode::BAD_REQUEST, "shots_workspace_required");
+        };
+        if let Ok(value) = HeaderValue::from_str(&workspace.workspace_id.to_string()) {
+            forwarded.insert("x-shots-organization-id", value);
+        }
+    }
+    match state
+        .shots
+        .forward(
+            token,
+            "handoff",
+            None,
+            axum::http::Method::POST,
+            forwarded,
+            body.to_vec(),
+            Duration::from_secs(30),
+        )
+        .await
+    {
+        Ok(response) => {
+            let mut headers = HeaderMap::new();
+            if let Some(value) = response.headers().get(CONTENT_TYPE) {
+                headers.insert(CONTENT_TYPE, value.clone());
+            }
+            headers.insert(CACHE_CONTROL, HeaderValue::from_static("no-store"));
+            (
+                response.status(),
+                headers,
+                Body::from_stream(response.bytes_stream()),
+            )
+                .into_response()
+        }
+        Err(_) => error(StatusCode::BAD_GATEWAY, "shots_handoff_unavailable"),
     }
 }
 

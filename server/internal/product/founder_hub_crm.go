@@ -9,9 +9,11 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/hubclient"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publishing"
 )
 
@@ -92,27 +94,51 @@ func validFounderHubCRMProvider(id string) bool {
 	return false
 }
 
-func (c *Configuration) founderHubCRMUser(ctx context.Context, actor Actor) (*FounderHubProfile, error) {
-	tx, profile, err := c.founderHubAuthenticatedTx(ctx, actor)
+func (c *Configuration) founderHubCRMUser(ctx context.Context, actor Actor) (*FounderHubProfile, *string, error) {
+	if !actor.IsSession() {
+		return nil, nil, publishing.ErrForbidden
+	}
+	if err := c.AuthorizeSession(ctx, actor); err != nil {
+		return nil, nil, err
+	}
+	profile, err := c.GetFounderHubProfile(ctx, actor.UserID)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	if err := tx.Commit(); err != nil {
-		return nil, err
+	if actor.OrganizationID != "" {
+		for _, ws := range profile.Workspaces {
+			if ws.OrganizationID == actor.OrganizationID {
+				wsID := ws.WorkspaceID.String()
+				return profile, &wsID, nil
+			}
+		}
+		return nil, nil, publishing.ErrForbidden
 	}
-	return profile, nil
+	return profile, nil, nil
+}
+
+func (c *Configuration) founderHubCRMRequireManage(profile *FounderHubProfile, workspaceID *string) error {
+	if workspaceID == nil {
+		return nil
+	}
+	for _, ws := range profile.Workspaces {
+		if ws.WorkspaceID.String() == *workspaceID {
+			if slices.Contains(ws.Permissions, "connection:manage") {
+				return nil
+			}
+			return publishing.ErrForbidden
+		}
+	}
+	return publishing.ErrForbidden
 }
 
 func (c *Configuration) ListFounderHubCRMConnections(ctx context.Context, actor Actor) ([]FounderHubCRMConnection, error) {
-	if c.founderHubNango == nil {
-		if _, err := c.founderHubCRMUser(ctx, actor); err != nil {
-			return nil, err
-		}
-		return []FounderHubCRMConnection{}, nil
-	}
-	profile, err := c.founderHubCRMUser(ctx, actor)
+	profile, _, err := c.founderHubCRMUser(ctx, actor)
 	if err != nil {
 		return nil, err
+	}
+	if c.founderHubNango == nil {
+		return []FounderHubCRMConnection{}, nil
 	}
 	return c.founderHubNango.listConnections(ctx, profile.AccountUserID.String())
 }
@@ -124,13 +150,16 @@ func (c *Configuration) CreateFounderHubCRMConnectSession(ctx context.Context, a
 	if !validFounderHubCRMProvider(input.Provider) || (input.Mode != "connect" && input.Mode != "reconnect") || (input.Mode == "reconnect" && (input.ConnectionID == "" || len(input.ConnectionID) > 200)) || (input.Mode == "connect" && input.ConnectionID != "") {
 		return nil, ErrInvalidInput
 	}
-	profile, err := c.founderHubCRMUser(ctx, actor)
+	profile, workspaceID, err := c.founderHubCRMUser(ctx, actor)
 	if err != nil {
+		return nil, err
+	}
+	if err := c.founderHubCRMRequireManage(profile, workspaceID); err != nil {
 		return nil, err
 	}
 	userID := profile.AccountUserID.String()
 	if input.Mode == "reconnect" {
-		connection, err := c.founderHubNango.getConnection(ctx, userID, input.Provider, input.ConnectionID)
+		connection, err := c.founderHubNango.getConnection(ctx, userID, workspaceID, input.Provider, input.ConnectionID)
 		if err != nil {
 			return nil, err
 		}
@@ -142,7 +171,7 @@ func (c *Configuration) CreateFounderHubCRMConnectSession(ctx context.Context, a
 	if profile.User != nil {
 		email = profile.User.Email
 	}
-	return c.founderHubNango.createSession(ctx, userID, email, input)
+	return c.founderHubNango.createSession(ctx, userID, email, workspaceID, input)
 }
 
 func (c *Configuration) DeleteFounderHubCRMConnection(ctx context.Context, actor Actor, provider, connectionID string) error {
@@ -152,11 +181,14 @@ func (c *Configuration) DeleteFounderHubCRMConnection(ctx context.Context, actor
 	if !validFounderHubCRMProvider(provider) || connectionID == "" || len(connectionID) > 200 {
 		return ErrInvalidInput
 	}
-	profile, err := c.founderHubCRMUser(ctx, actor)
+	profile, workspaceID, err := c.founderHubCRMUser(ctx, actor)
 	if err != nil {
 		return err
 	}
-	connection, err := c.founderHubNango.getConnection(ctx, profile.AccountUserID.String(), provider, connectionID)
+	if err := c.founderHubCRMRequireManage(profile, workspaceID); err != nil {
+		return err
+	}
+	connection, err := c.founderHubNango.getConnection(ctx, profile.AccountUserID.String(), workspaceID, provider, connectionID)
 	if err != nil {
 		return err
 	}
@@ -168,22 +200,24 @@ func (c *Configuration) DeleteFounderHubCRMConnection(ctx context.Context, actor
 			}
 		}
 	}
-	// Clean up the owner-scoped row even when Nango already deleted it on a prior attempt.
-	return c.deleteFounderHubCRMConnectionRow(ctx, actor, provider, connectionID)
+	return c.deleteFounderHubCRMConnectionRow(ctx, profile.AccountUserID.String(), workspaceID, provider, connectionID)
 }
 
 func (c *Configuration) RegisterFounderHubCRMConnection(ctx context.Context, actor Actor, input FounderHubCRMRegisterInput) error {
-	if c.founderHubNango == nil {
+	if c.founderHubNango == nil || c.founderHubClient == nil {
 		return ErrStorageUnavailable
 	}
 	if !validFounderHubCRMProvider(input.Provider) || input.ConnectionID == "" || len(input.ConnectionID) > 200 {
 		return ErrInvalidInput
 	}
-	profile, err := c.founderHubCRMUser(ctx, actor)
+	profile, workspaceID, err := c.founderHubCRMUser(ctx, actor)
 	if err != nil {
 		return err
 	}
-	connection, err := c.founderHubNango.getConnection(ctx, profile.AccountUserID.String(), input.Provider, input.ConnectionID)
+	if err := c.founderHubCRMRequireManage(profile, workspaceID); err != nil {
+		return err
+	}
+	connection, err := c.founderHubNango.getConnection(ctx, profile.AccountUserID.String(), workspaceID, input.Provider, input.ConnectionID)
 	if err != nil {
 		return err
 	}
@@ -193,33 +227,31 @@ func (c *Configuration) RegisterFounderHubCRMConnection(ctx context.Context, act
 	if connection.Status != "connected" {
 		return publishing.ErrConflict
 	}
-	tx, _, err := c.founderHubAuthenticatedTx(ctx, actor)
-	if err != nil {
-		return err
+	if err := c.founderHubClient.UpsertNangoConnection(ctx, hubclient.UpsertNangoConnectionRequest{
+		AccountUserID: profile.AccountUserID.String(),
+		WorkspaceID:   workspaceID,
+		IntegrationID: input.Provider,
+		ConnectionID:  input.ConnectionID,
+		Provider:      connection.Provider,
+	}); err != nil {
+		return mapHubClientError(err)
 	}
-	defer tx.Rollback()
-	if _, err := tx.PlatformExec(ctx, `SET LOCAL ROLE shots_hub_service_role`); err != nil {
-		return err
-	}
-	if _, err := tx.PlatformExec(ctx, `SELECT founder_hub.upsert_nango_connection($1::uuid,$2,$3,$4)`, profile.AccountUserID.String(), input.Provider, input.ConnectionID, connection.Provider); err != nil {
-		return founderHubFunctionError(err)
-	}
-	return tx.Commit()
+	return nil
 }
 
-func (c *Configuration) deleteFounderHubCRMConnectionRow(ctx context.Context, actor Actor, provider, connectionID string) error {
-	tx, _, err := c.founderHubAuthenticatedTx(ctx, actor)
-	if err != nil {
-		return err
+func (c *Configuration) deleteFounderHubCRMConnectionRow(ctx context.Context, accountUserID string, workspaceID *string, provider, connectionID string) error {
+	if c.founderHubClient == nil {
+		return ErrStorageUnavailable
 	}
-	defer tx.Rollback()
-	if _, err := tx.PlatformExec(ctx, `SET LOCAL ROLE shots_hub_service_role`); err != nil {
-		return err
+	if err := c.founderHubClient.DeleteNangoConnection(ctx, hubclient.DeleteNangoConnectionRequest{
+		AccountUserID: accountUserID,
+		WorkspaceID:   workspaceID,
+		IntegrationID: provider,
+		ConnectionID:  connectionID,
+	}); err != nil {
+		return mapHubClientError(err)
 	}
-	if _, err := tx.PlatformExec(ctx, `SELECT founder_hub.delete_nango_connection($1,$2)`, provider, connectionID); err != nil {
-		return founderHubFunctionError(err)
-	}
-	return tx.Commit()
+	return nil
 }
 
 type nangoEnvelope[T any] struct {
@@ -239,8 +271,12 @@ type nangoConnection struct {
 	Provider          string `json:"provider"`
 	ConnectionID      string `json:"connection_id"`
 	EndUser           *struct {
-		ID string `json:"id"`
+		ID   string            `json:"id"`
+		Tags map[string]string `json:"tags"`
 	} `json:"end_user"`
+	Organization *struct {
+		ID string `json:"id"`
+	} `json:"organization"`
 	Tags   map[string]string `json:"tags"`
 	Errors []struct {
 		Type string `json:"type"`
@@ -248,13 +284,35 @@ type nangoConnection struct {
 }
 
 func (item nangoConnection) endUserID() string {
-	if item.EndUser != nil {
+	if item.EndUser != nil && item.EndUser.ID != "" {
 		return item.EndUser.ID
 	}
 	return item.Tags["end_user_id"]
 }
 
-func (c *FounderHubNangoClient) getConnection(ctx context.Context, userID, provider, connectionID string) (*FounderHubCRMConnection, error) {
+func (item nangoConnection) organizationID() string {
+	if item.Organization != nil && strings.TrimSpace(item.Organization.ID) != "" {
+		return strings.TrimSpace(item.Organization.ID)
+	}
+	for _, tags := range []map[string]string{
+		func() map[string]string {
+			if item.EndUser != nil {
+				return item.EndUser.Tags
+			}
+			return nil
+		}(),
+		item.Tags,
+	} {
+		for _, key := range []string{"end_user_organization_id", "organization_id", "organizationId"} {
+			if v := strings.TrimSpace(tags[key]); v != "" {
+				return v
+			}
+		}
+	}
+	return ""
+}
+
+func (c *FounderHubNangoClient) getConnection(ctx context.Context, userID string, workspaceID *string, provider, connectionID string) (*FounderHubCRMConnection, error) {
 	endpoint, err := url.Parse(c.base + "/connections/" + url.PathEscape(connectionID))
 	if err != nil {
 		return nil, err
@@ -277,7 +335,22 @@ func (c *FounderHubNangoClient) getConnection(ctx context.Context, userID, provi
 	if wrapped.Data != nil {
 		item = *wrapped.Data
 	}
-	if item.ConnectionID != connectionID || item.ProviderConfigKey != provider || item.endUserID() != userID {
+	if item.ConnectionID != connectionID || item.ProviderConfigKey != provider {
+		return nil, publishing.ErrForbidden
+	}
+	if workspaceID != nil && *workspaceID != "" {
+		orgTag := item.organizationID()
+		// Authorize workspace-managed connections by workspace org tag so any workspace
+		// admin with connection:manage can reconnect/delete; also tolerate legacy personal-tagged
+		// connections owned by the same user during migration.
+		if orgTag != "" {
+			if orgTag != *workspaceID {
+				return nil, publishing.ErrForbidden
+			}
+		} else if item.endUserID() != userID {
+			return nil, publishing.ErrForbidden
+		}
+	} else if item.organizationID() != "" || item.endUserID() != userID {
 		return nil, publishing.ErrForbidden
 	}
 	status := "connected"
@@ -309,7 +382,7 @@ func (c *FounderHubNangoClient) listConnections(ctx context.Context, userID stri
 	}
 	connections := make([]FounderHubCRMConnection, 0, len(wrapped.Connections))
 	for _, item := range wrapped.Connections {
-		if item.endUserID() != userID || !validFounderHubCRMProvider(item.ProviderConfigKey) || item.ConnectionID == "" {
+		if item.organizationID() != "" || item.endUserID() != userID || !validFounderHubCRMProvider(item.ProviderConfigKey) || item.ConnectionID == "" {
 			continue
 		}
 		status := "connected"
@@ -321,7 +394,7 @@ func (c *FounderHubNangoClient) listConnections(ctx context.Context, userID stri
 	return connections, nil
 }
 
-func (c *FounderHubNangoClient) createSession(ctx context.Context, userID, email string, input FounderHubCRMConnectInput) (*FounderHubCRMConnectSession, error) {
+func (c *FounderHubNangoClient) createSession(ctx context.Context, userID, email string, workspaceID *string, input FounderHubCRMConnectInput) (*FounderHubCRMConnectSession, error) {
 	endpoint := c.base + "/connect/sessions"
 	path := endpoint
 	payload := map[string]any{}
@@ -329,7 +402,16 @@ func (c *FounderHubNangoClient) createSession(ctx context.Context, userID, email
 		path = c.base + "/connect/sessions/reconnect"
 		payload = map[string]any{"connection_id": input.ConnectionID, "integration_id": input.Provider}
 	} else {
-		payload = map[string]any{"end_user": map[string]any{"id": userID, "email": email}, "allowed_integrations": []string{input.Provider}}
+		tags := map[string]string{"end_user_id": userID}
+		endUser := map[string]any{"id": userID, "email": email, "tags": tags}
+		payload = map[string]any{
+			"end_user":             endUser,
+			"allowed_integrations": []string{input.Provider},
+		}
+		if workspaceID != nil && *workspaceID != "" {
+			tags["end_user_organization_id"] = *workspaceID
+			payload["organization"] = map[string]any{"id": *workspaceID}
+		}
 	}
 	var wrapped nangoEnvelope[FounderHubCRMConnectSession]
 	if err := c.request(ctx, http.MethodPost, path, payload, &wrapped); err != nil {

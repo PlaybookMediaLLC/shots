@@ -14,6 +14,7 @@ import {
   ChevronDownIcon,
   CreateIcon,
   HomeIcon,
+  HubIcon,
   LibraryIcon,
   MenuIcon,
   OutwardIcon,
@@ -74,6 +75,7 @@ import { ProductTourMenu } from './ProductTour'
 import { SidebarLink } from './SidebarLink'
 import { SidebarRecents } from './SidebarRecents'
 import { AssistantLauncher } from '@/components/assistant/AssistantBar'
+import { FounderHubNav } from '@/components/founder-hub/FounderHubNav'
 import { SettingsNav } from '@/components/settings/SettingsNav'
 import { RememberVisits } from './PageVisits'
 import { ThemeToggle } from './ThemeToggle'
@@ -279,6 +281,11 @@ function BrandNavRow({
   )
 }
 
+function isFounderHubAppPath(pathname: string): boolean {
+  const path = withoutLocale(pathname).replace(/\/+$/, '') || '/'
+  return path === '/hub' || path.startsWith('/hub/')
+}
+
 function SharedBottomRail({
   brandActive,
   collapsed,
@@ -294,6 +301,15 @@ function SharedBottomRail({
 
   return (
     <div className="grid gap-0.5 border-t border-border/70 pt-2">
+      <NavRow
+        active={false}
+        collapsed={collapsed}
+        href="/hub"
+        icon={HubIcon}
+        label="Founder Hub"
+        onNavigate={onNavigate}
+        tourId="nav-founder-hub"
+      />
       <BrandNavRow
         active={brandActive}
         collapsed={collapsed}
@@ -423,6 +439,7 @@ function DualRailUtilityBar({
   const pathname = usePathname()
   const area = platformArea(pathname)
   const inSettings = area === 'settings'
+  const inFounderHub = isFounderHubAppPath(pathname)
 
   return (
     <div
@@ -439,11 +456,20 @@ function DualRailUtilityBar({
         <div aria-hidden="true" className="my-1 h-px w-5 bg-border" />
         <SearchButton />
         <NotificationCenter initialIdentity={notificationIdentity} side="right" />
-        {inSettings ? null : <ProductTourMenu align="start" />}
+        {inSettings || inFounderHub ? null : <ProductTourMenu align="start" />}
       </div>
 
       <div className="mt-auto flex shrink-0 flex-col items-center gap-1.5">
         <nav aria-label="Utilities" className="flex flex-col items-center gap-1.5">
+          <NavRow
+            active={inFounderHub}
+            collapsed
+            href="/hub"
+            icon={HubIcon}
+            label="Founder Hub"
+            section={inFounderHub}
+            tourId="nav-founder-hub"
+          />
           <OuterRailBrandRow area={area} paidPlan={paidPlan} />
           <NavRow
             active={inSettings}
@@ -470,8 +496,9 @@ function DualRailPanelFooter({
   paidPlan: boolean
   workspaceId?: string
 }) {
-  const settings = platformArea(usePathname()) === 'settings'
-  if (settings) return null
+  const pathname = usePathname()
+  const settings = platformArea(pathname) === 'settings'
+  if (settings || isFounderHubAppPath(pathname)) return null
   return (
     <div className="mt-2 grid w-full min-w-0 shrink-0 grid-cols-[minmax(0,1fr)] gap-2">
       <SidebarFooterCards paidPlan={paidPlan} workspaceId={workspaceId} />
@@ -537,6 +564,18 @@ function NavigationContent({
   }, [])
   // Create lists Voice notes only while it is open, so other pages never ask.
   const voice = useVoiceSettings(area === 'create' && paidPlan)
+  // Dedicated Founder Hub application experience swaps the panel for its own navigation.
+  if (isFounderHubAppPath(pathname)) {
+    return (
+      <div className="flex h-full min-h-0 flex-col gap-3">
+        <AssistantLauncher collapsed={collapsed} onNavigate={onNavigate} />
+        <div className="min-h-0 flex-1">
+          <FounderHubNav collapsed={collapsed} onNavigate={onNavigate} />
+        </div>
+      </div>
+    )
+  }
+
   // As in Polar, settings swap the destinations for their own sections.
   if (area === 'settings') {
     return (
@@ -782,8 +821,9 @@ function SidebarFooter({
   toggleButtonRef?: RefObject<HTMLButtonElement | null>
   workspaceId?: string
 }) {
-  // As in Polar, the settings sidebar drops the plan card and the docs link.
-  const settings = platformArea(usePathname()) === 'settings'
+  const pathname = usePathname()
+  const inFounderHub = isFounderHubAppPath(pathname)
+  const settings = platformArea(pathname) === 'settings' || inFounderHub
   return (
     <div
       className={cn(
@@ -941,6 +981,15 @@ function useNavigationExpanded(
  * Desktop compact: single slim icon rail with tooltips (default inside editors).
  * Mobile: full-height navigation drawer.
  */
+function PanelHeading({ brandName }: { brandName: string }) {
+  const pathname = usePathname()
+  return (
+    <span className="truncate text-[0.9375rem] font-semibold tracking-[-0.01em] text-foreground">
+      {isFounderHubAppPath(pathname) ? 'Founder Hub' : brandName}
+    </span>
+  )
+}
+
 export function PlatformSidebar({
   brand = { name: 'Shots' },
   campaignsEnabled,
@@ -1050,9 +1099,7 @@ export function PlatformSidebar({
               className="flex h-full min-w-0 flex-1 flex-col px-3 pt-3.5 pb-3"
             >
               <div className="flex h-8 shrink-0 items-center justify-between gap-2 ps-1.5">
-                <span className="truncate text-[0.9375rem] font-semibold tracking-[-0.01em] text-foreground">
-                  {brand.name}
-                </span>
+                <PanelHeading brandName={brand.name} />
                 <NavigationToggleButton
                   buttonRef={toggleButtonRef}
                   expanded={navigation.expanded}

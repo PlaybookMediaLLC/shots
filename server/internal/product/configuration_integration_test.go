@@ -400,7 +400,7 @@ func TestConfigurationUsesOneTenantScopedEntDatabase(t *testing.T) {
 	firstUpload := AssetUploadInput{Bytes: 1, Classification: "input", ContentType: "image/png", FileName: "first.png"}
 	var notEntitled *FeatureNotEntitledError
 	if err := repo.CheckFeatures(ctx, secondActor, "workspace:paid"); !errors.As(err, &notEntitled) ||
-		notEntitled.Feature != "workspace:paid" || notEntitled.CurrentPlan != "free" || notEntitled.RequiredPlan != "pro" {
+		notEntitled.Feature != "workspace:paid" || notEntitled.CurrentPlan != "free" || notEntitled.RequiredPlan != "founder_hub" {
 		t.Fatalf("free workspace paid feature allowed: %v", err)
 	}
 	if _, err := repo.SyncWorkspaceEntitlement(ctx, EntitlementSyncInput{

@@ -98,7 +98,7 @@ Shell operations (\`/api/v1/me\`, \`/api/v1/bootstrap\`, \`/api/v1/organizations
 
 ## Plans and limits
 
-There is no free plan: every operation here needs a Pro, Business or Enterprise subscription, and a workspace without one can only sign in and choose a plan. Each gated operation publishes its gate in \`x-shots-entitlement\`: the \`feature\` it needs, the \`minimumPlan\` that includes it, and the \`quota\` it consumes.
+Every signed-in workspace starts on the Starter Free Sandbox (\`free\`, with bounded drafting/asset/credit quotas) and can upgrade to Founder Hub ($14/mo), Pro ($29/mo), Business ($79/mo), or Enterprise. Each gated operation publishes its gate in \`x-shots-entitlement\`: the \`feature\` it needs, the \`minimumPlan\` that includes it, and the \`quota\` it consumes.
 
 - A workspace without the feature gets \`403\` with code \`workspace_feature_not_entitled\`, plus \`feature\`, \`currentPlan\`, and \`requiredPlan\`.
 - A metered write past its quota gets \`429\` with code \`workspace_quota_exceeded\`, plus \`Retry-After\` and \`X-RateLimit-*\` headers.

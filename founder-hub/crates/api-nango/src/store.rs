@@ -4,6 +4,8 @@ pub(crate) struct NangoConnectionRow {
     pub integration_id: String,
     pub connection_id: String,
     #[serde(default)]
+    pub workspace_id: Option<String>,
+    #[serde(default)]
     pub status: String,
     #[serde(default)]
     pub last_error_type: Option<String>,
@@ -47,6 +49,7 @@ impl ConnectionStore {
         auth: &AuthContext,
         user_id: &str,
         integration_id: Option<&str>,
+        workspace_id: Option<uuid::Uuid>,
     ) -> Result<Vec<connection::Model>> {
         if auth.claims.sub != user_id {
             return Err(NangoError::Auth("not authenticated".into()));
@@ -54,7 +57,7 @@ impl ConnectionStore {
         let principal = auth
             .principal()
             .map_err(|_| NangoError::Auth("not authenticated".into()))?;
-        let user_id: uuid::Uuid = user_id
+        let _user_id: uuid::Uuid = user_id
             .parse()
             .map_err(|_| NangoError::Auth("not authenticated".into()))?;
         let tx = self
@@ -62,9 +65,15 @@ impl ConnectionStore {
             .transaction(&principal)
             .await
             .map_err(database_error)?;
-        let mut query = connection::Entity::find().filter(connection::Column::UserId.eq(user_id));
+        // RLS policy `nango_connections_select_member` already restricts visibility
+        // to personal rows (`workspace_id IS NULL AND user_id = me`) plus workspace
+        // rows where the member holds `workspace:read`.
+        let mut query = connection::Entity::find();
         if let Some(id) = integration_id {
             query = query.filter(connection::Column::IntegrationId.eq(id));
+        }
+        if let Some(ws) = workspace_id {
+            query = query.filter(connection::Column::WorkspaceId.eq(ws));
         }
         let rows = query.all(&tx).await.map_err(database_error)?;
         tx.commit().await.map_err(database_error)?;
@@ -78,9 +87,25 @@ impl ConnectionStore {
         integration_id: &str,
         connection_id: Option<&str>,
     ) -> Result<Option<LookupConnectionRow>> {
-        Ok(self
-            .rows(auth, user_id, Some(integration_id))
-            .await?
+        self.connection_scoped(auth, user_id, integration_id, connection_id, None)
+            .await
+    }
+
+    pub(crate) async fn connection_scoped(
+        &self,
+        auth: &AuthContext,
+        user_id: &str,
+        integration_id: &str,
+        connection_id: Option<&str>,
+        workspace_id: Option<uuid::Uuid>,
+    ) -> Result<Option<LookupConnectionRow>> {
+        let mut rows = self
+            .rows(auth, user_id, Some(integration_id), workspace_id)
+            .await?;
+        // When no specific workspace is requested, prefer workspace-scoped rows if a
+        // workspace_id wasn't matched, or personal rows first for deterministic lookup.
+        rows.sort_by_key(|row| row.workspace_id.is_some());
+        Ok(rows
             .into_iter()
             .find(|row| connection_id.is_none_or(|id| row.connection_id == id))
             .map(|row| LookupConnectionRow {
@@ -89,26 +114,58 @@ impl ConnectionStore {
             }))
     }
 
-    pub(crate) async fn verify_connection_ownership(
+    pub(crate) async fn can_manage_connection(
         &self,
         auth: &AuthContext,
         user_id: &str,
         connection_id: &str,
         integration_id: &str,
     ) -> Result<bool> {
-        Ok(self
-            .connection(auth, user_id, integration_id, Some(connection_id))
+        let Some(row) = self
+            .rows(auth, user_id, Some(integration_id), None)
             .await?
-            .is_some())
+            .into_iter()
+            .find(|row| row.connection_id == connection_id)
+        else {
+            return Ok(false);
+        };
+        match row.workspace_id {
+            None => Ok(row.user_id.is_some_and(|uid| uid.to_string() == user_id)),
+            Some(ws_id) => Ok(auth
+                .shots
+                .as_ref()
+                .is_some_and(|shots| shots.allows(&ws_id.to_string(), "connection:manage"))),
+        }
     }
 
-    pub(crate) async fn lookup_connection(
+    pub(crate) async fn lookup_personal_connection(
         &self,
         auth: &AuthContext,
         user_id: &str,
         integration_id: &str,
     ) -> Result<Option<LookupConnectionRow>> {
-        self.connection(auth, user_id, integration_id, None).await
+        let rows = self.rows(auth, user_id, Some(integration_id), None).await?;
+        Ok(rows
+            .into_iter()
+            .find(|row| {
+                row.workspace_id.is_none()
+                    && row.user_id.is_some_and(|uid| uid.to_string() == user_id)
+            })
+            .map(|row| LookupConnectionRow {
+                connection_id: row.connection_id,
+                status: row.status,
+            }))
+    }
+
+    pub(crate) async fn lookup_connection_scoped(
+        &self,
+        auth: &AuthContext,
+        user_id: &str,
+        integration_id: &str,
+        workspace_id: Option<uuid::Uuid>,
+    ) -> Result<Option<LookupConnectionRow>> {
+        self.connection_scoped(auth, user_id, integration_id, None, workspace_id)
+            .await
     }
 
     pub(crate) async fn list_user_connections(
@@ -117,12 +174,13 @@ impl ConnectionStore {
         user_id: &str,
     ) -> Result<Vec<NangoConnectionRow>> {
         Ok(self
-            .rows(auth, user_id, None)
+            .rows(auth, user_id, None, None)
             .await?
             .into_iter()
             .map(|row| NangoConnectionRow {
                 integration_id: row.integration_id,
                 connection_id: row.connection_id,
+                workspace_id: row.workspace_id.map(|id| id.to_string()),
                 status: row.status,
                 last_error_type: row.last_error_type,
                 last_error_description: row.last_error_description,
@@ -130,6 +188,49 @@ impl ConnectionStore {
                 updated_at: Some(row.updated_at.to_rfc3339()),
             })
             .collect())
+    }
+
+    pub(crate) async fn upsert_connection_scoped(
+        &self,
+        user_id: &str,
+        workspace_id: Option<uuid::Uuid>,
+        integration_id: &str,
+        connection_id: &str,
+        provider: &str,
+        is_refresh: bool,
+    ) -> Result<()> {
+        let user_id: uuid::Uuid = user_id.parse().map_err(database_error)?;
+        if let Some(ws_id) = workspace_id {
+            self.0
+                .rpc::<serde_json::Value>(
+                    &Principal::Service,
+                    "upsert_workspace_nango_connection",
+                    &serde_json::json!({
+                        "p_user_id": user_id,
+                        "p_workspace_id": ws_id,
+                        "p_integration_id": integration_id,
+                        "p_connection_id": connection_id,
+                        "p_provider": provider,
+                        "p_is_refresh": is_refresh,
+                    }),
+                )
+                .await
+                .map_err(|error| {
+                    if error.to_string().contains("42501") {
+                        NangoError::Forbidden("workspace connection permission denied".into())
+                    } else {
+                        database_error(error)
+                    }
+                })?;
+            return Ok(());
+        }
+        self.upsert_connection(
+            &user_id.to_string(),
+            integration_id,
+            connection_id,
+            provider,
+        )
+        .await
     }
 
     pub(crate) async fn upsert_connection(
@@ -146,7 +247,8 @@ impl ConnectionStore {
             .await
             .map_err(database_error)?;
         connection::Entity::insert(connection::ActiveModel {
-            user_id: Set(user_id),
+            user_id: Set(Some(user_id)),
+            workspace_id: Set(None),
             integration_id: Set(integration_id.into()),
             connection_id: Set(connection_id.into()),
             provider: Set(provider.into()),
@@ -171,7 +273,11 @@ impl ConnectionStore {
                 connection::Column::UpdatedAt,
             ])
             .action_and_where(
-                Expr::col((connection::Entity, connection::Column::UserId)).eq(user_id),
+                Expr::col((connection::Entity, connection::Column::UserId))
+                    .eq(user_id)
+                    .and(
+                        Expr::col((connection::Entity, connection::Column::WorkspaceId)).is_null(),
+                    ),
             )
             .to_owned(),
         )
@@ -263,7 +369,7 @@ mod tests {
             .await
             .unwrap()
             .unwrap();
-        assert_eq!(row.user_id, owner);
+        assert_eq!(row.user_id, Some(owner));
         assert_eq!(row.provider, "original");
         assert_eq!(row.status, "reconnect_required");
     }

@@ -147,7 +147,8 @@ jobs:
         run: |
           set -euo pipefail
           # --clobber keeps a rerun idempotent.
-          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber shots-founder-hub-* SHA256SUMS
+          shopt -s nullglob
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber shots-founder-hub-* sfh-* SHA256SUMS
           # latest.json last: the plan treats a release with it as complete.
           gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber latest.json
           notes="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body)"
@@ -186,7 +187,8 @@ jobs:
           fi
           # The installers ride along so "latest" download links have a stable
           # URL; assets this version no longer ships (a skipped platform) go.
-          gh release upload "$UPDATER_TAG" --repo "$GITHUB_REPOSITORY" --clobber shots-founder-hub-* SHA256SUMS
+          shopt -s nullglob
+          gh release upload "$UPDATER_TAG" --repo "$GITHUB_REPOSITORY" --clobber shots-founder-hub-* sfh-* SHA256SUMS
           # latest.json last: the feed switches only once the rest is in place.
           gh release upload "$UPDATER_TAG" --repo "$GITHUB_REPOSITORY" --clobber latest.json
           gh release view "$UPDATER_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' |
@@ -229,7 +231,7 @@ jobs:
           mkdir -m 700 "$GNUPGHOME"
           printf '%s' "$APT_REPOSITORY_GPG_PRIVATE_KEY" | gpg --batch --import
           gpg --batch --list-secret-keys "$APT_REPOSITORY_GPG_FINGERPRINT" > /dev/null
-          published=$(gpg --batch --with-colons --show-keys apps/web/public/apt/shots-founder-hub-archive-keyring.asc \
+          published=$(gpg --batch --with-colons --show-keys packaging/apt/shots-founder-hub-archive-keyring.asc \
             | awk -F: '$1 == "fpr" { print $10; exit }')
           if [[ "$published" != "$APT_REPOSITORY_GPG_FINGERPRINT" ]]; then
             echo "::error::The published APT key $published does not match $APT_REPOSITORY_GPG_FINGERPRINT"
@@ -240,7 +242,7 @@ jobs:
             --amd64 "$packages/shots-founder-hub-linux-x86_64.deb" \
             --arm64 "$packages/shots-founder-hub-linux-aarch64.deb" \
             --date "$published_at"
-          dist="apps/web/public/apt/dists/stable"
+          dist="packaging/apt/dists/stable"
           gpg --batch --yes --armor --local-user "$APT_REPOSITORY_GPG_FINGERPRINT" \
             --output "$dist/InRelease" --clearsign "$dist/Release"
           gpg --batch --yes --armor --detach-sign --local-user "$APT_REPOSITORY_GPG_FINGERPRINT" \
@@ -252,7 +254,7 @@ jobs:
           git checkout -b "$branch"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add apps/web/public/apt
+          git add packaging/apt
           # A rerun after the metadata PR merged has nothing to publish.
           # InRelease and Release.gpg are re-signed with a new timestamp every run.
           if git diff --cached --quiet -- . ':!**/InRelease' ':!**/Release.gpg'; then
@@ -267,3 +269,93 @@ jobs:
             --title "chore(founder-hub): publish APT metadata for $VERSION" \
             --body "Publishes signed APT repository metadata for Founder Hub \`$VERSION\` (release \`$TAG\`)." || \
             gh pr edit "$branch" --repo "$GITHUB_REPOSITORY" --title "chore(founder-hub): publish APT metadata for $VERSION"
+
+  homebrew:
+    needs: [plan, build, publish]
+    if: needs.build.outputs.macos != 'none'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: founder-hub-desktop-release
+    permissions:
+      contents: write
+      pull-requests: write
+    defaults:
+      run:
+        working-directory: founder-hub
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: develop
+          persist-credentials: false
+      - name: Update Homebrew Cask and sfh Formula and open a PR to develop
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN || github.token }}
+          TAG: ${{ needs.plan.outputs.tag }}
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          set -euo pipefail
+          sums="$RUNNER_TEMP/SHA256SUMS"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "SHA256SUMS" --output "$sums"
+          node scripts/update-homebrew.mjs --version "$VERSION" --checksums "$sums"
+
+          branch="chore/founder-hub-homebrew-$VERSION"
+          git checkout -b "$branch"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add packaging/homebrew
+          if git diff --cached --quiet; then
+            echo "Homebrew Cask and Formula for $VERSION are already on develop."
+            exit 0
+          fi
+          git commit -m "chore(founder-hub): publish Homebrew cask and sfh formula for $VERSION"
+          git -c http.https://github.com/.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')" \
+            push --force origin "HEAD:refs/heads/$branch"
+          gh pr create --repo "$GITHUB_REPOSITORY" --base develop --head "$branch" \
+            --title "chore(founder-hub): publish Homebrew metadata for $VERSION" \
+            --body "Updates the Homebrew Cask and standalone \`sfh\` Formula for Founder Hub \`$VERSION\` (release \`$TAG\`)." || \
+            gh pr edit "$branch" --repo "$GITHUB_REPOSITORY" --title "chore(founder-hub): publish Homebrew metadata for $VERSION"
+
+  winget:
+    needs: [plan, publish]
+    if: github.event_name != 'workflow_dispatch' || inputs.windows
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: founder-hub-desktop-release
+    permissions:
+      contents: write
+      pull-requests: write
+    defaults:
+      run:
+        working-directory: founder-hub
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: develop
+          persist-credentials: false
+      - name: Update Winget manifest and open a PR to develop
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN || github.token }}
+          TAG: ${{ needs.plan.outputs.tag }}
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          set -euo pipefail
+          sums="$RUNNER_TEMP/SHA256SUMS"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "SHA256SUMS" --output "$sums"
+          node scripts/update-winget-manifest.mjs --version "$VERSION" --checksums "$sums"
+
+          branch="chore/founder-hub-winget-$VERSION"
+          git checkout -b "$branch"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add packaging/winget
+          if git diff --cached --quiet; then
+            echo "Winget manifest for $VERSION is already on develop."
+            exit 0
+          fi
+          git commit -m "chore(founder-hub): publish Winget manifest for $VERSION"
+          git -c http.https://github.com/.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')" \
+            push --force origin "HEAD:refs/heads/$branch"
+          gh pr create --repo "$GITHUB_REPOSITORY" --base develop --head "$branch" \
+            --title "chore(founder-hub): publish Winget manifest for $VERSION" \
+            --body "Updates the Winget manifest for Shots Founder Hub \`$VERSION\` (release \`$TAG\`)." || \
+            gh pr edit "$branch" --repo "$GITHUB_REPOSITORY" --title "chore(founder-hub): publish Winget manifest for $VERSION"

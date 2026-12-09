@@ -102,19 +102,33 @@ test('withdrawal during analytics loading cancels initialization and queued navi
   let consent: Consent = { analytics: false, ads: false }
   let observe: (list: { getEntries: () => object[] }) => void = () => {}
   let downloads = 0
+  const bootOrder: string[] = []
   runAnalyticsSource(
     '../instrumentation-client.ts',
     {
       '@/lib/analytics': {
         loadPostHog: () => {
+          bootOrder.push('loadPostHog')
           downloads++
           return loaded
         },
       },
       '@/lib/analytics-scrub': { scrubEvent },
-      '@/lib/consent': { CONSENT_CHANGE_EVENT, readConsent: () => consent },
+      '@/lib/consent': {
+        CONSENT_CHANGE_EVENT,
+        readConsent: () => {
+          bootOrder.push('readConsent')
+          return consent
+        },
+      },
       '@/lib/canvas/navigation-diagnostics': {
         canvasNavigationFailure: () => ({ path: '/canvas' }),
+      },
+      '@/lib/founder-hub/drive-picker': {
+        prepareDrivePickerHandoff: () => bootOrder.push('prepareDrivePickerHandoff'),
+      },
+      '@/lib/founder-hub/integration-handoff': {
+        prepareNangoSessionHandoff: () => bootOrder.push('prepareNangoSessionHandoff'),
       },
     },
     {
@@ -128,6 +142,10 @@ test('withdrawal during analytics loading cancels initialization and queued navi
       },
     }
   )
+  assert.deepEqual(bootOrder.slice(0, 2), [
+    'prepareDrivePickerHandoff',
+    'prepareNangoSessionHandoff',
+  ])
   const choose = (analytics: boolean) => {
     consent = { analytics, ads: false }
     window.dispatchEvent(new CustomEvent(CONSENT_CHANGE_EVENT, { detail: consent }))

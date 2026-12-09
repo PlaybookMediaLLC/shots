@@ -555,30 +555,12 @@ dev_login() {
   echo "Dev login: $email (password: STUDIO_DEV_PASSWORD in .local/dev.env)"
 }
 
-# Founder Hub's domain schema, installed as the Go integration tests do it:
-# its roles, a stand-in for the Supabase Storage schema production provides,
-# then its migrations. The backend's login switches into the Founder Hub roles
-# per request, so it is granted them. Every step is safe to repeat.
-install_founder_hub() {
-  local password superuser
-  password="$(grep '^POSTGRES_SUPER_PASSWORD=' "$LOCAL_ENV" | cut -d= -f2-)"
-  superuser="postgresql://postgres:${password}@postgres:5432/screenshot_studio?sslmode=disable"
-  local psql=(exec -T postgres psql --quiet --set ON_ERROR_STOP=1 --username=postgres --dbname=screenshot_studio)
-  compose run --rm --no-deps -e DATABASE_URL="$superuser" platform-go-migrate -founder-hub bootstrap
-  if [[ "$(compose "${psql[@]}" --tuples-only --no-align --command "SELECT to_regclass('storage.buckets') IS NULL")" == t ]]; then
-    compose "${psql[@]}" <"$ROOT_DIR/server/founderhubmigrations/testdata/storage.sql"
-  fi
-  compose run --rm --no-deps -e DATABASE_URL="$superuser" platform-go-migrate -founder-hub apply
-  compose "${psql[@]}" --command "GRANT shots_hub_authenticated, shots_hub_service_role TO screenshot_studio"
-}
-
 # Everything the app depends on. CI starts these first so the stack is ready
 # while the production web image is still being built in another job.
 services() {
   ensure_env
   compose rm --force --stop rustfs-init >/dev/null 2>&1 || true
   compose_up postgres redis rustfs rustfs-init publishing-backend publishing-orchestrator collab
-  install_founder_hub
   sync_dependencies
 }
 

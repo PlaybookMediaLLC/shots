@@ -406,6 +406,7 @@ windows-core = "0.62.2"
 xcap = "0.9.3"
 
 rmcp = "3.2"
+redis = { version = "0.29", default-features = false, features = ["script", "tokio-comp", "connection-manager", "tokio-rustls-comp"] }
 rustls = { version = "0.23", default-features = false }
 sea-orm = { version = "=2.0.4", default-features = false, features = ["sqlx-postgres", "runtime-tokio-rustls", "macros", "with-json", "with-chrono", "with-uuid", "stream"] }
 sqlx = { version = "=0.9.0", default-features = false }

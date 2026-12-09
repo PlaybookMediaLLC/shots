@@ -23,10 +23,11 @@ const (
 // Free provides a Starter Sandbox (1 seat, 2 social channels) so solo builders
 // experience real drafting, voice, and scheduling before upgrading.
 var limits = map[string]map[string]int{
-	"free":       {Seats: 1, Channels: 2},
-	"pro":        {Seats: 10, Channels: 15},
-	"business":   {Seats: math.MaxInt32, Channels: 100},
-	"enterprise": {Seats: math.MaxInt32, Channels: math.MaxInt32},
+	"free":        {Seats: 1, Channels: 2},
+	"founder_hub": {Seats: 1, Channels: 5},
+	"pro":         {Seats: 10, Channels: 15},
+	"business":    {Seats: math.MaxInt32, Channels: 100},
+	"enterprise":  {Seats: math.MaxInt32, Channels: math.MaxInt32},
 }
 
 type LimitError struct {

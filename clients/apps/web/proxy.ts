@@ -91,6 +91,6 @@ export async function proxy(request: NextRequest): Promise<Response> {
 
 export const config = {
   matcher: [
-    '/((?!api|_next|_vercel|r2-assets|svc|r/|llms\\.txt|llms-full\\.txt|openapi\\.json|robots\\.txt|sitemap\\.xml|.*\\..*).*)',
+    '/((?!api|_next|_vercel|r2-assets|svc|r/|onboarding-demo(?:/|$)|llms\\.txt|llms-full\\.txt|openapi\\.json|robots\\.txt|sitemap\\.xml|.*\\..*).*)',
   ],
 }

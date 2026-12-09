@@ -7,7 +7,7 @@ import { env } from "~/env";
 export function staticAssetUrl(localPath: string) {
   if (
     localPath === "/assets/logo.svg" ||
-    localPath === "/assets/anarlog-icon.png" ||
+    localPath === "/assets/shots-icon.png" ||
     localPath.startsWith("/assets/app-icons/")
   )
     return localPath;

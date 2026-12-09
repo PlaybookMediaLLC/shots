@@ -534,10 +534,6 @@ msgstr "Always on Top"
 msgid "An unexpected error occurred."
 msgstr "An unexpected error occurred."
 
-#: src/settings/appearance/app-icon.tsx
-msgid "Anagram"
-msgstr "Anagram"
-
 #: src/session/components/note-input/enhanced/streaming.tsx
 msgid "Analyzing structure..."
 msgstr "Analyzing structure..."
@@ -642,6 +638,10 @@ msgstr "At your device limit"
 #: src/templates/auto-format-examples-dialog.tsx
 msgid "Attach Markdown or text"
 msgstr "Attach Markdown or text"
+
+#: src/session/components/send-to-shots.tsx
+msgid "Attach takeaways to a Shots release"
+msgstr "Attach takeaways to a Shots release"
 
 #: src/templates/auto-format-examples-dialog.tsx
 msgid "Attach up to three past summaries you like. Shots Founder Hub will learn how you prefer meeting notes to be structured and written."
@@ -792,6 +792,10 @@ msgstr "Blueprint"
 #: src/sidebar/settings-nav-groups.ts
 msgid "Bounce app icon"
 msgstr "Bounce app icon"
+
+#: src/session/components/send-to-shots.tsx
+msgid "Branded visual in Studio"
+msgstr "Branded visual in Studio"
 
 #: src/settings/appearance/theme.tsx
 msgid "Bright canvas"
@@ -1108,6 +1112,10 @@ msgstr "Choose which day begins your calendar week."
 msgid "Choose who can access notes from new meetings."
 msgstr "Choose who can access notes from new meetings."
 
+#: src/settings/appearance/app-icon.tsx
+msgid "Classic"
+msgstr "Classic"
+
 #: src/settings/general/storage/legacy-cleanup.tsx
 msgid "Clean Up"
 msgstr "Clean Up"
@@ -1395,6 +1403,10 @@ msgstr "Connect GitHub for private repos."
 msgid "Connect Google Calendar"
 msgstr "Connect Google Calendar"
 
+#: src/onboarding/calendar.tsx
+msgid "Connect Google Calendar ($14/mo+)"
+msgstr "Connect Google Calendar ($14/mo+)"
+
 #: src/settings/automations/google-drive-config.tsx
 msgid "Connect Google Drive"
 msgstr "Connect Google Drive"
@@ -1419,6 +1431,10 @@ msgstr "Connect one in Settings"
 #: src/onboarding/calendar.tsx
 msgid "Connect Outlook"
 msgstr "Connect Outlook"
+
+#: src/onboarding/calendar.tsx
+msgid "Connect Outlook ($14/mo+)"
+msgstr "Connect Outlook ($14/mo+)"
 
 #: src/session-sharing/delivery-panel.tsx
 #: src/settings/automations/starter-config.tsx
@@ -1503,6 +1519,10 @@ msgstr "Context"
 #: src/onboarding/calendar.tsx
 msgid "Continue"
 msgstr "Continue"
+
+#: src/onboarding/permissions.tsx
+msgid "Continue without Accessibility"
+msgstr "Continue without Accessibility"
 
 #: src/settings/general/meeting-settings.tsx
 msgid "Control listening without reopening Shots Founder Hub."
@@ -1713,6 +1733,10 @@ msgstr "Could not save the folder."
 msgid "Could not send the meeting notes to Slack."
 msgstr "Could not send the meeting notes to Slack."
 
+#: src/session/components/send-to-shots.tsx
+msgid "Could not send to Shots right now. Try again."
+msgstr "Could not send to Shots right now. Try again."
+
 #: src/session-sharing/index.tsx
 msgid "Could not start sign-in."
 msgstr "Could not start sign-in."
@@ -1840,7 +1864,6 @@ msgstr "Create new speaker"
 msgid "Create template"
 msgstr "Create template"
 
-#: src/onboarding/index.tsx
 #: src/settings/stats/badge-collection.tsx
 msgid "Create your account"
 msgstr "Create your account"
@@ -2150,6 +2173,10 @@ msgstr "Draft a follow-up email to the participants"
 #: src/chat/components/body/empty.tsx
 msgid "Draft follow-up email."
 msgstr "Draft follow-up email."
+
+#: src/session/components/send-to-shots.tsx
+msgid "Draft post in Publish"
+msgstr "Draft post in Publish"
 
 #: src/templates/details.tsx
 #: src/templates/template-form.tsx
@@ -2545,10 +2572,6 @@ msgstr "Free"
 msgid "Free months earned"
 msgstr "Free months earned"
 
-#: src/onboarding/index.tsx
-msgid "Free Pro with a work email"
-msgstr "Free Pro with a work email"
-
 #: src/templates/template-icon-picker.tsx
 msgid "Frequently used"
 msgstr "Frequently used"
@@ -2715,8 +2738,8 @@ msgid "Help Shots Founder Hub listen to you"
 msgstr "Help Shots Founder Hub listen to you"
 
 #: src/onboarding/permissions.tsx
-msgid "Help Shots Founder Hub read meeting activity"
-msgstr "Help Shots Founder Hub read meeting activity"
+msgid "Help Shots Founder Hub read meeting activity (Optional)"
+msgstr "Help Shots Founder Hub read meeting activity (Optional)"
 
 #: src/chat/components/body/empty.tsx
 msgid "Hi, I'm Shots Founder Hub AI. Set up a language model and I'll be ready to help."
@@ -3407,6 +3430,10 @@ msgstr "Meeting notes sent to #{0}."
 msgid "Meeting notes sent."
 msgstr "Meeting notes sent."
 
+#: src/session/components/send-to-shots.tsx
+msgid "Meeting takeaway"
+msgstr "Meeting takeaway"
+
 #: src/settings/general/index.tsx
 #: src/sidebar/settings-nav-groups.ts
 msgid "Meetings"
@@ -3545,10 +3572,6 @@ msgstr "Move this note"
 #: src/templates/sections-editor.tsx
 msgid "Move up"
 msgstr "Move up"
-
-#: src/onboarding/index.tsx
-msgid "Mute music"
-msgstr "Mute music"
 
 #: src/sidebar/automations.tsx
 msgid "My automations"
@@ -4000,6 +4023,10 @@ msgstr "Open in New Window"
 msgid "Open in right panel"
 msgstr "Open in right panel"
 
+#: src/session/components/send-to-shots.tsx
+msgid "Open in Shots Editor"
+msgstr "Open in Shots Editor"
+
 #: src/services/event-notification/index.ts
 msgid "Open meeting"
 msgstr "Open meeting"
@@ -4075,14 +4102,18 @@ msgid "Opening…"
 msgstr "Opening…"
 
 #. placeholder {0}: accessibilityGuidance.paneTitle ?? "Privacy"
-#: src/onboarding/permissions.tsx
-msgid "Opens System Settings and guides you to add Shots Founder Hub to the {0} list"
-msgstr "Opens System Settings and guides you to add Shots Founder Hub to the {0} list"
-
-#. placeholder {0}: accessibilityGuidance.paneTitle ?? "Privacy"
 #: src/settings/general/permissions.tsx
 msgid "Opens System Settings and guides you to add Shots Founder Hub to the {0} list."
 msgstr "Opens System Settings and guides you to add Shots Founder Hub to the {0} list."
+
+#. placeholder {0}: accessibilityGuidance.paneTitle ?? "Privacy"
+#: src/onboarding/permissions.tsx
+msgid "Optional — opens System Settings and guides you to add Shots Founder Hub to the {0} list"
+msgstr "Optional — opens System Settings and guides you to add Shots Founder Hub to the {0} list"
+
+#: src/onboarding/permissions.tsx
+msgid "Optional — read meeting controls, visible chat, and system-wide dictation"
+msgstr "Optional — read meeting controls, visible chat, and system-wide dictation"
 
 #: src/calendar/components/apple/permission.tsx
 #: src/calendar/components/oauth/provider-content.tsx
@@ -4227,10 +4258,6 @@ msgstr "Play a sound when transcription, summaries, or cloud sync finish."
 msgid "Play from here"
 msgstr "Play from here"
 
-#: src/onboarding/index.tsx
-msgid "Play music"
-msgstr "Play music"
-
 #: src/automations/starters.tsx
 msgid "Post a meeting recap to a Slack channel."
 msgstr "Post a meeting recap to a Slack channel."
@@ -4251,6 +4278,10 @@ msgstr "Post the meeting summary to a channel you can access."
 #: src/automations/starters.tsx
 msgid "Post to a channel"
 msgstr "Post to a channel"
+
+#: src/session/components/send-to-shots.tsx
+msgid "Pre-fill a reviewable social draft"
+msgstr "Pre-fill a reviewable social draft"
 
 #: src/settings/general/primary-recording-device.tsx
 msgid "Prefer this device when multiple devices record the same meeting. Other devices can record when it is not recording."
@@ -4349,10 +4380,6 @@ msgstr "Re-transcribe this audio, or upload a transcript file."
 #: src/session/components/note-input/transcript/actions.ts
 msgid "Re-transcription failed"
 msgstr "Re-transcription failed"
-
-#: src/onboarding/permissions.tsx
-msgid "Read meeting controls and visible chat"
-msgstr "Read meeting controls and visible chat"
 
 #: src/settings/general/permissions.tsx
 msgid "Read meeting controls and visible chat."
@@ -4497,6 +4524,10 @@ msgstr "Reinstall"
 #: src/contacts/related-notes.tsx
 msgid "Related Notes"
 msgstr "Related Notes"
+
+#: src/session/components/send-to-shots.tsx
+msgid "Release brief evidence"
+msgstr "Release brief evidence"
 
 #: src/settings/general/audio-settings.tsx
 #: src/sidebar/settings-nav-groups.ts
@@ -4646,6 +4677,10 @@ msgstr "Require Touch ID or your password when opening Shots Founder Hub."
 #: src/settings/privacy/index.tsx
 msgid "Require Windows Hello face, PIN, or password when opening Shots Founder Hub."
 msgstr "Require Windows Hello face, PIN, or password when opening Shots Founder Hub."
+
+#: src/onboarding/index.tsx
+msgid "Required to connect your workspace"
+msgstr "Required to connect your workspace"
 
 #: src/shared/open-note-dialog.tsx
 #: src/sidebar/settings.tsx
@@ -5001,6 +5036,10 @@ msgstr "Send the recap to the selected Slack channel."
 msgid "Send the summary in the email. Replies go directly to you."
 msgstr "Send the summary in the email. Replies go directly to you."
 
+#: src/session/components/send-to-shots.tsx
+msgid "Send to Shots"
+msgstr "Send to Shots"
+
 #: src/session-sharing/delivery-panel.tsx
 msgid "Send to Slack"
 msgstr "Send to Slack"
@@ -5239,8 +5278,8 @@ msgid "Shots Founder Hub user"
 msgstr "Shots Founder Hub user"
 
 #: src/onboarding/index.tsx
-msgid "Shots Founder Hub uses your microphone and system audio to transcribe meetings, and Accessibility to read meeting controls and visible chat."
-msgstr "Shots Founder Hub uses your microphone and system audio to transcribe meetings, and Accessibility to read meeting controls and visible chat."
+msgid "Shots Founder Hub uses your microphone and system audio to transcribe meetings locally. Accessibility is optional and can be enabled later for system-wide dictation or automatic meeting controls."
+msgstr "Shots Founder Hub uses your microphone and system audio to transcribe meetings locally. Accessibility is optional and can be enabled later for system-wide dictation or automatic meeting controls."
 
 #: src/settings/sync/index.tsx
 msgid "Shots Founder Hub will keep retrying."
@@ -5253,6 +5292,10 @@ msgstr "Shots Founder Hub will retry automatically."
 #: src/settings/general/storage/legacy-cleanup.tsx
 msgid "Shots Founder Hub will retry automatically. This does not affect your notes."
 msgstr "Shots Founder Hub will retry automatically. This does not affect your notes."
+
+#: src/session/components/send-to-shots.tsx
+msgid "Shots workspace"
+msgstr "Shots workspace"
 
 #: src/sidebar/timeline/item.tsx
 msgid "Show All Recurring Events"
@@ -5437,6 +5480,10 @@ msgstr "Sign in to share this note with others."
 msgid "Sign in to Shots"
 msgstr "Sign in to Shots"
 
+#: src/session/components/send-to-shots.tsx
+msgid "Sign in to Shots again before sending."
+msgstr "Sign in to Shots again before sending."
+
 #: src/auth/shots-auth-gate.tsx
 #: src/settings/general/account.tsx
 #: src/settings/general/billing.tsx
@@ -5468,6 +5515,7 @@ msgid "Sign in with GitHub Copilot and enter the code below."
 msgstr "Sign in with GitHub Copilot and enter the code below."
 
 #: src/auth/shots-auth-gate.tsx
+#: src/onboarding/index.tsx
 msgid "Sign in with Shots"
 msgstr "Sign in with Shots"
 
@@ -5479,17 +5527,17 @@ msgstr "Sign in with SuperGrok or X Premium+ and enter the code below."
 msgid "Sign in with your Claude account. After you authorize, copy the code and we'll finish connecting."
 msgstr "Sign in with your Claude account. After you authorize, copy the code and we'll finish connecting."
 
+#: src/onboarding/index.tsx
+msgid "Sign in with your free or paid Shots account ($14/mo Founder Hub for Cloud STT, LLM, dictation, E2EE sync, and Send-to-Shots)."
+msgstr "Sign in with your free or paid Shots account ($14/mo Founder Hub for Cloud STT, LLM, dictation, E2EE sync, and Send-to-Shots)."
+
 #: src/auth/shots-auth-gate.tsx
-msgid "Sign in with your Shots account to access your notes, transcripts, and synced workspace."
-msgstr "Sign in with your Shots account to access your notes, transcripts, and synced workspace."
+msgid "Sign in with your Shots account to access Shots Founder Hub. Audio capture and local SQLite notes stay private on your device; CloudSync and hosted AI are opt-in."
+msgstr "Sign in with your Shots account to access Shots Founder Hub. Audio capture and local SQLite notes stay private on your device; CloudSync and hosted AI are opt-in."
 
 #: src/auth/shots-auth-gate.tsx
 msgid "Sign in with your Shots account to access your workspace."
 msgstr "Sign in with your Shots account to access your workspace."
-
-#: src/onboarding/index.tsx
-msgid "Sign in with your Shots account. A work email unlocks a free Pro trial."
-msgstr "Sign in with your Shots account. A work email unlocks a free Pro trial."
 
 #: src/settings/general/account.tsx
 #: src/sidebar/settings-nav-groups.ts
@@ -6175,6 +6223,10 @@ msgstr "Turn assigned follow-ups into Linear issue drafts."
 #: src/calendar/components/apple/permission.tsx
 msgid "Turn on Shots Founder Hub in System Settings → Privacy & Security → Calendars, then return here."
 msgstr "Turn on Shots Founder Hub in System Settings → Privacy & Security → Calendars, then return here."
+
+#: src/session/components/send-to-shots.tsx
+msgid "Turn this note into"
+msgstr "Turn this note into"
 
 #: src/settings/appearance/app-icon.tsx
 msgid "Typewriter Key"

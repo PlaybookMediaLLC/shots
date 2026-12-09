@@ -31,7 +31,10 @@ const EDITOR_TOOLS = [
 export function PricingPage() {
   return (
     <MarketingShell
-      finale={{ lead: 'Start on Pro today', trail: 'and move up when you launch every week.' }}
+      finale={{
+        lead: 'Start with Founder Hub at $14/mo',
+        trail: 'or move up to Pro & Business when your team launches every week.',
+      }}
     >
       <PageHero
         body="Paid plans include the editor, the API, roles, and approval. Higher plans raise every limit. Enterprise adds the controls a security review asks for."
@@ -144,11 +147,11 @@ export function PricingPage() {
         items={[
           {
             q: 'Is there a free plan?',
-            a: 'No. Every plan is paid, and Pro already includes media uploads, AI, advanced scheduling, the editor tools and release workflows.',
+            a: 'Yes. Every signed-in Shots account includes the Starter Free Sandbox (1 seat, 2 social channels, 10 posts/month, 50 AI credits/month, plus local-first Founder Hub desktop notes with on-device or BYOK models). Upgrade to Founder Hub ($14/mo) for hosted transcription, Cloud LLM, dictation, E2EE sync, and Send-to-Shots, or Pro ($29/mo) for teams and full release campaigns.',
           },
           {
-            q: 'How do I buy Pro or Business?',
-            a: 'A workspace admin chooses a plan and pays through Stripe Checkout. The plan applies as soon as Stripe confirms the subscription. Change plans, update cards, or cancel from the billing portal. When a subscription ends, plan features close and the workspace keeps its data.',
+            q: 'How do I buy Founder Hub, Pro, or Business?',
+            a: 'A workspace admin chooses a plan and pays through Stripe Checkout. The plan applies as soon as Stripe confirms the subscription. Change plans, update cards, or cancel from the billing portal. When a subscription ends, paid features close and the workspace returns to the Starter Free Sandbox with its data kept.',
           },
           {
             q: 'What happens when I reach a limit?',

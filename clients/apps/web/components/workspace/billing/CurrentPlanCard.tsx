@@ -247,8 +247,8 @@ export function CurrentPlanCard({
             </p>
           ) : (
             <p className="mt-1 text-xs text-muted-foreground">
-              Choose a plan to start using Shots: Pro or Business by card, or Enterprise through
-              sales.
+              You are on the Starter Free Sandbox. Upgrade to Founder Hub ($14/mo), Pro, or Business
+              by card, or contact sales for Enterprise.
             </p>
           )}
         </div>
@@ -376,8 +376,8 @@ export function CurrentPlanCard({
           <DialogHeader>
             <DialogTitle>Change Plan</DialogTitle>
             <DialogDescription>
-              Switch between Pro and Business or change your billing interval. Unused time is
-              prorated automatically.
+              Switch between Founder Hub, Pro, and Business or change your billing interval. Unused
+              time is prorated automatically.
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-4">
@@ -391,6 +391,10 @@ export function CurrentPlanCard({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
+                  <SelectItem value="founder_hub">
+                    Founder Hub — {usd(PLAN_PRICES.founder_hub)}/mo (
+                    {usd(annualMonthlyPrice('founder_hub'))}/mo annual)
+                  </SelectItem>
                   <SelectItem value="pro">
                     Pro — {usd(PLAN_PRICES.pro)}/mo ({usd(annualMonthlyPrice('pro'))}/mo annual)
                   </SelectItem>

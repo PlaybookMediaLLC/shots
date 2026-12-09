@@ -226,8 +226,19 @@ function subscription(
 }
 
 test('a Stripe subscription maps to the workspace entitlement', () => {
-  const plans = { price_business: 'business', price_pro: 'pro' } as const
+  const plans = {
+    price_business: 'business',
+    price_founder_hub: 'founder_hub',
+    price_pro: 'pro',
+  } as const
   const event = { id: 'evt_1', type: 'customer.subscription.updated' }
+  const founderHub = entitlementForSubscription(
+    subscription('active', 'price_founder_hub'),
+    event,
+    plans
+  )
+  assert.equal(founderHub?.plan, 'founder_hub')
+  assert.equal(founderHub?.status, 'active')
   const active = entitlementForSubscription(subscription('active'), event, plans)
   assert.equal(active?.plan, 'pro')
   assert.equal(active?.status, 'active')
@@ -253,9 +264,21 @@ test('a Stripe subscription maps to the workspace entitlement', () => {
 })
 
 test('the subscription that governs a workspace with several is the live, larger, newer one', () => {
-  const plans = { price_business: 'business', price_pro: 'pro' } as const
+  const plans = {
+    price_business: 'business',
+    price_founder_hub: 'founder_hub',
+    price_pro: 'pro',
+  } as const
   const pick = (...subscriptions: Stripe.Subscription[]) =>
     governingSubscription(subscriptions, plans)?.id
+  // Pro outranks Founder Hub when both are active.
+  assert.equal(
+    pick(
+      subscription('active', 'price_founder_hub', 'fh', 2),
+      subscription('active', 'price_pro', 'pro', 1)
+    ),
+    'pro'
+  )
   // An old subscription ending does not downgrade a workspace with a live one.
   assert.equal(
     pick(

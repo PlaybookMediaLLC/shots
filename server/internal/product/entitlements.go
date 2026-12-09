@@ -30,7 +30,7 @@ type FeatureDecision struct {
 
 var minimumFeaturePlan = map[string]string{
 	"asset:create": "free", "asset:read": "free", "asset:update": "free", "asset:delete": "free",
-	"release:create": "free", "source-app:create": "free", "workspace:use": "free", "workspace:paid": "pro", "content:scheduling-advanced": "pro", "enterprise:audit-drain": "enterprise",
+	"release:create": "free", "source-app:create": "free", "workspace:use": "free", "workspace:paid": "founder_hub", "founder_hub:pro": "founder_hub", "content:scheduling-advanced": "founder_hub", "enterprise:audit-drain": "enterprise",
 	"enterprise:sso": "enterprise", "enterprise:scim": "enterprise", "campaign:workflow": "pro", "content:drafts": "free",
 	OnboardingFeature: "free", CreativeSetsFeature: "pro", WhitelabelFeature: "enterprise", PermissionGroupsFeature: "enterprise",
 }

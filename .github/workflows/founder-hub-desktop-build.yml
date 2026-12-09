@@ -178,6 +178,8 @@ jobs:
           cp "$appimage.sig" "$out/$name.AppImage.sig"
           cp "$deb" "$out/$name.deb"
           cp "$deb.sig" "$out/$name.deb.sig"
+          tar -czf "$out/sfh-linux-${{ matrix.arch }}.tar.gz" \
+            -C "apps/desktop/src-tauri/target/${{ matrix.target }}/release" sfh
       - name: Install, upgrade, and start the package in Ubuntu 24.04
         run: |
           docker run --rm \
@@ -272,6 +274,8 @@ jobs:
           mkdir -p "$out"
           cp "${installers[0]}" "$out/shots-founder-hub-windows-x86_64-setup.exe"
           cp "${installers[0]}.sig" "$out/shots-founder-hub-windows-x86_64-setup.exe.sig"
+          powershell.exe -NoProfile -Command \
+            "Compress-Archive -Path 'target/x86_64-pc-windows-msvc/release/sfh.exe' -DestinationPath '$(cygpath -w "$out/sfh-windows-x86_64.zip")' -Force"
       - name: Install silently and check the packaged CLI
         shell: pwsh
         run: |
@@ -428,6 +432,8 @@ jobs:
           cp "$DMG_PATH" "$out/$name.dmg"
           cp "$ARCHIVE_PATH" "$out/$name.app.tar.gz"
           cp "$ARCHIVE_PATH.sig" "$out/$name.app.tar.gz.sig"
+          tar -czf "$out/sfh-macos-${{ matrix.arch }}.tar.gz" \
+            -C "apps/desktop/src-tauri/target/${{ matrix.target }}/release" sfh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: macos-${{ matrix.arch }}
@@ -476,8 +482,9 @@ jobs:
             '{version: $version, notes: "Shots Founder Hub \($version).", pub_date: $date, platforms: $platforms}' \
             > latest.json
           jq -r '.platforms | keys | join(", ")' latest.json
-          sha256sum shots-founder-hub-* > SHA256SUMS
-          for asset in shots-founder-hub-*; do
+          shopt -s nullglob
+          sha256sum shots-founder-hub-* sfh-* > SHA256SUMS
+          for asset in shots-founder-hub-* sfh-*; do
             sha256sum "$asset" > "${asset}.sha256"
           done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

@@ -3,7 +3,7 @@
 ## About
 Shots is an open-source launch platform. It reads a software release, writes a cited launch brief, designs on-brand visuals, and drafts posts, and nothing ships until a person approves. Launch intelligence is in early access for design partners.
 
-Shots also includes a screenshot editor in every plan, with no watermark, plus browser-based image tools. Editing runs in your browser: imported images are not uploaded merely to edit them, saved designs are stored in your workspace, and export compression round-trips the finished image through the server without storing it. Every plan is paid, and a signed-in workspace is required for the editor and every tool.
+Shots also includes a screenshot editor in every plan, with no watermark, plus browser-based image tools. Editing runs in your browser: imported images are not uploaded merely to edit them, saved designs are stored in your workspace, and export compression round-trips the finished image through the server without storing it. A signed-in workspace is required for the editor, Founder Hub, and every tool.
 
 ## Core Features
 - **100+ Backgrounds** — Gradients, mesh, radiant, paper textures, patterns, solid colors
@@ -95,7 +95,7 @@ Available in 8 languages: English, Spanish (/es), French (/fr), German (/de), Ja
 Software teams that ship releases, plus developers, designers, and marketers who need product visuals.
 
 ## Pricing
-Plans: Pro ($29/mo, or $25/mo billed annually), Business ($79/mo, or $67/mo billed annually), and Enterprise (from $799/mo, billed annually). There is no free plan. A signed-in workspace is required on every plan. The screenshot editor and image tools are included in every plan, and exports have no watermark. Details: https://shots.playbookmedia.io/pricing
+Plans: Starter Free Sandbox ($0/mo, 1 seat, 2 channels, 10 posts/mo, 50 AI credits/mo), Founder Hub ($14/mo, or $12/mo billed annually), Pro ($29/mo, or $25/mo billed annually), Business ($79/mo, or $67/mo billed annually), and Enterprise (from $799/mo, billed annually). A signed-in workspace is required on every plan (including Shots Founder Hub desktop & mobile). The screenshot editor and image tools are included, and exports have no watermark. Details: https://shots.playbookmedia.io/pricing
 
 ## Contact
 - Website: https://shots.playbookmedia.io

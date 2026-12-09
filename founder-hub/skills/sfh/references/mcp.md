@@ -22,11 +22,11 @@ Meeting exports can include optional `speakers` and `speaker_context` fields for
 
 Transcript limits are measured in words. The default is 200 and the maximum is 500.
 
-Available resources:
+Available resources (legacy `anarlog://` URIs also remain accepted):
 
-- `anarlog://meetings/{meeting_id}`
-- `anarlog://meetings/{meeting_id}/transcript{?offset,limit}`
-- `anarlog://series/{series_id}`
+- `shots-hub://meetings/{meeting_id}`
+- `shots-hub://meetings/{meeting_id}/transcript{?offset,limit}`
+- `shots-hub://series/{series_id}`
 
 Prefer tools when the workflow needs structured JSON. Use resources when the client needs concise Markdown or plain-text context. Transcript resources default to 200 words (cap 500) and return plain text only.
 

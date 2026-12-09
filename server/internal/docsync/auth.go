@@ -26,6 +26,9 @@ const (
 	// DanteOAuthClientID is the registered public PKCE native client ID for
 	// Dante for Creators.
 	DanteOAuthClientID = "dante-creator-studio"
+	// FounderHubOAuthClientID is the registered public PKCE native client ID for
+	// Shots Founder Hub, sharing the same Go + Temporal two-way DocSync engine.
+	FounderHubOAuthClientID = "shots-founder-hub"
 	// DanteDocSyncScope is the required OAuth scope for /v1/docsync/* requests.
 	DanteDocSyncScope = "docsync"
 	// DanteOfflineScope is required because live grant verification requires an
@@ -110,7 +113,7 @@ func (a *Authenticator) AuthenticateRequest(r *http.Request) (Principal, error) 
 		return Principal{}, err
 	}
 
-	principal, err := a.verifyLiveGrantAndMember(ctx, claims.sub, claims.sid, orgID)
+	principal, err := a.verifyLiveGrantAndMember(ctx, claims.sub, claims.sid, claims.azp, orgID)
 	if err != nil {
 		return Principal{}, err
 	}
@@ -219,8 +222,8 @@ func (a *Authenticator) verifyJWT(ctx context.Context, rawToken string) (verifie
 	if sub == "" || sid == "" {
 		return verifiedClaims{}, userErr(ErrUnauthorized, "INVALID_CLAIMS", "Access token is missing user or session identity.")
 	}
-	if azp != DanteOAuthClientID {
-		return verifiedClaims{}, userErr(ErrForbidden, "INVALID_CLIENT", "Only Dante for Creators user sessions may call DocSync.")
+	if azp != DanteOAuthClientID && azp != FounderHubOAuthClientID {
+		return verifiedClaims{}, userErr(ErrForbidden, "INVALID_CLIENT", "Only Dante or Shots Founder Hub user sessions may call DocSync.")
 	}
 	scopes := strings.Fields(scopeStr)
 	if !slices.Contains(scopes, DanteDocSyncScope) || !slices.Contains(scopes, DanteOfflineScope) {
@@ -450,7 +453,10 @@ func parsePublicJWK(raw string) (any, string, error) {
 // account deletion, enabled oauthClient, active non-revoked docsync PKCE
 // refresh grant, workspace deletion, and live organization membership in a
 // single PostgreSQL round-trip.
-func (a *Authenticator) verifyLiveGrantAndMember(ctx context.Context, userID, sessionID, orgID string) (Principal, error) {
+func (a *Authenticator) verifyLiveGrantAndMember(ctx context.Context, userID, sessionID, clientID, orgID string) (Principal, error) {
+	if clientID != DanteOAuthClientID && clientID != FounderHubOAuthClientID {
+		return Principal{}, userErr(ErrForbidden, "INVALID_CLIENT", "OAuth client is not authorized for DocSync.")
+	}
 	now := a.now()
 
 	var (
@@ -498,7 +504,7 @@ func (a *Authenticator) verifyLiveGrantAndMember(ctx context.Context, userID, se
 		LEFT JOIN "oauthClient" oc ON oc."clientId" = $3
 		LEFT JOIN "member" m ON m."organizationId" = $6 AND m."userId" = u.id
 		WHERE s.id = $1 AND s."userId" = $2`,
-		sessionID, userID, DanteOAuthClientID, now, DanteDocSyncScope, orgID, DanteOfflineScope).Scan(
+		sessionID, userID, clientID, now, DanteDocSyncScope, orgID, DanteOfflineScope).Scan(
 		&email, &banned, &banExpires, &sessionExpires,
 		&accountDeleting, &clientExists, &clientDisabled,
 		&grantActive, &orgDeleting, &memberID,
@@ -519,10 +525,10 @@ func (a *Authenticator) verifyLiveGrantAndMember(ctx context.Context, userID, se
 		return Principal{}, userErr(ErrUnauthorized, "ACCOUNT_DELETING", "Account deletion is in progress.")
 	}
 	if !clientExists || (clientDisabled.Valid && clientDisabled.Bool) {
-		return Principal{}, userErr(ErrUnauthorized, "CLIENT_DISABLED", "Dante OAuth client is disabled.")
+		return Principal{}, userErr(ErrUnauthorized, "CLIENT_DISABLED", "OAuth client is disabled.")
 	}
 	if !grantActive {
-		return Principal{}, userErr(ErrUnauthorized, "GRANT_REVOKED", "Dante OAuth grant is no longer active.")
+		return Principal{}, userErr(ErrUnauthorized, "GRANT_REVOKED", "OAuth grant is no longer active.")
 	}
 	if orgDeleting {
 		return Principal{}, userErr(ErrForbidden, "WORKSPACE_UNAVAILABLE", "This workspace is no longer active.")
@@ -536,6 +542,7 @@ func (a *Authenticator) verifyLiveGrantAndMember(ctx context.Context, userID, se
 		UserID:         userID,
 		MemberID:       memberID.String,
 		SessionID:      sessionID,
+		ClientID:       clientID,
 		Display:        email,
 	}, nil
 }

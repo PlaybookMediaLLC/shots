@@ -65,6 +65,7 @@ test('Starter Free Sandbox grants bounded drafting and AI allowances while gatin
 })
 
 test('plan prices derive annual billing at 15% off, matching the Stripe prices', () => {
+  assert.equal(planPriceSummary('founder_hub'), '$14/mo, or $12/mo billed annually')
   assert.equal(planPriceSummary('pro'), '$29/mo, or $25/mo billed annually')
   assert.equal(planPriceSummary('business'), '$79/mo, or $67/mo billed annually')
   assert.equal(planPriceSummary('enterprise'), 'from $799/mo, billed annually')
@@ -73,7 +74,7 @@ test('plan prices derive annual billing at 15% off, matching the Stripe prices',
 test('the static llm.txt quotes the current plan prices', () => {
   // shortcut: public/llm.txt is hand-written; regenerate it from lib/agents/llms.ts if it grows.
   const text = readFileSync('public/llm.txt', 'utf8')
-  for (const plan of ['pro', 'business', 'enterprise'] as const) {
+  for (const plan of ['founder_hub', 'pro', 'business', 'enterprise'] as const) {
     assert.ok(
       text.includes(planPriceSummary(plan)),
       `public/llm.txt lacks ${planPriceSummary(plan)}`

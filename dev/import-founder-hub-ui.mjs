@@ -6,7 +6,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const source = path.resolve(process.argv[2] ?? '../shots-founder-hub')
+const source = path.resolve(process.argv[2] ?? path.join(root, 'founder-hub'))
 const require = createRequire(path.join(source, 'apps/desktop/package.json'))
 const { transformAsync } = require('@babel/core')
 const lingui = (await import(require.resolve('@lingui/babel-plugin-lingui-macro'))).default
@@ -416,12 +416,6 @@ for (const [from, to] of files) {
 await writeFile(path.join(root, pages, 'source.json'), JSON.stringify(manifest, null, 2) + '\n')
 await writeFile(path.join(root, pages, 'LICENSE'), await readFile(path.join(source, 'LICENSE')))
 await writeFile(path.join(root, pages, 'templates/default-format.json'), JSON.stringify(await readFile(path.join(source, 'crates/template-app/assets/enhance.format.md.jinja'), 'utf8')) + '\n')
-const catalogSource = 'apps/web/.content-collections/generated/allTemplates.js'
-const catalogText = await readFile(path.join(source, catalogSource), 'utf8')
-assert(catalogText.trim().startsWith('export default '), 'Unrecognized public template catalog')
-const catalog = JSON.parse(catalogText.trim().slice('export default '.length).replace(/;$/, ''))
-assert(Array.isArray(catalog))
-await writeFile(path.join(root, pages, 'templates/catalog.json'), JSON.stringify(catalog, null, 2) + '\n')
 await cp(
   path.join(source, 'apps/desktop/public/assets/app-icons'),
   path.join(root, 'clients/apps/web/public/founder-hub/app-icons'),

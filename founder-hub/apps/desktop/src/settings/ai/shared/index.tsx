@@ -81,7 +81,7 @@ type ProviderConfig = {
   };
 };
 
-const ANARLOG_ICON_SRC = "/assets/anarlog-icon.png";
+const ANARLOG_ICON_SRC = "/assets/shots-icon.png";
 
 export function AnarlogProviderIcon() {
   return (

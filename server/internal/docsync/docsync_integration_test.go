@@ -1214,18 +1214,18 @@ func TestDocSyncAuthAndStrictPerUserIsolation(t *testing.T) {
 		t.Fatalf("expected 403 for org API key, got %d: %s", apiKeyRes.Code, apiKeyRes.Body.String())
 	}
 
-	// 2. Wrong client (shots-founder-hub) is refused with 403.
+	// 2. Unknown OAuth client is refused with 403.
 	wrongClientTok := signES256JWT(t, f.privKey, f.kid, jwt.MapClaims{
 		"iss":   f.authBaseURL + "/api/auth",
 		"sub":   f.userA.userID,
 		"sid":   f.userA.sessionID,
-		"azp":   "shots-founder-hub",
+		"azp":   "unknown-oauth-client",
 		"aud":   f.docSyncURL,
 		"scope": "openid offline_access docsync",
 		"exp":   time.Now().Add(5 * time.Minute).Unix(),
 	})
 	if res := f.doJSON(http.MethodGet, "/v1/docsync/connections", wrongClientTok, nil); res.Code != http.StatusForbidden {
-		t.Fatalf("expected 403 for non-dante client, got %d", res.Code)
+		t.Fatalf("expected 403 for unknown client, got %d", res.Code)
 	}
 
 	// 3. Missing docsync scope is refused with 403.

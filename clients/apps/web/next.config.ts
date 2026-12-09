@@ -11,7 +11,7 @@ type Redirect = Awaited<ReturnType<NonNullable<NextConfig['redirects']>>>[number
 // target develop (only develop may target main), so the metadata is read from
 // develop; every file is GPG-signed and apt checks it against the keyring.
 const FOUNDER_HUB_APT_FILES =
-  'https://raw.githubusercontent.com/PlaybookMediaLLC/shots/develop/founder-hub/apps/web/public/apt'
+  'https://raw.githubusercontent.com/PlaybookMediaLLC/shots/develop/founder-hub/packaging/apt'
 const FOUNDER_HUB_RELEASES = 'https://github.com/PlaybookMediaLLC/shots/releases/download'
 // Packages released before the move (desktop_v* tags) stay in the archived repository.
 const FOUNDER_HUB_LEGACY_RELEASES =
@@ -112,9 +112,10 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
-        // Asset content routes set per-response Cache-Control (`private, max-age=0, must-revalidate`
-        // with ETag for authorized bytes/thumbnails; `private, no-store` for redirects and errors).
-        source: '/api/((?!v1/assets/[^/]+/content$).*)',
+        // Asset content routes and public Founder Hub desktop catalogs set their own Cache-Control
+        // (`private, max-age=0, must-revalidate` with ETag for asset bytes/thumbnails; `public` for
+        // `/api/shortcuts` and `/api/templates`). Everything else defaults to `private, no-store`.
+        source: '/api/((?!v1/assets/[^/]+/content$|shortcuts$|templates$).*)',
         headers: [{ key: 'Cache-Control', value: 'private, no-store' }],
       },
       // Security and SEO headers for all pages
@@ -216,6 +217,36 @@ const nextConfig: NextConfig = {
         statusCode: 308,
       },
       {
+        source: '/download/nightly',
+        destination: '/founder-hub',
+        statusCode: 308,
+      },
+      {
+        source: '/download/apple-silicon',
+        destination: `${FOUNDER_HUB_RELEASES}/founder-hub-desktop-latest/shots-founder-hub-macos-aarch64.dmg`,
+        statusCode: 302,
+      },
+      {
+        source: '/download/apple-intel',
+        destination: `${FOUNDER_HUB_RELEASES}/founder-hub-desktop-latest/shots-founder-hub-macos-x86_64.dmg`,
+        statusCode: 302,
+      },
+      {
+        source: '/download/linux-deb',
+        destination: `${FOUNDER_HUB_RELEASES}/founder-hub-desktop-latest/shots-founder-hub-linux-x86_64.deb`,
+        statusCode: 302,
+      },
+      {
+        source: '/download/linux-appimage',
+        destination: `${FOUNDER_HUB_RELEASES}/founder-hub-desktop-latest/shots-founder-hub-linux-x86_64.AppImage`,
+        statusCode: 302,
+      },
+      {
+        source: '/download/windows',
+        destination: `${FOUNDER_HUB_RELEASES}/founder-hub-desktop-latest/shots-founder-hub-windows-x86_64-setup.exe`,
+        statusCode: 302,
+      },
+      {
         source: '/founder-hub/updater/latest.json',
         destination: `${FOUNDER_HUB_RELEASES}/founder-hub-desktop-latest/latest.json`,
         statusCode: 302,
@@ -241,12 +272,12 @@ const nextConfig: NextConfig = {
         statusCode: 302,
       },
       {
-        source: '/apt/pool/:tag/amd64/shots-founder-hub.deb',
+        source: '/apt/pool/:tag([A-Za-z0-9._-]+)/amd64/shots-founder-hub.deb',
         destination: `${FOUNDER_HUB_RELEASES}/:tag/shots-founder-hub-linux-x86_64.deb`,
         statusCode: 302,
       },
       {
-        source: '/apt/pool/:tag/arm64/shots-founder-hub.deb',
+        source: '/apt/pool/:tag([A-Za-z0-9._-]+)/arm64/shots-founder-hub.deb',
         destination: `${FOUNDER_HUB_RELEASES}/:tag/shots-founder-hub-linux-aarch64.deb`,
         statusCode: 302,
       },
@@ -319,6 +350,15 @@ const nextConfig: NextConfig = {
   // are now served directly from NEXT_PUBLIC_R2_PUBLIC_URL with CORS headers.
   async rewrites() {
     return [
+      // Static Founder Hub desktop onboarding demo page (avoid directory-index 404 in standalone)
+      {
+        source: '/onboarding-demo',
+        destination: '/onboarding-demo/index.html',
+      },
+      {
+        source: '/onboarding-demo/',
+        destination: '/onboarding-demo/index.html',
+      },
       // LLMs.txt — serve markdown to AI agents
       {
         source: '/llms.txt',

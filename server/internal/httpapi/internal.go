@@ -3,6 +3,7 @@ package httpapi
 import (
 	"errors"
 	"net/http"
+	"strconv"
 
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/authstore"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/product"
@@ -14,6 +15,10 @@ import (
 // (the Better Auth adapter) or record effects of an auth change it made.
 func (s *Server) registerInternal(mux *http.ServeMux) {
 	mux.Handle("GET /v1/internal/founder-hub/users/{id}", s.authenticateService(http.HandlerFunc(s.founderHubProfile)))
+	mux.Handle("GET /v1/internal/founder-hub/accounts/{accountUserId}", s.authenticateService(http.HandlerFunc(s.founderHubAccountSnapshot)))
+	mux.Handle("GET /v1/internal/founder-hub/workspaces/{workspaceId}", s.authenticateService(http.HandlerFunc(s.founderHubWorkspaceSnapshot)))
+	mux.Handle("GET /v1/internal/founder-hub/workspaces", s.authenticateService(http.HandlerFunc(s.founderHubWorkspacesList)))
+	mux.Handle("GET /v1/internal/founder-hub/changes", s.authenticateService(http.HandlerFunc(s.founderHubChanges)))
 	mux.Handle("POST /v1/internal/auth-store", s.authenticateService(http.HandlerFunc(s.executeAuthStore)))
 	mux.Handle("POST /v1/internal/auth-events", s.authenticateService(http.HandlerFunc(s.recordAuthEvent)))
 	mux.Handle("GET /v1/internal/workspaces/{id}/operational", s.authenticateService(http.HandlerFunc(s.workspaceOperational)))
@@ -23,6 +28,45 @@ func (s *Server) registerInternal(mux *http.ServeMux) {
 
 func (s *Server) founderHubProfile(w http.ResponseWriter, r *http.Request) {
 	result, err := s.configuration.GetFounderHubProfile(r.Context(), r.PathValue("id"))
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, result)
+}
+
+func (s *Server) founderHubAccountSnapshot(w http.ResponseWriter, r *http.Request) {
+	result, err := s.configuration.GetFounderHubAccountSnapshot(r.Context(), r.PathValue("accountUserId"))
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, result)
+}
+
+func (s *Server) founderHubWorkspaceSnapshot(w http.ResponseWriter, r *http.Request) {
+	result, err := s.configuration.GetFounderHubWorkspaceSnapshot(r.Context(), r.PathValue("workspaceId"))
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, result)
+}
+
+func (s *Server) founderHubWorkspacesList(w http.ResponseWriter, r *http.Request) {
+	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+	result, err := s.configuration.ListFounderHubWorkspaces(r.Context(), r.URL.Query().Get("after"), limit)
+	if err != nil {
+		writeStoreError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, result)
+}
+
+func (s *Server) founderHubChanges(w http.ResponseWriter, r *http.Request) {
+	after, _ := strconv.ParseInt(r.URL.Query().Get("after"), 10, 64)
+	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+	result, err := s.configuration.ListFounderHubChanges(r.Context(), after, limit)
 	if err != nil {
 		writeStoreError(w, err)
 		return

@@ -154,7 +154,7 @@ export const PLATFORM_PAGES: Record<PlatformPagePath, PlatformPage> = {
     summary:
       'Shots Founder Hub is the local-first desktop app for Shots. Capture meetings without a bot joining your call, store notes and transcripts in local SQLite, choose on-device Apple Silicon models or bring your own AI, and download verified installers for macOS (Apple Silicon and Intel), Windows x64, and Linux (x64 and ARM64 via APT, DEB, AppImage, and Arch PKGBUILD).',
     points: [
-      'macOS (Apple Silicon & Intel): Developer ID signed and Apple notarized DMG installers for macOS 15+',
+      'macOS (Apple Silicon & Intel): DMG installers for macOS 15+ with published SHA-256 checksums and signed Tauri updater manifests',
       'Windows (x64): 64-bit EXE setup installer for Windows 10 and 11 (beta)',
       'Linux (x64 & ARM64): signed APT repository at /apt, AppImage, DEB packages, and Arch Linux PKGBUILD (beta)',
       'Every release asset includes a SHA-256 checksum and signed updater feed at /founder-hub/updater/latest.json',
@@ -262,14 +262,14 @@ export const PLATFORM_PAGES: Record<PlatformPagePath, PlatformPage> = {
       'Shots Enterprise adds SAML and OIDC SSO, SCIM user provisioning, signed audit log export to Splunk, Datadog, or any HTTPS endpoint, longer audit retention, legal hold, and the highest workspace quotas. The platform can also be self-hosted with Docker and Helm.',
   },
   [P['/pricing']]: {
-    title: 'Pricing: Pro, Business, and Enterprise',
+    title: 'Pricing: Free Sandbox, Founder Hub, Pro, Business, and Enterprise',
     description:
-      'Shots has three paid plans: Pro, Business, and Enterprise. Each plan sets monthly AI credits, scheduled posts, and release emails, plus API writes per minute, concurrent jobs, and storage.',
+      'Start free in the Starter Sandbox, or upgrade to Founder Hub ($14/mo), Pro ($29/mo), Business ($79/mo), or Enterprise ($799/mo).',
     label: 'Pricing',
     blurb: 'Plans and limits',
     group: null,
     summary:
-      `Shots workspace plans: Pro (${planPriceSummary('pro')}), Business (${planPriceSummary('business')}), and Enterprise (${planPriceSummary('enterprise')}), with monthly AI credit, API write, concurrent job, and storage limits. There is no free plan. The image editor, media and advanced queues are included in every plan. Launch intelligence is in early access for design partners.`,
+      `Shots workspace plans: Starter Free Sandbox ($0, 1 seat, 2 channels, 10 posts/mo, 50 AI credits/mo), Founder Hub (${planPriceSummary('founder_hub')}, 1 seat, 5 channels, 300 AI credits/mo, Founder Hub Cloud), Pro (${planPriceSummary('pro')}), Business (${planPriceSummary('business')}), and Enterprise (${planPriceSummary('enterprise')}), with monthly AI credit, API write, concurrent job, and storage limits. The image editor, media and advanced queues are included in every paid plan.`,
   },
   [P['/roadmap']]: {
     title: 'Roadmap: what ships now and what comes next',

@@ -1,6 +1,6 @@
 import { cn } from "@anlg/utils";
 
-const ANARLOG_ICON_SRC = "/assets/anarlog-icon.png";
+const ANARLOG_ICON_SRC = "/assets/shots-icon.png";
 
 export function TrialDialogIcon({ state }: { state: "started" | "ended" }) {
   const isStarted = state === "started";

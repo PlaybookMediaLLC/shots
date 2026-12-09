@@ -59,7 +59,7 @@ jobs:
       - run: cargo check --locked -p api
       - run: cargo test --locked -p api-cloud
       - run: cargo test --locked -p api-auth
-      - run: cargo test --locked -p api-calendar -p api-nango -p api-notion
+      - run: cargo test --locked -p api-calendar -p api-nango -p nango -p api-notion
       - run: cargo test --locked -p mcp
       - run: cargo test --locked -p session-auth
       - run: cargo test --locked -p api-sync

@@ -26,7 +26,8 @@ LEGACY_JOBS = {"social-migrate", "postiz-migrate"}
 # Self-serve billing (docs/rfcs/035). Each key joins the web once it is in Infisical,
 # so a deploy before Stripe is wired keeps checkout on the contact page.
 STRIPE_SECRET_KEYS = ("STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET")
-STRIPE_PRICE_KEYS = ("STRIPE_PRICE_PRO_MONTHLY", "STRIPE_PRICE_PRO_ANNUAL", "STRIPE_PRICE_BUSINESS_MONTHLY",
+STRIPE_PRICE_KEYS = ("STRIPE_PRICE_FOUNDER_HUB_MONTHLY", "STRIPE_PRICE_FOUNDER_HUB_ANNUAL",
+                     "STRIPE_PRICE_PRO_MONTHLY", "STRIPE_PRICE_PRO_ANNUAL", "STRIPE_PRICE_BUSINESS_MONTHLY",
                      "STRIPE_PRICE_BUSINESS_ANNUAL", "STRIPE_PRICE_EXTRA_LAUNCH", "STRIPE_PRICE_X_LINKS_MONTHLY")
 # The composer's Google Drive import. The Picker keys reach the browser, so they
 # are plain settings that follow Infisical: removing them turns the import off.
@@ -34,7 +35,7 @@ GOOGLE_PICKER_KEYS = ("GOOGLE_PICKER_API_KEY", "GOOGLE_PICKER_APP_ID", "GOOGLE_P
 # Founder Hub desktop/web SSO and MCP bridge. SHOTS_AUTH_SERVICE_TOKEN is the
 # shared bearer secret that Founder Hub API sends to /api/founder-hub/session.
 FOUNDER_HUB_SECRET_KEYS = ("SHOTS_AUTH_SERVICE_TOKEN",)
-FOUNDER_HUB_GENERAL_KEYS = ("FOUNDER_HUB_MCP_URL",)
+FOUNDER_HUB_GENERAL_KEYS = ("FOUNDER_HUB_MCP_URL", "FOUNDER_HUB_WEB_ORIGIN")
 # The web reaches data and storage only through the backend.
 WEB_DATABASE_KEYS = {"DATABASE_URL", "DIRECT_URL", "MIGRATION_DATABASE_URL", "AUDIT_RETENTION_DATABASE_URL",
                      "STORAGE_SERVICE_KEY", "STORAGE_API_URL", "STORAGE_PROXY_URL", "STORAGE_BUCKET",
@@ -65,6 +66,23 @@ def validate_founder_hub_mcp_url(value):
     ):
         raise ValueError("Invalid Infisical setting: FOUNDER_HUB_MCP_URL must be an https://<host>/mcp URL")
     return value
+
+
+def validate_founder_hub_web_origin(value):
+    if value != value.strip():
+        raise ValueError("Invalid Infisical setting: FOUNDER_HUB_WEB_ORIGIN must not have surrounding whitespace")
+    parsed = urlsplit(value)
+    if (
+        parsed.scheme != "https"
+        or not parsed.hostname
+        or parsed.path not in ("", "/")
+        or parsed.username
+        or parsed.password
+        or parsed.query
+        or parsed.fragment
+    ):
+        raise ValueError("Invalid Infisical setting: FOUNDER_HUB_WEB_ORIGIN must be an https://<host> origin")
+    return value.rstrip("/")
 
 
 def configure_content_drafts(web_envs, secrets, collab_deployed):
@@ -140,7 +158,12 @@ def update_web_image(base, tag, secrets=None):
         for key in FOUNDER_HUB_GENERAL_KEYS:
             raw_url = secrets.get(key)
             if raw_url:
-                web_envs.append({"key": key, "value": validate_founder_hub_mcp_url(raw_url),
+                validator = (
+                    validate_founder_hub_web_origin
+                    if key == "FOUNDER_HUB_WEB_ORIGIN"
+                    else validate_founder_hub_mcp_url
+                )
+                web_envs.append({"key": key, "value": validator(raw_url),
                                  "type": "GENERAL", "scope": "RUN_TIME"})
     source = next((item for item in web_envs if item["key"] == "CLIENT_IP_SOURCE"), None)
     if source is None:

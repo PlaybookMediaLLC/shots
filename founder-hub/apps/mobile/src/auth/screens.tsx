@@ -83,7 +83,7 @@ export function SignInScreen({
         <Image
           contentFit="contain"
           accessibilityLabel="Shots Founder Hub"
-          source={require("../../assets/images/anarlog-wordmark.png")}
+          source={require("../../assets/images/shots-founder-hub-wordmark.png")}
           style={styles.wordmark}
         />
         <Text style={styles.signInTitle}>

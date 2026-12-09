@@ -262,16 +262,18 @@ function serviceEnv(config) {
     AUTH_REQUIRE_EMAIL_VERIFICATION: "false",
     SHOTS_AUTH_URL: urls.shots,
     SHOTS_AUTH_SERVICE_TOKEN: config.authorityToken,
-    FOUNDER_HUB_WEB_ORIGIN: urls.web,
+    HUB_INTERNAL_URL: urls.core,
+    HUB_INTERNAL_SERVICE_TOKEN: config.authorityToken,
+    FOUNDER_HUB_WEB_ORIGIN: urls.shots,
     FOUNDER_HUB_MCP_URL: `${urls.api}/mcp`,
     VITE_SHOTS_URL: urls.shots,
     VITE_API_URL: urls.api,
-    VITE_APP_URL: urls.web,
+    VITE_APP_URL: urls.shots,
     ANARLOG_DISABLE_SENTRY: "1",
     ANARLOG_ATTACHMENT_BACKUP_GC_ENABLED: "false",
     RESEND_API_KEY: "local-unused",
     RESEND_FROM_EMAIL: "Founder Hub <dev@example.test>",
-    GOOGLE_DRIVE_PICKER_REDIRECT_URI: `${urls.web}/app/google-drive-picker`,
+    GOOGLE_DRIVE_PICKER_REDIRECT_URI: `${urls.shots}/app/google-drive-picker`,
   };
 }
 
@@ -399,7 +401,7 @@ async function writeConfiguration(config) {
           RUSTFS_SECRET_KEY: "${RUSTFS_SECRET_KEY:?Required}",
           R2_BUCKET_NAME: "shots-local",
           R2_BROWSER_ORIGIN: profile(config).urls.shots,
-          HUB_BROWSER_ORIGIN: profile(config).urls.web,
+          HUB_BROWSER_ORIGIN: profile(config).urls.shots,
         },
         volumes: [
           `${join(root, "scripts/local-r2-init.sh")}:/rustfs-init.sh:ro`,
@@ -422,7 +424,6 @@ async function writeConfiguration(config) {
     "hub-core",
     "shots-worker",
     "ui",
-    "hub-web",
   ]) {
     processes[name] = {
       command: `${quote(process.execPath)} ${quote(launcher)} _run ${name}${profileName === "default" ? "" : ` --profile ${quote(profileName)}`}`,
@@ -441,17 +442,12 @@ async function writeConfiguration(config) {
     condition: "process_healthy",
   };
   processes["hub-core"].depends_on = processes["hub-api"].depends_on;
-  processes["hub-web"].depends_on = {
-    ui: { condition: "process_completed_successfully" },
-    "hub-api": { condition: "process_healthy" },
-  };
   for (const [name, port, path] of [
     ["shots-api", ports.backend, "/readyz"],
     ["shots-web", ports.shots, "/sign-in"],
     ["hub-api", ports.api, "/health"],
     ["hub-core", ports.core, "/health"],
     ["shots-worker", ports.worker, "/readyz"],
-    ["hub-web", ports.web, "/@vite/client"],
   ]) {
     processes[name].readiness_probe = {
       http_get: { host: "127.0.0.1", port, path },
@@ -797,7 +793,6 @@ async function status(config) {
       urls.shots,
       "/.well-known/oauth-authorization-server/api/auth",
     ],
-    ["Founder Hub", urls.web, "/@vite/client"],
     ["Hub API", urls.api, "/health"],
     ["Hub cleanup", urls.core, "/health"],
     ["Shots worker", urls.worker, "/readyz"],
@@ -910,22 +905,6 @@ async function runService(name, config) {
     );
   } else if (name === "ui") {
     await run("pnpm", ["-F", "@anlg/ui", "build"], { env });
-  } else if (name === "hub-web") {
-    await run(
-      "pnpm",
-      [
-        "-F",
-        "@anlg/web",
-        "exec",
-        "vite",
-        "--host",
-        "127.0.0.1",
-        "--port",
-        String(ports.web),
-        "--strictPort",
-      ],
-      { env },
-    );
   } else throw new Error("Unknown local service.");
 }
 
@@ -955,7 +934,7 @@ async function up(config) {
     return await status(config);
   } catch {}
   const { ports } = profile(config);
-  for (const name of ["web", "shots", "api", "backend", "core", "worker"])
+  for (const name of ["shots", "api", "backend", "core", "worker"])
     await freePort(ports[name]);
   await pc([
     "--disable-dotenv",
@@ -974,7 +953,7 @@ async function up(config) {
     if (
       (
         await Promise.all([
-          healthy(`${urls.web}/@vite/client`),
+          healthy(`${urls.shots}/sign-in`),
           healthy(`${urls.core}/health`),
           healthy(`${urls.worker}/readyz`),
         ])
@@ -1450,8 +1429,8 @@ async function main() {
     await watchProcess(config, target);
   } else if (command === "open") {
     target ||= "shots";
-    if (!["shots", "web", "temporalUi"].includes(target))
-      throw new Error("Choose shots, web, or temporalUi.");
+    if (!["shots", "temporalUi"].includes(target))
+      throw new Error("Choose shots or temporalUi.");
     const url = profile(config).urls[target];
     if (!(await healthy(url)))
       throw new Error(`${target} is not ready; run pnpm dev:local status.`);
@@ -1468,7 +1447,6 @@ async function main() {
           "hub-core",
           "shots-worker",
           "ui",
-          "hub-web",
         ].map((value) => ({ value, label: value })),
       });
     if (prompts.isCancel(target)) return;
@@ -1481,11 +1459,10 @@ async function main() {
         "hub-core",
         "shots-worker",
         "ui",
-        "hub-web",
       ].includes(target)
     )
       throw new Error(
-        "Choose prepare, shots-api, shots-web, shots-worker, hub-api, hub-core, ui, or hub-web.",
+        "Choose prepare, shots-api, shots-web, shots-worker, hub-api, hub-core, or ui.",
       );
     await run("tail", ["-n", "80", "-f", join(state, "logs", `${target}.log`)]);
   } else if (command === "stop") {

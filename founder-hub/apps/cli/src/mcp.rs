@@ -394,7 +394,7 @@ impl ServerHandler for AnarlogMcpServer {
                     meeting.title
                 };
                 Resource::new(
-                    format!("anarlog://meetings/{}", encode_uri_segment(&meeting.id)),
+                    format!("shots-hub://meetings/{}", encode_uri_segment(&meeting.id)),
                     name,
                 )
                 .with_description("Shots Founder Hub meeting context")
@@ -414,19 +414,19 @@ impl ServerHandler for AnarlogMcpServer {
     ) -> std::result::Result<ListResourceTemplatesResult, McpError> {
         Ok(ListResourceTemplatesResult::with_all_items(vec![
             ResourceTemplate::new(
-                "anarlog://meetings/{meeting_id}",
+                "shots-hub://meetings/{meeting_id}",
                 "Shots Founder Hub meeting",
             )
             .with_description("Meeting metadata, note, summaries, people, and action items")
             .with_mime_type("text/markdown"),
             ResourceTemplate::new(
-                "anarlog://meetings/{meeting_id}/transcript{?offset,limit}",
+                "shots-hub://meetings/{meeting_id}/transcript{?offset,limit}",
                 "Shots Founder Hub meeting transcript",
             )
             .with_description("A bounded page of meeting transcript text")
             .with_mime_type("text/plain"),
             ResourceTemplate::new(
-                "anarlog://series/{series_id}",
+                "shots-hub://series/{series_id}",
                 "Shots Founder Hub meeting series",
             )
             .with_description("Recurring meeting history")
@@ -494,7 +494,7 @@ impl ServerHandler for AnarlogMcpServer {
                             &meeting.started_at
                         };
                         format!(
-                            "- {date} — [{title}](anarlog://meetings/{})",
+                            "- {date} — [{title}](shots-hub://meetings/{})",
                             encode_uri_segment(&meeting.id)
                         )
                     })
@@ -571,9 +571,9 @@ fn decode_uri_segment(segment: &str) -> std::result::Result<String, McpError> {
 fn parse_resource_uri(uri: &str) -> std::result::Result<ResourceRequest, McpError> {
     let url = url::Url::parse(uri)
         .map_err(|_| McpError::invalid_params("invalid Shots Founder Hub resource URI", None))?;
-    if url.scheme() != "anarlog" {
+    if !matches!(url.scheme(), "shots-hub" | "anarlog") {
         return Err(McpError::invalid_params(
-            "resource URI must use the anarlog scheme",
+            "resource URI must use the shots-hub or anarlog scheme",
             None,
         ));
     }
@@ -655,13 +655,25 @@ mod tests {
     #[test]
     fn parses_supported_resource_uris_and_bounds_transcript_limit() {
         assert_eq!(
+            parse_resource_uri("shots-hub://meetings/meeting-1").unwrap(),
+            ResourceRequest::Meeting {
+                meeting_id: "meeting-1".to_string()
+            }
+        );
+        assert_eq!(
+            parse_resource_uri("shots-hub://series/series-1").unwrap(),
+            ResourceRequest::Series {
+                series_id: "series-1".to_string()
+            }
+        );
+        assert_eq!(
             parse_resource_uri("anarlog://meetings/meeting-1").unwrap(),
             ResourceRequest::Meeting {
                 meeting_id: "meeting-1".to_string()
             }
         );
         assert_eq!(
-            parse_resource_uri("anarlog://meetings/meeting-1/transcript?offset=4&limit=900")
+            parse_resource_uri("shots-hub://meetings/meeting-1/transcript?offset=4&limit=900")
                 .unwrap(),
             ResourceRequest::Transcript {
                 meeting_id: "meeting-1".to_string(),
@@ -851,17 +863,17 @@ mod tests {
             [
                 (
                     "Shots Founder Hub meeting".to_string(),
-                    "anarlog://meetings/{meeting_id}".to_string(),
+                    "shots-hub://meetings/{meeting_id}".to_string(),
                     None,
                 ),
                 (
                     "Shots Founder Hub meeting transcript".to_string(),
-                    "anarlog://meetings/{meeting_id}/transcript{?offset,limit}".to_string(),
+                    "shots-hub://meetings/{meeting_id}/transcript{?offset,limit}".to_string(),
                     None,
                 ),
                 (
                     "Shots Founder Hub meeting series".to_string(),
-                    "anarlog://series/{series_id}".to_string(),
+                    "shots-hub://series/{series_id}".to_string(),
                     None,
                 ),
             ]
@@ -875,7 +887,7 @@ mod tests {
         }
         assert_eq!(resources.len(), 1);
         assert_eq!(resources[0].name, "Planning");
-        assert_eq!(resources[0].uri, "anarlog://meetings/meeting-1");
+        assert_eq!(resources[0].uri, "shots-hub://meetings/meeting-1");
         assert!(resources[0].annotations.is_none());
 
         client.cancel().await.unwrap();

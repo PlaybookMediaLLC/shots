@@ -86,6 +86,7 @@ impl NangoConnectionState {
         auth: &AuthContext,
         user_id: &str,
         integration_id: &str,
+        workspace_id: Option<uuid::Uuid>,
     ) -> Result<String, NangoConnectionError> {
         #[cfg(debug_assertions)]
         if let Ok(connection_id) = std::env::var("DEV_NANGO_CONNECTION_ID")
@@ -96,7 +97,7 @@ impl NangoConnectionState {
 
         let row = self
             .store
-            .lookup_connection(auth, user_id, integration_id)
+            .lookup_connection_scoped(auth, user_id, integration_id, workspace_id)
             .await
             .map_err(connection_error)?;
 
@@ -133,6 +134,7 @@ impl<I: NangoIntegrationId> NangoConnection<I> {
 #[derive(Debug)]
 pub enum NangoConnectionError {
     NotAuthenticated,
+    InvalidWorkspace,
     NotConnected(String),
     ReconnectRequired(String),
     MissingState,
@@ -146,6 +148,11 @@ impl IntoResponse for NangoConnectionError {
                 StatusCode::UNAUTHORIZED,
                 "unauthorized",
                 "not authenticated".to_string(),
+            ),
+            Self::InvalidWorkspace => (
+                StatusCode::BAD_REQUEST,
+                "invalid_workspace",
+                "invalid x-shots-organization-id header".to_string(),
             ),
             Self::NotConnected(integration_id) => (
                 StatusCode::BAD_REQUEST,
@@ -180,6 +187,7 @@ impl std::fmt::Display for NangoConnectionError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::NotAuthenticated => write!(f, "not authenticated"),
+            Self::InvalidWorkspace => write!(f, "invalid x-shots-organization-id header"),
             Self::NotConnected(id) => write!(f, "not connected: {}", id),
             Self::ReconnectRequired(id) => write!(f, "reconnect required: {}", id),
             Self::MissingState => write!(f, "missing NangoConnectionState"),
@@ -219,8 +227,26 @@ impl<S: Send + Sync, I: NangoIntegrationId> FromRequestParts<S> for NangoConnect
             .get::<NangoConnectionState>()
             .ok_or(NangoConnectionError::MissingState)?;
 
+        let workspace_id = match parts.headers.get("x-shots-organization-id") {
+            Some(raw) => {
+                let text = raw
+                    .to_str()
+                    .map_err(|_| NangoConnectionError::InvalidWorkspace)?
+                    .trim();
+                if text.is_empty() {
+                    None
+                } else {
+                    Some(
+                        uuid::Uuid::parse_str(text)
+                            .map_err(|_| NangoConnectionError::InvalidWorkspace)?,
+                    )
+                }
+            }
+            None => None,
+        };
+
         let connection_id = nango_state
-            .get_connection_id(auth, &auth.claims.sub, I::ID)
+            .get_connection_id(auth, &auth.claims.sub, I::ID, workspace_id)
             .await?;
 
         let proxy = OwnedNangoProxy::new(&nango_state.nango, I::ID.to_string(), connection_id);
@@ -299,7 +325,7 @@ mod tests {
             .unwrap(),
         };
         let error = state
-            .get_connection_id(&auth, &auth.claims.sub, "google-calendar")
+            .get_connection_id(&auth, &auth.claims.sub, "google-calendar", None)
             .await
             .err()
             .unwrap();

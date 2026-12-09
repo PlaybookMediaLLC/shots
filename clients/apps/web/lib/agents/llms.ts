@@ -58,7 +58,7 @@ const guideRows = guides
 
 export const llmsTxt = `# Shots
 
-> Shots is an open-source launch platform. It reads a software release, writes a cited launch brief, designs on-brand visuals, and drafts posts, and nothing ships until a person approves. It also includes a screenshot editor and browser-based image tools in every plan. Every plan is paid, and a signed-in workspace with an active subscription is required for everything; exports have no watermark.
+> Shots is an open-source launch platform. It reads a software release, writes a cited launch brief, designs on-brand visuals, and drafts posts, and nothing ships until a person approves. It also includes a screenshot editor and browser-based image tools in every plan. A signed-in workspace is required across all plans (Starter Free Sandbox, Founder Hub at $14/mo, Pro at $29/mo, Business at $79/mo, and Enterprise); exports have no watermark.
 
 ## Overview
 
@@ -153,7 +153,7 @@ ${guideLines}
 
 ## Pricing
 
-Plans: Pro (${planPriceSummary('pro')}), Business (${planPriceSummary('business')}), and Enterprise (${planPriceSummary('enterprise')}). There is no free plan. A signed-in workspace is required on every plan. The screenshot editor, media and advanced queues are included in every plan, and exports have no watermark. Launch intelligence is in early access for design partners. Details: ${BASE_URL}/pricing
+Plans: Free Starter Sandbox ($0/mo — 1 seat, 2 channels, 10 posts/mo, 50 AI credits/mo, plus local-first Founder Hub desktop capture), Founder Hub (${planPriceSummary('founder_hub')}), Pro (${planPriceSummary('pro')}), Business (${planPriceSummary('business')}), and Enterprise (${planPriceSummary('enterprise')}). A signed-in Shots account is required on every plan. The screenshot editor, media tools, and Founder Hub desktop companion are available across plans, and exports have no watermark. Details: ${BASE_URL}/pricing
 
 ## Technology
 
@@ -184,11 +184,11 @@ For the complete, detailed version of this document, see: ${BASE_URL}/llms-full.
 
 export const llmsFullTxt = `# Shots - Complete Reference
 
-> Shots is an open-source launch platform. It reads a software release, writes a cited launch brief, designs on-brand visuals, and drafts posts, and nothing ships until a person approves. It also includes a screenshot editor and browser-based image tools in every plan. Every plan is paid, and a signed-in workspace with an active subscription is required for everything; exports have no watermark.
+> Shots is an open-source release-readiness and launch platform with a local-first desktop capture companion (Shots Founder Hub). It turns software releases and real conversations into cited launch briefs, on-brand visuals, and human-approved posts. A signed-in workspace is required on every plan, starting with the Starter Free Sandbox ($0) and Founder Hub ($14/mo); exports have no watermark.
 
 ## What is Shots?
 
-Shots is a paid launch platform; there is no free plan. A release, typed in, sent through the API, or delivered by a GitHub, GitLab, or custom webhook, becomes a launch brief where every claim cites a source, a campaign plan, visuals rendered with the workspace brand kit, and channel copy for X, LinkedIn, Instagram, Product Hunt, the changelog, and email. Every post needs a human approval before it can be scheduled. Launch intelligence is in early access for design partners (${BASE_URL}/design-partners).
+Shots starts with a signed-in Starter Free Sandbox ($0) and paid plans from Founder Hub ($14/mo) to Enterprise. A release, typed in, sent through the API, or delivered by a GitHub, GitLab, or custom webhook — or a takeaway captured in Shots Founder Hub — becomes a launch brief where every claim cites a source, a campaign plan, visuals rendered with the workspace brand kit, and channel copy for X, LinkedIn, Instagram, Product Hunt, the changelog, and email. Every post needs a human approval before it can be scheduled. Launch intelligence is in early access for design partners (${BASE_URL}/design-partners).
 
 Shots also includes a browser-based screenshot editor in every plan, with no watermark. Editing runs in the browser, so imported images are not uploaded to edit them; saved designs are stored in the workspace, and export compression round-trips the finished image through the server without storing it. It is open source under the Apache 2.0 license.
 
@@ -384,7 +384,7 @@ Locale detection: URL path > cookie > Accept-Language header > default (English)
 
 ### Authentication
 
-The editor utility endpoints require a signed-in session or a workspace API key with the artifact:read scope in \`X-API-Key\`; a request with neither returns 401 with code \`unauthorized\`. A workspace without an active paid plan gets 403 with code \`workspace_feature_not_entitled\`; there is no free plan. Create a workspace API key in Settings → Agents & API keys (/settings/ai-agents). Per-IP limits apply on top: \`POST /api/screenshot\` allows 20 requests per minute per IP and answers 429 with \`Retry-After\` and \`X-RateLimit-*\` headers. Workspace-scoped \`/api/v1\` operations require an organization key in \`X-API-Key\` or an authorized signed-in session, plus the declared permission, scope, feature, and quota checks.
+The editor utility endpoints require a signed-in session or a workspace API key with the artifact:read scope in \`X-API-Key\`; a request with neither returns 401 with code \`unauthorized\`. Paid-only endpoints return 403 with code \`workspace_feature_not_entitled\` on the Starter Free Sandbox until the workspace upgrades to Founder Hub ($14/mo), Pro ($29/mo), Business ($79/mo), or Enterprise. Create a workspace API key in Settings → Agents & API keys (/settings/ai-agents). Per-IP limits apply on top: \`POST /api/screenshot\` allows 20 requests per minute per IP and answers 429 with \`Retry-After\` and \`X-RateLimit-*\` headers. Workspace-scoped \`/api/v1\` operations require an organization key in \`X-API-Key\` or an authorized signed-in session, plus the declared permission, scope, feature, and quota checks.
 
 ### Endpoints
 
@@ -456,11 +456,13 @@ An open-source CLI lives in \`clients/integrations/cli\` in the repository (not 
 
 | Plan | Price |
 |------|-------|
+| Free (Starter Sandbox) | $0/mo (1 seat, 2 channels, 10 posts/mo, 50 AI credits/mo, local Founder Hub capture) |
+| Founder Hub | ${planPriceSummary('founder_hub')} |
 | Pro | ${planPriceSummary('pro')} |
 | Business | ${planPriceSummary('business')} |
 | Enterprise | From ${usd(PLAN_PRICES.enterprise)}/mo, billed annually. Contact team@playbookmedia.io |
 
-There is no free plan. A signed-in workspace is required on every plan. The screenshot editor, media and advanced queues are included in every plan, and exports have no watermark. Launch intelligence is in early access for design partners. Details: ${BASE_URL}/pricing
+A signed-in Shots workspace is required on every plan. The screenshot editor, media tools, and local Founder Hub desktop capture are available on Free, and Founder Hub ($14/mo) unlocks Cloud STT/LLM, dictation, E2EE sync, sharing, automations, and Send-to-Shots. Details: ${BASE_URL}/pricing
 
 ## Privacy
 

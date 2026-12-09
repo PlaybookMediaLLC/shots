@@ -108,6 +108,10 @@ import {
 export * from './release-readiness.ts'
 import {
   founderHubProfileSchema,
+  founderHubAccountSnapshotSchema,
+  founderHubWorkspaceSnapshotSchema,
+  founderHubChangesPageSchema,
+  founderHubWorkspacesPageSchema,
   founderHubAuthorizationSchema,
   founderHubSessionSchema,
   founderHubSettingsSchema,
@@ -2193,7 +2197,7 @@ export type BackendEntitlementSync = {
   featureOverrides: Partial<Record<string, boolean>>
   graceUntil?: Date | null
   organizationId: string
-  plan: 'business' | 'enterprise' | 'free' | 'pro'
+  plan: 'business' | 'enterprise' | 'founder_hub' | 'free' | 'pro'
   provider: string
   status: 'active' | 'cancelled' | 'past_due' | 'paused' | 'suspended' | 'trialing'
   validUntil?: Date | null
@@ -3341,6 +3345,46 @@ export class ScreenshotStudioBackendSDK {
   async getFounderHubProfile(userId: string) {
     return founderHubProfileSchema.parse(
       await this.request(`v1/internal/founder-hub/users/${encodeURIComponent(userId)}`)
+    )
+  }
+
+  async getFounderHubAccountSnapshot(accountUserId: string) {
+    return founderHubAccountSnapshotSchema.parse(
+      await this.request(
+        `v1/internal/founder-hub/accounts/${encodeURIComponent(accountUserId)}`
+      )
+    )
+  }
+
+  async getFounderHubWorkspaceSnapshot(workspaceId: string) {
+    return founderHubWorkspaceSnapshotSchema.parse(
+      await this.request(
+        `v1/internal/founder-hub/workspaces/${encodeURIComponent(workspaceId)}`
+      )
+    )
+  }
+
+  async listFounderHubWorkspaces(after?: string, limit?: number) {
+    const params = new URLSearchParams()
+    if (after) params.set('after', after)
+    if (limit !== undefined) params.set('limit', String(limit))
+    const query = params.toString()
+    return founderHubWorkspacesPageSchema.parse(
+      await this.request(
+        query ? `v1/internal/founder-hub/workspaces?${query}` : 'v1/internal/founder-hub/workspaces'
+      )
+    )
+  }
+
+  async listFounderHubChanges(after?: number, limit?: number) {
+    const params = new URLSearchParams()
+    if (after !== undefined) params.set('after', String(after))
+    if (limit !== undefined) params.set('limit', String(limit))
+    const query = params.toString()
+    return founderHubChangesPageSchema.parse(
+      await this.request(
+        query ? `v1/internal/founder-hub/changes?${query}` : 'v1/internal/founder-hub/changes'
+      )
     )
   }
 

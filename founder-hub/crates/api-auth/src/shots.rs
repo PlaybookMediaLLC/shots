@@ -1,10 +1,37 @@
 use std::collections::HashMap;
-use std::time::Duration;
+use std::sync::{Arc, RwLock};
+use std::time::{Duration, Instant};
 
 use anlg_session_auth::{Claims, SubscriptionStatus, server::Error};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use uuid::Uuid;
+
+const SESSION_CACHE_TTL: Duration = Duration::from_secs(10);
+const REVOCATION_TOMBSTONE_TTL: Duration = Duration::from_secs(30);
+const SESSION_CACHE_MAX_ENTRIES: usize = 2048;
+const MAX_DRAIN_BYTES: usize = 4096;
+
+#[derive(Default)]
+struct SessionCache {
+    entries: HashMap<[u8; 32], (Instant, Arc<ShotsSession>)>,
+    revoked: HashMap<[u8; 32], Instant>,
+}
+
+fn token_key(token: &str) -> [u8; 32] {
+    Sha256::digest(token.as_bytes()).into()
+}
+
+/// Hosted Founder Hub action type for Shots workspace AI credit metering.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum CreditAction {
+    Llm,
+    Stt,
+    Research,
+    Diarization,
+}
 
 #[derive(Clone)]
 pub struct ShotsAuth {
@@ -12,6 +39,7 @@ pub struct ShotsAuth {
     origin: reqwest::Url,
     service_token: reqwest::header::HeaderValue,
     authority: Option<crate::ShotsAuthority>,
+    session_cache: Arc<RwLock<SessionCache>>,
 }
 
 #[derive(Clone, Deserialize, Serialize)]
@@ -98,7 +126,8 @@ impl ShotsSession {
 
     pub fn claims(&self) -> Claims {
         let paid = self.workspaces.iter().any(|workspace| {
-            workspace.features.get("workspace:paid") == Some(&true)
+            (workspace.features.get("founder_hub:pro") == Some(&true)
+                || workspace.features.get("workspace:paid") == Some(&true))
                 && workspace
                     .permissions
                     .iter()
@@ -151,6 +180,7 @@ impl ShotsAuth {
             origin,
             service_token,
             authority: None,
+            session_cache: Arc::new(RwLock::new(SessionCache::default())),
         })
     }
 
@@ -159,7 +189,10 @@ impl ShotsAuth {
         self
     }
 
-    pub async fn authenticate(&self, token: &str) -> Result<crate::AuthContext, Error> {
+    /// Authenticates directly against Shots without consulting the short-lived
+    /// in-memory session cache (used by Cloud API / Cloud MCP connector routes so
+    /// session revocations take effect immediately).
+    pub async fn authenticate_live(&self, token: &str) -> Result<crate::AuthContext, Error> {
         let session = self.session(token).await?;
         self.authority
             .as_ref()
@@ -171,6 +204,169 @@ impl ShotsAuth {
             claims: session.claims(),
             shots: Some(session),
         })
+    }
+
+    pub async fn authenticate(&self, token: &str) -> Result<crate::AuthContext, Error> {
+        let key = token_key(token);
+        let started_at = Instant::now();
+        let wall_now = Utc::now();
+        let cached = {
+            let guard = match self.session_cache.read() {
+                Ok(guard) => guard,
+                Err(poisoned) => poisoned.into_inner(),
+            };
+            let is_revoked = guard
+                .revoked
+                .get(&key)
+                .is_some_and(|until| *until > started_at);
+            if is_revoked {
+                None
+            } else {
+                guard.entries.get(&key).and_then(|(expires_at, session)| {
+                    if *expires_at > started_at && session.expires_at > wall_now {
+                        Some(Arc::clone(session))
+                    } else {
+                        None
+                    }
+                })
+            }
+        };
+
+        let session = match cached {
+            Some(session) => (*session).clone(),
+            None => {
+                let fresh = self.session(token).await?;
+                self.authority
+                    .as_ref()
+                    .ok_or(Error::AuthorityUnavailable)?
+                    .project(&fresh)
+                    .await?;
+                let inserted_at = Instant::now();
+                let mut guard = match self.session_cache.write() {
+                    Ok(guard) => guard,
+                    Err(poisoned) => {
+                        let mut inner = poisoned.into_inner();
+                        inner.entries.clear();
+                        inner.revoked.clear();
+                        inner
+                    }
+                };
+                // If logout() evicted this token while authenticate() was awaiting,
+                // do not re-insert the revoked session.
+                let revoked_during_flight = guard
+                    .revoked
+                    .get(&key)
+                    .is_some_and(|until| *until > inserted_at);
+                if !revoked_during_flight {
+                    if guard.entries.len() >= SESSION_CACHE_MAX_ENTRIES {
+                        guard
+                            .entries
+                            .retain(|_, (expires_at, _)| *expires_at > inserted_at);
+                        guard.revoked.retain(|_, until| *until > inserted_at);
+                        if guard.entries.len() >= SESSION_CACHE_MAX_ENTRIES {
+                            let evict_count = (SESSION_CACHE_MAX_ENTRIES / 4).max(1);
+                            let mut by_expiry: Vec<([u8; 32], Instant)> = guard
+                                .entries
+                                .iter()
+                                .map(|(k, (exp, _))| (*k, *exp))
+                                .collect();
+                            by_expiry.sort_by_key(|(_, exp)| *exp);
+                            for (old_key, _) in by_expiry.into_iter().take(evict_count) {
+                                guard.entries.remove(&old_key);
+                            }
+                        }
+                    }
+                    let remaining_session = (fresh.expires_at - Utc::now())
+                        .to_std()
+                        .unwrap_or(Duration::ZERO);
+                    let ttl = SESSION_CACHE_TTL.min(remaining_session);
+                    if !ttl.is_zero() {
+                        guard
+                            .entries
+                            .insert(key, (inserted_at + ttl, Arc::new(fresh.clone())));
+                    }
+                }
+                fresh
+            }
+        };
+        Ok(crate::AuthContext {
+            token: token.to_owned(),
+            claims: session.claims(),
+            shots: Some(session),
+        })
+    }
+
+    pub fn evict_cached_session(&self, token: &str) {
+        let key = token_key(token);
+        let now = Instant::now();
+        let mut guard = match self.session_cache.write() {
+            Ok(guard) => guard,
+            Err(poisoned) => {
+                let mut inner = poisoned.into_inner();
+                inner.entries.clear();
+                inner.revoked.clear();
+                inner
+            }
+        };
+        guard.entries.remove(&key);
+        guard.revoked.retain(|_, until| *until > now);
+        if guard.revoked.len() < SESSION_CACHE_MAX_ENTRIES {
+            guard.revoked.insert(key, now + REVOCATION_TOMBSTONE_TTL);
+        }
+    }
+
+    /// Consumes workspace AI credits in Shots for hosted Hub LLM/STT/research calls.
+    /// Returns `Ok(true)` when debited, `Ok(false)` when quota/entitlement is exhausted,
+    /// and `Err(...)` when inputs/auth are invalid or the Shots authority is unavailable.
+    pub async fn consume_credits(
+        &self,
+        token: &str,
+        workspace_id: Uuid,
+        credits: u32,
+        action: CreditAction,
+    ) -> Result<bool, Error> {
+        if credits == 0 || credits > 10_000 {
+            return Err(Error::InvalidToken);
+        }
+        let mut headers = reqwest::header::HeaderMap::new();
+        headers.insert(
+            reqwest::header::CONTENT_TYPE,
+            reqwest::header::HeaderValue::from_static("application/json"),
+        );
+        let org_header = reqwest::header::HeaderValue::from_str(&workspace_id.to_string())
+            .map_err(|_| Error::InvalidToken)?;
+        headers.insert("x-shots-organization-id", org_header);
+        let body = serde_json::to_vec(&serde_json::json!({
+            "credits": credits,
+            "action": action,
+        }))
+        .map_err(|_| Error::AuthorityUnavailable)?;
+        let mut response = self
+            .forward(
+                token,
+                "credits/consume",
+                None,
+                reqwest::Method::POST,
+                headers,
+                body,
+                Duration::from_secs(3),
+            )
+            .await
+            .map_err(|_| Error::AuthorityUnavailable)?;
+        let status = response.status().as_u16();
+        let mut drained = 0usize;
+        while drained < MAX_DRAIN_BYTES {
+            match response.chunk().await {
+                Ok(Some(chunk)) => drained += chunk.len(),
+                _ => break,
+            }
+        }
+        match status {
+            200..=299 => Ok(true),
+            400 | 401 | 403 => Err(Error::InvalidToken),
+            402 | 429 => Ok(false),
+            _ => Err(Error::AuthorityUnavailable),
+        }
     }
 
     pub fn origin(&self) -> &reqwest::Url {
@@ -209,6 +405,7 @@ impl ShotsAuth {
     }
 
     pub async fn logout(&self, token: &str) -> Result<(), Error> {
+        self.evict_cached_session(token);
         let response = self
             .client
             .post(
@@ -296,6 +493,124 @@ impl ShotsAuth {
             token: String::new(),
             shots: Some(session),
         })
+    }
+
+    pub async fn internal_changes(
+        &self,
+        after: i64,
+        limit: usize,
+    ) -> Result<crate::ChangesPage, String> {
+        let mut url = self
+            .origin
+            .join("api/founder-hub/internal/changes")
+            .map_err(|e| e.to_string())?;
+        url.query_pairs_mut()
+            .append_pair("after", &after.to_string())
+            .append_pair("limit", &limit.to_string());
+        let response = self
+            .client
+            .get(url)
+            .header("x-shots-founder-hub-service", &self.service_token)
+            .send()
+            .await
+            .map_err(|e| e.to_string())?;
+        if !response.status().is_success() {
+            return Err(format!(
+                "internal changes failed with {}",
+                response.status()
+            ));
+        }
+        response.json().await.map_err(|e| e.to_string())
+    }
+
+    pub async fn internal_account_snapshot(
+        &self,
+        account_user_id: Uuid,
+    ) -> Result<Option<serde_json::Value>, String> {
+        let url = self
+            .origin
+            .join(&format!(
+                "api/founder-hub/internal/accounts/{account_user_id}"
+            ))
+            .map_err(|e| e.to_string())?;
+        let response = self
+            .client
+            .get(url)
+            .header("x-shots-founder-hub-service", &self.service_token)
+            .send()
+            .await
+            .map_err(|e| e.to_string())?;
+        if response.status() == reqwest::StatusCode::NOT_FOUND {
+            return Ok(None);
+        }
+        if !response.status().is_success() {
+            return Err(format!(
+                "internal account snapshot failed with {}",
+                response.status()
+            ));
+        }
+        response.json().await.map(Some).map_err(|e| e.to_string())
+    }
+
+    pub async fn internal_workspace_snapshot(
+        &self,
+        workspace_id: Uuid,
+    ) -> Result<Option<serde_json::Value>, String> {
+        let url = self
+            .origin
+            .join(&format!(
+                "api/founder-hub/internal/workspaces/{workspace_id}"
+            ))
+            .map_err(|e| e.to_string())?;
+        let response = self
+            .client
+            .get(url)
+            .header("x-shots-founder-hub-service", &self.service_token)
+            .send()
+            .await
+            .map_err(|e| e.to_string())?;
+        if response.status() == reqwest::StatusCode::NOT_FOUND {
+            return Ok(None);
+        }
+        if !response.status().is_success() {
+            return Err(format!(
+                "internal workspace snapshot failed with {}",
+                response.status()
+            ));
+        }
+        response.json().await.map(Some).map_err(|e| e.to_string())
+    }
+
+    pub async fn internal_workspaces_page(
+        &self,
+        after: Option<&str>,
+        limit: usize,
+    ) -> Result<crate::WorkspacesPage, String> {
+        let mut url = self
+            .origin
+            .join("api/founder-hub/internal/workspaces")
+            .map_err(|e| e.to_string())?;
+        {
+            let mut pairs = url.query_pairs_mut();
+            if let Some(after) = after.filter(|v| !v.is_empty()) {
+                pairs.append_pair("after", after);
+            }
+            pairs.append_pair("limit", &limit.to_string());
+        }
+        let response = self
+            .client
+            .get(url)
+            .header("x-shots-founder-hub-service", &self.service_token)
+            .send()
+            .await
+            .map_err(|e| e.to_string())?;
+        if !response.status().is_success() {
+            return Err(format!(
+                "internal workspaces page failed with {}",
+                response.status()
+            ));
+        }
+        response.json().await.map_err(|e| e.to_string())
     }
 
     async fn read_session(response: reqwest::Response, token: &str) -> Result<ShotsSession, Error> {
@@ -510,5 +825,134 @@ mod tests {
             )
             .is_ok()
         );
+    }
+
+    #[tokio::test]
+    async fn founder_hub_pro_feature_grants_pro_claims_and_consume_credits_maps_status() {
+        let server = MockServer::start().await;
+        let shots =
+            ShotsAuth::new(&server.uri(), "test-shots-service-token-thirty-two-bytes").unwrap();
+        let workspace_id =
+            Uuid::parse_str("db2ddcf4-8e8e-45a7-b5b2-97b5fa0a0737").expect("valid uuid");
+        let owner = serde_json::json!({
+            "emailVerified": true,
+            "createdAt": "2026-01-01T00:00:00Z",
+            "user": {"id": "shots-user", "email": "founder@example.test", "name": "Founder", "image": null},
+            "accountUserId": "dd26c713-2b48-4a8a-b3aa-91af23298eed",
+            "role": "owner", "permissions": ["workspace:read"]
+        });
+        let session_body = serde_json::json!({
+            "emailVerified": true,
+            "revision": "1",
+            "createdAt": "2026-01-01T00:00:00Z",
+            "user": {"id": "shots-user", "email": "founder@example.test", "name": "Founder", "image": null},
+            "accountUserId": "dd26c713-2b48-4a8a-b3aa-91af23298eed",
+            "sessionId": "founder-session",
+            "expiresAt": (Utc::now() + chrono::Duration::hours(1)).to_rfc3339(),
+            "workspaces": [{
+                "organizationId": "org-founder",
+                "workspaceId": workspace_id.to_string(),
+                "ownerUserId": "dd26c713-2b48-4a8a-b3aa-91af23298eed",
+                "owner": owner, "members": [owner],
+                "name": "Solo", "role": "owner", "permissions": ["workspace:read"],
+                "features": {"founder_hub:pro": true}
+            }]
+        });
+        Mock::given(method("GET"))
+            .and(path("/api/founder-hub/session"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(session_body))
+            .mount(&server)
+            .await;
+        let session = shots.session("founder-token").await.unwrap();
+        assert!(session.claims().is_pro());
+
+        // Credits out of bounds (0 or > 10_000) fail locally before hitting network.
+        assert!(
+            shots
+                .consume_credits("founder-token", workspace_id, 0, CreditAction::Llm)
+                .await
+                .is_err()
+        );
+        assert!(
+            shots
+                .consume_credits("founder-token", workspace_id, 10_001, CreditAction::Llm)
+                .await
+                .is_err()
+        );
+
+        Mock::given(method("POST"))
+            .and(path("/api/founder-hub/credits/consume"))
+            .and(header("x-shots-organization-id", workspace_id.to_string()))
+            .and(wiremock::matchers::body_json(serde_json::json!({
+                "credits": 2,
+                "action": "llm"
+            })))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .set_body_json(serde_json::json!({"consumed": 2, "remaining": 298})),
+            )
+            .mount(&server)
+            .await;
+        assert!(
+            shots
+                .consume_credits("founder-token", workspace_id, 2, CreditAction::Llm)
+                .await
+                .unwrap()
+        );
+
+        server.reset().await;
+        Mock::given(method("POST"))
+            .and(path("/api/founder-hub/credits/consume"))
+            .respond_with(ResponseTemplate::new(429))
+            .mount(&server)
+            .await;
+        assert!(
+            !shots
+                .consume_credits("founder-token", workspace_id, 2, CreditAction::Stt)
+                .await
+                .unwrap()
+        );
+
+        server.reset().await;
+        Mock::given(method("POST"))
+            .and(path("/api/founder-hub/credits/consume"))
+            .respond_with(ResponseTemplate::new(400))
+            .mount(&server)
+            .await;
+        assert!(
+            shots
+                .consume_credits("founder-token", workspace_id, 2, CreditAction::Research)
+                .await
+                .is_err()
+        );
+
+        server.reset().await;
+        Mock::given(method("POST"))
+            .and(path("/api/founder-hub/credits/consume"))
+            .respond_with(ResponseTemplate::new(401))
+            .mount(&server)
+            .await;
+        assert!(
+            shots
+                .consume_credits("founder-token", workspace_id, 2, CreditAction::Diarization)
+                .await
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn session_cache_eviction_records_tombstone_and_keys_by_hash() {
+        let shots = ShotsAuth::new(
+            "http://127.0.0.1:3009",
+            "test-shots-service-token-thirty-two-bytes",
+        )
+        .unwrap();
+        let token = "secret-bearer-token-value";
+        let key = token_key(token);
+        assert_ne!(key.as_slice(), token.as_bytes());
+        shots.evict_cached_session(token);
+        let guard = shots.session_cache.read().unwrap();
+        assert!(guard.entries.is_empty());
+        assert!(guard.revoked.contains_key(&key));
     }
 }

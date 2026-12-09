@@ -35,7 +35,10 @@ jobs:
       - uses: ./founder-hub/.github/actions/pnpm_install
       - run: pnpm -F ui build
       - if: matrix.shard == 1
-        run: pnpm -F desktop typecheck
+        run: |
+          pnpm -F desktop typecheck
+          pnpm -F @anlg/cloud-client typecheck
+          pnpm -F @anlg/cloud-client test
       - env:
           SHARD: ${{ matrix.shard }}
           SHARD_TOTAL: ${{ strategy.job-total }}
