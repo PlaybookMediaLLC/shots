@@ -154,7 +154,7 @@ export const PLATFORM_PAGES: Record<PlatformPagePath, PlatformPage> = {
     summary:
       'Shots Founder Hub is the local-first desktop app for Shots. Capture meetings without a bot joining your call, store notes and transcripts in local SQLite, choose on-device Apple Silicon models or bring your own AI, and download verified installers for macOS (Apple Silicon and Intel), Windows x64, and Linux (x64 and ARM64 via APT, DEB, AppImage, and Arch PKGBUILD).',
     points: [
-      'macOS (Apple Silicon & Intel): DMG installers for macOS 15+ with published SHA-256 checksums and signed Tauri updater manifests',
+      'macOS (Apple Silicon & Intel): Developer ID signed and Apple notarized DMG installers for macOS 15+ with published SHA-256 checksums and signed Tauri updater manifests',
       'Windows (x64): 64-bit EXE setup installer for Windows 10 and 11 (beta)',
       'Linux (x64 & ARM64): signed APT repository at /apt, AppImage, DEB packages, and Arch Linux PKGBUILD (beta)',
       'Every release asset includes a SHA-256 checksum and signed updater feed at /founder-hub/updater/latest.json',

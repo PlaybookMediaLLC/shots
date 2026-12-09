@@ -68,7 +68,7 @@ const WHAT_RUNS_WHERE = [
 const FAQS: Faq[] = [
   {
     q: 'Should I download Apple Silicon or Intel on macOS?',
-    a: 'Open Apple menu → About This Mac. If Chip shows Apple M1, M2, M3, or M4, download Apple Silicon. If Processor says Intel, download Intel. Both builds require macOS 15 or later and ship with published SHA-256 checksums and signed Tauri updater manifests.',
+    a: 'Open Apple menu → About This Mac. If Chip shows Apple M1, M2, M3, or M4, download Apple Silicon. If Processor says Intel, download Intel. Both builds require macOS 15 or later, are Developer ID signed and Apple notarized, and ship with published SHA-256 checksums and signed Tauri updater manifests.',
   },
   {
     q: 'Why does Windows SmartScreen prompt on the EXE installer?',

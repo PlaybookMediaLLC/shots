@@ -81,7 +81,7 @@ export default function PrivacyPolicyPage() {
         >
           Privacy Policy
         </h1>
-        <p className="mb-12 text-sm text-muted-foreground">Last updated: November 13, 2026</p>
+        <p className="mb-12 text-sm text-muted-foreground">Last updated: December 9, 2026</p>
 
         <div className="max-w-none space-y-8">
           <Section title="Overview">
@@ -424,20 +424,36 @@ export default function PrivacyPolicyPage() {
                 content and media to Google for the location you select.
               </li>
               <li>
-                <strong>Google Drive:</strong> the <Code>drive.file</Code> permission lets Shots
-                access only the files you select for the app. Shots reads their names, file types,
-                sizes, and contents to import images and videos. Your browser downloads the selected
-                files from Google and uploads copies to your Shots workspace. This import does not
-                edit or delete the original Drive files or read the rest of your Drive.
+                <strong>Google Calendar (Shots Founder Hub):</strong> the read-only{' '}
+                <Code>calendar.readonly</Code> and <Code>calendar.events.readonly</Code> permissions
+                list your calendars and upcoming events so Founder Hub can link meetings to your
+                notes. Founder Hub cannot create, edit, or delete Google Calendar events.
+              </li>
+              <li>
+                <strong>Google Drive (Shots &amp; Founder Hub):</strong> the{' '}
+                <Code>drive.file</Code> permission accesses only the specific files or folder you
+                select through Google Picker (Shots) or Google OnePick (Founder Hub) — to import
+                selected media into your Shots workspace or export meeting summaries from Founder
+                Hub into your chosen folder. It never reads, edits, or deletes the rest of your
+                Google Drive.
+              </li>
+              <li>
+                <strong>Google Meet (Shots Founder Hub):</strong> the read-only{' '}
+                <Code>meetings.space.readonly</Code> permission (along with basic OpenID profile and
+                email details identifying the connected account) imports transcripts for meetings
+                you authorize.
               </li>
             </ul>
             <p className="mb-3 leading-relaxed text-muted-foreground">
               <strong>Storage and retention.</strong> YouTube and Business Profile connections store
               account and location details, publishing records, and collected analytics in your
               workspace. Their access and refresh tokens are encrypted in our database so authorized
-              publishing and reporting can run without you keeping a browser open. Drive import
-              keeps its access token in your browser and does not send that token to Shots servers.
-              Imported file copies are stored as workspace assets. Stored connection data and
+              publishing and reporting can run without you keeping a browser open. Shots web Drive
+              import keeps its access token in your browser and does not send that token to Shots
+              servers; imported file copies are stored as workspace assets. For Shots Founder Hub
+              Calendar, Drive, and Meet integrations, OAuth tokens are stored encrypted in Nango and
+              fetched meeting context stays local on your device unless you enable end-to-end
+              encrypted CloudSync, share a note, or invoke an AI feature. Stored connection data and
               imported content follow the workspace retention described above; disconnecting alone
               does not erase them.
             </p>
@@ -448,8 +464,8 @@ export default function PrivacyPolicyPage() {
               data to operate Shots. If you choose an AI feature and include imported content, that
               content is sent to OpenRouter and the selected model provider to produce the result
               you request. We do not sell Google user data, use it for advertising, or use it to
-              train general-purpose AI models. Shots&apos; use and transfer of information received
-              from Google APIs adheres to the{' '}
+              develop, improve, or train generalized AI or ML models. Shots&apos; use and transfer of
+              information received from Google APIs adheres to the{' '}
               <ExternalLink href="https://developers.google.com/terms/api-services-user-data-policy">
                 Google API Services User Data Policy
               </ExternalLink>
@@ -462,10 +478,11 @@ export default function PrivacyPolicyPage() {
                 Google Account connections
               </ExternalLink>{' '}
               to stop further authorized access to Google APIs. Removing a publishing account in
-              Shots disables it and cancels its queued posts, but does not automatically erase
-              stored connection details, tokens, analytics, imported file copies, or publishing
-              history. Revoking access also does not delete content already published on Google. To
-              request deletion of Google data stored by Shots, email{' '}
+              Shots disables it and cancels its queued posts, and disconnecting a Founder Hub
+              Google integration revokes and removes its Nango connection; disconnecting does not
+              automatically delete local notes on your device, stored workspace analytics, imported
+              file copies, or content already published on Google. To request deletion of Google
+              data stored by Shots, email{' '}
               <Link href={`mailto:${CONTACT_EMAIL}`} className={linkClassName}>
                 {CONTACT_EMAIL}
               </Link>
