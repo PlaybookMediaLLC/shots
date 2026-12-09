@@ -17,6 +17,10 @@ const MAX_DRAIN_BYTES: usize = 4096;
 struct SessionCache {
     entries: HashMap<[u8; 32], (Instant, Arc<ShotsSession>)>,
     revoked: HashMap<[u8; 32], Instant>,
+    /// Fail-closed high-water mark set if `revoked` ever reaches capacity:
+    /// clears `entries` and prevents any in-flight `authenticate()` started at
+    /// or before this instant from re-inserting into `entries`.
+    revoked_all_before: Option<Instant>,
 }
 
 fn token_key(token: &str) -> [u8; 32] {
@@ -190,15 +194,34 @@ impl ShotsAuth {
     }
 
     /// Authenticates directly against Shots without consulting the short-lived
-    /// in-memory session cache (used by Cloud API / Cloud MCP connector routes so
-    /// session revocations take effect immediately).
+    /// in-memory session cache (used by Cloud API / Cloud MCP connector routes
+    /// and live sync/witness revalidation so session revocations take effect
+    /// immediately).
     pub async fn authenticate_live(&self, token: &str) -> Result<crate::AuthContext, Error> {
-        let session = self.session(token).await?;
-        self.authority
-            .as_ref()
-            .ok_or(Error::AuthorityUnavailable)?
-            .project(&session)
-            .await?;
+        let started_at = Instant::now();
+        let session = match self.session(token).await {
+            Ok(session) => session,
+            Err(Error::InvalidToken) => {
+                self.evict_cached_session_if_present(token);
+                return Err(Error::InvalidToken);
+            }
+            Err(err) => {
+                self.invalidate_cached_entry_if_present(token);
+                return Err(err);
+            }
+        };
+        let authority = match self.authority.as_ref() {
+            Some(authority) => authority,
+            None => {
+                self.invalidate_cached_entry_if_present(token);
+                return Err(Error::AuthorityUnavailable);
+            }
+        };
+        if let Err(err) = authority.project(&session).await {
+            self.invalidate_cached_entry_if_present(token);
+            return Err(err);
+        }
+        self.refresh_cached_entry_if_present(token, &session, started_at);
         Ok(crate::AuthContext {
             token: token.to_owned(),
             claims: session.claims(),
@@ -251,12 +274,15 @@ impl ShotsAuth {
                         inner
                     }
                 };
-                // If logout() evicted this token while authenticate() was awaiting,
-                // do not re-insert the revoked session.
+                // If logout() evicted this token (or overflowed revocations) while
+                // authenticate() was awaiting, do not re-insert the revoked session.
                 let revoked_during_flight = guard
                     .revoked
                     .get(&key)
-                    .is_some_and(|until| *until > inserted_at);
+                    .is_some_and(|until| *until > inserted_at)
+                    || guard
+                        .revoked_all_before
+                        .is_some_and(|cutoff| started_at <= cutoff);
                 if !revoked_during_flight {
                     if guard.entries.len() >= SESSION_CACHE_MAX_ENTRIES {
                         guard
@@ -296,6 +322,110 @@ impl ShotsAuth {
         })
     }
 
+    fn has_cached_entry(&self, key: &[u8; 32]) -> bool {
+        let guard = match self.session_cache.read() {
+            Ok(guard) => guard,
+            Err(poisoned) => poisoned.into_inner(),
+        };
+        guard.entries.contains_key(key)
+    }
+
+    fn invalidate_cached_entry_if_present(&self, token: &str) {
+        let key = token_key(token);
+        if !self.has_cached_entry(&key) {
+            return;
+        }
+        let mut guard = match self.session_cache.write() {
+            Ok(guard) => guard,
+            Err(poisoned) => {
+                let mut inner = poisoned.into_inner();
+                inner.entries.clear();
+                inner.revoked.clear();
+                inner.revoked_all_before = Some(Instant::now());
+                inner
+            }
+        };
+        guard.entries.remove(&key);
+    }
+
+    fn refresh_cached_entry_if_present(
+        &self,
+        token: &str,
+        fresh: &ShotsSession,
+        started_at: Instant,
+    ) {
+        let key = token_key(token);
+        if !self.has_cached_entry(&key) {
+            return;
+        }
+        let now = Instant::now();
+        let mut guard = match self.session_cache.write() {
+            Ok(guard) => guard,
+            Err(poisoned) => {
+                let mut inner = poisoned.into_inner();
+                inner.entries.clear();
+                inner.revoked.clear();
+                inner.revoked_all_before = Some(now);
+                inner
+            }
+        };
+        if !guard.entries.contains_key(&key) {
+            return;
+        }
+        let revoked = guard.revoked.get(&key).is_some_and(|until| *until > now)
+            || guard
+                .revoked_all_before
+                .is_some_and(|cutoff| started_at <= cutoff);
+        if revoked {
+            guard.entries.remove(&key);
+            return;
+        }
+        let remaining_session = (fresh.expires_at - Utc::now())
+            .to_std()
+            .unwrap_or(Duration::ZERO);
+        let ttl = SESSION_CACHE_TTL.min(remaining_session);
+        if ttl.is_zero() {
+            guard.entries.remove(&key);
+        } else {
+            guard
+                .entries
+                .insert(key, (now + ttl, Arc::new(fresh.clone())));
+        }
+    }
+
+    fn record_revocation(guard: &mut SessionCache, key: [u8; 32], now: Instant) {
+        guard.revoked.retain(|_, until| *until > now);
+        if guard.revoked.len() < SESSION_CACHE_MAX_ENTRIES {
+            guard.revoked.insert(key, now + REVOCATION_TOMBSTONE_TTL);
+        } else {
+            // Fail closed on tombstone saturation: drop all cached entries and
+            // reject re-caching for any authenticate() call already in flight.
+            guard.entries.clear();
+            guard.revoked_all_before = Some(now);
+        }
+    }
+
+    fn evict_cached_session_if_present(&self, token: &str) {
+        let key = token_key(token);
+        if !self.has_cached_entry(&key) {
+            return;
+        }
+        let now = Instant::now();
+        let mut guard = match self.session_cache.write() {
+            Ok(guard) => guard,
+            Err(poisoned) => {
+                let mut inner = poisoned.into_inner();
+                inner.entries.clear();
+                inner.revoked.clear();
+                inner.revoked_all_before = Some(now);
+                inner
+            }
+        };
+        if guard.entries.remove(&key).is_some() {
+            Self::record_revocation(&mut guard, key, now);
+        }
+    }
+
     pub fn evict_cached_session(&self, token: &str) {
         let key = token_key(token);
         let now = Instant::now();
@@ -305,14 +435,12 @@ impl ShotsAuth {
                 let mut inner = poisoned.into_inner();
                 inner.entries.clear();
                 inner.revoked.clear();
+                inner.revoked_all_before = Some(now);
                 inner
             }
         };
         guard.entries.remove(&key);
-        guard.revoked.retain(|_, until| *until > now);
-        if guard.revoked.len() < SESSION_CACHE_MAX_ENTRIES {
-            guard.revoked.insert(key, now + REVOCATION_TOMBSTONE_TTL);
-        }
+        Self::record_revocation(&mut guard, key, now);
     }
 
     /// Consumes workspace AI credits in Shots for hosted Hub LLM/STT/research calls.
@@ -954,5 +1082,160 @@ mod tests {
         let guard = shots.session_cache.read().unwrap();
         assert!(guard.entries.is_empty());
         assert!(guard.revoked.contains_key(&key));
+    }
+
+    #[tokio::test]
+    async fn authenticate_live_bypasses_cache_and_evicts_on_failure() {
+        let server = MockServer::start().await;
+        let shots =
+            ShotsAuth::new(&server.uri(), "test-shots-service-token-thirty-two-bytes").unwrap();
+        let token = "live-revalidation-token";
+        let key = token_key(token);
+        let session = ShotsSession {
+            email_verified: true,
+            revision: "1".to_owned(),
+            created_at: Utc::now(),
+            user: ShotsUser {
+                id: "shots-user".to_owned(),
+                email: "founder@example.test".to_owned(),
+                name: "Founder".to_owned(),
+                image: None,
+            },
+            account_user_id: Uuid::parse_str("dd26c713-2b48-4a8a-b3aa-91af23298eed")
+                .expect("valid uuid"),
+            session_id: "sess-1".to_owned(),
+            expires_at: Utc::now() + chrono::Duration::hours(1),
+            workspaces: Vec::new(),
+            access_token: token.to_owned(),
+        };
+
+        // 1. Uncached 401 must NOT pollute `revoked` (prevents OAuth-probe / burst tombstone flooding).
+        Mock::given(method("GET"))
+            .and(path("/api/founder-hub/session"))
+            .respond_with(ResponseTemplate::new(401))
+            .mount(&server)
+            .await;
+        assert!(matches!(
+            shots.authenticate_live("never-cached-token").await,
+            Err(Error::InvalidToken)
+        ));
+        {
+            let guard = shots.session_cache.read().unwrap();
+            assert!(guard.revoked.is_empty());
+        }
+
+        // 2. Cached 503 clears positive entry without inserting a revocation tombstone.
+        {
+            let mut guard = shots.session_cache.write().unwrap();
+            guard.entries.insert(
+                key,
+                (
+                    Instant::now() + SESSION_CACHE_TTL,
+                    Arc::new(session.clone()),
+                ),
+            );
+        }
+        server.reset().await;
+        Mock::given(method("GET"))
+            .and(path("/api/founder-hub/session"))
+            .respond_with(ResponseTemplate::new(503))
+            .mount(&server)
+            .await;
+        assert!(matches!(
+            shots.authenticate_live(token).await,
+            Err(Error::AuthorityUnavailable)
+        ));
+        {
+            let guard = shots.session_cache.read().unwrap();
+            assert!(!guard.entries.contains_key(&key));
+            assert!(!guard.revoked.contains_key(&key));
+        }
+
+        // 3. Cached 200 when authority projection is unavailable clears positive entry without tombstone.
+        {
+            let mut guard = shots.session_cache.write().unwrap();
+            guard.entries.insert(
+                key,
+                (
+                    Instant::now() + SESSION_CACHE_TTL,
+                    Arc::new(session.clone()),
+                ),
+            );
+        }
+        server.reset().await;
+        Mock::given(method("GET"))
+            .and(path("/api/founder-hub/session"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(&session))
+            .mount(&server)
+            .await;
+        assert!(matches!(
+            shots.authenticate_live(token).await,
+            Err(Error::AuthorityUnavailable)
+        ));
+        {
+            let guard = shots.session_cache.read().unwrap();
+            assert!(!guard.entries.contains_key(&key));
+            assert!(!guard.revoked.contains_key(&key));
+        }
+
+        // 4. Cached 200 refresh updates rotated session_id / revision in place for cached callers.
+        {
+            let mut guard = shots.session_cache.write().unwrap();
+            guard.entries.insert(
+                key,
+                (
+                    Instant::now() + SESSION_CACHE_TTL,
+                    Arc::new(session.clone()),
+                ),
+            );
+        }
+        let mut rotated = session.clone();
+        rotated.session_id = "sess-2".to_owned();
+        rotated.revision = "2".to_owned();
+        shots.refresh_cached_entry_if_present(token, &rotated, Instant::now());
+        {
+            let guard = shots.session_cache.read().unwrap();
+            let cached = guard.entries.get(&key).expect("updated entry");
+            assert_eq!(cached.1.session_id, "sess-2");
+            assert_eq!(cached.1.revision, "2");
+        }
+
+        // 5. Cached 401 clears entry AND records a revocation tombstone.
+        server.reset().await;
+        Mock::given(method("GET"))
+            .and(path("/api/founder-hub/session"))
+            .respond_with(ResponseTemplate::new(401))
+            .mount(&server)
+            .await;
+        assert!(matches!(
+            shots.authenticate_live(token).await,
+            Err(Error::InvalidToken)
+        ));
+        {
+            let guard = shots.session_cache.read().unwrap();
+            assert!(!guard.entries.contains_key(&key));
+            assert!(guard.revoked.contains_key(&key));
+        }
+
+        // 6. Saturating `revoked` fails closed: clears entries and sets `revoked_all_before`.
+        {
+            let mut guard = shots.session_cache.write().unwrap();
+            let future = Instant::now() + REVOCATION_TOMBSTONE_TTL;
+            for i in 0..SESSION_CACHE_MAX_ENTRIES {
+                guard
+                    .revoked
+                    .insert(token_key(&format!("revoked-{i}")), future);
+            }
+            guard.entries.insert(
+                token_key("other-active"),
+                (Instant::now() + SESSION_CACHE_TTL, Arc::new(session)),
+            );
+        }
+        shots.evict_cached_session("overflow-logout");
+        {
+            let guard = shots.session_cache.read().unwrap();
+            assert!(guard.entries.is_empty());
+            assert!(guard.revoked_all_before.is_some());
+        }
     }
 }

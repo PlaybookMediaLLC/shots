@@ -16,17 +16,27 @@ const manifestDir = path.join(
 );
 
 test("bumpWingetManifests updates version, URL, uppercase SHA256, and release notes URL", async () => {
-  const [versionManifest, installerManifest, localeManifest] = await Promise.all([
-    readFile(path.join(manifestDir, "PlaybookMediaLLC.ShotsFounderHub.yaml"), "utf8"),
-    readFile(
-      path.join(manifestDir, "PlaybookMediaLLC.ShotsFounderHub.installer.yaml"),
-      "utf8",
-    ),
-    readFile(
-      path.join(manifestDir, "PlaybookMediaLLC.ShotsFounderHub.locale.en-US.yaml"),
-      "utf8",
-    ),
-  ]);
+  const [versionManifest, installerManifest, localeManifest] =
+    await Promise.all([
+      readFile(
+        path.join(manifestDir, "PlaybookMediaLLC.ShotsFounderHub.yaml"),
+        "utf8",
+      ),
+      readFile(
+        path.join(
+          manifestDir,
+          "PlaybookMediaLLC.ShotsFounderHub.installer.yaml",
+        ),
+        "utf8",
+      ),
+      readFile(
+        path.join(
+          manifestDir,
+          "PlaybookMediaLLC.ShotsFounderHub.locale.en-US.yaml",
+        ),
+        "utf8",
+      ),
+    ]);
 
   const sha = "a".repeat(64);
   const updated = bumpWingetManifests(
@@ -43,10 +53,7 @@ test("bumpWingetManifests updates version, URL, uppercase SHA256, and release no
     updated.installerManifest,
     new RegExp(`InstallerSha256: ${"A".repeat(64)}`),
   );
-  assert.match(
-    updated.localeManifest,
-    /releases\/tag\/founder-hub-v1\.8\.0/,
-  );
+  assert.match(updated.localeManifest, /releases\/tag\/founder-hub-v1\.8\.0/);
 });
 
 test("bumpWingetManifests rejects bad sha256 or non-semver version", async () => {
@@ -58,7 +65,9 @@ test("bumpWingetManifests rejects bad sha256 or non-semver version", async () =>
       "\n",
     localeManifest: "PackageVersion: 1.7.0\nReleaseNotesUrl: x\n",
   };
-  assert.throws(() => bumpWingetManifests(base, { version: "1.8.0", sha256: "bad" }));
+  assert.throws(() =>
+    bumpWingetManifests(base, { version: "1.8.0", sha256: "bad" }),
+  );
   assert.throws(() =>
     bumpWingetManifests(base, { version: "v1.8.0", sha256: "a".repeat(64) }),
   );

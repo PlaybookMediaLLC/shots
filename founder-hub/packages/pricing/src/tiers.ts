@@ -108,8 +108,14 @@ export const MARKETING_PLAN_TIERS: MarketingPlanData[] = [
         included: true,
       },
       { label: "Custom dictionaries and summary formats", included: true },
-      { label: "Send takeaways straight to Shots Publish & Releases", included: true },
-      { label: "5 social channels, 300 AI credits/mo, 15 GiB storage", included: true },
+      {
+        label: "Send takeaways straight to Shots Publish & Releases",
+        included: true,
+      },
+      {
+        label: "5 social channels, 300 AI credits/mo, 15 GiB storage",
+        included: true,
+      },
     ],
   },
   {

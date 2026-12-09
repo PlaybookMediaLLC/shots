@@ -64,9 +64,17 @@ test("bumpCask rejects invalid checksums and prerelease versions", async () => {
     "utf8",
   );
   assert.throws(() =>
-    bumpCask(cask, { version: "1.8.0-beta.1", armSha256: sha("1"), intelSha256: sha("2") }),
+    bumpCask(cask, {
+      version: "1.8.0-beta.1",
+      armSha256: sha("1"),
+      intelSha256: sha("2"),
+    }),
   );
   assert.throws(() =>
-    bumpCask(cask, { version: "1.8.0", armSha256: "short", intelSha256: sha("2") }),
+    bumpCask(cask, {
+      version: "1.8.0",
+      armSha256: "short",
+      intelSha256: sha("2"),
+    }),
   );
 });

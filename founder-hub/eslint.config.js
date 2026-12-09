@@ -22,7 +22,6 @@ export default defineConfig(
   },
   {
     files: [
-      "apps/web/**/*.{ts,tsx}",
       "apps/desktop/**/*.{ts,tsx}",
       "apps/mobile/**/*.{ts,tsx}",
       "packages/**/*.{ts,tsx}",

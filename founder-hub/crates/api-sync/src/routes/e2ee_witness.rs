@@ -262,11 +262,17 @@ async fn wait_e2ee_witness(
             if let Some(shots) = &state.shots {
                 let session = auth.shots.as_ref().ok_or(SyncError::E2eeWitnessForbidden)?;
                 let current = shots
-                    .authenticate(session.access_token())
+                    .authenticate_live(session.access_token())
                     .await
                     .map_err(|_| SyncError::E2eeWitnessForbidden)?;
                 require_witness_workspace(&current, &workspace_id, "artifact:read")?;
-                if current.claims.sub != auth.claims.sub {
+                if current.claims.sub != auth.claims.sub
+                    || current
+                        .shots
+                        .as_ref()
+                        .map(|current_session| current_session.session_id.as_str())
+                        != Some(session.session_id.as_str())
+                {
                     return Err(SyncError::E2eeWitnessForbidden);
                 }
             }

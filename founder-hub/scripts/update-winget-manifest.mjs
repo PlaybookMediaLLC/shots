@@ -12,12 +12,17 @@ const PACKAGE_ID = "PlaybookMediaLLC.ShotsFounderHub";
 function replaceOnce(contents, pattern, replacement, label) {
   const matches = contents.match(new RegExp(pattern.source, "gm"));
   if (matches?.length !== 1) {
-    throw new Error(`Expected exactly one ${label}, found ${matches?.length ?? 0}`);
+    throw new Error(
+      `Expected exactly one ${label}, found ${matches?.length ?? 0}`,
+    );
   }
   return contents.replace(pattern, replacement);
 }
 
-export function bumpWingetManifests({ versionManifest, installerManifest, localeManifest }, { version, sha256 }) {
+export function bumpWingetManifests(
+  { versionManifest, installerManifest, localeManifest },
+  { version, sha256 },
+) {
   if (!VERSION_PATTERN.test(version)) {
     throw new Error(`Invalid stable version: ${version}`);
   }
@@ -97,11 +102,12 @@ async function main() {
 
   const sums = parseChecksums(await readFile(values.checksums, "utf8"));
   const sha256 = sums.get("shots-founder-hub-windows-x86_64-setup.exe");
-  const [versionManifest, installerManifest, localeManifest] = await Promise.all([
-    readFile(versionPath, "utf8"),
-    readFile(installerPath, "utf8"),
-    readFile(localePath, "utf8"),
-  ]);
+  const [versionManifest, installerManifest, localeManifest] =
+    await Promise.all([
+      readFile(versionPath, "utf8"),
+      readFile(installerPath, "utf8"),
+      readFile(localePath, "utf8"),
+    ]);
 
   const updated = bumpWingetManifests(
     { versionManifest, installerManifest, localeManifest },

@@ -20,7 +20,9 @@ export function parseChecksums(contents) {
 
 function assertSha256(value, label) {
   if (!value || !SHA256_PATTERN.test(value)) {
-    throw new Error(`Invalid or missing sha256 for ${label}: ${value ?? "<missing>"}`);
+    throw new Error(
+      `Invalid or missing sha256 for ${label}: ${value ?? "<missing>"}`,
+    );
   }
   return value;
 }
@@ -28,7 +30,9 @@ function assertSha256(value, label) {
 function replaceOnce(contents, pattern, replacement, label) {
   const matches = contents.match(new RegExp(pattern.source, "gm"));
   if (matches?.length !== 1) {
-    throw new Error(`Expected exactly one ${label}, found ${matches?.length ?? 0}`);
+    throw new Error(
+      `Expected exactly one ${label}, found ${matches?.length ?? 0}`,
+    );
   }
   return contents.replace(pattern, replacement);
 }
@@ -88,7 +92,10 @@ export function bumpFormula(formula, { version, checksums }) {
     const escaped = asset.replaceAll(".", "\\.");
     next = replaceOnce(
       next,
-      new RegExp(`(url "https://github\\.com/PlaybookMediaLLC/shots/releases/download/founder-hub-v#\\{version\\}/${escaped}"\\n\\s+sha256 )"[0-9a-f]{64}"`, "m"),
+      new RegExp(
+        `(url "https://github\\.com/PlaybookMediaLLC/shots/releases/download/founder-hub-v#\\{version\\}/${escaped}"\\n\\s+sha256 )"[0-9a-f]{64}"`,
+        "m",
+      ),
       `$1"${sha}"`,
       asset,
     );
@@ -112,7 +119,8 @@ async function main() {
   }
 
   const here = path.dirname(fileURLToPath(import.meta.url));
-  const homebrewDir = values.dir ?? path.join(here, "..", "packaging", "homebrew");
+  const homebrewDir =
+    values.dir ?? path.join(here, "..", "packaging", "homebrew");
   const caskPath = path.join(homebrewDir, "Casks", "shots-founder-hub.rb");
   const formulaPath = path.join(homebrewDir, "Formula", "sfh.rb");
 

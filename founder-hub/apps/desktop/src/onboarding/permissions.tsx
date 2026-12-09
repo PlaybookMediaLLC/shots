@@ -162,7 +162,8 @@ function PermissionsSectionContent({
   const requiredComplete =
     mic.status === "authorized" && systemAudio.status === "authorized";
   const allShownComplete =
-    requiredComplete && (!accessibility || accessibility.status === "authorized");
+    requiredComplete &&
+    (!accessibility || accessibility.status === "authorized");
 
   const handleAction = (
     permission: string,
