@@ -1292,6 +1292,25 @@ test('PlatformSidebar renders non-duplicated dual rails on expanded desktop, hig
     })
     assert.equal(hubSearch.value, '')
 
+    // Clear button clears active search and restores keyboard focus to the input.
+    act(() => {
+      const valueSetter = Object.getOwnPropertyDescriptor(
+        dom.window.HTMLInputElement.prototype,
+        'value'
+      )?.set
+      valueSetter?.call(hubSearch, 'templates')
+      hubSearch.dispatchEvent(new dom.window.Event('input', { bubbles: true }))
+    })
+    const clearHubSearch = aside.querySelector(
+      'button[aria-label="Clear Founder Hub search"]'
+    ) as HTMLButtonElement | null
+    assert.ok(clearHubSearch)
+    act(() => {
+      clearHubSearch.click()
+    })
+    assert.equal(hubSearch.value, '')
+    assert.equal(dom.window.document.activeElement, hubSearch)
+
     act(() => {
       const valueSetter = Object.getOwnPropertyDescriptor(
         dom.window.HTMLInputElement.prototype,

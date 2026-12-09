@@ -7,6 +7,8 @@ import { I18nProvider } from '@lingui/react'
 import { z } from 'zod'
 import { founderHubSettingsSchema, founderHubDeviceSchema } from 'screenshot-studio-backend-sdk'
 import { Link } from '@/i18n/navigation'
+import { ButtonLink } from '@/components/platform-shell/ButtonLink'
+import { Pill } from '@/components/platform-ui'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -16,31 +18,8 @@ import {
   SelectContent,
   SelectItem,
 } from '@/components/ui/select'
-import {
-  Gear,
-  Sun,
-  BookOpen,
-  VideoCamera,
-  ShieldCheck,
-  Bell,
-  LockKey,
-  FileText,
-  Microphone,
-  Brain,
-  Waveform,
-  Lightning,
-  ArrowsClockwise,
-  CheckSquare,
-  Code,
-  AddressBook,
-  CreditCard,
-  User,
-  UsersThree,
-  Gift,
-  DownloadSimple,
-  ChartLine,
-} from '@phosphor-icons/react'
 import { settingsRequest, settingsErrorMessage } from '@/lib/settings/client'
+import { FOUNDER_HUB_PAGE_ICONS } from './founder-hub/page-icons'
 import { FOUNDER_HUB_PAGES, type FounderHubPage } from './founder-hub/pages'
 import {
   FounderHubSettingsProvider,
@@ -93,30 +72,8 @@ const PAGE_CONTENT = {
   imports: SettingsImports,
   insights: SettingsInsights,
 } satisfies Record<FounderHubPage, ComponentType>
-const PAGE_ICONS = {
-  account: User,
-  general: Gear,
-  appearance: Sun,
-  dictionary: BookOpen,
-  meetings: VideoCamera,
-  privacy: ShieldCheck,
-  notifications: Bell,
-  permissions: LockKey,
-  templates: FileText,
-  dictation: Microphone,
-  intelligence: Brain,
-  transcription: Waveform,
-  automations: Lightning,
-  sync: ArrowsClockwise,
-  todo: CheckSquare,
-  developers: Code,
-  crm: AddressBook,
-  billing: CreditCard,
-  team: UsersThree,
-  referrals: Gift,
-  imports: DownloadSimple,
-  insights: ChartLine,
-}
+const founderHubDevicesSchema = z.array(founderHubDeviceSchema)
+
 /** Original Founder Hub settings pages backed by the authenticated Shots account. */
 export function FounderHubSettings({
   userId,
@@ -147,20 +104,37 @@ export function FounderHubSettings({
   const devices = useQuery({
     queryKey: ['founder-hub-devices', userId],
     queryFn: ({ signal }) =>
-      settingsRequest('/api/founder-hub/devices', z.array(founderHubDeviceSchema), { signal }),
+      settingsRequest('/api/founder-hub/devices', founderHubDevicesSchema, { signal }),
     refetchInterval: 15_000,
   })
+  const Wrapper = mode === 'hub' ? 'main' : 'div'
   if (settings.isPending || devices.isPending)
     return (
-      <p role="status" className="p-6">
-        Loading Founder Hub settings…
-      </p>
+      <Wrapper
+        className={
+          mode === 'hub'
+            ? 'w-full px-4 py-8 text-ui text-muted-foreground md:px-10'
+            : 'p-6 text-ui text-muted-foreground'
+        }
+      >
+        <p role="status">Loading Founder Hub settings…</p>
+      </Wrapper>
     )
   if (!settings.data || !devices.data)
     return (
-      <div role="alert" className="p-6">
-        <p>{settingsErrorMessage(settings.error || devices.error)}</p>
+      <Wrapper
+        className={
+          mode === 'hub'
+            ? 'flex w-full flex-col items-start gap-3 px-4 py-8 md:px-10'
+            : 'flex flex-col items-start gap-3 p-6'
+        }
+      >
+        <p role="alert" className="text-ui text-destructive">
+          {settingsErrorMessage(settings.error || devices.error)}
+        </p>
         <Button
+          size="sm"
+          variant="outline"
           onClick={() => {
             void settings.refetch()
             void devices.refetch()
@@ -168,7 +142,7 @@ export function FounderHubSettings({
         >
           Try again
         </Button>
-      </div>
+      </Wrapper>
     )
   const deviceIds = new Set([
     ...devices.data.map((device) => device.deviceId),
@@ -186,11 +160,19 @@ export function FounderHubSettings({
     <I18nProvider i18n={i18n}>
       <FounderHubSettingsProvider userId={userId} deviceId={selectedId} data={settings.data}>
         <FounderHubDevicesProvider userId={userId} selected={selected} devices={devices.data}>
-          <div className="flex h-full min-h-0 flex-col">
+          <Wrapper
+            className={
+              mode === 'hub' ? 'flex min-h-full w-full flex-col' : 'flex h-full min-h-0 flex-col'
+            }
+          >
             {(settings.isError || devices.isError) && (
               <div
                 role="alert"
-                className="flex shrink-0 items-center gap-3 px-4 py-2 text-sm text-destructive"
+                className={
+                  mode === 'hub'
+                    ? 'flex shrink-0 items-center gap-3 border-b border-border px-4 py-2.5 text-ui text-destructive md:px-10'
+                    : 'flex shrink-0 items-center gap-3 px-4 py-2 text-sm text-destructive'
+                }
               >
                 <span>
                   Settings could not refresh. Your draft is still here.{' '}
@@ -217,7 +199,7 @@ export function FounderHubSettings({
               onDeviceChange={(deviceId) => setSelection({ userId, deviceId })}
               devices={devices.data}
             />
-          </div>
+          </Wrapper>
         </FounderHubDevicesProvider>
       </FounderHubSettingsProvider>
     </I18nProvider>
@@ -248,28 +230,69 @@ function SettingsSurface({
     item.title.toLowerCase().includes(search.trim().toLowerCase())
   )
   const isHubMode = mode === 'hub'
+  const CurrentIcon = FOUNDER_HUB_PAGE_ICONS[page]
   return (
-    <div className={isHubMode ? 'flex min-h-0 flex-1 flex-col' : 'flex min-h-0 flex-1 flex-col p-2'}>
+    <div
+      className={
+        isHubMode ? 'flex min-h-0 w-full flex-1 flex-col' : 'flex min-h-0 flex-1 flex-col p-2'
+      }
+    >
       <div
         className={
           isHubMode
-            ? 'relative flex min-h-0 flex-1 flex-col overflow-hidden bg-background text-foreground'
+            ? 'relative flex min-h-0 w-full flex-1 flex-col bg-card text-foreground'
             : 'relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border bg-background text-foreground'
         }
       >
-        <div className="flex min-h-12 shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b px-6 py-2.5">
+        <div
+          className={
+            isHubMode
+              ? 'sticky top-0 z-10 flex min-h-13 shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-border bg-card/90 px-4 py-2.5 backdrop-blur-md md:px-10'
+              : 'flex min-h-12 shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b px-6 py-2.5'
+          }
+        >
           {isHubMode ? (
             <h1 className="sr-only">
               {currentMeta ? `${currentMeta.title} · Founder Hub` : 'Founder Hub'}
             </h1>
           ) : null}
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 items-center gap-2">
             {!isHubMode ? (
               <span className="text-sm font-medium">Shots Founder Hub</span>
-            ) : page === 'billing' || page === 'templates' ? (
-              <span className="text-sm font-medium">{currentMeta?.title}</span>
             ) : (
-              <span className="text-xs font-medium text-muted-foreground">Desktop &amp; Cloud Sync</span>
+              <nav
+                aria-label="Founder Hub breadcrumb"
+                className="flex min-w-0 items-center gap-1.5 text-caption text-muted-foreground"
+              >
+                <Link
+                  className="shrink-0 whitespace-nowrap font-medium text-muted-foreground transition-colors hover:text-foreground"
+                  href="/hub"
+                >
+                  Founder Hub
+                </Link>
+                {currentMeta?.group ? (
+                  <>
+                    <span aria-hidden="true" className="hidden text-muted-foreground/50 sm:inline">
+                      /
+                    </span>
+                    <span className="hidden sm:inline">{currentMeta.group}</span>
+                  </>
+                ) : null}
+                {currentMeta ? (
+                  <>
+                    <span aria-hidden="true" className="text-muted-foreground/50">
+                      /
+                    </span>
+                    <span
+                      aria-current="page"
+                      className="inline-flex min-w-0 items-center gap-1.5 font-medium text-foreground"
+                    >
+                      <CurrentIcon aria-hidden="true" className="size-3.5 shrink-0" />
+                      <span className="truncate">{currentMeta.title}</span>
+                    </span>
+                  </>
+                ) : null}
+              </nav>
             )}
           </div>
           {devices.length ? (
@@ -286,17 +309,15 @@ function SettingsSurface({
               </SelectContent>
             </Select>
           ) : (
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-              <p className="text-muted-foreground text-xs">
-                Open the desktop app and sign in to connect its settings.
-              </p>
-              <Button asChild size="sm" variant="outline" className="h-7 shrink-0 text-xs">
-                <Link href="/founder-hub">Download desktop app</Link>
-              </Button>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Pill tone="gray">No desktop linked</Pill>
+              <ButtonLink className="h-7 shrink-0 text-xs" href="/founder-hub" size="sm" variant="outline">
+                Download desktop app
+              </ButtonLink>
             </div>
           )}
         </div>
-        <div className="flex min-h-0 flex-1">
+        <div className={isHubMode ? 'flex min-h-0 flex-1 flex-col' : 'flex min-h-0 flex-1'}>
           {!isHubMode ? (
             <nav
               aria-label="Founder Hub settings"
@@ -317,7 +338,7 @@ function SettingsSurface({
                   {visible
                     .filter((item) => item.group === group)
                     .map((item) => {
-                      const Icon = PAGE_ICONS[item.id]
+                      const Icon = FOUNDER_HUB_PAGE_ICONS[item.id]
                       return (
                         <Link
                           href={`/settings/founder-hub/${item.id}`}
@@ -337,11 +358,17 @@ function SettingsSurface({
           <div
             className={
               isHubMode
-                ? 'bg-card min-h-0 min-w-0 flex-1 overflow-hidden'
+                ? 'min-h-0 min-w-0 flex-1 bg-card'
                 : 'bg-card min-h-0 min-w-0 flex-1 overflow-hidden rounded-tl-xl'
             }
           >
-            <div className="scrollbar-hide h-full min-h-0 w-full min-w-0 overflow-x-hidden overflow-y-auto px-6 pt-6 pb-10">
+            <div
+              className={
+                isHubMode
+                  ? 'w-full min-w-0 px-4 pt-7 pb-[max(4rem,env(safe-area-inset-bottom))] md:px-10'
+                  : 'scrollbar-hide h-full min-h-0 w-full min-w-0 overflow-x-hidden overflow-y-auto px-6 pt-6 pb-10'
+              }
+            >
               <fieldset
                 disabled={
                   !deviceId &&

@@ -1,8 +1,10 @@
 'use client'
 
+import { Check, Copy } from '@phosphor-icons/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'next/navigation'
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { Group, Pill, Row, Section } from '@/components/platform-ui'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -14,10 +16,15 @@ import {
 import { useFounderHubUserId } from './settings-context'
 import { SettingsPageTitle } from './page-title'
 
+const REWARDED_INVITE_STATUSES = new Set(['accepted', 'applied', 'legacy_applied'])
+
 export function SettingsReferrals() {
   const userId = useFounderHubUserId()
   const client = useQueryClient()
   const [claimResult, setClaimResult] = useState<boolean>()
+  const [copied, setCopied] = useState(false)
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const mountedRef = useRef(true)
   const summary = useQuery({
     queryKey: ['founder-hub-referrals', userId],
     queryFn: ({ signal }) =>
@@ -38,69 +45,184 @@ export function SettingsReferrals() {
     },
   })
   const [copyError, setCopyError] = useState<string>()
+
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current)
+    }
+  }, [])
+
   const copy = async () => {
     if (!summary.data?.code) return
     try {
       await navigator.clipboard.writeText(summary.data.code)
+      if (!mountedRef.current) return
       setCopyError(undefined)
+      setCopied(true)
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current)
+      copyTimerRef.current = setTimeout(() => {
+        if (mountedRef.current) setCopied(false)
+      }, 2000)
     } catch {
+      if (!mountedRef.current) return
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current)
+      setCopied(false)
       setCopyError('Could not copy the referral code. Select and copy it manually.')
     }
   }
+
   return (
-    <div className="flex flex-col gap-6">
-      <SettingsPageTitle title="Referrals" />
+    <div className="flex w-full min-w-0 flex-col gap-6">
+      <SettingsPageTitle
+        description="Invite friends and track referral rewards for your Shots account."
+        title="Referrals"
+      />
       {summary.isPending ? (
-        <p role="status">Loading referral details…</p>
-      ) : summary.error ? (
-        <p role="alert">{settingsErrorMessage(summary.error)}</p>
-      ) : (
+        <Group>
+          <Row>
+            <p role="status" className="text-ui text-muted-foreground">
+              Loading referral details…
+            </p>
+          </Row>
+        </Group>
+      ) : !summary.data && summary.error ? (
+        <Group>
+          <Row>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p role="alert" className="text-ui text-destructive">
+                {settingsErrorMessage(summary.error)}
+              </p>
+              <Button
+                disabled={summary.isFetching}
+                size="sm"
+                type="button"
+                variant="outline"
+                onClick={() => void summary.refetch()}
+              >
+                Retry
+              </Button>
+            </div>
+          </Row>
+        </Group>
+      ) : summary.data?.enabled ? (
         <>
-          {summary.data?.enabled ? (
-            <>
-              <p className="text-sm text-muted-foreground">
-                Invite friends and track referral rewards for your Shots account.
+          {summary.isError ? (
+            <div
+              role="alert"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-2.5 text-ui text-destructive"
+            >
+              <span>Could not refresh referrals: {settingsErrorMessage(summary.error)}</span>
+              <Button
+                disabled={summary.isFetching}
+                size="sm"
+                type="button"
+                variant="outline"
+                onClick={() => void summary.refetch()}
+              >
+                Retry
+              </Button>
+            </div>
+          ) : null}
+
+          <div className="grid w-full min-w-0 divide-y divide-[var(--divider,var(--border))] overflow-hidden rounded-[14.4px] border border-border bg-card sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+            <div className="px-5 py-4">
+              <p className="text-caption text-muted-foreground">Accepted invites</p>
+              <p className="mt-1 text-xl font-medium text-foreground tabular-nums">
+                {summary.data.accepted}
               </p>
-              {summary.data.code && (
-                <div className="flex gap-2">
-                  <Input readOnly aria-label="Your referral code" value={summary.data.code} />
-                  <Button type="button" variant="outline" onClick={() => void copy()}>
-                    Copy code
-                  </Button>
+            </div>
+            <div className="px-5 py-4">
+              <p className="text-caption text-muted-foreground">Invitations remaining</p>
+              <p className="mt-1 text-xl font-medium text-foreground tabular-nums">
+                {summary.data.remaining}
+              </p>
+            </div>
+            <div className="px-5 py-4">
+              <p className="text-caption text-muted-foreground">Months earned</p>
+              <p className="mt-1 text-xl font-medium text-foreground tabular-nums">
+                {summary.data.months_earned}
+              </p>
+            </div>
+          </div>
+
+          <Group>
+            {summary.data.code ? (
+              <Row
+                description="Share this 24-character code or link (/invite/<code>) with another founder."
+                label="Your referral code"
+              >
+                <div className="flex w-full max-w-md flex-col gap-1.5">
+                  <div className="flex w-full items-center gap-2">
+                    <Input
+                      readOnly
+                      aria-label="Your referral code"
+                      className="font-mono text-xs"
+                      value={summary.data.code}
+                    />
+                    <Button
+                      className="min-w-[6.75rem] shrink-0"
+                      size="sm"
+                      type="button"
+                      variant="outline"
+                      onClick={() => void copy()}
+                    >
+                      {copied ? (
+                        <>
+                          <Check aria-hidden="true" className="size-3.5" />
+                          Copied
+                        </>
+                      ) : (
+                        <>
+                          <Copy aria-hidden="true" className="size-3.5" />
+                          Copy code
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                  {copyError ? (
+                    <p role="alert" className="text-caption text-destructive">
+                      {copyError}
+                    </p>
+                  ) : null}
                 </div>
-              )}
-              {copyError && (
-                <p role="alert" className="text-sm text-destructive">
-                  {copyError}
-                </p>
-              )}
-              <p className="text-sm">
-                {summary.data.accepted} accepted · {summary.data.remaining} invitations remaining ·{' '}
-                {summary.data.months_earned} months earned
-              </p>
-              <ul className="flex flex-col gap-2 text-sm">
+              </Row>
+            ) : null}
+
+            <ReferralClaim
+              onClaim={(code) => {
+                setClaimResult(undefined)
+                claim.mutate(code)
+              }}
+              pending={claim.isPending}
+              error={claim.error ? settingsErrorMessage(claim.error) : undefined}
+              result={claimResult}
+            />
+          </Group>
+
+          {summary.data.invites.length > 0 ? (
+            <Section title="Invitation history">
+              <Group>
                 {summary.data.invites.map((invite) => (
-                  <li key={invite.id} className="rounded-md border p-3">
-                    Invitation {invite.slot}: {invite.status}
-                  </li>
+                  <Row key={invite.id} label={`Invitation ${invite.slot}`} layout="inline">
+                    <Pill tone={REWARDED_INVITE_STATUSES.has(invite.status) ? 'green' : 'gray'}>
+                      {invite.status}
+                    </Pill>
+                  </Row>
                 ))}
-              </ul>
-              <ReferralClaim
-                onClaim={(code) => {
-                  setClaimResult(undefined)
-                  claim.mutate(code)
-                }}
-                pending={claim.isPending}
-                error={claim.error ? settingsErrorMessage(claim.error) : undefined}
-                result={claimResult}
-              />
-            </>
-          ) : (
-            <p role="status" className="text-sm text-muted-foreground">
+              </Group>
+            </Section>
+          ) : null}
+        </>
+      ) : (
+        <Group>
+          <Row>
+            <p role="status" className="text-ui text-muted-foreground">
               Referrals are not available in this Shots environment yet.
             </p>
-          )}
-        </>
+          </Row>
+        </Group>
       )}
     </div>
   )
@@ -141,46 +263,54 @@ function ReferralClaim({
   }, [])
 
   return (
-    <div className="flex max-w-lg flex-col gap-2">
+    <Row
+      description="Enter a 24-character code you received from another Shots Founder Hub member."
+      label={
+        <Label htmlFor="referral-claim-code" className="text-ui-lg font-medium text-foreground">
+          Claim a referral code
+        </Label>
+      }
+    >
       <Suspense fallback={null}>
         <ReferralCodeQuerySync onQueryCode={applyQueryCode} />
       </Suspense>
-      <Label htmlFor="referral-claim-code" className="text-sm font-medium">
-        Claim a referral code
-      </Label>
-      <div className="flex gap-2">
-        <Input
-          id="referral-claim-code"
-          value={code}
-          onChange={(event) => {
-            editedRef.current = true
-            setCode(event.target.value)
-          }}
-          placeholder="24 character code"
-        />
-        <Button
-          type="button"
-          disabled={pending || !/^[a-f0-9]{24}$/.test(code)}
-          onClick={() => onClaim(code)}
-        >
-          Claim
-        </Button>
+      <div className="flex w-full max-w-md flex-col gap-1.5">
+        <div className="flex w-full items-center gap-2">
+          <Input
+            id="referral-claim-code"
+            className="font-mono text-xs"
+            value={code}
+            onChange={(event) => {
+              editedRef.current = true
+              setCode(event.target.value)
+            }}
+            placeholder="24 character code"
+          />
+          <Button
+            className="min-w-[6.75rem] shrink-0"
+            size="sm"
+            type="button"
+            disabled={pending || !/^[a-f0-9]{24}$/i.test(code.trim())}
+            onClick={() => onClaim(code.trim().toLowerCase())}
+          >
+            Claim
+          </Button>
+        </div>
+        {error ? (
+          <p role="alert" className="text-caption text-destructive">
+            {error}
+          </p>
+        ) : null}
+        {result === true ? (
+          <p role="status" className="text-caption text-muted-foreground">
+            Referral code claimed.
+          </p>
+        ) : result === false ? (
+          <p role="alert" className="text-caption text-destructive">
+            This referral code cannot be claimed by this account.
+          </p>
+        ) : null}
       </div>
-      {error && (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      )}
-      {result === true && (
-        <p role="status" className="text-sm">
-          Referral code claimed.
-        </p>
-      )}
-      {result === false && (
-        <p role="alert" className="text-sm text-destructive">
-          This referral code cannot be claimed by this account.
-        </p>
-      )}
-    </div>
+    </Row>
   )
 }

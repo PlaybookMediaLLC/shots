@@ -1,6 +1,21 @@
 // Ported from apps/desktop/src/settings/page-title.tsx; see dev/import-founder-hub-ui.mjs.
 import type { ReactNode } from 'react'
 
-export function SettingsPageTitle({ title }: { title: ReactNode }) {
-  return <h2 className="text-2xl font-semibold tracking-tight text-foreground">{title}</h2>
+export function SettingsPageTitle({
+  title,
+  description,
+}: {
+  title: ReactNode
+  description?: ReactNode
+}) {
+  return (
+    <div className="space-y-1">
+      <h2 className="text-heading text-foreground [overflow-wrap:anywhere]">{title}</h2>
+      {description ? (
+        <p className="max-w-2xl text-ui-lg font-normal text-pretty text-muted-foreground">
+          {description}
+        </p>
+      ) : null}
+    </div>
+  )
 }
