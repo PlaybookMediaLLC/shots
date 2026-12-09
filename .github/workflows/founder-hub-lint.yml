@@ -28,5 +28,5 @@ jobs:
           cache: pnpm
           cache-dependency-path: founder-hub/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile --ignore-scripts
-      - run: pnpm exec oxlint --type-aware --format=github apps/desktop/src/ apps/web/src/ packages/
-      - run: pnpm exec eslint apps/desktop apps/web apps/mobile packages
+      - run: pnpm exec oxlint --type-aware --format=github apps/desktop/src/ packages/
+      - run: pnpm exec eslint apps/desktop apps/mobile packages

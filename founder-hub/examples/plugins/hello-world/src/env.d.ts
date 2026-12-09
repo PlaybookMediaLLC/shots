@@ -1,6 +1,5 @@
-import type * as React from "react";
-
 import type { PluginEventRef, PluginModule } from "@shots/plugin-sdk";
+import type * as React from "react";
 
 type SessionLifecyclePayload = {
   type: string;

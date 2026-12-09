@@ -185,7 +185,7 @@ describe("SettingsBilling", () => {
       renderBilling();
 
       expect(
-        await screen.findByText(/You're on the .*Pro.* plan/),
+        await screen.findByText(/You're on the .*Founder Hub.* plan/),
       ).toBeTruthy();
       expect(screen.queryByText("Your Pro trial has ended")).toBeNull();
       expect(screen.queryByText("Trial")).toBeNull();

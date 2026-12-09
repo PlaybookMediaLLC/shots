@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
 import { definePlugin, type PluginContext } from "@shots/plugin-sdk";
+import { describe, expect, it, vi } from "vitest";
 
 import { DesktopPluginHost } from "./host";
 

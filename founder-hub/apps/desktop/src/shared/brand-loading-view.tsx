@@ -21,7 +21,7 @@ export function BrandLoadingView({ detail }: { detail?: string }) {
           <img
             src="/assets/shots-icon.png"
             alt=""
-            className="size-full object-contain opacity-90 animate-pulse motion-reduce:animate-none"
+            className="size-full animate-pulse object-contain opacity-90 motion-reduce:animate-none"
           />
         </div>
         {detail ? (

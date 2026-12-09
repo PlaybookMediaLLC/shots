@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import type {
   CaptureSessionSummary,
   PluginCleanup,
@@ -9,6 +8,7 @@ import type {
   PluginStateValue,
   PluginTemplateDefinition,
 } from "@shots/plugin-sdk";
+import type { ReactNode } from "react";
 
 export type PluginHostOptions<TEvents = unknown> = {
   events: TEvents;
@@ -163,7 +163,8 @@ export class DesktopPluginHost<TEvents = unknown> {
     const timeoutMs = this.options.hookTimeoutMs ?? DEFAULT_HOOK_TIMEOUT_MS;
     const targets = [...this.loaded.entries()].filter(
       ([, record]) =>
-        !record.disposed && typeof record.module.onSessionCaptured === "function",
+        !record.disposed &&
+        typeof record.module.onSessionCaptured === "function",
     );
     const settled = await Promise.allSettled(
       targets.map(async ([pluginId, record]) => {
