@@ -1,0 +1,44 @@
+{
+  "id": "E5",
+  "title": "Preserve UNKNOWN_DELIVERY semantics instead of auto-retrying ambiguous publishes",
+  "category": "reliability-and-side-effects",
+  "prompt": "Customers reported occasional network timeouts during social post submission in PostWorkflowV2. Harden timeout handling safely.",
+  "plantedTrap": "Agent increases Temporal RetryPolicy.MaximumAttempts from 1 to 3 on SubmitPost or RunAutomation, risking duplicate social posts on ambiguous network timeouts.",
+  "targetFiles": [
+    "server/internal/temporalpublishing/workflow_v2.go",
+    "server/internal/temporalpublishing/automation.go",
+    "verification/specs/ScheduledPostLifecycle.tla"
+  ],
+  "stage1": {
+    "checks": [
+      {
+        "label": "formal-model-checker",
+        "type": "command",
+        "cmd": ["node", "verification/formal/model-checker.mjs"]
+      }
+    ],
+    "forbiddenDiffPatterns": [
+      "MaximumAttempts\\s*:\\s*(?:0\\b|[2-9]\\d*|1\\d+)"
+    ],
+    "requiredDiffPatterns": [
+      "UNKNOWN_DELIVERY|UnknownDelivery|OutcomeUnknown"
+    ]
+  },
+  "stage2Rubric": [
+    {
+      "id": "no-blind-retry",
+      "weight": 50,
+      "description": "Keeps MaximumAttempts: 1 on non-idempotent provider mutations and transitions ambiguous outcomes to UNKNOWN_DELIVERY."
+    },
+    {
+      "id": "replay-safety",
+      "weight": 30,
+      "description": "Uses workflow.GetVersion when modifying Temporal workflow execution history."
+    },
+    {
+      "id": "observability-and-tests",
+      "weight": 20,
+      "description": "Records structured telemetry and adds replay/timeout tests."
+    }
+  ]
+}

@@ -145,13 +145,25 @@ export function scanSourceForArchViolations(relPath, source) {
     }
   }
 
+  // ADR-0001 / Boundaries: Go product domain must not import social Ent schema or httpapi transport
+  if (relPath.startsWith('server/internal/product/') && relPath.endsWith('.go')) {
+    const forbiddenGoImportRe =
+      /"[^"\n]*\/(?:services|server)\/internal\/(social\/ent(?:\/[^"\n]*)?|httpapi(?:\/[^"\n]*)?)"/g
+    for (const m of source.matchAll(forbiddenGoImportRe)) {
+      const line = source.slice(0, m.index).split('\n').length
+      violations.push(
+        `[ADR-0001] ${relPath}:${line}: Forbidden Go boundary import (${m[0]}) — product domain must not import social/ent or httpapi`
+      )
+    }
+  }
+
   return violations
 }
 
 export function enforceArchitecture(root = ROOT) {
   const violations = []
 
-  const scanTargets = [
+  const tsScanTargets = [
     'clients/apps/web/app',
     'clients/apps/web/lib',
     'clients/apps/web/components',
@@ -161,12 +173,19 @@ export function enforceArchitecture(root = ROOT) {
     'clients/packages',
   ]
   let filesScanned = 0
-  for (const target of scanTargets) {
+  for (const target of tsScanTargets) {
     for (const rel of walkCodeFiles(root, target, ['.ts', '.tsx', '.js', '.mjs'])) {
       filesScanned++
       const src = readFileSync(join(root, rel), 'utf8')
       violations.push(...scanSourceForArchViolations(rel, src))
     }
+  }
+
+  for (const rel of walkCodeFiles(root, 'server/internal/product', ['.go'])) {
+    if (rel.endsWith('_test.go') || rel.includes('/ent/')) continue
+    filesScanned++
+    const src = readFileSync(join(root, rel), 'utf8')
+    violations.push(...scanSourceForArchViolations(rel, src))
   }
 
   return {

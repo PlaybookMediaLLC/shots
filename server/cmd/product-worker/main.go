@@ -346,9 +346,7 @@ func run(ctx context.Context) error {
 	automationStore.WithMotionClipDispatcher(&temporalcapture.Client{Temporal: temporalClient})
 	automationStore.WithCaptureCompletedSignaler(&temporalreleaseautomation.Client{Temporal: temporalClient})
 	// A batch submit schedules with the same media, standing and quota as the API.
-	if os.Getenv("PLATFORM_E2E_DRAFT_PLATFORM") == "enabled" {
-		product.EnableE2EDraftPlatform()
-	}
+	product.EnableE2EDraftPlatformFromEnv()
 	if !slices.Contains(cfg.ExcludedQueues, temporalbatches.TaskQueue) {
 		batchWorker := worker.New(temporalClient, temporalbatches.TaskQueue, worker.Options{
 			MaxConcurrentActivityExecutionSize: max(1, 5/cfg.WorkerConcurrencyDivider),

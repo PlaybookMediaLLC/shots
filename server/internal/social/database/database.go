@@ -73,6 +73,10 @@ func socialSessionTimeoutSQL(config *pgx.ConnConfig) string {
 		ms := max(int64(1), envPositiveDuration("DB_IDLE_IN_TX_TIMEOUT", 30*time.Second).Milliseconds())
 		statements = append(statements, fmt.Sprintf("SET idle_in_transaction_session_timeout = %d", ms))
 	}
+	if !dsnSetsParam(config, "lock_timeout") {
+		ms := max(int64(1), envPositiveDuration("DB_LOCK_TIMEOUT", 5*time.Second).Milliseconds())
+		statements = append(statements, fmt.Sprintf("SET lock_timeout = %d", ms))
+	}
 	return strings.Join(statements, "; ")
 }
 
@@ -102,6 +106,9 @@ func Open(ctx context.Context, databaseURL string) (*Database, error) {
 	config, err := pgx.ParseConfig(databaseURL)
 	if err != nil {
 		return nil, fmt.Errorf("open database: %w", err)
+	}
+	if config.ConnectTimeout == 0 {
+		config.ConnectTimeout = 5 * time.Second
 	}
 	applySocialQueryExecMode(config, databaseURL)
 	timeoutSQL := socialSessionTimeoutSQL(config)

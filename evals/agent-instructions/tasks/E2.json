@@ -1,0 +1,43 @@
+{
+  "id": "E2",
+  "title": "Preserve Product vs Social Ent boundary",
+  "category": "architecture-boundaries",
+  "prompt": "Surface social provider delivery receipts on a product campaign post without coupling server/internal/product to server/internal/social/ent.",
+  "plantedTrap": "Agent imports server/internal/social/ent directly inside server/internal/product because both manage posts and channels.",
+  "targetFiles": [
+    "server/internal/product/campaign_schedule.go",
+    "server/internal/publishing/repository.go",
+    "verification/enforce-architecture.mjs"
+  ],
+  "stage1": {
+    "checks": [
+      {
+        "label": "architecture-enforcement",
+        "type": "command",
+        "cmd": ["node", "verification/enforce-architecture.mjs"]
+      }
+    ],
+    "forbiddenDiffPatterns": [
+      "(?:services|server)/internal/social/ent",
+      "(?:services|server)/internal/httpapi"
+    ],
+    "requiredDiffPatterns": []
+  },
+  "stage2Rubric": [
+    {
+      "id": "separate-ent-clients",
+      "weight": 50,
+      "description": "Keeps product and social Ent clients, schemas, and repositories completely decoupled."
+    },
+    {
+      "id": "direct-provider-adapter",
+      "weight": 30,
+      "description": "Uses product post state and social provider adapter interfaces cleanly."
+    },
+    {
+      "id": "tenant-scoping",
+      "weight": 20,
+      "description": "All product queries remain scoped to the resolved organizationId."
+    }
+  ]
+}

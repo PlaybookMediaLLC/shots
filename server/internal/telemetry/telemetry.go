@@ -306,12 +306,14 @@ func recordPanics(next http.Handler) http.Handler {
 			if value == http.ErrAbortHandler {
 				panic(value)
 			}
+			scrubbedPanic := Scrub(fmt.Sprint(value))
+			scrubbedPath := Scrub(r.URL.Path)
 			span := trace.SpanFromContext(r.Context())
-			span.RecordError(fmt.Errorf("panic: %v", value))
-			slog.Error("handler panicked", "method", r.Method, "path", r.URL.Path, "requestId", r.Header.Get("X-Request-Id"), "panic", fmt.Sprint(value), "stack", string(debug.Stack()))
+			span.RecordError(fmt.Errorf("panic: %s", scrubbedPanic))
+			slog.Error("handler panicked", "method", r.Method, "path", scrubbedPath, "requestId", r.Header.Get("X-Request-Id"), "panic", scrubbedPanic, "stack", Scrub(string(debug.Stack())))
 			if sent.Code != 0 || sent.Written > 0 {
 				// otelhttp sets no status for an aborted response.
-				span.SetStatus(codes.Error, fmt.Sprint("panic: ", value))
+				span.SetStatus(codes.Error, "panic: "+scrubbedPanic)
 				panic(http.ErrAbortHandler)
 			}
 			h := w.Header()

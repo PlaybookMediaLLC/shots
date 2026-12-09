@@ -17,7 +17,7 @@ tenant authorization stays in tRPC procedures and domain services.
 - Keep raw-body webhook signature checks in the webhook adapter. Do not parse,
   alter, or consume that body in global middleware.
 - Do not create an additional server or duplicate a check already enforced by
-  Better Auth, Fly, R2, or the provider.
+  Better Auth, the ingress proxy, R2, or the provider.
 
 ## Required controls
 
@@ -34,7 +34,7 @@ tenant authorization stays in tRPC procedures and domain services.
 - Apply limits at the narrowest available key: API key, user, IP, connection,
   or destination.
 - Use a safe default when identity is absent. Do not trust forwarded headers
-  unless the Fly proxy contract is configured.
+  unless `CLIENT_IP_SOURCE` and the trusted reverse-proxy contract are configured.
 - Return `429`, a retry hint, and a request ID. Do not leak account state.
 
 ## Verification

@@ -21,7 +21,7 @@
     "devx:video-evidence": "node ../dev/pr-video-evidence/cli.mjs",
     "guardrails": "../dev/guardrails fast",
     "guardrails:full": "../dev/guardrails full",
-    "quality:check": "npm run format:check && npm run lint -- --max-warnings=0 && npm run typecheck && npm run test && npm run test:server",
+    "quality:check": "npm run build:sdk && npm run format:check && npm run lint -- --max-warnings=0 && npm run typecheck && npm run test && npm run test:server",
     "commitlint": "commitlint",
     "prepare": "[ -n \"${CI:-}\" ] || ! command -v git >/dev/null 2>&1 || git config core.hooksPath .githooks || true"
   },

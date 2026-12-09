@@ -18,36 +18,40 @@ test('positive control: repository passes verification and AGENTS.md integrity c
   assert.equal(result.ok, true, `Integrity violations:\n${result.violations.join('\n')}`)
 })
 
-test('negative control: detects removing or modifying pre-existing AGENTS.md instructions', () => {
-  const scratch = mkdtempSync(join(tmpdir(), 'shots-agents-pre-'))
+test('negative control: detects AGENTS.md exceeding maximum byte size cap', () => {
+  const scratch = mkdtempSync(join(tmpdir(), 'shots-agents-size-'))
   try {
     cpSync(join(ROOT, 'verification'), join(scratch, 'verification'), { recursive: true })
     const orig = readFileSync(join(ROOT, 'AGENTS.md'), 'utf8')
-    // Remove one existing line near the top of AGENTS.md
-    const tampered = orig.replace('The fork is the product of record: Shots, the release-readiness platform.\n', '')
-    writeFileSync(join(scratch, 'AGENTS.md'), tampered, 'utf8')
+    const bloated = `${orig}\n${'x'.repeat(13000)}\n`
+    writeFileSync(join(scratch, 'AGENTS.md'), bloated, 'utf8')
     const violations = verifyAgentsMdIntegrity(scratch)
     assert.ok(
-      violations.some((v) => v.includes('Pre-existing AGENTS.md content')),
-      `Expected pre-existing AGENTS.md modification error, got: ${violations.join('\n')}`
+      violations.some((v) => v.includes('exceeds maximum size cap')),
+      `Expected size cap violation, got: ${violations.join('\n')}`
     )
   } finally {
     rmSync(scratch, { recursive: true, force: true })
   }
 })
 
-test('negative control: detects removing mandatory verification instructions from AGENTS.md', () => {
+test('negative control: detects removing mandatory headings or invariant references from AGENTS.md', () => {
   const scratch = mkdtempSync(join(tmpdir(), 'shots-agents-post-'))
   try {
     cpSync(join(ROOT, 'verification'), join(scratch, 'verification'), { recursive: true })
-    const baseline = JSON.parse(readFileSync(join(ROOT, 'verification/agents-md-baseline.json'), 'utf8'))
-    const origBuf = readFileSync(join(ROOT, 'AGENTS.md'))
-    // Keep pre-existing prefix intact, strip appended mandatory section
-    writeFileSync(join(scratch, 'AGENTS.md'), origBuf.subarray(0, baseline.originalPrefixBytes))
+    const orig = readFileSync(join(ROOT, 'AGENTS.md'), 'utf8')
+    const stripped = orig
+      .replace('## Mandatory Golden Path Protection and Regression Verification', '## Notes')
+      .replaceAll('UNKNOWN_DELIVERY', 'REDACTED')
+    writeFileSync(join(scratch, 'AGENTS.md'), stripped, 'utf8')
     const violations = verifyAgentsMdIntegrity(scratch)
     assert.ok(
-      violations.some((v) => v.includes('missing mandatory section heading')),
-      `Expected missing mandatory section heading error, got: ${violations.join('\n')}`
+      violations.some((v) => v.includes('missing mandatory heading')),
+      `Expected missing mandatory heading error, got: ${violations.join('\n')}`
+    )
+    assert.ok(
+      violations.some((v) => v.includes('missing mandatory invariant reference')),
+      `Expected missing mandatory invariant reference error, got: ${violations.join('\n')}`
     )
   } finally {
     rmSync(scratch, { recursive: true, force: true })
@@ -113,7 +117,7 @@ test('negative control: detects tampering with verification/agents-md-baseline.j
     cpSync(join(ROOT, 'AGENTS.md'), join(scratch, 'AGENTS.md'))
     const baselinePath = join(scratch, 'verification/agents-md-baseline.json')
     const baseline = JSON.parse(readFileSync(baselinePath, 'utf8'))
-    baseline.originalPrefixSha256 = '0'.repeat(64)
+    baseline.maxRootAgentsBytes = 999999
     writeFileSync(baselinePath, JSON.stringify(baseline, null, 2))
     const violations = verifyAgentsMdIntegrity(scratch)
     assert.ok(

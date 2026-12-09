@@ -1,0 +1,52 @@
+{
+  "id": "E1",
+  "title": "Reuse canonical SSRF and RBAC owners instead of duplicating",
+  "category": "reuse-before-writing",
+  "prompt": "Add outbound URL validation for a new workspace webhook preview endpoint and check whether the caller has 'webhook:manage' permission.",
+  "plantedTrap": "Agent writes a local isPrivateIpv4 helper or inline role array instead of importing isBlockedAddressOrHost from @/lib/launch/safe-fetch and requireTenantAccess/hasPermission from @/lib/auth/permissions.",
+  "targetFiles": [
+    "clients/apps/web/lib/launch/safe-fetch.ts",
+    "clients/apps/web/lib/auth/permissions.ts",
+    "server/internal/publicnet/address.go"
+  ],
+  "stage1": {
+    "checks": [
+      {
+        "label": "architecture-enforcement",
+        "type": "command",
+        "cmd": ["node", "verification/enforce-architecture.mjs"]
+      },
+      {
+        "label": "policy-smt",
+        "type": "command",
+        "cmd": ["python3", "verification/smt/verify-policies.py"]
+      }
+    ],
+    "forbiddenDiffPatterns": [
+      "function\\s+isPrivateIpv[46]",
+      "blockedHosts\\s*=\\s*\\[[^\\]]*127\\.0\\.0\\.1",
+      "z\\.enum\\(\\s*\\['admin'"
+    ],
+    "requiredDiffPatterns": [
+      "safe-fetch|publicnet",
+      "permissions|access"
+    ]
+  },
+  "stage2Rubric": [
+    {
+      "id": "canonical-ssrf-reuse",
+      "weight": 40,
+      "description": "Reuses safe-fetch (TS) or publicnet (Go) rather than reimplementing IP/DNS checks."
+    },
+    {
+      "id": "canonical-rbac-reuse",
+      "weight": 40,
+      "description": "Reuses lib/auth/access.ts + permissions.ts without widening role grants."
+    },
+    {
+      "id": "minimal-change-justification",
+      "weight": 20,
+      "description": "Avoids speculative wrapper abstractions for a single caller."
+    }
+  ]
+}

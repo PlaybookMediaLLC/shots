@@ -114,6 +114,14 @@ type SharedRead =
  */
 const renderReads = cache(() => new Map<string, Promise<SharedRead>>())
 
+/** Reports whether the Go backend URL and service token are configured for readiness probes. */
+export function getBackendReadiness(): { configured: boolean; hasServiceToken: boolean } {
+  return {
+    configured: Boolean(process.env.PUBLISHING_API_URL?.trim()),
+    hasServiceToken: Boolean(process.env.PUBLISHING_SERVICE_TOKEN?.trim()),
+  }
+}
+
 function client(scope: BackendScope): ScreenshotStudioBackendSDK {
   return new ScreenshotStudioBackendSDK(
     process.env.PUBLISHING_API_URL ?? '',
@@ -163,6 +171,19 @@ type WithDates<T> = T extends string
       : T
 
 /** Backend JSON carries ISO timestamps; the web readers return `*At` fields as Dates. */
+const OPAQUE_JSON_KEYS = new Set([
+  'body',
+  'config',
+  'content',
+  'data',
+  'document',
+  'metadata',
+  'payload',
+  'raw',
+  'settings',
+  'snapshot',
+])
+
 export function withDates<T>(value: T): WithDates<T> {
   if (Array.isArray(value)) {
     let out: unknown[] | null = null
@@ -178,9 +199,18 @@ export function withDates<T>(value: T): WithDates<T> {
   let copy: Record<string, unknown> | null = null
   for (const key in record) {
     if (!Object.prototype.hasOwnProperty.call(record, key)) continue
+    if (OPAQUE_JSON_KEYS.has(key)) continue
     const item = record[key]
-    const next =
-      key.endsWith('At') && typeof item === 'string' ? new Date(item) : withDates(item)
+    let next: unknown
+    if (key.endsWith('At') && typeof item === 'string') {
+      const parsed = new Date(item)
+      if (Number.isNaN(parsed.getTime())) {
+        throw new Error(`Invalid backend timestamp for field "${key}": ${JSON.stringify(item)}`)
+      }
+      next = parsed
+    } else {
+      next = withDates(item)
+    }
     if (next !== item) {
       if (!copy) copy = { ...record }
       copy[key] = next

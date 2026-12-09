@@ -2709,6 +2709,7 @@ export class ScreenshotStudioBackendSDK {
       method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'
       rawBody?: BodyInit
       responseType?: 'bytes' | 'response'
+      schema?: z.ZodType<T>
       signal?: AbortSignal
       timeoutMs?: number
     } = {}
@@ -2797,13 +2798,23 @@ export class ScreenshotStudioBackendSDK {
         ) ?? 503
       throw new BackendSDKError(error?.error ?? 'Publishing request failed.', status, error ?? {})
     }
-    return (
-      init.responseType === 'response'
-        ? response
-        : init.responseType === 'bytes'
-          ? new Uint8Array(await response.arrayBuffer())
-          : await response.json()
-    ) as T
+    if (init.responseType === 'response') {
+      return response as T
+    }
+    if (init.responseType === 'bytes') {
+      return new Uint8Array(await response.arrayBuffer()) as T
+    }
+    const payload: unknown = await response.json()
+    if (init.schema) {
+      const parsed = init.schema.safeParse(payload)
+      if (!parsed.success) {
+        throw new BackendSDKError('Backend response did not match expected schema.', 502, {
+          issues: parsed.error.issues,
+        })
+      }
+      return parsed.data
+    }
+    return payload as T
   }
 
   async listScheduledPosts(limit: number) {

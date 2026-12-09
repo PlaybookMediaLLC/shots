@@ -14,7 +14,7 @@
  *   - Bounded to MaxCredits = 2 credit packs granted, draws of 1 unit at a time.
  *   - Quota refunds use sync.Once (at most 1 refund per charge).
  *)
-EXTENDS Naturals, FiniteSets
+EXTENDS Integers, FiniteSets
 
 CONSTANTS MaxEvents, PackSize
 

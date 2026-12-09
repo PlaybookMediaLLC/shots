@@ -151,6 +151,79 @@ func scanGoSourceViolations(filename, src string, checkHTTPAPI bool) ([]string, 
 					violations = append(violations, pos(node)+": http.Server must explicitly set non-zero MaxHeaderBytes")
 				}
 			}
+			// 2d. Every http.Client literal outside documented streaming media/upload clients must set a non-zero Timeout.
+			if isSelector(node.Type, "http", "Client") &&
+				!strings.HasSuffix(filename, "/social/ssrf/ssrf.go") &&
+				!strings.HasSuffix(filename, "/media/s3.go") &&
+				!strings.HasSuffix(filename, "/videoprocessing/worker.go") {
+				hasTimeout := false
+				for _, elt := range node.Elts {
+					kv, ok := elt.(*ast.KeyValueExpr)
+					if !ok {
+						continue
+					}
+					ident, ok := kv.Key.(*ast.Ident)
+					if !ok || ident.Name != "Timeout" {
+						continue
+					}
+					lit, isLit := kv.Value.(*ast.BasicLit)
+					hasTimeout = !(isLit && lit.Kind == token.INT && lit.Value == "0")
+				}
+				if !hasTimeout {
+					violations = append(violations, pos(node)+": http.Client must explicitly set non-zero Timeout")
+				}
+			}
+			// 2e. Non-idempotent publishing ActivityOptions (those with HeartbeatTimeout) in
+			// automation.go and workflow_v2.go must explicitly set RetryPolicy{MaximumAttempts: 1}.
+			if (strings.HasSuffix(filename, "/temporalpublishing/automation.go") ||
+				strings.HasSuffix(filename, "/temporalpublishing/workflow_v2.go")) &&
+				isSelector(node.Type, "workflow", "ActivityOptions") {
+				var hasHeartbeat bool
+				var retryPolicy *ast.CompositeLit
+				for _, elt := range node.Elts {
+					kv, ok := elt.(*ast.KeyValueExpr)
+					if !ok {
+						continue
+					}
+					ident, ok := kv.Key.(*ast.Ident)
+					if !ok {
+						continue
+					}
+					if ident.Name == "HeartbeatTimeout" {
+						hasHeartbeat = true
+					}
+					if ident.Name == "RetryPolicy" {
+						if u, ok := kv.Value.(*ast.UnaryExpr); ok {
+							if lit, ok := u.X.(*ast.CompositeLit); ok {
+								retryPolicy = lit
+							}
+						}
+					}
+				}
+				if hasHeartbeat {
+					if retryPolicy == nil {
+						violations = append(violations, pos(node)+": non-idempotent publishing ActivityOptions with HeartbeatTimeout must set RetryPolicy: &temporal.RetryPolicy{MaximumAttempts: 1}")
+					} else {
+						hasMaxAttemptsOne := false
+						for _, elt := range retryPolicy.Elts {
+							kv, ok := elt.(*ast.KeyValueExpr)
+							if !ok {
+								continue
+							}
+							ident, ok := kv.Key.(*ast.Ident)
+							if !ok || ident.Name != "MaximumAttempts" {
+								continue
+							}
+							if lit, ok := kv.Value.(*ast.BasicLit); ok && lit.Kind == token.INT && lit.Value == "1" {
+								hasMaxAttemptsOne = true
+							}
+						}
+						if !hasMaxAttemptsOne {
+							violations = append(violations, pos(retryPolicy)+": non-idempotent publishing RetryPolicy.MaximumAttempts must be literal 1 (no auto-retry on non-idempotent writes)")
+						}
+					}
+				}
+			}
 		}
 		return true
 	})
@@ -370,11 +443,58 @@ func outer(w http.ResponseWriter, r *http.Request) {
 			src:        `package p; import ("net/http"; "time"); func f() *http.Server { return &http.Server{ReadHeaderTimeout: time.Second, MaxHeaderBytes: 0} }`,
 			wantSubstr: "MaxHeaderBytes",
 		},
+		{
+			name:       "http.Client missing Timeout blocked",
+			src:        `package p; import "net/http"; func f() *http.Client { return &http.Client{} }`,
+			wantSubstr: "http.Client must explicitly set non-zero Timeout",
+		},
+		{
+			name:       "http.Client zero Timeout blocked",
+			src:        `package p; import "net/http"; func f() *http.Client { return &http.Client{Timeout: 0} }`,
+			wantSubstr: "http.Client must explicitly set non-zero Timeout",
+		},
 	}
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			violations, _, err := scanGoSourceViolations("synthetic.go", tc.src, tc.checkHTTPAPI)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(violations) == 0 || !strings.Contains(violations[0], tc.wantSubstr) {
+				t.Fatalf("expected violation containing %q, got %v", tc.wantSubstr, violations)
+			}
+		})
+	}
+
+	// Negative controls for Rule 2e (non-idempotent publishing ActivityOptions).
+	for _, tc := range []struct {
+		name       string
+		file       string
+		src        string
+		wantSubstr string
+	}{
+		{
+			name:       "omitted RetryPolicy on HeartbeatTimeout ActivityOptions blocked",
+			file:       "../../internal/temporalpublishing/automation.go",
+			src:        `package temporalpublishing; import ("time"; "go.temporal.io/sdk/workflow"); func f() workflow.ActivityOptions { return workflow.ActivityOptions{HeartbeatTimeout: time.Second} }`,
+			wantSubstr: "must set RetryPolicy",
+		},
+		{
+			name:       "omitted MaximumAttempts on HeartbeatTimeout RetryPolicy blocked",
+			file:       "../../internal/temporalpublishing/workflow_v2.go",
+			src:        `package temporalpublishing; import ("time"; "go.temporal.io/sdk/temporal"; "go.temporal.io/sdk/workflow"); func f() workflow.ActivityOptions { return workflow.ActivityOptions{HeartbeatTimeout: time.Second, RetryPolicy: &temporal.RetryPolicy{InitialInterval: time.Second}} }`,
+			wantSubstr: "MaximumAttempts must be literal 1",
+		},
+		{
+			name:       "MaximumAttempts > 1 on HeartbeatTimeout RetryPolicy blocked",
+			file:       "../../internal/temporalpublishing/workflow_v2.go",
+			src:        `package temporalpublishing; import ("time"; "go.temporal.io/sdk/temporal"; "go.temporal.io/sdk/workflow"); func f() workflow.ActivityOptions { return workflow.ActivityOptions{HeartbeatTimeout: time.Second, RetryPolicy: &temporal.RetryPolicy{MaximumAttempts: 3}} }`,
+			wantSubstr: "MaximumAttempts must be literal 1",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			violations, _, err := scanGoSourceViolations(tc.file, tc.src, false)
 			if err != nil {
 				t.Fatal(err)
 			}

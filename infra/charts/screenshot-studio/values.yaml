@@ -177,7 +177,7 @@ livenessProbe:
 
 readinessProbe:
   httpGet:
-    path: /api/health
+    path: /api/readyz
     port: http
 
 autoscaling:

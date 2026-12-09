@@ -78,3 +78,23 @@ test('positive control: canonical owners are permitted to define their own primi
     []
   )
 })
+
+test('negative control (ADR-0001): blocks Go product domain from importing social/ent or httpapi', () => {
+  const badGoCases = [
+    [
+      'server/internal/product/leak.go',
+      'package product\nimport "github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent"\n',
+    ],
+    [
+      'server/internal/product/cycle.go',
+      'package product\nimport "github.com/PlaybookMediaLLC/screenshot-studio/services/internal/httpapi"\n',
+    ],
+  ]
+  for (const [file, src] of badGoCases) {
+    const v = scanSourceForArchViolations(file, src)
+    assert.ok(
+      v.length > 0 && v[0].includes('Forbidden Go boundary import'),
+      `Expected Go boundary violation for ${file}, got ${JSON.stringify(v)}`
+    )
+  }
+})
