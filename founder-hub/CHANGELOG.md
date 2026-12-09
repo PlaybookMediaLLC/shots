@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.9.0](https://github.com/PlaybookMediaLLC/shots/compare/founder-hub-v1.8.0...founder-hub-v1.9.0) (2026-12-09)
+
+
+### Features
+
+* **founder-hub:** complete Phases 0-3 ($14 tier, dedicated /hub UX, web migration, separate-DB) ([#836](https://github.com/PlaybookMediaLLC/shots/issues/836)) ([e794769](https://github.com/PlaybookMediaLLC/shots/commit/e794769b85d74553cf2224828b11215438e61d89))
+* **guardrails:** harden architecture, runtime invariants, formal checks, and agent instructions ([#834](https://github.com/PlaybookMediaLLC/shots/issues/834)) ([c3b0ecc](https://github.com/PlaybookMediaLLC/shots/commit/c3b0ecc05d1cd495aea2803ef74120903ca77c92))
+
 ## [1.8.0](https://github.com/PlaybookMediaLLC/shots/compare/founder-hub-v1.7.3...founder-hub-v1.8.0) (2026-12-08)
 
 
