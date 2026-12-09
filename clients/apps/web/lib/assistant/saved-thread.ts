@@ -1,8 +1,10 @@
 import { z } from 'zod'
+import { stripOpenUiProtocolForModel } from '@/lib/openui/detect'
 import { INTERNAL_HREF_MAX, internalHref } from './page-context'
 
 /**
- * What a saved thread keeps: the words and links. Cards, Undo and Accept act on
+ * What a saved thread keeps: the words, OpenUI interactive messages (with
+ * Message Protocol context state), and links. Cards, Undo and Accept act on
  * work that is open now, so they are not saved.
  */
 export const savedEntrySchema = z.discriminatedUnion('kind', [
@@ -11,7 +13,7 @@ export const savedEntrySchema = z.discriminatedUnion('kind', [
     // The database cannot store a NUL.
     text: z
       .string()
-      .max(8_000)
+      .max(16_000)
       .transform((text) => text.replaceAll('\u0000', '')),
   }),
   z.object({
@@ -50,17 +52,22 @@ export function savedEntries(entries: readonly unknown[]): SavedEntry[] {
   return kept.slice(start)
 }
 
-/** The model's memory of a resumed thread: conversation turns plus concise summaries of prior edits/posts. */
-export function resumedMemory(entries: readonly SavedEntry[]) {
-  return entries.flatMap((entry) => {
-    if (entry.kind === 'user' || entry.kind === 'assistant') {
-      return [{ content: entry.text, role: entry.kind }]
+/** The model's memory of a resumed thread: conversation turns (with OpenUI markers stripped) plus concise summaries of prior edits/posts. */
+export function resumedMemory(
+  entries: readonly SavedEntry[]
+): Array<{ content: string; role: 'assistant' | 'user' }> {
+  return entries.flatMap((entry): Array<{ content: string; role: 'assistant' | 'user' }> => {
+    if (entry.kind === 'user') {
+      return [{ content: stripOpenUiProtocolForModel(entry.text), role: 'user' }]
+    }
+    if (entry.kind === 'assistant') {
+      return [{ content: stripOpenUiProtocolForModel(entry.text), role: 'assistant' }]
     }
     if (entry.kind === 'change') {
-      return [{ content: `[Applied earlier change: ${entry.text}]`, role: 'assistant' as const }]
+      return [{ content: `[Applied earlier change: ${entry.text}]`, role: 'assistant' }]
     }
     if (entry.kind === 'post') {
-      return [{ content: `[Drafted earlier post: ${entry.text}]`, role: 'assistant' as const }]
+      return [{ content: `[Drafted earlier post: ${entry.text}]`, role: 'assistant' }]
     }
     return []
   })

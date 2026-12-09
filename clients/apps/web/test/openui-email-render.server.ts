@@ -1,0 +1,171 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { stepCountIs, streamText, tool } from 'ai'
+import { z } from 'zod'
+import { createScriptedModel } from '@/lib/ai/models/scripted'
+import { openUiEmailGenerateRequestSchema } from '@/lib/api/contracts/openui'
+import { renderEmailOpenUiProgram } from '@/lib/openui/email-render'
+import {
+  buildShotsEmailOpenUiSystemPrompt,
+  extractBroadcastDraftFromEmailOpenUi,
+  shotsEmailOpenUiJsonSchema,
+} from '@/lib/openui/email-spec'
+import { parseOpenUiReply, validateOpenUiProgram } from '@/lib/openui/protocol'
+import { shotsOpenUiJsonSchema } from '@/lib/openui/spec'
+
+test('renderEmailOpenUiProgram compiles OpenUI EmailDoc to HTML + plaintext with mandatory unsubscribe footer and strict HTML escaping', () => {
+  const program = [
+    'root = EmailDoc("v2.6 Release", "Interactive <script>alert(1)</script> UI in Shots.", [intro, highlights, metrics, cta])',
+    'intro = EmailSection([h1, p1])',
+    'h1 = EmailHeading("Introducing OpenUI & \\"Live\\" Blocks", "lg")',
+    'p1 = EmailParagraph("Every workspace assistant reply can now stream <img src=x onerror=alert(1)> safely.")',
+    'highlights = EmailHighlightList([hi1])',
+    'hi1 = EmailHighlightItem("Streaming UI", "Charts, timelines, and checklists render line-by-line.")',
+    'metrics = EmailMetricStrip([m1])',
+    'm1 = EmailMetric("Token savings", "Up to 67%")',
+    'cta = EmailButton("See what changed", "https://shots.so/changelog")',
+  ].join('\n')
+
+  const rendered = renderEmailOpenUiProgram({
+    postalAddress: '<b>123 Main St</b>',
+    productName: 'Shots <Pro>',
+    program,
+    unsubscribeUrl: 'https://shots.so/api/v1/email/unsubscribe?token=abc',
+  })
+
+  assert.ok(rendered)
+  assert.ok(!rendered.html.includes('<script>'))
+  assert.ok(!rendered.html.includes('<img '))
+  assert.ok(!rendered.html.includes('<b>123 Main St</b>'))
+  assert.match(rendered.html, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/)
+  assert.match(rendered.html, /&lt;img src=x onerror=alert\(1\)&gt;/)
+  assert.match(rendered.html, /Introducing OpenUI &amp; &quot;Live&quot; Blocks/)
+  assert.match(rendered.html, /Shots &lt;Pro&gt;/)
+  assert.match(rendered.html, /&lt;b&gt;123 Main St&lt;\/b&gt;/)
+  assert.match(rendered.html, /Up to 67%/)
+  assert.match(rendered.html, /https:\/\/shots\.so\/changelog/)
+  assert.match(rendered.html, /https:\/\/shots\.so\/api\/v1\/email\/unsubscribe\?token=abc/)
+  assert.match(rendered.text, /Introducing OpenUI/)
+  assert.match(rendered.text, /Unsubscribe/i)
+
+  // Unsafe javascript: CTA and unsubscribe URLs must never appear in href attributes.
+  const unsafeRendered = renderEmailOpenUiProgram({
+    productName: 'Shots',
+    program: program.replace('https://shots.so/changelog', 'javascript:alert(1)'),
+    unsubscribeUrl: 'javascript:alert(2)',
+  })
+  assert.ok(unsafeRendered)
+  assert.ok(!unsafeRendered.html.includes('javascript:'))
+
+  const invalid = renderEmailOpenUiProgram({
+    productName: 'Shots',
+    program: 'root = NotAnEmail("bad")',
+    unsubscribeUrl: 'https://shots.so/api/v1/email/unsubscribe?token=abc',
+  })
+  assert.equal(invalid, null)
+})
+
+test('openUiEmailGenerateRequestSchema enforces brief bounds and HTTPS-only ctaUrl', () => {
+  assert.equal(
+    openUiEmailGenerateRequestSchema.safeParse({
+      brief: 'Shipped OpenUI interactive dashboards.',
+      ctaUrl: 'https://shots.so/changelog',
+      tone: 'product-launch',
+    }).success,
+    true
+  )
+  assert.equal(
+    openUiEmailGenerateRequestSchema.safeParse({
+      brief: 'Shipped OpenUI interactive dashboards.',
+      ctaUrl: 'javascript:alert(1)',
+    }).success,
+    false
+  )
+  assert.equal(
+    openUiEmailGenerateRequestSchema.safeParse({
+      brief: 'Shipped OpenUI interactive dashboards.',
+      ctaUrl: 'http://shots.so/changelog',
+    }).success,
+    false
+  )
+  assert.equal(
+    openUiEmailGenerateRequestSchema.safeParse({
+      brief: 'hi',
+    }).success,
+    false
+  )
+})
+
+test('scripted workspace assistant streams a valid OpenUI Lang dashboard for attention queries', async () => {
+  const result = streamText({
+    messages: [{ content: 'What needs my attention?', role: 'user' }],
+    model: createScriptedModel('scripted'),
+    stopWhen: stepCountIs(4),
+    system: 'Page: Home (/home)',
+    tools: {
+      listRecentWork: tool({
+        execute: async () => ({
+          items: [
+            {
+              href: '/canvas/c1',
+              kind: 'canvas',
+              name: 'Launch Kit Canvas',
+              updatedAt: '2026-12-09T10:00:00.000Z',
+            },
+            {
+              href: '/editor?project=p1',
+              kind: 'screenshot',
+              name: 'Hero Shot',
+              updatedAt: '2026-12-09T09:00:00.000Z',
+            },
+          ],
+          ok: true,
+        }),
+        inputSchema: z.object({}),
+      }),
+      offerLink: tool({
+        execute: async () => ({ ok: true }),
+        inputSchema: z.object({ href: z.string(), label: z.string() }),
+      }),
+    },
+  })
+
+  const reply = await result.text
+  const parsed = parseOpenUiReply(reply, { streaming: false })
+  const openUiBlock = parsed.segments.find((segment) => segment.kind === 'openui')
+  assert.ok(openUiBlock && openUiBlock.kind === 'openui', 'expected an openui fenced block')
+
+  const validation = validateOpenUiProgram(openUiBlock.code, shotsOpenUiJsonSchema, 'Stack')
+  assert.equal(validation.valid, true, JSON.stringify(validation.errors))
+  assert.match(openUiBlock.code, /Launch Kit Canvas/)
+})
+
+test('scripted model streams a valid shots-email@1.0.0 OpenUI EmailDoc that compiles to escaped HTML', async () => {
+  const result = streamText({
+    messages: [
+      {
+        content:
+          'Style tone: product-launch\n\nRelease brief:\nShipped interactive OpenUI dashboards and one-click launch checklists.\n\nPrimary CTA URL: https://shots.so/changelog',
+        role: 'user',
+      },
+    ],
+    model: createScriptedModel('scripted'),
+    system: buildShotsEmailOpenUiSystemPrompt(),
+  })
+
+  const program = await result.text
+  const validation = validateOpenUiProgram(program, shotsEmailOpenUiJsonSchema, 'EmailDoc')
+  assert.equal(validation.valid, true, JSON.stringify(validation.errors))
+
+  const draft = extractBroadcastDraftFromEmailOpenUi(program)
+  assert.ok(draft)
+  assert.equal(draft.ctaUrl, 'https://shots.so/changelog')
+
+  const rendered = renderEmailOpenUiProgram({
+    productName: 'Shots',
+    program,
+    unsubscribeUrl: 'https://shots.so/api/v1/email/unsubscribe?preview=1',
+  })
+  assert.ok(rendered)
+  assert.match(rendered.html, /Shipped interactive OpenUI dashboards/)
+})

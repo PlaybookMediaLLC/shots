@@ -50,6 +50,9 @@ import { writingContext } from '@/lib/write/ai-route'
 import { draftChannelSchema } from '@/lib/write/document'
 import { checkRateLimit } from '@/lib/rate-limit'
 import { voiceInstructions } from '@/lib/write/voice'
+import { validateAndMaybeRepairOpenUiReply } from '@/lib/openui/gateway'
+import { buildShotsAssistantOpenUiPrompt } from '@/lib/openui/prompt'
+import { sanitizeOpenUiModelOutput, stripOpenUiProtocolForModel } from '@/lib/openui/detect'
 
 /** Model steps one HTTP round-trip may take before returning to the browser. */
 const MAX_STEPS = 6
@@ -235,6 +238,11 @@ export async function runWorkspaceAssistantTurn(
     }
 
     const systemParts: string[] = [WORKSPACE_ASSISTANT_INSTRUCTIONS]
+    // Append OpenUI Generative UI instructions on workspace/platform surfaces;
+    // direct visual editors already expose canvas tools and specialized editor cards.
+    if (!hasSurfaceTools) {
+      systemParts.push(buildShotsAssistantOpenUiPrompt({ enableLiveQueries: false }))
+    }
     if (hasSurfaceTools && page.surface && page.surface !== 'none') {
       if (page.surface === 'store-screenshots') {
         systemParts.push(STORE_COPILOT_INSTRUCTIONS)
@@ -254,10 +262,58 @@ export async function runWorkspaceAssistantTurn(
     if (pinned) systemParts.push(pinned)
     systemParts.push(describePage(page))
 
+    // Strip any ]]>openui: protocol markers from every role (string or structured parts) before LLM input.
+    const cleanedMessages = trimMessagesToBudget(trimSnapshots(messages)).map((message) => {
+      if (typeof message.content === 'string') {
+        return { ...message, content: stripOpenUiProtocolForModel(message.content) } as ModelMessage
+      }
+      if (Array.isArray(message.content)) {
+        const cleanedParts = message.content.map((part) => {
+          if (part && typeof part === 'object' && 'type' in part) {
+            if (part.type === 'text' && 'text' in part && typeof part.text === 'string') {
+              return { ...part, text: stripOpenUiProtocolForModel(part.text) }
+            }
+            if (
+              part.type === 'tool-result' &&
+              'output' in part &&
+              part.output &&
+              typeof part.output === 'object' &&
+              'value' in part.output &&
+              typeof part.output.value === 'string'
+            ) {
+              return {
+                ...part,
+                output: { ...part.output, value: stripOpenUiProtocolForModel(part.output.value) },
+              }
+            }
+          }
+          return part
+        })
+        return { ...message, content: cleanedParts } as ModelMessage
+      }
+      return message
+    })
+    const latestUserText = (() => {
+      const last = cleanedMessages.findLast((message) => message.role === 'user')
+      if (!last) return undefined
+      if (typeof last.content === 'string') return last.content
+      if (Array.isArray(last.content)) {
+        return last.content
+          .map((part) =>
+            part && typeof part === 'object' && 'text' in part && typeof part.text === 'string'
+              ? part.text
+              : ''
+          )
+          .filter(Boolean)
+          .join(' ')
+      }
+      return undefined
+    })()
+
     const started = Date.now()
     const result = streamText({
       abortSignal: signal,
-      messages: trimMessagesToBudget(trimSnapshots(messages)),
+      messages: cleanedMessages,
       model: models.tieredModel(effectiveTier, providerEffort, byokApiKey),
       stopWhen: [stepCountIs(MAX_STEPS), isRunStopped(run)],
       system: systemParts.join('\n\n'),
@@ -270,12 +326,49 @@ export async function runWorkspaceAssistantTurn(
       if (part.type === 'text-delta') onEvent?.({ text: part.text, type: 'text' })
       if (part.type === 'tool-call') onEvent?.({ name: part.toolName, type: 'tool' })
     }
-    const [calls, steps, response, text] = await Promise.all([
+    const [calls, steps, response, rawText] = await Promise.all([
       result.toolCalls,
       result.steps,
       result.response,
       result.text,
     ])
+
+    const sanitizedText = sanitizeOpenUiModelOutput(rawText)
+    const reliability = sanitizedText
+      ? await validateAndMaybeRepairOpenUiReply({
+          allowExternalAutofix: !byokApiKey,
+          reply: sanitizedText,
+          signal,
+          surface: page.surface ?? 'none',
+          userPrompt: latestUserText,
+        })
+      : {
+          autofixAttempted: false,
+          errorCodes: [],
+          errorCount: 0,
+          reply: sanitizedText,
+          status: 'no_openui' as const,
+        }
+    const text = reliability.reply
+    const syncedMessages =
+      text !== rawText
+        ? response.messages.map((message, idx) => {
+            if (idx !== response.messages.length - 1 || message.role !== 'assistant') return message
+            if (typeof message.content === 'string') return { ...message, content: text }
+            if (Array.isArray(message.content)) {
+              let replaced = false
+              const nextParts = message.content.map((part) => {
+                if (!replaced && part && typeof part === 'object' && part.type === 'text') {
+                  replaced = true
+                  return { ...part, text }
+                }
+                return part
+              })
+              return { ...message, content: nextParts }
+            }
+            return message
+          })
+        : response.messages
 
     const activeClientSet = new Set(activeClientTools)
     const pendingToolCalls = calls
@@ -298,6 +391,7 @@ export async function runWorkspaceAssistantTurn(
       byok: Boolean(byokApiKey),
       inputTokens: steps.reduce((sum, step) => sum + (step.usage.inputTokens ?? 0), 0),
       ms: Date.now() - started,
+      openui: reliability.status,
       organizationId: access.organizationId,
       outputTokens: steps.reduce((sum, step) => sum + (step.usage.outputTokens ?? 0), 0),
       steps: steps.length,
@@ -309,7 +403,7 @@ export async function runWorkspaceAssistantTurn(
     return {
       done: pendingToolCalls.length === 0,
       links: state.links,
-      messages: response.messages,
+      messages: syncedMessages,
       pendingToolCalls,
       posts: state.posts.slice(0, ASSISTANT_POSTS_MAX),
       text,

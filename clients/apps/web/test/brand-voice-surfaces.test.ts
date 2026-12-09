@@ -34,6 +34,7 @@ const VOICED_SURFACES: Record<string, string> = {
   'lib/ai/agents/editor-assist.ts': 'design versions, which may add a subheadline',
   'lib/ai/assistant/turn.ts': 'text the assistant writes onto an open editing surface',
   'lib/ai/document/chat.ts': 'the post editor’s AI menu, review and inline suggestions',
+  'lib/ai/openui/email.ts': 'OpenUI release broadcast emails',
 }
 
 /** Where a surface's caller loads the voice it passes in. */
@@ -43,6 +44,7 @@ const VOICE_LOADERS = [
   'app/api/store-screenshots/copy/route.ts',
   'app/api/link-preview/suggestions/route.ts',
   'lib/ai/assistant/turn.ts',
+  'lib/ai/openui/email.ts',
 ]
 
 /** Files that mention a model call without making one for copy. */

@@ -12,11 +12,21 @@ import { SidebarLink } from '@/components/platform-shell/SidebarLink'
 import { Button } from '@/components/ui/button'
 import type { AssistantEntry } from '@/lib/assistant/ability'
 import { safeLinkHref } from '@/lib/assistant/page-context'
+import { hasOpenUiContent, stripOpenUiProtocolForModel } from '@/lib/openui/detect'
 import { cn } from '@/lib/utils'
 import { AssistantPost } from './AssistantPost'
-import { useAssistantStore, useCardState } from './assistant-store'
+import { openAssistantWithPrompt, useAssistantStore, useCardState } from './assistant-store'
 
 const AssistantCard = dynamic(() => import('./AssistantCards'), { ssr: false })
+const OpenUiMessage = dynamic(() => import('@/components/openui/OpenUiMessage'), {
+  loading: () => (
+    <div className="inline-flex items-center gap-1.5 py-1 text-xs text-muted-foreground">
+      <SpinnerGapIcon aria-hidden="true" className="size-3 animate-spin" />
+      <span>Loading interactive UI…</span>
+    </div>
+  ),
+  ssr: false,
+})
 
 /** Render inline **bold**, *italic*, `code`, and safe [label](url) links as React elements. */
 function renderInline(text: string): ReactNode[] {
@@ -304,9 +314,23 @@ export function AssistantPending({ thread }: { thread: RefObject<HTMLOListElemen
   useEffect(() => {
     scrollThreadIfPinned(thread.current)
   }, [draft, statusLabel, thread])
+  const isOpenUi = Boolean(draft && hasOpenUiContent(draft, { streaming: true }))
   return draft ? (
-    <li className="max-w-[90%] rounded-2xl bg-foreground/[0.05] px-3 py-2 text-[0.8125rem] leading-relaxed">
-      <FormattedReply text={draft} />
+    <li
+      className={cn(
+        'rounded-2xl bg-foreground/[0.05] px-3 py-2 text-[0.8125rem] leading-relaxed',
+        isOpenUi ? 'w-full' : 'max-w-[90%]'
+      )}
+    >
+      {isOpenUi ? (
+        <OpenUiMessage
+          isStreaming
+          renderMarkdown={(markdown) => <FormattedReply text={markdown} />}
+          text={draft}
+        />
+      ) : (
+        <FormattedReply text={draft} />
+      )}
     </li>
   ) : (
     <li role="status" className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -352,15 +376,21 @@ function ProposalCard({ entry }: { entry: Extract<AssistantEntry, { kind: 'propo
 }
 
 /** Renders a single entry inside the unified Shots Assistant thread. */
-export function AssistantMessage({
+export const AssistantMessage = memo(function AssistantMessage({
   entry,
   canUndo = false,
+  onFollowUp,
+  onPersistStoredMessage,
   onRetry,
   target,
 }: {
   entry: AssistantEntry
   /** This is the newest change and nothing is running. */
   canUndo?: boolean
+  /** Sends a follow-up prompt triggered by an interactive OpenUI action (`@ToAssistant`). */
+  onFollowUp?: (prompt: string) => void
+  /** Persists updated OpenUI Message Protocol text when interactive form/checklist state changes. */
+  onPersistStoredMessage?: (entryId: number, serialized: string) => void
   /** Re-sends a failed prompt when the user clicks Retry. */
   onRetry?: (prompt: string) => void
   /** The part of the surface open now. */
@@ -376,6 +406,9 @@ export function AssistantMessage({
       ? entry
       : null
 
+  const isOpenUiAssistant =
+    entry.kind === 'assistant' && hasOpenUiContent(entry.text, { streaming: false })
+
   const activityStatus =
     entry.kind === 'activity' ? (entry.status ?? (entry.done ? 'done' : 'running')) : null
 
@@ -383,7 +416,9 @@ export function AssistantMessage({
     <li
       className={cn(
         'text-[0.8125rem] leading-relaxed',
-        card || entry.kind === 'post' || entry.kind === 'proposal' ? 'w-full' : 'max-w-[90%]',
+        card || entry.kind === 'post' || entry.kind === 'proposal' || isOpenUiAssistant
+          ? 'w-full'
+          : 'max-w-[90%]',
         entry.kind === 'user' &&
           'justify-self-end rounded-2xl bg-foreground px-3 py-1.5 text-background',
         entry.kind === 'assistant' && 'group rounded-2xl bg-foreground/[0.05] px-3 py-2',
@@ -459,12 +494,27 @@ export function AssistantMessage({
         </div>
       ) : entry.kind === 'assistant' ? (
         <div>
-          <FormattedReply text={entry.text} />
-          <CopyReplyButton text={entry.text} />
+          {isOpenUiAssistant ? (
+            <OpenUiMessage
+              isStreaming={false}
+              onFollowUp={onFollowUp}
+              onPersistStoredMessage={
+                entry.id !== undefined && onPersistStoredMessage
+                  ? (serialized) => onPersistStoredMessage(entry.id!, serialized)
+                  : undefined
+              }
+              onPrefillPrompt={openAssistantWithPrompt}
+              renderMarkdown={(markdown) => <FormattedReply text={markdown} />}
+              text={entry.text}
+            />
+          ) : (
+            <FormattedReply text={entry.text} />
+          )}
+          <CopyReplyButton text={stripOpenUiProtocolForModel(entry.text)} />
         </div>
       ) : 'text' in entry ? (
         entry.text
       ) : null}
     </li>
   )
-}
+})

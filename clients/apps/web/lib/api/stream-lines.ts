@@ -1,8 +1,12 @@
 import { z } from 'zod'
-import type { AssistantStreamLine } from '@/lib/api/contracts/ai'
+import { assistantStreamLineSchema } from '@/lib/api/contracts/ai'
+import { openUiEmailStreamLineSchema } from '@/lib/api/contracts/openui'
+
+/** Any newline-delimited stream payload emitted by Shots AI routes. */
+const streamLineSchema = z.union([assistantStreamLineSchema, openUiEmailStreamLineSchema])
 
 /** Sends one line to the browser. */
-const sendSchema = z.custom<(line: AssistantStreamLine) => void>()
+const sendSchema = z.custom<(line: z.infer<typeof streamLineSchema>) => void>()
 
 /** A byte stream of lines; writing after the browser leaves does nothing. */
 function lineStream() {
@@ -23,7 +27,7 @@ function lineStream() {
       if (open) sink.close()
       open = false
     },
-    write: (line: AssistantStreamLine) => {
+    write: (line: z.infer<typeof streamLineSchema>) => {
       if (open) sink.enqueue(encoder.encode(`${JSON.stringify(line)}\n`))
     },
   }
@@ -58,7 +62,7 @@ export async function streamLines(
   const lines = lineStream()
   const first = Promise.withResolvers<void>()
   let sent = false
-  const send = (line: AssistantStreamLine) => {
+  const send = (line: z.infer<typeof streamLineSchema>) => {
     sent = true
     lines.write(line)
     first.resolve()

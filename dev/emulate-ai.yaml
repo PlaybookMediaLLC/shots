@@ -38,6 +38,23 @@ ai:
     - id: brand
       match: { textContains: brand, tool: getBrand }
       reply: [{ type: tool_call, name: getBrand, arguments: {} }]
+    - id: openui-dashboard
+      match: { textContains: openui }
+      reply:
+        - type: text
+          text: |
+            Here is an interactive OpenUI summary from the local emulator.
+
+            ```openui
+            root = Stack([alert, kpis, actions])
+            alert = Callout("info", "OpenUI emulator active", "Streaming live Shots UI primitives without external model tokens.")
+            kpis = MetricRow([m1, m2])
+            m1 = MetricCard("Renderer", "OpenUI 1.3", "Streaming", "up")
+            m2 = MetricCard("Components", "36", "Shots UI")
+            actions = ButtonGroup([b1, b2])
+            b1 = Button("Open library", @Navigate("/library"), "default")
+            b2 = Button("Copy summary", @CopyText("OpenUI emulator verified", "summary"), "outline")
+            ```
     - id: cut-off
       match: { textContains: cutoff, stream: true }
       fault: { afterChunks: 2, kind: disconnect }
