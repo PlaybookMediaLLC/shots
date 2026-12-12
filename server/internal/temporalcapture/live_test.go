@@ -168,9 +168,29 @@ func (m *memoryObjects) Delete(_ context.Context, key string) error {
 // and a reconnect, token rotation, and revocation. Automation plays the person.
 func TestLiveProviderWorkerAndSignedInCapture(t *testing.T) {
 	raw, port, address, dsn, dir := os.Getenv("CAPTURE_LIVE_SYNTHETIC_ORIGIN"), os.Getenv("CAPTURE_LIVE_SYNTHETIC_PORT"), os.Getenv("TEMPORAL_ADDRESS"), os.Getenv("PUBLISHING_TEST_DATABASE_URL"), os.Getenv("CAPTURE_LIVE_DIR")
+	router := browser.RouterFromEnvironment()
+	if os.Getenv("CAPTURE_LIVE_COMPARE") == "1" {
+		if router == nil || router.Cloudflare == nil || router.Browserbase == nil || raw == "" || port == "" || address == "" || dsn == "" || dir == "" {
+			t.Fatal("comparison requires both providers, the synthetic HTTPS tunnel, Temporal, database and evidence directory")
+		}
+		for _, runtime := range []string{browser.RuntimeCloudflare, browser.RuntimeBrowserbase} {
+			t.Run(runtime, func(t *testing.T) {
+				runProviderJourney(t, router, runtime, raw, port, address, dsn, filepath.Join(dir, runtime))
+			})
+		}
+		return
+	}
 	provider := browser.FromEnvironment()
 	if raw == "" || port == "" || address == "" || dsn == "" || dir == "" || provider == nil {
 		t.Skip("needs the provider, a tunnel, Temporal, and a test database")
+	}
+	runProviderJourney(t, router, browser.RuntimeCloudflare, raw, port, address, dsn, dir)
+}
+
+func runProviderJourney(t *testing.T, router *browser.RuntimeRouter, runtime, raw, port, address, dsn, dir string) {
+	provider := router.ForRuntime(runtime)
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		t.Fatal(err)
 	}
 	origin, err := url.Parse(raw)
 	if err != nil {
@@ -225,7 +245,7 @@ func TestLiveProviderWorkerAndSignedInCapture(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer temporal.Close()
-	repo := product.NewConfiguration(db.Client).WithObjectStore(objects).WithAuthenticatedCapture(browser.Runner{Provider: provider}, keys).WithCaptureDispatcher(&Client{Temporal: temporal})
+	repo := product.NewConfiguration(db.Client).WithObjectStore(objects).WithAuthenticatedCapture(browser.Runner{Provider: router}, keys).WithCaptureDispatcher(&Client{Temporal: temporal})
 	w := worker.New(temporal, TaskQueue, worker.Options{MaxConcurrentActivityExecutionSize: 3})
 	Register(w, &Activities{Store: repo})
 	if err := w.Start(); err != nil {
@@ -253,11 +273,38 @@ func TestLiveProviderWorkerAndSignedInCapture(t *testing.T) {
 	connection := func(id string) *ent.PlatformAppConnection { return db.Client.PlatformAppConnection.GetX(ctx, id) }
 
 	source := "source_" + id
-	created, err := repo.CreateCaptureConnection(ctx, owner, product.CreateCaptureConnectionInput{Name: "Synthetic", SourceAppID: &source, Environment: "production", Origin: raw,
+	created, err := repo.CreateCaptureConnection(ctx, owner, product.CreateCaptureConnectionInput{RuntimeProvider: runtime, Name: "Synthetic", SourceAppID: &source, Environment: "production", Origin: raw,
 		Hosts: []string{origin.Hostname()}, ProtectedPath: "/dashboard", IdentitySelector: "[data-testid=account]", ExpectedAccount: "demo@synthetic.example"})
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Save a safe per-attempt comparison even on a partial run.
+	defer func() {
+		rows, err := db.Client.CaptureAttempt.Query().Where(captureattempt.OrganizationID(org)).Order(ent.Asc(captureattempt.FieldStartedAt)).All(context.Background())
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		report := make([]map[string]any, 0, len(rows))
+		for _, a := range rows {
+			if a.Provider != runtime {
+				t.Errorf("unexpected provider %q", a.Provider)
+			}
+			item := map[string]any{"provider": a.Provider, "attempt": a.AttemptNumber, "status": a.Status, "failureStage": a.FailureStage, "code": a.FailureCode, "closed": a.BrowserClosedAt != nil, "cacheHit": a.CacheHit}
+			if a.CompletedAt != nil && a.StartedAt != nil {
+				item["durationMs"] = a.CompletedAt.Sub(*a.StartedAt).Milliseconds()
+			}
+			report = append(report, item)
+		}
+		data, err := json.MarshalIndent(report, "", "  ")
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		if err := os.WriteFile(filepath.Join(dir, "attempts.json"), data, 0600); err != nil {
+			t.Error(err)
+		}
+	}()
 	// However this test ends, nothing stays open on the provider.
 	t.Cleanup(func() {
 		if err := repo.RevokeCaptureConnection(context.Background(), owner, created.ID); err != nil {
@@ -300,16 +347,7 @@ func TestLiveProviderWorkerAndSignedInCapture(t *testing.T) {
 		waitElement := func(selector string) {
 			t.Helper()
 			if _, err := page.Timeout(45 * time.Second).Element(selector); err != nil {
-				info, _ := page.Info()
-				title, url := "", ""
-				if info != nil {
-					title, url = info.Title, info.URL
-				}
-				text := ""
-				if body, evalErr := pages.First().Context(ctx).Eval(`() => document.body ? document.body.innerText.slice(0, 300) : ''`); evalErr == nil {
-					text = body.Value.Str()
-				}
-				t.Fatalf("no %s: title=%q url=%q signins=%d logins=%d text=%q err=%v", selector, title, url, app.signins.Load(), app.logins.Load(), text, err)
+				t.Fatalf("expected synthetic selector %s, signins=%d logins=%d", selector, app.signins.Load(), app.logins.Load())
 			}
 		}
 		waitElement("#email")
@@ -482,19 +520,26 @@ func TestLiveProviderWorkerAndSignedInCapture(t *testing.T) {
 	if err := repo.RevokeCaptureConnection(ctx, owner, created.ID); err != nil {
 		t.Fatal(err)
 	}
-	if row := connection(created.ID); row.Status != "REVOKED" || row.StateCiphertext != nil {
+	if row := connection(created.ID); row.Status != "REVOKED" || row.StateCiphertext != nil || row.BrowserbaseContextID != nil {
 		t.Fatalf("revoked=%+v", row.Status)
 	}
 	// Nothing reached the app that should not have, across the whole run.
 	if app.socket.Load() != socketBaseline || app.mutate.Load() != mutateBaseline {
 		t.Fatalf("socket=%d mutate=%d, baselines %d and %d", app.socket.Load(), app.mutate.Load(), socketBaseline, mutateBaseline)
 	}
+	if runtime == browser.RuntimeBrowserbase {
+		if db.Client.CaptureAttempt.Query().Where(captureattempt.OrganizationID(org), captureattempt.BrowserSessionIDNotNil(), captureattempt.BrowserClosedAtIsNil()).ExistX(ctx) {
+			t.Fatal("browser release not acknowledged")
+		}
+		return
+	}
+	cf := provider.(*browser.Cloudflare)
 	// Every browser this run opened is closed.
 	var open int
 	waitFor("every provider session closed", 90*time.Second, func() bool {
-		request, _ := http.NewRequestWithContext(ctx, http.MethodGet, provider.Base+"/devtools/session", nil)
-		request.Header.Set("Authorization", "Bearer "+provider.Token)
-		response, err := provider.HTTP.Do(request)
+		request, _ := http.NewRequestWithContext(ctx, http.MethodGet, cf.Base+"/devtools/session", nil)
+		request.Header.Set("Authorization", "Bearer "+cf.Token)
+		response, err := cf.HTTP.Do(request)
 		if err != nil {
 			return false
 		}

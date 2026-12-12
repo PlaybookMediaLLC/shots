@@ -1294,6 +1294,11 @@ func TestPhase3RecipeValidationSearchValueAndAgentRunner(t *testing.T) {
 	navRecipe.Navigation = &Navigation{Objective: "Show analytics", MaxSteps: 3, CreditLimit: 5, UseVision: true}
 	target := Target{Origin: "https://app.example.com", Hosts: []string{"app.example.com"}, ProtectedPath: "/dashboard", ExpectedAccount: "demo@example.com"}
 	runner := &AgentRunner{AgentURL: "https://agent.internal", AgentToken: "secret-tok", HTTP: agentClient}
+	// An initial learning attempt may never delegate proof to the sidecar.
+	// With no provider configured the controller must fail closed.
+	_, localErr := runner.Run(context.Background(), "sess-1", RunInput{Target: target, Recipe: navRecipe, LearnRoute: true, ExpectedRevision: "abc123"})
+	failed(t, localErr, ProviderUnavailable)
+	failed(t, runner.CloseForRuntime(context.Background(), RuntimeBrowserbase, "sess-1"), ProviderUnavailable)
 	reserved := false
 	res, err := runner.Run(context.Background(), "sess-1", RunInput{
 		Target:             target,
@@ -1393,6 +1398,9 @@ func TestRealBrowserPhase3AutonomousVisionFillSequenceAndScroll(t *testing.T) {
 		Viewport:      Viewport{Width: 1024, Height: 700, Scale: 2},
 		Steps:         []Step{{Kind: StepNavigate, Path: "/feature-autonomous"}},
 		Markers:       []string{DefaultZeroConfigMarker},
+		// The account fixture includes a second email outside the cohort panel.
+		// Require that mask on every frame, including before the panel opens.
+		Masks:         []string{"[data-testid=secret]"},
 		OptionalMasks: []string{"[data-private]"},
 		MaskStyle:     MaskStyleBlur,
 		ColorScheme:   ColorSchemeDark,
@@ -1459,6 +1467,9 @@ func TestRealBrowserPhase3AutonomousVisionFillSequenceAndScroll(t *testing.T) {
 	}
 	if a.count("GET /delete") != 0 {
 		t.Fatal("destructive icon button was clicked")
+	}
+	if strings.Contains(res.VisibleTextSample, "private@acme.test") || strings.Contains(res.VisibleTextSample, "ceo@globex.test") {
+		t.Fatal("sequence masks left a visible email in diagnostics")
 	}
 	if res.Width != 2048 || res.Height != 1400 || len(res.Sequence) != 2 {
 		t.Fatalf("dims=%dx%d seq=%d actions=%+v", res.Width, res.Height, len(res.Sequence), res.NavigationActions)

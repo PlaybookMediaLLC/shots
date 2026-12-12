@@ -529,23 +529,23 @@ func init() {
 	captureattemptFields := schema.CaptureAttempt{}.Fields()
 	_ = captureattemptFields
 	// captureattemptDescFencingToken is the schema descriptor for fencing_token field.
-	captureattemptDescFencingToken := captureattemptFields[16].Descriptor()
+	captureattemptDescFencingToken := captureattemptFields[17].Descriptor()
 	// captureattempt.DefaultFencingToken holds the default value on creation for the fencing_token field.
 	captureattempt.DefaultFencingToken = captureattemptDescFencingToken.Default.(int64)
 	// captureattemptDescRefusedRequests is the schema descriptor for refused_requests field.
-	captureattemptDescRefusedRequests := captureattemptFields[17].Descriptor()
+	captureattemptDescRefusedRequests := captureattemptFields[18].Descriptor()
 	// captureattempt.DefaultRefusedRequests holds the default value on creation for the refused_requests field.
 	captureattempt.DefaultRefusedRequests = captureattemptDescRefusedRequests.Default.(int)
 	// captureattemptDescCacheHit is the schema descriptor for cache_hit field.
-	captureattemptDescCacheHit := captureattemptFields[22].Descriptor()
+	captureattemptDescCacheHit := captureattemptFields[23].Descriptor()
 	// captureattempt.DefaultCacheHit holds the default value on creation for the cache_hit field.
 	captureattempt.DefaultCacheHit = captureattemptDescCacheHit.Default.(bool)
 	// captureattemptDescCreatedAt is the schema descriptor for created_at field.
-	captureattemptDescCreatedAt := captureattemptFields[23].Descriptor()
+	captureattemptDescCreatedAt := captureattemptFields[24].Descriptor()
 	// captureattempt.DefaultCreatedAt holds the default value on creation for the created_at field.
 	captureattempt.DefaultCreatedAt = captureattemptDescCreatedAt.Default.(func() time.Time)
 	// captureattemptDescUpdatedAt is the schema descriptor for updated_at field.
-	captureattemptDescUpdatedAt := captureattemptFields[24].Descriptor()
+	captureattemptDescUpdatedAt := captureattemptFields[25].Descriptor()
 	// captureattempt.DefaultUpdatedAt holds the default value on creation for the updated_at field.
 	captureattempt.DefaultUpdatedAt = captureattemptDescUpdatedAt.Default.(func() time.Time)
 	// captureattempt.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.

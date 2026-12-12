@@ -124,23 +124,34 @@ func (c *Configuration) dispatchCaptureConnection(ctx context.Context, org, id s
 	return c.captureDispatcher.StartCaptureConnection(ctx, org, id)
 }
 
+// CaptureAttemptRecord exposes no session identifiers, URLs, account data or runner IDs.
+type CaptureAttemptRecord struct {
+	AttemptNumber int                          `json:"attemptNumber"`
+	Provider      string                       `json:"provider"`
+	Status        string                       `json:"status"`
+	FailureStage  *captureattempt.FailureStage `json:"failureStage"`
+	FailureCode   *string                      `json:"failureCode"`
+	CacheHit      bool                         `json:"cacheHit"`
+}
+
 // CaptureJobRecord is a job's status: IDs and safe codes, no browser state.
 type CaptureJobRecord struct {
-	ID                string    `json:"id"`
-	RecipeID          string    `json:"recipeId"`
-	RecipeVersion     int       `json:"recipeVersion"`
-	Kind              string    `json:"kind"`
-	Phase             string    `json:"phase"`
-	SurfaceID         *string   `json:"surfaceId"`
-	ConnectionID      *string   `json:"connectionId"`
-	DeploymentEventID *string   `json:"deploymentEventId"`
-	ExpectedRevision  *string   `json:"expectedRevision"`
-	SurfaceCaptureID  *string   `json:"surfaceCaptureId"`
-	AssetID           *string   `json:"assetId"`
-	FailureCode       *string   `json:"failureCode"`
-	Attempts          int       `json:"attempts"`
-	CreatedAt         time.Time `json:"createdAt"`
-	UpdatedAt         time.Time `json:"updatedAt"`
+	ID                string                 `json:"id"`
+	RecipeID          string                 `json:"recipeId"`
+	RecipeVersion     int                    `json:"recipeVersion"`
+	Kind              string                 `json:"kind"`
+	Phase             string                 `json:"phase"`
+	SurfaceID         *string                `json:"surfaceId"`
+	ConnectionID      *string                `json:"connectionId"`
+	DeploymentEventID *string                `json:"deploymentEventId"`
+	ExpectedRevision  *string                `json:"expectedRevision"`
+	SurfaceCaptureID  *string                `json:"surfaceCaptureId"`
+	AssetID           *string                `json:"assetId"`
+	FailureCode       *string                `json:"failureCode"`
+	AttemptHistory    []CaptureAttemptRecord `json:"attemptHistory,omitempty"`
+	Attempts          int                    `json:"attempts"`
+	CreatedAt         time.Time              `json:"createdAt"`
+	UpdatedAt         time.Time              `json:"updatedAt"`
 	// ReleaseChange is what a release-matched capture was steered to show.
 	ReleaseChange *string `json:"releaseChange"`
 	// NavigationActions is the newest attempt's AI path: control kinds and paths.
@@ -155,9 +166,37 @@ type CaptureJobRecord struct {
 	MotionClipAssetID *string `json:"motionClipAssetId,omitempty"`
 }
 
+func validCaptureRunnerFailure(code browser.Code) bool {
+	switch code {
+	case browser.NeedsAuth, browser.SignInIncomplete, browser.SessionRestoreFailed, browser.WrongAccount,
+		browser.WaitingForDeployment, browser.DeploymentUnverified, browser.MarkerMissing, browser.ForbiddenView,
+		browser.MaskMissing, browser.OriginRefused, browser.RecipeInvalid, browser.ImageInvalid, browser.PageFailed,
+		browser.ProviderUnavailable, browser.NavigationUnavailable, browser.NavigationUnconfigured, browser.NavigationFailed,
+		browser.NavigationInvalid, browser.NavigationLimit, browser.NavigationBudget, browser.NavigationRetryLimit, browser.CaptureUnverified:
+		return true
+	}
+	return false
+}
+
+// Legacy private runners could send arbitrary text, including signed URLs.
+// Filter stored diagnostics on read as well as new runner results on write.
+func publicCaptureFailure(code *string) *string {
+	if code == nil || validCaptureRunnerFailure(browser.Code(*code)) {
+		return code
+	}
+	switch *code {
+	case string(browser.StorageLimit), captureSuperseded, "cancelled", "deadline_exceeded",
+		"connection_missing", "connection_revoked", "stale_authorization", "fenced", "fenced_by_write_lease",
+		"lease_expired", "workspace_unavailable", "surface_missing", "recipe_missing", "recipe_archived",
+		"deployment_missing", "source_inactive", "installation_suspended", "installation_deleted":
+		return code
+	}
+	return nil
+}
+
 func captureJobRecord(row *ent.CaptureJob) CaptureJobRecord {
 	return CaptureJobRecord{ID: row.ID, RecipeID: row.RecipeID, RecipeVersion: row.RecipeVersion, Kind: string(row.Kind), Phase: string(row.Phase), SurfaceID: row.SurfaceID, ConnectionID: row.AppConnectionID,
-		DeploymentEventID: row.DeploymentEventID, ExpectedRevision: row.ExpectedRevision, SurfaceCaptureID: row.SurfaceCaptureID, AssetID: row.AssetID, FailureCode: row.FailureCode, Attempts: row.Attempts, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
+		DeploymentEventID: row.DeploymentEventID, ExpectedRevision: row.ExpectedRevision, SurfaceCaptureID: row.SurfaceCaptureID, AssetID: row.AssetID, FailureCode: publicCaptureFailure(row.FailureCode), Attempts: row.Attempts, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
 		ReleaseChange: row.ObjectiveEvidence, SequenceAssetIDs: row.SequenceAssetIds, TargetOriginOverride: row.TargetOriginOverride, MotionClipAssetID: row.MotionClipAssetID}
 }
 
@@ -173,19 +212,32 @@ func (c *Configuration) withNavigation(ctx context.Context, org string, records 
 	attempts, err := c.client.CaptureAttempt.Query().Where(
 		captureattempt.OrganizationID(org),
 		captureattempt.CaptureJobIDIn(ids...),
-		captureattempt.Or(captureattempt.NavigationActionsNotNil(), captureattempt.FocusBoxNotNil()),
 	).Select(
 		captureattempt.FieldCaptureJobID,
 		captureattempt.FieldAttemptNumber,
+		captureattempt.FieldProvider,
+		captureattempt.FieldStatus,
+		captureattempt.FieldFailureCode,
+		captureattempt.FieldFailureStage,
+		captureattempt.FieldCacheHit,
 		captureattempt.FieldNavigationActions,
 		captureattempt.FieldFocusBox,
 	).Order(ent.Asc(captureattempt.FieldAttemptNumber)).All(ctx)
 	if err != nil {
 		return err
 	}
+	history := map[string][]CaptureAttemptRecord{}
 	paths := map[string][]map[string]string{}
 	focuses := map[string]map[string]float64{}
 	for _, attempt := range attempts {
+		provider, _, _ := strings.Cut(attempt.Provider, ":")
+		if !browser.ValidRuntimeProvider(provider) || provider == "" {
+			provider = "unknown"
+		}
+		history[attempt.CaptureJobID] = append(history[attempt.CaptureJobID], CaptureAttemptRecord{
+			AttemptNumber: attempt.AttemptNumber, Provider: provider, Status: string(attempt.Status),
+			FailureStage: attempt.FailureStage, FailureCode: publicCaptureFailure(attempt.FailureCode), CacheHit: attempt.CacheHit,
+		})
 		if len(attempt.NavigationActions) > 0 {
 			paths[attempt.CaptureJobID] = attempt.NavigationActions
 		}
@@ -194,6 +246,7 @@ func (c *Configuration) withNavigation(ctx context.Context, org string, records 
 		}
 	}
 	for i := range records {
+		records[i].AttemptHistory = history[records[i].ID]
 		records[i].NavigationActions = paths[records[i].ID]
 		records[i].FocusBox = focuses[records[i].ID]
 	}
@@ -613,12 +666,14 @@ func (c *Configuration) captureEligibility(ctx context.Context, tx *ent.Tx, job 
 
 // captureClaim is what an attempt holds while it works outside a transaction.
 type captureClaim struct {
-	job        *ent.CaptureJob
-	attempt    *ent.CaptureAttempt
-	connection *ent.PlatformAppConnection
-	recipe     *ent.CaptureRecipe
-	token      int64
-	readShared bool
+	job            *ent.CaptureJob
+	attempt        *ent.CaptureAttempt
+	connection     *ent.PlatformAppConnection
+	recipe         *ent.CaptureRecipe
+	stage          captureattempt.FailureStage
+	replayRejected bool
+	token          int64
+	readShared     bool
 	// reusedAsset is an image an earlier attempt stored but did not commit.
 	reusedAsset *ent.CaptureAttempt
 }
@@ -811,15 +866,22 @@ func (c *Configuration) claimCaptureJob(ctx context.Context, org, id string) (*c
 	if err != nil {
 		return nil, nil, err
 	}
+	provider := connection.RuntimeProvider
+	if provider == "" {
+		provider = browser.RuntimeCloudflare
+	}
+	if reused != nil {
+		provider = reused.Provider
+	}
 	attempt, err := tx.CaptureAttempt.Create().SetID(cuid.New()).SetOrganizationID(org).SetCaptureJobID(job.ID).SetRecipeID(job.RecipeID).SetRecipeVersion(job.RecipeVersion).SetSourceURL(connection.Origin).
-		SetProvider("browser").SetStatus(captureattempt.StatusRUNNING).SetStartedAt(now).SetAttemptNumber(job.Attempts).SetFencingToken(token).Save(ctx)
+		SetProvider(provider).SetStatus(captureattempt.StatusRUNNING).SetStartedAt(now).SetAttemptNumber(job.Attempts).SetFencingToken(token).Save(ctx)
 	if err != nil {
 		return nil, nil, err
 	}
 	if err := tx.Commit(); err != nil {
 		return nil, nil, err
 	}
-	return &captureClaim{job: job, attempt: attempt, connection: connection, recipe: recipe, token: token, readShared: readShared, reusedAsset: reused}, nil, nil
+	return &captureClaim{stage: captureattempt.FailureStageConfiguration, job: job, attempt: attempt, connection: connection, recipe: recipe, token: token, readShared: readShared, reusedAsset: reused}, nil, nil
 }
 
 // parkCaptureJob stops a job until a person signs in again. It holds no browser
@@ -862,6 +924,9 @@ type captureQualityMeta struct {
 	phashHex          string
 	baselineDiffRatio *float64
 	baselineCaptureID *string
+	objectiveKey      string
+	steps             []browser.CompiledStep
+	cacheHit          bool
 }
 
 // RunCaptureJob performs one attempt: claim, browse, store, commit. Browser
@@ -889,21 +954,55 @@ func (c *Configuration) RunCaptureJob(ctx context.Context, org, id string) (*Cap
 		}
 		return c.commitCapture(ctx, claim, nil, *claim.reusedAsset.AssetID, reusedSeq, claim.reusedAsset.ObservedRevision, false, nil)
 	}
-	recipe, err := decodeCaptureRecipe(claim.recipe)
-	if err != nil {
-		return c.failCapture(ctx, claim, &browser.Failure{Code: browser.RecipeInvalid})
-	}
 	previewOrigin := ""
 	if claim.job.TargetOriginOverride != nil {
 		previewOrigin = *claim.job.TargetOriginOverride
 	}
 	runtime, target, targetErr := c.resolveCaptureRuntimeAndTarget(ctx, claim.connection, previewOrigin)
+	if runtime == "" {
+		runtime = "unknown"
+	}
+	if runtime != claim.attempt.Provider {
+		if err := c.client.CaptureAttempt.UpdateOneID(claim.attempt.ID).SetProvider(runtime).Exec(ctx); err != nil {
+			return nil, err
+		}
+		claim.attempt.Provider = runtime
+	}
 	if targetErr != nil {
 		return c.failCapture(ctx, claim, &browser.Failure{Code: browser.ProviderUnavailable})
 	}
-	if runtime == browser.RuntimePrivateRunner {
-		return c.preparePrivateCapture(ctx, claim, target, recipe)
+	recipe, err := decodeCaptureRecipe(claim.recipe)
+	if err != nil {
+		return c.failCapture(ctx, claim, &browser.Failure{Code: browser.RecipeInvalid})
 	}
+	if previewOrigin != "" && target.PreviewOrigin != previewOrigin {
+		return c.failCapture(ctx, claim, &browser.Failure{Code: browser.OriginRefused})
+	}
+	claim.stage = captureattempt.FailureStageNavigation
+	var cachedSteps []browser.CompiledStep
+	objectiveKey := claim.routeKey(recipe, target.EffectiveOrigin())
+	if objectiveKey != "" {
+		// A rejected replay stays bypassed for this job, including after a
+		// deployment wait or transient outage during fresh discovery.
+		rejected := false
+		if claim.job.Attempts > 1 {
+			rejected, err = c.client.CaptureAttempt.Query().Where(captureattempt.OrganizationID(org), captureattempt.CaptureJobID(id), captureattempt.CacheHit(true), captureattempt.FailureCode(string(browser.CaptureUnverified))).Exist(ctx)
+			if err != nil {
+				return c.failCapture(ctx, claim, err)
+			}
+		}
+		if !rejected {
+			cachedSteps, err = c.loadCachedSteps(ctx, org, claim.recipe.ID, *claim.recipe.DefinitionHash, objectiveKey)
+			if err != nil {
+				return c.failCapture(ctx, claim, err)
+			}
+		}
+	}
+	if runtime == browser.RuntimePrivateRunner {
+		claim.stage = captureattempt.FailureStageAllocation
+		return c.preparePrivateCapture(ctx, claim, target, recipe, cachedSteps)
+	}
+	claim.stage = captureattempt.FailureStageAuthentication
 	if claim.connection.StateCiphertext == nil {
 		return c.failCapture(ctx, claim, &browser.Failure{Code: browser.NeedsAuth})
 	}
@@ -922,14 +1021,16 @@ func (c *Configuration) RunCaptureJob(ctx context.Context, org, id string) (*Cap
 		return c.failCapture(ctx, claim, &browser.Failure{Code: browser.NeedsAuth})
 	}
 	navigate := c.captureNavigator(claim, recipe.Navigation)
-	if recipe.Navigation != nil && navigate == nil {
+	if recipe.Navigation != nil && navigate == nil && len(cachedSteps) == 0 {
 		return c.failCapture(ctx, claim, &browser.Failure{Code: browser.NavigationUnconfigured})
 	}
+	claim.stage = captureattempt.FailureStageDeployment
 	if claim.job.DeploymentEventID != nil && (previewOrigin != "" || os.Getenv("PLATFORM_CAPTURE_READINESS_PROBES") == "true") {
 		if !c.verifyDeploymentTargetReady(ctx, target) {
 			return c.failCapture(ctx, claim, &browser.Failure{Code: browser.WaitingForDeployment})
 		}
 	}
+	claim.stage = captureattempt.FailureStageAllocation
 	var releaseSlot func()
 	if c.browserSemaphore != nil {
 		release, acquired, semErr := c.browserSemaphore.Acquire(ctx, captureLease)
@@ -972,20 +1073,8 @@ func (c *Configuration) RunCaptureJob(ctx context.Context, org, id string) (*Cap
 	if claim.job.ExpectedRevision != nil {
 		expected = *claim.job.ExpectedRevision
 	}
-	var cachedSteps []browser.CompiledStep
-	objectiveKey := ""
-	if recipe.Navigation != nil {
-		objectiveKey = recipe.Navigation.Objective
-		if claim.job.ObjectiveEvidence != nil {
-			objectiveKey += "|" + *claim.job.ObjectiveEvidence
-		}
-		recipeHash := ""
-		if claim.recipe.DefinitionHash != nil {
-			recipeHash = *claim.recipe.DefinitionHash
-		}
-		cachedSteps = c.loadCachedSteps(ctx, org, claim.recipe.ID, recipeHash, objectiveKey)
-	}
 	runInput := browser.RunInput{
+		LearnRoute:         objectiveKey != "",
 		Target:             target,
 		Recipe:             recipe,
 		State:              state,
@@ -994,6 +1083,7 @@ func (c *Configuration) RunCaptureJob(ctx context.Context, org, id string) (*Cap
 		ReserveExternalRun: c.reserveExternalNavigation(claim, recipe.Navigation),
 		CachedSteps:        cachedSteps,
 	}
+	claim.stage = captureattempt.FailureStageCapture
 	var result *browser.RunResult
 	var runErr error
 	if rr, ok := c.captureRunner.(runtimeCaptureRunner); ok {
@@ -1018,6 +1108,53 @@ func (c *Configuration) RunCaptureJob(ctx context.Context, org, id string) (*Cap
 	return c.evaluateAndCommitCapture(ctx, claim, recipe, result, state, target.EffectiveOrigin(), stale, objectiveKey, nil)
 }
 
+// A versioned recipe with a distinct marker or separate vision check may
+// teach a route. Keep unverified changes isolated from other release goals.
+func (claim *captureClaim) routeKey(recipe browser.Recipe, origin string) string {
+	if recipe.Navigation == nil || claim.recipe.DefinitionHash == nil || (!recipe.HasFeatureMarker() && !recipe.VerifyWithVision) {
+		return ""
+	}
+	change := ""
+	if !recipe.VerifyWithVision {
+		change = optionalText(claim.job.ObjectiveEvidence)
+	}
+	return fmt.Sprintf("v2:%s:%d:%s:%s:%s", claim.connection.ID, claim.job.ConnectionGeneration, claim.connection.Environment, origin, change)
+}
+
+func captureFailureStage(stage captureattempt.FailureStage, code browser.Code) captureattempt.FailureStage {
+	if stage == captureattempt.FailureStageVerification || stage == captureattempt.FailureStageStorage {
+		return stage
+	}
+	switch code {
+	case browser.WrongAccount, browser.NeedsAuth, browser.SignInIncomplete, browser.SessionRestoreFailed:
+		return captureattempt.FailureStageAuthentication
+	case browser.DeploymentUnverified, browser.WaitingForDeployment:
+		return captureattempt.FailureStageDeployment
+	case browser.NavigationUnavailable, browser.NavigationUnconfigured, browser.NavigationFailed, browser.NavigationInvalid, browser.NavigationLimit, browser.NavigationBudget, browser.NavigationRetryLimit:
+		return captureattempt.FailureStageNavigation
+	case browser.MarkerMissing, browser.ForbiddenView, browser.ImageInvalid, browser.CaptureUnverified, browser.MaskMissing:
+		return captureattempt.FailureStageVerification
+	case browser.RecipeInvalid:
+		return captureattempt.FailureStageConfiguration
+	}
+	if stage == "" {
+		return captureattempt.FailureStageCapture
+	}
+	return stage
+}
+
+// A repeated completion can also arrive after the sweeper expired the
+// attempt, before a fresh claim. Keep its workflow alive for that claim.
+func completedAttemptOutcome(job *ent.CaptureJob, token int64) *CaptureJobOutcome {
+	if job.FencingToken == token {
+		switch job.Phase {
+		case capturejob.PhaseQUEUED, capturejob.PhaseWAITING_DEPLOYMENT, capturejob.PhaseRUNNING:
+			return captureRetry(job.Attempts)
+		}
+	}
+	return captureDone()
+}
+
 // failCapture records why an attempt ended and releases the lease.
 func (c *Configuration) failCapture(ctx context.Context, claim *captureClaim, cause error) (*CaptureJobOutcome, error) {
 	code := browser.ProviderUnavailable
@@ -1036,12 +1173,19 @@ func (c *Configuration) failCapture(ctx context.Context, claim *captureClaim, ca
 	if err != nil {
 		return nil, err
 	}
-	if err := tx.CaptureAttempt.UpdateOneID(claim.attempt.ID).SetStatus(captureattempt.StatusFAILED).SetFailureCode(string(code)).SetCompletedAt(now).Exec(ctx); err != nil {
+	changed, err := tx.CaptureAttempt.Update().Where(captureattempt.ID(claim.attempt.ID), captureattempt.OrganizationID(claim.job.OrganizationID),
+		captureattempt.CaptureJobID(claim.job.ID), captureattempt.FencingToken(claim.token), captureattempt.StatusEQ(captureattempt.StatusRUNNING)).
+		SetStatus(captureattempt.StatusFAILED).SetFailureCode(string(code)).SetFailureStage(captureFailureStage(claim.stage, code)).
+		SetCacheHit(claim.attempt.CacheHit).SetCompletedAt(now).Save(ctx)
+	if err != nil {
 		return nil, err
 	}
 	job, err := tx.CaptureJob.Get(ctx, claim.job.ID)
 	if err != nil {
 		return nil, err
+	}
+	if changed == 0 {
+		return completedAttemptOutcome(job, claim.token), tx.Commit()
 	}
 	// Superseded by a cancellation, revocation, or a newer attempt: its record stands.
 	if job.Phase != capturejob.PhaseRUNNING || job.FencingToken != claim.token {
@@ -1085,7 +1229,7 @@ func (c *Configuration) failCapture(ctx context.Context, claim *captureClaim, ca
 		if err := c.triggerCaptureAuthRecovery(ctx, tx, job, connection, string(code), now); err != nil {
 			return nil, err
 		}
-	case failure != nil && failure.Retryable() && (job.DeadlineAt == nil || job.DeadlineAt.After(now)):
+	case failure != nil && (failure.Retryable() || (claim.replayRejected && job.NavigationAttempts == 0)) && (job.DeadlineAt == nil || job.DeadlineAt.After(now)):
 		phase := capturejob.PhaseQUEUED
 		if code == browser.WaitingForDeployment || code == browser.DeploymentUnverified {
 			phase = capturejob.PhaseWAITING_DEPLOYMENT
@@ -1129,7 +1273,9 @@ func (c *Configuration) commitCapture(ctx context.Context, claim *captureClaim, 
 	// so KMS network latency never holds PostgreSQL row locks or pool slots.
 	var preSealedState string
 	var preSealedKMS string
-	if rotated != nil && !claim.readShared {
+	// Shared readers never write the remote profile. A rotated portable
+	// credential still needs to survive, subject to the revision CAS below.
+	if rotated != nil {
 		body, err := rotated.Marshal()
 		if err != nil {
 			return nil, err
@@ -1163,7 +1309,9 @@ func (c *Configuration) commitCapture(ctx context.Context, claim *captureClaim, 
 	// An attempt that lost its authority writes nothing but its own failure. It
 	// still gives back a lease it holds, so other jobs need not wait for it to expire.
 	lost := func(code string, notify bool) (*CaptureJobOutcome, error) {
-		if err := tx.CaptureAttempt.UpdateOneID(claim.attempt.ID).SetStatus(captureattempt.StatusFAILED).SetFailureCode(code).SetCompletedAt(now).Exec(ctx); err != nil {
+		if err := tx.CaptureAttempt.Update().Where(captureattempt.ID(claim.attempt.ID), captureattempt.OrganizationID(org),
+			captureattempt.CaptureJobID(job.ID), captureattempt.FencingToken(claim.token), captureattempt.StatusEQ(captureattempt.StatusRUNNING)).
+			SetStatus(captureattempt.StatusFAILED).SetFailureCode(code).SetFailureStage(captureattempt.FailureStageCommit).SetCompletedAt(now).Exec(ctx); err != nil {
 			return nil, err
 		}
 		if !claim.readShared && connection.LeaseToken == claim.token && connection.LeaseJobID != nil && *connection.LeaseJobID == job.ID {
@@ -1191,7 +1339,7 @@ func (c *Configuration) commitCapture(ctx context.Context, claim *captureClaim, 
 	if !fenced && writeLeaseFenced {
 		// An exclusive auth write lease began while this shared read-only capture was in flight.
 		// Requeue the job cleanly so it is never stranded in RUNNING until deadline.
-		if err := tx.CaptureAttempt.UpdateOneID(claim.attempt.ID).SetStatus(captureattempt.StatusFAILED).SetFailureCode("fenced_by_write_lease").SetCompletedAt(now).Exec(ctx); err != nil {
+		if err := tx.CaptureAttempt.UpdateOneID(claim.attempt.ID).SetStatus(captureattempt.StatusFAILED).SetFailureCode("fenced_by_write_lease").SetFailureStage(captureattempt.FailureStageCommit).SetCompletedAt(now).Exec(ctx); err != nil {
 			return nil, err
 		}
 		if err := job.Update().SetPhase(capturejob.PhaseQUEUED).SetStatus(capturejob.StatusQUEUED).SetFailureCode("fenced_by_write_lease").Exec(ctx); err != nil {
@@ -1290,6 +1438,13 @@ func (c *Configuration) commitCapture(ctx context.Context, claim *captureClaim, 
 	if err := appendConfigurationAudit(ctx, tx, actor, "product.capture_job_succeeded", "capture_job", job.ID, map[string]any{"kind": string(job.Kind), "recipeVersion": job.RecipeVersion, "rotatedState": rotated != nil && !stale}); err != nil {
 		return nil, err
 	}
+	// lockCaptureConnection serializes updates to this recipe's cache. Publish
+	// only with the winning attempt, in the very same transaction.
+	if qMeta != nil && qMeta.objectiveKey != "" && len(qMeta.steps) > 0 && claim.recipe.DefinitionHash != nil {
+		if err := saveCachedSteps(ctx, tx, org, claim.recipe.ID, *claim.recipe.DefinitionHash, qMeta.objectiveKey, qMeta.steps, qMeta.cacheHit); err != nil {
+			return nil, err
+		}
+	}
 	// Queue delay plus capture time, the measure the RFC asks for, with safe fields only.
 	slog.Info("capture job succeeded", "job", job.ID, "kind", string(job.Kind), "attempts", job.Attempts, "seconds", int(now.Sub(claim.job.CreatedAt).Seconds()))
 	if err := tx.Commit(); err != nil {
@@ -1335,23 +1490,30 @@ func (c *Configuration) recordJobCapture(ctx context.Context, tx *ent.Tx, actor 
 }
 
 // openCaptureSessions lists browsers a connection's attempts may still hold.
-func openCaptureSessions(ctx context.Context, tx *ent.Tx, org, connectionID string) ([]string, error) {
+func openCaptureSessions(ctx context.Context, tx *ent.Tx, org, connectionID string) ([]*ent.CaptureAttempt, error) {
 	jobs, err := tx.CaptureJob.Query().Where(capturejob.OrganizationID(org), capturejob.AppConnectionID(connectionID), capturejob.PhaseEQ(capturejob.PhaseRUNNING)).IDs(ctx)
 	if err != nil || len(jobs) == 0 {
 		return nil, err
 	}
-	attempts, err := tx.CaptureAttempt.Query().Where(captureattempt.CaptureJobIDIn(jobs...), captureattempt.BrowserSessionIDNotNil(), captureattempt.BrowserClosedAtIsNil()).All(ctx)
-	if err != nil {
-		return nil, err
-	}
-	sessions := make([]string, 0, len(attempts))
-	for _, attempt := range attempts {
-		if strings.HasPrefix(*attempt.BrowserSessionID, "private:") {
-			continue
+	return tx.CaptureAttempt.Query().Where(captureattempt.OrganizationID(org), captureattempt.CaptureJobIDIn(jobs...), captureattempt.BrowserSessionIDNotNil(), captureattempt.BrowserClosedAtIsNil()).All(ctx)
+}
+
+// Older attempts stored only "browser". Use the router's unqualified close
+// for those, since a 404 from today's default doesn't prove ownership.
+func (c *Configuration) closeCaptureAttempt(ctx context.Context, attempt *ent.CaptureAttempt) error {
+	session := *attempt.BrowserSessionID
+	if !strings.HasPrefix(session, "private:") {
+		var err error
+		if browser.ValidRuntimeProvider(attempt.Provider) {
+			err = c.closeForRuntime(ctx, attempt.Provider, session)
+		} else {
+			err = c.captureRunner.Close(ctx, session)
 		}
-		sessions = append(sessions, *attempt.BrowserSessionID)
+		if err != nil {
+			return err
+		}
 	}
-	return sessions, nil
+	return c.client.CaptureAttempt.Update().Where(captureattempt.ID(attempt.ID), captureattempt.OrganizationID(attempt.OrganizationID), captureattempt.BrowserSessionID(session), captureattempt.BrowserClosedAtIsNil()).SetBrowserClosedAt(time.Now().UTC()).Exec(ctx)
 }
 
 // ReclaimCaptureResources closes browsers a crashed worker left open, ends
@@ -1368,14 +1530,8 @@ func (c *Configuration) ReclaimCaptureResources(ctx context.Context) error {
 			return err
 		}
 		for _, attempt := range attempts {
-			if !strings.HasPrefix(*attempt.BrowserSessionID, "private:") {
-				if err := c.captureRunner.Close(ctx, *attempt.BrowserSessionID); err != nil {
-					slog.Warn("abandoned capture browser not closed", "attempt", attempt.ID)
-					continue
-				}
-			}
-			if err := attempt.Update().SetBrowserClosedAt(now).Exec(ctx); err != nil {
-				return err
+			if err := c.closeCaptureAttempt(ctx, attempt); err != nil {
+				slog.Warn("abandoned capture browser not closed", "attempt", attempt.ID)
 			}
 		}
 		connections, err := c.client.PlatformAppConnection.Query().Where(platformappconnection.ConnectExpiresAtLT(now), platformappconnection.ConnectSessionIDNotNil()).Limit(50).All(ctx)
@@ -1387,7 +1543,10 @@ func (c *Configuration) ReclaimCaptureResources(ctx context.Context) error {
 				slog.Warn("expired capture sign-in not closed", "connection", connection.ID)
 				continue
 			}
-			update := connection.Update().SetFailureCode("connect_expired").ClearConnectIntentID().ClearConnectUserID().ClearConnectSessionID().ClearConnectExpiresAt().ClearConnectPhase()
+			update := c.client.PlatformAppConnection.Update().Where(platformappconnection.ID(connection.ID), platformappconnection.OrganizationID(connection.OrganizationID), platformappconnection.StatusEQ(connection.Status), platformappconnection.ConnectSessionID(*connection.ConnectSessionID), platformappconnection.ConnectExpiresAtLT(now)).ClearConnectIntentID().ClearConnectUserID().ClearConnectSessionID().ClearConnectExpiresAt().ClearConnectPhase()
+			if connection.ConnectIntentID != nil {
+				update.SetFailureCode("connect_expired")
+			}
 			if connection.LeaseJobID != nil && connection.ConnectIntentID != nil && *connection.LeaseJobID == "write:connect:"+*connection.ConnectIntentID {
 				update.ClearLeaseJobID().ClearLeaseExpiresAt()
 			}
@@ -1402,7 +1561,7 @@ func (c *Configuration) ReclaimCaptureResources(ctx context.Context) error {
 	// Mark any remaining stale RUNNING attempts failed and clear expired leases
 	// so crashed workers never stall an organization's capture concurrency slot.
 	if err := c.client.CaptureAttempt.Update().Where(captureattempt.StatusEQ(captureattempt.StatusRUNNING), captureattempt.StartedAtLT(now.Add(-captureLease))).
-		SetStatus(captureattempt.StatusFAILED).SetFailureCode("lease_expired").SetCompletedAt(now).Exec(ctx); err != nil {
+		SetStatus(captureattempt.StatusFAILED).SetFailureCode("lease_expired").SetFailureStage(captureattempt.FailureStageWorker).SetCompletedAt(now).Exec(ctx); err != nil {
 		return err
 	}
 	if err := c.client.PlatformAppConnection.Update().Where(platformappconnection.LeaseJobIDNotNil(), platformappconnection.LeaseExpiresAtLT(now)).
@@ -1431,6 +1590,23 @@ func (c *Configuration) ReclaimCaptureResources(ctx context.Context) error {
 			}
 			c.notifyCaptureCompleted(ctx, job)
 		}
+	}
+	// Provider profile deletes can stall. Recover leases and deadlines first.
+	if c.captureRunner != nil {
+		revoked, err := c.client.PlatformAppConnection.Query().Where(platformappconnection.StatusEQ(platformappconnection.StatusREVOKED),
+			platformappconnection.BrowserbaseContextIDNotNil(), platformappconnection.BrowserbaseContextIDNEQ("")).Limit(50).All(ctx)
+		if err != nil {
+			return err
+		}
+		for _, row := range revoked {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			if err := c.reclaimBrowserbaseContext(ctx, row); err != nil {
+				slog.Warn("revoked capture profile cleanup pending", "connection", row.ID)
+			}
+		}
+
 	}
 	return nil
 }

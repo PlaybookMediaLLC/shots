@@ -15,15 +15,18 @@ const ActivityName = "platform-capture-private-run-v1"
 
 // Task is the secret-free capture payload dispatched to a customer VPC runner.
 type Task struct {
-	JobID            string         `json:"jobId"`
-	AttemptID        string         `json:"attemptId"`
-	TargetOrigin     string         `json:"targetOrigin"`
-	ProtectedPath    string         `json:"protectedPath"`
-	ExpectedAccount  string         `json:"expectedAccount"`
-	IdentitySelector string         `json:"identitySelector,omitempty"`
-	Recipe           browser.Recipe `json:"recipe"`
-	ApprovedHosts    []string       `json:"approvedHosts"`
-	ExpectedRevision string         `json:"expectedRevision,omitempty"`
+	ConnectionID     string                 `json:"connectionId,omitempty"`
+	ReleaseChange    string                 `json:"releaseChange,omitempty"`
+	CachedSteps      []browser.CompiledStep `json:"cachedSteps,omitempty"`
+	JobID            string                 `json:"jobId"`
+	AttemptID        string                 `json:"attemptId"`
+	TargetOrigin     string                 `json:"targetOrigin"`
+	ProtectedPath    string                 `json:"protectedPath"`
+	ExpectedAccount  string                 `json:"expectedAccount"`
+	IdentitySelector string                 `json:"identitySelector,omitempty"`
+	Recipe           browser.Recipe         `json:"recipe"`
+	ApprovedHosts    []string               `json:"approvedHosts"`
+	ExpectedRevision string                 `json:"expectedRevision,omitempty"`
 	// UploadURL is a short-lived, write-once presigned PUT URL for uploading the
 	// captured PNG directly from the VPC runner to Shots object storage.
 	UploadURL         string `json:"uploadUrl"`
@@ -35,15 +38,18 @@ type Task struct {
 // returned; PII scanning runs locally inside shots-runner and emits category
 // labels only.
 type Result struct {
-	Uploaded         bool                 `json:"uploaded"`
-	AssetBytes       int                  `json:"assetBytes"`
-	SourcePath       string               `json:"sourcePath,omitempty"`
-	ObservedRevision string               `json:"observedRevision,omitempty"`
-	Focus            *browser.Focus       `json:"focus,omitempty"`
-	ClickPoints      []browser.ClickPoint `json:"clickPoints,omitempty"`
-	BrokenImages     int                  `json:"brokenImages"`
-	HTTPErrors       int                  `json:"httpErrors"`
-	RefusedRequests  int                  `json:"refusedRequests"`
-	PIIFindings      []string             `json:"piiFindings,omitempty"`
-	FailureCode      string               `json:"failureCode,omitempty"`
+	CompiledSteps    []browser.CompiledStep `json:"compiledSteps,omitempty"`
+	CacheHit         bool                   `json:"cacheHit,omitempty"`
+	Uploaded         bool                   `json:"uploaded"`
+	AssetBytes       int                    `json:"assetBytes"`
+	SourcePath       string                 `json:"sourcePath,omitempty"`
+	ObservedRevision string                 `json:"observedRevision,omitempty"`
+	Focus            *browser.Focus         `json:"focus,omitempty"`
+	ClickPoints      []browser.ClickPoint   `json:"clickPoints,omitempty"`
+	BrokenImages     int                    `json:"brokenImages"`
+	HTTPErrors       int                    `json:"httpErrors"`
+	RefusedRequests  int                    `json:"refusedRequests"`
+	PIIFindings      []string               `json:"piiFindings,omitempty"`
+	FailureStage     string                 `json:"failureStage,omitempty"`
+	FailureCode      string                 `json:"failureCode,omitempty"`
 }

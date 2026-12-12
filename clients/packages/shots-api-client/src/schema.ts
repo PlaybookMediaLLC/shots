@@ -3393,6 +3393,15 @@ export interface components {
                 assetId: string | null;
                 failureCode: string | null;
                 attempts: number;
+                attemptHistory?: {
+                    attemptNumber: number;
+                    provider: ("cloudflare" | "browserbase" | "private_runner") | "unknown";
+                    /** @enum {string} */
+                    status: "QUEUED" | "RUNNING" | "SUCCEEDED" | "FAILED" | "CANCELLED";
+                    failureStage: string | null;
+                    failureCode: string | null;
+                    cacheHit: boolean;
+                }[];
                 createdAt: string;
                 updatedAt: string;
                 releaseChange?: string | null;
@@ -3621,6 +3630,15 @@ export interface components {
                 assetId: string | null;
                 failureCode: string | null;
                 attempts: number;
+                attemptHistory?: {
+                    attemptNumber: number;
+                    provider: ("cloudflare" | "browserbase" | "private_runner") | "unknown";
+                    /** @enum {string} */
+                    status: "QUEUED" | "RUNNING" | "SUCCEEDED" | "FAILED" | "CANCELLED";
+                    failureStage: string | null;
+                    failureCode: string | null;
+                    cacheHit: boolean;
+                }[];
                 createdAt: string;
                 updatedAt: string;
                 releaseChange?: string | null;

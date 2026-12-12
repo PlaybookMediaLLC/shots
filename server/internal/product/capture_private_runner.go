@@ -170,7 +170,7 @@ func (c *Configuration) notifyCaptureCompleted(ctx context.Context, job *ent.Cap
 // ONLINE private VPC runner bound to the connection's environment profile.
 // When a profile pins a specific PrivateRunnerID, it fails closed rather than
 // falling back to another VPC runner in the organization.
-func (c *Configuration) preparePrivateCapture(ctx context.Context, claim *captureClaim, target browser.Target, recipe browser.Recipe) (*CaptureJobOutcome, error) {
+func (c *Configuration) preparePrivateCapture(ctx context.Context, claim *captureClaim, target browser.Target, recipe browser.Recipe, cached []browser.CompiledStep) (*CaptureJobOutcome, error) {
 	if c.objects == nil {
 		return c.failCapture(ctx, claim, &browser.Failure{Code: browser.ProviderUnavailable})
 	}
@@ -220,10 +220,10 @@ func (c *Configuration) preparePrivateCapture(ctx context.Context, claim *captur
 	}
 	// Record provider identity WITHOUT stamping a synthetic BrowserSessionID so
 	// ReclaimCaptureResources never calls Browserbase/Cloudflare Close on it.
-	_ = c.client.CaptureAttempt.UpdateOneID(claim.attempt.ID).
-		SetProvider("private_runner:" + runner.ID).
-		Exec(ctx)
-
+	if err := c.client.CaptureAttempt.UpdateOneID(claim.attempt.ID).
+		SetProvider("private_runner:" + runner.ID).Exec(ctx); err != nil {
+		return nil, err
+	}
 	return &CaptureJobOutcome{
 		Done: false,
 		PrivateDispatch: &PrivateCaptureDispatch{
@@ -233,6 +233,9 @@ func (c *Configuration) preparePrivateCapture(ctx context.Context, claim *captur
 			FencingToken:  claim.token,
 			StagingObjKey: stagingKey,
 			Task: privaterunner.Task{
+				ConnectionID:      claim.connection.ID,
+				CachedSteps:       browser.PrivateRoute(cached),
+				ReleaseChange:     optionalText(claim.job.ObjectiveEvidence),
 				JobID:             claim.job.ID,
 				AttemptID:         claim.attempt.ID,
 				TargetOrigin:      target.EffectiveOrigin(),
@@ -263,6 +266,13 @@ func (c *Configuration) CompletePrivateCaptureAttempt(ctx context.Context, org, 
 			}
 		}()
 	}
+	attempt, err := c.client.CaptureAttempt.Query().Where(captureattempt.ID(dispatch.AttemptID), captureattempt.OrganizationID(org), captureattempt.CaptureJobID(jobID), captureattempt.FencingToken(dispatch.FencingToken)).Only(ctx)
+	if ent.IsNotFound(err) {
+		return captureDone(), nil
+	}
+	if err != nil {
+		return nil, err
+	}
 	job, err := c.client.CaptureJob.Query().Where(capturejob.ID(jobID), capturejob.OrganizationID(org)).Only(ctx)
 	if ent.IsNotFound(err) {
 		return captureDone(), nil
@@ -270,15 +280,13 @@ func (c *Configuration) CompletePrivateCaptureAttempt(ctx context.Context, org, 
 	if err != nil {
 		return nil, err
 	}
-	attempt, err := c.client.CaptureAttempt.Query().Where(captureattempt.ID(dispatch.AttemptID), captureattempt.OrganizationID(org)).Only(ctx)
-	if ent.IsNotFound(err) {
+	// Temporal can redeliver completion after the commit and staging cleanup.
+	// Return the original scheduling decision without re-reading the object.
+	if job.AppConnectionID == nil || job.FencingToken != dispatch.FencingToken {
 		return captureDone(), nil
 	}
-	if err != nil {
-		return nil, err
-	}
-	if job.AppConnectionID == nil {
-		return captureDone(), nil
+	if attempt.Status != captureattempt.StatusRUNNING || job.Phase != capturejob.PhaseRUNNING {
+		return completedAttemptOutcome(job, dispatch.FencingToken), nil
 	}
 	conn, err := c.client.PlatformAppConnection.Query().Where(platformappconnection.ID(*job.AppConnectionID), platformappconnection.OrganizationID(org)).Only(ctx)
 	if err != nil {
@@ -292,7 +300,19 @@ func (c *Configuration) CompletePrivateCaptureAttempt(ctx context.Context, org, 
 	_ = c.client.CaptureAttempt.UpdateOneID(attempt.ID).SetBrowserClosedAt(time.Now().UTC()).Exec(cleanup)
 
 	if res.FailureCode != "" {
-		return c.failCapture(ctx, claim, &browser.Failure{Code: browser.Code(res.FailureCode)})
+		// The runner is customer-operated. Never persist or log arbitrary error
+		// strings from a private environment as public attempt diagnostics.
+		code := browser.Code(res.FailureCode)
+		if !validCaptureRunnerFailure(code) {
+			code = browser.ImageInvalid
+		}
+		if code == browser.ProviderUnavailable {
+			switch stage := captureattempt.FailureStage(res.FailureStage); stage {
+			case captureattempt.FailureStageAllocation, captureattempt.FailureStageStorage:
+				claim.stage = stage
+			}
+		}
+		return c.failCapture(ctx, claim, &browser.Failure{Code: code})
 	}
 	if !res.Uploaded || c.objects == nil || dispatch.StagingObjKey == "" {
 		return c.failCapture(ctx, claim, &browser.Failure{Code: browser.ImageInvalid})
@@ -317,6 +337,8 @@ func (c *Configuration) CompletePrivateCaptureAttempt(ctx context.Context, org, 
 		return c.failCapture(ctx, claim, &browser.Failure{Code: browser.RecipeInvalid})
 	}
 	result := &browser.RunResult{
+		CompiledSteps:    browser.PrivateRoute(res.CompiledSteps),
+		CacheHit:         res.CacheHit && len(dispatch.Task.CachedSteps) > 0,
 		Image:            imgBytes,
 		SourcePath:       res.SourcePath,
 		ObservedRevision: res.ObservedRevision,
@@ -326,7 +348,7 @@ func (c *Configuration) CompletePrivateCaptureAttempt(ctx context.Context, org, 
 		HTTPErrors:       res.HTTPErrors,
 		RefusedRequests:  res.RefusedRequests,
 	}
-	return c.evaluateAndCommitCapture(ctx, claim, recipe, result, nil, dispatch.Task.TargetOrigin, false, "", res.PIIFindings)
+	return c.evaluateAndCommitCapture(ctx, claim, recipe, result, nil, dispatch.Task.TargetOrigin, false, claim.routeKey(recipe, dispatch.Task.TargetOrigin), res.PIIFindings)
 }
 
 // verifyDeploymentTargetReady executes 2 consecutive lightweight readiness
@@ -797,6 +819,14 @@ func (c *Configuration) evaluateAndCommitCapture(ctx context.Context, claim *cap
 		targetOrigin = claim.connection.Origin
 	}
 
+	if result == nil {
+		return c.failCapture(ctx, claim, &browser.Failure{Code: browser.ImageInvalid})
+	}
+	claim.attempt.CacheHit = result.CacheHit
+	if claim.job.ExpectedRevision != nil && (result.ObservedRevision == "" || !strings.EqualFold(result.ObservedRevision, *claim.job.ExpectedRevision)) {
+		return c.failCapture(ctx, claim, &browser.Failure{Code: browser.DeploymentUnverified})
+	}
+	claim.stage = captureattempt.FailureStageVerification
 	prevHash := ""
 	var prevCaptureID *string
 	if claim.job.SurfaceID != nil {
@@ -894,14 +924,16 @@ func (c *Configuration) evaluateAndCommitCapture(ctx context.Context, claim *cap
 			Exec(cleanup)
 	}
 	if err != nil {
+		var failure *browser.Failure
+		showsFeature, checked := rubric["shows_target_release_change"]
+		claim.replayRejected = result.CacheHit && checked && !showsFeature && rubric["authenticated_app_visible"] && rubric["no_exposed_secrets_or_pii"] &&
+			errors.As(err, &failure) && failure.Code == browser.CaptureUnverified
 		return c.failCapture(ctx, claim, err)
 	}
 	if aiFocus != nil && recipe.Crop != browser.CropMarker && (result.Focus == nil || (len(recipe.Markers) > 0 && recipe.Markers[0] == browser.DefaultZeroConfigMarker) || result.Focus.W*result.Focus.H >= 0.72) {
 		result.Focus = aiFocus
 	}
-	if recipe.Navigation != nil && len(result.CompiledSteps) > 0 && claim.recipe.DefinitionHash != nil {
-		c.saveCachedSteps(cleanup, org, claim.recipe.ID, *claim.recipe.DefinitionHash, objectiveKey, result.CompiledSteps, result.CacheHit)
-	}
+	claim.stage = captureattempt.FailureStageStorage
 	actor := Actor{OrganizationID: org, Kind: "service", Display: "capture", RequestID: claim.job.ID}
 	if claim.job.RequestedByUserID != nil {
 		actor.UserID = *claim.job.RequestedByUserID
@@ -922,6 +954,9 @@ func (c *Configuration) evaluateAndCommitCapture(ctx context.Context, claim *cap
 	if len(result.Sequence) > 0 {
 		for idx, frame := range result.Sequence {
 			if len(frame.Image) == 0 {
+				continue
+			}
+			if stats, err := quality.AnalyzePNG(frame.Image, ""); err != nil || stats == nil || !stats.BlankPass {
 				continue
 			}
 			if recipe.VerifyWithVision {
@@ -995,6 +1030,7 @@ func (c *Configuration) evaluateAndCommitCapture(ctx context.Context, claim *cap
 		rotated = state
 	}
 	qMeta := &captureQualityMeta{
+		objectiveKey: objectiveKey, steps: result.CompiledSteps, cacheHit: result.CacheHit,
 		phashHex:          pixelStats.DHashHex,
 		baselineDiffRatio: baselineDiff,
 		baselineCaptureID: prevCaptureID,

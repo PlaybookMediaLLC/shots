@@ -184,6 +184,20 @@
       "regressionTests": [
         "clients/apps/web/test/ci-gates.test.ts"
       ]
+    },
+    {
+      "id": "REG-14",
+      "riskId": "RISK-14",
+      "title": "Replay selected an earlier same-label link and deployment matching hid eligible screens",
+      "discoveredDate": "2026-12-11",
+      "rootCause": "The replay loop matched labels before exhausting exact paths. The planner limited recipes before checking version eligibility.",
+      "systemicFix": "Resolve typed choices through one bounded executor, publish learned actions in the fenced evidence transaction and apply the prompt limit after eligibility.",
+      "goldenPaths": ["GP-14"],
+      "invariants": ["INV-01", "INV-09"],
+      "regressionTests": [
+        "server/internal/capture/browser/action_cache_test.go",
+        "server/internal/product/capture_integration_test.go"
+      ]
     }
   ]
 }

@@ -151,6 +151,26 @@ func (_u *CaptureAttemptUpdate) ClearFailureCode() *CaptureAttemptUpdate {
 	return _u
 }
 
+// SetFailureStage sets the "failure_stage" field.
+func (_u *CaptureAttemptUpdate) SetFailureStage(v captureattempt.FailureStage) *CaptureAttemptUpdate {
+	_u.mutation.SetFailureStage(v)
+	return _u
+}
+
+// SetNillableFailureStage sets the "failure_stage" field if the given value is not nil.
+func (_u *CaptureAttemptUpdate) SetNillableFailureStage(v *captureattempt.FailureStage) *CaptureAttemptUpdate {
+	if v != nil {
+		_u.SetFailureStage(*v)
+	}
+	return _u
+}
+
+// ClearFailureStage clears the value of the "failure_stage" field.
+func (_u *CaptureAttemptUpdate) ClearFailureStage() *CaptureAttemptUpdate {
+	_u.mutation.ClearFailureStage()
+	return _u
+}
+
 // SetBrowserSessionID sets the "browser_session_id" field.
 func (_u *CaptureAttemptUpdate) SetBrowserSessionID(v string) *CaptureAttemptUpdate {
 	_u.mutation.SetBrowserSessionID(v)
@@ -389,6 +409,11 @@ func (_u *CaptureAttemptUpdate) check() error {
 			return &ValidationError{Name: "status", err: fmt.Errorf(`ent: validator failed for field "CaptureAttempt.status": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.FailureStage(); ok {
+		if err := captureattempt.FailureStageValidator(v); err != nil {
+			return &ValidationError{Name: "failure_stage", err: fmt.Errorf(`ent: validator failed for field "CaptureAttempt.failure_stage": %w`, err)}
+		}
+	}
 	return nil
 }
 
@@ -436,6 +461,12 @@ func (_u *CaptureAttemptUpdate) sqlSave(ctx context.Context) (_node int, err err
 	}
 	if _u.mutation.FailureCodeCleared() {
 		_spec.ClearField(captureattempt.FieldFailureCode, field.TypeString)
+	}
+	if value, ok := _u.mutation.FailureStage(); ok {
+		_spec.SetField(captureattempt.FieldFailureStage, field.TypeEnum, value)
+	}
+	if _u.mutation.FailureStageCleared() {
+		_spec.ClearField(captureattempt.FieldFailureStage, field.TypeEnum)
 	}
 	if value, ok := _u.mutation.BrowserSessionID(); ok {
 		_spec.SetField(captureattempt.FieldBrowserSessionID, field.TypeString, value)
@@ -646,6 +677,26 @@ func (_u *CaptureAttemptUpdateOne) SetNillableFailureCode(v *string) *CaptureAtt
 // ClearFailureCode clears the value of the "failure_code" field.
 func (_u *CaptureAttemptUpdateOne) ClearFailureCode() *CaptureAttemptUpdateOne {
 	_u.mutation.ClearFailureCode()
+	return _u
+}
+
+// SetFailureStage sets the "failure_stage" field.
+func (_u *CaptureAttemptUpdateOne) SetFailureStage(v captureattempt.FailureStage) *CaptureAttemptUpdateOne {
+	_u.mutation.SetFailureStage(v)
+	return _u
+}
+
+// SetNillableFailureStage sets the "failure_stage" field if the given value is not nil.
+func (_u *CaptureAttemptUpdateOne) SetNillableFailureStage(v *captureattempt.FailureStage) *CaptureAttemptUpdateOne {
+	if v != nil {
+		_u.SetFailureStage(*v)
+	}
+	return _u
+}
+
+// ClearFailureStage clears the value of the "failure_stage" field.
+func (_u *CaptureAttemptUpdateOne) ClearFailureStage() *CaptureAttemptUpdateOne {
+	_u.mutation.ClearFailureStage()
 	return _u
 }
 
@@ -900,6 +951,11 @@ func (_u *CaptureAttemptUpdateOne) check() error {
 			return &ValidationError{Name: "status", err: fmt.Errorf(`ent: validator failed for field "CaptureAttempt.status": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.FailureStage(); ok {
+		if err := captureattempt.FailureStageValidator(v); err != nil {
+			return &ValidationError{Name: "failure_stage", err: fmt.Errorf(`ent: validator failed for field "CaptureAttempt.failure_stage": %w`, err)}
+		}
+	}
 	return nil
 }
 
@@ -964,6 +1020,12 @@ func (_u *CaptureAttemptUpdateOne) sqlSave(ctx context.Context) (_node *CaptureA
 	}
 	if _u.mutation.FailureCodeCleared() {
 		_spec.ClearField(captureattempt.FieldFailureCode, field.TypeString)
+	}
+	if value, ok := _u.mutation.FailureStage(); ok {
+		_spec.SetField(captureattempt.FieldFailureStage, field.TypeEnum, value)
+	}
+	if _u.mutation.FailureStageCleared() {
+		_spec.ClearField(captureattempt.FieldFailureStage, field.TypeEnum)
 	}
 	if value, ok := _u.mutation.BrowserSessionID(); ok {
 		_spec.SetField(captureattempt.FieldBrowserSessionID, field.TypeString, value)

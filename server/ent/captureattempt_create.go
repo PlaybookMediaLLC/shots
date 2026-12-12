@@ -126,6 +126,20 @@ func (_c *CaptureAttemptCreate) SetNillableFailureCode(v *string) *CaptureAttemp
 	return _c
 }
 
+// SetFailureStage sets the "failure_stage" field.
+func (_c *CaptureAttemptCreate) SetFailureStage(v captureattempt.FailureStage) *CaptureAttemptCreate {
+	_c.mutation.SetFailureStage(v)
+	return _c
+}
+
+// SetNillableFailureStage sets the "failure_stage" field if the given value is not nil.
+func (_c *CaptureAttemptCreate) SetNillableFailureStage(v *captureattempt.FailureStage) *CaptureAttemptCreate {
+	if v != nil {
+		_c.SetFailureStage(*v)
+	}
+	return _c
+}
+
 // SetAttemptNumber sets the "attempt_number" field.
 func (_c *CaptureAttemptCreate) SetAttemptNumber(v int) *CaptureAttemptCreate {
 	_c.mutation.SetAttemptNumber(v)
@@ -371,6 +385,11 @@ func (_c *CaptureAttemptCreate) check() error {
 			return &ValidationError{Name: "status", err: fmt.Errorf(`ent: validator failed for field "CaptureAttempt.status": %w`, err)}
 		}
 	}
+	if v, ok := _c.mutation.FailureStage(); ok {
+		if err := captureattempt.FailureStageValidator(v); err != nil {
+			return &ValidationError{Name: "failure_stage", err: fmt.Errorf(`ent: validator failed for field "CaptureAttempt.failure_stage": %w`, err)}
+		}
+	}
 	if _, ok := _c.mutation.AttemptNumber(); !ok {
 		return &ValidationError{Name: "attempt_number", err: errors.New(`ent: missing required field "CaptureAttempt.attempt_number"`)}
 	}
@@ -467,6 +486,10 @@ func (_c *CaptureAttemptCreate) createSpec() (*CaptureAttempt, *sqlgraph.CreateS
 	if value, ok := _c.mutation.FailureCode(); ok {
 		_spec.SetField(captureattempt.FieldFailureCode, field.TypeString, value)
 		_node.FailureCode = &value
+	}
+	if value, ok := _c.mutation.FailureStage(); ok {
+		_spec.SetField(captureattempt.FieldFailureStage, field.TypeEnum, value)
+		_node.FailureStage = &value
 	}
 	if value, ok := _c.mutation.AttemptNumber(); ok {
 		_spec.SetField(captureattempt.FieldAttemptNumber, field.TypeInt, value)

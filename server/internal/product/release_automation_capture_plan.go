@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"path"
 	"regexp"
 	"slices"
 	"strings"
@@ -89,6 +90,44 @@ func (c *Configuration) automationCapturePlan(ctx context.Context, org string, r
 	return generation.Captures, generation.Credits, nil
 }
 
+func releaseCaptureFiles(event *ent.ReleaseSourceEvent) []string {
+	files := event.Snapshot.Fields["pr.files"].Values
+	if len(files) == 0 {
+		files = event.Enrichment["pr.files"].Values
+	}
+	return files
+}
+
+func routeChanged(route string, files []string) bool {
+	leaf := strings.ToLower(path.Base(route))
+	if len(leaf) < 4 {
+		return false
+	}
+	for _, file := range files {
+		f := "/" + strings.ToLower(file)
+		if strings.Contains(f, "/"+leaf+"/") || strings.Contains(f, "/"+leaf+".") || strings.HasSuffix(f, "/"+leaf) {
+			return true
+		}
+	}
+	return false
+}
+
+func (candidate captureCandidate) changed(files []string) bool {
+	for _, file := range files {
+		for _, glob := range candidate.CodePathGlobs {
+			// Treat a trailing /** as a directory subtree. Other patterns
+			// follow the workflow condition engine's path.Match syntax.
+			if strings.HasSuffix(glob, "/**") && strings.HasPrefix(file, strings.TrimSuffix(glob, "**")) {
+				return true
+			}
+			if match, _ := path.Match(glob, file); match {
+				return true
+			}
+		}
+	}
+	return routeChanged(candidate.Path, files)
+}
+
 // releaseCaptureCandidates are the active recipes of the event's source that can
 // capture its deployment: a live connection in the deployment's environment, a
 // page, and version proof unless the workflow chose current state.
@@ -113,7 +152,7 @@ func (c *Configuration) releaseCaptureCandidates(ctx context.Context, org string
 			query.Where(platformappconnection.Environment("production"))
 		}
 	}
-	connRows, err := query.All(ctx)
+	connRows, err := query.Order(ent.Asc(platformappconnection.FieldID)).All(ctx)
 	if err != nil || len(connRows) == 0 {
 		return nil, err
 	}
@@ -125,47 +164,70 @@ func (c *Configuration) releaseCaptureCandidates(ctx context.Context, org string
 			routesByConn[conn.ID] = conn.DiscoveredRoutes[:min(len(conn.DiscoveredRoutes), 12)]
 		}
 	}
-	recipes, err := c.client.CaptureRecipe.Query().Where(capturerecipe.OrganizationID(org), capturerecipe.AppConnectionIDIn(connections...),
-		capturerecipe.StatusEQ(capturerecipe.StatusACTIVE), capturerecipe.SurfaceIDNotNil()).Order(ent.Asc(capturerecipe.FieldName)).Limit(maxCaptureCandidates).All(ctx)
-	if err != nil {
-		return nil, err
-	}
-	surfaceIDs := make([]string, 0, len(recipes))
-	for _, recipe := range recipes {
-		surfaceIDs = append(surfaceIDs, *recipe.SurfaceID)
-	}
-	surfaces, err := c.client.ProductSurface.Query().Where(productsurface.IDIn(surfaceIDs...), productsurface.OrganizationID(org)).All(ctx)
-	if err != nil {
-		return nil, err
-	}
-	candidates := []captureCandidate{}
-	for _, recipe := range recipes {
-		definition, err := decodeCaptureRecipe(recipe)
-		i := slices.IndexFunc(surfaces, func(s *ent.ProductSurface) bool { return s.ID == *recipe.SurfaceID })
-		if err != nil || i < 0 || (definition.Version == nil && !currentState) {
-			continue
+	// Page by a stable key. The prompt limit applies to eligible screens,
+	// never the first N rows or to the working set of an entire tenant.
+	files := releaseCaptureFiles(event)
+	var matches, others []captureCandidate
+	var last *ent.CaptureRecipe
+	for len(matches) < maxCaptureCandidates {
+		q := c.client.CaptureRecipe.Query().Where(capturerecipe.OrganizationID(org), capturerecipe.AppConnectionIDIn(connections...),
+			capturerecipe.StatusEQ(capturerecipe.StatusACTIVE), capturerecipe.SurfaceIDNotNil())
+		if last != nil {
+			q.Where(capturerecipe.Or(capturerecipe.NameGT(last.Name), capturerecipe.And(capturerecipe.Name(last.Name), capturerecipe.IDGT(last.ID))))
 		}
-		surface := surfaces[i]
-		candidate := captureCandidate{
-			ID:            recipe.ID,
-			Name:          recipe.Name,
-			Page:          surface.Name,
-			Tags:          surface.FeatureTags,
-			CodePathGlobs: surface.CodePathGlobs,
+		rows, err := q.Order(ent.Asc(capturerecipe.FieldName, capturerecipe.FieldID)).Limit(maxCaptureCandidates).All(ctx)
+		if err != nil {
+			return nil, err
 		}
-		if page, err := url.Parse(surface.URL); err == nil {
-			candidate.Path = page.Path
+		if len(rows) == 0 {
+			break
 		}
-		if definition.Navigation != nil {
-			candidate.Objective = definition.Navigation.Objective
+		last = rows[len(rows)-1]
+		ids := make([]string, 0, len(rows))
+		for _, r := range rows {
+			ids = append(ids, *r.SurfaceID)
 		}
-		candidates = append(candidates, candidate)
+		surfaces, err := c.client.ProductSurface.Query().Where(productsurface.IDIn(ids...), productsurface.OrganizationID(org)).All(ctx)
+		if err != nil {
+			return nil, err
+		}
+		byID := make(map[string]*ent.ProductSurface, len(surfaces))
+		for _, surface := range surfaces {
+			byID[surface.ID] = surface
+		}
+		for _, recipe := range rows {
+			surface := byID[*recipe.SurfaceID]
+			definition, err := decodeCaptureRecipe(recipe)
+			if err != nil || surface == nil || (definition.Version == nil && !currentState) || definition.Validate() != nil {
+				continue
+			}
+			candidate := captureCandidate{ID: recipe.ID, Name: recipe.Name, Page: surface.Name, Tags: surface.FeatureTags, CodePathGlobs: surface.CodePathGlobs}
+			if page, err := url.Parse(surface.URL); err == nil {
+				candidate.Path = page.Path
+			}
+			if definition.Navigation != nil {
+				candidate.Objective = definition.Navigation.Objective
+			}
+			if candidate.changed(files) {
+				matches = append(matches, candidate)
+				if len(matches) == maxCaptureCandidates {
+					break
+				}
+			} else if len(others) < maxCaptureCandidates {
+				others = append(others, candidate)
+			}
+		}
+		if len(rows) < maxCaptureCandidates || (len(files) == 0 && len(others) == maxCaptureCandidates) {
+			break
+		}
 	}
+	candidates := append(matches, others[:min(len(others), maxCaptureCandidates-len(matches))]...)
 	// Attach unique discovered routes once on the first candidate to avoid N× prompt duplication.
 	if len(candidates) > 0 && len(routesByConn) > 0 {
 		seenPath := map[string]bool{}
 		merged := make([]map[string]string, 0, 12)
-		for _, routes := range routesByConn {
+		for _, id := range connections {
+			routes := routesByConn[id]
 			for _, rt := range routes {
 				p := rt["path"]
 				if p == "" || seenPath[p] {
@@ -219,10 +281,7 @@ func (c *Configuration) autoDraftUnmatchedRouteRecipes(ctx context.Context, org 
 	if event == nil {
 		return
 	}
-	prFiles := event.Snapshot.Fields["pr.files"].Values
-	if len(prFiles) == 0 && event.Enrichment != nil {
-		prFiles = event.Enrichment["pr.files"].Values
-	}
+	prFiles := releaseCaptureFiles(event)
 	if len(prFiles) == 0 {
 		return
 	}
@@ -253,10 +312,6 @@ func (c *Configuration) autoDraftUnmatchedRouteRecipes(ctx context.Context, org 
 			}
 		}
 	}
-	lowerFiles := make([]string, 0, len(prFiles))
-	for _, p := range prFiles {
-		lowerFiles = append(lowerFiles, strings.ToLower(p))
-	}
 	actor := Actor{OrganizationID: org, Kind: "service", Display: "release-automation"}
 	drafted := 0
 	for _, conn := range conns {
@@ -272,20 +327,7 @@ func (c *Configuration) autoDraftUnmatchedRouteRecipes(ctx context.Context, org 
 			if norm == "" || norm == "/" || coveredPaths[norm] {
 				continue
 			}
-			// Match the last meaningful route segment (e.g. "/settings/billing" -> "billing") against changed code paths.
-			segs := strings.Split(strings.Trim(norm, "/"), "/")
-			leaf := segs[len(segs)-1]
-			if len(leaf) < 4 {
-				continue
-			}
-			matched := false
-			for _, f := range lowerFiles {
-				if strings.Contains(f, "/"+leaf+"/") || strings.Contains(f, "/"+leaf+".") || strings.HasSuffix(f, "/"+leaf) {
-					matched = true
-					break
-				}
-			}
-			if !matched {
+			if !routeChanged(norm, prFiles) {
 				continue
 			}
 			label := strings.TrimSpace(rt["label"])

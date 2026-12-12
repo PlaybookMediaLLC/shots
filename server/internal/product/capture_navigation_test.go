@@ -21,6 +21,7 @@ import (
 
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/capture/browser"
+	navmodel "github.com/PlaybookMediaLLC/screenshot-studio/services/internal/capture/navigation"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/frontenddeploy"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/platformai"
 )
@@ -37,7 +38,7 @@ func TestNavigationPromptStaysWithinItsBudget(t *testing.T) {
 	}
 	sent := func(objective string, view browser.NavigationObservation) browser.NavigationObservation {
 		t.Helper()
-		prompt, ok := navigationPrompt(objective, "", view)
+		prompt, ok := navmodel.Prompt(objective, "", view)
 		if !ok || len(prompt) > 16_000 {
 			t.Fatalf("ok=%v length=%d", ok, len(prompt))
 		}
@@ -258,7 +259,7 @@ func TestSanitizeAIFocusAndBuildProposedRecipe(t *testing.T) {
 	}
 
 	// ViewportPNG must never serialize into navigationPrompt JSON text.
-	promptJSON, ok := navigationPrompt("Show chart", "", browser.NavigationObservation{
+	promptJSON, ok := navmodel.Prompt("Show chart", "", browser.NavigationObservation{
 		Path:        "/analytics",
 		Ready:       true,
 		ViewportPNG: []byte("SECRET_PNG_BYTES"),

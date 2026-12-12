@@ -213,7 +213,9 @@ backend's value), `FRONTEND_URL`, `SCREENSHOT_API_URL`, `SCREENSHOT_API_KEY`,
 `DCR_VERIFIED_DOMAINS`, `OPENAI_OAUTH_CLIENT_ID`, and `OPENAI_APP_CHALLANGE`.
 Per-key call limits use the product API's `REDIS_URL`.
 
-Authenticated capture stays off unless the API and the worker both have
+Authenticated capture needs the same state key and configured browser provider
+on the API and worker. See [verified navigation and provider checks](../docs/verified-capture.md)
+for Browserbase, private runners and live comparison. For Cloudflare, set
 `PLATFORM_CAPTURE_CDP_URL` (Browser Run's account base,
 `https://api.cloudflare.com/client/v4/accounts/<id>/browser-run`),
 `PLATFORM_CAPTURE_CDP_TOKEN` (a Cloudflare API token with Browser Rendering - Edit,

@@ -21,14 +21,17 @@ import (
 	"net/url"
 	"os"
 	"os/signal"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"syscall"
 	"time"
 
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/capture/browser"
+	navmodel "github.com/PlaybookMediaLLC/screenshot-studio/services/internal/capture/navigation"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/capture/pii"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/capture/privaterunner"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/platformai"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publicnet"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/temporalpublishing"
 	"github.com/go-rod/rod"
@@ -245,6 +248,56 @@ func startAirGapProxy(policy airGapPolicy) (string, func(), error) {
 	return ln.Addr().String(), stop, nil
 }
 
+// Runner-local session mounts are bound to exactly one authorized connection.
+// No task can select a filesystem path or supply cookies.
+func runnerState(task privaterunner.Task, target browser.Target) (*browser.State, error) {
+	path := os.Getenv("SHOTS_RUNNER_SESSION_FILE")
+	if path == "" {
+		return nil, nil
+	}
+	file, err := os.Open(path)
+	if err != nil {
+		return nil, &browser.Failure{Code: browser.NeedsAuth}
+	}
+	defer file.Close()
+	var mount struct {
+		ConnectionID string         `json:"connectionId"`
+		Origin       string         `json:"origin"`
+		Account      string         `json:"account"`
+		State        *browser.State `json:"state"`
+	}
+	if json.NewDecoder(io.LimitReader(file, 4<<20)).Decode(&mount) != nil || task.ConnectionID == "" || mount.ConnectionID != task.ConnectionID || mount.Origin != target.Origin || mount.Account != target.ExpectedAccount {
+		return nil, &browser.Failure{Code: browser.NeedsAuth}
+	}
+	return browser.FilterBootstrapState(mount.State, target)
+}
+
+// The customer opts into a local compatible model. The task can neither
+// choose its endpoint nor make the client follow redirects out of the VPC.
+func runnerNavigation(task privaterunner.Task) browser.NextNavigationAction {
+	model := strings.TrimSpace(os.Getenv("SHOTS_RUNNER_NAVIGATION_MODEL"))
+	if task.Recipe.Navigation == nil || model == "" {
+		return nil
+	}
+	port, err := strconv.ParseUint(os.Getenv("SHOTS_RUNNER_NAVIGATION_PORT"), 10, 16)
+	if err != nil || port == 0 {
+		return nil
+	}
+	client := &platformai.Client{BaseURL: fmt.Sprintf("http://127.0.0.1:%d/v1", port), Models: map[platformai.Role]string{platformai.RoleFast: model},
+		HTTP: &http.Client{Timeout: 20 * time.Second, Transport: &http.Transport{DisableKeepAlives: true}, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
+	return func(ctx context.Context, view browser.NavigationObservation) (browser.NavigationChoice, error) {
+		var choice browser.NavigationChoice
+		prompt, ok := navmodel.Prompt(task.Recipe.Navigation.Objective, task.ReleaseChange, view)
+		if !ok {
+			return choice, &browser.Failure{Code: browser.NavigationInvalid}
+		}
+		if _, err := client.Structured(ctx, navmodel.Request(prompt), &choice); err != nil {
+			return choice, &browser.Failure{Code: browser.NavigationUnavailable}
+		}
+		return choice, nil
+	}
+}
+
 func executePrivateCapture(ctx context.Context, chromeBin string, policy airGapPolicy, uploadClient *http.Client, task privaterunner.Task) (*privaterunner.Result, error) {
 	target := browser.Target{
 		Origin:           strings.TrimSpace(task.TargetOrigin),
@@ -262,7 +315,7 @@ func executePrivateCapture(ctx context.Context, chromeBin string, policy airGapP
 	}
 	proxyAddr, stopProxy, err := startAirGapProxy(policy)
 	if err != nil {
-		return &privaterunner.Result{FailureCode: string(browser.ProviderUnavailable)}, nil
+		return &privaterunner.Result{FailureCode: string(browser.ProviderUnavailable), FailureStage: "allocation"}, nil
 	}
 	defer stopProxy()
 
@@ -277,7 +330,7 @@ func executePrivateCapture(ctx context.Context, chromeBin string, policy airGapP
 	}
 	controlURL, err := l.Launch()
 	if err != nil {
-		return &privaterunner.Result{FailureCode: string(browser.ProviderUnavailable)}, nil
+		return &privaterunner.Result{FailureCode: string(browser.ProviderUnavailable), FailureStage: "allocation"}, nil
 	}
 	// LIFO defer order: Kill Chromium first, then clean up its temp user-data-dir.
 	defer l.Cleanup()
@@ -285,7 +338,7 @@ func executePrivateCapture(ctx context.Context, chromeBin string, policy airGapP
 
 	b := rod.New().ControlURL(controlURL).Context(ctx).NoDefaultDevice()
 	if err := b.Connect(); err != nil {
-		return &privaterunner.Result{FailureCode: string(browser.ProviderUnavailable)}, nil
+		return &privaterunner.Result{FailureCode: string(browser.ProviderUnavailable), FailureStage: "allocation"}, nil
 	}
 	defer func() {
 		closeCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -294,9 +347,16 @@ func executePrivateCapture(ctx context.Context, chromeBin string, policy airGapP
 	}()
 
 	if err := (proto.BrowserSetDownloadBehavior{Behavior: proto.BrowserSetDownloadBehaviorBehaviorDeny}).Call(b); err != nil {
-		return &privaterunner.Result{FailureCode: string(browser.ProviderUnavailable)}, nil
+		return &privaterunner.Result{FailureCode: string(browser.ProviderUnavailable), FailureStage: "allocation"}, nil
+	}
+	state, err := runnerState(task, target)
+	if err != nil {
+		return &privaterunner.Result{FailureCode: string(browser.NeedsAuth)}, nil
 	}
 	runRes, runErr := browser.Run(ctx, b, browser.RunInput{
+		State:               state,
+		CachedSteps:         browser.PrivateRoute(task.CachedSteps),
+		NextNavigation:      runnerNavigation(task),
 		Target:              target,
 		Recipe:              task.Recipe,
 		ExpectedRevision:    task.ExpectedRevision,
@@ -313,14 +373,19 @@ func executePrivateCapture(ctx context.Context, chromeBin string, policy airGapP
 		return &privaterunner.Result{FailureCode: string(browser.ImageInvalid)}, nil
 	}
 	if err := uploadCapturedImage(ctx, uploadClient, task.UploadURL, task.UploadContentType, runRes.Image); err != nil {
-		return &privaterunner.Result{FailureCode: string(browser.ProviderUnavailable)}, nil
+		return &privaterunner.Result{FailureCode: string(browser.ProviderUnavailable), FailureStage: "storage"}, nil
 	}
 	// Scan visible text locally inside the VPC so raw customer page text or
 	// leaked secrets never enter Temporal workflow history.
 	piiFindings := pii.ScanText(runRes.VisibleTextSample, pii.ScanOptions{
 		AllowedEmails: []string{task.ExpectedAccount},
 	})
+	for i := range runRes.ClickPoints {
+		runRes.ClickPoints[i].Label = ""
+	}
 	return &privaterunner.Result{
+		CompiledSteps:    browser.PrivateRoute(runRes.CompiledSteps),
+		CacheHit:         runRes.CacheHit,
 		Uploaded:         true,
 		AssetBytes:       len(runRes.Image),
 		SourcePath:       runRes.SourcePath,

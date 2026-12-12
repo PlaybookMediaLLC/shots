@@ -10,6 +10,7 @@ import (
 	"image"
 	"image/color"
 	"image/png"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -1536,6 +1537,116 @@ func (m *releasePlanModel) Structured(_ context.Context, request platformai.Requ
 	return usage, json.Unmarshal([]byte(`{"action":"capture","controlId":-1}`), out)
 }
 
+func TestCaptureReleaseEligibilityBeforeLimit(t *testing.T) {
+	w := newCaptureWorld(t)
+	conn, eligible := w.ready(t)
+	unproven := maps.Clone(eligible.Definition)
+	delete(unproven, "version")
+	for i := 0; i < maxCaptureCandidates; i++ {
+		w.db.Client.CaptureRecipe.Create().SetID(fmt.Sprintf("a%d%s", i, w.id)).SetOrganizationID(w.org).
+			SetName(fmt.Sprintf("A%02d", i)).SetVersion(1).SetStatus("ACTIVE").SetDefinition(unproven).
+			SetSurfaceID(w.surface).SetAppConnectionID(conn.ID).SaveX(w.ctx)
+	}
+	event := &ent.ReleaseSourceEvent{SourceAppID: w.source.ID}
+	candidates, err := w.repo.releaseCaptureCandidates(w.ctx, w.org, event, false)
+	if err != nil || len(candidates) != 1 || candidates[0].ID != eligible.ID {
+		t.Fatalf("versioned recipe hidden behind current-state recipes: %+v, %v", candidates, err)
+	}
+	candidates, err = w.repo.releaseCaptureCandidates(w.ctx, w.org, event, true)
+	if err != nil || len(candidates) != maxCaptureCandidates || candidates[0].Name != "A00" {
+		t.Fatalf("explicit current state: %+v, %v", candidates, err)
+	}
+	// Even after a full page of eligible rows, a changed surface takes priority.
+	for i := 0; i < maxCaptureCandidates; i++ {
+		w.db.Client.CaptureRecipe.Create().SetID(fmt.Sprintf("b%d%s", i, w.id)).SetOrganizationID(w.org).SetName(fmt.Sprintf("B%02d", i)).SetVersion(1).SetStatus("ACTIVE").SetDefinition(eligible.Definition).SetSurfaceID(w.surface).SetAppConnectionID(conn.ID).SaveX(w.ctx)
+	}
+	surfaceID := "reports" + w.id
+	w.db.Client.ProductSurface.Create().SetID(surfaceID).SetOrganizationID(w.org).SetName("Reports").SetSlug("reports").SetURL("https://app.example.com/reports").SetCodePathGlobs([]string{"frontend/analytics/**"}).SetFeatureTags([]string{}).SetScreenshotAssetIds([]string{}).SaveX(w.ctx)
+	w.db.Client.CaptureRecipe.Create().SetID("z" + w.id).SetOrganizationID(w.org).SetName("Zulu").SetVersion(1).SetStatus("ACTIVE").SetDefinition(eligible.Definition).SetSurfaceID(surfaceID).SetAppConnectionID(conn.ID).SaveX(w.ctx)
+	event.Enrichment = map[string]automation.Value{"pr.files": {Values: []string{"frontend/analytics/charts/month.tsx"}}}
+	candidates, err = w.repo.releaseCaptureCandidates(w.ctx, w.org, event, false)
+	if err != nil || len(candidates) != maxCaptureCandidates || candidates[0].Name != "Zulu" || candidates[1].Name != "B00" {
+		t.Fatalf("changed screen missing from first page: %+v %v", candidates, err)
+	}
+}
+
+func TestCaptureLegacyRunnerFailuresAreRedacted(t *testing.T) {
+	w := newCaptureWorld(t)
+	_, recipe := w.ready(t)
+	job := w.db.Client.CaptureJob.Query().Where(capturejob.OrganizationID(w.org), capturejob.RecipeID(recipe.ID)).OnlyX(w.ctx)
+	const legacy = "https://private.example/report?signature=fixture"
+	w.db.Client.CaptureAttempt.Update().Where(captureattempt.OrganizationID(w.org), captureattempt.CaptureJobID(job.ID)).
+		SetProvider("private_runner:fixture").SetStatus(captureattempt.StatusFAILED).SetFailureCode(legacy).SaveX(w.ctx)
+	job.Update().SetPhase(capturejob.PhaseFAILED).SetStatus(capturejob.StatusFAILED).SetFailureCode(legacy).SaveX(w.ctx)
+	got := w.job(t, job.ID)
+	if got.FailureCode != nil || len(got.AttemptHistory) != 1 || got.AttemptHistory[0].FailureCode != nil || got.AttemptHistory[0].Provider != browser.RuntimePrivateRunner {
+		t.Fatal("legacy diagnostics leaked or the runtime was lost")
+	}
+
+	job.Update().SetPhase(capturejob.PhaseCANCELLED).SetStatus(capturejob.StatusCANCELLED).SetFailureCode(captureSuperseded).SaveX(w.ctx)
+	list, err := w.repo.ListCaptureJobs(w.ctx, w.owner)
+	if err != nil || len(list) != 1 || list[0].FailureCode == nil || *list[0].FailureCode != captureSuperseded ||
+		len(list[0].AttemptHistory) != 1 || list[0].AttemptHistory[0].FailureCode != nil {
+		t.Fatalf("list must retain the safe job code and redact the older attempt: %v", err)
+	}
+}
+
+func TestCaptureRoutePromotionReplayAndProof(t *testing.T) {
+	w := newCaptureWorld(t)
+	w.repo.WithAutomationModel(&captureNavigationModel{}).WithMonthlyMeter(&recordingMonthlyMeter{})
+	conn, recipe := w.ready(t, func(r *browser.Recipe) {
+		r.Navigation = &browser.Navigation{Objective: "Show reports", MaxSteps: 2, CreditLimit: 2}
+		r.Markers = []string{"#reports"}
+	})
+	normal := w.browser.run
+	w.browser.run = func(input browser.RunInput) (*browser.RunResult, error) {
+		res, err := normal(input)
+		res.CompiledSteps = []browser.CompiledStep{{Kind: "link", Path: "/reports", Destination: "proof"}}
+		res.CacheHit = len(input.CachedSteps) == 1 && input.CachedSteps[0].Path == "/reports"
+		return res, err
+	}
+	learn := w.deployment(t, "101", "abcdef1234567890abcdef1234567890abcdef12")
+	w.run(t, learn.ID)
+	first := w.job(t, learn.ID)
+	if first.Phase != "SUCCEEDED" || len(first.AttemptHistory) != 1 || first.AttemptHistory[0].Provider != browser.RuntimeCloudflare || first.AttemptHistory[0].CacheHit {
+		t.Fatalf("unexpected first attempt: %+v", first)
+	}
+	w.repo.WithAutomationModel(nil)
+	repeat := w.deployment(t, "102", "1234567890abcdef1234567890abcdef12345678")
+	w.run(t, repeat.ID)
+	replayed := w.job(t, repeat.ID)
+	if replayed.Phase != "SUCCEEDED" || len(replayed.AttemptHistory) != 1 || !replayed.AttemptHistory[0].CacheHit || replayed.ExpectedRevision == nil || *replayed.ExpectedRevision == *first.ExpectedRevision {
+		t.Fatalf("replay on new revision: %+v", replayed)
+	}
+	replay := w.browser.run
+	// A returned image and cached actions cannot establish deployment proof.
+	w.browser.run = func(input browser.RunInput) (*browser.RunResult, error) {
+		res, err := normal(input)
+		res.ObservedRevision = "0000000000000000000000000000000000000000"
+		res.CompiledSteps = []browser.CompiledStep{{Kind: "link", Path: "/wrong"}}
+		return res, err
+	}
+	bad := w.deployment(t, "103", "abcdef1234567890abcdef1234567890abcdef13")
+	w.run(t, bad.ID)
+	rejected := w.job(t, bad.ID)
+	if rejected.AssetID != nil || len(rejected.AttemptHistory) != 1 || rejected.AttemptHistory[0].FailureStage == nil || *rejected.AttemptHistory[0].FailureStage != captureattempt.FailureStageDeployment {
+		t.Fatalf("missing revision accepted: %+v", rejected)
+	}
+	w.browser.run = replay
+	intact := w.request(t, recipe.ID)
+	w.run(t, intact.ID)
+	if job := w.job(t, intact.ID); job.Phase != "SUCCEEDED" || len(job.AttemptHistory) != 1 || !job.AttemptHistory[0].CacheHit {
+		t.Fatalf("rejection overwrote route: %+v", job)
+	}
+	// A new authorization generation cannot borrow this account's route.
+	w.signIn(t, conn.ID)
+	fresh := w.request(t, recipe.ID)
+	w.run(t, fresh.ID)
+	if job := w.job(t, fresh.ID); job.FailureCode == nil || *job.FailureCode != "navigation_unconfigured" {
+		t.Fatalf("new generation reused cached route: %+v", job)
+	}
+}
+
 // A release-matched capture lets AI choose the page that shows the release and
 // steers that recipe's navigation toward the change, in a job of its own whose
 // image is the run's evidence and leaves the page's history alone.
@@ -2490,6 +2601,29 @@ func TestCaptureSuspendedInstallationOpensNoBrowser(t *testing.T) {
 	}
 	if w.browser.runs.Load() != runs || len(w.browser.allocated) != allocated || w.browser.open() != 0 {
 		t.Fatalf("a suspended installation opened a browser: runs=%d allocated=%d", w.browser.runs.Load(), len(w.browser.allocated))
+	}
+}
+
+func TestCaptureInvalidVersionProofDoesNotSpendCredits(t *testing.T) {
+	w := newCaptureWorld(t)
+	conn := w.connection(t)
+	w.signIn(t, conn.ID)
+	model, meter := &captureNavigationModel{}, &recordingMonthlyMeter{}
+	w.repo.WithAutomationModel(model).WithMonthlyMeter(meter)
+	input := ProposeCaptureRecipeInput{ConnectionID: conn.ID, SurfaceID: w.surface, Prompt: "Show analytics", Version: &browser.VersionCheck{Path: "api/version"}}
+	if _, err := w.repo.ProposeCaptureRecipe(w.ctx, w.owner, input); err == nil {
+		t.Fatal("invalid revision path accepted")
+	}
+	if _, err := w.repo.AutoCaptureFromPrompt(w.ctx, w.owner, input); err == nil {
+		t.Fatal("invalid revision path admitted a capture")
+	}
+	if model.calls != 0 || len(meter.used) != 0 {
+		t.Fatal("invalid proof invoked inference or consumed credits")
+	}
+	input.Version.Path = "/api/version"
+	got, err := w.repo.ProposeCaptureRecipe(w.ctx, w.owner, input)
+	if err != nil || model.calls != 1 || got.Definition.Version == nil || got.Definition.Version.Path != input.Version.Path {
+		t.Fatalf("valid version proof failed: calls=%d err=%v", model.calls, err)
 	}
 }
 

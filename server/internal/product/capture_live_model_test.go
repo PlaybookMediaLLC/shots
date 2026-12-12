@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/capture/browser"
+	navmodel "github.com/PlaybookMediaLLC/screenshot-studio/services/internal/capture/navigation"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/platformai"
 	"github.com/go-rod/rod"
 	"github.com/go-rod/rod/lib/launcher"
@@ -115,11 +116,11 @@ func TestLiveModelNavigationAndPageChoice(t *testing.T) {
 				Markers: []string{s.marker}, Navigation: &browser.Navigation{Objective: s.objective, MaxSteps: 4, CreditLimit: 20}}
 			next := func(ctx context.Context, view browser.NavigationObservation) (browser.NavigationChoice, error) {
 				var choice browser.NavigationChoice
-				prompt, ok := navigationPrompt(s.objective, s.change, view)
+				prompt, ok := navmodel.Prompt(s.objective, s.change, view)
 				if !ok {
 					return choice, &browser.Failure{Code: browser.NavigationInvalid}
 				}
-				usage, err := model.Structured(ctx, navigationRequest(prompt), &choice)
+				usage, err := model.Structured(ctx, navmodel.Request(prompt), &choice)
 				cost += usage.CostUSD
 				steps++
 				last, current = choice.Action, view.Current

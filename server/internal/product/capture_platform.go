@@ -780,9 +780,16 @@ func (c *Configuration) UpdateCaptureConnection(ctx context.Context, actor Actor
 	var bbContextID string
 	if nextRuntime != nil && *nextRuntime == browser.RuntimeBrowserbase && (snap.BrowserbaseContextID == nil || *snap.BrowserbaseContextID == "") {
 		if rr, ok := c.captureRunner.(runtimeCaptureRunner); ok {
-			if ctxID, ctxErr := rr.CreateContext(ctx, *nextRuntime); ctxErr == nil && ctxID != "" {
-				bbContextID = ctxID
+			ctxID, ctxErr := rr.CreateContext(ctx, *nextRuntime)
+			if ctxErr != nil || ctxID == "" {
+				return nil, &browser.Failure{Code: browser.ProviderUnavailable}
 			}
+			bbContextID = ctxID
+			defer func() {
+				if bbContextID != "" {
+					c.discardBrowserbaseContext(context.WithoutCancel(ctx), bbContextID)
+				}
+			}()
 		}
 	}
 
@@ -893,6 +900,9 @@ func (c *Configuration) UpdateCaptureConnection(ctx context.Context, actor Actor
 	}
 	if err := tx.Commit(); err != nil {
 		return nil, err
+	}
+	if saved.BrowserbaseContextID != nil && *saved.BrowserbaseContextID == bbContextID {
+		bbContextID = ""
 	}
 	rec := captureConnectionRecord(saved)
 	return &rec, nil
@@ -1349,7 +1359,7 @@ func (c *Configuration) resolveCaptureRuntimeAndTarget(ctx context.Context, row 
 	headers := []browser.AccessHeader{}
 	if prof != nil && prof.AccessHeadersCiphertext != nil && *prof.AccessHeadersCiphertext != "" {
 		if c.captureKeys == nil {
-			return "", browser.Target{}, ErrAuthenticatedCaptureUnavailable
+			return runtime, browser.Target{}, ErrAuthenticatedCaptureUnavailable
 		}
 		raw, _, err := c.captureKeys.OpenPurpose(ctx, *prof.AccessHeadersCiphertext, sessionstate.Binding{
 			Organization: row.OrganizationID,
@@ -1358,19 +1368,19 @@ func (c *Configuration) resolveCaptureRuntimeAndTarget(ctx context.Context, row 
 			Generation:   1,
 		}, sessionstate.PurposeAccessHeaders)
 		if err != nil {
-			return "", browser.Target{}, err
+			return runtime, browser.Target{}, err
 		}
 		var profHeaders []browser.AccessHeader
 		unmarshalErr := json.Unmarshal(raw, &profHeaders)
 		clear(raw)
 		if unmarshalErr != nil {
-			return "", browser.Target{}, unmarshalErr
+			return runtime, browser.Target{}, unmarshalErr
 		}
 		headers = append(headers, profHeaders...)
 	}
 	if row.AccessHeadersCiphertext != nil && *row.AccessHeadersCiphertext != "" {
 		if c.captureKeys == nil {
-			return "", browser.Target{}, ErrAuthenticatedCaptureUnavailable
+			return runtime, browser.Target{}, ErrAuthenticatedCaptureUnavailable
 		}
 		raw, _, err := c.captureKeys.OpenPurpose(ctx, *row.AccessHeadersCiphertext, sessionstate.Binding{
 			Organization: row.OrganizationID,
@@ -1379,13 +1389,13 @@ func (c *Configuration) resolveCaptureRuntimeAndTarget(ctx context.Context, row 
 			Generation:   0,
 		}, sessionstate.PurposeAccessHeaders)
 		if err != nil {
-			return "", browser.Target{}, err
+			return runtime, browser.Target{}, err
 		}
 		var connHeaders []browser.AccessHeader
 		unmarshalErr := json.Unmarshal(raw, &connHeaders)
 		clear(raw)
 		if unmarshalErr != nil {
-			return "", browser.Target{}, unmarshalErr
+			return runtime, browser.Target{}, unmarshalErr
 		}
 		headers = append(headers, connHeaders...)
 	}
@@ -1741,9 +1751,9 @@ func actionCacheObjectiveHash(objective string) string {
 	return hex.EncodeToString(sum[:16])
 }
 
-func (c *Configuration) loadCachedSteps(ctx context.Context, org, recipeID, recipeHash, objective string) []browser.CompiledStep {
+func (c *Configuration) loadCachedSteps(ctx context.Context, org, recipeID, recipeHash, objective string) ([]browser.CompiledStep, error) {
 	if recipeHash == "" || strings.TrimSpace(objective) == "" {
-		return nil
+		return nil, nil
 	}
 	row, err := c.client.CaptureActionCache.Query().Where(
 		captureactioncache.OrganizationID(org),
@@ -1751,42 +1761,42 @@ func (c *Configuration) loadCachedSteps(ctx context.Context, org, recipeID, reci
 		captureactioncache.RecipeHash(recipeHash),
 		captureactioncache.ObjectiveHash(actionCacheObjectiveHash(objective)),
 	).Only(ctx)
-	if err != nil || len(row.CompiledSteps) == 0 {
-		return nil
+	if ent.IsNotFound(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
 	}
 	raw, err := json.Marshal(row.CompiledSteps)
 	if err != nil {
-		return nil
+		return nil, err
 	}
 	var steps []browser.CompiledStep
-	if json.Unmarshal(raw, &steps) != nil {
-		return nil
+	if err := json.Unmarshal(raw, &steps); err != nil {
+		return nil, err
 	}
-	return steps
+	return steps, nil
 }
 
-func (c *Configuration) saveCachedSteps(ctx context.Context, org, recipeID, recipeHash, objective string, steps []browser.CompiledStep, cacheHit bool) {
-	if recipeHash == "" || strings.TrimSpace(objective) == "" || len(steps) == 0 {
-		return
-	}
+func saveCachedSteps(ctx context.Context, tx *ent.Tx, org, recipeID, recipeHash, objective string, steps []browser.CompiledStep, cacheHit bool) error {
 	objHash := actionCacheObjectiveHash(objective)
 	raw, err := json.Marshal(steps)
 	if err != nil {
-		return
+		return err
 	}
 	var asMaps []map[string]any
-	if json.Unmarshal(raw, &asMaps) != nil || len(asMaps) == 0 {
-		return
+	if err := json.Unmarshal(raw, &asMaps); err != nil {
+		return err
 	}
 	now := time.Now().UTC()
-	existing, err := c.client.CaptureActionCache.Query().Where(
+	existing, err := tx.CaptureActionCache.Query().Where(
 		captureactioncache.OrganizationID(org),
 		captureactioncache.RecipeID(recipeID),
 		captureactioncache.RecipeHash(recipeHash),
 		captureactioncache.ObjectiveHash(objHash),
 	).Only(ctx)
 	if err == nil {
-		upd := c.client.CaptureActionCache.UpdateOneID(existing.ID).
+		upd := tx.CaptureActionCache.UpdateOneID(existing.ID).
 			SetCompiledSteps(asMaps).
 			SetLastVerifiedAt(now)
 		if cacheHit {
@@ -1794,13 +1804,12 @@ func (c *Configuration) saveCachedSteps(ctx context.Context, org, recipeID, reci
 		} else {
 			upd.AddHealCount(1)
 		}
-		_ = upd.Exec(ctx)
-		return
+		return upd.Exec(ctx)
 	}
 	if !ent.IsNotFound(err) {
-		return
+		return err
 	}
-	_ = c.client.CaptureActionCache.Create().
+	return tx.CaptureActionCache.Create().
 		SetID(cuid.New()).
 		SetOrganizationID(org).
 		SetRecipeID(recipeID).

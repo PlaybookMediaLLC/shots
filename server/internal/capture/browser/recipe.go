@@ -90,6 +90,15 @@ type VersionCheck struct {
 	Selector string `json:"selector,omitempty"`
 }
 
+// Validate checks an optional revision source before a proposal spends credits.
+func (v *VersionCheck) Validate() error {
+	if v != nil && ((v.Path == "") == (v.Selector == "") ||
+		(v.Path != "" && !ValidPath(v.Path)) || (v.Selector != "" && !ValidSelector(v.Selector))) {
+		return errors.New("Version proof takes one path or one selector.")
+	}
+	return nil
+}
+
 // AccessHeader injects an origin-scoped secret HTTP header (such as
 // x-vercel-protection-bypass, CF-Access-Client-Id/Secret, or a WAF bypass
 // token) ONLY on requests whose host matches TargetHosts. Values are redacted
@@ -275,9 +284,8 @@ func (r Recipe) Validate() error {
 			}
 		}
 	}
-	if r.Version != nil && ((r.Version.Path == "") == (r.Version.Selector == "") ||
-		(r.Version.Path != "" && !ValidPath(r.Version.Path)) || (r.Version.Selector != "" && !ValidSelector(r.Version.Selector))) {
-		return errors.New("Version proof takes one path or one selector.")
+	if err := r.Version.Validate(); err != nil {
+		return err
 	}
 	if len(r.AllowedPostPaths) > MaxPostPaths {
 		return errors.New("Allow at most 5 read-only POST paths.")
@@ -314,4 +322,30 @@ func (r Recipe) Hash() (string, error) {
 	}
 	sum := sha256.Sum256(body)
 	return hex.EncodeToString(sum[:]), nil
+}
+
+// Accept a positive destination identifier on every selector branch. A
+// generic container, role or negated landmark cannot teach a route on its own.
+// Complex selectors can still be used for capture with vision verification.
+var featureMarker = regexp.MustCompile(`(?i)(?:[#.][a-z_][\w-]*|\[(?:id|data-testid|data-test|data-cy|data-feature)\s*=\s*["']?[\w-]+["']?\])$`)
+
+func (r Recipe) HasFeatureMarker() bool {
+	for _, marker := range r.Markers {
+		specific := true
+		for _, alternative := range strings.Split(marker, ",") {
+			match := featureMarker.FindString(strings.TrimSpace(alternative))
+			if _, value, ok := strings.Cut(match, "="); ok {
+				match = value
+			}
+			name := strings.ToLower(strings.Trim(match, " #.\t\"']"))
+			switch name {
+			case "", "app", "root", "main", "page", "content", "container", "layout", "body", "wrapper":
+				specific = false
+			}
+		}
+		if specific {
+			return true
+		}
+	}
+	return false
 }

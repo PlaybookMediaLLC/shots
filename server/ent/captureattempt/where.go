@@ -799,6 +799,36 @@ func FailureCodeContainsFold(v string) predicate.CaptureAttempt {
 	return predicate.CaptureAttempt(sql.FieldContainsFold(FieldFailureCode, v))
 }
 
+// FailureStageEQ applies the EQ predicate on the "failure_stage" field.
+func FailureStageEQ(v FailureStage) predicate.CaptureAttempt {
+	return predicate.CaptureAttempt(sql.FieldEQ(FieldFailureStage, v))
+}
+
+// FailureStageNEQ applies the NEQ predicate on the "failure_stage" field.
+func FailureStageNEQ(v FailureStage) predicate.CaptureAttempt {
+	return predicate.CaptureAttempt(sql.FieldNEQ(FieldFailureStage, v))
+}
+
+// FailureStageIn applies the In predicate on the "failure_stage" field.
+func FailureStageIn(vs ...FailureStage) predicate.CaptureAttempt {
+	return predicate.CaptureAttempt(sql.FieldIn(FieldFailureStage, vs...))
+}
+
+// FailureStageNotIn applies the NotIn predicate on the "failure_stage" field.
+func FailureStageNotIn(vs ...FailureStage) predicate.CaptureAttempt {
+	return predicate.CaptureAttempt(sql.FieldNotIn(FieldFailureStage, vs...))
+}
+
+// FailureStageIsNil applies the IsNil predicate on the "failure_stage" field.
+func FailureStageIsNil() predicate.CaptureAttempt {
+	return predicate.CaptureAttempt(sql.FieldIsNull(FieldFailureStage))
+}
+
+// FailureStageNotNil applies the NotNil predicate on the "failure_stage" field.
+func FailureStageNotNil() predicate.CaptureAttempt {
+	return predicate.CaptureAttempt(sql.FieldNotNull(FieldFailureStage))
+}
+
 // AttemptNumberEQ applies the EQ predicate on the "attempt_number" field.
 func AttemptNumberEQ(v int) predicate.CaptureAttempt {
 	return predicate.CaptureAttempt(sql.FieldEQ(FieldAttemptNumber, v))

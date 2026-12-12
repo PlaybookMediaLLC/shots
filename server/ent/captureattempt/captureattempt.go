@@ -36,6 +36,8 @@ const (
 	FieldCompletedAt = "completedAt"
 	// FieldFailureCode holds the string denoting the failure_code field in the database.
 	FieldFailureCode = "failureCode"
+	// FieldFailureStage holds the string denoting the failure_stage field in the database.
+	FieldFailureStage = "failureStage"
 	// FieldAttemptNumber holds the string denoting the attempt_number field in the database.
 	FieldAttemptNumber = "attemptNumber"
 	// FieldBrowserSessionID holds the string denoting the browser_session_id field in the database.
@@ -80,6 +82,7 @@ var Columns = []string{
 	FieldStartedAt,
 	FieldCompletedAt,
 	FieldFailureCode,
+	FieldFailureStage,
 	FieldAttemptNumber,
 	FieldBrowserSessionID,
 	FieldBrowserClosedAt,
@@ -149,6 +152,37 @@ func StatusValidator(s Status) error {
 	}
 }
 
+// FailureStage defines the type for the "failure_stage" enum field.
+type FailureStage string
+
+// FailureStage values.
+const (
+	FailureStageConfiguration  FailureStage = "configuration"
+	FailureStageAuthentication FailureStage = "authentication"
+	FailureStageAllocation     FailureStage = "allocation"
+	FailureStageDeployment     FailureStage = "deployment"
+	FailureStageNavigation     FailureStage = "navigation"
+	FailureStageCapture        FailureStage = "capture"
+	FailureStageVerification   FailureStage = "verification"
+	FailureStageStorage        FailureStage = "storage"
+	FailureStageCommit         FailureStage = "commit"
+	FailureStageWorker         FailureStage = "worker"
+)
+
+func (fs FailureStage) String() string {
+	return string(fs)
+}
+
+// FailureStageValidator is a validator for the "failure_stage" field enum values. It is called by the builders before save.
+func FailureStageValidator(fs FailureStage) error {
+	switch fs {
+	case FailureStageConfiguration, FailureStageAuthentication, FailureStageAllocation, FailureStageDeployment, FailureStageNavigation, FailureStageCapture, FailureStageVerification, FailureStageStorage, FailureStageCommit, FailureStageWorker:
+		return nil
+	default:
+		return fmt.Errorf("captureattempt: invalid enum value for failure_stage field: %q", fs)
+	}
+}
+
 // OrderOption defines the ordering options for the CaptureAttempt queries.
 type OrderOption func(*sql.Selector)
 
@@ -210,6 +244,11 @@ func ByCompletedAt(opts ...sql.OrderTermOption) OrderOption {
 // ByFailureCode orders the results by the failure_code field.
 func ByFailureCode(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldFailureCode, opts...).ToFunc()
+}
+
+// ByFailureStage orders the results by the failure_stage field.
+func ByFailureStage(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldFailureStage, opts...).ToFunc()
 }
 
 // ByAttemptNumber orders the results by the attempt_number field.
