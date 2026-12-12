@@ -14,6 +14,7 @@ import (
 	"math"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -41,12 +42,33 @@ var modelEnv = map[Role]string{
 
 const defaultBaseURL = "https://openrouter.ai/api/v1"
 
-// Client calls OpenRouter's chat completions API.
+// Client calls the configured structured chat completions endpoint.
 type Client struct {
 	APIKey  string
 	BaseURL string
 	HTTP    *http.Client
 	Models  map[Role]string
+	local   bool
+}
+
+// LocalNavigationClient accepts only an operator-configured loopback port.
+// Neither redirects nor proxy settings may forward observations elsewhere.
+func LocalNavigationClient() *Client {
+	model := strings.TrimSpace(os.Getenv("SHOTS_RUNNER_NAVIGATION_MODEL"))
+	port, err := strconv.ParseUint(os.Getenv("SHOTS_RUNNER_NAVIGATION_PORT"), 10, 16)
+	if model == "" || err != nil || port == 0 {
+		return nil
+	}
+	return &Client{
+		local:   true,
+		BaseURL: fmt.Sprintf("http://127.0.0.1:%d/v1", port),
+		Models:  map[Role]string{RoleFast: model},
+		HTTP: &http.Client{
+			Timeout:       20 * time.Second,
+			Transport:     &http.Transport{DisableKeepAlives: true},
+			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+		},
+	}
 }
 
 // FromEnvironment reads OPENROUTER_API_KEY and the PLATFORM_AI_MODEL_*
@@ -127,8 +149,6 @@ func (c *Client) Structured(ctx context.Context, request Request, out any) (Usag
 	// provider.require_parameters: true; duplicating the schema in the system
 	// prompt wastes prompt tokens on every call.
 	system := request.System
-	// No temperature: Claude 5.5 models reject any but the default. Low effort
-	// keeps their default thinking, which counts toward max_tokens, short.
 	var userContent any = request.Prompt
 	if len(request.Images) > 0 {
 		parts := []map[string]any{{"type": "text", "text": request.Prompt}}
@@ -143,21 +163,28 @@ func (c *Client) Structured(ctx context.Context, request Request, out any) (Usag
 		}
 		userContent = parts
 	}
-	body, err := json.Marshal(map[string]any{
+	payload := map[string]any{
 		"max_tokens": maxTokens,
 		"messages": []map[string]any{
 			{"content": system, "role": "system"},
 			{"content": userContent, "role": "user"},
 		},
 		"model": model,
-		// OPENROUTER_PROVIDER_PREFERENCES in clients/apps/web/lib/ai/models/provider.ts, plus
-		// require_parameters so no endpoint drops the schema. With no endpoint left the call fails as a 404.
-		"provider":  map[string]any{"data_collection": "deny", "require_parameters": true},
-		"reasoning": map[string]string{"effort": "low"},
 		"response_format": map[string]any{"type": "json_schema", "json_schema": map[string]any{
 			"name": request.SchemaName, "schema": request.Schema, "strict": true}},
-		"usage": map[string]bool{"include": true},
-	})
+	}
+	// Keep hosted retention, parameter and accounting requirements intact.
+	// Local models such as Gemma reject a request that asks for reasoning.
+	if c.local {
+		payload["temperature"] = 0
+	} else {
+		// Hosted Claude uses its default temperature. Low effort limits
+		// reasoning tokens within the completion budget.
+		payload["provider"] = map[string]any{"data_collection": "deny", "require_parameters": true}
+		payload["reasoning"] = map[string]string{"effort": "low"}
+		payload["usage"] = map[string]bool{"include": true}
+	}
+	body, err := json.Marshal(payload)
 	if err != nil {
 		return Usage{}, err
 	}
@@ -165,7 +192,9 @@ func (c *Client) Structured(ctx context.Context, request Request, out any) (Usag
 	if err != nil {
 		return Usage{}, err
 	}
-	httpRequest.Header.Set("Authorization", "Bearer "+c.APIKey)
+	if !c.local {
+		httpRequest.Header.Set("Authorization", "Bearer "+c.APIKey)
+	}
 	httpRequest.Header.Set("Content-Type", "application/json")
 	response, err := c.HTTP.Do(httpRequest)
 	if err != nil {

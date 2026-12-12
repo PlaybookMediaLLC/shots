@@ -22,7 +22,11 @@ The Go controller first runs the fixed recipe. On a saved route it matches an
 exact link path or a unique observed control of the right kind. It never clicks
 a stored selector. The last step records a digest of path, first heading and
 selected controls. A stale step hands the remaining action budget to discovery.
-Both modes share the browser policy and a maximum of six actions. A match still
+The model chooses from the actions the current observation supports. Each
+select or search choice refers to one listed control. Shots offers capture
+only when the required markers are visible. The browser rechecks the choice
+against the live page before acting. Both modes share the browser policy
+and a maximum of six actions. A match still
 has to pass the account, revision, visible markers, forbidden views, masking
 and pixel checks. Vision-enabled recipes also check the six-part rubric against
 the current release. A wrong-feature verdict on replay can schedule a fresh
@@ -77,6 +81,38 @@ capacity. Without a model, a private job can execute fixed steps and replay
 an existing route. Keep the runner on the same version as the worker.
 Only digests and action kinds cross the runner boundary for replay. A route
 requiring a typed search cannot be cached across that boundary.
+
+## Run a capture with a local vision model
+
+`TestLocalVisionCapture` runs the product capture job against a signed-in
+HTTPS sample in Chrome. The only starting step opens the dashboard. The model
+gets a goal, filtered controls and a masked, numbered view of the page. It
+chooses the next action and when to capture. A hidden feature marker must
+become visible, and a separate vision request evaluates the resulting PNG.
+The test then activates the recipe, deploys a new revision, renames the
+target tab and deploys again to exercise recovery and replay.
+
+Use a disposable migrated PostgreSQL database with `test` in its name.
+Set `PUBLISHING_TEST_DATABASE_URL` and `CAPTURE_TEST_CHROME` to that database
+and your Chrome executable. Run a trusted local multimodal model that accepts
+structured chat completions. For example, with Gemma 3 installed in Ollama,
+run the following from the repository root.
+
+```sh
+mkdir -p .local/analytics
+CAPTURE_LOCAL_VISION=1 SHOTS_RUNNER_NAVIGATION_MODEL=gemma3:4b \
+SHOTS_RUNNER_NAVIGATION_PORT=11434 CAPTURE_LIVE_DIR="$PWD/.local/analytics" \
+go -C server test -count=1 -v ./internal/product -run '^TestLocalVisionCapture$'
+```
+
+The local flag keeps the separate hosted benchmark disabled. Each run
+prints the path of a new subdirectory under `CAPTURE_LIVE_DIR`. The four
+files are `learn.png`, `replay.png`, `rediscover.png` and
+`recovered.png`. The two replays must use zero navigation calls. Each
+screenshot still needs a fresh visual check. The test uses local Chrome,
+a test credit meter and in-memory object storage. PostgreSQL stores the
+verified route within the test workspace. The test removes that workspace
+after the run. No hosted browser credentials are needed.
 
 ## Comparing providers
 

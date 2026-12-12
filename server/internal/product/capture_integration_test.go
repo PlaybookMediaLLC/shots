@@ -294,7 +294,7 @@ func (m *captureNavigationModel) Structured(_ context.Context, request platforma
 	if m.err != nil {
 		return platformai.Usage{}, m.err
 	}
-	return platformai.Usage{CostUSD: 0.01, InputTokens: 100, OutputTokens: 20}, json.Unmarshal([]byte(`{"action":"capture","controlId":-1}`), out)
+	return platformai.Usage{CostUSD: 0.01, InputTokens: 100, OutputTokens: 20}, json.Unmarshal([]byte(`{"action":"capture","value":""}`), out)
 }
 
 func TestCaptureNavigationPersistsProvenanceAndBillsOnlyExecutedAttempts(t *testing.T) {
@@ -1534,7 +1534,7 @@ func (m *releasePlanModel) Structured(_ context.Context, request platformai.Requ
 	}
 	m.navigations++
 	m.navigationPrompt = request.Prompt
-	return usage, json.Unmarshal([]byte(`{"action":"capture","controlId":-1}`), out)
+	return usage, json.Unmarshal([]byte(`{"action":"capture","value":""}`), out)
 }
 
 func TestCaptureReleaseEligibilityBeforeLimit(t *testing.T) {

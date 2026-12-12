@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -164,7 +165,12 @@ func TestRunnerSessionBindingAndLocalDiscovery(t *testing.T) {
 		if err != nil || r.URL.Path != "/v1/chat/completions" || !strings.Contains(string(body), "Analytics") || strings.Contains(string(body), "fixture-only") {
 			t.Error("unexpected local inference request")
 		}
-		_, _ = io.WriteString(w, `{"choices":[{"message":{"content":"{\"action\":\"select\",\"controlId\":0,\"value\":\"\"}"}}],"usage":{"prompt_tokens":1,"completion_tokens":1}}`)
+		var payload map[string]json.RawMessage
+		if json.Unmarshal(body, &payload) != nil || payload["response_format"] == nil || payload["reasoning"] != nil ||
+			payload["provider"] != nil || payload["usage"] != nil || r.Header.Get("Authorization") != "" {
+			t.Error("local inference requires structured output without hosted options or credentials")
+		}
+		_, _ = io.WriteString(w, `{"choices":[{"message":{"content":"{\"action\":\"select:0\",\"value\":\"\"}"}}],"usage":{"prompt_tokens":1,"completion_tokens":1}}`)
 	}))
 	defer model.Close()
 	u, _ := url.Parse(model.URL)

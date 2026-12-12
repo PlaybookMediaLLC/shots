@@ -21,7 +21,6 @@ import (
 	"net/url"
 	"os"
 	"os/signal"
-	"strconv"
 	"strings"
 	"sync/atomic"
 	"syscall"
@@ -275,26 +274,23 @@ func runnerState(task privaterunner.Task, target browser.Target) (*browser.State
 // The customer opts into a local compatible model. The task can neither
 // choose its endpoint nor make the client follow redirects out of the VPC.
 func runnerNavigation(task privaterunner.Task) browser.NextNavigationAction {
-	model := strings.TrimSpace(os.Getenv("SHOTS_RUNNER_NAVIGATION_MODEL"))
-	if task.Recipe.Navigation == nil || model == "" {
+	if task.Recipe.Navigation == nil {
 		return nil
 	}
-	port, err := strconv.ParseUint(os.Getenv("SHOTS_RUNNER_NAVIGATION_PORT"), 10, 16)
-	if err != nil || port == 0 {
+	client := platformai.LocalNavigationClient()
+	if client == nil {
 		return nil
 	}
-	client := &platformai.Client{BaseURL: fmt.Sprintf("http://127.0.0.1:%d/v1", port), Models: map[platformai.Role]string{platformai.RoleFast: model},
-		HTTP: &http.Client{Timeout: 20 * time.Second, Transport: &http.Transport{DisableKeepAlives: true}, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
 	return func(ctx context.Context, view browser.NavigationObservation) (browser.NavigationChoice, error) {
 		var choice browser.NavigationChoice
-		prompt, ok := navmodel.Prompt(task.Recipe.Navigation.Objective, task.ReleaseChange, view)
-		if !ok {
+		req, decision := navmodel.Request(task.Recipe.Navigation.Objective, task.ReleaseChange, view)
+		if decision == nil {
 			return choice, &browser.Failure{Code: browser.NavigationInvalid}
 		}
-		if _, err := client.Structured(ctx, navmodel.Request(prompt), &choice); err != nil {
+		if _, err := client.Structured(ctx, req, decision); err != nil {
 			return choice, &browser.Failure{Code: browser.NavigationUnavailable}
 		}
-		return choice, nil
+		return decision.Choice(), nil
 	}
 }
 

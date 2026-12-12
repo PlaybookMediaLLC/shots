@@ -97,8 +97,8 @@ func (c *Configuration) captureNavigator(claim *captureClaim, navigation *browse
 		if err := c.requireCredits(ctx, org, 1); err != nil {
 			return choice, &browser.Failure{Code: browser.NavigationBudget}
 		}
-		prompt, ok := navmodel.Prompt(navigation.Objective, optionalText(claim.job.ObjectiveEvidence), observation)
-		if !ok {
+		req, decision := navmodel.Request(navigation.Objective, optionalText(claim.job.ObjectiveEvidence), observation)
+		if decision == nil {
 			return choice, &browser.Failure{Code: browser.NavigationInvalid}
 		}
 		if !started {
@@ -112,13 +112,12 @@ func (c *Configuration) captureNavigator(claim *captureClaim, navigation *browse
 			}
 			started = true
 		}
-		req := navmodel.Request(prompt)
 		if len(observation.ViewportPNG) > 0 {
 			if mime, encoded, encErr := encodeVisionPreview(observation.ViewportPNG); encErr == nil && encoded != "" {
 				req.Images = []platformai.ImageInput{{MediaType: mime, Base64: encoded}}
 			}
 		}
-		usage, callErr := c.automationModel.Structured(ctx, req, &choice)
+		usage, callErr := c.automationModel.Structured(ctx, req, decision)
 		if math.IsNaN(usage.CostUSD) || math.IsInf(usage.CostUSD, 0) || usage.CostUSD < 0 {
 			return choice, &browser.Failure{Code: browser.NavigationInvalid}
 		}
@@ -135,7 +134,7 @@ func (c *Configuration) captureNavigator(claim *captureClaim, navigation *browse
 		if callErr != nil {
 			return choice, &browser.Failure{Code: browser.NavigationUnavailable}
 		}
-		return choice, nil
+		return decision.Choice(), nil
 	}
 }
 

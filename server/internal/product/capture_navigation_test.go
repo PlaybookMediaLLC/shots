@@ -16,6 +16,7 @@ import (
 	"io"
 	"math"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
@@ -25,6 +26,69 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/frontenddeploy"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/platformai"
 )
+
+func TestNavigationChoicesAreBoundToThisObservation(t *testing.T) {
+	view := browser.NavigationObservation{Controls: []browser.NavigationControl{
+		{Kind: "link", ID: 0, Label: "Analytics"},
+		{Kind: "tab", ID: 1, Label: "Retention"},
+		{Kind: "search", ID: 2, Label: "Filter"},
+	}}
+	request, decision := navmodel.Request("Show retention", "", view)
+	var schema struct {
+		Properties struct {
+			Action struct{ Enum []string }
+		}
+	}
+	if decision == nil || json.Unmarshal(request.Schema, &schema) != nil ||
+		!slices.Equal(schema.Properties.Action.Enum, []string{"select:0", "select:1", "fill:2", "stop"}) {
+		t.Fatalf("unexpected choices %s", request.Schema)
+	}
+	for _, token := range []string{"capture", "scroll", "select:2", "fill:0", "select:3", "select", "select:-1"} {
+		decision.Action = token
+		if decision.Choice().ControlID != nil {
+			t.Fatalf("accepted unavailable action %q", token)
+		}
+	}
+	decision.Action, decision.Value = "fill:2", "Nov"
+	if got := decision.Choice(); got.Action != "fill" || got.ControlID == nil || *got.ControlID != 2 || got.Value != "Nov" {
+		t.Fatalf("wrong search choice %+v", got)
+	}
+	decision.Action = "select:0"
+	if decision.Choice().ControlID != nil {
+		t.Fatal("accepted text on a link")
+	}
+
+	view.Ready, view.CanScroll = true, true
+	view.Controls[2].Label = strings.Repeat("<", 3000)
+	request, decision = navmodel.Request("Show retention", "", view)
+	if decision == nil || json.Unmarshal(request.Schema, &schema) != nil ||
+		!slices.Equal(schema.Properties.Action.Enum, []string{"capture", "select:0", "select:1", "scroll", "stop"}) {
+		t.Fatalf("trimmed controls still offered: %s", request.Schema)
+	}
+	decision.Action = "fill:2"
+	if decision.Choice().ControlID != nil {
+		t.Fatal("accepted a control removed by the prompt budget")
+	}
+	for _, reply := range []string{
+		`{"action":"capture","controlId":3}`,
+		`{"action":"capture","value":"","controlId":3}`,
+		`{"action":"capture"}`,
+		`{"action":null,"value":""}`,
+		`{"action":"capture","value":null}`,
+		`{"action":"capture","value":0}`,
+		`{"action":"stop","action":"capture","value":""}`,
+	} {
+		if json.Unmarshal([]byte(reply), decision) == nil || decision.Choice().ControlID != nil {
+			t.Fatalf("accepted malformed decision %s", reply)
+		}
+	}
+	if err := json.Unmarshal([]byte(`{"value":"","action":"capture"}`), decision); err != nil {
+		t.Fatal(err)
+	}
+	if got := decision.Choice(); got.Action != "capture" || got.ControlID == nil || *got.ControlID != -1 {
+		t.Fatalf("capture was bound to a control: %+v", got)
+	}
+}
 
 func TestNavigationPromptStaysWithinItsBudget(t *testing.T) {
 	// Each "<" is escaped to six bytes, so labels are as large as the page can make them.
@@ -38,9 +102,10 @@ func TestNavigationPromptStaysWithinItsBudget(t *testing.T) {
 	}
 	sent := func(objective string, view browser.NavigationObservation) browser.NavigationObservation {
 		t.Helper()
-		prompt, ok := navmodel.Prompt(objective, "", view)
-		if !ok || len(prompt) > 16_000 {
-			t.Fatalf("ok=%v length=%d", ok, len(prompt))
+		req, decision := navmodel.Request(objective, "", view)
+		prompt := req.Prompt
+		if decision == nil || len(prompt) > 16_000 {
+			t.Fatalf("ok=%v length=%d", decision != nil, len(prompt))
 		}
 		var input struct {
 			Observation browser.NavigationObservation `json:"untrustedObservation"`
@@ -259,13 +324,14 @@ func TestSanitizeAIFocusAndBuildProposedRecipe(t *testing.T) {
 	}
 
 	// ViewportPNG must never serialize into navigationPrompt JSON text.
-	promptJSON, ok := navmodel.Prompt("Show chart", "", browser.NavigationObservation{
+	preview := []byte("SECRET_PNG_BYTES")
+	req, decision := navmodel.Request("Show chart", "", browser.NavigationObservation{
 		Path:        "/analytics",
 		Ready:       true,
-		ViewportPNG: []byte("SECRET_PNG_BYTES"),
+		ViewportPNG: preview,
 	})
-	if !ok || strings.Contains(promptJSON, "SECRET_PNG_BYTES") {
-		t.Fatalf("ViewportPNG leaked into prompt text: ok=%v", ok)
+	if decision == nil || strings.Contains(req.Prompt, string(preview)) || strings.Contains(req.Prompt, base64.StdEncoding.EncodeToString(preview)) {
+		t.Fatalf("ViewportPNG leaked into prompt text: ok=%v", decision != nil)
 	}
 
 	routes := []map[string]string{

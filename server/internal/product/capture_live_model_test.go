@@ -1,16 +1,25 @@
 package product
 
 import (
+	"bytes"
 	"context"
+	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"html/template"
+	"image"
+	"image/jpeg"
+	"image/png"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -61,20 +70,21 @@ func liveAppServer(t *testing.T, seen func(string)) (*httptest.Server, string) {
 	return server, port
 }
 
-func liveChrome(t *testing.T) *rod.Browser {
+func liveChrome(t *testing.T, resolver string) (*rod.Browser, string) {
 	t.Helper()
 	l := launcher.New().Bin(os.Getenv("CAPTURE_TEST_CHROME")).Headless(true).Leakless(false).Set("ignore-certificate-errors").
-		Set("host-resolver-rules", "MAP app.example.test 127.0.0.1")
+		Set("host-resolver-rules", resolver)
 	control, err := l.Launch()
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { l.Kill(); l.Cleanup() })
 	b := rod.New().ControlURL(control).NoDefaultDevice()
 	if err := b.Connect(); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = b.Close(); l.Kill(); l.Cleanup() })
-	return b
+	t.Cleanup(func() { _ = b.Close() })
+	return b, control
 }
 
 func TestLiveModelNavigationAndPageChoice(t *testing.T) {
@@ -86,7 +96,7 @@ func TestLiveModelNavigationAndPageChoice(t *testing.T) {
 	var mu sync.Mutex
 	requests := []string{}
 	_, port := liveAppServer(t, func(request string) { mu.Lock(); requests = append(requests, request); mu.Unlock() })
-	b := liveChrome(t)
+	b, _ := liveChrome(t, "MAP app.example.test 127.0.0.1")
 	target := browser.Target{Origin: "https://app.example.test:" + port, Hosts: []string{"app.example.test"}, ProtectedPath: "/dashboard",
 		IdentitySelector: "[data-testid=account]", ExpectedAccount: "demo@acme.test"}
 
@@ -116,11 +126,12 @@ func TestLiveModelNavigationAndPageChoice(t *testing.T) {
 				Markers: []string{s.marker}, Navigation: &browser.Navigation{Objective: s.objective, MaxSteps: 4, CreditLimit: 20}}
 			next := func(ctx context.Context, view browser.NavigationObservation) (browser.NavigationChoice, error) {
 				var choice browser.NavigationChoice
-				prompt, ok := navmodel.Prompt(s.objective, s.change, view)
-				if !ok {
+				req, decision := navmodel.Request(s.objective, s.change, view)
+				if decision == nil {
 					return choice, &browser.Failure{Code: browser.NavigationInvalid}
 				}
-				usage, err := model.Structured(ctx, navmodel.Request(prompt), &choice)
+				usage, err := model.Structured(ctx, req, decision)
+				choice = decision.Choice()
 				cost += usage.CostUSD
 				steps++
 				last, current = choice.Action, view.Current
@@ -216,4 +227,196 @@ func controlLabel(view browser.NavigationObservation, choice browser.NavigationC
 	}
 	control := view.Controls[*choice.ControlID]
 	return control.Kind + ":" + control.Label + ":" + control.Path
+}
+
+// Use the provider fixture only for session allocation and cleanup. The real
+// Runner signs in, restores state and executes each job in isolated Chrome.
+type localVisionProvider struct {
+	*scriptedBrowser
+	control string
+}
+
+func (p localVisionProvider) Connect(ctx context.Context, _ string) (*rod.Browser, error) {
+	b := rod.New().Context(ctx).ControlURL(p.control).NoDefaultDevice()
+	return b, b.Connect()
+}
+
+// TestLocalVisionCapture runs the production capture job with an actual
+// multimodal model on loopback. Missing evidence or a model error fails the run.
+func TestLocalVisionCapture(t *testing.T) {
+	if os.Getenv("CAPTURE_LOCAL_VISION") != "1" {
+		t.Skip("requires an opt-in local vision model")
+	}
+	model := platformai.LocalNavigationClient()
+	if model == nil || os.Getenv("CAPTURE_TEST_CHROME") == "" || os.Getenv("PUBLISHING_TEST_DATABASE_URL") == "" {
+		t.Fatal("set SHOTS_RUNNER_NAVIGATION_MODEL, SHOTS_RUNNER_NAVIGATION_PORT, CAPTURE_TEST_CHROME and PUBLISHING_TEST_DATABASE_URL")
+	}
+	var dir string
+	if root := os.Getenv("CAPTURE_LIVE_DIR"); root != "" {
+		var err error
+		dir, err = os.MkdirTemp(root, "analytics-")
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Logf("Screenshot directory %s", dir)
+	}
+	w := newCaptureWorld(t)
+	page := template.Must(template.ParseFiles("testdata/analytics.html"))
+	var revision, tab atomic.Value
+	revision.Store(strings.Repeat("a", 40))
+	tab.Store("Cohorts")
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /login", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		fmt.Fprint(w, `<form method="post" action="/session"><button>Sign in to demo</button></form>`)
+	})
+	mux.HandleFunc("POST /session", func(w http.ResponseWriter, r *http.Request) {
+		http.SetCookie(w, &http.Cookie{Name: "session", Value: captureSecret, Secure: true, HttpOnly: true, Path: "/"})
+		http.Redirect(w, r, "/dashboard", http.StatusSeeOther)
+	})
+	mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
+		if cookie, err := r.Cookie("session"); err != nil || cookie.Value != captureSecret {
+			http.Redirect(w, r, "/login", http.StatusFound)
+			return
+		}
+		switch r.URL.Path {
+		case "/api/version":
+			w.Header().Set("Content-Type", "application/json")
+			fmt.Fprintf(w, `{"commit":%q}`, revision.Load())
+		case "/dashboard", "/analytics", "/projects", "/reports":
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			if err := page.Execute(w, tab.Load()); err != nil {
+				t.Error(err)
+			}
+		default:
+			http.NotFound(w, r)
+		}
+	})
+	app := httptest.NewTLSServer(mux)
+	t.Cleanup(app.Close)
+	chrome, control := liveChrome(t, "MAP app.example.com "+app.Listener.Addr().String()+", MAP * ~NOTFOUND")
+	viewport := browser.Viewport{Width: 1280, Height: 800}
+	var account image.Point
+	w.browser.duringView = func() {
+		p := chrome.MustPages().First().Context(t.Context()).Timeout(15 * time.Second)
+		defer p.CancelTimeout()
+		p.MustSetViewport(viewport.Width, viewport.Height, 1, false)
+		p.MustWaitLoad()
+		p.MustElement("form button").MustClick()
+		badge := p.MustElement("[data-testid=account]").MustWaitVisible().MustShape().Box()
+		account = image.Pt(int(badge.X+badge.Width/2), int(badge.Y+badge.Height/2))
+	}
+	store := &recordingAssetObjects{}
+	w.repo.WithObjectStore(store).WithAuthenticatedCapture(browser.Runner{Provider: localVisionProvider{w.browser, control}}, w.keys)
+	// Observe requests and replies, never supply decisions or change the response.
+	decisions, checks := 0, 0
+	w.repo.WithMonthlyMeter(&recordingMonthlyMeter{}).WithAutomationModel(fakeVisionModel{fn: func(ctx context.Context, req platformai.Request, out any) (platformai.Usage, error) {
+		if len(req.Images) != 1 || req.Images[0].Base64 == "" || strings.Contains(req.Prompt, captureSecret) {
+			t.Fatal("expected one masked vision input and no session material")
+		}
+		if req.SchemaName == "capture_navigation" {
+			// Check the actual JPEG before sending it. The account badge is
+			// mint in the app and must be covered in every navigation preview.
+			img, err := jpeg.Decode(base64.NewDecoder(base64.StdEncoding, strings.NewReader(req.Images[0].Base64)))
+			if err != nil || !account.In(img.Bounds()) {
+				t.Fatalf("missing account region in navigation preview: %v", err)
+			}
+			r, g, b, _ := img.At(account.X, account.Y).RGBA()
+			if max(r, g, b) > 12*257 {
+				t.Fatal("account badge visible to the navigation model")
+			}
+		}
+		usage, err := model.Structured(ctx, req, out)
+		if err != nil {
+			t.Errorf("%s: %v", req.SchemaName, err)
+			return usage, err
+		}
+		switch req.SchemaName {
+		case "capture_navigation":
+			decisions++
+			choice := out.(*navmodel.Decision).Choice()
+			var prompt struct {
+				View browser.NavigationObservation `json:"untrustedObservation"`
+			}
+			if err := json.Unmarshal([]byte(req.Prompt), &prompt); err != nil {
+				t.Fatal(err)
+			}
+			t.Logf("AI %s ready=%v -> %s %s", prompt.View.Path, prompt.View.Ready, choice.Action, controlLabel(prompt.View, choice))
+		case "capture_vision_verify":
+			checks++
+		default:
+			t.Fatalf("unexpected model request %q", req.SchemaName)
+		}
+		return usage, nil
+	}})
+	t.Logf("Local vision model %s", model.Models[platformai.RoleFast])
+	connection := w.connection(t)
+	w.signIn(t, connection.ID)
+	recipe := w.recipe(t, connection.ID, func(r *browser.Recipe) {
+		r.Viewport = viewport
+		r.Navigation = &browser.Navigation{Objective: "Show the weekly cohort retention heatmap in Analytics.", MaxSteps: 4, CreditLimit: 12, UseVision: true}
+		r.Markers = []string{"#retention"}
+		r.VerifyWithVision = true
+	})
+	// A changed label invalidates only the stale suffix of the saved path.
+	for i, run := range []struct {
+		name  string
+		calls int
+	}{
+		{"learn", 3}, {"replay", 0}, {"rediscover", 2}, {"recovered", 0},
+	} {
+		if run.name == "rediscover" {
+			tab.Store("Returning users")
+		}
+		decisions, checks = 0, 0
+		store.written = nil
+		var job *CaptureJobRecord
+		if i == 0 {
+			var err error
+			job, err = w.repo.RequestCaptureJob(w.ctx, w.owner, recipe.ID, CaptureJobRequest{Test: true})
+			if err != nil {
+				t.Fatal(err)
+			}
+		} else {
+			sha := strings.Repeat(string('a'+rune(i)), 40)
+			revision.Store(sha)
+			job = w.deployment(t, fmt.Sprint(100+i), sha)
+		}
+		w.run(t, job.ID)
+		got := w.job(t, job.ID)
+		if got.Phase != "SUCCEEDED" || got.AssetID == nil || len(got.AttemptHistory) != 1 || got.AttemptHistory[0].CacheHit != (run.calls == 0) {
+			t.Fatalf("%s: phase=%s failure=%s attempts=%+v", run.name, got.Phase, optionalText(got.FailureCode), got.AttemptHistory)
+		}
+		if i == 0 {
+			if _, err := w.repo.ActivateCaptureRecipe(w.ctx, w.owner, recipe.ID); err != nil {
+				t.Fatal(err)
+			}
+		} else if got.SurfaceCaptureID == nil || optionalText(got.ExpectedRevision) != revision.Load() {
+			t.Fatal("missing deployment evidence")
+		}
+		actions := got.NavigationActions
+		if checks != 1 || decisions != run.calls || len(actions) != 3 ||
+			actions[0]["kind"] != "link" || actions[1]["kind"] != "tab" || actions[2]["kind"] != "frame" || actions[2]["path"] != "/analytics" {
+			t.Fatalf("%s: decisions=%d checks=%d actions=%v", run.name, decisions, checks, got.NavigationActions)
+		}
+		reports, err := w.repo.ListCaptureQualityReportsForJob(w.ctx, w.owner, job.ID)
+		if err != nil || len(reports) != 1 || !reports[0].Passed || !reports[0].PixelBlankPass || len(reports[0].VLMRubric) != 6 || reports[0].VLMRubric["shows_target_release_change"] != true {
+			t.Fatalf("%s: missing verified feature evidence: %+v %v", run.name, reports, err)
+		}
+		for check, passed := range reports[0].VLMRubric {
+			if passed != true {
+				t.Fatalf("verification check %s did not pass", check)
+			}
+		}
+		img, err := png.DecodeConfig(bytes.NewReader(store.written))
+		if err != nil || img.Width != 1280 || img.Height != 800 {
+			t.Fatalf("expected a stored 1280x800 PNG: %v", err)
+		}
+		if dir != "" {
+			if err := os.WriteFile(filepath.Join(dir, run.name+".png"), store.written, 0600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		t.Logf("Verified %s replay=%v navigation calls=%d visual checks=6/6 PNG=%dx%d", run.name, got.AttemptHistory[0].CacheHit, decisions, img.Width, img.Height)
+	}
 }
