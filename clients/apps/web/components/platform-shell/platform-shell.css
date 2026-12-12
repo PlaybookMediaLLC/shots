@@ -586,6 +586,12 @@ body:has([data-platform-shell]) [data-slot='button']:active {
     transform: translate(-50%, -50%);
   }
 }
+/* The tooltip itself ignores clicks. Its portalled positioner must do the
+   same when a focused rail toggle shows a tip over the next control. */
+body:has([data-platform-shell])
+  [data-radix-popper-content-wrapper]:has(> [data-slot='tooltip-content']) {
+  pointer-events: none;
+}
 @media (prefers-reduced-motion: reduce) {
   body:has([data-platform-shell])
     :is(

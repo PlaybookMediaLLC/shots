@@ -1,4 +1,12 @@
-import { expect, getE2EUrl, openEditor, type Page, quietProductToursIn, test } from './framework'
+import {
+  expect,
+  getE2EUrl,
+  openEditor,
+  type Page,
+  quietProductToursIn,
+  removeScreenshot,
+  test,
+} from './framework'
 
 test.use({ workspaceOptions: { plan: 'pro' } })
 
@@ -58,6 +66,7 @@ test('cached shadow and object thumbnails remain readable by the canvas and PNG 
     await openEditor(editor)
     await uploadImage(editor)
     await editor.getByRole('button', { name: 'BG', exact: true }).click()
+    await editor.getByRole('button', { name: 'Light & Shadow', exact: true }).click()
     const shadow = editor.getByRole('button', { name: 'Shadow 1', exact: true })
     await shadow.locator('img').evaluate((image: HTMLImageElement) => image.decode())
     await shadow.click()
@@ -69,7 +78,7 @@ test('cached shadow and object thumbnails remain readable by the canvas and PNG 
     await editor.getByRole('button', { name: 'Layers', exact: true }).click()
     const objects = editor.getByRole('button', { name: '3D Objects', exact: true })
     if ((await objects.getAttribute('aria-expanded')) !== 'true') await objects.click()
-    const cube = editor.getByRole('button', { name: 'Click to add', exact: true }).nth(1)
+    const cube = editor.getByRole('button', { name: 'Add Cube Black', exact: true })
     await cube.locator('img').evaluate((image: HTMLImageElement) => image.decode())
     await cube.click()
     await expect(overlays).toHaveCount(2)
@@ -107,7 +116,7 @@ test('an authenticated user can prepare a social aspect ratio, style it, and cle
   await expect(page.getByText('Custom Background', { exact: true })).toBeVisible()
   await page.getByRole('button', { exact: true, name: 'Transparent' }).click()
 
-  await page.getByRole('button', { exact: true, name: 'Remove screenshot' }).click()
+  await removeScreenshot(page)
   await expect(
     page.getByText('Drag & drop, click to browse, or paste', { exact: true })
   ).toBeVisible()

@@ -1,4 +1,12 @@
-import { chooseOption, decodeMp4, expect, type Page, readMp4Tracks, test } from './framework'
+import {
+  chooseOption,
+  decodeMp4,
+  expect,
+  openEditorMenu,
+  type Page,
+  readMp4Tracks,
+  test,
+} from './framework'
 import { readFile } from 'node:fs/promises'
 
 test.use({ workspaceOptions: { plan: 'pro' } })
@@ -115,6 +123,7 @@ test('an animated product screenshot exports as an MP4 with its audio and captio
 
   // A zoom callout whose magnification is keyframed like any property.
   await page.getByRole('button', { exact: true, name: 'Design' }).click()
+  await page.getByRole('button', { name: 'Elements', exact: true }).click()
   await page.getByRole('button', { name: 'Zoom callout' }).click()
   await page.getByRole('button', { exact: true, name: 'Motion' }).click()
   await page.getByRole('button', { name: 'Add Zoom keyframe' }).click()
@@ -134,7 +143,8 @@ test('an animated product screenshot exports as an MP4 with its audio and captio
   await expect(page.locator('[data-caption-id]')).toHaveText('Scroll through the release')
 
   // Export a small MP4 of the whole timeline.
-  await page.getByRole('button', { name: 'Export Video' }).click()
+  const videoMenu = await openEditorMenu(page)
+  await videoMenu.getByRole('menuitem', { name: 'Export video…', exact: true }).click()
   const dialog = page.getByRole('dialog')
   const expected = Number(
     (await dialog.getByText(/^\d+\.\d seconds$/).textContent())!.replace(' seconds', '')

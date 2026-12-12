@@ -1,4 +1,4 @@
-import { expect, type Page, test } from './framework'
+import { expect, type Page, removeScreenshot, test } from './framework'
 
 test.use({ workspaceOptions: { plan: 'pro' } })
 
@@ -122,7 +122,7 @@ test('Start over asks first, by mouse or keyboard, and Remove can be undone', as
   await expect(mainImage(page)).toHaveCount(1)
 
   // Remove takes only the screenshot, and its toast undoes it.
-  await page.getByRole('button', { exact: true, name: 'Remove screenshot' }).click()
+  await removeScreenshot(page)
   await expect(mainImage(page)).toHaveCount(0)
   await page.getByRole('button', { exact: true, name: 'Undo' }).click()
   await expect(mainImage(page)).toHaveCount(1)

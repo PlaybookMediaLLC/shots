@@ -259,6 +259,7 @@ test('A: a manual product announcement survives reload and exports what was comp
   await page.getByRole('button', { name: 'Expand navigation' }).click()
   const recents = page.getByRole('region', { name: 'Recents' })
   await expect(recents.getByRole('link', { exact: true, name: 'Untitled canvas' })).toBeVisible()
+  // The refocused rail toggle's tooltip must let clicks reach the adjacent header.
   await page.getByTitle('Rename canvas', { exact: true }).click()
   const rename = page.getByRole('dialog', { name: 'Rename canvas' })
   await rename.getByLabel('Name').fill('Launch board')

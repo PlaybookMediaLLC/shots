@@ -197,15 +197,16 @@ func TestTargetAndRequestPolicy(t *testing.T) {
 // protectedApp is a synthetic app: a cookie plus a local-storage token sign a
 // user in, and it records every host and method that reaches it.
 type protectedApp struct {
-	server  *httptest.Server
-	port    string
-	mu      sync.Mutex
-	reached map[string]int
-	account atomic.Value
-	commit  atomic.Value
-	expired atomic.Bool
-	rotate  atomic.Bool
-	renew   atomic.Bool
+	server         *httptest.Server
+	port           string
+	mu             sync.Mutex
+	reached        map[string]int
+	account        atomic.Value
+	commit         atomic.Value
+	expired        atomic.Bool
+	rotate         atomic.Bool
+	renew          atomic.Bool
+	cohortsRenamed atomic.Bool
 }
 
 func (a *protectedApp) hit(key string) {
@@ -315,9 +316,13 @@ req.onsuccess = () => {
 			case "/signed-in-tabs":
 				extra = `<button id="plain">not a tab</button><button id="tab" role="tab" onclick="document.body.insertAdjacentHTML('beforeend','<div id=tabbed></div>')">Reports</button>`
 			case "/feature-autonomous":
+				cohorts := "Weekly Cohorts"
+				if a.cohortsRenamed.Load() {
+					cohorts = "Weekly retention"
+				}
 				extra = `<main><h1>Analytics</h1>` +
 					`<button role="tab" aria-selected="true" id="tab-overview">Overview</button>` +
-					`<button role="tab" aria-selected="false" id="tab-cohorts" onclick="this.setAttribute('aria-selected','true');document.querySelector('#tab-overview').setAttribute('aria-selected','false');document.querySelector('#cohorts-panel').hidden=false">Weekly Cohorts</button>` +
+					`<button role="tab" aria-selected="false" id="tab-cohorts" onclick="this.setAttribute('aria-selected','true');document.querySelector('#tab-overview').setAttribute('aria-selected','false');document.querySelector('#cohorts-panel').hidden=false">` + cohorts + `</button>` +
 					`<input id="cohort-filter" type="search" aria-label="Filter cohorts" placeholder="Filter cohorts…" oninput="document.querySelector('#filter-out').textContent='Matching: '+this.value">` +
 					`<input id="sensitive-search" type="search" aria-label="Search" placeholder="Enter API key or email">` +
 					`<button role="combobox" aria-haspopup="listbox" id="region-combo">Region</button>` +
@@ -1381,6 +1386,95 @@ func TestPhase3RecipeValidationSearchValueAndAgentRunner(t *testing.T) {
 	} else {
 		failed(t, err, ImageInvalid)
 	}
+}
+
+// A local HTTPS app and fresh Chrome sessions exercise the same route over
+// several deployments. Only the bounded model decisions are scripted.
+func TestRealBrowserAnalyticsAcrossDeployments(t *testing.T) {
+	app := newProtectedApp(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	input := RunInput{
+		Target:           app.target(),
+		State:            signIn(t, app),
+		LearnRoute:       true,
+		ExpectedRevision: "abcdef1234567890",
+		Recipe: Recipe{
+			SchemaVersion: RecipeSchemaVersion,
+			Viewport:      Viewport{Width: 1024, Height: 700},
+			Steps:         []Step{{Kind: StepNavigate, Path: "/feature-autonomous"}},
+			Markers:       []string{"#cohorts-panel"},
+			Masks:         []string{"[data-testid=secret]"},
+			OptionalMasks: []string{"[data-private]"},
+			Version:       &VersionCheck{Path: "/api/version"},
+			Navigation:    &Navigation{Objective: "Show weekly cohort retention", MaxSteps: 2, CreditLimit: 4},
+		},
+	}
+	// Run creates a new incognito context for each attempt.
+	chrome := localBrowser(t)
+	calls := 0
+	discover := func(_ context.Context, view NavigationObservation) (NavigationChoice, error) {
+		calls++
+		if view.Ready {
+			return NavigationChoice{Action: "capture", ControlID: new(int(-1))}, nil
+		}
+		for _, control := range view.Controls {
+			if control.Kind == "tab" && strings.HasPrefix(control.Label, "Weekly ") {
+				return NavigationChoice{Action: "select", ControlID: &control.ID}, nil
+			}
+		}
+		return NavigationChoice{}, errors.New("weekly analytics tab not offered")
+	}
+	capture := func(wantHit bool, wantCalls int) {
+		t.Helper()
+		calls = 0
+		result, err := Run(ctx, chrome, input)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if result.CacheHit != wantHit || calls != wantCalls || result.ObservedRevision != input.ExpectedRevision {
+			t.Fatalf("hit=%v calls=%d revision=%q", result.CacheHit, calls, result.ObservedRevision)
+		}
+		if img, _, err := image.DecodeConfig(bytes.NewReader(result.Image)); err != nil || img.Width != 1024 || img.Height != 700 {
+			t.Fatalf("unexpected image %dx%d: %v", img.Width, img.Height, err)
+		}
+		route := PrivateRoute(result.CompiledSteps)
+		if len(route) != 1 || route[0].Kind != "tab" || route[0].Destination == "" {
+			t.Fatal("missing verified tab route")
+		}
+		input.CachedSteps = route
+		t.Logf("Analytics revision=%s replay=%t model decisions=%d", result.ObservedRevision, result.CacheHit, calls)
+	}
+	input.NextNavigation = discover
+	capture(false, 2)
+	input.ExpectedRevision = "bbbbbbbbbbbbbbbb"
+	refuse := func(code Code) {
+		t.Helper()
+		calls = 0
+		result, err := Run(ctx, chrome, input)
+		failed(t, err, code)
+		if result != nil || calls != 0 {
+			t.Fatal("unverified attempt ran discovery or returned evidence")
+		}
+		t.Logf("Analytics refused=%s no evidence returned", code)
+	}
+	refuse(WaitingForDeployment)
+	app.commit.Store(input.ExpectedRevision)
+	capture(true, 0)
+
+	// The old tab fingerprint must miss, then the newly verified route must
+	// work in another clean context without a model.
+	input.NextNavigation = nil
+	app.cohortsRenamed.Store(true)
+	input.ExpectedRevision = "cccccccccccccccc"
+	app.commit.Store(input.ExpectedRevision)
+	refuse(NavigationUnconfigured)
+	input.NextNavigation = discover
+	capture(false, 2)
+	input.NextNavigation = nil
+	capture(true, 0)
+	app.account.Store("different-account")
+	refuse(WrongAccount)
 }
 
 // Phase 3 real-Chrome regression test: Set-of-Mark JPEG previews, safe search fill,

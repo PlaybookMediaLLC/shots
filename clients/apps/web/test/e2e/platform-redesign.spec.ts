@@ -153,7 +153,9 @@ test(
       .click()
     await expect(page.getByRole('heading', { name: 'Workflows', exact: true })).toBeVisible()
     await app.open('/campaigns/releases')
-    await expect(page.getByRole('heading', { name: 'Releases', exact: true })).toBeVisible()
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Releases', exact: true })
+    ).toBeVisible()
     await app.open('/settings/appearance')
     await page.getByRole('radio', { name: /^Always compact/ }).check()
     await expect(page.getByRole('status').filter({ hasText: 'Saved' }).first()).toBeVisible()
