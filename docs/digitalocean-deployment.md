@@ -41,6 +41,28 @@ Authenticated capture uses a separate token and is off without its settings. Set
 `PLATFORM_CAPTURE_STATE_KEY` (`openssl rand -base64 32`) in Infisical. The backend
 deploy passes them to the backend only, never to the web.
 
+Workflow rendering and editable canvases use signed requests from the Go
+worker to the web service. Set both values in the same Infisical folder as
+authenticated capture.
+
+- Set `PLATFORM_WORKFLOW_RENDER_URL` to `http://web`, the web service's
+  [internal origin](https://docs.digitalocean.com/products/app-platform/how-to/manage-internal-routing/).
+  The worker adds the endpoint path.
+- Generate a dedicated `PLATFORM_WORKFLOW_RENDER_KEY` with `openssl rand -hex 32`.
+  Store it as a secret. Both services require the same key.
+
+The **Social backend image** deployment writes the URL and key with the
+`TENANT_` prefix on the combined backend and only the key on `web`. Both
+copies of the key are runtime secrets. A web-only deploy preserves the live
+key. To disable, remove both values and run the backend deployment. A partial
+pair fails validation before the app is updated.
+
+Rotate during a quiet window by replacing the key in Infisical and running
+the backend deployment. Old and new instances may briefly use different keys
+during rollout. Check affected workflow runs for rejected requests, confirm
+the worker advertises `render` and `canvas`, and check a test campaign in
+human review.
+
 The MCP server (RFC 026) runs in `screenshot-studio-backend` and is public at
 `https://shots-mcp.playbookmedia.io/mcp`. Set `PLATFORM_MCP_URL` to that URL
 in Infisical. The backend deploy then adds the host as an alias domain and, on

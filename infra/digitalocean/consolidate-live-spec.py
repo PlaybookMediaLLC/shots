@@ -188,6 +188,27 @@ def configure_product_api(backend, secrets):
             set_secret_env(backend["envs"], "TENANT_" + key, secrets[key])
 
 
+def configure_workflow_render(backend, web, secrets):
+    """The backend deploy owns both ends of the signed workflow requests."""
+    if secrets is None:
+        return
+    url_name, key_name = "PLATFORM_WORKFLOW_RENDER_URL", "PLATFORM_WORKFLOW_RENDER_KEY"
+    url, key = secrets.get(url_name), secrets.get(key_name)
+    # Remove old entries before generic secret refresh, including on withdrawal.
+    for service in (backend, web):
+        service["envs"] = [e for e in service["envs"] if e["key"].removeprefix("TENANT_") not in (url_name, key_name)]
+    if not url and not key:
+        return
+    # Signed campaign data stays on the App Platform LAN.
+    if url not in ("http://web", "http://web/"):
+        raise ValueError(f"{url_name} must be the internal web origin http://web")
+    if not key or len(key) < 32 or key != key.strip():
+        raise ValueError(f"{key_name} must be at least 32 characters without surrounding whitespace")
+    set_env(backend["envs"], "TENANT_" + url_name, url.rstrip("/"))
+    set_secret_env(backend["envs"], "TENANT_" + key_name, key)
+    set_secret_env(web["envs"], key_name, key)
+
+
 def configure_telemetry(web, secrets):
     """The web exports to Axiom with the backend's telemetry settings, gzipped."""
     if secrets is None:
@@ -451,6 +472,7 @@ def consolidate(base, digest, secrets=None, tag=None, collab_tag=None):
     configure_collab(spec, backend, secrets, collab_tag)
     configure_mcp(spec, backend, services["web"], secrets)
     configure_docsync(spec, backend, services["web"], secrets)
+    configure_workflow_render(backend, web, secrets)
     refresh_secrets(backend["envs"], secrets)
     add_optional_social_secrets(backend["envs"], secrets)
     configure_social_credentials(backend["envs"], secrets)
