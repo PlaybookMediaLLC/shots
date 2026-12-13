@@ -36,11 +36,23 @@ type sourceObservationInput struct {
 }
 
 func retainGitHubReleaseSource(ctx context.Context, tx *ent.Tx, source *ent.SourceApp, delivery string, event automation.Event) error {
+	return retainGitHubReleaseSourceWithFrontend(ctx, tx, source, delivery, event, nil)
+}
+
+func retainGitHubReleaseSourceWithFrontend(ctx context.Context, tx *ent.Tx, source *ent.SourceApp, delivery string, event automation.Event, directFrontend *bool) error {
 	if event.Family != automation.Merged && event.Family != automation.Deployed {
 		return nil
 	}
 	if event.Family == automation.Deployed {
-		frontend, err := tx.FrontendSource.Query().Where(frontendsource.OrganizationID(source.OrganizationID), frontendsource.ID(source.ID)).Exist(ctx)
+		var (
+			frontend bool
+			err      error
+		)
+		if directFrontend != nil {
+			frontend = *directFrontend
+		} else {
+			frontend, err = tx.FrontendSource.Query().Where(frontendsource.OrganizationID(source.OrganizationID), frontendsource.ID(source.ID)).Exist(ctx)
+		}
 		if err != nil || frontend {
 			// Configured deployment intake already retains this delivery's full provider state.
 			return err

@@ -57,6 +57,14 @@ func main() {
 	}
 }
 
+func apiPoolConfig() database.PoolConfig {
+	cfg := database.PoolConfigFromEnv(25, 15)
+	if os.Getenv("DB_CONN_MAX_IDLE_TIME") == "" {
+		cfg.ConnMaxIdleTime = 15 * time.Minute
+	}
+	return cfg
+}
+
 func run(ctx context.Context) error {
 	runCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -67,7 +75,7 @@ func run(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("invalid configuration: %w", err)
 	}
-	db, err := database.Open(runCtx, cfg.DatabaseURL)
+	db, err := database.OpenWithOptions(runCtx, cfg.DatabaseURL, apiPoolConfig())
 	if err != nil {
 		return fmt.Errorf("database unavailable: %w", err)
 	}

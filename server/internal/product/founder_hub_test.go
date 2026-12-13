@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/authstore"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database/dbtest"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publishing"
 )
 
@@ -151,5 +152,69 @@ func TestFounderHubConnectorRequiresCurrentScopedConsentAndGrant(t *testing.T) {
 	}
 	if _, err := w.repo.GetFounderHubSession(w.ctx, w.owner); !errors.Is(err, publishing.ErrUnauthorized) {
 		t.Fatalf("connector authorized a native session: %v", err)
+	}
+}
+
+func TestFounderHubSessionAndProfileQueryBudgets(t *testing.T) {
+	w := newTestWorkspace(t)
+	subscribe(t, w.ctx, w.repo, w.org, "pro")
+	w.exec(t, `INSERT INTO "oauthRefreshToken" (id,token,"clientId","sessionId","userId","expiresAt","createdAt",scopes)
+      VALUES ($1,$1,'shots-founder-hub',$2,$3,now()+interval '1 hour',now(),'["founder-hub","offline_access"]')`,
+		"refresh_budget_"+w.id, w.owner.SessionID, w.owner.UserID)
+
+	recordedClient, recorder := dbtest.NewRecordedClient(w.db)
+	repo := NewConfiguration(recordedClient)
+
+	recorder.Reset()
+	profile, err := repo.GetFounderHubProfile(w.ctx, w.owner.UserID)
+	if err != nil || len(profile.Workspaces) != 1 || len(profile.Workspaces[0].Members) != 1 {
+		t.Fatalf("single-member profile=%+v err=%v", profile, err)
+	}
+	recorder.AssertBudget(t, dbtest.QueryBudget{
+		Name:          "GetFounderHubProfile(1 workspace, 1 member)",
+		MaxQueries:    4,
+		MaxDuplicates: 1,
+	})
+
+	recorder.Reset()
+	session, err := repo.GetFounderHubSession(w.ctx, w.owner)
+	if err != nil || session.SessionID != w.owner.SessionID || len(session.Workspaces) != 1 {
+		t.Fatalf("single-member session=%+v err=%v", session, err)
+	}
+	recorder.AssertBudget(t, dbtest.QueryBudget{
+		Name:          "GetFounderHubSession(1 workspace, 1 member)",
+		MaxQueries:    6,
+		MaxDuplicates: 1,
+	})
+
+	// Add a second member and verify query counts stay O(1) with zero duplicates.
+	w.addMember(t, "teammate", "admin")
+	recorder.Reset()
+	profile, err = repo.GetFounderHubProfile(w.ctx, w.owner.UserID)
+	if err != nil || len(profile.Workspaces[0].Members) != 2 {
+		t.Fatalf("multi-member profile=%+v err=%v", profile, err)
+	}
+	recorder.AssertBudget(t, dbtest.QueryBudget{
+		Name:          "GetFounderHubProfile(1 workspace, 2 members)",
+		MaxQueries:    4,
+		MaxDuplicates: 1,
+	})
+
+	recorder.Reset()
+	session, err = repo.GetFounderHubSession(w.ctx, w.owner)
+	if err != nil || len(session.Workspaces[0].Members) != 2 {
+		t.Fatalf("multi-member session=%+v err=%v", session, err)
+	}
+	recorder.AssertBudget(t, dbtest.QueryBudget{
+		Name:          "GetFounderHubSession(1 workspace, 2 members)",
+		MaxQueries:    6,
+		MaxDuplicates: 1,
+	})
+
+	// Disabled OAuth client must still reject native Founder Hub sessions.
+	w.exec(t, `UPDATE "oauthClient" SET disabled=true WHERE "clientId"='shots-founder-hub'`)
+	t.Cleanup(func() { w.exec(t, `UPDATE "oauthClient" SET disabled=false WHERE "clientId"='shots-founder-hub'`) })
+	if _, err := repo.GetFounderHubSession(w.ctx, w.owner); !errors.Is(err, publishing.ErrUnauthorized) {
+		t.Fatalf("disabled shots-founder-hub client authorized session: %v", err)
 	}
 }
