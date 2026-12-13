@@ -10,6 +10,7 @@ import { captureFailureMessage } from '@/lib/tenant/surface-freshness'
 import { useTRPC, useTRPCClient } from '@/lib/trpc/react'
 import {
   CAPTURE_JOB_PHASE,
+  CAPTURE_RUNTIME_PROVIDERS,
   captureJobFrames,
   captureJobOpen,
   captureNavigationSummary,
@@ -69,9 +70,7 @@ function JobQualityDisclosure({ jobId }: { jobId: string }) {
                   : `PII: ${latest.piiFindings.join(', ')}`}
               </Pill>
               {typeof latest.baselineDiffRatio === 'number' ? (
-                <Pill tone="blue">
-                  Visual delta: {Math.round(latest.baselineDiffRatio * 100)}%
-                </Pill>
+                <Pill tone="blue">Visual delta: {Math.round(latest.baselineDiffRatio * 100)}%</Pill>
               ) : null}
               {latest.httpErrorCount > 0 ? (
                 <Pill tone="yellow">{latest.httpErrorCount} HTTP errors</Pill>
@@ -143,7 +142,23 @@ function JobRow({
             {KIND[job.kind]} · {relativeTime(job.createdAt)}
             {job.targetOriginOverride ? ` · ${job.targetOriginOverride}` : ''}
           </p>
-          {job.failureCode ? (
+          {job.attemptHistory?.length ? (
+            <ol aria-label="Capture attempts" className="space-y-1 text-xs text-muted-foreground">
+              {job.attemptHistory.map((attempt) => (
+                <li key={attempt.attemptNumber}>
+                  Attempt {attempt.attemptNumber} ·{' '}
+                  {attempt.provider === 'unknown'
+                    ? 'Provider unknown'
+                    : CAPTURE_RUNTIME_PROVIDERS[attempt.provider]}{' '}
+                  · {attempt.status.toLowerCase()}
+                  {attempt.failureStage ? ` during ${attempt.failureStage}` : ''}
+                  {attempt.cacheHit ? ' · Replayed saved route' : ''}
+                  {attempt.failureCode ? ` · ${captureFailureMessage(attempt.failureCode)}` : ''}
+                </li>
+              ))}
+            </ol>
+          ) : null}
+          {job.failureCode && job.attemptHistory?.at(-1)?.failureCode !== job.failureCode ? (
             <p className="text-sm text-muted-foreground">
               {captureFailureMessage(job.failureCode)}
             </p>

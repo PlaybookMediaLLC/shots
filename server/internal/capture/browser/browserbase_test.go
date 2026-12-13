@@ -15,6 +15,7 @@ func TestBrowserbaseContextsSessionsLiveViewAndClose(t *testing.T) {
 	var createdContext atomic.Bool
 	var lastPersist atomic.Bool
 	var closed atomic.Bool
+	var deleted atomic.Bool
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("X-BB-API-Key") != "bb_live_test_key" {
@@ -22,6 +23,14 @@ func TestBrowserbaseContextsSessionsLiveViewAndClose(t *testing.T) {
 			return
 		}
 		switch {
+		case r.Method == http.MethodDelete && r.URL.Path == "/v1/contexts/ctx_abc":
+			if deleted.Swap(true) {
+				w.WriteHeader(http.StatusNotFound)
+				return
+			}
+			w.WriteHeader(http.StatusNoContent)
+		case r.Method == http.MethodDelete && r.URL.Path == "/v1/contexts/unavailable":
+			w.WriteHeader(http.StatusServiceUnavailable)
 		case r.Method == http.MethodPost && r.URL.Path == "/v1/contexts":
 			var body map[string]any
 			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
@@ -37,7 +46,10 @@ func TestBrowserbaseContextsSessionsLiveViewAndClose(t *testing.T) {
 				ProjectID       string `json:"projectId"`
 				Proxies         bool   `json:"proxies"`
 				BrowserSettings struct {
-					Context struct {
+					LogSession     *bool    `json:"logSession"`
+					RecordSession  *bool    `json:"recordSession"`
+					AllowedDomains []string `json:"allowedDomains"`
+					Context        struct {
 						ID      string `json:"id"`
 						Persist bool   `json:"persist"`
 					} `json:"context"`
@@ -48,6 +60,11 @@ func TestBrowserbaseContextsSessionsLiveViewAndClose(t *testing.T) {
 			}
 			if body.ProjectID != "proj_123" || body.BrowserSettings.Context.ID != "ctx_abc" {
 				t.Fatalf("unexpected session payload: %+v", body)
+			}
+			settings := body.BrowserSettings
+			if settings.LogSession == nil || *settings.LogSession || settings.RecordSession == nil || *settings.RecordSession ||
+				len(settings.AllowedDomains) != 1 || settings.AllowedDomains[0] != "staging.example.com" {
+				t.Error("missing privacy or navigation policy")
 			}
 			lastPersist.Store(body.BrowserSettings.Context.Persist)
 			_ = json.NewEncoder(w).Encode(map[string]any{
@@ -130,6 +147,15 @@ func TestBrowserbaseContextsSessionsLiveViewAndClose(t *testing.T) {
 	}
 	if HostApproved("evil-example.com", []string{"*.example.com"}) {
 		t.Fatal("suffix spoofing host must not match wildcard")
+	}
+	runner := Runner{Provider: bb}
+	for i := 0; i < 2; i++ {
+		if err := runner.DeleteContext(ctx, RuntimeBrowserbase, ctxID); err != nil || !deleted.Load() {
+			t.Fatalf("delete profile: %v", err)
+		}
+	}
+	if err := runner.DeleteContext(ctx, RuntimeBrowserbase, "unavailable"); err == nil {
+		t.Fatal("failed delete must be retried")
 	}
 	// Non-wss connect URL on non-loopback host must be refused by Browserbase.Connect.
 	bb.storeConnectURL("sess_bad", "ws://connect.browserbase.com/insecure")

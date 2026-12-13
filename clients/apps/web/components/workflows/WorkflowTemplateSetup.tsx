@@ -22,7 +22,7 @@ import type {
 } from '@/lib/api/contracts/release-automation'
 import { useTRPC } from '@/lib/trpc/react'
 import { actionAvailability, connectedSources } from '@/lib/workflows/actions'
-import { workflowCaptureRecipes } from '@/lib/workflows/capture'
+import { captureSetupWarning, workflowCaptureRecipes } from '@/lib/workflows/capture'
 import {
   buildWorkflowTemplate,
   defaultTemplateInput,
@@ -58,6 +58,10 @@ export function WorkflowTemplateSetup({
     ? workflowCaptureRecipes(captureOverview.data, sourceId)
     : []
   const [input, setInput] = useState(() => defaultTemplateInput(template, overview))
+  const warning =
+    captureOverview.data && input.capture?.matchRelease
+      ? captureSetupWarning(captureOverview.data, sourceId, false, 'production')
+      : null
   const returnTo = encodeURIComponent(`/workflows/new?template=${template.id}`)
   const generation = actionAvailability(overview, 'generate_copy')
   const relevance = actionAvailability(overview, 'classify')
@@ -316,6 +320,11 @@ export function WorkflowTemplateSetup({
                 AI release-matched signed-in capture (auto-pick up to 3 screens from PR diff &amp;
                 release notes)
               </Label>
+              {warning ? (
+                <p role="status" className="text-sm text-muted-foreground">
+                  {warning}
+                </p>
+              ) : null}
               {!input.capture?.matchRelease ? (
                 <>
                   {signedInRecipes.length > 0 ? (

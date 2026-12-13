@@ -31936,6 +31936,69 @@
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991
               },
+              "attemptHistory": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "attemptNumber": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "provider": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "cloudflare",
+                            "browserbase",
+                            "private_runner"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "const": "unknown"
+                        }
+                      ]
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "QUEUED",
+                        "RUNNING",
+                        "SUCCEEDED",
+                        "FAILED",
+                        "CANCELLED"
+                      ]
+                    },
+                    "failureStage": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "failureCode": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "cacheHit": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "attemptNumber",
+                    "provider",
+                    "status",
+                    "failureStage",
+                    "failureCode",
+                    "cacheHit"
+                  ],
+                  "additionalProperties": false
+                }
+              },
               "createdAt": {
                 "type": "string"
               },
@@ -33138,6 +33201,69 @@
                   "type": "integer",
                   "minimum": -9007199254740991,
                   "maximum": 9007199254740991
+                },
+                "attemptHistory": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "attemptNumber": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "provider": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "cloudflare",
+                              "browserbase",
+                              "private_runner"
+                            ]
+                          },
+                          {
+                            "type": "string",
+                            "const": "unknown"
+                          }
+                        ]
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "QUEUED",
+                          "RUNNING",
+                          "SUCCEEDED",
+                          "FAILED",
+                          "CANCELLED"
+                        ]
+                      },
+                      "failureStage": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "failureCode": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "cacheHit": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "attemptNumber",
+                      "provider",
+                      "status",
+                      "failureStage",
+                      "failureCode",
+                      "cacheHit"
+                    ],
+                    "additionalProperties": false
+                  }
                 },
                 "createdAt": {
                   "type": "string"

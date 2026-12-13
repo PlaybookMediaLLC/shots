@@ -7,6 +7,7 @@ import {
   draftEditor,
   expect,
   expectSaved,
+  openEditorMenu,
   openSchedule,
   type Page,
   previewOf,
@@ -198,7 +199,11 @@ test(
     await page
       .getByLabel('Add slides', { exact: true })
       .setInputFiles({ buffer: screenshot, mimeType: 'image/png', name: 'one.png' })
-    await expect(page.getByRole('button', { name: 'Remove screenshot', exact: true })).toBeEnabled()
+    const more = await openEditorMenu(page)
+    await expect(
+      more.getByRole('menuitem', { name: 'Remove screenshot', exact: true })
+    ).toBeEnabled()
+    await page.keyboard.press('Escape')
 
     // The video arrives as an H.264 MP4 and plays in the preview.
     const videoDraft = await publishFromEditor(page, { kind: 'Video (MP4)' })

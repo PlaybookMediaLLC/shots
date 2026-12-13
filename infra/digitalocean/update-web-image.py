@@ -178,7 +178,8 @@ def update_web_image(base, tag, secrets=None):
         web_envs[:] = [item for item in web_envs if not (
             item["key"].startswith("OTEL_") and item.get("type") == "SECRET" and not secrets.get(item["key"]))]
         for item in web_envs:
-            if item.get("type") != "SECRET":
+            # The backend deploy rotates both copies of this signing key together.
+            if item.get("type") != "SECRET" or item["key"] == "PLATFORM_WORKFLOW_RENDER_KEY":
                 continue
             if not secrets.get(item["key"]):
                 raise ValueError(f"Missing Infisical secret: {item['key']}")

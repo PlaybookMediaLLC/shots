@@ -12,6 +12,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/capture/pii"
 	"github.com/go-rod/rod/lib/proto"
 )
 
@@ -249,10 +250,6 @@ func (s *scope) observeNavigation(ctx context.Context, input RunInput, captureVi
 	view.Headings, view.Current, view.Ready = snapshot.Headings, snapshot.Current, snapshot.Ready
 	view.loading, view.contentHash, view.scrollY, view.CanScroll = snapshot.Loading, snapshot.ContentHash, snapshot.ScrollY, snapshot.CanScroll
 	view.Ready = view.Ready && !view.loading
-	currentFullPath := view.Path
-	if here.RawQuery != "" {
-		currentFullPath += "?" + here.RawQuery
-	}
 	for _, control := range snapshot.Controls {
 		if control.Label == "" || (control.Kind != "link" && !ValidSelector(control.Selector)) {
 			continue
@@ -261,7 +258,7 @@ func (s *scope) observeNavigation(ctx context.Context, input RunInput, captureVi
 		if control.Kind == "link" {
 			var allowed bool
 			path, allowed = navigationPath(control.Href, input.Target.EffectiveOrigin())
-			if !allowed || path == currentFullPath {
+			if !allowed || path == view.Path {
 				continue
 			}
 		}
@@ -396,6 +393,10 @@ func (s *scope) captureMaskedSequenceFrame(ctx context.Context, input RunInput) 
 		return nil, &Failure{Code: MaskMissing}
 	}
 	allMasks := append(slices.Clone(input.Recipe.Masks), input.Recipe.OptionalMasks...)
+	diag, err := s.collectDiagnostics(ctx, input.Recipe.FailIfContains, allMasks)
+	if err != nil || diag.FailIfContainsHit != "" || len(pii.ScanText(diag.VisibleTextSample, pii.ScanOptions{AllowedEmails: []string{input.Target.ExpectedAccount}})) != 0 {
+		return nil, &Failure{Code: ForbiddenView}
+	}
 	shot, err := s.captureOverlayScreenshot(ctx, "data-shots-seq-mask", allMasks, input.Recipe.MaskStyle == MaskStyleBlur, nil, "", false)
 	if err != nil {
 		return nil, err
@@ -502,14 +503,16 @@ func (s *scope) fillSearch(ctx context.Context, input RunInput, selector, label,
 	return nil
 }
 
-func (s *scope) navigateFeature(ctx context.Context, input RunInput) ([]NavigationAction, []SequenceShot, []ClickPoint, []CompiledStep, error) {
-	if input.NextNavigation == nil {
-		return nil, nil, nil, nil, &Failure{Code: NavigationUnavailable}
+func (s *scope) navigateFeature(ctx context.Context, input RunInput, result *RunResult) error {
+	steps := normalizeCompiledSteps(input.CachedSteps)
+	replay := len(steps) > 0 && len(steps) == len(input.CachedSteps) && len(steps) <= input.Recipe.Navigation.MaxSteps
+	if replay && steps[len(steps)-1].Destination == "" && !input.Recipe.HasFeatureMarker() {
+		replay = false
 	}
-	actions := []NavigationAction{}
-	sequence := []SequenceShot{}
-	clicks := []ClickPoint{}
-	compiled := []CompiledStep{}
+	var actions []NavigationAction
+	var sequence []SequenceShot
+	var clicks []ClickPoint
+	var compiled []CompiledStep
 	maxIntermediate := max(0, input.Recipe.SequenceShots-1)
 	// Capture an intermediate frame immediately before executing each action so
 	// 0 actions -> 0 intermediate frames and k actions -> min(k, maxIntermediate)
@@ -524,30 +527,46 @@ func (s *scope) navigateFeature(ctx context.Context, input RunInput) ([]Navigati
 	}
 	seen := map[string]bool{}
 	for step := 0; step <= input.Recipe.Navigation.MaxSteps; step++ {
-		view, err := s.observeNavigation(ctx, input, true)
+		view, err := s.observeNavigation(ctx, input, !replay)
 		if err != nil {
-			return actions, sequence, clicks, compiled, err
+			return err
 		}
-		modelCtx, cancel := context.WithTimeout(ctx, 20*time.Second)
-		choice, err := input.NextNavigation(modelCtx, view)
-		cancel()
-		if err != nil {
-			return actions, sequence, clicks, compiled, err
+		var choice NavigationChoice
+		if replay {
+			choice, replay = replayChoice(steps, step, view)
+			if !replay {
+				// A stale suffix must never resume after discovery changes the route.
+				view, err = s.observeNavigation(ctx, input, true)
+				if err != nil {
+					return err
+				}
+			}
+		}
+		if !replay {
+			if input.NextNavigation == nil {
+				return &Failure{Code: NavigationUnconfigured}
+			}
+			modelCtx, cancel := context.WithTimeout(ctx, 20*time.Second)
+			choice, err = input.NextNavigation(modelCtx, view)
+			cancel()
+			if err != nil {
+				return err
+			}
 		}
 		if choice.ControlID == nil {
-			return actions, sequence, clicks, compiled, &Failure{Code: NavigationInvalid}
+			return &Failure{Code: NavigationInvalid}
 		}
 		switch choice.Action {
 		case "capture":
 			if *choice.ControlID != -1 || !view.Ready {
-				return actions, sequence, clicks, compiled, &Failure{Code: NavigationInvalid}
+				return &Failure{Code: NavigationInvalid}
 			}
 			current, err := s.observeNavigation(ctx, input, false)
 			if err != nil {
-				return actions, sequence, clicks, compiled, err
+				return err
 			}
-			if !current.Ready || current.Path != view.Path {
-				return actions, sequence, clicks, compiled, &Failure{Code: NavigationInvalid}
+			if !current.Ready || current.destination() != view.destination() {
+				return &Failure{Code: NavigationInvalid}
 			}
 			framed, err := s.evalBool(ctx, `(selector) => {
 				const e=Array.from(document.querySelectorAll(selector)).find(e=>e.checkVisibility({checkOpacity:true,checkVisibilityCSS:true}));
@@ -557,18 +576,24 @@ func (s *scope) navigateFeature(ctx context.Context, input RunInput) ([]Navigati
 				return r.bottom>0 && r.right>0 && r.top<innerHeight && r.left<innerWidth;
 			}`, input.Recipe.Markers[0])
 			if err != nil || !framed {
-				return actions, sequence, clicks, compiled, &Failure{Code: MarkerMissing}
+				return &Failure{Code: MarkerMissing}
 			}
-			actions = append(actions, NavigationAction{Kind: "frame", Path: view.Path})
-			return actions, sequence, clicks, compiled, nil
+			if len(compiled) == 0 {
+				compiled = []CompiledStep{{Kind: "frame"}}
+			}
+			compiled[len(compiled)-1].Destination = current.destination()
+			result.NavigationActions = append(actions, NavigationAction{Kind: "frame", Path: view.Path})
+			result.Sequence, result.ClickPoints = sequence, clicks
+			result.CompiledSteps, result.CacheHit = compiled, replay
+			return nil
 		case "stop":
-			return actions, sequence, clicks, compiled, &Failure{Code: NavigationFailed}
+			return &Failure{Code: NavigationFailed}
 		case "scroll":
 			if *choice.ControlID != -1 || !view.CanScroll {
-				return actions, sequence, clicks, compiled, &Failure{Code: NavigationInvalid}
+				return &Failure{Code: NavigationInvalid}
 			}
 			if step == input.Recipe.Navigation.MaxSteps {
-				return actions, sequence, clicks, compiled, &Failure{Code: NavigationLimit}
+				return &Failure{Code: NavigationLimit}
 			}
 			recordFrame()
 			scrolled, err := s.evalBool(ctx, `() => {
@@ -577,7 +602,7 @@ func (s *scope) navigateFeature(ctx context.Context, input RunInput) ([]Navigati
 				return (window.scrollY || 0) > before;
 			}`)
 			if err != nil || !scrolled {
-				return actions, sequence, clicks, compiled, &Failure{Code: NavigationFailed}
+				return &Failure{Code: NavigationFailed}
 			}
 			s.settle(ctx)
 			actions = append(actions, NavigationAction{Kind: "scroll", Path: view.Path})
@@ -585,21 +610,21 @@ func (s *scope) navigateFeature(ctx context.Context, input RunInput) ([]Navigati
 			continue
 		case "fill":
 			if !input.Recipe.Navigation.AllowSearchFill || len(input.Recipe.AllowedPostPaths) > 0 {
-				return actions, sequence, clicks, compiled, &Failure{Code: NavigationInvalid}
+				return &Failure{Code: NavigationInvalid}
 			}
 			if *choice.ControlID < 0 || *choice.ControlID >= len(view.Controls) {
-				return actions, sequence, clicks, compiled, &Failure{Code: NavigationInvalid}
+				return &Failure{Code: NavigationInvalid}
 			}
 			if step == input.Recipe.Navigation.MaxSteps {
-				return actions, sequence, clicks, compiled, &Failure{Code: NavigationLimit}
+				return &Failure{Code: NavigationLimit}
 			}
 			control := view.Controls[*choice.ControlID]
 			if control.Kind != "search" {
-				return actions, sequence, clicks, compiled, &Failure{Code: NavigationInvalid}
+				return &Failure{Code: NavigationInvalid}
 			}
 			key := view.Path + ":fill:" + control.Label + ":" + strings.TrimSpace(choice.Value)
 			if seen[key] {
-				return actions, sequence, clicks, compiled, &Failure{Code: NavigationLimit}
+				return &Failure{Code: NavigationLimit}
 			}
 			seen[key] = true
 			recordFrame()
@@ -607,10 +632,10 @@ func (s *scope) navigateFeature(ctx context.Context, input RunInput) ([]Navigati
 				clicks = append(clicks, *pt)
 			}
 			if err := s.fillSearch(ctx, input, control.selector, control.Label, choice.Value); err != nil {
-				return actions, sequence, clicks, compiled, err
+				return err
 			}
 			if err := s.waitNavigation(ctx, input, view); err != nil {
-				return actions, sequence, clicks, compiled, err
+				return err
 			}
 			s.settle(ctx)
 			actions = append(actions, NavigationAction{Kind: "fill", Path: view.Path})
@@ -618,18 +643,18 @@ func (s *scope) navigateFeature(ctx context.Context, input RunInput) ([]Navigati
 			continue
 		case "select":
 			if *choice.ControlID < 0 || *choice.ControlID >= len(view.Controls) {
-				return actions, sequence, clicks, compiled, &Failure{Code: NavigationInvalid}
+				return &Failure{Code: NavigationInvalid}
 			}
 		default:
-			return actions, sequence, clicks, compiled, &Failure{Code: NavigationInvalid}
+			return &Failure{Code: NavigationInvalid}
 		}
 		if step == input.Recipe.Navigation.MaxSteps {
-			return actions, sequence, clicks, compiled, &Failure{Code: NavigationLimit}
+			return &Failure{Code: NavigationLimit}
 		}
 		control := view.Controls[*choice.ControlID]
 		key := view.Path + ":" + control.Kind + ":" + control.Path + ":" + control.Label
 		if seen[key] {
-			return actions, sequence, clicks, compiled, &Failure{Code: NavigationLimit}
+			return &Failure{Code: NavigationLimit}
 		}
 		seen[key] = true
 		recordFrame()
@@ -644,13 +669,13 @@ func (s *scope) navigateFeature(ctx context.Context, input RunInput) ([]Navigati
 		case "button":
 			err = s.pressButton(ctx, input, control.selector, control.Label)
 		default:
-			return actions, sequence, clicks, compiled, &Failure{Code: NavigationInvalid}
+			return &Failure{Code: NavigationInvalid}
 		}
 		if err != nil {
-			return actions, sequence, clicks, compiled, err
+			return err
 		}
 		if err := s.waitNavigation(ctx, input, view); err != nil {
-			return actions, sequence, clicks, compiled, err
+			return err
 		}
 		s.settle(ctx)
 		path := control.Path
@@ -660,5 +685,5 @@ func (s *scope) navigateFeature(ctx context.Context, input RunInput) ([]Navigati
 		actions = append(actions, NavigationAction{Kind: control.Kind, Path: path})
 		compiled = append(compiled, CompiledStep{Kind: control.Kind, Name: control.Label, Path: control.Path})
 	}
-	return actions, sequence, clicks, compiled, &Failure{Code: NavigationLimit}
+	return &Failure{Code: NavigationLimit}
 }

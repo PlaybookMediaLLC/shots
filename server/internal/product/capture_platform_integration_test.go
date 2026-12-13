@@ -43,6 +43,8 @@ import (
 
 type scriptedRuntimeBrowser struct {
 	*scriptedBrowser
+	deleteContext func(string, string) error
+	closeSession  func(string, string) error
 	vaultLoginFn  func(runtime string, target browser.Target, creds browser.VaultCredentials) (*browser.VaultLoginResult, error)
 	ticketLoginFn func(runtime string, target browser.Target, ticketURL string) (*browser.VaultLoginResult, error)
 }
@@ -50,13 +52,29 @@ type scriptedRuntimeBrowser struct {
 func (s *scriptedRuntimeBrowser) AllocateForRuntime(ctx context.Context, _ string, opts browser.AllocateOptions) (string, error) {
 	return s.Allocate(ctx, opts.Hosts, opts.KeepAlive)
 }
+func (s *scriptedRuntimeBrowser) DeleteContext(_ context.Context, runtime, id string) error {
+	if s.deleteContext != nil {
+		return s.deleteContext(runtime, id)
+	}
+	return nil
+}
+
 func (s *scriptedRuntimeBrowser) CreateContext(context.Context, string) (string, error) {
 	return "bb_ctx_test_1", nil
 }
 func (s *scriptedRuntimeBrowser) LiveViewForRuntime(ctx context.Context, _ string, sessionID string, d time.Duration) (string, error) {
 	return s.LiveView(ctx, sessionID, d)
 }
-func (s *scriptedRuntimeBrowser) CloseForRuntime(ctx context.Context, _ string, sessionID string) error {
+func (s *scriptedRuntimeBrowser) Close(ctx context.Context, session string) error {
+	if s.closeSession != nil {
+		return s.closeSession("", session)
+	}
+	return s.scriptedBrowser.Close(ctx, session)
+}
+func (s *scriptedRuntimeBrowser) CloseForRuntime(ctx context.Context, runtime string, sessionID string) error {
+	if s.closeSession != nil {
+		return s.closeSession(runtime, sessionID)
+	}
 	return s.Close(ctx, sessionID)
 }
 func (s *scriptedRuntimeBrowser) OpenLoginForRuntime(ctx context.Context, _ string, sessionID string, target browser.Target) error {
@@ -169,6 +187,184 @@ func TestCapturePlatformEnvironmentProfilesAndTenancy(t *testing.T) {
 	_, target2, err := w.repo.resolveCaptureRuntimeAndTarget(w.ctx, connRow, "")
 	if err != nil || len(target2.AccessHeaders) != 1 || target2.AccessHeaders[0].Value != "bypass-secret-123" {
 		t.Fatalf("expected decrypted profile AccessHeaders, got %+v err=%v", target2.AccessHeaders, err)
+	}
+
+	// A broken secret must not misattribute a profile-selected browser to the connection default.
+	w.signIn(t, conn.ID)
+	recipe := w.recipe(t, conn.ID)
+	connRow.Update().SetRuntimeProvider(browser.RuntimeCloudflare).SetAccessHeadersCiphertext("corrupt").ExecX(w.ctx)
+	job, err := w.repo.RequestCaptureJob(w.ctx, w.owner, recipe.ID, CaptureJobRequest{Test: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.run(t, job.ID)
+	attempts := w.job(t, job.ID).AttemptHistory
+	if len(attempts) != 1 || attempts[0].Provider != browser.RuntimeBrowserbase || attempts[0].FailureStage == nil || *attempts[0].FailureStage != "configuration" {
+		t.Fatalf("wrong runtime on target failure: %+v", attempts)
+	}
+}
+
+func TestCaptureVisuallyRejectedReplayRelearnsOnce(t *testing.T) {
+	w := newCaptureWorld(t)
+	verified := true
+	w.repo.WithMonthlyMeter(&recordingMonthlyMeter{}).WithAutomationModel(fakeVisionModel{fn: func(_ context.Context, _ platformai.Request, out any) (platformai.Usage, error) {
+		raw := fmt.Sprintf(`{"verified":%t,"rubric":{"authenticated_app_visible":true,"no_error_or_bot_challenge":true,"no_loading_spinner_or_skeleton":true,"shows_target_release_change":%t,"clean_unclipped_layout":true,"no_exposed_secrets_or_pii":true}}`, verified, verified)
+		return platformai.Usage{}, json.Unmarshal([]byte(raw), out)
+	}})
+	normal := w.browser.run
+	path := "/analytics"
+	w.browser.run = func(input browser.RunInput) (*browser.RunResult, error) {
+		res, err := normal(input)
+		if len(input.CachedSteps) > 0 {
+			res.CacheHit = true
+			res.CompiledSteps = input.CachedSteps
+		} else {
+			res.CompiledSteps = []browser.CompiledStep{{Kind: "link", Path: path, Destination: "fixture"}}
+		}
+		return res, err
+	}
+	_, recipe := w.ready(t, func(r *browser.Recipe) {
+		r.Navigation = &browser.Navigation{Objective: "Analytics", MaxSteps: 2, CreditLimit: 2}
+		r.VerifyWithVision = true
+		r.Markers = []string{browser.DefaultZeroConfigMarker}
+	})
+	verified = false
+	job := w.request(t, recipe.ID)
+	if w.run(t, job.ID).Done {
+		t.Fatal("expected bounded rediscovery")
+	}
+	got := w.job(t, job.ID)
+	if got.AssetID != nil || len(got.AttemptHistory) != 1 || !got.AttemptHistory[0].CacheHit || got.AttemptHistory[0].FailureStage == nil || *got.AttemptHistory[0].FailureStage != "verification" {
+		t.Fatalf("rejected screen published or lost failure stage: %+v", got)
+	}
+	discovery := w.browser.run
+	w.browser.run = func(input browser.RunInput) (*browser.RunResult, error) {
+		if len(input.CachedSteps) > 0 {
+			t.Fatal("rejected route returned during outage")
+		}
+		return nil, &browser.Failure{Code: browser.ProviderUnavailable}
+	}
+	if w.run(t, job.ID).Done {
+		t.Fatal("expected retry after outage")
+	}
+	w.browser.run = discovery
+	verified = true
+	path = "/reports/analytics"
+	w.run(t, job.ID)
+	got = w.job(t, job.ID)
+	if got.Phase != "SUCCEEDED" || len(got.AttemptHistory) != 3 || got.AttemptHistory[2].CacheHit {
+		t.Fatalf("repair did not discover fresh path: %+v", got)
+	}
+	w.browser.run = func(input browser.RunInput) (*browser.RunResult, error) {
+		if len(input.CachedSteps) != 1 || input.CachedSteps[0].Path != path {
+			t.Fatal("repair not promoted")
+		}
+		return normal(input)
+	}
+	w.run(t, w.request(t, recipe.ID).ID)
+}
+
+func TestCaptureBrowserbaseRevokeRetriesAndRotation(t *testing.T) {
+	w := newCaptureWorld(t)
+	rt := &scriptedRuntimeBrowser{scriptedBrowser: w.browser}
+	w.repo.WithAuthenticatedCapture(rt, w.keys)
+	source := w.source.ID
+	conn, err := w.repo.CreateCaptureConnection(w.ctx, w.owner, CreateCaptureConnectionInput{Name: "Reports", Environment: "production", SourceAppID: &source, RuntimeProvider: browser.RuntimeBrowserbase,
+		Origin: "https://app.example.com", Hosts: []string{"app.example.com"}, ProtectedPath: "/dashboard", IdentitySelector: "[data-testid=account]", ExpectedAccount: "demo"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.signIn(t, conn.ID)
+	recipe := w.recipe(t, conn.ID)
+	job, err := w.repo.RequestCaptureJob(w.ctx, w.owner, recipe.ID, CaptureJobRequest{Test: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	connection := func() *ent.PlatformAppConnection { return w.db.Client.PlatformAppConnection.GetX(w.ctx, conn.ID) }
+	rev := connection().StateRevision
+	normal := w.browser.run
+	w.browser.run = func(input browser.RunInput) (*browser.RunResult, error) {
+		res, err := normal(input)
+		res.State = &browser.State{Cookies: []*proto.NetworkCookieParam{{Name: "session", Value: "rotated", Domain: "app.example.com"}}}
+		return res, err
+	}
+	w.run(t, job.ID)
+	got := w.job(t, job.ID)
+	if got.Phase != "SUCCEEDED" || connection().StateRevision != rev+1 || len(got.AttemptHistory) != 1 || got.AttemptHistory[0].Provider != "browserbase" {
+		t.Fatalf("rotation or provider missing: %+v", got)
+	}
+	// A failed close on finish must fence the intent without discarding the handle.
+	rt.closeSession = func(runtime, session string) error {
+		if runtime != "" || session == "" {
+			t.Fatal("a persisted viewer must be closed through the unqualified router")
+		}
+		return errors.New("provider timed out")
+	}
+	start, err := w.repo.StartCaptureConnect(w.ctx, w.owner, conn.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	connection().Update().SetRuntimeProvider(browser.RuntimeCloudflare).ExecX(w.ctx)
+	if _, err := w.repo.StartCaptureConnect(w.ctx, w.owner, conn.ID); err == nil || optionalText(connection().ConnectIntentID) != start.IntentID {
+		t.Fatal("reconnect overwrote a viewer whose closure failed")
+	}
+	w.browser.exported = &browser.Failure{Code: browser.ProviderUnavailable}
+	if err := w.repo.FinishCaptureConnect(w.ctx, w.owner, conn.ID, start.IntentID); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.repo.CompleteCaptureConnection(w.ctx, w.org, conn.ID); err != nil {
+		t.Fatal(err)
+	}
+	w.browser.exported = nil
+	connection().Update().SetRuntimeProvider(browser.RuntimeBrowserbase).ExecX(w.ctx)
+	if row := connection(); row.ConnectSessionID == nil || row.ConnectIntentID != nil || row.ConnectExpiresAt == nil || row.ConnectExpiresAt.After(time.Now()) || row.StateRevision != rev+1 {
+		t.Fatal("failed close lost recovery information or rotated the profile")
+	}
+	rt.closeSession = nil
+	if err := w.repo.ReclaimCaptureResources(w.ctx); err != nil || connection().ConnectSessionID != nil {
+		t.Fatalf("sign-in cleanup failed: %v", err)
+	}
+	if _, err := w.repo.StartCaptureConnect(w.ctx, w.owner, conn.ID); err != nil {
+		t.Fatal(err)
+	}
+	viewer := *connection().ConnectSessionID
+	// The current runtime may not own a previously persisted live viewer.
+	connection().Update().SetRuntimeProvider(browser.RuntimeCloudflare).ExecX(w.ctx)
+	closes := 0
+	rt.closeSession = func(runtime, session string) error {
+		if runtime != "" || session != viewer {
+			t.Fatal("wrong interactive browser")
+		}
+		closes++
+		if closes == 1 {
+			return errors.New("temporary close failure")
+		}
+		return nil
+	}
+	calls := 0
+	rt.deleteContext = func(runtime, id string) error {
+		if runtime != "browserbase" || id != "bb_ctx_test_1" {
+			t.Fatal("wrong context")
+		}
+		calls++
+		if calls == 1 {
+			return errors.New("temporary outage")
+		}
+		return nil
+	}
+	if err := w.repo.RevokeCaptureConnection(w.ctx, w.owner, conn.ID); err == nil {
+		t.Fatal("remote deletion outage hidden")
+	}
+	if row := connection(); row.Status != platformappconnection.StatusREVOKED || row.StateCiphertext != nil || row.BrowserbaseContextID == nil || row.ConnectIntentID != nil || row.ConnectSessionID == nil {
+		t.Fatal("must revoke locally and retain remote cleanup handle")
+	}
+	for range 2 {
+		if err := w.repo.ReclaimCaptureResources(w.ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if calls != 2 || closes != 2 || connection().ConnectSessionID != nil || connection().Status != platformappconnection.StatusREVOKED || connection().BrowserbaseContextID != nil {
+		t.Fatalf("remote cleanup count %d", calls)
 	}
 }
 
@@ -646,6 +842,62 @@ func TestCapturePlatformPrivateRunnerDispatchCompleteAndStagingCleanup(t *testin
 		t.Fatalf("expected CaptureCompletedSignaler notification for %s:r2:%s, got %v", runID, liveJob.ID, sigs)
 	}
 
+	// A lost Temporal acknowledgement must not fail a successful upload on redelivery.
+	objects.written = nil
+	duplicate, err := w.repo.CompletePrivateCaptureAttempt(w.ctx, w.org, liveJob.ID, disp, privaterunner.Result{Uploaded: true})
+	if err != nil || !duplicate.Done || w.db.Client.CaptureAttempt.GetX(w.ctx, disp.AttemptID).Status != "SUCCEEDED" {
+		t.Fatalf("redelivery corrupted success: %+v %v", duplicate, err)
+	}
+	retryJob, err := w.repo.RequestCaptureJob(w.ctx, w.owner, recipe.ID, CaptureJobRequest{Test: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	retryDispatch, err := w.repo.RunCaptureJob(w.ctx, w.org, retryJob.ID)
+	if err != nil || retryDispatch.PrivateDispatch == nil {
+		t.Fatalf("retry dispatch: %v", err)
+	}
+	for range 2 {
+		reaction, err := w.repo.CompletePrivateCaptureAttempt(w.ctx, w.org, retryJob.ID, *retryDispatch.PrivateDispatch, privaterunner.Result{FailureCode: string(browser.ProviderUnavailable), FailureStage: "storage"})
+		if err != nil || reaction.Done || w.job(t, retryJob.ID).Phase != "QUEUED" {
+			t.Fatalf("lost retry: %+v %v", reaction, err)
+		}
+	}
+	if attempts := w.job(t, retryJob.ID).AttemptHistory; len(attempts) != 1 || attempts[0].FailureStage == nil || *attempts[0].FailureStage != "storage" {
+		t.Fatalf("lost private upload stage: %+v", attempts)
+	}
+	unknown, err := w.repo.RunCaptureJob(w.ctx, w.org, retryJob.ID)
+	if err != nil || unknown.PrivateDispatch == nil {
+		t.Fatalf("second dispatch: %v", err)
+	}
+	_, err = w.repo.CompletePrivateCaptureAttempt(w.ctx, w.org, retryJob.ID, *unknown.PrivateDispatch, privaterunner.Result{FailureCode: "synthetic private text", FailureStage: "storage"})
+	if got := w.job(t, retryJob.ID); err != nil || got.FailureCode == nil || *got.FailureCode != string(browser.ImageInvalid) || len(got.AttemptHistory) != 2 || *got.AttemptHistory[1].FailureCode != string(browser.ImageInvalid) || got.AttemptHistory[1].FailureStage == nil || *got.AttemptHistory[1].FailureStage != "verification" {
+		t.Fatal("untrusted runner text in failure diagnostics")
+	}
+	expiredJob, err := w.repo.RequestCaptureJob(w.ctx, w.owner, recipe.ID, CaptureJobRequest{Test: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	expired, err := w.repo.RunCaptureJob(w.ctx, w.org, expiredJob.ID)
+	if err != nil || expired.PrivateDispatch == nil {
+		t.Fatalf("expired dispatch: %v", err)
+	}
+	past := time.Now().Add(-2 * captureLease)
+	w.db.Client.CaptureAttempt.UpdateOneID(expired.PrivateDispatch.AttemptID).SetStartedAt(past).ExecX(w.ctx)
+	w.db.Client.PlatformAppConnection.UpdateOneID(conn.ID).SetLeaseExpiresAt(past).ExecX(w.ctx)
+	if err := w.repo.ReclaimCaptureResources(w.ctx); err != nil {
+		t.Fatal(err)
+	}
+	late, err := w.repo.CompletePrivateCaptureAttempt(w.ctx, w.org, expiredJob.ID, *expired.PrivateDispatch, privaterunner.Result{Uploaded: true})
+	if err != nil || late.Done {
+		t.Fatalf("swept attempt stranded a running job: %+v %v", late, err)
+	}
+	recovered, err := w.repo.RunCaptureJob(w.ctx, w.org, expiredJob.ID)
+	if err != nil || recovered.PrivateDispatch == nil || recovered.PrivateDispatch.AttemptID == expired.PrivateDispatch.AttemptID {
+		t.Fatalf("lease was not reclaimed: %v", err)
+	}
+	if _, err := w.repo.CompletePrivateCaptureAttempt(w.ctx, w.org, expiredJob.ID, *recovered.PrivateDispatch, privaterunner.Result{FailureCode: string(browser.ImageInvalid)}); err != nil {
+		t.Fatal(err)
+	}
 	// 4. Pre-scanned PII categories returned by shots-runner block commit with forbidden_view.
 	piiJob, err := w.repo.RequestCaptureJob(w.ctx, w.owner, recipe.ID, CaptureJobRequest{Test: true})
 	if err != nil {

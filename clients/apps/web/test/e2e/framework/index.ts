@@ -1,6 +1,12 @@
 /* eslint-disable no-empty-pattern -- `{}` is how a Playwright fixture declares no dependencies. */
 import { randomInt } from 'node:crypto'
-import { test as base, expect, type BrowserContext, type Page } from '@playwright/test'
+import {
+  test as base,
+  expect,
+  type BrowserContext,
+  type Locator,
+  type Page,
+} from '@playwright/test'
 import { createDraftWorkspace } from './content-drafts'
 import { createIdentity, type E2EIdentity, waitForHydration } from './flow'
 import { getActiveOrganizationId } from './auth'
@@ -68,6 +74,19 @@ export async function openEditor(page: Page): Promise<void> {
   await page.goto('/editor')
   await waitForHydration(page)
   await expect(page.getByRole('button', { exact: true, name: 'Export' })).toBeVisible()
+}
+
+/** Open the editor's overflow menu before selecting or inspecting its commands. */
+export async function openEditorMenu(page: Page): Promise<Locator> {
+  await page.getByRole('button', { name: 'More', exact: true }).click()
+  const menu = page.getByRole('menu')
+  await expect(menu).toBeVisible()
+  return menu
+}
+
+export async function removeScreenshot(page: Page): Promise<void> {
+  const menu = await openEditorMenu(page)
+  await menu.getByRole('menuitem', { name: 'Remove screenshot', exact: true }).click()
 }
 
 async function buildWorkspace(

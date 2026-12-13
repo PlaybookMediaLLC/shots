@@ -2,13 +2,20 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
 	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
+
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/capture/browser"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/capture/privaterunner"
 )
 
 func TestAirGapPolicyBlocksCloudMetadataAndUnapprovedHosts(t *testing.T) {
@@ -129,5 +136,52 @@ func TestParsePolicyFromEnvAndSendHeartbeatRevocation(t *testing.T) {
 	}
 	if err := sendHeartbeat(context.Background(), srv.Client(), srv.URL, "run_1", "revoked-tok"); !errors.Is(err, errRunnerUnauthorized) {
 		t.Fatalf("expected errRunnerUnauthorized on 403, got %v", err)
+	}
+}
+
+func TestRunnerSessionBindingAndLocalDiscovery(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "session.json")
+	t.Setenv("SHOTS_RUNNER_SESSION_FILE", path)
+	if err := os.WriteFile(path, []byte(`{"connectionId":"authorized","origin":"https://app.example.test","account":"demo","state":{"cookies":[{"name":"session","value":"fixture-only","domain":"app.example.test"},{"name":"wrong","value":"other","domain":"other.test"}]}}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	target := browser.Target{Origin: "https://app.example.test", Hosts: []string{"app.example.test"}, ExpectedAccount: "demo"}
+	task := privaterunner.Task{ConnectionID: "authorized", Recipe: browser.Recipe{Navigation: &browser.Navigation{Objective: "Analytics", MaxSteps: 2, CreditLimit: 2}}}
+	state, err := runnerState(task, target)
+	if err != nil || len(state.Cookies) != 1 || state.Cookies[0].Name != "session" {
+		t.Fatalf("state not filtered: %v", err)
+	}
+	task.ConnectionID = "other"
+	if _, err := runnerState(task, target); err == nil {
+		t.Fatal("cross-connection session accepted")
+	}
+	task.ConnectionID = "authorized"
+	target.ExpectedAccount = "wrong"
+	if _, err := runnerState(task, target); err == nil {
+		t.Fatal("wrong account session accepted")
+	}
+	model := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, err := io.ReadAll(r.Body)
+		if err != nil || r.URL.Path != "/v1/chat/completions" || !strings.Contains(string(body), "Analytics") || strings.Contains(string(body), "fixture-only") {
+			t.Error("unexpected local inference request")
+		}
+		var payload map[string]json.RawMessage
+		if json.Unmarshal(body, &payload) != nil || payload["response_format"] == nil || payload["reasoning"] != nil ||
+			payload["provider"] != nil || payload["usage"] != nil || r.Header.Get("Authorization") != "" {
+			t.Error("local inference requires structured output without hosted options or credentials")
+		}
+		_, _ = io.WriteString(w, `{"choices":[{"message":{"content":"{\"action\":\"select:0\",\"value\":\"\"}"}}],"usage":{"prompt_tokens":1,"completion_tokens":1}}`)
+	}))
+	defer model.Close()
+	u, _ := url.Parse(model.URL)
+	t.Setenv("SHOTS_RUNNER_NAVIGATION_MODEL", "fixture")
+	t.Setenv("SHOTS_RUNNER_NAVIGATION_PORT", u.Port())
+	next := runnerNavigation(task)
+	if next == nil {
+		t.Fatal("missing local model")
+	}
+	choice, err := next(context.Background(), browser.NavigationObservation{Controls: []browser.NavigationControl{{Kind: "link", Label: "Analytics", ID: 0}}})
+	if err != nil || choice.Action != "select" || choice.ControlID == nil || *choice.ControlID != 0 {
+		t.Fatalf("invalid action: %+v %v", choice, err)
 	}
 }

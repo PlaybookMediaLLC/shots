@@ -128,6 +128,7 @@ export function EditorHeader() {
   const isMobile = useIsMobile()
   const [exportSettings] = useExportSettings()
   const addSlideInputRef = React.useRef<HTMLInputElement>(null)
+  const moreButton = React.useRef<HTMLButtonElement>(null)
   const [shortcutsOpen, setShortcutsOpen] = React.useState(false)
   const { setGuides, showThirds, snapping } = useCanvasGuides(
     useShallow((state) => ({
@@ -561,6 +562,7 @@ export function EditorHeader() {
                   <Button
                     variant="custom"
                     size={null}
+                    ref={moreButton}
                     aria-label="More"
                     className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground data-[state=open]:bg-foreground/[0.08] data-[state=open]:text-foreground"
                     type="button"
@@ -631,7 +633,11 @@ export function EditorHeader() {
         </AlertDialogContent>
       </AlertDialog>
 
-      <KeyboardShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
+      <KeyboardShortcutsDialog
+        open={shortcutsOpen}
+        onOpenChange={setShortcutsOpen}
+        returnFocusRef={moreButton}
+      />
 
       <CopyProgressDialog open={isCopying} progress={copyProgress} />
 

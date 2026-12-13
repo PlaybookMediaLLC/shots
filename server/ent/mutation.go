@@ -24893,6 +24893,7 @@ type CaptureAttemptMutation struct {
 	started_at               *time.Time
 	completed_at             *time.Time
 	failure_code             *string
+	failure_stage            *captureattempt.FailureStage
 	attempt_number           *int
 	addattempt_number        *int
 	browser_session_id       *string
@@ -25487,6 +25488,55 @@ func (m *CaptureAttemptMutation) FailureCodeCleared() bool {
 func (m *CaptureAttemptMutation) ResetFailureCode() {
 	m.failure_code = nil
 	delete(m.clearedFields, captureattempt.FieldFailureCode)
+}
+
+// SetFailureStage sets the "failure_stage" field.
+func (m *CaptureAttemptMutation) SetFailureStage(cs captureattempt.FailureStage) {
+	m.failure_stage = &cs
+}
+
+// FailureStage returns the value of the "failure_stage" field in the mutation.
+func (m *CaptureAttemptMutation) FailureStage() (r captureattempt.FailureStage, exists bool) {
+	v := m.failure_stage
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldFailureStage returns the old "failure_stage" field's value of the CaptureAttempt entity.
+// If the CaptureAttempt object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CaptureAttemptMutation) OldFailureStage(ctx context.Context) (v *captureattempt.FailureStage, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldFailureStage is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldFailureStage requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldFailureStage: %w", err)
+	}
+	return oldValue.FailureStage, nil
+}
+
+// ClearFailureStage clears the value of the "failure_stage" field.
+func (m *CaptureAttemptMutation) ClearFailureStage() {
+	m.failure_stage = nil
+	m.clearedFields[captureattempt.FieldFailureStage] = struct{}{}
+}
+
+// FailureStageCleared returns if the "failure_stage" field was cleared in this mutation.
+func (m *CaptureAttemptMutation) FailureStageCleared() bool {
+	_, ok := m.clearedFields[captureattempt.FieldFailureStage]
+	return ok
+}
+
+// ResetFailureStage resets all changes to the "failure_stage" field.
+func (m *CaptureAttemptMutation) ResetFailureStage() {
+	m.failure_stage = nil
+	delete(m.clearedFields, captureattempt.FieldFailureStage)
 }
 
 // SetAttemptNumber sets the "attempt_number" field.
@@ -26174,7 +26224,7 @@ func (m *CaptureAttemptMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *CaptureAttemptMutation) Fields() []string {
-	fields := make([]string, 0, 24)
+	fields := make([]string, 0, 25)
 	if m.organization_id != nil {
 		fields = append(fields, captureattempt.FieldOrganizationID)
 	}
@@ -26207,6 +26257,9 @@ func (m *CaptureAttemptMutation) Fields() []string {
 	}
 	if m.failure_code != nil {
 		fields = append(fields, captureattempt.FieldFailureCode)
+	}
+	if m.failure_stage != nil {
+		fields = append(fields, captureattempt.FieldFailureStage)
 	}
 	if m.attempt_number != nil {
 		fields = append(fields, captureattempt.FieldAttemptNumber)
@@ -26277,6 +26330,8 @@ func (m *CaptureAttemptMutation) Field(name string) (ent.Value, bool) {
 		return m.CompletedAt()
 	case captureattempt.FieldFailureCode:
 		return m.FailureCode()
+	case captureattempt.FieldFailureStage:
+		return m.FailureStage()
 	case captureattempt.FieldAttemptNumber:
 		return m.AttemptNumber()
 	case captureattempt.FieldBrowserSessionID:
@@ -26334,6 +26389,8 @@ func (m *CaptureAttemptMutation) OldField(ctx context.Context, name string) (ent
 		return m.OldCompletedAt(ctx)
 	case captureattempt.FieldFailureCode:
 		return m.OldFailureCode(ctx)
+	case captureattempt.FieldFailureStage:
+		return m.OldFailureStage(ctx)
 	case captureattempt.FieldAttemptNumber:
 		return m.OldAttemptNumber(ctx)
 	case captureattempt.FieldBrowserSessionID:
@@ -26445,6 +26502,13 @@ func (m *CaptureAttemptMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetFailureCode(v)
+		return nil
+	case captureattempt.FieldFailureStage:
+		v, ok := value.(captureattempt.FailureStage)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetFailureStage(v)
 		return nil
 	case captureattempt.FieldAttemptNumber:
 		v, ok := value.(int)
@@ -26630,6 +26694,9 @@ func (m *CaptureAttemptMutation) ClearedFields() []string {
 	if m.FieldCleared(captureattempt.FieldFailureCode) {
 		fields = append(fields, captureattempt.FieldFailureCode)
 	}
+	if m.FieldCleared(captureattempt.FieldFailureStage) {
+		fields = append(fields, captureattempt.FieldFailureStage)
+	}
 	if m.FieldCleared(captureattempt.FieldBrowserSessionID) {
 		fields = append(fields, captureattempt.FieldBrowserSessionID)
 	}
@@ -26676,6 +26743,9 @@ func (m *CaptureAttemptMutation) ClearField(name string) error {
 		return nil
 	case captureattempt.FieldFailureCode:
 		m.ClearFailureCode()
+		return nil
+	case captureattempt.FieldFailureStage:
+		m.ClearFailureStage()
 		return nil
 	case captureattempt.FieldBrowserSessionID:
 		m.ClearBrowserSessionID()
@@ -26738,6 +26808,9 @@ func (m *CaptureAttemptMutation) ResetField(name string) error {
 		return nil
 	case captureattempt.FieldFailureCode:
 		m.ResetFailureCode()
+		return nil
+	case captureattempt.FieldFailureStage:
+		m.ResetFailureStage()
 		return nil
 	case captureattempt.FieldAttemptNumber:
 		m.ResetAttemptNumber()

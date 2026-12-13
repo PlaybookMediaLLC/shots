@@ -111,11 +111,31 @@ test('an admin registers a signed-in app, and another workspace cannot reach it'
   // and auto-capture fails cleanly with 503 when no browser provider is configured.
   await expect(page.getByRole('heading', { name: 'Capture with AI (zero config)' })).toBeVisible()
   await page.getByLabel('What should AI capture?').fill('Show dark mode billing walkthrough')
+  await page.getByRole('button', { name: /Deployment version proof/ }).click()
+  const proof = page.getByRole('textbox', { name: /Version proof path/ })
+  await proof.fill('/api/version')
+  const response = page.waitForResponse(
+    (res) => res.url().includes('capture.proposeRecipe') && res.request().method() === 'POST'
+  )
   await page.getByRole('button', { name: 'Fill form with AI', exact: true }).click()
+  const proposal = await response
+  expect(proposal.status()).toBe(200)
+  expect(proposal.request().postData()).toContain('/api/version')
+  await expect(proof).toHaveValue('/api/version')
   await expect(screen.getByRole('textbox', { name: /^Name\b/ })).not.toHaveValue('')
   await expect(screen.getByRole('textbox', { name: 'Element that proves the screen' })).toHaveValue(
     'main, [role=main], body'
   )
+  const withVersion = await trpcMutation(page, 'capture.proposeRecipe', {
+    connectionId: saved?.id,
+    surfaceId: surface.id,
+    prompt: 'Open reports',
+    version: { path: '/api/version' },
+  })
+  expect(withVersion.status).toBe(200)
+  expect(withVersion.body).toMatchObject({
+    proposal: { definition: { version: { path: '/api/version' } } },
+  })
   const autoUnavailable = await trpcMutation(page, 'capture.autoCapture', {
     connectionId: saved?.id,
     surfaceId: surface.id,

@@ -177,7 +177,7 @@ func (a *AgentRunner) Run(ctx context.Context, sessionID string, input RunInput)
 // RunForRuntime routes external managed agent runs and falls back to the exact
 // runtime requested by the connection or environment profile.
 func (a *AgentRunner) RunForRuntime(ctx context.Context, runtime, sessionID string, input RunInput) (*RunResult, error) {
-	if a.AgentURL == "" || input.Recipe.Navigation == nil {
+	if a.AgentURL == "" || input.Recipe.Navigation == nil || input.LearnRoute || len(input.CachedSteps) != 0 {
 		return a.Runner.RunForRuntime(ctx, runtime, sessionID, input)
 	}
 	if err := input.Target.Validate(); err != nil {

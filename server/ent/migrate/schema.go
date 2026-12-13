@@ -853,6 +853,7 @@ var (
 		{Name: "startedAt", Type: field.TypeTime, Nullable: true},
 		{Name: "completedAt", Type: field.TypeTime, Nullable: true},
 		{Name: "failureCode", Type: field.TypeString, Nullable: true},
+		{Name: "failureStage", Type: field.TypeEnum, Nullable: true, Enums: []string{"configuration", "authentication", "allocation", "deployment", "navigation", "capture", "verification", "storage", "commit", "worker"}},
 		{Name: "attemptNumber", Type: field.TypeInt},
 		{Name: "browserSessionId", Type: field.TypeString, Nullable: true},
 		{Name: "browserClosedAt", Type: field.TypeTime, Nullable: true},
@@ -876,7 +877,7 @@ var (
 			{
 				Name:    "captureattempt_captureJobId_attemptNumber",
 				Unique:  true,
-				Columns: []*schema.Column{CaptureColumns[3], CaptureColumns[12]},
+				Columns: []*schema.Column{CaptureColumns[3], CaptureColumns[13]},
 			},
 			{
 				Name:    "captureattempt_status_startedAt",

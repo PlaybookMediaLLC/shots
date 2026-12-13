@@ -381,6 +381,14 @@ export type CaptureJob = {
   assetId: string | null
   failureCode: string | null
   attempts: number
+  attemptHistory?: Array<{
+    attemptNumber: number
+    provider: CaptureRuntimeProvider | 'unknown'
+    status: 'QUEUED' | 'RUNNING' | 'SUCCEEDED' | 'FAILED' | 'CANCELLED'
+    failureStage: string | null
+    failureCode: string | null
+    cacheHit: boolean
+  }>
   createdAt: string
   updatedAt: string
   releaseChange?: string | null
@@ -427,6 +435,7 @@ export type MotionClipRequestResult = {
 }
 /** Plain-English input for zero-config AI capture authoring or 1-click auto-capture. */
 export type ProposeCaptureRecipeInput = {
+  version?: CaptureRecipeDefinition['version']
   connectionId: string
   surfaceId: string
   prompt: string

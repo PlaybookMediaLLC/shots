@@ -1,4 +1,4 @@
-import { expect, type Page, test } from './framework'
+import { expect, type Page, removeScreenshot, test } from './framework'
 import sharp from 'sharp'
 
 test.use({ workspaceOptions: { plan: 'pro' } })
@@ -112,7 +112,7 @@ test(
       .getByRole('alertdialog', { name: 'Start over?' })
       .getByRole('button', { name: 'Start over' })
       .click()
-    await page.getByRole('button', { exact: true, name: 'Remove screenshot' }).click()
+    await removeScreenshot(page)
     await expect(page.locator('img[alt="Main image"]')).toHaveCount(0)
     await dropScreenshot(page, '#16a34a')
     await expect(page.locator('[data-overlay-id="brand-logo"]')).toHaveCount(0)
@@ -142,13 +142,10 @@ test(
     await expect(presets.getByRole('button', { name: 'Apply preset Hero copy' })).toHaveCount(0)
 
     await app.reload()
-    await expect(
-      page
-        .getByRole('list', { name: 'Saved presets' })
-        .getByRole('button', { name: 'Apply preset Hero' })
-    ).toBeVisible({ timeout: 30_000 })
-    await expect(
-      page.getByRole('list', { name: 'Saved presets' }).getByRole('listitem')
-    ).toHaveCount(1)
+    await page.getByRole('button', { name: 'My presets', exact: true }).click()
+    await expect(presets.getByRole('button', { name: 'Apply preset Hero' })).toBeVisible({
+      timeout: 30_000,
+    })
+    await expect(presets.getByRole('listitem')).toHaveCount(1)
   }
 )

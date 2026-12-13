@@ -52,6 +52,20 @@ class UpdateWebImageTest(unittest.TestCase):
         self.assertEqual(result["domains"], self.base["spec"]["domains"])
         self.assertEqual(self.base["spec"]["services"][0]["image"]["digest"], "sha256:" + "a" * 64)
 
+    def test_web_deploy_preserves_the_backend_managed_workflow_key(self):
+        key = "PLATFORM_WORKFLOW_RENDER_KEY"
+        live = {"key": key, "value": "EV[shared]", "type": "SECRET", "scope": "RUN_TIME"}
+        secrets = {"REDIS_URL": "runtime-redis", "PLATFORM_RENDER_CDP_URL": "wss://render.example/devtools",
+                   "PLATFORM_RENDER_CDP_TOKEN": "cdp-token"}
+        supplied = {**secrets, "PLATFORM_WORKFLOW_RENDER_URL": "http://web", key: "b" * 64}
+        first = module.update_web_image(self.base, "web-" + "a" * 40, supplied)
+        self.assertFalse(any("WORKFLOW_RENDER" in e["key"] for e in first["services"][0]["envs"]))
+
+        self.base["spec"]["services"][0]["envs"].append(live)
+        for settings in (secrets, supplied):
+            spec = module.update_web_image(self.base, "web-" + "b" * 40, settings)
+            self.assertEqual([e for e in spec["services"][0]["envs"] if "WORKFLOW_RENDER" in e["key"]], [live])
+
     def test_removes_backend_slack_credentials_from_web(self):
         keys = {"SLACK_CLIENT_ID", "SLACK_CLIENT_SECRET", "PLATFORM_SLACK_CALLBACK_URL",
                 "PLATFORM_NOTIFICATION_ENCRYPTION_KEY"}

@@ -191,6 +191,7 @@ func (CaptureAttempt) Fields() []ent.Field {
 		field.Time("started_at").StorageKey("startedAt").Optional().Nillable(),
 		field.Time("completed_at").StorageKey("completedAt").Optional().Nillable(),
 		field.String("failure_code").StorageKey("failureCode").Optional().Nillable(),
+		field.Enum("failure_stage").StorageKey("failureStage").Values("configuration", "authentication", "allocation", "deployment", "navigation", "capture", "verification", "storage", "commit", "worker").Optional().Nillable(),
 		field.Int("attempt_number").StorageKey("attemptNumber").Immutable(),
 		field.String("browser_session_id").StorageKey("browserSessionId").Optional().Nillable(),
 		field.Time("browser_closed_at").StorageKey("browserClosedAt").Optional().Nillable(),

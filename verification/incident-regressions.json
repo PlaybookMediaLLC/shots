@@ -184,6 +184,35 @@
       "regressionTests": [
         "clients/apps/web/test/ci-gates.test.ts"
       ]
+    },
+    {
+      "id": "REG-14",
+      "riskId": "RISK-14",
+      "title": "Replay selected an earlier same-label link and deployment matching hid eligible screens",
+      "discoveredDate": "2026-12-11",
+      "rootCause": "The replay loop matched labels before exhausting exact paths. The planner limited recipes before checking version eligibility.",
+      "systemicFix": "Resolve typed choices through one bounded executor, publish learned actions in the fenced evidence transaction and apply the prompt limit after eligibility.",
+      "goldenPaths": ["GP-14"],
+      "invariants": ["INV-01", "INV-09"],
+      "regressionTests": [
+        "server/internal/capture/browser/action_cache_test.go",
+        "server/internal/product/capture_integration_test.go"
+      ]
+    },
+    {
+      "id": "REG-15",
+      "riskId": "RISK-14",
+      "title": "Transient editor controls lost keyboard focus and intercepted canvas clicks",
+      "discoveredDate": "2026-12-12",
+      "rootCause": "Moving commands into the More menu left the shortcuts dialog targeting an unmounted item. The navigation tooltip ignored clicks on its content but its positioner still blocked the canvas header.",
+      "systemicFix": "Return focus to the persistent trigger, let clicks pass through tooltip positioners, and exercise the current menu and keyboard paths in the browser suite.",
+      "goldenPaths": ["GP-14"],
+      "invariants": ["INV-16"],
+      "regressionTests": [
+        "clients/apps/web/test/e2e/editor-adversarial.spec.ts",
+        "clients/apps/web/test/e2e/canvas.spec.ts",
+        "clients/apps/web/test/e2e/editor-ux.spec.ts"
+      ]
     }
   ]
 }

@@ -96,7 +96,9 @@ test(
     await page.getByRole('button', { name: 'Add code', exact: true }).click()
     await page.getByRole('button', { name: 'Grid layout', exact: true }).click()
     await page.getByRole('button', { name: 'Design', exact: true }).click()
+    await page.getByRole('button', { name: 'Elements', exact: true }).click()
     await page.getByRole('button', { name: 'Step badge', exact: true }).click()
+    await page.getByRole('button', { name: 'Stickers', exact: true }).click()
     await expect(page.getByRole('button', { name: /2 overlays Manage depth/ })).toBeVisible()
     await page.getByRole('button', { name: 'Layers', exact: true }).click()
     const selected = page
@@ -105,6 +107,7 @@ test(
     await expect(selected).toHaveCount(1)
     await expect(selected).toContainText('Step badge 1')
     await page.getByRole('button', { name: 'BG', exact: true }).click()
+    await page.getByRole('button', { name: 'Gradients', exact: true }).click()
     const swatches = page.getByRole('button', { name: /^(Magic gradient|Gradient|Mesh gradient) / })
     await expect(swatches).toHaveCount(222)
     await swatches.first().click()

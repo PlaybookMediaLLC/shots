@@ -29,7 +29,11 @@ import {
   WORKFLOW_ACTIONS,
 } from '@/lib/workflows/actions'
 import { useTRPC } from '@/lib/trpc/react'
-import { workflowCaptureRecipes } from '@/lib/workflows/capture'
+import {
+  captureSetupWarning,
+  deploymentCaptureEnvironment,
+  workflowCaptureRecipes,
+} from '@/lib/workflows/capture'
 import { automationSelectClass } from './ConditionEditor'
 import { CANVAS_RECIPES, canvasRecipeSchema } from '@/lib/canvas/recipes'
 
@@ -75,6 +79,17 @@ export function ActionEditor({
   const recipes = captureOverview.data
     ? workflowCaptureRecipes(captureOverview.data, sourceAppId)
     : []
+  const warning =
+    captureOverview.data && action.type === 'capture_product' && action.matchRelease
+      ? captureSetupWarning(
+          captureOverview.data,
+          sourceAppId,
+          !!action.currentState,
+          graph.family === 'deployment.succeeded'
+            ? deploymentCaptureEnvironment(graph.qualification)
+            : undefined
+        )
+      : null
   const chosenRecipe =
     action.type === 'capture_product'
       ? recipes.find((recipe) => recipe.id === action.recipeId)
@@ -286,6 +301,11 @@ export function ActionEditor({
               </span>
             </span>
           </Label>
+          {warning ? (
+            <p role="status" className="text-sm text-muted-foreground">
+              {warning}
+            </p>
+          ) : null}
           {action.matchRelease ? (
             <>
               <Label className="grid gap-1 text-sm">
@@ -351,7 +371,9 @@ export function ActionEditor({
                     <SelectItem value={EMPTY}>None: capture a public page</SelectItem>
                     {action.recipeId && !chosenRecipe ? (
                       <SelectItem value={action.recipeId}>
-                        {captureOverview.isPending ? 'Loading…' : 'No longer enabled: choose another'}
+                        {captureOverview.isPending
+                          ? 'Loading…'
+                          : 'No longer enabled: choose another'}
                       </SelectItem>
                     ) : null}
                     {recipes.map((recipe) => (
@@ -378,7 +400,10 @@ export function ActionEditor({
                     <Select
                       value={action.surfaceId || EMPTY}
                       onValueChange={(nextValue) =>
-                        onChange({ ...action, surfaceId: nextValue === EMPTY ? undefined : nextValue })
+                        onChange({
+                          ...action,
+                          surfaceId: nextValue === EMPTY ? undefined : nextValue,
+                        })
                       }
                     >
                       <SelectTrigger className={automationSelectClass}>
@@ -408,8 +433,8 @@ export function ActionEditor({
                     <span>
                       Capture without version proof
                       <span className="block text-xs leading-5 text-muted-foreground">
-                        The image is labeled as the page&apos;s current state. It may show the version
-                        from before this deployment.
+                        The image is labeled as the page&apos;s current state. It may show the
+                        version from before this deployment.
                       </span>
                     </span>
                   </Label>
@@ -424,8 +449,9 @@ export function ActionEditor({
                         }
                       />
                       <span className="text-xs leading-5 text-muted-foreground">
-                        On the same site as the product page. It must answer with the commit SHA before
-                        the screenshot is taken; until then the step keeps waiting, then fails.
+                        On the same site as the product page. It must answer with the commit SHA
+                        before the screenshot is taken; until then the step keeps waiting, then
+                        fails.
                       </span>
                     </Label>
                   )}
@@ -494,7 +520,9 @@ export function ActionEditor({
           <Label className="flex items-start gap-2 text-sm font-normal">
             <Checkbox
               checked={action.readSourceCode === true}
-              onCheckedChange={(checked) => onChange({ ...action, readSourceCode: checked === true })}
+              onCheckedChange={(checked) =>
+                onChange({ ...action, readSourceCode: checked === true })
+              }
             />
             <span>
               Allow this action to read the merged pull request’s code. Shots reads the diff only

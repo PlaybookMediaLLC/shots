@@ -1,3 +1,5 @@
+import { captureEnvironmentSchema } from '@/lib/api/contracts/capture-platform-schemas'
+import type { AutomationCondition } from '@/lib/api/contracts/release-automation'
 import type {
   CaptureAuthAttempt,
   CaptureConnection,
@@ -106,8 +108,46 @@ export function workflowCaptureRecipes(overview: CaptureOverview, sourceAppId: s
   return overview.recipes.filter(
     (recipe) =>
       recipe.status === 'ACTIVE' &&
+      !!recipe.surfaceId &&
       connections.some((connection) => connection.id === recipe.connectionId)
   )
+}
+
+/** Only an exact deployment condition pins a workflow to one environment. */
+export function deploymentCaptureEnvironment(condition: AutomationCondition) {
+  if (
+    condition.group ||
+    condition.field !== 'deployment.environment' ||
+    condition.operator !== 'eq' ||
+    condition.values?.length !== 1
+  )
+    return undefined
+  return captureEnvironmentSchema.safeParse(condition.values[0]?.trim().toLowerCase()).data
+}
+
+/** Give setup feedback before the release planner can make a model call. */
+export function captureSetupWarning(
+  overview: CaptureOverview,
+  sourceId: string,
+  currentState: boolean,
+  environment?: CaptureConnection['environment']
+): string | null {
+  const recipes = workflowCaptureRecipes(overview, sourceId)
+  if (!recipes.length)
+    return 'Activate a signed-in screen linked to this repository before matching releases.'
+  const eligible = environment
+    ? recipes.filter((recipe) =>
+        overview.connections.some(
+          (connection) =>
+            connection.id === recipe.connectionId && connection.environment === environment
+        )
+      )
+    : recipes
+  if (!eligible.length)
+    return `Connect and activate a screen for ${environment} to capture this deployment.`
+  if (!currentState && !eligible.some((recipe) => recipe.definition.version))
+    return 'Add a version path or selector to a screen, then test and activate it to prove the deployment.'
+  return null
 }
 
 /** Comma- or space-separated host names. */
@@ -297,15 +337,18 @@ export const ACTIVE_AUTH_ATTEMPT_STATES: ReadonlySet<CaptureAuthAttempt['state']
 ])
 
 const EMAIL_AUTH_FAILURES: Record<string, string> = {
-  auth_policy_review_required: 'A person must sign in again before automatic sign-in can renew this session.',
+  auth_policy_review_required:
+    'A person must sign in again before automatic sign-in can renew this session.',
   cancelled: 'The sign-in was stopped.',
   challenge_ambiguous: 'The email held more than one possible link or code. Shots chose neither.',
-  challenge_consumed_unknown: 'The sign-in stopped after the link or code may have been used. Start a new test.',
+  challenge_consumed_unknown:
+    'The sign-in stopped after the link or code may have been used. Start a new test.',
   challenge_expired: 'The app refused the code as wrong or expired.',
   challenge_host_refused: 'The email’s link points to a host or path the recipe does not approve.',
   challenge_not_found: 'No approved link or code was in the email.',
   config_incomplete: 'Save a login recipe and the sender list first.',
-  email_delivery_timeout: 'No sign-in email arrived in time. Check that the app sends to the test address.',
+  email_delivery_timeout:
+    'No sign-in email arrived in time. Check that the app sends to the test address.',
   email_unmatched: 'The email did not come from an approved sender.',
   feature_disabled: 'Automatic email sign-in is off.',
   generation_stale: 'The setup or the session changed during the sign-in.',
@@ -317,7 +360,8 @@ const EMAIL_AUTH_FAILURES: Record<string, string> = {
   session_restore_failed: 'A fresh browser could not restore the session.',
   session_restore_unsupported: 'This app keeps its session where Shots cannot save it.',
   sign_in_incomplete: 'The app did not finish the sign-in.',
-  unsupported_factor: 'The app asked for a password, CAPTCHA, or another factor. A person must sign in.',
+  unsupported_factor:
+    'The app asked for a password, CAPTCHA, or another factor. A person must sign in.',
   wrong_account: 'The app signed in as another account.',
 }
 
