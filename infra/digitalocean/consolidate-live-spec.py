@@ -49,6 +49,7 @@ OPTIONAL_SOCIAL_SECRETS = (
     "FACEBOOK_APP_ID", "FACEBOOK_APP_SECRET", "INSTAGRAM_APP_ID", "INSTAGRAM_APP_SECRET",
     "THREADS_APP_ID", "THREADS_APP_SECRET",
     "PINTEREST_CLIENT_ID", "PINTEREST_CLIENT_SECRET", "GOOGLE_GMB_CLIENT_ID", "GOOGLE_GMB_CLIENT_SECRET",
+    "PLATFORM_SOCIAL_BLUESKY_ENABLED",
     # Keeps a provider "Coming soon" while its credentials are deployed for review.
     "HIDDEN_PROVIDERS",
     # The workspaces, such as an app reviewer's, that can still connect them.

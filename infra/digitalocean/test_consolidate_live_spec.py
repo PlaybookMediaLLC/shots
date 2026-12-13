@@ -206,6 +206,7 @@ class ConsolidateLiveSpecTest(unittest.TestCase):
                         for key in cutover.OPTIONAL_SOCIAL_SECRETS})
         secrets.update({key: "other-service-" + key for key in cutover.OPTIONAL_SOCIAL_SECRETS
                         if key in cutover.SOCIAL_SECRET_SOURCES})
+        secrets["PLATFORM_SOCIAL_BLUESKY_ENABLED"] = "true"
         social = next(service for service in self.base["spec"]["services"] if service["name"] == "screenshot-studio-backend")
         social["envs"].append({"key": "FACEBOOK_APP_SECRET", "value": "old-plain-value", "type": "GENERAL", "scope": "RUN_TIME"})
         spec = cutover.consolidate(self.base, self.digest, secrets)
@@ -218,6 +219,7 @@ class ConsolidateLiveSpecTest(unittest.TestCase):
         self.assertEqual(values["TENANT_AUDIT_RETENTION_DATABASE_URL"], "infisical-AUDIT_RETENTION_DATABASE_URL")
         self.assertEqual(values["THREADS_APP_SECRET"], secrets["SOCIAL_THREADS_APP_SECRET"])
         self.assertEqual(values["HIDDEN_PROVIDERS"], secrets["HIDDEN_PROVIDERS"])
+        self.assertEqual(values.get("PLATFORM_SOCIAL_BLUESKY_ENABLED"), "true")
         for key in cutover.OPTIONAL_SOCIAL_SECRETS:
             entry = next(item for item in backend["envs"] if item["key"] == key)
             self.assertEqual(entry["value"], secrets[cutover.SOCIAL_SECRET_SOURCES.get(key, key)])
@@ -230,9 +232,11 @@ class ConsolidateLiveSpecTest(unittest.TestCase):
             self.assertEqual(next(item for item in updated["envs"] if item["key"] == key)["type"], "SECRET")
         withdrawn = dict(secrets)
         del withdrawn["SOCIAL_FACEBOOK_APP_SECRET"]
+        del withdrawn["PLATFORM_SOCIAL_BLUESKY_ENABLED"]
         retired = cutover.consolidate(spec, self.digest, withdrawn)
         retired_backend = next(item for item in retired["services"] if item["name"] == "screenshot-studio-backend")
         self.assertNotIn("FACEBOOK_APP_SECRET", {item["key"] for item in retired_backend["envs"]})
+        self.assertNotIn("PLATFORM_SOCIAL_BLUESKY_ENABLED", {item["key"] for item in retired_backend["envs"]})
         retired_initial = cutover.consolidate(self.base, self.digest, withdrawn)
         retired_initial_backend = next(item for item in retired_initial["services"] if item["name"] == "screenshot-studio-backend")
         self.assertNotIn("FACEBOOK_APP_SECRET", {item["key"] for item in retired_initial_backend["envs"]})
