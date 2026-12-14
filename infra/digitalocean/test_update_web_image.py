@@ -247,3 +247,35 @@ class UpdateWebImageTest(unittest.TestCase):
         result = module.update_web_image(cleaned, "web-" + "b" * 40)
         self.assertEqual({item["name"] for item in result["services"]}, {"web", "screenshot-studio-backend"})
         self.assertEqual(result["jobs"], cleaned["spec"]["jobs"])
+
+    def test_provisions_and_withdraws_optional_web_ai_settings_from_infisical(self):
+        tag = "web-" + "b" * 40
+        base = {"REDIS_URL": "runtime-redis", "PLATFORM_RENDER_CDP_URL": "wss://render.example/devtools",
+                "PLATFORM_RENDER_CDP_TOKEN": "cdp-token"}
+        ai_secrets = {
+            "OPENROUTER_API_KEY": "or-live-key",
+            "OPENUI_GATEWAY_API_KEY": "openui-key",
+            "THESYS_API_KEY": "thesys-key",
+        }
+        ai_general = {
+            "PLATFORM_AI_MODEL_FAST": "anthropic/claude-haiku-5.5",
+            "PLATFORM_AI_MODEL_DRAFTING": "anthropic/claude-sonnet-5.5",
+            "PLATFORM_AI_MODEL_DEEP": "anthropic/claude-sonnet-5.5",
+            "PLATFORM_AI_MODEL_NANO": "anthropic/claude-haiku-5.5",
+            "PLATFORM_AI_MODEL_TRANSCRIPTION": "google/gemini-3.1-flash-lite",
+            "PLATFORM_AI_IMAGE_MODEL": "google/gemini-2.5-flash-image",
+            "OPENUI_AUTOFIX_BASE_URL": "https://api.thesys.dev/v1/autofix",
+        }
+        result = module.update_web_image(self.base, tag, {**base, **ai_secrets, **ai_general})
+        envs = {item["key"]: item for item in result["services"][0]["envs"]}
+        for key, value in ai_secrets.items():
+            self.assertEqual((envs[key]["type"], envs[key]["value"]), ("SECRET", value))
+        for key, value in ai_general.items():
+            self.assertEqual((envs[key]["type"], envs[key]["value"]), ("GENERAL", value))
+        # Idempotent re-run has no duplicate keys.
+        again = module.update_web_image(result, tag, {**base, **ai_secrets, **ai_general})
+        self.assertEqual(len(again["services"][0]["envs"]), len({item["key"] for item in again["services"][0]["envs"]}))
+        # Withdrawing optional AI keys from Infisical removes them cleanly without failing deploy.
+        removed = module.update_web_image(result, tag, base)
+        remaining_keys = {item["key"] for item in removed["services"][0]["envs"]}
+        self.assertFalse(remaining_keys & (set(ai_secrets) | set(ai_general)))
