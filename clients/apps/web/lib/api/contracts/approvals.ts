@@ -29,7 +29,7 @@ export const pendingApprovalSchema = mirrors<
 /** Query of `GET /api/v1/approvals`. */
 export const approvalListQuerySchema = z.object({
   /** Opaque cursor from the previous page's `pagination.nextCursor`. */
-  cursor: z.string().cuid().optional(),
+  cursor: z.string().min(1).max(512).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(50),
 })
 

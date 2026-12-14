@@ -655,6 +655,7 @@ func TestPlatformPrivacyMultiWorkspaceAndZeroWorkspace_LivePostgres(t *testing.T
 			_, _ = tx.ExecContext(baseCtx, `DELETE FROM audit_log WHERE "organizationId" IN ($1,$2)`, orgA, orgB)
 			_ = tx.Commit()
 		}
+		_, _ = db.SQL.ExecContext(baseCtx, `DELETE FROM workspace_deletion WHERE "organizationId" IN ($1,$2)`, orgA, orgB)
 		_, _ = db.SQL.ExecContext(baseCtx, `DELETE FROM account_deletion_request WHERE "userId" IN ($1,$2)`, multiUser, zeroUser)
 		_, _ = db.SQL.ExecContext(baseCtx, `DELETE FROM organization WHERE id IN ($1,$2)`, orgA, orgB)
 		_, _ = db.SQL.ExecContext(baseCtx, `DELETE FROM "user" WHERE id IN ($1,$2)`, multiUser, zeroUser)
@@ -714,5 +715,28 @@ func TestPlatformPrivacyMultiWorkspaceAndZeroWorkspace_LivePostgres(t *testing.T
 	}
 	if zeroRes.RevokedSessions != 1 {
 		t.Fatalf("expected 1 revoked session for zero-workspace user, got %+v", zeroRes)
+	}
+
+	// 3. CancelDeletion called via session-only middleware (actor.OrganizationID == "")
+	//    must resolve ActiveOrganizationID from the session and re-scope the TenantViewer.
+	restoreSess := "sess_restore_" + orgA
+	if _, err := db.SQL.ExecContext(baseCtx,
+		`INSERT INTO session (id, "expiresAt", token, "createdAt", "updatedAt", "userId", "activeOrganizationId")
+		 VALUES ($1, now() + interval '1 hour', $1, now(), now(), $2, $3)`,
+		restoreSess, multiUser, orgA); err != nil {
+		t.Fatalf("seed restore session: %v", err)
+	}
+	if _, err := db.SQL.ExecContext(baseCtx,
+		`INSERT INTO workspace_deletion (id, "organizationId", "requestedByUserId", status, "scheduledFor", "createdAt", "updatedAt")
+		 VALUES ($1, $2, $3, 'PENDING', now() + interval '14 days', now(), now())`,
+		"wd_"+orgA, orgA, multiUser); err != nil {
+		t.Fatalf("seed workspace_deletion: %v", err)
+	}
+	cancelledDeletion, err := repo.CancelDeletion(baseCtx, Actor{Kind: "session", UserID: multiUser, SessionID: restoreSess})
+	if err != nil {
+		t.Fatalf("CancelDeletion with empty actor.OrganizationID failed: %v", err)
+	}
+	if cancelledDeletion.OrganizationID != orgA || cancelledDeletion.Status != "CANCELLED" {
+		t.Fatalf("unexpected cancelled workspace deletion: %+v", cancelledDeletion)
 	}
 }

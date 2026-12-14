@@ -5,8 +5,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -23,6 +26,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/scheduledpost"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/schema"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/hubclient"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publishing"
 	"github.com/lucsky/cuid"
 )
@@ -49,7 +53,16 @@ func TestSocialSetsPlatform(t *testing.T) {
 	}
 	id := cuid.New()
 	org := "org_" + id
-	repo := NewConfiguration(db.Client).WithMonthlyMeter(&recordingMonthlyMeter{})
+	hubSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"blockers":[]}`))
+	}))
+	t.Cleanup(hubSrv.Close)
+	hubClient, err := hubclient.New(hubSrv.URL, strings.Repeat("t", 32), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	repo := NewConfiguration(db.Client).WithMonthlyMeter(&recordingMonthlyMeter{}).WithFounderHubClient(hubClient)
 	exec(`INSERT INTO organization (id,name,slug,"createdAt") VALUES ($1,'Acme',$1,now())`, org)
 	people := map[string]Actor{}
 	for _, person := range []struct{ name, role string }{{"owner", "owner"}, {"admin", "admin"}, {"publisher", "publisher"}} {

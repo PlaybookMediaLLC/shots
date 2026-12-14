@@ -9,6 +9,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/organization"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/workspacedeletion"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publishing"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/tenantctx"
 	"github.com/lucsky/cuid"
 )
 
@@ -91,7 +92,9 @@ func (c *Configuration) CancelDeletion(ctx context.Context, actor Actor) (*ent.W
 	if currentSession.ActiveOrganizationID == nil {
 		return nil, notFound("No active workspace is available to restore.")
 	}
-	if _, err := tx.PlatformExec(ctx, `SELECT id FROM workspace_deletion WHERE "organizationId"=$1 FOR UPDATE`, *currentSession.ActiveOrganizationID); err != nil {
+	actor.OrganizationID = *currentSession.ActiveOrganizationID
+	ctx = tenantctx.WithTenantViewer(ctx, actor.TenantViewer())
+	if _, err := tx.PlatformExec(ctx, `SELECT id FROM workspace_deletion WHERE "organizationId"=$1 FOR UPDATE`, actor.OrganizationID); err != nil {
 		return nil, err
 	}
 	deletion, err := tx.WorkspaceDeletion.Query().Where(

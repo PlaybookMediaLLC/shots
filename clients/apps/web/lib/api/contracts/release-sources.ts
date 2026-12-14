@@ -11,11 +11,12 @@ import { defineContract } from '@/lib/api/contract'
 import { workspaceDocs } from '@/lib/api/contracts/workspace-docs'
 
 const id = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/)
+const cursor = z.string().min(1).max(512)
 
 /** Read unselected or changed source evidence, optionally restricted to one release. */
 export const listReleaseSourcesContract = defineContract({
   access: { apiKeyScope: 'artifact:read', permission: 'artifact:read' },
-  query: z.strictObject({ releaseId: id.optional(), cursor: id.optional() }),
+  query: z.strictObject({ releaseId: id.optional(), cursor: cursor.optional() }),
   docs: workspaceDocs({
     operationId: 'listReleaseSources',
     description:

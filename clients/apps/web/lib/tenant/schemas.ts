@@ -39,7 +39,7 @@ export const assetListQuerySchema = z.object({
   cursor: z
     .string()
     .max(512)
-    .regex(/^v1\.[A-Za-z0-9_-]+$/)
+    .regex(/^v1\.[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)?$/)
     .optional(),
   type: z.enum(['all', 'image', 'video']).default('all'),
   sort: z.enum(['newest', 'oldest']).default('newest'),
