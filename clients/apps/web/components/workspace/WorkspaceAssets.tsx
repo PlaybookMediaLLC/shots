@@ -444,8 +444,8 @@ export function WorkspaceAssets({
           action={<ButtonLink href="/editor">Open the editor</ButtonLink>}
           description={
             typeFilter === 'video'
-              ? 'Export a video in the editor and choose Save to workspace to keep it here for your team.'
-              : 'Compose a screenshot in the editor and choose Save to workspace to keep it here for your team.'
+              ? 'Export a video in the editor and choose Save to Library to keep it here for your team.'
+              : 'Compose a screenshot in the editor and choose Save to Library to keep it here for your team.'
           }
           icon={Album02Icon}
           title={

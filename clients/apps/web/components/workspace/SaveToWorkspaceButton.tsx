@@ -192,9 +192,9 @@ export function SaveToWorkspaceButton({
       const draft = draftFromUrl()
       if (draft && blob.type.startsWith('image/'))
         setDraftExport({ assetId, draft, mediaType: blob.type })
-      toast.success('Saved to workspace', {
+      toast.success('Saved to Library', {
         action: {
-          label: 'View assets',
+          label: 'Open Library',
           onClick: () => window.open('/library?view=assets', '_blank', 'noopener,noreferrer'),
         },
         description: 'This export is now available to your team.',
@@ -205,7 +205,7 @@ export function SaveToWorkspaceButton({
     } catch (error) {
       setState('idle')
 
-      toast.error('Could not save to workspace', { description: saveFailure(error) })
+      toast.error('Could not save to Library', { description: saveFailure(error) })
     }
   }
 
@@ -217,7 +217,7 @@ export function SaveToWorkspaceButton({
         type="button"
         variant="outline"
       >
-        {state === 'saving' ? 'Saving…' : state === 'saved' ? 'Saved' : 'Save to workspace'}
+        {state === 'saving' ? 'Saving…' : state === 'saved' ? 'Saved' : 'Save to Library'}
       </Button>
       {draftExport && (
         <a
