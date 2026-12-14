@@ -103,17 +103,32 @@ func (c *Configuration) SaveAssistantThread(ctx context.Context, actor Actor, id
 		len(entries) == 0 || len(entries) > assistantThreadEntries {
 		return nil, ErrInvalidInput
 	}
+	title = strings.TrimSpace(redactSecretText(title))
+	if title == "" {
+		return nil, ErrInvalidInput
+	}
+	if utf8.RuneCountInString(title) > assistantThreadTitleMax {
+		title = string([]rune(title)[:assistantThreadTitleMax])
+	}
+	redactedEntries := make([]any, len(entries))
+	for i, entry := range entries {
+		redactedEntries[i] = redactLaunchValue(entry)
+	}
+	sanitizedEntries, err := json.Marshal(redactedEntries)
+	if err != nil {
+		return nil, ErrInvalidInput
+	}
 	updated, err := c.client.AssistantThread.Update().Where(
 		assistantthread.ID(id),
 		assistantthread.OrganizationID(actor.OrganizationID),
 		assistantthread.UserID(actor.UserID),
-	).SetTitle(title).SetEntries(input.Entries).Save(ctx)
+	).SetTitle(title).SetEntries(sanitizedEntries).Save(ctx)
 	if err != nil {
 		return nil, err
 	}
 	if updated == 0 {
 		err = c.client.AssistantThread.Create().SetID(id).SetOrganizationID(actor.OrganizationID).
-			SetUserID(actor.UserID).SetTitle(title).SetEntries(input.Entries).Exec(ctx)
+			SetUserID(actor.UserID).SetTitle(title).SetEntries(sanitizedEntries).Exec(ctx)
 		// The id is taken by a thread this person cannot see.
 		if ent.IsConstraintError(err) {
 			return nil, launchNotFound("Thread")

@@ -155,13 +155,21 @@ func TestExaAsksForStructuredOutputOnEveryCall(t *testing.T) {
 		results[2].SourceURL != "https://news.test/acme-seed" || results[2].CostMicros != 14_000 {
 		t.Fatalf("firmographics %+v", results[2])
 	}
+	excludedCount := 0
 	for _, query := range queries {
 		if query["outputSchema"] == nil || query["type"] != "auto" {
 			t.Fatalf("a call did not ask for structured output: %+v", query)
 		}
+		if strings.HasPrefix(query["query"].(string), "Alternatives") || strings.HasPrefix(query["query"].(string), "What customers say") {
+			excluded, ok := query["excludeDomains"].([]any)
+			if !ok || len(excluded) == 0 || excluded[0] != "acme.test" {
+				t.Fatalf("own domain not excluded: %+v", query)
+			}
+			excludedCount++
+		}
 	}
-	if excluded := queries[0]["excludeDomains"].([]any); excluded[0] != "acme.test" {
-		t.Fatalf("own domain not excluded: %+v", queries[0])
+	if excludedCount != 2 {
+		t.Fatalf("expected 2 domain-excluded queries, got %d", excludedCount)
 	}
 	unstructured.Store(true)
 	var failure *ProviderError
@@ -171,5 +179,28 @@ func TestExaAsksForStructuredOutputOnEveryCall(t *testing.T) {
 	_, err = (&Exa{APIKey: "wrong", BaseURL: exa.URL}).Enrich(context.Background(), subject)
 	if !errors.As(err, &failure) || failure.Retryable || failure.Status != http.StatusUnauthorized {
 		t.Fatalf("unauthorized: %v", err)
+	}
+}
+
+func TestExaPartialFailurePreservesResults(t *testing.T) {
+	exa := vendorServer(t, func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		query := body["query"].(string)
+		switch {
+		case strings.HasPrefix(query, "Alternatives"):
+			_, _ = w.Write([]byte(`{"output":{"content":{"competitors":[{"name":"Ledgerly","url":"https://ledgerly.test/","reason":"Invoicing."}]},"grounding":[{"field":"competitors[0].name","citations":[{"url":"https://compare.test/acme","title":"Acme"}],"confidence":"high"}]},"costDollars":{"total":0.01}}`))
+		case strings.HasPrefix(query, "What customers say"):
+			w.WriteHeader(http.StatusInternalServerError)
+		default:
+			_, _ = w.Write([]byte(`{"output":{"content":{"employees":40,"industry":"Software"},"grounding":[{"field":"employees","citations":[{"url":"https://news.test/acme","title":"News"}],"confidence":"medium"}]},"costDollars":{"total":0.02}}`))
+		}
+	})
+	results, err := (&Exa{APIKey: "key", BaseURL: exa.URL}).Enrich(context.Background(), Subject{Domain: "acme.test", Homepage: "https://acme.test/", Name: "Acme"})
+	if err != nil {
+		t.Fatalf("expected partial results with nil error, got err=%v", err)
+	}
+	if len(results) != 2 {
+		t.Fatalf("expected 2 surviving results, got %d: %+v", len(results), results)
 	}
 }

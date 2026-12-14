@@ -73,6 +73,8 @@ func writeCaptureError(w http.ResponseWriter, err error) {
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"code": "capture_unavailable", "error": err.Error()})
 	case errors.Is(err, product.ErrCaptureEmailAuthUnavailable):
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"code": "email_auth_unavailable", "error": "Automatic email sign-in is not configured."})
+	case errors.Is(err, product.ErrAutomationModelUnavailable):
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"code": "model_unavailable", "error": "AI recipe generation is temporarily unavailable."})
 	default:
 		writeStoreError(w, err)
 	}

@@ -230,6 +230,51 @@ func TestPerKeyLimit(t *testing.T) {
 	if s.limit(context.Background(), "key", "key_1", callsPerKeyMinute) != nil {
 		t.Fatal("an unavailable counter refused a call")
 	}
+	if f := s.limitKey(context.Background(), "captureScreenshot", "key_1", "", capturesPerKeyMinute, true); f == nil || f.status != 503 {
+		t.Fatalf("expensive tool must fail closed when limiter is down, got %+v", f)
+	}
+	if f := s.limitOrg(context.Background(), "captureScreenshot", "org_1", capturesPerOrgMinute, true); f == nil || f.status != 503 {
+		t.Fatalf("expensive tool org bucket must fail closed when limiter is down, got %+v", f)
+	}
+	// When Limiter is nil, failClosed tools fail closed in production while staying
+	// open in non-production/unit environments.
+	s.config.Limiter = nil
+	t.Setenv("NODE_ENV", "")
+	if f := s.limitKey(context.Background(), "captureScreenshot", "key_1", "", capturesPerKeyMinute, true); f != nil {
+		t.Fatalf("unset NODE_ENV with nil limiter should remain open for tests, got %+v", f)
+	}
+	t.Setenv("NODE_ENV", "production")
+	if f := s.limitKey(context.Background(), "captureScreenshot", "key_1", "", capturesPerKeyMinute, true); f == nil || f.status != 503 {
+		t.Fatalf("production with nil limiter must fail closed for expensive tools, got %+v", f)
+	}
+	if f := s.limit(context.Background(), "key", "key_1", callsPerKeyMinute); f != nil {
+		t.Fatalf("non-failClosed bucket with nil limiter should remain open, got %+v", f)
+	}
+}
+
+func TestOpenAIAppChallengeAndTightenedCORS(t *testing.T) {
+	ts := newUnitServer(t)
+	t.Setenv("OPENAI_APP_CHALLENGE", "correct-token")
+	t.Setenv("OPENAI_APP_CHALLANGE", "legacy-token")
+	resp, body := get(t, ts.URL+"/.well-known/openai-apps-challenge")
+	if resp.StatusCode != 200 || body != "correct-token" {
+		t.Fatalf("preferred env: %d %q", resp.StatusCode, body)
+	}
+	t.Setenv("OPENAI_APP_CHALLENGE", "")
+	resp, body = get(t, ts.URL+"/.well-known/openai-apps-challenge")
+	if resp.StatusCode != 200 || body != "legacy-token" {
+		t.Fatalf("legacy fallback: %d %q", resp.StatusCode, body)
+	}
+	req, _ := http.NewRequest(http.MethodOptions, ts.URL+"/mcp", nil)
+	optResp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	optResp.Body.Close()
+	if optResp.Header.Get("Access-Control-Allow-Methods") != "POST, GET, DELETE, OPTIONS" ||
+		optResp.Header.Get("Access-Control-Allow-Headers") != "Authorization, Content-Type, X-API-Key, Mcp-Session-Id, MCP-Protocol-Version, Last-Event-ID, X-Request-Id" {
+		t.Fatalf("unexpected CORS headers: %v", optResp.Header)
+	}
 }
 
 func TestDomainErrorsUseTheRESTEnvelope(t *testing.T) {

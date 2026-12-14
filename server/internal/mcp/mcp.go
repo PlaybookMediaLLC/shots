@@ -154,9 +154,9 @@ func (s *Server) resourceMetadata(mount string) ProtectedResourceMetadata {
 func corsAll(w http.ResponseWriter) {
 	h := w.Header()
 	h.Set("Access-Control-Allow-Origin", "*")
-	h.Set("Access-Control-Allow-Methods", "*")
-	h.Set("Access-Control-Allow-Headers", "*")
-	h.Set("Access-Control-Expose-Headers", "*")
+	h.Set("Access-Control-Allow-Methods", "POST, GET, DELETE, OPTIONS")
+	h.Set("Access-Control-Allow-Headers", "Authorization, Content-Type, X-API-Key, Mcp-Session-Id, MCP-Protocol-Version, Last-Event-ID, X-Request-Id")
+	h.Set("Access-Control-Expose-Headers", "Mcp-Session-Id, X-Request-Id")
 }
 
 func writeJSON(w http.ResponseWriter, status int, body any) {
@@ -171,7 +171,11 @@ func (s *Server) Handler(next http.Handler) http.Handler {
 		path := r.URL.Path
 		switch {
 		case path == "/.well-known/openai-apps-challenge" || strings.HasPrefix(path, "/.well-known/openai-apps-challenge/"):
-			if challenge := os.Getenv("OPENAI_APP_CHALLANGE"); challenge != "" {
+			challenge := os.Getenv("OPENAI_APP_CHALLENGE")
+			if challenge == "" {
+				challenge = os.Getenv("OPENAI_APP_CHALLANGE")
+			}
+			if challenge != "" {
 				w.Header().Set("Content-Type", "text/plain")
 				_, _ = w.Write([]byte(challenge))
 				return
@@ -308,6 +312,17 @@ func (s *Server) serveMCP(w http.ResponseWriter, r *http.Request, mount string) 
 	case err != nil:
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "temporarily_unavailable",
 			"error_description": "A required dependency is unavailable."})
+		return
+	}
+	aiEnabled, err := s.config.Product.AIAgentEnabled(r.Context(), key.OrganizationID)
+	if err != nil {
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "temporarily_unavailable",
+			"error_description": "A required dependency is unavailable."})
+		return
+	}
+	if !aiEnabled {
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": "forbidden",
+			"error_description": "AI is turned off for this workspace."})
 		return
 	}
 	call := principal{key: key, requestID: requestID(r), client: clientName(key, r)}

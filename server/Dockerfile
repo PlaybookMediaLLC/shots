@@ -29,7 +29,7 @@ COPY --from=build /out/combined-backend /combined-backend
 # The commit the image is built from; telemetry reports it as service.version.
 # Keep after COPY layers so per-commit SHA updates never invalidate binary layers.
 ARG SERVICE_VERSION=dev
-ENV TZ=UTC SERVICE_VERSION=$SERVICE_VERSION
+ENV TZ=UTC NODE_ENV=production SERVICE_VERSION=$SERVICE_VERSION
 EXPOSE 3000
 EXPOSE 3003
 ENTRYPOINT ["/combined-backend"]

@@ -465,3 +465,72 @@ func TestFrontendWorkflowEventDistinguishesProductionAndStaging(t *testing.T) {
 		t.Fatalf("staging event: %+v", staging)
 	}
 }
+
+func TestProposeCaptureRecipeWithModelMetersErrSchema(t *testing.T) {
+	t.Run("ErrSchema with tokens still charges credits via uncanceled context and returns ErrInvalidInput", func(t *testing.T) {
+		ctx, cancel := context.WithCancel(context.Background())
+		var chargedCredits int
+		var chargeCtxErr error
+		model := fakeVisionModel{fn: func(_ context.Context, _ platformai.Request, _ any) (platformai.Usage, error) {
+			cancel()
+			return platformai.Usage{InputTokens: 120, OutputTokens: 40, CostUSD: 0.004}, platformai.ErrSchema
+		}}
+		reply, err := proposeCaptureRecipeWithModel(ctx, model, []byte(`{"request":"dashboard"}`), func(chargeCtx context.Context, credits int) error {
+			chargeCtxErr = chargeCtx.Err()
+			chargedCredits += credits
+			return nil
+		})
+		if reply != nil || !errors.Is(err, ErrInvalidInput) {
+			t.Fatalf("expected ErrInvalidInput without fallback, got reply=%+v err=%v", reply, err)
+		}
+		if chargedCredits != 1 {
+			t.Fatalf("expected 1 credit charged on ErrSchema with tokens, got %d", chargedCredits)
+		}
+		if chargeCtxErr != nil {
+			t.Fatalf("charge context should not inherit parent cancellation, got %v", chargeCtxErr)
+		}
+	})
+
+	t.Run("ErrSchema ignores ErrQuotaExceeded from meter and still returns ErrInvalidInput", func(t *testing.T) {
+		charged := 0
+		model := fakeVisionModel{fn: func(_ context.Context, _ platformai.Request, _ any) (platformai.Usage, error) {
+			return platformai.Usage{InputTokens: 50, OutputTokens: 20}, platformai.ErrSchema
+		}}
+		_, err := proposeCaptureRecipeWithModel(context.Background(), model, []byte(`{}`), func(_ context.Context, credits int) error {
+			charged += credits
+			return &QuotaExceededError{Limit: 10, Quota: QuotaAICredits}
+		})
+		if !errors.Is(err, ErrInvalidInput) || charged != 1 {
+			t.Fatalf("err=%v charged=%d", err, charged)
+		}
+	})
+
+	t.Run("provider error with zero tokens skips charge and returns ErrAutomationModelUnavailable", func(t *testing.T) {
+		charged := 0
+		model := fakeVisionModel{fn: func(_ context.Context, _ platformai.Request, _ any) (platformai.Usage, error) {
+			return platformai.Usage{}, &platformai.Error{Status: 503, Retryable: true}
+		}}
+		_, err := proposeCaptureRecipeWithModel(context.Background(), model, []byte(`{}`), func(_ context.Context, credits int) error {
+			charged += credits
+			return nil
+		})
+		if !errors.Is(err, ErrAutomationModelUnavailable) || charged != 0 {
+			t.Fatalf("err=%v charged=%d", err, charged)
+		}
+	})
+
+	t.Run("success charges credits and returns parsed reply", func(t *testing.T) {
+		charged := 0
+		model := fakeVisionModel{fn: func(_ context.Context, _ platformai.Request, out any) (platformai.Usage, error) {
+			_ = json.Unmarshal([]byte(`{"name":"Billing","path":"/billing","objective":"Show invoices","colorScheme":"","maskStyle":"blur","mobile":false,"sequenceShots":1,"reasoning":"Matched billing"}`), out)
+			return platformai.Usage{InputTokens: 80, OutputTokens: 30, CostUSD: 0.002}, nil
+		}}
+		reply, err := proposeCaptureRecipeWithModel(context.Background(), model, []byte(`{}`), func(_ context.Context, credits int) error {
+			charged += credits
+			return nil
+		})
+		if err != nil || reply == nil || reply.Name != "Billing" || charged != 1 {
+			t.Fatalf("reply=%+v err=%v charged=%d", reply, err, charged)
+		}
+	})
+}

@@ -27,21 +27,22 @@ const voiceCommandAskWindow = 24 * time.Hour
 
 // Flags the card acts on. Each names a check that did not pass cleanly.
 const (
-	voiceFlagTimeMissing    = "time_missing"
-	voiceFlagTimeInvalid    = "time_invalid"
-	voiceFlagTimeGap        = "time_gap"
-	voiceFlagTimeAmbiguous  = "time_ambiguous"
-	voiceFlagTimePast       = "time_past"
-	voiceFlagTimeTooFar     = "time_too_far"
-	voiceFlagRelativeDay    = "time_relative_day"
-	voiceFlagAfterMidnight  = "tomorrow_after_midnight"
-	voiceFlagPlatformChoice = "platform_ambiguous"
-	voiceFlagNotConnected   = "platform_not_connected"
-	voiceFlagTextTooLong    = "text_too_long"
-	voiceFlagAddedWords     = "text_added_words"
-	voiceFlagCannotSchedule = "cannot_schedule"
-	voiceFlagSecondRequest  = "second_request"
-	voiceFlagUnsupported    = "unsupported"
+	voiceFlagTimeMissing     = "time_missing"
+	voiceFlagTimeInvalid     = "time_invalid"
+	voiceFlagTimeGap         = "time_gap"
+	voiceFlagTimeAmbiguous   = "time_ambiguous"
+	voiceFlagTimePast        = "time_past"
+	voiceFlagTimeTooFar      = "time_too_far"
+	voiceFlagRelativeDay     = "time_relative_day"
+	voiceFlagAfterMidnight   = "tomorrow_after_midnight"
+	voiceFlagPlatformChoice  = "platform_ambiguous"
+	voiceFlagNotConnected    = "platform_not_connected"
+	voiceFlagTextTooLong     = "text_too_long"
+	voiceFlagAddedWords      = "text_added_words"
+	voiceFlagNegationDropped = "text_negation_dropped"
+	voiceFlagCannotSchedule  = "cannot_schedule"
+	voiceFlagSecondRequest   = "second_request"
+	voiceFlagUnsupported     = "unsupported"
 )
 
 // voiceParse is the model's reply in the fixed schema (plan 5.4, step 3).
@@ -126,6 +127,11 @@ func checkVoiceProposal(reply voiceParse, in voiceCheckInput) voiceProposal {
 	if added := voiceAddedWords(in.Transcript, text); len(added) > 0 {
 		result.Flags = append(result.Flags, voiceFlagAddedWords)
 		guess("text")
+	}
+	if dropped := voiceDroppedNegations(in.Transcript, text); len(dropped) > 0 {
+		result.Flags = append(result.Flags, voiceFlagNegationDropped)
+		guess("text")
+		notices = append(notices, "The transcript included negation or cancellation wording that does not appear in the proposed text; check it carefully before confirming.")
 	}
 	if reply.SecondRequest {
 		result.Flags = append(result.Flags, voiceFlagSecondRequest)
@@ -352,6 +358,32 @@ func voiceAddedWords(transcript, text string) []string {
 		}
 	}
 	return added
+}
+
+// voiceNegationWords are normalized tokens whose deletion between the spoken
+// transcript and the proposed post can invert intent ("don't post", "never").
+var voiceNegationWords = []string{"dont", "not", "never", "cancel", "stop", "hold"}
+
+// voiceDroppedNegations reports negation or cancellation words that appeared
+// more often in the transcript than in the proposed post text.
+func voiceDroppedNegations(transcript, text string) []string {
+	spoken, _ := voiceWords(transcript)
+	proposed, _ := voiceWords(text)
+	spokenCounts := map[string]int{}
+	for _, w := range spoken {
+		spokenCounts[w]++
+	}
+	proposedCounts := map[string]int{}
+	for _, w := range proposed {
+		proposedCounts[w]++
+	}
+	var dropped []string
+	for _, w := range voiceNegationWords {
+		if spokenCounts[w] > proposedCounts[w] {
+			dropped = append(dropped, w)
+		}
+	}
+	return dropped
 }
 
 // voiceSaysWord reports whether the transcript holds the word.

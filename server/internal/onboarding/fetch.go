@@ -67,10 +67,12 @@ type Fetcher struct {
 }
 
 // NewFetcher builds the fetcher. SCREENSHOT_E2E_ALLOWED_DOWNLOAD_HOSTS, the
-// web's e2e allowlist, lets named fixture hosts through outside production.
+// web's e2e allowlist, lets named fixture hosts through only when explicitly
+// opted in for test/development/E2E (never when NODE_ENV is unset or production).
 func NewFetcher() *Fetcher {
 	f := &Fetcher{testHosts: map[string]bool{}}
-	if os.Getenv("NODE_ENV") != "production" {
+	nodeEnv := strings.ToLower(strings.TrimSpace(os.Getenv("NODE_ENV")))
+	if nodeEnv != "production" && (nodeEnv == "test" || nodeEnv == "development" || os.Getenv("PLATFORM_E2E_HOOKS") == "1") {
 		for _, host := range strings.Split(os.Getenv("SCREENSHOT_E2E_ALLOWED_DOWNLOAD_HOSTS"), ",") {
 			if host = strings.ToLower(strings.TrimSpace(host)); host != "" {
 				f.testHosts[host] = true

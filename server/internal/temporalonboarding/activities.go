@@ -247,6 +247,10 @@ func (a *Activities) EnrichProfile(ctx context.Context, batch BatchInput) (Model
 	}
 	draft, spent, err := a.draft(ctx, batch.Run, sources)
 	if err != nil {
+		if spent.Tokens > 0 || spent.CostMicros > 0 {
+			spent.Failed = true
+			return spent, nil
+		}
 		return spent, err
 	}
 	if draft.Profile.Name == nil && draft.Profile.Summary == nil && draft.Profile.Capabilities == nil && draft.Profile.PricingNote == nil {
@@ -255,11 +259,19 @@ func (a *Activities) EnrichProfile(ctx context.Context, batch BatchInput) (Model
 	draft.Profile.URL = nil // the run's URL is the founder's; a page never changes it
 	current, err := a.Store.GetProductProfile(ctx, actor)
 	if err != nil {
+		if spent.Tokens > 0 || spent.CostMicros > 0 {
+			spent.Failed = true
+			return spent, nil
+		}
 		return spent, err
 	}
 	unionLists(&draft.Profile, current)
 	_, err = a.Store.UpsertProductProfile(ctx, actor, draft.Profile)
 	spent.Applied = err == nil
+	if err != nil && (spent.Tokens > 0 || spent.CostMicros > 0) {
+		spent.Failed = true
+		return spent, nil
+	}
 	return spent, err
 }
 
@@ -308,9 +320,16 @@ func (a *Activities) Enrich(ctx context.Context, run Input) (EnrichOutcome, erro
 	if err != nil || a.Enricher == nil {
 		return EnrichOutcome{}, err
 	}
+	enabled, err := a.Store.AIAgentEnabled(ctx, actor.OrganizationID)
+	if err != nil || !enabled {
+		return EnrichOutcome{}, err
+	}
 	stop := heartbeat(ctx, "enrichment")
 	defer stop()
 	changed, cost, err := a.Enricher.Enrich(ctx, actor, run.URL)
+	if err != nil && cost > 0 {
+		return EnrichOutcome{Changed: changed, CostMicros: cost, Failed: true}, nil
+	}
 	return EnrichOutcome{Changed: changed, CostMicros: cost}, err
 }
 
@@ -352,6 +371,10 @@ func (a *Activities) DeriveICP(ctx context.Context, run Input) (ModelOutcome, er
 	}
 	draft, spent, err := a.draft(ctx, run, sources)
 	if err != nil {
+		if spent.Tokens > 0 || spent.CostMicros > 0 {
+			spent.Failed = true
+			return spent, nil
+		}
 		return spent, err
 	}
 	site, thirdParty := draft.SplitICP()
@@ -360,6 +383,10 @@ func (a *Activities) DeriveICP(ctx context.Context, run Input) (ModelOutcome, er
 			continue
 		}
 		if _, err := a.Store.UpsertIdealCustomerProfile(ctx, actor, icp); err != nil {
+			if spent.Tokens > 0 || spent.CostMicros > 0 {
+				spent.Failed = true
+				return spent, nil
+			}
 			return spent, err
 		}
 		spent.Applied = true
@@ -371,6 +398,10 @@ func (a *Activities) DeriveICP(ctx context.Context, run Input) (ModelOutcome, er
 		}
 		current, err := a.Store.GetProductProfile(ctx, actor)
 		if err != nil {
+			if spent.Tokens > 0 || spent.CostMicros > 0 {
+				spent.Failed = true
+				return spent, nil
+			}
 			return spent, err
 		}
 		update := product.UpsertProductProfileInput{
@@ -381,6 +412,10 @@ func (a *Activities) DeriveICP(ctx context.Context, run Input) (ModelOutcome, er
 		}
 		unionLists(&update, current)
 		if _, err := a.Store.UpsertProductProfile(ctx, actor, update); err != nil {
+			if spent.Tokens > 0 || spent.CostMicros > 0 {
+				spent.Failed = true
+				return spent, nil
+			}
 			return spent, err
 		}
 		spent.Applied = true

@@ -261,6 +261,13 @@ func (c *Configuration) planReleaseCaptures(ctx context.Context, org string, eve
 	if len(candidates) == 0 {
 		return &automation.Generation{Captures: []automation.PlannedCapture{}}, nil
 	}
+	enabled, err := c.AIAgentEnabled(ctx, org)
+	if err != nil {
+		return nil, err
+	}
+	if !enabled {
+		return nil, errAIAgentDisabled
+	}
 	if c.automationModel == nil {
 		return nil, ErrAutomationModelUnavailable
 	}
@@ -458,8 +465,9 @@ func (c *Configuration) choosePages(ctx context.Context, candidates []captureCan
 			"properties": map[string]any{"recipeId": map[string]any{"type": "string", "enum": ids}, "feature": map[string]any{"type": "string"}},
 		}}},
 	})
-	// No tag inside untrusted text can close the fence or open another block.
-	prompt := fmt.Sprintf("<screens trust=\"trusted\">\n%s\n</screens>\n\n<release trust=\"untrusted\">\n%s\n</release>", screens, strings.ReplaceAll(evidence, "<", "‹"))
+	// No tag inside candidate metadata or untrusted text can close the fence or open another block.
+	prompt := fmt.Sprintf("<screens trust=\"trusted\">\n%s\n</screens>\n\n<release trust=\"untrusted\">\n%s\n</release>",
+		strings.ReplaceAll(string(screens), "<", "‹"), strings.ReplaceAll(evidence, "<", "‹"))
 	var reply struct {
 		Captures []automation.PlannedCapture `json:"captures"`
 	}

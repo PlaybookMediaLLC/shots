@@ -196,6 +196,8 @@ func (a *AgentRunner) RunForRuntime(ctx context.Context, runtime, sessionID stri
 		if err := input.ReserveExternalRun(ctx); err != nil {
 			return nil, err
 		}
+		// Ensure any subsequent fallback path cannot reserve/charge a second time.
+		input.ReserveExternalRun = nil
 	}
 	body, err := json.Marshal(externalAgentRequest{
 		SessionID:        sessionID,

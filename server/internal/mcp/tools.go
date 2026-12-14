@@ -21,11 +21,13 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/shotsapi"
 )
 
-// Per-key call limits. Every REST call with a key passes Better Auth's 60 a
+// Per-key and per-org call limits. Every REST call with a key passes Better Auth's 60 a
 // minute; a capture matches the web's 20 a minute for POST /api/screenshot.
 const (
 	callsPerKeyMinute    = 60
+	callsPerOrgMinute    = 180
 	capturesPerKeyMinute = 20
+	capturesPerOrgMinute = 40
 	callTimeout          = 60 * time.Second
 )
 
@@ -40,6 +42,8 @@ type shotsTool struct {
 	input       *jsonschema.Resolved
 	run         run
 	perKeyLimit int
+	perOrgLimit int
+	failClosed  bool
 }
 
 func boolPtr(value bool) *bool { return &value }
@@ -111,7 +115,7 @@ var toolTable = []struct {
 	{"listEnvironments", readOnly, 0, listEnvironments, ""},
 	{"listProductSurfaces", readOnly, 0, listProductSurfaces, ""},
 	{"listCaptureRecipes", readOnly, 0, listCaptureRecipes, ""},
-	{"createCaptureJob", write, 0, createCaptureJob, ""},
+	{"createCaptureJob", write, capturesPerKeyMinute, createCaptureJob, ""},
 	{"getAccountAnalytics", readOnly, 0, getAccountAnalytics, ""},
 	{"listContentPillars", readOnly, 0, listContentPillars, ""},
 	{"runWeeklyProofDigest", write, 0, runWeeklyProofDigest,
@@ -155,8 +159,14 @@ func buildTools() ([]*shotsTool, error) {
 		if operation.OutputSchema != nil && entry.operationID != "captureScreenshot" {
 			spec.OutputSchema = operation.OutputSchema
 		}
+		perOrgLimit := 0
+		failClosed := false
+		if entry.operationID == "captureScreenshot" || entry.operationID == "createCaptureJob" {
+			perOrgLimit = capturesPerOrgMinute
+			failClosed = true
+		}
 		tools = append(tools, &shotsTool{operation: operation, spec: spec, input: resolved, run: entry.run,
-			perKeyLimit: entry.perKeyLimit})
+			perKeyLimit: entry.perKeyLimit, perOrgLimit: perOrgLimit, failClosed: failClosed})
 	}
 	return tools, nil
 }
@@ -282,18 +292,46 @@ func outcome(status int) string {
 }
 
 // limit counts a call against a per-key budget. An unavailable counter
-// skips it: writes stay metered by the workspace quota, which fails closed.
+// skips it for cheap calls: writes stay metered by the workspace quota, which fails closed.
 func (s *Server) limit(ctx context.Context, bucket, keyID string, perMinute int) *failure {
+	return s.limitKey(ctx, bucket, keyID, "", perMinute, false)
+}
+
+func (s *Server) limitOrg(ctx context.Context, bucket, orgID string, perMinute int, failClosed bool) *failure {
+	return s.limitKey(ctx, bucket, "", orgID, perMinute, failClosed)
+}
+
+func (s *Server) limitKey(ctx context.Context, bucket, keyID, orgID string, perMinute int, failClosed bool) *failure {
+	if perMinute <= 0 {
+		return nil
+	}
 	if s.config.Limiter == nil {
+		if failClosed && strings.EqualFold(strings.TrimSpace(os.Getenv("NODE_ENV")), "production") {
+			return failWith(http.StatusServiceUnavailable, "Rate limiter is temporarily unavailable.")
+		}
 		return nil
 	}
 	now := time.Now()
 	window := now.Truncate(time.Minute)
-	count, err := s.config.Limiter.Increment(ctx, fmt.Sprintf("screenshot-studio:mcp:%s:%s:%d", bucket, keyID, window.Unix()), 1, time.Minute)
-	if err != nil || count <= perMinute {
+	var redisKey, subject string
+	if orgID != "" {
+		redisKey = fmt.Sprintf("screenshot-studio:mcp:org:%s:%s:%d", bucket, orgID, window.Unix())
+		subject = "This workspace"
+	} else {
+		redisKey = fmt.Sprintf("screenshot-studio:mcp:%s:%s:%d", bucket, keyID, window.Unix())
+		subject = "This key"
+	}
+	count, err := s.config.Limiter.Increment(ctx, redisKey, 1, time.Minute)
+	if err != nil {
+		if failClosed {
+			return failWith(http.StatusServiceUnavailable, "Rate limiter is temporarily unavailable.")
+		}
 		return nil
 	}
-	f := failWith(http.StatusTooManyRequests, fmt.Sprintf("This key is limited to %d calls a minute.", perMinute))
+	if count <= perMinute {
+		return nil
+	}
+	f := failWith(http.StatusTooManyRequests, fmt.Sprintf("%s is limited to %d calls a minute.", subject, perMinute))
 	f.extra = map[string]any{"limit": perMinute, "retryAfter": max(1, int(window.Add(time.Minute).Sub(now).Seconds()+0.5))}
 	return f
 }
@@ -359,11 +397,19 @@ func (s *Server) execute(ctx context.Context, call principal, tool *shotsTool, r
 		}
 		return f.result(), f.status
 	}
-	if f := s.limit(ctx, "key", call.key.ID, callsPerKeyMinute); f != nil {
+	if f := s.limitKey(ctx, "key", call.key.ID, "", callsPerKeyMinute, false); f != nil {
+		return f.result(), f.status
+	}
+	if f := s.limitOrg(ctx, "key", call.key.OrganizationID, callsPerOrgMinute, false); f != nil {
 		return f.result(), f.status
 	}
 	if tool.perKeyLimit > 0 {
-		if f := s.limit(ctx, tool.operation.ID, call.key.ID, tool.perKeyLimit); f != nil {
+		if f := s.limitKey(ctx, tool.operation.ID, call.key.ID, "", tool.perKeyLimit, tool.failClosed); f != nil {
+			return f.result(), f.status
+		}
+	}
+	if tool.perOrgLimit > 0 {
+		if f := s.limitOrg(ctx, tool.operation.ID, call.key.OrganizationID, tool.perOrgLimit, tool.failClosed); f != nil {
 			return f.result(), f.status
 		}
 	}

@@ -506,13 +506,20 @@ func BrowserAvatar(ctx context.Context, stored *string) *string {
 	return &signed
 }
 
-// workspaceAIEnabled reads the workspace AI switch.
+// workspaceAIEnabled reads the workspace AI switch. It fails closed on
+// database errors so a transient outage never bypasses an org's AI kill switch.
 func (c *Configuration) workspaceAIEnabled(ctx context.Context, organizationID string) bool {
 	if c.requireWorkspaceFeature(ctx, organizationID, "workspace:use") != nil {
 		return false
 	}
 	settings, err := c.client.WorkspaceSettings.Get(ctx, organizationID)
-	return err != nil || settings.AiAgentEnabled
+	if ent.IsNotFound(err) {
+		return true
+	}
+	if err != nil {
+		return false
+	}
+	return settings.AiAgentEnabled
 }
 
 func styleGuideEmpty(guide schema.StyleGuide) bool {

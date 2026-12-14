@@ -146,9 +146,22 @@ func (s *Store) purgeWorkspace(ctx context.Context, id, org string) error {
 				}
 			}
 		}
-		for _, table := range []string{"agent_authorization", "x_link_post_usage", "workspace_addon", "workspace_credit_grant", "billing_entitlement_event", "workspace_entitlement", "video_transcode_job", "user_automation_email_log", "platform_kit_export", "platform_kit_review_decision", "platform_kit_source_pin", "platform_kit_member", "platform_kit_artifact_claim", "platform_kit_artifact_revision", "platform_release_kit_revision", "platform_release_kit", "platform_claim_path_binding", "platform_claim_verification", "platform_claim_support", "platform_claim_support_set", "platform_release_claim_version", "platform_release_claim", "platform_evidence_clearance", "platform_release_evidence", "platform_evidence_version", "platform_evidence_source", "platform_release_lineage_binding", "platform_release_lineage", "platform_release_qualification_source", "platform_release_source_observation", "platform_release_source_binding", "platform_release_readiness", "platform_readiness_command_receipt", "platform_release_qualification_decision", "platform_release_qualification_asset", "platform_release_qualification", "frontend_observation", "frontend_activation", "frontend_source", "calendar_mutation", "calendar_note", "analytics_snapshot", "analytics_post", "analytics_account", "platform_notification_inbox", "platform_notification_preference", "platform_notification_seen_action", "platform_notification_delivery", "platform_notification_policy", "platform_slack_connection", "github_observation", "github_production_policy", "github_recovery_scan", "release_automation_node", "release_automation_run", "release_source_event", "release_automation_version", "release_automation", "social_oauth_start", "social_tenant_binding", "github_install_start", "workspace_github_installation", "source_change", "deployment_event", "surface_capture", "product_profile", "conversation_message", "conversation", "launch_run_step", "page_knowledge", "enrichment_record", "ideal_customer_profile", "onboarding_run"} {
+		for _, table := range []string{
+			"assistant_thread",
+			"capture_inbound_receipt", "capture_auth_attempt", "capture_auth_recipe_version", "capture_email_auth_config",
+			"capture_action_cache", "capture_quality_report", "platform_capture_secret", "platform_app_connection",
+			"platform_environment_profile", "private_runner_node", "feature_flag_source", "integration_connection",
+			"engagement_opportunity", "engagement_topic", "social_inbox_reply", "swipe_item", "short_link", "attribution_event",
+			"cross_account_quote", "growth_brief", "content_pillar", "weekly_digest_run", "weekly_digest_config",
+			"post_automation_run", "post_deletion", "content_batch_run", "content_batch_item", "content_batch",
+			"content_draft_finisher", "content_draft_tag",
+			"platform_auto_dm_delivery", "platform_auto_dm_recipient", "platform_auto_dm_campaign", "platform_draft_import",
+			"platform_social_mention", "platform_social_observation", "platform_slack_personal_connection",
+			"platform_creative_set_version", "platform_creative_set", "share_link", "project_version", "project",
+			"agent_authorization", "x_link_post_usage", "workspace_addon", "workspace_credit_grant", "billing_entitlement_event", "workspace_entitlement", "video_transcode_job", "user_automation_email_log", "platform_kit_export", "platform_kit_review_decision", "platform_kit_source_pin", "platform_kit_member", "platform_kit_artifact_claim", "platform_kit_artifact_revision", "platform_release_kit_revision", "platform_release_kit", "platform_claim_path_binding", "platform_claim_verification", "platform_claim_support", "platform_claim_support_set", "platform_release_claim_version", "platform_release_claim", "platform_evidence_clearance", "platform_release_evidence", "platform_evidence_version", "platform_evidence_source", "platform_release_lineage_binding", "platform_release_lineage", "platform_release_qualification_source", "platform_release_source_observation", "platform_release_source_binding", "platform_release_readiness", "platform_readiness_command_receipt", "platform_release_qualification_decision", "platform_release_qualification_asset", "platform_release_qualification", "frontend_observation", "frontend_activation", "frontend_source", "calendar_mutation", "calendar_note", "analytics_snapshot", "analytics_post", "analytics_account", "platform_notification_inbox", "platform_notification_preference", "platform_notification_seen_action", "platform_notification_delivery", "platform_notification_policy", "platform_slack_connection", "github_observation", "github_production_policy", "github_recovery_scan", "release_automation_node", "release_automation_run", "release_source_event", "release_automation_version", "release_automation", "social_oauth_start", "social_tenant_binding", "github_install_start", "workspace_github_installation", "source_change", "deployment_event", "surface_capture", "product_profile", "conversation_message", "conversation", "launch_run_step", "page_knowledge", "enrichment_record", "ideal_customer_profile", "onboarding_run",
+		} {
 			var exists bool
-			if err := tx.QueryRowContext(ctx, `SELECT to_regclass($1) IS NOT NULL`, table).Scan(&exists); err != nil {
+			if err := tx.QueryRowContext(ctx, `SELECT to_regclass($1) IS NOT NULL`, `"`+table+`"`).Scan(&exists); err != nil {
 				return err
 			}
 			if exists {
@@ -157,13 +170,35 @@ func (s *Store) purgeWorkspace(ctx context.Context, id, org string) error {
 				}
 			}
 		}
-		if _, err := tx.ExecContext(ctx, `DELETE FROM platform_slack_installation i WHERE NOT EXISTS(SELECT 1 FROM platform_slack_connection c WHERE c.installation_id=i.id)`); err != nil {
+		var personalSlackExists bool
+		if err := tx.QueryRowContext(ctx, `SELECT to_regclass('platform_slack_personal_connection') IS NOT NULL`).Scan(&personalSlackExists); err != nil {
 			return err
+		}
+		if personalSlackExists {
+			if _, err := tx.ExecContext(ctx, `DELETE FROM platform_slack_installation i WHERE NOT EXISTS(SELECT 1 FROM platform_slack_connection c WHERE c.installation_id=i.id) AND NOT EXISTS(SELECT 1 FROM platform_slack_personal_connection p WHERE p.installation_id=i.id)`); err != nil {
+				return err
+			}
+		} else {
+			if _, err := tx.ExecContext(ctx, `DELETE FROM platform_slack_installation i WHERE NOT EXISTS(SELECT 1 FROM platform_slack_connection c WHERE c.installation_id=i.id)`); err != nil {
+				return err
+			}
 		}
 		tables := []string{"store_review_comment", "store_review", "store_publishing_credential", "permission_group", "audit_drain", "audit_retention_policy", "communication_recipient", "communication_attempt", "customer_communication", "launch_run", "campaign_revision", "campaign_plan", "release_spec", "campaign_post", "content_angle", "campaign_asset", "campaign", "publication_attempt", "scheduled_post", "content_draft_revision", "content_draft", "channel_connection", "social_set_writing_sample", "social_set", "content_draft_settings", "webhook_delivery_attempt", "webhook_delivery", "webhook_subscription", "approval", "creative_variant", "design", "release_document", "capture_job", "capture", "asset", "creative_template", "capture_recipe", "source_app", "brand_kit", "brand_profile", "product_surface", "release", "audience_subscriber", "support_access_grant", "outbox_event", "organization_enterprise_settings", "workspace_settings", "invitation", "member"}
 		for _, table := range tables {
 			if _, err := tx.ExecContext(ctx, `DELETE FROM "`+table+`" WHERE "organizationId"=$1`, org); err != nil {
 				return err
+			}
+		}
+		// Org-scoped Better Auth OAuth tokens/consents/clients (global clients have referenceId IS NULL).
+		for _, table := range []string{"oauthAccessToken", "oauthRefreshToken", "oauthConsent", "oauthClient"} {
+			var exists bool
+			if err := tx.QueryRowContext(ctx, `SELECT to_regclass($1) IS NOT NULL`, `"`+table+`"`).Scan(&exists); err != nil {
+				return err
+			}
+			if exists {
+				if _, err := tx.ExecContext(ctx, `DELETE FROM "`+table+`" WHERE "referenceId"=$1`, org); err != nil {
+					return err
+				}
 			}
 		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM apikey WHERE "referenceId"=$1`, org); err != nil {
