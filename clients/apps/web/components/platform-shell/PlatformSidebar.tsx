@@ -36,6 +36,7 @@ import { prepareLinkNavigation } from '@/lib/platform/navigation-guard'
 import {
   readModeRoute,
   resolveModeSwitchHref,
+  setActiveWorkspaceModeUser,
   useWorkspaceMode,
   type WorkspaceMode,
 } from '@/lib/platform/workspace-mode'
@@ -1049,6 +1050,12 @@ export function PlatformSidebar({
   const collapsed = !navigation.expanded
   const toggleButtonRef = useRef<HTMLButtonElement | null>(null)
   const restoreToggleFocusRef = useRef(false)
+
+  useEffect(() => {
+    if (notificationIdentity?.userId) {
+      setActiveWorkspaceModeUser(notificationIdentity.userId)
+    }
+  }, [notificationIdentity?.userId])
 
   useEffect(() => {
     if (!restoreToggleFocusRef.current) return

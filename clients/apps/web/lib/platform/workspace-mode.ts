@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useSyncExternalStore } from 'react'
 import { z } from 'zod'
 import type { PlatformArea } from '@/lib/platform/navigation'
 import {
@@ -41,21 +41,46 @@ type ModeRoutes = z.infer<typeof modeRoutesSchema>
 const memoryModes = new Map<string, WorkspaceMode | null>()
 const memoryRoutes = new Map<string, ModeRoutes>()
 const listeners = new Set<() => void>()
+let activeUserId: string | undefined = undefined
 
 function emitChange(): void {
   listeners.forEach((listener) => listener())
 }
 
+function normalizeUserId(userId?: string): string | undefined {
+  const trimmed = userId?.trim()
+  return trimmed ? trimmed : undefined
+}
+
+function resolveUserId(storage: unknown, userId?: string): string | undefined {
+  const explicit = normalizeUserId(userId)
+  if (explicit !== undefined) return explicit
+  return storage === undefined ? activeUserId : undefined
+}
+
+/**
+ * Bind the active signed-in user for default browser-storage mode reads/writes
+ * so sibling consumers that omit `userId` (such as StudioHomeHero or onboarding)
+ * stay synchronized with per-user mode switches in PlatformSidebar.
+ */
+export function setActiveWorkspaceModeUser(userId?: string): void {
+  const next = normalizeUserId(userId)
+  if (activeUserId === next) return
+  activeUserId = next
+  emitChange()
+}
+
 /**
  * Read the saved workspace mode safely from storage (or cached in-memory value).
- * Scoped per user when `userId` is provided, falling back to the legacy shared
- * key if the per-user key has not been written yet.
+ * Scoped per user when `userId` is provided (or bound via the active signed-in
+ * user for default browser storage), falling back to the legacy shared key if
+ * the per-user key has not been written yet.
  */
 export function readWorkspaceMode(
   storage?: Pick<Storage, 'getItem'> | null,
   userId?: string
 ): WorkspaceMode | null {
-  const key = workspaceModeKey(userId)
+  const key = workspaceModeKey(resolveUserId(storage, userId))
   if (storage === undefined && memoryModes.has(key)) return memoryModes.get(key) ?? null
   try {
     const target =
@@ -80,7 +105,9 @@ export function writeWorkspaceMode(
   userId?: string
 ): void {
   const valid = workspaceModeSchema.parse(mode)
-  const key = workspaceModeKey(userId)
+  const resolvedUser = resolveUserId(storage, userId)
+  if (storage === undefined && resolvedUser !== undefined) activeUserId = resolvedUser
+  const key = workspaceModeKey(resolvedUser)
   if (storage === undefined && memoryModes.get(key) === valid) return
   if (storage === undefined) memoryModes.set(key, valid)
   try {
@@ -104,7 +131,7 @@ function readModeRoutesMap(
   storage?: Pick<Storage, 'getItem'> | null,
   userId?: string
 ): ModeRoutes {
-  const key = workspaceModeRoutesKey(userId)
+  const key = workspaceModeRoutesKey(resolveUserId(storage, userId))
   if (storage === undefined && memoryRoutes.has(key)) return memoryRoutes.get(key)!
   try {
     const target =
@@ -139,8 +166,9 @@ export function writeModeRoute(
 ): void {
   const safe = sanitizeModeRoute(mode, route)
   if (!safe) return
-  const key = workspaceModeRoutesKey(userId)
-  const current = readModeRoutesMap(storage, userId)
+  const resolvedUser = resolveUserId(storage, userId)
+  const key = workspaceModeRoutesKey(resolvedUser)
+  const current = readModeRoutesMap(storage, resolvedUser)
   if (current[mode] === safe) return
   const next: ModeRoutes = { ...current, [mode]: safe }
   if (storage === undefined) memoryRoutes.set(key, next)
@@ -153,10 +181,11 @@ export function writeModeRoute(
   }
 }
 
-/** Reset the in-memory caches; intended for unit tests only. */
+/** Reset the in-memory caches and bound active user; intended for unit tests only. */
 export function resetWorkspaceModeMemoryForTests(): void {
   memoryModes.clear()
   memoryRoutes.clear()
+  activeUserId = undefined
 }
 
 function subscribeWorkspaceMode(listener: () => void): () => void {
@@ -201,6 +230,11 @@ export function useWorkspaceMode(
   initialMode: WorkspaceMode = 'studio',
   userId?: string
 ): [WorkspaceMode, (next: WorkspaceMode) => void] {
+  useEffect(() => {
+    const explicit = normalizeUserId(userId)
+    if (explicit !== undefined) setActiveWorkspaceModeUser(explicit)
+  }, [userId])
+
   const getClientSnapshot = useCallback(
     () => readWorkspaceMode(undefined, userId) ?? initialMode,
     [initialMode, userId]

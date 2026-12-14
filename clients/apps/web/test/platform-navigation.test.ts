@@ -662,6 +662,118 @@ test('per-user workspace mode memory isolates users and remembers last-visited r
   )
 })
 
+test('unscoped useWorkspaceMode sibling updates immediately on per-user mode switch while isolating users', async () => {
+  const { createRequire } = await import('node:module')
+  const { act, createElement } = await import('react')
+  const { JSDOM } = createRequire(import.meta.url)('jsdom')
+  const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost' })
+  const originals = Object.getOwnPropertyDescriptors(globalThis)
+  const browser = {
+    window: dom.window,
+    self: dom.window,
+    document: dom.window.document,
+    navigator: dom.window.navigator,
+    Element: dom.window.Element,
+    HTMLElement: dom.window.HTMLElement,
+    Node: dom.window.Node,
+    Event: dom.window.Event,
+    MouseEvent: dom.window.MouseEvent,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  }
+  Object.defineProperties(globalThis, Object.getOwnPropertyDescriptors(browser))
+
+  try {
+    resetWorkspaceModeMemoryForTests()
+    const { createRoot } = await import('react-dom/client')
+    const { setActiveWorkspaceModeUser, useWorkspaceMode } =
+      await import('@/lib/platform/workspace-mode')
+
+    // Pre-populate legacy unscoped key with 'studio' to verify it cannot freeze /home after switch.
+    dom.window.localStorage.setItem(WORKSPACE_MODE_STORAGE_KEY, 'studio')
+
+    function SidebarSwitch({ userId }: { userId: string }) {
+      const [mode, setMode] = useWorkspaceMode(true, 'home', 'studio', userId)
+      return createElement(
+        'div',
+        null,
+        createElement('span', { 'data-sidebar-mode': mode }, mode),
+        createElement(
+          'button',
+          { 'data-switch': 'launches', onClick: () => setMode('launches'), type: 'button' },
+          'Launches'
+        ),
+        createElement(
+          'button',
+          { 'data-switch': 'studio', onClick: () => setMode('studio'), type: 'button' },
+          'Studio'
+        )
+      )
+    }
+
+    function UnscopedHomeHero() {
+      const [mode] = useWorkspaceMode(true, 'home', 'studio')
+      return createElement('span', { 'data-hero-mode': mode }, mode)
+    }
+
+    const container = dom.window.document.createElement('div')
+    dom.window.document.body.appendChild(container)
+    const root = createRoot(container)
+
+    act(() => {
+      root.render(
+        createElement(
+          'div',
+          null,
+          createElement(SidebarSwitch, { userId: 'user-a' }),
+          createElement(UnscopedHomeHero)
+        )
+      )
+    })
+
+    const sidebarMode = () => container.querySelector('[data-sidebar-mode]')?.textContent
+    const heroMode = () => container.querySelector('[data-hero-mode]')?.textContent
+    assert.equal(sidebarMode(), 'studio')
+    assert.equal(heroMode(), 'studio')
+
+    // Clicking Launches in PlatformSidebar updates unscoped StudioHomeHero in-place immediately.
+    act(() => {
+      container
+        .querySelector('[data-switch="launches"]')
+        ?.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }))
+    })
+    assert.equal(sidebarMode(), 'launches')
+    assert.equal(heroMode(), 'launches')
+    assert.equal(readWorkspaceMode(dom.window.localStorage, 'user-a'), 'launches')
+    // User B stays isolated from User A's per-user preference.
+    assert.equal(readWorkspaceMode(dom.window.localStorage, 'user-b'), 'studio')
+
+    // Switching active user to User B re-binds unscoped consumers to User B's mode.
+    act(() => {
+      setActiveWorkspaceModeUser('user-b')
+      root.render(
+        createElement(
+          'div',
+          null,
+          createElement(SidebarSwitch, { userId: 'user-b' }),
+          createElement(UnscopedHomeHero)
+        )
+      )
+    })
+    assert.equal(sidebarMode(), 'studio')
+    assert.equal(heroMode(), 'studio')
+
+    act(() => root.unmount())
+    container.remove()
+  } finally {
+    resetWorkspaceModeMemoryForTests()
+    for (const key of Object.keys(browser)) {
+      if (key in originals) Object.defineProperty(globalThis, key, originals[key]!)
+      else delete (globalThis as Record<string, unknown>)[key]
+    }
+    dom.window.close()
+  }
+})
+
 test('mobileHeaderTitle resolves concise page and area titles across localized routes', () => {
   for (const [pathname, search, expected] of [
     ['/home', '', 'Home'],
