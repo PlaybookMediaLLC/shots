@@ -18,8 +18,9 @@ import (
 // DesignUpdate is the builder for updating Design entities.
 type DesignUpdate struct {
 	config
-	hooks    []Hook
-	mutation *DesignMutation
+	hooks     []Hook
+	mutation  *DesignMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the DesignUpdate builder.
@@ -294,6 +295,12 @@ func (_u *DesignUpdate) defaults() {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *DesignUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *DesignUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *DesignUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(design.Table, design.Columns, sqlgraph.NewFieldSpec(design.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -375,6 +382,7 @@ func (_u *DesignUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(design.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{design.Label}
@@ -390,9 +398,10 @@ func (_u *DesignUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 // DesignUpdateOne is the builder for updating a single Design entity.
 type DesignUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *DesignMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *DesignMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetCampaignID sets the "campaign_id" field.
@@ -674,6 +683,12 @@ func (_u *DesignUpdateOne) defaults() {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *DesignUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *DesignUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *DesignUpdateOne) sqlSave(ctx context.Context) (_node *Design, err error) {
 	_spec := sqlgraph.NewUpdateSpec(design.Table, design.Columns, sqlgraph.NewFieldSpec(design.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -772,6 +787,7 @@ func (_u *DesignUpdateOne) sqlSave(ctx context.Context) (_node *Design, err erro
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(design.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &Design{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

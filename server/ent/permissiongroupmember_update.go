@@ -17,8 +17,9 @@ import (
 // PermissionGroupMemberUpdate is the builder for updating PermissionGroupMember entities.
 type PermissionGroupMemberUpdate struct {
 	config
-	hooks    []Hook
-	mutation *PermissionGroupMemberMutation
+	hooks     []Hook
+	mutation  *PermissionGroupMemberMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the PermissionGroupMemberUpdate builder.
@@ -73,6 +74,12 @@ func (_u *PermissionGroupMemberUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *PermissionGroupMemberUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *PermissionGroupMemberUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *PermissionGroupMemberUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(permissiongroupmember.Table, permissiongroupmember.Columns, sqlgraph.NewFieldSpec(permissiongroupmember.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -85,6 +92,7 @@ func (_u *PermissionGroupMemberUpdate) sqlSave(ctx context.Context) (_node int, 
 	if value, ok := _u.mutation.PermissionGroupID(); ok {
 		_spec.SetField(permissiongroupmember.FieldPermissionGroupID, field.TypeString, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{permissiongroupmember.Label}
@@ -100,9 +108,10 @@ func (_u *PermissionGroupMemberUpdate) sqlSave(ctx context.Context) (_node int, 
 // PermissionGroupMemberUpdateOne is the builder for updating a single PermissionGroupMember entity.
 type PermissionGroupMemberUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *PermissionGroupMemberMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *PermissionGroupMemberMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetPermissionGroupID sets the "permission_group_id" field.
@@ -164,6 +173,12 @@ func (_u *PermissionGroupMemberUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *PermissionGroupMemberUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *PermissionGroupMemberUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *PermissionGroupMemberUpdateOne) sqlSave(ctx context.Context) (_node *PermissionGroupMember, err error) {
 	_spec := sqlgraph.NewUpdateSpec(permissiongroupmember.Table, permissiongroupmember.Columns, sqlgraph.NewFieldSpec(permissiongroupmember.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -193,6 +208,7 @@ func (_u *PermissionGroupMemberUpdateOne) sqlSave(ctx context.Context) (_node *P
 	if value, ok := _u.mutation.PermissionGroupID(); ok {
 		_spec.SetField(permissiongroupmember.FieldPermissionGroupID, field.TypeString, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &PermissionGroupMember{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

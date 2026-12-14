@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentpillar"
@@ -18,6 +20,7 @@ type ContentPillarCreate struct {
 	config
 	mutation *ContentPillarMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -293,6 +296,7 @@ func (_c *ContentPillarCreate) createSpec() (*ContentPillar, *sqlgraph.CreateSpe
 		_node = &ContentPillar{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(contentpillar.Table, sqlgraph.NewFieldSpec(contentpillar.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -344,11 +348,426 @@ func (_c *ContentPillarCreate) createSpec() (*ContentPillar, *sqlgraph.CreateSpe
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.ContentPillar.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.ContentPillarUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *ContentPillarCreate) OnConflict(opts ...sql.ConflictOption) *ContentPillarUpsertOne {
+	_c.conflict = opts
+	return &ContentPillarUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.ContentPillar.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *ContentPillarCreate) OnConflictColumns(columns ...string) *ContentPillarUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &ContentPillarUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// ContentPillarUpsertOne is the builder for "upsert"-ing
+	//  one ContentPillar node.
+	ContentPillarUpsertOne struct {
+		create *ContentPillarCreate
+	}
+
+	// ContentPillarUpsert is the "OnConflict" setter.
+	ContentPillarUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetSocialSetID sets the "social_set_id" field.
+func (u *ContentPillarUpsert) SetSocialSetID(v string) *ContentPillarUpsert {
+	u.Set(contentpillar.FieldSocialSetID, v)
+	return u
+}
+
+// UpdateSocialSetID sets the "social_set_id" field to the value that was provided on create.
+func (u *ContentPillarUpsert) UpdateSocialSetID() *ContentPillarUpsert {
+	u.SetExcluded(contentpillar.FieldSocialSetID)
+	return u
+}
+
+// ClearSocialSetID clears the value of the "social_set_id" field.
+func (u *ContentPillarUpsert) ClearSocialSetID() *ContentPillarUpsert {
+	u.SetNull(contentpillar.FieldSocialSetID)
+	return u
+}
+
+// SetName sets the "name" field.
+func (u *ContentPillarUpsert) SetName(v string) *ContentPillarUpsert {
+	u.Set(contentpillar.FieldName, v)
+	return u
+}
+
+// UpdateName sets the "name" field to the value that was provided on create.
+func (u *ContentPillarUpsert) UpdateName() *ContentPillarUpsert {
+	u.SetExcluded(contentpillar.FieldName)
+	return u
+}
+
+// SetDescription sets the "description" field.
+func (u *ContentPillarUpsert) SetDescription(v string) *ContentPillarUpsert {
+	u.Set(contentpillar.FieldDescription, v)
+	return u
+}
+
+// UpdateDescription sets the "description" field to the value that was provided on create.
+func (u *ContentPillarUpsert) UpdateDescription() *ContentPillarUpsert {
+	u.SetExcluded(contentpillar.FieldDescription)
+	return u
+}
+
+// SetTargetSharePct sets the "target_share_pct" field.
+func (u *ContentPillarUpsert) SetTargetSharePct(v int) *ContentPillarUpsert {
+	u.Set(contentpillar.FieldTargetSharePct, v)
+	return u
+}
+
+// UpdateTargetSharePct sets the "target_share_pct" field to the value that was provided on create.
+func (u *ContentPillarUpsert) UpdateTargetSharePct() *ContentPillarUpsert {
+	u.SetExcluded(contentpillar.FieldTargetSharePct)
+	return u
+}
+
+// AddTargetSharePct adds v to the "target_share_pct" field.
+func (u *ContentPillarUpsert) AddTargetSharePct(v int) *ContentPillarUpsert {
+	u.Add(contentpillar.FieldTargetSharePct, v)
+	return u
+}
+
+// SetRequiresProof sets the "requires_proof" field.
+func (u *ContentPillarUpsert) SetRequiresProof(v bool) *ContentPillarUpsert {
+	u.Set(contentpillar.FieldRequiresProof, v)
+	return u
+}
+
+// UpdateRequiresProof sets the "requires_proof" field to the value that was provided on create.
+func (u *ContentPillarUpsert) UpdateRequiresProof() *ContentPillarUpsert {
+	u.SetExcluded(contentpillar.FieldRequiresProof)
+	return u
+}
+
+// SetExampleAngles sets the "example_angles" field.
+func (u *ContentPillarUpsert) SetExampleAngles(v []string) *ContentPillarUpsert {
+	u.Set(contentpillar.FieldExampleAngles, v)
+	return u
+}
+
+// UpdateExampleAngles sets the "example_angles" field to the value that was provided on create.
+func (u *ContentPillarUpsert) UpdateExampleAngles() *ContentPillarUpsert {
+	u.SetExcluded(contentpillar.FieldExampleAngles)
+	return u
+}
+
+// SetActive sets the "active" field.
+func (u *ContentPillarUpsert) SetActive(v bool) *ContentPillarUpsert {
+	u.Set(contentpillar.FieldActive, v)
+	return u
+}
+
+// UpdateActive sets the "active" field to the value that was provided on create.
+func (u *ContentPillarUpsert) UpdateActive() *ContentPillarUpsert {
+	u.SetExcluded(contentpillar.FieldActive)
+	return u
+}
+
+// SetSortOrder sets the "sort_order" field.
+func (u *ContentPillarUpsert) SetSortOrder(v int) *ContentPillarUpsert {
+	u.Set(contentpillar.FieldSortOrder, v)
+	return u
+}
+
+// UpdateSortOrder sets the "sort_order" field to the value that was provided on create.
+func (u *ContentPillarUpsert) UpdateSortOrder() *ContentPillarUpsert {
+	u.SetExcluded(contentpillar.FieldSortOrder)
+	return u
+}
+
+// AddSortOrder adds v to the "sort_order" field.
+func (u *ContentPillarUpsert) AddSortOrder(v int) *ContentPillarUpsert {
+	u.Add(contentpillar.FieldSortOrder, v)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *ContentPillarUpsert) SetUpdatedAt(v time.Time) *ContentPillarUpsert {
+	u.Set(contentpillar.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *ContentPillarUpsert) UpdateUpdatedAt() *ContentPillarUpsert {
+	u.SetExcluded(contentpillar.FieldUpdatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.ContentPillar.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(contentpillar.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *ContentPillarUpsertOne) UpdateNewValues() *ContentPillarUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(contentpillar.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(contentpillar.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(contentpillar.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.ContentPillar.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *ContentPillarUpsertOne) Ignore() *ContentPillarUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *ContentPillarUpsertOne) DoNothing() *ContentPillarUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the ContentPillarCreate.OnConflict
+// documentation for more info.
+func (u *ContentPillarUpsertOne) Update(set func(*ContentPillarUpsert)) *ContentPillarUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&ContentPillarUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetSocialSetID sets the "social_set_id" field.
+func (u *ContentPillarUpsertOne) SetSocialSetID(v string) *ContentPillarUpsertOne {
+	return u.Update(func(s *ContentPillarUpsert) {
+		s.SetSocialSetID(v)
+	})
+}
+
+// UpdateSocialSetID sets the "social_set_id" field to the value that was provided on create.
+func (u *ContentPillarUpsertOne) UpdateSocialSetID() *ContentPillarUpsertOne {
+	return u.Update(func(s *ContentPillarUpsert) {
+		s.UpdateSocialSetID()
+	})
+}
+
+// ClearSocialSetID clears the value of the "social_set_id" field.
+func (u *ContentPillarUpsertOne) ClearSocialSetID() *ContentPillarUpsertOne {
+	return u.Update(func(s *ContentPillarUpsert) {
+		s.ClearSocialSetID()
+	})
+}
+
+// SetName sets the "name" field.
+func (u *ContentPillarUpsertOne) SetName(v string) *ContentPillarUpsertOne {
+	return u.Update(func(s *ContentPillarUpsert) {
+		s.SetName(v)
+	})
+}
+
+// UpdateName sets the "name" field to the value that was provided on create.
+func (u *ContentPillarUpsertOne) UpdateName() *ContentPillarUpsertOne {
+	return u.Update(func(s *ContentPillarUpsert) {
+		s.UpdateName()
+	})
+}
+
+// SetDescription sets the "description" field.
+func (u *ContentPillarUpsertOne) SetDescription(v string) *ContentPillarUpsertOne {
+	return u.Update(func(s *ContentPillarUpsert) {
+		s.SetDescription(v)
+	})
+}
+
+// UpdateDescription sets the "description" field to the value that was provided on create.
+func (u *ContentPillarUpsertOne) UpdateDescription() *ContentPillarUpsertOne {
+	return u.Update(func(s *ContentPillarUpsert) {
+		s.UpdateDescription()
+	})
+}
+
+// SetTargetSharePct sets the "target_share_pct" field.
+func (u *ContentPillarUpsertOne) SetTargetSharePct(v int) *ContentPillarUpsertOne {
+	return u.Update(func(s *ContentPillarUpsert) {
+		s.SetTargetSharePct(v)
+	})
+}
+
+// AddTargetSharePct adds v to the "target_share_pct" field.
+func (u *ContentPillarUpsertOne) AddTargetSharePct(v int) *ContentPillarUpsertOne {
+	return u.Update(func(s *ContentPillarUpsert) {
+		s.AddTargetSharePct(v)
+	})
+}
+
+// UpdateTargetSharePct sets the "target_share_pct" field to the value that was provided on create.
+func (u *ContentPillarUpsertOne) UpdateTargetSharePct() *ContentPillarUpsertOne {
+	return u.Update(func(s *ContentPillarUpsert) {
+		s.UpdateTargetSharePct()
+	})
+}
+
+// SetRequiresProof sets the "requires_proof" field.
+func (u *ContentPillarUpsertOne) SetRequiresProof(v bool) *ContentPillarUpsertOne {
+	return u.Update(func(s *ContentPillarUpsert) {
+		s.SetRequiresProof(v)
+	})
+}
+
+// UpdateRequiresProof sets the "requires_proof" field to the value that was provided on create.
+func (u *ContentPillarUpsertOne) UpdateRequiresProof() *ContentPillarUpsertOne {
+	return u.Update(func(s *ContentPillarUpsert) {
+		s.UpdateRequiresProof()
+	})
+}
+
+// SetExampleAngles sets the "example_angles" field.
+func (u *ContentPillarUpsertOne) SetExampleAngles(v []string) *ContentPillarUpsertOne {
+	return u.Update(func(s *ContentPillarUpsert) {
+		s.SetExampleAngles(v)
+	})
+}
+
+// UpdateExampleAngles sets the "example_angles" field to the value that was provided on create.
+func (u *ContentPillarUpsertOne) UpdateExampleAngles() *ContentPillarUpsertOne {
+	return u.Update(func(s *ContentPillarUpsert) {
+		s.UpdateExampleAngles()
+	})
+}
+
+// SetActive sets the "active" field.
+func (u *ContentPillarUpsertOne) SetActive(v bool) *ContentPillarUpsertOne {
+	return u.Update(func(s *ContentPillarUpsert) {
+		s.SetActive(v)
+	})
+}
+
+// UpdateActive sets the "active" field to the value that was provided on create.
+func (u *ContentPillarUpsertOne) UpdateActive() *ContentPillarUpsertOne {
+	return u.Update(func(s *ContentPillarUpsert) {
+		s.UpdateActive()
+	})
+}
+
+// SetSortOrder sets the "sort_order" field.
+func (u *ContentPillarUpsertOne) SetSortOrder(v int) *ContentPillarUpsertOne {
+	return u.Update(func(s *ContentPillarUpsert) {
+		s.SetSortOrder(v)
+	})
+}
+
+// AddSortOrder adds v to the "sort_order" field.
+func (u *ContentPillarUpsertOne) AddSortOrder(v int) *ContentPillarUpsertOne {
+	return u.Update(func(s *ContentPillarUpsert) {
+		s.AddSortOrder(v)
+	})
+}
+
+// UpdateSortOrder sets the "sort_order" field to the value that was provided on create.
+func (u *ContentPillarUpsertOne) UpdateSortOrder() *ContentPillarUpsertOne {
+	return u.Update(func(s *ContentPillarUpsert) {
+		s.UpdateSortOrder()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *ContentPillarUpsertOne) SetUpdatedAt(v time.Time) *ContentPillarUpsertOne {
+	return u.Update(func(s *ContentPillarUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *ContentPillarUpsertOne) UpdateUpdatedAt() *ContentPillarUpsertOne {
+	return u.Update(func(s *ContentPillarUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *ContentPillarUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for ContentPillarCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *ContentPillarUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *ContentPillarUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: ContentPillarUpsertOne.ID is not supported by MySQL driver. Use ContentPillarUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *ContentPillarUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // ContentPillarCreateBulk is the builder for creating many ContentPillar entities in bulk.
 type ContentPillarCreateBulk struct {
 	config
 	err      error
 	builders []*ContentPillarCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the ContentPillar entities in the database.
@@ -378,6 +797,7 @@ func (_c *ContentPillarCreateBulk) Save(ctx context.Context) ([]*ContentPillar, 
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -424,6 +844,273 @@ func (_c *ContentPillarCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *ContentPillarCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.ContentPillar.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.ContentPillarUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *ContentPillarCreateBulk) OnConflict(opts ...sql.ConflictOption) *ContentPillarUpsertBulk {
+	_c.conflict = opts
+	return &ContentPillarUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.ContentPillar.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *ContentPillarCreateBulk) OnConflictColumns(columns ...string) *ContentPillarUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &ContentPillarUpsertBulk{
+		create: _c,
+	}
+}
+
+// ContentPillarUpsertBulk is the builder for "upsert"-ing
+// a bulk of ContentPillar nodes.
+type ContentPillarUpsertBulk struct {
+	create *ContentPillarCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.ContentPillar.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(contentpillar.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *ContentPillarUpsertBulk) UpdateNewValues() *ContentPillarUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(contentpillar.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(contentpillar.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(contentpillar.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.ContentPillar.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *ContentPillarUpsertBulk) Ignore() *ContentPillarUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *ContentPillarUpsertBulk) DoNothing() *ContentPillarUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the ContentPillarCreateBulk.OnConflict
+// documentation for more info.
+func (u *ContentPillarUpsertBulk) Update(set func(*ContentPillarUpsert)) *ContentPillarUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&ContentPillarUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetSocialSetID sets the "social_set_id" field.
+func (u *ContentPillarUpsertBulk) SetSocialSetID(v string) *ContentPillarUpsertBulk {
+	return u.Update(func(s *ContentPillarUpsert) {
+		s.SetSocialSetID(v)
+	})
+}
+
+// UpdateSocialSetID sets the "social_set_id" field to the value that was provided on create.
+func (u *ContentPillarUpsertBulk) UpdateSocialSetID() *ContentPillarUpsertBulk {
+	return u.Update(func(s *ContentPillarUpsert) {
+		s.UpdateSocialSetID()
+	})
+}
+
+// ClearSocialSetID clears the value of the "social_set_id" field.
+func (u *ContentPillarUpsertBulk) ClearSocialSetID() *ContentPillarUpsertBulk {
+	return u.Update(func(s *ContentPillarUpsert) {
+		s.ClearSocialSetID()
+	})
+}
+
+// SetName sets the "name" field.
+func (u *ContentPillarUpsertBulk) SetName(v string) *ContentPillarUpsertBulk {
+	return u.Update(func(s *ContentPillarUpsert) {
+		s.SetName(v)
+	})
+}
+
+// UpdateName sets the "name" field to the value that was provided on create.
+func (u *ContentPillarUpsertBulk) UpdateName() *ContentPillarUpsertBulk {
+	return u.Update(func(s *ContentPillarUpsert) {
+		s.UpdateName()
+	})
+}
+
+// SetDescription sets the "description" field.
+func (u *ContentPillarUpsertBulk) SetDescription(v string) *ContentPillarUpsertBulk {
+	return u.Update(func(s *ContentPillarUpsert) {
+		s.SetDescription(v)
+	})
+}
+
+// UpdateDescription sets the "description" field to the value that was provided on create.
+func (u *ContentPillarUpsertBulk) UpdateDescription() *ContentPillarUpsertBulk {
+	return u.Update(func(s *ContentPillarUpsert) {
+		s.UpdateDescription()
+	})
+}
+
+// SetTargetSharePct sets the "target_share_pct" field.
+func (u *ContentPillarUpsertBulk) SetTargetSharePct(v int) *ContentPillarUpsertBulk {
+	return u.Update(func(s *ContentPillarUpsert) {
+		s.SetTargetSharePct(v)
+	})
+}
+
+// AddTargetSharePct adds v to the "target_share_pct" field.
+func (u *ContentPillarUpsertBulk) AddTargetSharePct(v int) *ContentPillarUpsertBulk {
+	return u.Update(func(s *ContentPillarUpsert) {
+		s.AddTargetSharePct(v)
+	})
+}
+
+// UpdateTargetSharePct sets the "target_share_pct" field to the value that was provided on create.
+func (u *ContentPillarUpsertBulk) UpdateTargetSharePct() *ContentPillarUpsertBulk {
+	return u.Update(func(s *ContentPillarUpsert) {
+		s.UpdateTargetSharePct()
+	})
+}
+
+// SetRequiresProof sets the "requires_proof" field.
+func (u *ContentPillarUpsertBulk) SetRequiresProof(v bool) *ContentPillarUpsertBulk {
+	return u.Update(func(s *ContentPillarUpsert) {
+		s.SetRequiresProof(v)
+	})
+}
+
+// UpdateRequiresProof sets the "requires_proof" field to the value that was provided on create.
+func (u *ContentPillarUpsertBulk) UpdateRequiresProof() *ContentPillarUpsertBulk {
+	return u.Update(func(s *ContentPillarUpsert) {
+		s.UpdateRequiresProof()
+	})
+}
+
+// SetExampleAngles sets the "example_angles" field.
+func (u *ContentPillarUpsertBulk) SetExampleAngles(v []string) *ContentPillarUpsertBulk {
+	return u.Update(func(s *ContentPillarUpsert) {
+		s.SetExampleAngles(v)
+	})
+}
+
+// UpdateExampleAngles sets the "example_angles" field to the value that was provided on create.
+func (u *ContentPillarUpsertBulk) UpdateExampleAngles() *ContentPillarUpsertBulk {
+	return u.Update(func(s *ContentPillarUpsert) {
+		s.UpdateExampleAngles()
+	})
+}
+
+// SetActive sets the "active" field.
+func (u *ContentPillarUpsertBulk) SetActive(v bool) *ContentPillarUpsertBulk {
+	return u.Update(func(s *ContentPillarUpsert) {
+		s.SetActive(v)
+	})
+}
+
+// UpdateActive sets the "active" field to the value that was provided on create.
+func (u *ContentPillarUpsertBulk) UpdateActive() *ContentPillarUpsertBulk {
+	return u.Update(func(s *ContentPillarUpsert) {
+		s.UpdateActive()
+	})
+}
+
+// SetSortOrder sets the "sort_order" field.
+func (u *ContentPillarUpsertBulk) SetSortOrder(v int) *ContentPillarUpsertBulk {
+	return u.Update(func(s *ContentPillarUpsert) {
+		s.SetSortOrder(v)
+	})
+}
+
+// AddSortOrder adds v to the "sort_order" field.
+func (u *ContentPillarUpsertBulk) AddSortOrder(v int) *ContentPillarUpsertBulk {
+	return u.Update(func(s *ContentPillarUpsert) {
+		s.AddSortOrder(v)
+	})
+}
+
+// UpdateSortOrder sets the "sort_order" field to the value that was provided on create.
+func (u *ContentPillarUpsertBulk) UpdateSortOrder() *ContentPillarUpsertBulk {
+	return u.Update(func(s *ContentPillarUpsert) {
+		s.UpdateSortOrder()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *ContentPillarUpsertBulk) SetUpdatedAt(v time.Time) *ContentPillarUpsertBulk {
+	return u.Update(func(s *ContentPillarUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *ContentPillarUpsertBulk) UpdateUpdatedAt() *ContentPillarUpsertBulk {
+	return u.Update(func(s *ContentPillarUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *ContentPillarUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the ContentPillarCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for ContentPillarCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *ContentPillarUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

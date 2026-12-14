@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentbatchitem"
@@ -19,6 +21,7 @@ type ContentBatchItemCreate struct {
 	config
 	mutation *ContentBatchItemMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetBatchID sets the "batch_id" field.
@@ -287,6 +290,7 @@ func (_c *ContentBatchItemCreate) createSpec() (*ContentBatchItem, *sqlgraph.Cre
 		_node = &ContentBatchItem{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(contentbatchitem.Table, sqlgraph.NewFieldSpec(contentbatchitem.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -354,11 +358,451 @@ func (_c *ContentBatchItemCreate) createSpec() (*ContentBatchItem, *sqlgraph.Cre
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.ContentBatchItem.Create().
+//		SetBatchID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.ContentBatchItemUpsert) {
+//			SetBatchID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *ContentBatchItemCreate) OnConflict(opts ...sql.ConflictOption) *ContentBatchItemUpsertOne {
+	_c.conflict = opts
+	return &ContentBatchItemUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.ContentBatchItem.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *ContentBatchItemCreate) OnConflictColumns(columns ...string) *ContentBatchItemUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &ContentBatchItemUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// ContentBatchItemUpsertOne is the builder for "upsert"-ing
+	//  one ContentBatchItem node.
+	ContentBatchItemUpsertOne struct {
+		create *ContentBatchItemCreate
+	}
+
+	// ContentBatchItemUpsert is the "OnConflict" setter.
+	ContentBatchItemUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetPosition sets the "position" field.
+func (u *ContentBatchItemUpsert) SetPosition(v int) *ContentBatchItemUpsert {
+	u.Set(contentbatchitem.FieldPosition, v)
+	return u
+}
+
+// UpdatePosition sets the "position" field to the value that was provided on create.
+func (u *ContentBatchItemUpsert) UpdatePosition() *ContentBatchItemUpsert {
+	u.SetExcluded(contentbatchitem.FieldPosition)
+	return u
+}
+
+// AddPosition adds v to the "position" field.
+func (u *ContentBatchItemUpsert) AddPosition(v int) *ContentBatchItemUpsert {
+	u.Add(contentbatchitem.FieldPosition, v)
+	return u
+}
+
+// SetCaption sets the "caption" field.
+func (u *ContentBatchItemUpsert) SetCaption(v string) *ContentBatchItemUpsert {
+	u.Set(contentbatchitem.FieldCaption, v)
+	return u
+}
+
+// UpdateCaption sets the "caption" field to the value that was provided on create.
+func (u *ContentBatchItemUpsert) UpdateCaption() *ContentBatchItemUpsert {
+	u.SetExcluded(contentbatchitem.FieldCaption)
+	return u
+}
+
+// SetMedia sets the "media" field.
+func (u *ContentBatchItemUpsert) SetMedia(v []schema.BatchMedia) *ContentBatchItemUpsert {
+	u.Set(contentbatchitem.FieldMedia, v)
+	return u
+}
+
+// UpdateMedia sets the "media" field to the value that was provided on create.
+func (u *ContentBatchItemUpsert) UpdateMedia() *ContentBatchItemUpsert {
+	u.SetExcluded(contentbatchitem.FieldMedia)
+	return u
+}
+
+// SetChannelConnectionIds sets the "channel_connection_ids" field.
+func (u *ContentBatchItemUpsert) SetChannelConnectionIds(v []string) *ContentBatchItemUpsert {
+	u.Set(contentbatchitem.FieldChannelConnectionIds, v)
+	return u
+}
+
+// UpdateChannelConnectionIds sets the "channel_connection_ids" field to the value that was provided on create.
+func (u *ContentBatchItemUpsert) UpdateChannelConnectionIds() *ContentBatchItemUpsert {
+	u.SetExcluded(contentbatchitem.FieldChannelConnectionIds)
+	return u
+}
+
+// SetTiming sets the "timing" field.
+func (u *ContentBatchItemUpsert) SetTiming(v schema.BatchTiming) *ContentBatchItemUpsert {
+	u.Set(contentbatchitem.FieldTiming, v)
+	return u
+}
+
+// UpdateTiming sets the "timing" field to the value that was provided on create.
+func (u *ContentBatchItemUpsert) UpdateTiming() *ContentBatchItemUpsert {
+	u.SetExcluded(contentbatchitem.FieldTiming)
+	return u
+}
+
+// SetGrid sets the "grid" field.
+func (u *ContentBatchItemUpsert) SetGrid(v *schema.BatchGrid) *ContentBatchItemUpsert {
+	u.Set(contentbatchitem.FieldGrid, v)
+	return u
+}
+
+// UpdateGrid sets the "grid" field to the value that was provided on create.
+func (u *ContentBatchItemUpsert) UpdateGrid() *ContentBatchItemUpsert {
+	u.SetExcluded(contentbatchitem.FieldGrid)
+	return u
+}
+
+// ClearGrid clears the value of the "grid" field.
+func (u *ContentBatchItemUpsert) ClearGrid() *ContentBatchItemUpsert {
+	u.SetNull(contentbatchitem.FieldGrid)
+	return u
+}
+
+// SetDraftID sets the "draft_id" field.
+func (u *ContentBatchItemUpsert) SetDraftID(v string) *ContentBatchItemUpsert {
+	u.Set(contentbatchitem.FieldDraftID, v)
+	return u
+}
+
+// UpdateDraftID sets the "draft_id" field to the value that was provided on create.
+func (u *ContentBatchItemUpsert) UpdateDraftID() *ContentBatchItemUpsert {
+	u.SetExcluded(contentbatchitem.FieldDraftID)
+	return u
+}
+
+// ClearDraftID clears the value of the "draft_id" field.
+func (u *ContentBatchItemUpsert) ClearDraftID() *ContentBatchItemUpsert {
+	u.SetNull(contentbatchitem.FieldDraftID)
+	return u
+}
+
+// SetProcessVideosOnServer sets the "process_videos_on_server" field.
+func (u *ContentBatchItemUpsert) SetProcessVideosOnServer(v bool) *ContentBatchItemUpsert {
+	u.Set(contentbatchitem.FieldProcessVideosOnServer, v)
+	return u
+}
+
+// UpdateProcessVideosOnServer sets the "process_videos_on_server" field to the value that was provided on create.
+func (u *ContentBatchItemUpsert) UpdateProcessVideosOnServer() *ContentBatchItemUpsert {
+	u.SetExcluded(contentbatchitem.FieldProcessVideosOnServer)
+	return u
+}
+
+// ClearProcessVideosOnServer clears the value of the "process_videos_on_server" field.
+func (u *ContentBatchItemUpsert) ClearProcessVideosOnServer() *ContentBatchItemUpsert {
+	u.SetNull(contentbatchitem.FieldProcessVideosOnServer)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *ContentBatchItemUpsert) SetUpdatedAt(v time.Time) *ContentBatchItemUpsert {
+	u.Set(contentbatchitem.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *ContentBatchItemUpsert) UpdateUpdatedAt() *ContentBatchItemUpsert {
+	u.SetExcluded(contentbatchitem.FieldUpdatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.ContentBatchItem.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(contentbatchitem.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *ContentBatchItemUpsertOne) UpdateNewValues() *ContentBatchItemUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(contentbatchitem.FieldID)
+		}
+		if _, exists := u.create.mutation.BatchID(); exists {
+			s.SetIgnore(contentbatchitem.FieldBatchID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(contentbatchitem.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.ImportKey(); exists {
+			s.SetIgnore(contentbatchitem.FieldImportKey)
+		}
+		if _, exists := u.create.mutation.Fingerprint(); exists {
+			s.SetIgnore(contentbatchitem.FieldFingerprint)
+		}
+		if _, exists := u.create.mutation.SourceKey(); exists {
+			s.SetIgnore(contentbatchitem.FieldSourceKey)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(contentbatchitem.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.ContentBatchItem.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *ContentBatchItemUpsertOne) Ignore() *ContentBatchItemUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *ContentBatchItemUpsertOne) DoNothing() *ContentBatchItemUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the ContentBatchItemCreate.OnConflict
+// documentation for more info.
+func (u *ContentBatchItemUpsertOne) Update(set func(*ContentBatchItemUpsert)) *ContentBatchItemUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&ContentBatchItemUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetPosition sets the "position" field.
+func (u *ContentBatchItemUpsertOne) SetPosition(v int) *ContentBatchItemUpsertOne {
+	return u.Update(func(s *ContentBatchItemUpsert) {
+		s.SetPosition(v)
+	})
+}
+
+// AddPosition adds v to the "position" field.
+func (u *ContentBatchItemUpsertOne) AddPosition(v int) *ContentBatchItemUpsertOne {
+	return u.Update(func(s *ContentBatchItemUpsert) {
+		s.AddPosition(v)
+	})
+}
+
+// UpdatePosition sets the "position" field to the value that was provided on create.
+func (u *ContentBatchItemUpsertOne) UpdatePosition() *ContentBatchItemUpsertOne {
+	return u.Update(func(s *ContentBatchItemUpsert) {
+		s.UpdatePosition()
+	})
+}
+
+// SetCaption sets the "caption" field.
+func (u *ContentBatchItemUpsertOne) SetCaption(v string) *ContentBatchItemUpsertOne {
+	return u.Update(func(s *ContentBatchItemUpsert) {
+		s.SetCaption(v)
+	})
+}
+
+// UpdateCaption sets the "caption" field to the value that was provided on create.
+func (u *ContentBatchItemUpsertOne) UpdateCaption() *ContentBatchItemUpsertOne {
+	return u.Update(func(s *ContentBatchItemUpsert) {
+		s.UpdateCaption()
+	})
+}
+
+// SetMedia sets the "media" field.
+func (u *ContentBatchItemUpsertOne) SetMedia(v []schema.BatchMedia) *ContentBatchItemUpsertOne {
+	return u.Update(func(s *ContentBatchItemUpsert) {
+		s.SetMedia(v)
+	})
+}
+
+// UpdateMedia sets the "media" field to the value that was provided on create.
+func (u *ContentBatchItemUpsertOne) UpdateMedia() *ContentBatchItemUpsertOne {
+	return u.Update(func(s *ContentBatchItemUpsert) {
+		s.UpdateMedia()
+	})
+}
+
+// SetChannelConnectionIds sets the "channel_connection_ids" field.
+func (u *ContentBatchItemUpsertOne) SetChannelConnectionIds(v []string) *ContentBatchItemUpsertOne {
+	return u.Update(func(s *ContentBatchItemUpsert) {
+		s.SetChannelConnectionIds(v)
+	})
+}
+
+// UpdateChannelConnectionIds sets the "channel_connection_ids" field to the value that was provided on create.
+func (u *ContentBatchItemUpsertOne) UpdateChannelConnectionIds() *ContentBatchItemUpsertOne {
+	return u.Update(func(s *ContentBatchItemUpsert) {
+		s.UpdateChannelConnectionIds()
+	})
+}
+
+// SetTiming sets the "timing" field.
+func (u *ContentBatchItemUpsertOne) SetTiming(v schema.BatchTiming) *ContentBatchItemUpsertOne {
+	return u.Update(func(s *ContentBatchItemUpsert) {
+		s.SetTiming(v)
+	})
+}
+
+// UpdateTiming sets the "timing" field to the value that was provided on create.
+func (u *ContentBatchItemUpsertOne) UpdateTiming() *ContentBatchItemUpsertOne {
+	return u.Update(func(s *ContentBatchItemUpsert) {
+		s.UpdateTiming()
+	})
+}
+
+// SetGrid sets the "grid" field.
+func (u *ContentBatchItemUpsertOne) SetGrid(v *schema.BatchGrid) *ContentBatchItemUpsertOne {
+	return u.Update(func(s *ContentBatchItemUpsert) {
+		s.SetGrid(v)
+	})
+}
+
+// UpdateGrid sets the "grid" field to the value that was provided on create.
+func (u *ContentBatchItemUpsertOne) UpdateGrid() *ContentBatchItemUpsertOne {
+	return u.Update(func(s *ContentBatchItemUpsert) {
+		s.UpdateGrid()
+	})
+}
+
+// ClearGrid clears the value of the "grid" field.
+func (u *ContentBatchItemUpsertOne) ClearGrid() *ContentBatchItemUpsertOne {
+	return u.Update(func(s *ContentBatchItemUpsert) {
+		s.ClearGrid()
+	})
+}
+
+// SetDraftID sets the "draft_id" field.
+func (u *ContentBatchItemUpsertOne) SetDraftID(v string) *ContentBatchItemUpsertOne {
+	return u.Update(func(s *ContentBatchItemUpsert) {
+		s.SetDraftID(v)
+	})
+}
+
+// UpdateDraftID sets the "draft_id" field to the value that was provided on create.
+func (u *ContentBatchItemUpsertOne) UpdateDraftID() *ContentBatchItemUpsertOne {
+	return u.Update(func(s *ContentBatchItemUpsert) {
+		s.UpdateDraftID()
+	})
+}
+
+// ClearDraftID clears the value of the "draft_id" field.
+func (u *ContentBatchItemUpsertOne) ClearDraftID() *ContentBatchItemUpsertOne {
+	return u.Update(func(s *ContentBatchItemUpsert) {
+		s.ClearDraftID()
+	})
+}
+
+// SetProcessVideosOnServer sets the "process_videos_on_server" field.
+func (u *ContentBatchItemUpsertOne) SetProcessVideosOnServer(v bool) *ContentBatchItemUpsertOne {
+	return u.Update(func(s *ContentBatchItemUpsert) {
+		s.SetProcessVideosOnServer(v)
+	})
+}
+
+// UpdateProcessVideosOnServer sets the "process_videos_on_server" field to the value that was provided on create.
+func (u *ContentBatchItemUpsertOne) UpdateProcessVideosOnServer() *ContentBatchItemUpsertOne {
+	return u.Update(func(s *ContentBatchItemUpsert) {
+		s.UpdateProcessVideosOnServer()
+	})
+}
+
+// ClearProcessVideosOnServer clears the value of the "process_videos_on_server" field.
+func (u *ContentBatchItemUpsertOne) ClearProcessVideosOnServer() *ContentBatchItemUpsertOne {
+	return u.Update(func(s *ContentBatchItemUpsert) {
+		s.ClearProcessVideosOnServer()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *ContentBatchItemUpsertOne) SetUpdatedAt(v time.Time) *ContentBatchItemUpsertOne {
+	return u.Update(func(s *ContentBatchItemUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *ContentBatchItemUpsertOne) UpdateUpdatedAt() *ContentBatchItemUpsertOne {
+	return u.Update(func(s *ContentBatchItemUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *ContentBatchItemUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for ContentBatchItemCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *ContentBatchItemUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *ContentBatchItemUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: ContentBatchItemUpsertOne.ID is not supported by MySQL driver. Use ContentBatchItemUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *ContentBatchItemUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // ContentBatchItemCreateBulk is the builder for creating many ContentBatchItem entities in bulk.
 type ContentBatchItemCreateBulk struct {
 	config
 	err      error
 	builders []*ContentBatchItemCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the ContentBatchItem entities in the database.
@@ -388,6 +832,7 @@ func (_c *ContentBatchItemCreateBulk) Save(ctx context.Context) ([]*ContentBatch
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -434,6 +879,292 @@ func (_c *ContentBatchItemCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *ContentBatchItemCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.ContentBatchItem.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.ContentBatchItemUpsert) {
+//			SetBatchID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *ContentBatchItemCreateBulk) OnConflict(opts ...sql.ConflictOption) *ContentBatchItemUpsertBulk {
+	_c.conflict = opts
+	return &ContentBatchItemUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.ContentBatchItem.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *ContentBatchItemCreateBulk) OnConflictColumns(columns ...string) *ContentBatchItemUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &ContentBatchItemUpsertBulk{
+		create: _c,
+	}
+}
+
+// ContentBatchItemUpsertBulk is the builder for "upsert"-ing
+// a bulk of ContentBatchItem nodes.
+type ContentBatchItemUpsertBulk struct {
+	create *ContentBatchItemCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.ContentBatchItem.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(contentbatchitem.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *ContentBatchItemUpsertBulk) UpdateNewValues() *ContentBatchItemUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(contentbatchitem.FieldID)
+			}
+			if _, exists := b.mutation.BatchID(); exists {
+				s.SetIgnore(contentbatchitem.FieldBatchID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(contentbatchitem.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.ImportKey(); exists {
+				s.SetIgnore(contentbatchitem.FieldImportKey)
+			}
+			if _, exists := b.mutation.Fingerprint(); exists {
+				s.SetIgnore(contentbatchitem.FieldFingerprint)
+			}
+			if _, exists := b.mutation.SourceKey(); exists {
+				s.SetIgnore(contentbatchitem.FieldSourceKey)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(contentbatchitem.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.ContentBatchItem.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *ContentBatchItemUpsertBulk) Ignore() *ContentBatchItemUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *ContentBatchItemUpsertBulk) DoNothing() *ContentBatchItemUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the ContentBatchItemCreateBulk.OnConflict
+// documentation for more info.
+func (u *ContentBatchItemUpsertBulk) Update(set func(*ContentBatchItemUpsert)) *ContentBatchItemUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&ContentBatchItemUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetPosition sets the "position" field.
+func (u *ContentBatchItemUpsertBulk) SetPosition(v int) *ContentBatchItemUpsertBulk {
+	return u.Update(func(s *ContentBatchItemUpsert) {
+		s.SetPosition(v)
+	})
+}
+
+// AddPosition adds v to the "position" field.
+func (u *ContentBatchItemUpsertBulk) AddPosition(v int) *ContentBatchItemUpsertBulk {
+	return u.Update(func(s *ContentBatchItemUpsert) {
+		s.AddPosition(v)
+	})
+}
+
+// UpdatePosition sets the "position" field to the value that was provided on create.
+func (u *ContentBatchItemUpsertBulk) UpdatePosition() *ContentBatchItemUpsertBulk {
+	return u.Update(func(s *ContentBatchItemUpsert) {
+		s.UpdatePosition()
+	})
+}
+
+// SetCaption sets the "caption" field.
+func (u *ContentBatchItemUpsertBulk) SetCaption(v string) *ContentBatchItemUpsertBulk {
+	return u.Update(func(s *ContentBatchItemUpsert) {
+		s.SetCaption(v)
+	})
+}
+
+// UpdateCaption sets the "caption" field to the value that was provided on create.
+func (u *ContentBatchItemUpsertBulk) UpdateCaption() *ContentBatchItemUpsertBulk {
+	return u.Update(func(s *ContentBatchItemUpsert) {
+		s.UpdateCaption()
+	})
+}
+
+// SetMedia sets the "media" field.
+func (u *ContentBatchItemUpsertBulk) SetMedia(v []schema.BatchMedia) *ContentBatchItemUpsertBulk {
+	return u.Update(func(s *ContentBatchItemUpsert) {
+		s.SetMedia(v)
+	})
+}
+
+// UpdateMedia sets the "media" field to the value that was provided on create.
+func (u *ContentBatchItemUpsertBulk) UpdateMedia() *ContentBatchItemUpsertBulk {
+	return u.Update(func(s *ContentBatchItemUpsert) {
+		s.UpdateMedia()
+	})
+}
+
+// SetChannelConnectionIds sets the "channel_connection_ids" field.
+func (u *ContentBatchItemUpsertBulk) SetChannelConnectionIds(v []string) *ContentBatchItemUpsertBulk {
+	return u.Update(func(s *ContentBatchItemUpsert) {
+		s.SetChannelConnectionIds(v)
+	})
+}
+
+// UpdateChannelConnectionIds sets the "channel_connection_ids" field to the value that was provided on create.
+func (u *ContentBatchItemUpsertBulk) UpdateChannelConnectionIds() *ContentBatchItemUpsertBulk {
+	return u.Update(func(s *ContentBatchItemUpsert) {
+		s.UpdateChannelConnectionIds()
+	})
+}
+
+// SetTiming sets the "timing" field.
+func (u *ContentBatchItemUpsertBulk) SetTiming(v schema.BatchTiming) *ContentBatchItemUpsertBulk {
+	return u.Update(func(s *ContentBatchItemUpsert) {
+		s.SetTiming(v)
+	})
+}
+
+// UpdateTiming sets the "timing" field to the value that was provided on create.
+func (u *ContentBatchItemUpsertBulk) UpdateTiming() *ContentBatchItemUpsertBulk {
+	return u.Update(func(s *ContentBatchItemUpsert) {
+		s.UpdateTiming()
+	})
+}
+
+// SetGrid sets the "grid" field.
+func (u *ContentBatchItemUpsertBulk) SetGrid(v *schema.BatchGrid) *ContentBatchItemUpsertBulk {
+	return u.Update(func(s *ContentBatchItemUpsert) {
+		s.SetGrid(v)
+	})
+}
+
+// UpdateGrid sets the "grid" field to the value that was provided on create.
+func (u *ContentBatchItemUpsertBulk) UpdateGrid() *ContentBatchItemUpsertBulk {
+	return u.Update(func(s *ContentBatchItemUpsert) {
+		s.UpdateGrid()
+	})
+}
+
+// ClearGrid clears the value of the "grid" field.
+func (u *ContentBatchItemUpsertBulk) ClearGrid() *ContentBatchItemUpsertBulk {
+	return u.Update(func(s *ContentBatchItemUpsert) {
+		s.ClearGrid()
+	})
+}
+
+// SetDraftID sets the "draft_id" field.
+func (u *ContentBatchItemUpsertBulk) SetDraftID(v string) *ContentBatchItemUpsertBulk {
+	return u.Update(func(s *ContentBatchItemUpsert) {
+		s.SetDraftID(v)
+	})
+}
+
+// UpdateDraftID sets the "draft_id" field to the value that was provided on create.
+func (u *ContentBatchItemUpsertBulk) UpdateDraftID() *ContentBatchItemUpsertBulk {
+	return u.Update(func(s *ContentBatchItemUpsert) {
+		s.UpdateDraftID()
+	})
+}
+
+// ClearDraftID clears the value of the "draft_id" field.
+func (u *ContentBatchItemUpsertBulk) ClearDraftID() *ContentBatchItemUpsertBulk {
+	return u.Update(func(s *ContentBatchItemUpsert) {
+		s.ClearDraftID()
+	})
+}
+
+// SetProcessVideosOnServer sets the "process_videos_on_server" field.
+func (u *ContentBatchItemUpsertBulk) SetProcessVideosOnServer(v bool) *ContentBatchItemUpsertBulk {
+	return u.Update(func(s *ContentBatchItemUpsert) {
+		s.SetProcessVideosOnServer(v)
+	})
+}
+
+// UpdateProcessVideosOnServer sets the "process_videos_on_server" field to the value that was provided on create.
+func (u *ContentBatchItemUpsertBulk) UpdateProcessVideosOnServer() *ContentBatchItemUpsertBulk {
+	return u.Update(func(s *ContentBatchItemUpsert) {
+		s.UpdateProcessVideosOnServer()
+	})
+}
+
+// ClearProcessVideosOnServer clears the value of the "process_videos_on_server" field.
+func (u *ContentBatchItemUpsertBulk) ClearProcessVideosOnServer() *ContentBatchItemUpsertBulk {
+	return u.Update(func(s *ContentBatchItemUpsert) {
+		s.ClearProcessVideosOnServer()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *ContentBatchItemUpsertBulk) SetUpdatedAt(v time.Time) *ContentBatchItemUpsertBulk {
+	return u.Update(func(s *ContentBatchItemUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *ContentBatchItemUpsertBulk) UpdateUpdatedAt() *ContentBatchItemUpsertBulk {
+	return u.Update(func(s *ContentBatchItemUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *ContentBatchItemUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the ContentBatchItemCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for ContentBatchItemCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *ContentBatchItemUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

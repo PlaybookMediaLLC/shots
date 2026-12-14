@@ -18,8 +18,9 @@ import (
 // CaptureAuthAttemptUpdate is the builder for updating CaptureAuthAttempt entities.
 type CaptureAuthAttemptUpdate struct {
 	config
-	hooks    []Hook
-	mutation *CaptureAuthAttemptMutation
+	hooks     []Hook
+	mutation  *CaptureAuthAttemptMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the CaptureAuthAttemptUpdate builder.
@@ -274,6 +275,12 @@ func (_u *CaptureAuthAttemptUpdate) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *CaptureAuthAttemptUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *CaptureAuthAttemptUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *CaptureAuthAttemptUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -349,6 +356,7 @@ func (_u *CaptureAuthAttemptUpdate) sqlSave(ctx context.Context) (_node int, err
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(captureauthattempt.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{captureauthattempt.Label}
@@ -364,9 +372,10 @@ func (_u *CaptureAuthAttemptUpdate) sqlSave(ctx context.Context) (_node int, err
 // CaptureAuthAttemptUpdateOne is the builder for updating a single CaptureAuthAttempt entity.
 type CaptureAuthAttemptUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *CaptureAuthAttemptMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *CaptureAuthAttemptMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetState sets the "state" field.
@@ -628,6 +637,12 @@ func (_u *CaptureAuthAttemptUpdateOne) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *CaptureAuthAttemptUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *CaptureAuthAttemptUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *CaptureAuthAttemptUpdateOne) sqlSave(ctx context.Context) (_node *CaptureAuthAttempt, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -720,6 +735,7 @@ func (_u *CaptureAuthAttemptUpdateOne) sqlSave(ctx context.Context) (_node *Capt
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(captureauthattempt.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &CaptureAuthAttempt{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

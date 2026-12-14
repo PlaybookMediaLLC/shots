@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/brandkit"
@@ -18,6 +20,7 @@ type BrandKitCreate struct {
 	config
 	mutation *BrandKitMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -200,6 +203,7 @@ func (_c *BrandKitCreate) createSpec() (*BrandKit, *sqlgraph.CreateSpec) {
 		_node = &BrandKit{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(brandkit.Table, sqlgraph.NewFieldSpec(brandkit.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -235,11 +239,296 @@ func (_c *BrandKitCreate) createSpec() (*BrandKit, *sqlgraph.CreateSpec) {
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.BrandKit.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.BrandKitUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *BrandKitCreate) OnConflict(opts ...sql.ConflictOption) *BrandKitUpsertOne {
+	_c.conflict = opts
+	return &BrandKitUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.BrandKit.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *BrandKitCreate) OnConflictColumns(columns ...string) *BrandKitUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &BrandKitUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// BrandKitUpsertOne is the builder for "upsert"-ing
+	//  one BrandKit node.
+	BrandKitUpsertOne struct {
+		create *BrandKitCreate
+	}
+
+	// BrandKitUpsert is the "OnConflict" setter.
+	BrandKitUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetName sets the "name" field.
+func (u *BrandKitUpsert) SetName(v string) *BrandKitUpsert {
+	u.Set(brandkit.FieldName, v)
+	return u
+}
+
+// UpdateName sets the "name" field to the value that was provided on create.
+func (u *BrandKitUpsert) UpdateName() *BrandKitUpsert {
+	u.SetExcluded(brandkit.FieldName)
+	return u
+}
+
+// SetVersion sets the "version" field.
+func (u *BrandKitUpsert) SetVersion(v int) *BrandKitUpsert {
+	u.Set(brandkit.FieldVersion, v)
+	return u
+}
+
+// UpdateVersion sets the "version" field to the value that was provided on create.
+func (u *BrandKitUpsert) UpdateVersion() *BrandKitUpsert {
+	u.SetExcluded(brandkit.FieldVersion)
+	return u
+}
+
+// AddVersion adds v to the "version" field.
+func (u *BrandKitUpsert) AddVersion(v int) *BrandKitUpsert {
+	u.Add(brandkit.FieldVersion, v)
+	return u
+}
+
+// SetDefinition sets the "definition" field.
+func (u *BrandKitUpsert) SetDefinition(v map[string]interface{}) *BrandKitUpsert {
+	u.Set(brandkit.FieldDefinition, v)
+	return u
+}
+
+// UpdateDefinition sets the "definition" field to the value that was provided on create.
+func (u *BrandKitUpsert) UpdateDefinition() *BrandKitUpsert {
+	u.SetExcluded(brandkit.FieldDefinition)
+	return u
+}
+
+// SetStatus sets the "status" field.
+func (u *BrandKitUpsert) SetStatus(v brandkit.Status) *BrandKitUpsert {
+	u.Set(brandkit.FieldStatus, v)
+	return u
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *BrandKitUpsert) UpdateStatus() *BrandKitUpsert {
+	u.SetExcluded(brandkit.FieldStatus)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *BrandKitUpsert) SetUpdatedAt(v time.Time) *BrandKitUpsert {
+	u.Set(brandkit.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *BrandKitUpsert) UpdateUpdatedAt() *BrandKitUpsert {
+	u.SetExcluded(brandkit.FieldUpdatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.BrandKit.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(brandkit.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *BrandKitUpsertOne) UpdateNewValues() *BrandKitUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(brandkit.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(brandkit.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(brandkit.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.BrandKit.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *BrandKitUpsertOne) Ignore() *BrandKitUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *BrandKitUpsertOne) DoNothing() *BrandKitUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the BrandKitCreate.OnConflict
+// documentation for more info.
+func (u *BrandKitUpsertOne) Update(set func(*BrandKitUpsert)) *BrandKitUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&BrandKitUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetName sets the "name" field.
+func (u *BrandKitUpsertOne) SetName(v string) *BrandKitUpsertOne {
+	return u.Update(func(s *BrandKitUpsert) {
+		s.SetName(v)
+	})
+}
+
+// UpdateName sets the "name" field to the value that was provided on create.
+func (u *BrandKitUpsertOne) UpdateName() *BrandKitUpsertOne {
+	return u.Update(func(s *BrandKitUpsert) {
+		s.UpdateName()
+	})
+}
+
+// SetVersion sets the "version" field.
+func (u *BrandKitUpsertOne) SetVersion(v int) *BrandKitUpsertOne {
+	return u.Update(func(s *BrandKitUpsert) {
+		s.SetVersion(v)
+	})
+}
+
+// AddVersion adds v to the "version" field.
+func (u *BrandKitUpsertOne) AddVersion(v int) *BrandKitUpsertOne {
+	return u.Update(func(s *BrandKitUpsert) {
+		s.AddVersion(v)
+	})
+}
+
+// UpdateVersion sets the "version" field to the value that was provided on create.
+func (u *BrandKitUpsertOne) UpdateVersion() *BrandKitUpsertOne {
+	return u.Update(func(s *BrandKitUpsert) {
+		s.UpdateVersion()
+	})
+}
+
+// SetDefinition sets the "definition" field.
+func (u *BrandKitUpsertOne) SetDefinition(v map[string]interface{}) *BrandKitUpsertOne {
+	return u.Update(func(s *BrandKitUpsert) {
+		s.SetDefinition(v)
+	})
+}
+
+// UpdateDefinition sets the "definition" field to the value that was provided on create.
+func (u *BrandKitUpsertOne) UpdateDefinition() *BrandKitUpsertOne {
+	return u.Update(func(s *BrandKitUpsert) {
+		s.UpdateDefinition()
+	})
+}
+
+// SetStatus sets the "status" field.
+func (u *BrandKitUpsertOne) SetStatus(v brandkit.Status) *BrandKitUpsertOne {
+	return u.Update(func(s *BrandKitUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *BrandKitUpsertOne) UpdateStatus() *BrandKitUpsertOne {
+	return u.Update(func(s *BrandKitUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *BrandKitUpsertOne) SetUpdatedAt(v time.Time) *BrandKitUpsertOne {
+	return u.Update(func(s *BrandKitUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *BrandKitUpsertOne) UpdateUpdatedAt() *BrandKitUpsertOne {
+	return u.Update(func(s *BrandKitUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *BrandKitUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for BrandKitCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *BrandKitUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *BrandKitUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: BrandKitUpsertOne.ID is not supported by MySQL driver. Use BrandKitUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *BrandKitUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // BrandKitCreateBulk is the builder for creating many BrandKit entities in bulk.
 type BrandKitCreateBulk struct {
 	config
 	err      error
 	builders []*BrandKitCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the BrandKit entities in the database.
@@ -269,6 +558,7 @@ func (_c *BrandKitCreateBulk) Save(ctx context.Context) ([]*BrandKit, error) {
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -315,6 +605,203 @@ func (_c *BrandKitCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *BrandKitCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.BrandKit.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.BrandKitUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *BrandKitCreateBulk) OnConflict(opts ...sql.ConflictOption) *BrandKitUpsertBulk {
+	_c.conflict = opts
+	return &BrandKitUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.BrandKit.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *BrandKitCreateBulk) OnConflictColumns(columns ...string) *BrandKitUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &BrandKitUpsertBulk{
+		create: _c,
+	}
+}
+
+// BrandKitUpsertBulk is the builder for "upsert"-ing
+// a bulk of BrandKit nodes.
+type BrandKitUpsertBulk struct {
+	create *BrandKitCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.BrandKit.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(brandkit.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *BrandKitUpsertBulk) UpdateNewValues() *BrandKitUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(brandkit.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(brandkit.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(brandkit.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.BrandKit.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *BrandKitUpsertBulk) Ignore() *BrandKitUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *BrandKitUpsertBulk) DoNothing() *BrandKitUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the BrandKitCreateBulk.OnConflict
+// documentation for more info.
+func (u *BrandKitUpsertBulk) Update(set func(*BrandKitUpsert)) *BrandKitUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&BrandKitUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetName sets the "name" field.
+func (u *BrandKitUpsertBulk) SetName(v string) *BrandKitUpsertBulk {
+	return u.Update(func(s *BrandKitUpsert) {
+		s.SetName(v)
+	})
+}
+
+// UpdateName sets the "name" field to the value that was provided on create.
+func (u *BrandKitUpsertBulk) UpdateName() *BrandKitUpsertBulk {
+	return u.Update(func(s *BrandKitUpsert) {
+		s.UpdateName()
+	})
+}
+
+// SetVersion sets the "version" field.
+func (u *BrandKitUpsertBulk) SetVersion(v int) *BrandKitUpsertBulk {
+	return u.Update(func(s *BrandKitUpsert) {
+		s.SetVersion(v)
+	})
+}
+
+// AddVersion adds v to the "version" field.
+func (u *BrandKitUpsertBulk) AddVersion(v int) *BrandKitUpsertBulk {
+	return u.Update(func(s *BrandKitUpsert) {
+		s.AddVersion(v)
+	})
+}
+
+// UpdateVersion sets the "version" field to the value that was provided on create.
+func (u *BrandKitUpsertBulk) UpdateVersion() *BrandKitUpsertBulk {
+	return u.Update(func(s *BrandKitUpsert) {
+		s.UpdateVersion()
+	})
+}
+
+// SetDefinition sets the "definition" field.
+func (u *BrandKitUpsertBulk) SetDefinition(v map[string]interface{}) *BrandKitUpsertBulk {
+	return u.Update(func(s *BrandKitUpsert) {
+		s.SetDefinition(v)
+	})
+}
+
+// UpdateDefinition sets the "definition" field to the value that was provided on create.
+func (u *BrandKitUpsertBulk) UpdateDefinition() *BrandKitUpsertBulk {
+	return u.Update(func(s *BrandKitUpsert) {
+		s.UpdateDefinition()
+	})
+}
+
+// SetStatus sets the "status" field.
+func (u *BrandKitUpsertBulk) SetStatus(v brandkit.Status) *BrandKitUpsertBulk {
+	return u.Update(func(s *BrandKitUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *BrandKitUpsertBulk) UpdateStatus() *BrandKitUpsertBulk {
+	return u.Update(func(s *BrandKitUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *BrandKitUpsertBulk) SetUpdatedAt(v time.Time) *BrandKitUpsertBulk {
+	return u.Update(func(s *BrandKitUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *BrandKitUpsertBulk) UpdateUpdatedAt() *BrandKitUpsertBulk {
+	return u.Update(func(s *BrandKitUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *BrandKitUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the BrandKitCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for BrandKitCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *BrandKitUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

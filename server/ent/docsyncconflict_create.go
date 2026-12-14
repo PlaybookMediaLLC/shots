@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/docsyncconflict"
@@ -18,6 +20,7 @@ type DocSyncConflictCreate struct {
 	config
 	mutation *DocSyncConflictMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -424,6 +427,7 @@ func (_c *DocSyncConflictCreate) createSpec() (*DocSyncConflict, *sqlgraph.Creat
 		_node = &DocSyncConflict{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(docsyncconflict.Table, sqlgraph.NewFieldSpec(docsyncconflict.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -511,11 +515,679 @@ func (_c *DocSyncConflictCreate) createSpec() (*DocSyncConflict, *sqlgraph.Creat
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.DocSyncConflict.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.DocSyncConflictUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *DocSyncConflictCreate) OnConflict(opts ...sql.ConflictOption) *DocSyncConflictUpsertOne {
+	_c.conflict = opts
+	return &DocSyncConflictUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.DocSyncConflict.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *DocSyncConflictCreate) OnConflictColumns(columns ...string) *DocSyncConflictUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &DocSyncConflictUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// DocSyncConflictUpsertOne is the builder for "upsert"-ing
+	//  one DocSyncConflict node.
+	DocSyncConflictUpsertOne struct {
+		create *DocSyncConflictCreate
+	}
+
+	// DocSyncConflictUpsert is the "OnConflict" setter.
+	DocSyncConflictUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetBaseMarkdown sets the "base_markdown" field.
+func (u *DocSyncConflictUpsert) SetBaseMarkdown(v string) *DocSyncConflictUpsert {
+	u.Set(docsyncconflict.FieldBaseMarkdown, v)
+	return u
+}
+
+// UpdateBaseMarkdown sets the "base_markdown" field to the value that was provided on create.
+func (u *DocSyncConflictUpsert) UpdateBaseMarkdown() *DocSyncConflictUpsert {
+	u.SetExcluded(docsyncconflict.FieldBaseMarkdown)
+	return u
+}
+
+// SetBaseObjectKey sets the "base_object_key" field.
+func (u *DocSyncConflictUpsert) SetBaseObjectKey(v string) *DocSyncConflictUpsert {
+	u.Set(docsyncconflict.FieldBaseObjectKey, v)
+	return u
+}
+
+// UpdateBaseObjectKey sets the "base_object_key" field to the value that was provided on create.
+func (u *DocSyncConflictUpsert) UpdateBaseObjectKey() *DocSyncConflictUpsert {
+	u.SetExcluded(docsyncconflict.FieldBaseObjectKey)
+	return u
+}
+
+// ClearBaseObjectKey clears the value of the "base_object_key" field.
+func (u *DocSyncConflictUpsert) ClearBaseObjectKey() *DocSyncConflictUpsert {
+	u.SetNull(docsyncconflict.FieldBaseObjectKey)
+	return u
+}
+
+// SetBaseSha256 sets the "base_sha256" field.
+func (u *DocSyncConflictUpsert) SetBaseSha256(v string) *DocSyncConflictUpsert {
+	u.Set(docsyncconflict.FieldBaseSha256, v)
+	return u
+}
+
+// UpdateBaseSha256 sets the "base_sha256" field to the value that was provided on create.
+func (u *DocSyncConflictUpsert) UpdateBaseSha256() *DocSyncConflictUpsert {
+	u.SetExcluded(docsyncconflict.FieldBaseSha256)
+	return u
+}
+
+// SetLocalMarkdown sets the "local_markdown" field.
+func (u *DocSyncConflictUpsert) SetLocalMarkdown(v string) *DocSyncConflictUpsert {
+	u.Set(docsyncconflict.FieldLocalMarkdown, v)
+	return u
+}
+
+// UpdateLocalMarkdown sets the "local_markdown" field to the value that was provided on create.
+func (u *DocSyncConflictUpsert) UpdateLocalMarkdown() *DocSyncConflictUpsert {
+	u.SetExcluded(docsyncconflict.FieldLocalMarkdown)
+	return u
+}
+
+// SetLocalObjectKey sets the "local_object_key" field.
+func (u *DocSyncConflictUpsert) SetLocalObjectKey(v string) *DocSyncConflictUpsert {
+	u.Set(docsyncconflict.FieldLocalObjectKey, v)
+	return u
+}
+
+// UpdateLocalObjectKey sets the "local_object_key" field to the value that was provided on create.
+func (u *DocSyncConflictUpsert) UpdateLocalObjectKey() *DocSyncConflictUpsert {
+	u.SetExcluded(docsyncconflict.FieldLocalObjectKey)
+	return u
+}
+
+// ClearLocalObjectKey clears the value of the "local_object_key" field.
+func (u *DocSyncConflictUpsert) ClearLocalObjectKey() *DocSyncConflictUpsert {
+	u.SetNull(docsyncconflict.FieldLocalObjectKey)
+	return u
+}
+
+// SetLocalSha256 sets the "local_sha256" field.
+func (u *DocSyncConflictUpsert) SetLocalSha256(v string) *DocSyncConflictUpsert {
+	u.Set(docsyncconflict.FieldLocalSha256, v)
+	return u
+}
+
+// UpdateLocalSha256 sets the "local_sha256" field to the value that was provided on create.
+func (u *DocSyncConflictUpsert) UpdateLocalSha256() *DocSyncConflictUpsert {
+	u.SetExcluded(docsyncconflict.FieldLocalSha256)
+	return u
+}
+
+// SetRemoteMarkdown sets the "remote_markdown" field.
+func (u *DocSyncConflictUpsert) SetRemoteMarkdown(v string) *DocSyncConflictUpsert {
+	u.Set(docsyncconflict.FieldRemoteMarkdown, v)
+	return u
+}
+
+// UpdateRemoteMarkdown sets the "remote_markdown" field to the value that was provided on create.
+func (u *DocSyncConflictUpsert) UpdateRemoteMarkdown() *DocSyncConflictUpsert {
+	u.SetExcluded(docsyncconflict.FieldRemoteMarkdown)
+	return u
+}
+
+// SetRemoteObjectKey sets the "remote_object_key" field.
+func (u *DocSyncConflictUpsert) SetRemoteObjectKey(v string) *DocSyncConflictUpsert {
+	u.Set(docsyncconflict.FieldRemoteObjectKey, v)
+	return u
+}
+
+// UpdateRemoteObjectKey sets the "remote_object_key" field to the value that was provided on create.
+func (u *DocSyncConflictUpsert) UpdateRemoteObjectKey() *DocSyncConflictUpsert {
+	u.SetExcluded(docsyncconflict.FieldRemoteObjectKey)
+	return u
+}
+
+// ClearRemoteObjectKey clears the value of the "remote_object_key" field.
+func (u *DocSyncConflictUpsert) ClearRemoteObjectKey() *DocSyncConflictUpsert {
+	u.SetNull(docsyncconflict.FieldRemoteObjectKey)
+	return u
+}
+
+// SetRemoteSha256 sets the "remote_sha256" field.
+func (u *DocSyncConflictUpsert) SetRemoteSha256(v string) *DocSyncConflictUpsert {
+	u.Set(docsyncconflict.FieldRemoteSha256, v)
+	return u
+}
+
+// UpdateRemoteSha256 sets the "remote_sha256" field to the value that was provided on create.
+func (u *DocSyncConflictUpsert) UpdateRemoteSha256() *DocSyncConflictUpsert {
+	u.SetExcluded(docsyncconflict.FieldRemoteSha256)
+	return u
+}
+
+// SetRemoteVersion sets the "remote_version" field.
+func (u *DocSyncConflictUpsert) SetRemoteVersion(v string) *DocSyncConflictUpsert {
+	u.Set(docsyncconflict.FieldRemoteVersion, v)
+	return u
+}
+
+// UpdateRemoteVersion sets the "remote_version" field to the value that was provided on create.
+func (u *DocSyncConflictUpsert) UpdateRemoteVersion() *DocSyncConflictUpsert {
+	u.SetExcluded(docsyncconflict.FieldRemoteVersion)
+	return u
+}
+
+// SetRemoteUpdatedAt sets the "remote_updated_at" field.
+func (u *DocSyncConflictUpsert) SetRemoteUpdatedAt(v time.Time) *DocSyncConflictUpsert {
+	u.Set(docsyncconflict.FieldRemoteUpdatedAt, v)
+	return u
+}
+
+// UpdateRemoteUpdatedAt sets the "remote_updated_at" field to the value that was provided on create.
+func (u *DocSyncConflictUpsert) UpdateRemoteUpdatedAt() *DocSyncConflictUpsert {
+	u.SetExcluded(docsyncconflict.FieldRemoteUpdatedAt)
+	return u
+}
+
+// ClearRemoteUpdatedAt clears the value of the "remote_updated_at" field.
+func (u *DocSyncConflictUpsert) ClearRemoteUpdatedAt() *DocSyncConflictUpsert {
+	u.SetNull(docsyncconflict.FieldRemoteUpdatedAt)
+	return u
+}
+
+// SetAutoMergeAvailable sets the "auto_merge_available" field.
+func (u *DocSyncConflictUpsert) SetAutoMergeAvailable(v bool) *DocSyncConflictUpsert {
+	u.Set(docsyncconflict.FieldAutoMergeAvailable, v)
+	return u
+}
+
+// UpdateAutoMergeAvailable sets the "auto_merge_available" field to the value that was provided on create.
+func (u *DocSyncConflictUpsert) UpdateAutoMergeAvailable() *DocSyncConflictUpsert {
+	u.SetExcluded(docsyncconflict.FieldAutoMergeAvailable)
+	return u
+}
+
+// SetAutoMergedMarkdown sets the "auto_merged_markdown" field.
+func (u *DocSyncConflictUpsert) SetAutoMergedMarkdown(v string) *DocSyncConflictUpsert {
+	u.Set(docsyncconflict.FieldAutoMergedMarkdown, v)
+	return u
+}
+
+// UpdateAutoMergedMarkdown sets the "auto_merged_markdown" field to the value that was provided on create.
+func (u *DocSyncConflictUpsert) UpdateAutoMergedMarkdown() *DocSyncConflictUpsert {
+	u.SetExcluded(docsyncconflict.FieldAutoMergedMarkdown)
+	return u
+}
+
+// ClearAutoMergedMarkdown clears the value of the "auto_merged_markdown" field.
+func (u *DocSyncConflictUpsert) ClearAutoMergedMarkdown() *DocSyncConflictUpsert {
+	u.SetNull(docsyncconflict.FieldAutoMergedMarkdown)
+	return u
+}
+
+// SetAutoMergedObjectKey sets the "auto_merged_object_key" field.
+func (u *DocSyncConflictUpsert) SetAutoMergedObjectKey(v string) *DocSyncConflictUpsert {
+	u.Set(docsyncconflict.FieldAutoMergedObjectKey, v)
+	return u
+}
+
+// UpdateAutoMergedObjectKey sets the "auto_merged_object_key" field to the value that was provided on create.
+func (u *DocSyncConflictUpsert) UpdateAutoMergedObjectKey() *DocSyncConflictUpsert {
+	u.SetExcluded(docsyncconflict.FieldAutoMergedObjectKey)
+	return u
+}
+
+// ClearAutoMergedObjectKey clears the value of the "auto_merged_object_key" field.
+func (u *DocSyncConflictUpsert) ClearAutoMergedObjectKey() *DocSyncConflictUpsert {
+	u.SetNull(docsyncconflict.FieldAutoMergedObjectKey)
+	return u
+}
+
+// SetResolvedAt sets the "resolved_at" field.
+func (u *DocSyncConflictUpsert) SetResolvedAt(v time.Time) *DocSyncConflictUpsert {
+	u.Set(docsyncconflict.FieldResolvedAt, v)
+	return u
+}
+
+// UpdateResolvedAt sets the "resolved_at" field to the value that was provided on create.
+func (u *DocSyncConflictUpsert) UpdateResolvedAt() *DocSyncConflictUpsert {
+	u.SetExcluded(docsyncconflict.FieldResolvedAt)
+	return u
+}
+
+// ClearResolvedAt clears the value of the "resolved_at" field.
+func (u *DocSyncConflictUpsert) ClearResolvedAt() *DocSyncConflictUpsert {
+	u.SetNull(docsyncconflict.FieldResolvedAt)
+	return u
+}
+
+// SetResolutionStrategy sets the "resolution_strategy" field.
+func (u *DocSyncConflictUpsert) SetResolutionStrategy(v string) *DocSyncConflictUpsert {
+	u.Set(docsyncconflict.FieldResolutionStrategy, v)
+	return u
+}
+
+// UpdateResolutionStrategy sets the "resolution_strategy" field to the value that was provided on create.
+func (u *DocSyncConflictUpsert) UpdateResolutionStrategy() *DocSyncConflictUpsert {
+	u.SetExcluded(docsyncconflict.FieldResolutionStrategy)
+	return u
+}
+
+// ClearResolutionStrategy clears the value of the "resolution_strategy" field.
+func (u *DocSyncConflictUpsert) ClearResolutionStrategy() *DocSyncConflictUpsert {
+	u.SetNull(docsyncconflict.FieldResolutionStrategy)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.DocSyncConflict.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(docsyncconflict.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *DocSyncConflictUpsertOne) UpdateNewValues() *DocSyncConflictUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(docsyncconflict.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(docsyncconflict.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.OwnerUserID(); exists {
+			s.SetIgnore(docsyncconflict.FieldOwnerUserID)
+		}
+		if _, exists := u.create.mutation.ItemID(); exists {
+			s.SetIgnore(docsyncconflict.FieldItemID)
+		}
+		if _, exists := u.create.mutation.DetectedAt(); exists {
+			s.SetIgnore(docsyncconflict.FieldDetectedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.DocSyncConflict.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *DocSyncConflictUpsertOne) Ignore() *DocSyncConflictUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *DocSyncConflictUpsertOne) DoNothing() *DocSyncConflictUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the DocSyncConflictCreate.OnConflict
+// documentation for more info.
+func (u *DocSyncConflictUpsertOne) Update(set func(*DocSyncConflictUpsert)) *DocSyncConflictUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&DocSyncConflictUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetBaseMarkdown sets the "base_markdown" field.
+func (u *DocSyncConflictUpsertOne) SetBaseMarkdown(v string) *DocSyncConflictUpsertOne {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.SetBaseMarkdown(v)
+	})
+}
+
+// UpdateBaseMarkdown sets the "base_markdown" field to the value that was provided on create.
+func (u *DocSyncConflictUpsertOne) UpdateBaseMarkdown() *DocSyncConflictUpsertOne {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.UpdateBaseMarkdown()
+	})
+}
+
+// SetBaseObjectKey sets the "base_object_key" field.
+func (u *DocSyncConflictUpsertOne) SetBaseObjectKey(v string) *DocSyncConflictUpsertOne {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.SetBaseObjectKey(v)
+	})
+}
+
+// UpdateBaseObjectKey sets the "base_object_key" field to the value that was provided on create.
+func (u *DocSyncConflictUpsertOne) UpdateBaseObjectKey() *DocSyncConflictUpsertOne {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.UpdateBaseObjectKey()
+	})
+}
+
+// ClearBaseObjectKey clears the value of the "base_object_key" field.
+func (u *DocSyncConflictUpsertOne) ClearBaseObjectKey() *DocSyncConflictUpsertOne {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.ClearBaseObjectKey()
+	})
+}
+
+// SetBaseSha256 sets the "base_sha256" field.
+func (u *DocSyncConflictUpsertOne) SetBaseSha256(v string) *DocSyncConflictUpsertOne {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.SetBaseSha256(v)
+	})
+}
+
+// UpdateBaseSha256 sets the "base_sha256" field to the value that was provided on create.
+func (u *DocSyncConflictUpsertOne) UpdateBaseSha256() *DocSyncConflictUpsertOne {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.UpdateBaseSha256()
+	})
+}
+
+// SetLocalMarkdown sets the "local_markdown" field.
+func (u *DocSyncConflictUpsertOne) SetLocalMarkdown(v string) *DocSyncConflictUpsertOne {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.SetLocalMarkdown(v)
+	})
+}
+
+// UpdateLocalMarkdown sets the "local_markdown" field to the value that was provided on create.
+func (u *DocSyncConflictUpsertOne) UpdateLocalMarkdown() *DocSyncConflictUpsertOne {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.UpdateLocalMarkdown()
+	})
+}
+
+// SetLocalObjectKey sets the "local_object_key" field.
+func (u *DocSyncConflictUpsertOne) SetLocalObjectKey(v string) *DocSyncConflictUpsertOne {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.SetLocalObjectKey(v)
+	})
+}
+
+// UpdateLocalObjectKey sets the "local_object_key" field to the value that was provided on create.
+func (u *DocSyncConflictUpsertOne) UpdateLocalObjectKey() *DocSyncConflictUpsertOne {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.UpdateLocalObjectKey()
+	})
+}
+
+// ClearLocalObjectKey clears the value of the "local_object_key" field.
+func (u *DocSyncConflictUpsertOne) ClearLocalObjectKey() *DocSyncConflictUpsertOne {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.ClearLocalObjectKey()
+	})
+}
+
+// SetLocalSha256 sets the "local_sha256" field.
+func (u *DocSyncConflictUpsertOne) SetLocalSha256(v string) *DocSyncConflictUpsertOne {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.SetLocalSha256(v)
+	})
+}
+
+// UpdateLocalSha256 sets the "local_sha256" field to the value that was provided on create.
+func (u *DocSyncConflictUpsertOne) UpdateLocalSha256() *DocSyncConflictUpsertOne {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.UpdateLocalSha256()
+	})
+}
+
+// SetRemoteMarkdown sets the "remote_markdown" field.
+func (u *DocSyncConflictUpsertOne) SetRemoteMarkdown(v string) *DocSyncConflictUpsertOne {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.SetRemoteMarkdown(v)
+	})
+}
+
+// UpdateRemoteMarkdown sets the "remote_markdown" field to the value that was provided on create.
+func (u *DocSyncConflictUpsertOne) UpdateRemoteMarkdown() *DocSyncConflictUpsertOne {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.UpdateRemoteMarkdown()
+	})
+}
+
+// SetRemoteObjectKey sets the "remote_object_key" field.
+func (u *DocSyncConflictUpsertOne) SetRemoteObjectKey(v string) *DocSyncConflictUpsertOne {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.SetRemoteObjectKey(v)
+	})
+}
+
+// UpdateRemoteObjectKey sets the "remote_object_key" field to the value that was provided on create.
+func (u *DocSyncConflictUpsertOne) UpdateRemoteObjectKey() *DocSyncConflictUpsertOne {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.UpdateRemoteObjectKey()
+	})
+}
+
+// ClearRemoteObjectKey clears the value of the "remote_object_key" field.
+func (u *DocSyncConflictUpsertOne) ClearRemoteObjectKey() *DocSyncConflictUpsertOne {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.ClearRemoteObjectKey()
+	})
+}
+
+// SetRemoteSha256 sets the "remote_sha256" field.
+func (u *DocSyncConflictUpsertOne) SetRemoteSha256(v string) *DocSyncConflictUpsertOne {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.SetRemoteSha256(v)
+	})
+}
+
+// UpdateRemoteSha256 sets the "remote_sha256" field to the value that was provided on create.
+func (u *DocSyncConflictUpsertOne) UpdateRemoteSha256() *DocSyncConflictUpsertOne {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.UpdateRemoteSha256()
+	})
+}
+
+// SetRemoteVersion sets the "remote_version" field.
+func (u *DocSyncConflictUpsertOne) SetRemoteVersion(v string) *DocSyncConflictUpsertOne {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.SetRemoteVersion(v)
+	})
+}
+
+// UpdateRemoteVersion sets the "remote_version" field to the value that was provided on create.
+func (u *DocSyncConflictUpsertOne) UpdateRemoteVersion() *DocSyncConflictUpsertOne {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.UpdateRemoteVersion()
+	})
+}
+
+// SetRemoteUpdatedAt sets the "remote_updated_at" field.
+func (u *DocSyncConflictUpsertOne) SetRemoteUpdatedAt(v time.Time) *DocSyncConflictUpsertOne {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.SetRemoteUpdatedAt(v)
+	})
+}
+
+// UpdateRemoteUpdatedAt sets the "remote_updated_at" field to the value that was provided on create.
+func (u *DocSyncConflictUpsertOne) UpdateRemoteUpdatedAt() *DocSyncConflictUpsertOne {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.UpdateRemoteUpdatedAt()
+	})
+}
+
+// ClearRemoteUpdatedAt clears the value of the "remote_updated_at" field.
+func (u *DocSyncConflictUpsertOne) ClearRemoteUpdatedAt() *DocSyncConflictUpsertOne {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.ClearRemoteUpdatedAt()
+	})
+}
+
+// SetAutoMergeAvailable sets the "auto_merge_available" field.
+func (u *DocSyncConflictUpsertOne) SetAutoMergeAvailable(v bool) *DocSyncConflictUpsertOne {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.SetAutoMergeAvailable(v)
+	})
+}
+
+// UpdateAutoMergeAvailable sets the "auto_merge_available" field to the value that was provided on create.
+func (u *DocSyncConflictUpsertOne) UpdateAutoMergeAvailable() *DocSyncConflictUpsertOne {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.UpdateAutoMergeAvailable()
+	})
+}
+
+// SetAutoMergedMarkdown sets the "auto_merged_markdown" field.
+func (u *DocSyncConflictUpsertOne) SetAutoMergedMarkdown(v string) *DocSyncConflictUpsertOne {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.SetAutoMergedMarkdown(v)
+	})
+}
+
+// UpdateAutoMergedMarkdown sets the "auto_merged_markdown" field to the value that was provided on create.
+func (u *DocSyncConflictUpsertOne) UpdateAutoMergedMarkdown() *DocSyncConflictUpsertOne {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.UpdateAutoMergedMarkdown()
+	})
+}
+
+// ClearAutoMergedMarkdown clears the value of the "auto_merged_markdown" field.
+func (u *DocSyncConflictUpsertOne) ClearAutoMergedMarkdown() *DocSyncConflictUpsertOne {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.ClearAutoMergedMarkdown()
+	})
+}
+
+// SetAutoMergedObjectKey sets the "auto_merged_object_key" field.
+func (u *DocSyncConflictUpsertOne) SetAutoMergedObjectKey(v string) *DocSyncConflictUpsertOne {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.SetAutoMergedObjectKey(v)
+	})
+}
+
+// UpdateAutoMergedObjectKey sets the "auto_merged_object_key" field to the value that was provided on create.
+func (u *DocSyncConflictUpsertOne) UpdateAutoMergedObjectKey() *DocSyncConflictUpsertOne {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.UpdateAutoMergedObjectKey()
+	})
+}
+
+// ClearAutoMergedObjectKey clears the value of the "auto_merged_object_key" field.
+func (u *DocSyncConflictUpsertOne) ClearAutoMergedObjectKey() *DocSyncConflictUpsertOne {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.ClearAutoMergedObjectKey()
+	})
+}
+
+// SetResolvedAt sets the "resolved_at" field.
+func (u *DocSyncConflictUpsertOne) SetResolvedAt(v time.Time) *DocSyncConflictUpsertOne {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.SetResolvedAt(v)
+	})
+}
+
+// UpdateResolvedAt sets the "resolved_at" field to the value that was provided on create.
+func (u *DocSyncConflictUpsertOne) UpdateResolvedAt() *DocSyncConflictUpsertOne {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.UpdateResolvedAt()
+	})
+}
+
+// ClearResolvedAt clears the value of the "resolved_at" field.
+func (u *DocSyncConflictUpsertOne) ClearResolvedAt() *DocSyncConflictUpsertOne {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.ClearResolvedAt()
+	})
+}
+
+// SetResolutionStrategy sets the "resolution_strategy" field.
+func (u *DocSyncConflictUpsertOne) SetResolutionStrategy(v string) *DocSyncConflictUpsertOne {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.SetResolutionStrategy(v)
+	})
+}
+
+// UpdateResolutionStrategy sets the "resolution_strategy" field to the value that was provided on create.
+func (u *DocSyncConflictUpsertOne) UpdateResolutionStrategy() *DocSyncConflictUpsertOne {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.UpdateResolutionStrategy()
+	})
+}
+
+// ClearResolutionStrategy clears the value of the "resolution_strategy" field.
+func (u *DocSyncConflictUpsertOne) ClearResolutionStrategy() *DocSyncConflictUpsertOne {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.ClearResolutionStrategy()
+	})
+}
+
+// Exec executes the query.
+func (u *DocSyncConflictUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for DocSyncConflictCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *DocSyncConflictUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *DocSyncConflictUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: DocSyncConflictUpsertOne.ID is not supported by MySQL driver. Use DocSyncConflictUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *DocSyncConflictUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // DocSyncConflictCreateBulk is the builder for creating many DocSyncConflict entities in bulk.
 type DocSyncConflictCreateBulk struct {
 	config
 	err      error
 	builders []*DocSyncConflictCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the DocSyncConflict entities in the database.
@@ -545,6 +1217,7 @@ func (_c *DocSyncConflictCreateBulk) Save(ctx context.Context) ([]*DocSyncConfli
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -591,6 +1264,412 @@ func (_c *DocSyncConflictCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *DocSyncConflictCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.DocSyncConflict.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.DocSyncConflictUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *DocSyncConflictCreateBulk) OnConflict(opts ...sql.ConflictOption) *DocSyncConflictUpsertBulk {
+	_c.conflict = opts
+	return &DocSyncConflictUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.DocSyncConflict.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *DocSyncConflictCreateBulk) OnConflictColumns(columns ...string) *DocSyncConflictUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &DocSyncConflictUpsertBulk{
+		create: _c,
+	}
+}
+
+// DocSyncConflictUpsertBulk is the builder for "upsert"-ing
+// a bulk of DocSyncConflict nodes.
+type DocSyncConflictUpsertBulk struct {
+	create *DocSyncConflictCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.DocSyncConflict.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(docsyncconflict.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *DocSyncConflictUpsertBulk) UpdateNewValues() *DocSyncConflictUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(docsyncconflict.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(docsyncconflict.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.OwnerUserID(); exists {
+				s.SetIgnore(docsyncconflict.FieldOwnerUserID)
+			}
+			if _, exists := b.mutation.ItemID(); exists {
+				s.SetIgnore(docsyncconflict.FieldItemID)
+			}
+			if _, exists := b.mutation.DetectedAt(); exists {
+				s.SetIgnore(docsyncconflict.FieldDetectedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.DocSyncConflict.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *DocSyncConflictUpsertBulk) Ignore() *DocSyncConflictUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *DocSyncConflictUpsertBulk) DoNothing() *DocSyncConflictUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the DocSyncConflictCreateBulk.OnConflict
+// documentation for more info.
+func (u *DocSyncConflictUpsertBulk) Update(set func(*DocSyncConflictUpsert)) *DocSyncConflictUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&DocSyncConflictUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetBaseMarkdown sets the "base_markdown" field.
+func (u *DocSyncConflictUpsertBulk) SetBaseMarkdown(v string) *DocSyncConflictUpsertBulk {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.SetBaseMarkdown(v)
+	})
+}
+
+// UpdateBaseMarkdown sets the "base_markdown" field to the value that was provided on create.
+func (u *DocSyncConflictUpsertBulk) UpdateBaseMarkdown() *DocSyncConflictUpsertBulk {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.UpdateBaseMarkdown()
+	})
+}
+
+// SetBaseObjectKey sets the "base_object_key" field.
+func (u *DocSyncConflictUpsertBulk) SetBaseObjectKey(v string) *DocSyncConflictUpsertBulk {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.SetBaseObjectKey(v)
+	})
+}
+
+// UpdateBaseObjectKey sets the "base_object_key" field to the value that was provided on create.
+func (u *DocSyncConflictUpsertBulk) UpdateBaseObjectKey() *DocSyncConflictUpsertBulk {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.UpdateBaseObjectKey()
+	})
+}
+
+// ClearBaseObjectKey clears the value of the "base_object_key" field.
+func (u *DocSyncConflictUpsertBulk) ClearBaseObjectKey() *DocSyncConflictUpsertBulk {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.ClearBaseObjectKey()
+	})
+}
+
+// SetBaseSha256 sets the "base_sha256" field.
+func (u *DocSyncConflictUpsertBulk) SetBaseSha256(v string) *DocSyncConflictUpsertBulk {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.SetBaseSha256(v)
+	})
+}
+
+// UpdateBaseSha256 sets the "base_sha256" field to the value that was provided on create.
+func (u *DocSyncConflictUpsertBulk) UpdateBaseSha256() *DocSyncConflictUpsertBulk {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.UpdateBaseSha256()
+	})
+}
+
+// SetLocalMarkdown sets the "local_markdown" field.
+func (u *DocSyncConflictUpsertBulk) SetLocalMarkdown(v string) *DocSyncConflictUpsertBulk {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.SetLocalMarkdown(v)
+	})
+}
+
+// UpdateLocalMarkdown sets the "local_markdown" field to the value that was provided on create.
+func (u *DocSyncConflictUpsertBulk) UpdateLocalMarkdown() *DocSyncConflictUpsertBulk {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.UpdateLocalMarkdown()
+	})
+}
+
+// SetLocalObjectKey sets the "local_object_key" field.
+func (u *DocSyncConflictUpsertBulk) SetLocalObjectKey(v string) *DocSyncConflictUpsertBulk {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.SetLocalObjectKey(v)
+	})
+}
+
+// UpdateLocalObjectKey sets the "local_object_key" field to the value that was provided on create.
+func (u *DocSyncConflictUpsertBulk) UpdateLocalObjectKey() *DocSyncConflictUpsertBulk {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.UpdateLocalObjectKey()
+	})
+}
+
+// ClearLocalObjectKey clears the value of the "local_object_key" field.
+func (u *DocSyncConflictUpsertBulk) ClearLocalObjectKey() *DocSyncConflictUpsertBulk {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.ClearLocalObjectKey()
+	})
+}
+
+// SetLocalSha256 sets the "local_sha256" field.
+func (u *DocSyncConflictUpsertBulk) SetLocalSha256(v string) *DocSyncConflictUpsertBulk {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.SetLocalSha256(v)
+	})
+}
+
+// UpdateLocalSha256 sets the "local_sha256" field to the value that was provided on create.
+func (u *DocSyncConflictUpsertBulk) UpdateLocalSha256() *DocSyncConflictUpsertBulk {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.UpdateLocalSha256()
+	})
+}
+
+// SetRemoteMarkdown sets the "remote_markdown" field.
+func (u *DocSyncConflictUpsertBulk) SetRemoteMarkdown(v string) *DocSyncConflictUpsertBulk {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.SetRemoteMarkdown(v)
+	})
+}
+
+// UpdateRemoteMarkdown sets the "remote_markdown" field to the value that was provided on create.
+func (u *DocSyncConflictUpsertBulk) UpdateRemoteMarkdown() *DocSyncConflictUpsertBulk {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.UpdateRemoteMarkdown()
+	})
+}
+
+// SetRemoteObjectKey sets the "remote_object_key" field.
+func (u *DocSyncConflictUpsertBulk) SetRemoteObjectKey(v string) *DocSyncConflictUpsertBulk {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.SetRemoteObjectKey(v)
+	})
+}
+
+// UpdateRemoteObjectKey sets the "remote_object_key" field to the value that was provided on create.
+func (u *DocSyncConflictUpsertBulk) UpdateRemoteObjectKey() *DocSyncConflictUpsertBulk {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.UpdateRemoteObjectKey()
+	})
+}
+
+// ClearRemoteObjectKey clears the value of the "remote_object_key" field.
+func (u *DocSyncConflictUpsertBulk) ClearRemoteObjectKey() *DocSyncConflictUpsertBulk {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.ClearRemoteObjectKey()
+	})
+}
+
+// SetRemoteSha256 sets the "remote_sha256" field.
+func (u *DocSyncConflictUpsertBulk) SetRemoteSha256(v string) *DocSyncConflictUpsertBulk {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.SetRemoteSha256(v)
+	})
+}
+
+// UpdateRemoteSha256 sets the "remote_sha256" field to the value that was provided on create.
+func (u *DocSyncConflictUpsertBulk) UpdateRemoteSha256() *DocSyncConflictUpsertBulk {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.UpdateRemoteSha256()
+	})
+}
+
+// SetRemoteVersion sets the "remote_version" field.
+func (u *DocSyncConflictUpsertBulk) SetRemoteVersion(v string) *DocSyncConflictUpsertBulk {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.SetRemoteVersion(v)
+	})
+}
+
+// UpdateRemoteVersion sets the "remote_version" field to the value that was provided on create.
+func (u *DocSyncConflictUpsertBulk) UpdateRemoteVersion() *DocSyncConflictUpsertBulk {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.UpdateRemoteVersion()
+	})
+}
+
+// SetRemoteUpdatedAt sets the "remote_updated_at" field.
+func (u *DocSyncConflictUpsertBulk) SetRemoteUpdatedAt(v time.Time) *DocSyncConflictUpsertBulk {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.SetRemoteUpdatedAt(v)
+	})
+}
+
+// UpdateRemoteUpdatedAt sets the "remote_updated_at" field to the value that was provided on create.
+func (u *DocSyncConflictUpsertBulk) UpdateRemoteUpdatedAt() *DocSyncConflictUpsertBulk {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.UpdateRemoteUpdatedAt()
+	})
+}
+
+// ClearRemoteUpdatedAt clears the value of the "remote_updated_at" field.
+func (u *DocSyncConflictUpsertBulk) ClearRemoteUpdatedAt() *DocSyncConflictUpsertBulk {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.ClearRemoteUpdatedAt()
+	})
+}
+
+// SetAutoMergeAvailable sets the "auto_merge_available" field.
+func (u *DocSyncConflictUpsertBulk) SetAutoMergeAvailable(v bool) *DocSyncConflictUpsertBulk {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.SetAutoMergeAvailable(v)
+	})
+}
+
+// UpdateAutoMergeAvailable sets the "auto_merge_available" field to the value that was provided on create.
+func (u *DocSyncConflictUpsertBulk) UpdateAutoMergeAvailable() *DocSyncConflictUpsertBulk {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.UpdateAutoMergeAvailable()
+	})
+}
+
+// SetAutoMergedMarkdown sets the "auto_merged_markdown" field.
+func (u *DocSyncConflictUpsertBulk) SetAutoMergedMarkdown(v string) *DocSyncConflictUpsertBulk {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.SetAutoMergedMarkdown(v)
+	})
+}
+
+// UpdateAutoMergedMarkdown sets the "auto_merged_markdown" field to the value that was provided on create.
+func (u *DocSyncConflictUpsertBulk) UpdateAutoMergedMarkdown() *DocSyncConflictUpsertBulk {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.UpdateAutoMergedMarkdown()
+	})
+}
+
+// ClearAutoMergedMarkdown clears the value of the "auto_merged_markdown" field.
+func (u *DocSyncConflictUpsertBulk) ClearAutoMergedMarkdown() *DocSyncConflictUpsertBulk {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.ClearAutoMergedMarkdown()
+	})
+}
+
+// SetAutoMergedObjectKey sets the "auto_merged_object_key" field.
+func (u *DocSyncConflictUpsertBulk) SetAutoMergedObjectKey(v string) *DocSyncConflictUpsertBulk {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.SetAutoMergedObjectKey(v)
+	})
+}
+
+// UpdateAutoMergedObjectKey sets the "auto_merged_object_key" field to the value that was provided on create.
+func (u *DocSyncConflictUpsertBulk) UpdateAutoMergedObjectKey() *DocSyncConflictUpsertBulk {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.UpdateAutoMergedObjectKey()
+	})
+}
+
+// ClearAutoMergedObjectKey clears the value of the "auto_merged_object_key" field.
+func (u *DocSyncConflictUpsertBulk) ClearAutoMergedObjectKey() *DocSyncConflictUpsertBulk {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.ClearAutoMergedObjectKey()
+	})
+}
+
+// SetResolvedAt sets the "resolved_at" field.
+func (u *DocSyncConflictUpsertBulk) SetResolvedAt(v time.Time) *DocSyncConflictUpsertBulk {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.SetResolvedAt(v)
+	})
+}
+
+// UpdateResolvedAt sets the "resolved_at" field to the value that was provided on create.
+func (u *DocSyncConflictUpsertBulk) UpdateResolvedAt() *DocSyncConflictUpsertBulk {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.UpdateResolvedAt()
+	})
+}
+
+// ClearResolvedAt clears the value of the "resolved_at" field.
+func (u *DocSyncConflictUpsertBulk) ClearResolvedAt() *DocSyncConflictUpsertBulk {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.ClearResolvedAt()
+	})
+}
+
+// SetResolutionStrategy sets the "resolution_strategy" field.
+func (u *DocSyncConflictUpsertBulk) SetResolutionStrategy(v string) *DocSyncConflictUpsertBulk {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.SetResolutionStrategy(v)
+	})
+}
+
+// UpdateResolutionStrategy sets the "resolution_strategy" field to the value that was provided on create.
+func (u *DocSyncConflictUpsertBulk) UpdateResolutionStrategy() *DocSyncConflictUpsertBulk {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.UpdateResolutionStrategy()
+	})
+}
+
+// ClearResolutionStrategy clears the value of the "resolution_strategy" field.
+func (u *DocSyncConflictUpsertBulk) ClearResolutionStrategy() *DocSyncConflictUpsertBulk {
+	return u.Update(func(s *DocSyncConflictUpsert) {
+		s.ClearResolutionStrategy()
+	})
+}
+
+// Exec executes the query.
+func (u *DocSyncConflictUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the DocSyncConflictCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for DocSyncConflictCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *DocSyncConflictUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

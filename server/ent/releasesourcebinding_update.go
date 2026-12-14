@@ -18,8 +18,9 @@ import (
 // ReleaseSourceBindingUpdate is the builder for updating ReleaseSourceBinding entities.
 type ReleaseSourceBindingUpdate struct {
 	config
-	hooks    []Hook
-	mutation *ReleaseSourceBindingMutation
+	hooks     []Hook
+	mutation  *ReleaseSourceBindingMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the ReleaseSourceBindingUpdate builder.
@@ -232,6 +233,12 @@ func (_u *ReleaseSourceBindingUpdate) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *ReleaseSourceBindingUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ReleaseSourceBindingUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *ReleaseSourceBindingUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -286,6 +293,7 @@ func (_u *ReleaseSourceBindingUpdate) sqlSave(ctx context.Context) (_node int, e
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(releasesourcebinding.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{releasesourcebinding.Label}
@@ -301,9 +309,10 @@ func (_u *ReleaseSourceBindingUpdate) sqlSave(ctx context.Context) (_node int, e
 // ReleaseSourceBindingUpdateOne is the builder for updating a single ReleaseSourceBinding entity.
 type ReleaseSourceBindingUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *ReleaseSourceBindingMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *ReleaseSourceBindingMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetCanonicalReleaseID sets the "canonical_release_id" field.
@@ -523,6 +532,12 @@ func (_u *ReleaseSourceBindingUpdateOne) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *ReleaseSourceBindingUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ReleaseSourceBindingUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *ReleaseSourceBindingUpdateOne) sqlSave(ctx context.Context) (_node *ReleaseSourceBinding, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -594,6 +609,7 @@ func (_u *ReleaseSourceBindingUpdateOne) sqlSave(ctx context.Context) (_node *Re
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(releasesourcebinding.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &ReleaseSourceBinding{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/customercommunication"
@@ -18,6 +20,7 @@ type CustomerCommunicationCreate struct {
 	config
 	mutation *CustomerCommunicationMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -261,6 +264,7 @@ func (_c *CustomerCommunicationCreate) createSpec() (*CustomerCommunication, *sq
 		_node = &CustomerCommunication{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(customercommunication.Table, sqlgraph.NewFieldSpec(customercommunication.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -312,11 +316,439 @@ func (_c *CustomerCommunicationCreate) createSpec() (*CustomerCommunication, *sq
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.CustomerCommunication.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.CustomerCommunicationUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *CustomerCommunicationCreate) OnConflict(opts ...sql.ConflictOption) *CustomerCommunicationUpsertOne {
+	_c.conflict = opts
+	return &CustomerCommunicationUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.CustomerCommunication.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *CustomerCommunicationCreate) OnConflictColumns(columns ...string) *CustomerCommunicationUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &CustomerCommunicationUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// CustomerCommunicationUpsertOne is the builder for "upsert"-ing
+	//  one CustomerCommunication node.
+	CustomerCommunicationUpsertOne struct {
+		create *CustomerCommunicationCreate
+	}
+
+	// CustomerCommunicationUpsert is the "OnConflict" setter.
+	CustomerCommunicationUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetReleaseDocumentID sets the "release_document_id" field.
+func (u *CustomerCommunicationUpsert) SetReleaseDocumentID(v string) *CustomerCommunicationUpsert {
+	u.Set(customercommunication.FieldReleaseDocumentID, v)
+	return u
+}
+
+// UpdateReleaseDocumentID sets the "release_document_id" field to the value that was provided on create.
+func (u *CustomerCommunicationUpsert) UpdateReleaseDocumentID() *CustomerCommunicationUpsert {
+	u.SetExcluded(customercommunication.FieldReleaseDocumentID)
+	return u
+}
+
+// SetChannel sets the "channel" field.
+func (u *CustomerCommunicationUpsert) SetChannel(v customercommunication.Channel) *CustomerCommunicationUpsert {
+	u.Set(customercommunication.FieldChannel, v)
+	return u
+}
+
+// UpdateChannel sets the "channel" field to the value that was provided on create.
+func (u *CustomerCommunicationUpsert) UpdateChannel() *CustomerCommunicationUpsert {
+	u.SetExcluded(customercommunication.FieldChannel)
+	return u
+}
+
+// SetAudienceReference sets the "audience_reference" field.
+func (u *CustomerCommunicationUpsert) SetAudienceReference(v string) *CustomerCommunicationUpsert {
+	u.Set(customercommunication.FieldAudienceReference, v)
+	return u
+}
+
+// UpdateAudienceReference sets the "audience_reference" field to the value that was provided on create.
+func (u *CustomerCommunicationUpsert) UpdateAudienceReference() *CustomerCommunicationUpsert {
+	u.SetExcluded(customercommunication.FieldAudienceReference)
+	return u
+}
+
+// ClearAudienceReference clears the value of the "audience_reference" field.
+func (u *CustomerCommunicationUpsert) ClearAudienceReference() *CustomerCommunicationUpsert {
+	u.SetNull(customercommunication.FieldAudienceReference)
+	return u
+}
+
+// SetStatus sets the "status" field.
+func (u *CustomerCommunicationUpsert) SetStatus(v customercommunication.Status) *CustomerCommunicationUpsert {
+	u.Set(customercommunication.FieldStatus, v)
+	return u
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *CustomerCommunicationUpsert) UpdateStatus() *CustomerCommunicationUpsert {
+	u.SetExcluded(customercommunication.FieldStatus)
+	return u
+}
+
+// SetScheduledFor sets the "scheduled_for" field.
+func (u *CustomerCommunicationUpsert) SetScheduledFor(v time.Time) *CustomerCommunicationUpsert {
+	u.Set(customercommunication.FieldScheduledFor, v)
+	return u
+}
+
+// UpdateScheduledFor sets the "scheduled_for" field to the value that was provided on create.
+func (u *CustomerCommunicationUpsert) UpdateScheduledFor() *CustomerCommunicationUpsert {
+	u.SetExcluded(customercommunication.FieldScheduledFor)
+	return u
+}
+
+// ClearScheduledFor clears the value of the "scheduled_for" field.
+func (u *CustomerCommunicationUpsert) ClearScheduledFor() *CustomerCommunicationUpsert {
+	u.SetNull(customercommunication.FieldScheduledFor)
+	return u
+}
+
+// SetCtaURL sets the "cta_url" field.
+func (u *CustomerCommunicationUpsert) SetCtaURL(v string) *CustomerCommunicationUpsert {
+	u.Set(customercommunication.FieldCtaURL, v)
+	return u
+}
+
+// UpdateCtaURL sets the "cta_url" field to the value that was provided on create.
+func (u *CustomerCommunicationUpsert) UpdateCtaURL() *CustomerCommunicationUpsert {
+	u.SetExcluded(customercommunication.FieldCtaURL)
+	return u
+}
+
+// ClearCtaURL clears the value of the "cta_url" field.
+func (u *CustomerCommunicationUpsert) ClearCtaURL() *CustomerCommunicationUpsert {
+	u.SetNull(customercommunication.FieldCtaURL)
+	return u
+}
+
+// SetIdempotencyKey sets the "idempotency_key" field.
+func (u *CustomerCommunicationUpsert) SetIdempotencyKey(v string) *CustomerCommunicationUpsert {
+	u.Set(customercommunication.FieldIdempotencyKey, v)
+	return u
+}
+
+// UpdateIdempotencyKey sets the "idempotency_key" field to the value that was provided on create.
+func (u *CustomerCommunicationUpsert) UpdateIdempotencyKey() *CustomerCommunicationUpsert {
+	u.SetExcluded(customercommunication.FieldIdempotencyKey)
+	return u
+}
+
+// SetTriggerRunID sets the "trigger_run_id" field.
+func (u *CustomerCommunicationUpsert) SetTriggerRunID(v string) *CustomerCommunicationUpsert {
+	u.Set(customercommunication.FieldTriggerRunID, v)
+	return u
+}
+
+// UpdateTriggerRunID sets the "trigger_run_id" field to the value that was provided on create.
+func (u *CustomerCommunicationUpsert) UpdateTriggerRunID() *CustomerCommunicationUpsert {
+	u.SetExcluded(customercommunication.FieldTriggerRunID)
+	return u
+}
+
+// ClearTriggerRunID clears the value of the "trigger_run_id" field.
+func (u *CustomerCommunicationUpsert) ClearTriggerRunID() *CustomerCommunicationUpsert {
+	u.SetNull(customercommunication.FieldTriggerRunID)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *CustomerCommunicationUpsert) SetUpdatedAt(v time.Time) *CustomerCommunicationUpsert {
+	u.Set(customercommunication.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *CustomerCommunicationUpsert) UpdateUpdatedAt() *CustomerCommunicationUpsert {
+	u.SetExcluded(customercommunication.FieldUpdatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.CustomerCommunication.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(customercommunication.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *CustomerCommunicationUpsertOne) UpdateNewValues() *CustomerCommunicationUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(customercommunication.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(customercommunication.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(customercommunication.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.CustomerCommunication.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *CustomerCommunicationUpsertOne) Ignore() *CustomerCommunicationUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *CustomerCommunicationUpsertOne) DoNothing() *CustomerCommunicationUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the CustomerCommunicationCreate.OnConflict
+// documentation for more info.
+func (u *CustomerCommunicationUpsertOne) Update(set func(*CustomerCommunicationUpsert)) *CustomerCommunicationUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&CustomerCommunicationUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetReleaseDocumentID sets the "release_document_id" field.
+func (u *CustomerCommunicationUpsertOne) SetReleaseDocumentID(v string) *CustomerCommunicationUpsertOne {
+	return u.Update(func(s *CustomerCommunicationUpsert) {
+		s.SetReleaseDocumentID(v)
+	})
+}
+
+// UpdateReleaseDocumentID sets the "release_document_id" field to the value that was provided on create.
+func (u *CustomerCommunicationUpsertOne) UpdateReleaseDocumentID() *CustomerCommunicationUpsertOne {
+	return u.Update(func(s *CustomerCommunicationUpsert) {
+		s.UpdateReleaseDocumentID()
+	})
+}
+
+// SetChannel sets the "channel" field.
+func (u *CustomerCommunicationUpsertOne) SetChannel(v customercommunication.Channel) *CustomerCommunicationUpsertOne {
+	return u.Update(func(s *CustomerCommunicationUpsert) {
+		s.SetChannel(v)
+	})
+}
+
+// UpdateChannel sets the "channel" field to the value that was provided on create.
+func (u *CustomerCommunicationUpsertOne) UpdateChannel() *CustomerCommunicationUpsertOne {
+	return u.Update(func(s *CustomerCommunicationUpsert) {
+		s.UpdateChannel()
+	})
+}
+
+// SetAudienceReference sets the "audience_reference" field.
+func (u *CustomerCommunicationUpsertOne) SetAudienceReference(v string) *CustomerCommunicationUpsertOne {
+	return u.Update(func(s *CustomerCommunicationUpsert) {
+		s.SetAudienceReference(v)
+	})
+}
+
+// UpdateAudienceReference sets the "audience_reference" field to the value that was provided on create.
+func (u *CustomerCommunicationUpsertOne) UpdateAudienceReference() *CustomerCommunicationUpsertOne {
+	return u.Update(func(s *CustomerCommunicationUpsert) {
+		s.UpdateAudienceReference()
+	})
+}
+
+// ClearAudienceReference clears the value of the "audience_reference" field.
+func (u *CustomerCommunicationUpsertOne) ClearAudienceReference() *CustomerCommunicationUpsertOne {
+	return u.Update(func(s *CustomerCommunicationUpsert) {
+		s.ClearAudienceReference()
+	})
+}
+
+// SetStatus sets the "status" field.
+func (u *CustomerCommunicationUpsertOne) SetStatus(v customercommunication.Status) *CustomerCommunicationUpsertOne {
+	return u.Update(func(s *CustomerCommunicationUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *CustomerCommunicationUpsertOne) UpdateStatus() *CustomerCommunicationUpsertOne {
+	return u.Update(func(s *CustomerCommunicationUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetScheduledFor sets the "scheduled_for" field.
+func (u *CustomerCommunicationUpsertOne) SetScheduledFor(v time.Time) *CustomerCommunicationUpsertOne {
+	return u.Update(func(s *CustomerCommunicationUpsert) {
+		s.SetScheduledFor(v)
+	})
+}
+
+// UpdateScheduledFor sets the "scheduled_for" field to the value that was provided on create.
+func (u *CustomerCommunicationUpsertOne) UpdateScheduledFor() *CustomerCommunicationUpsertOne {
+	return u.Update(func(s *CustomerCommunicationUpsert) {
+		s.UpdateScheduledFor()
+	})
+}
+
+// ClearScheduledFor clears the value of the "scheduled_for" field.
+func (u *CustomerCommunicationUpsertOne) ClearScheduledFor() *CustomerCommunicationUpsertOne {
+	return u.Update(func(s *CustomerCommunicationUpsert) {
+		s.ClearScheduledFor()
+	})
+}
+
+// SetCtaURL sets the "cta_url" field.
+func (u *CustomerCommunicationUpsertOne) SetCtaURL(v string) *CustomerCommunicationUpsertOne {
+	return u.Update(func(s *CustomerCommunicationUpsert) {
+		s.SetCtaURL(v)
+	})
+}
+
+// UpdateCtaURL sets the "cta_url" field to the value that was provided on create.
+func (u *CustomerCommunicationUpsertOne) UpdateCtaURL() *CustomerCommunicationUpsertOne {
+	return u.Update(func(s *CustomerCommunicationUpsert) {
+		s.UpdateCtaURL()
+	})
+}
+
+// ClearCtaURL clears the value of the "cta_url" field.
+func (u *CustomerCommunicationUpsertOne) ClearCtaURL() *CustomerCommunicationUpsertOne {
+	return u.Update(func(s *CustomerCommunicationUpsert) {
+		s.ClearCtaURL()
+	})
+}
+
+// SetIdempotencyKey sets the "idempotency_key" field.
+func (u *CustomerCommunicationUpsertOne) SetIdempotencyKey(v string) *CustomerCommunicationUpsertOne {
+	return u.Update(func(s *CustomerCommunicationUpsert) {
+		s.SetIdempotencyKey(v)
+	})
+}
+
+// UpdateIdempotencyKey sets the "idempotency_key" field to the value that was provided on create.
+func (u *CustomerCommunicationUpsertOne) UpdateIdempotencyKey() *CustomerCommunicationUpsertOne {
+	return u.Update(func(s *CustomerCommunicationUpsert) {
+		s.UpdateIdempotencyKey()
+	})
+}
+
+// SetTriggerRunID sets the "trigger_run_id" field.
+func (u *CustomerCommunicationUpsertOne) SetTriggerRunID(v string) *CustomerCommunicationUpsertOne {
+	return u.Update(func(s *CustomerCommunicationUpsert) {
+		s.SetTriggerRunID(v)
+	})
+}
+
+// UpdateTriggerRunID sets the "trigger_run_id" field to the value that was provided on create.
+func (u *CustomerCommunicationUpsertOne) UpdateTriggerRunID() *CustomerCommunicationUpsertOne {
+	return u.Update(func(s *CustomerCommunicationUpsert) {
+		s.UpdateTriggerRunID()
+	})
+}
+
+// ClearTriggerRunID clears the value of the "trigger_run_id" field.
+func (u *CustomerCommunicationUpsertOne) ClearTriggerRunID() *CustomerCommunicationUpsertOne {
+	return u.Update(func(s *CustomerCommunicationUpsert) {
+		s.ClearTriggerRunID()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *CustomerCommunicationUpsertOne) SetUpdatedAt(v time.Time) *CustomerCommunicationUpsertOne {
+	return u.Update(func(s *CustomerCommunicationUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *CustomerCommunicationUpsertOne) UpdateUpdatedAt() *CustomerCommunicationUpsertOne {
+	return u.Update(func(s *CustomerCommunicationUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *CustomerCommunicationUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for CustomerCommunicationCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *CustomerCommunicationUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *CustomerCommunicationUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: CustomerCommunicationUpsertOne.ID is not supported by MySQL driver. Use CustomerCommunicationUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *CustomerCommunicationUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // CustomerCommunicationCreateBulk is the builder for creating many CustomerCommunication entities in bulk.
 type CustomerCommunicationCreateBulk struct {
 	config
 	err      error
 	builders []*CustomerCommunicationCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the CustomerCommunication entities in the database.
@@ -346,6 +778,7 @@ func (_c *CustomerCommunicationCreateBulk) Save(ctx context.Context) ([]*Custome
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -392,6 +825,280 @@ func (_c *CustomerCommunicationCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *CustomerCommunicationCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.CustomerCommunication.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.CustomerCommunicationUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *CustomerCommunicationCreateBulk) OnConflict(opts ...sql.ConflictOption) *CustomerCommunicationUpsertBulk {
+	_c.conflict = opts
+	return &CustomerCommunicationUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.CustomerCommunication.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *CustomerCommunicationCreateBulk) OnConflictColumns(columns ...string) *CustomerCommunicationUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &CustomerCommunicationUpsertBulk{
+		create: _c,
+	}
+}
+
+// CustomerCommunicationUpsertBulk is the builder for "upsert"-ing
+// a bulk of CustomerCommunication nodes.
+type CustomerCommunicationUpsertBulk struct {
+	create *CustomerCommunicationCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.CustomerCommunication.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(customercommunication.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *CustomerCommunicationUpsertBulk) UpdateNewValues() *CustomerCommunicationUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(customercommunication.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(customercommunication.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(customercommunication.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.CustomerCommunication.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *CustomerCommunicationUpsertBulk) Ignore() *CustomerCommunicationUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *CustomerCommunicationUpsertBulk) DoNothing() *CustomerCommunicationUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the CustomerCommunicationCreateBulk.OnConflict
+// documentation for more info.
+func (u *CustomerCommunicationUpsertBulk) Update(set func(*CustomerCommunicationUpsert)) *CustomerCommunicationUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&CustomerCommunicationUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetReleaseDocumentID sets the "release_document_id" field.
+func (u *CustomerCommunicationUpsertBulk) SetReleaseDocumentID(v string) *CustomerCommunicationUpsertBulk {
+	return u.Update(func(s *CustomerCommunicationUpsert) {
+		s.SetReleaseDocumentID(v)
+	})
+}
+
+// UpdateReleaseDocumentID sets the "release_document_id" field to the value that was provided on create.
+func (u *CustomerCommunicationUpsertBulk) UpdateReleaseDocumentID() *CustomerCommunicationUpsertBulk {
+	return u.Update(func(s *CustomerCommunicationUpsert) {
+		s.UpdateReleaseDocumentID()
+	})
+}
+
+// SetChannel sets the "channel" field.
+func (u *CustomerCommunicationUpsertBulk) SetChannel(v customercommunication.Channel) *CustomerCommunicationUpsertBulk {
+	return u.Update(func(s *CustomerCommunicationUpsert) {
+		s.SetChannel(v)
+	})
+}
+
+// UpdateChannel sets the "channel" field to the value that was provided on create.
+func (u *CustomerCommunicationUpsertBulk) UpdateChannel() *CustomerCommunicationUpsertBulk {
+	return u.Update(func(s *CustomerCommunicationUpsert) {
+		s.UpdateChannel()
+	})
+}
+
+// SetAudienceReference sets the "audience_reference" field.
+func (u *CustomerCommunicationUpsertBulk) SetAudienceReference(v string) *CustomerCommunicationUpsertBulk {
+	return u.Update(func(s *CustomerCommunicationUpsert) {
+		s.SetAudienceReference(v)
+	})
+}
+
+// UpdateAudienceReference sets the "audience_reference" field to the value that was provided on create.
+func (u *CustomerCommunicationUpsertBulk) UpdateAudienceReference() *CustomerCommunicationUpsertBulk {
+	return u.Update(func(s *CustomerCommunicationUpsert) {
+		s.UpdateAudienceReference()
+	})
+}
+
+// ClearAudienceReference clears the value of the "audience_reference" field.
+func (u *CustomerCommunicationUpsertBulk) ClearAudienceReference() *CustomerCommunicationUpsertBulk {
+	return u.Update(func(s *CustomerCommunicationUpsert) {
+		s.ClearAudienceReference()
+	})
+}
+
+// SetStatus sets the "status" field.
+func (u *CustomerCommunicationUpsertBulk) SetStatus(v customercommunication.Status) *CustomerCommunicationUpsertBulk {
+	return u.Update(func(s *CustomerCommunicationUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *CustomerCommunicationUpsertBulk) UpdateStatus() *CustomerCommunicationUpsertBulk {
+	return u.Update(func(s *CustomerCommunicationUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetScheduledFor sets the "scheduled_for" field.
+func (u *CustomerCommunicationUpsertBulk) SetScheduledFor(v time.Time) *CustomerCommunicationUpsertBulk {
+	return u.Update(func(s *CustomerCommunicationUpsert) {
+		s.SetScheduledFor(v)
+	})
+}
+
+// UpdateScheduledFor sets the "scheduled_for" field to the value that was provided on create.
+func (u *CustomerCommunicationUpsertBulk) UpdateScheduledFor() *CustomerCommunicationUpsertBulk {
+	return u.Update(func(s *CustomerCommunicationUpsert) {
+		s.UpdateScheduledFor()
+	})
+}
+
+// ClearScheduledFor clears the value of the "scheduled_for" field.
+func (u *CustomerCommunicationUpsertBulk) ClearScheduledFor() *CustomerCommunicationUpsertBulk {
+	return u.Update(func(s *CustomerCommunicationUpsert) {
+		s.ClearScheduledFor()
+	})
+}
+
+// SetCtaURL sets the "cta_url" field.
+func (u *CustomerCommunicationUpsertBulk) SetCtaURL(v string) *CustomerCommunicationUpsertBulk {
+	return u.Update(func(s *CustomerCommunicationUpsert) {
+		s.SetCtaURL(v)
+	})
+}
+
+// UpdateCtaURL sets the "cta_url" field to the value that was provided on create.
+func (u *CustomerCommunicationUpsertBulk) UpdateCtaURL() *CustomerCommunicationUpsertBulk {
+	return u.Update(func(s *CustomerCommunicationUpsert) {
+		s.UpdateCtaURL()
+	})
+}
+
+// ClearCtaURL clears the value of the "cta_url" field.
+func (u *CustomerCommunicationUpsertBulk) ClearCtaURL() *CustomerCommunicationUpsertBulk {
+	return u.Update(func(s *CustomerCommunicationUpsert) {
+		s.ClearCtaURL()
+	})
+}
+
+// SetIdempotencyKey sets the "idempotency_key" field.
+func (u *CustomerCommunicationUpsertBulk) SetIdempotencyKey(v string) *CustomerCommunicationUpsertBulk {
+	return u.Update(func(s *CustomerCommunicationUpsert) {
+		s.SetIdempotencyKey(v)
+	})
+}
+
+// UpdateIdempotencyKey sets the "idempotency_key" field to the value that was provided on create.
+func (u *CustomerCommunicationUpsertBulk) UpdateIdempotencyKey() *CustomerCommunicationUpsertBulk {
+	return u.Update(func(s *CustomerCommunicationUpsert) {
+		s.UpdateIdempotencyKey()
+	})
+}
+
+// SetTriggerRunID sets the "trigger_run_id" field.
+func (u *CustomerCommunicationUpsertBulk) SetTriggerRunID(v string) *CustomerCommunicationUpsertBulk {
+	return u.Update(func(s *CustomerCommunicationUpsert) {
+		s.SetTriggerRunID(v)
+	})
+}
+
+// UpdateTriggerRunID sets the "trigger_run_id" field to the value that was provided on create.
+func (u *CustomerCommunicationUpsertBulk) UpdateTriggerRunID() *CustomerCommunicationUpsertBulk {
+	return u.Update(func(s *CustomerCommunicationUpsert) {
+		s.UpdateTriggerRunID()
+	})
+}
+
+// ClearTriggerRunID clears the value of the "trigger_run_id" field.
+func (u *CustomerCommunicationUpsertBulk) ClearTriggerRunID() *CustomerCommunicationUpsertBulk {
+	return u.Update(func(s *CustomerCommunicationUpsert) {
+		s.ClearTriggerRunID()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *CustomerCommunicationUpsertBulk) SetUpdatedAt(v time.Time) *CustomerCommunicationUpsertBulk {
+	return u.Update(func(s *CustomerCommunicationUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *CustomerCommunicationUpsertBulk) UpdateUpdatedAt() *CustomerCommunicationUpsertBulk {
+	return u.Update(func(s *CustomerCommunicationUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *CustomerCommunicationUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the CustomerCommunicationCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for CustomerCommunicationCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *CustomerCommunicationUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

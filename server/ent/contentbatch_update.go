@@ -18,8 +18,9 @@ import (
 // ContentBatchUpdate is the builder for updating ContentBatch entities.
 type ContentBatchUpdate struct {
 	config
-	hooks    []Hook
-	mutation *ContentBatchMutation
+	hooks     []Hook
+	mutation  *ContentBatchMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the ContentBatchUpdate builder.
@@ -109,6 +110,12 @@ func (_u *ContentBatchUpdate) defaults() {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *ContentBatchUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ContentBatchUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *ContentBatchUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(contentbatch.Table, contentbatch.Columns, sqlgraph.NewFieldSpec(contentbatch.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -133,6 +140,7 @@ func (_u *ContentBatchUpdate) sqlSave(ctx context.Context) (_node int, err error
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(contentbatch.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{contentbatch.Label}
@@ -148,9 +156,10 @@ func (_u *ContentBatchUpdate) sqlSave(ctx context.Context) (_node int, err error
 // ContentBatchUpdateOne is the builder for updating a single ContentBatch entity.
 type ContentBatchUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *ContentBatchMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *ContentBatchMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetTitle sets the "title" field.
@@ -247,6 +256,12 @@ func (_u *ContentBatchUpdateOne) defaults() {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *ContentBatchUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ContentBatchUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *ContentBatchUpdateOne) sqlSave(ctx context.Context) (_node *ContentBatch, err error) {
 	_spec := sqlgraph.NewUpdateSpec(contentbatch.Table, contentbatch.Columns, sqlgraph.NewFieldSpec(contentbatch.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -288,6 +303,7 @@ func (_u *ContentBatchUpdateOne) sqlSave(ctx context.Context) (_node *ContentBat
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(contentbatch.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &ContentBatch{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

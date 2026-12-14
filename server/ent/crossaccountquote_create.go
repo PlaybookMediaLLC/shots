@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/crossaccountquote"
@@ -18,6 +20,7 @@ type CrossAccountQuoteCreate struct {
 	config
 	mutation *CrossAccountQuoteMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -272,6 +275,7 @@ func (_c *CrossAccountQuoteCreate) createSpec() (*CrossAccountQuote, *sqlgraph.C
 		_node = &CrossAccountQuote{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(crossaccountquote.Table, sqlgraph.NewFieldSpec(crossaccountquote.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -327,11 +331,452 @@ func (_c *CrossAccountQuoteCreate) createSpec() (*CrossAccountQuote, *sqlgraph.C
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.CrossAccountQuote.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.CrossAccountQuoteUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *CrossAccountQuoteCreate) OnConflict(opts ...sql.ConflictOption) *CrossAccountQuoteUpsertOne {
+	_c.conflict = opts
+	return &CrossAccountQuoteUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.CrossAccountQuote.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *CrossAccountQuoteCreate) OnConflictColumns(columns ...string) *CrossAccountQuoteUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &CrossAccountQuoteUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// CrossAccountQuoteUpsertOne is the builder for "upsert"-ing
+	//  one CrossAccountQuote node.
+	CrossAccountQuoteUpsertOne struct {
+		create *CrossAccountQuoteCreate
+	}
+
+	// CrossAccountQuoteUpsert is the "OnConflict" setter.
+	CrossAccountQuoteUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetRootScheduledPostID sets the "root_scheduled_post_id" field.
+func (u *CrossAccountQuoteUpsert) SetRootScheduledPostID(v string) *CrossAccountQuoteUpsert {
+	u.Set(crossaccountquote.FieldRootScheduledPostID, v)
+	return u
+}
+
+// UpdateRootScheduledPostID sets the "root_scheduled_post_id" field to the value that was provided on create.
+func (u *CrossAccountQuoteUpsert) UpdateRootScheduledPostID() *CrossAccountQuoteUpsert {
+	u.SetExcluded(crossaccountquote.FieldRootScheduledPostID)
+	return u
+}
+
+// SetQuoteSocialSetID sets the "quote_social_set_id" field.
+func (u *CrossAccountQuoteUpsert) SetQuoteSocialSetID(v string) *CrossAccountQuoteUpsert {
+	u.Set(crossaccountquote.FieldQuoteSocialSetID, v)
+	return u
+}
+
+// UpdateQuoteSocialSetID sets the "quote_social_set_id" field to the value that was provided on create.
+func (u *CrossAccountQuoteUpsert) UpdateQuoteSocialSetID() *CrossAccountQuoteUpsert {
+	u.SetExcluded(crossaccountquote.FieldQuoteSocialSetID)
+	return u
+}
+
+// SetQuoteChannelConnectionID sets the "quote_channel_connection_id" field.
+func (u *CrossAccountQuoteUpsert) SetQuoteChannelConnectionID(v string) *CrossAccountQuoteUpsert {
+	u.Set(crossaccountquote.FieldQuoteChannelConnectionID, v)
+	return u
+}
+
+// UpdateQuoteChannelConnectionID sets the "quote_channel_connection_id" field to the value that was provided on create.
+func (u *CrossAccountQuoteUpsert) UpdateQuoteChannelConnectionID() *CrossAccountQuoteUpsert {
+	u.SetExcluded(crossaccountquote.FieldQuoteChannelConnectionID)
+	return u
+}
+
+// SetPlatform sets the "platform" field.
+func (u *CrossAccountQuoteUpsert) SetPlatform(v string) *CrossAccountQuoteUpsert {
+	u.Set(crossaccountquote.FieldPlatform, v)
+	return u
+}
+
+// UpdatePlatform sets the "platform" field to the value that was provided on create.
+func (u *CrossAccountQuoteUpsert) UpdatePlatform() *CrossAccountQuoteUpsert {
+	u.SetExcluded(crossaccountquote.FieldPlatform)
+	return u
+}
+
+// SetCaption sets the "caption" field.
+func (u *CrossAccountQuoteUpsert) SetCaption(v string) *CrossAccountQuoteUpsert {
+	u.Set(crossaccountquote.FieldCaption, v)
+	return u
+}
+
+// UpdateCaption sets the "caption" field to the value that was provided on create.
+func (u *CrossAccountQuoteUpsert) UpdateCaption() *CrossAccountQuoteUpsert {
+	u.SetExcluded(crossaccountquote.FieldCaption)
+	return u
+}
+
+// SetDelayMinutes sets the "delay_minutes" field.
+func (u *CrossAccountQuoteUpsert) SetDelayMinutes(v int) *CrossAccountQuoteUpsert {
+	u.Set(crossaccountquote.FieldDelayMinutes, v)
+	return u
+}
+
+// UpdateDelayMinutes sets the "delay_minutes" field to the value that was provided on create.
+func (u *CrossAccountQuoteUpsert) UpdateDelayMinutes() *CrossAccountQuoteUpsert {
+	u.SetExcluded(crossaccountquote.FieldDelayMinutes)
+	return u
+}
+
+// AddDelayMinutes adds v to the "delay_minutes" field.
+func (u *CrossAccountQuoteUpsert) AddDelayMinutes(v int) *CrossAccountQuoteUpsert {
+	u.Add(crossaccountquote.FieldDelayMinutes, v)
+	return u
+}
+
+// SetStatus sets the "status" field.
+func (u *CrossAccountQuoteUpsert) SetStatus(v crossaccountquote.Status) *CrossAccountQuoteUpsert {
+	u.Set(crossaccountquote.FieldStatus, v)
+	return u
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *CrossAccountQuoteUpsert) UpdateStatus() *CrossAccountQuoteUpsert {
+	u.SetExcluded(crossaccountquote.FieldStatus)
+	return u
+}
+
+// SetChildScheduledPostID sets the "child_scheduled_post_id" field.
+func (u *CrossAccountQuoteUpsert) SetChildScheduledPostID(v string) *CrossAccountQuoteUpsert {
+	u.Set(crossaccountquote.FieldChildScheduledPostID, v)
+	return u
+}
+
+// UpdateChildScheduledPostID sets the "child_scheduled_post_id" field to the value that was provided on create.
+func (u *CrossAccountQuoteUpsert) UpdateChildScheduledPostID() *CrossAccountQuoteUpsert {
+	u.SetExcluded(crossaccountquote.FieldChildScheduledPostID)
+	return u
+}
+
+// ClearChildScheduledPostID clears the value of the "child_scheduled_post_id" field.
+func (u *CrossAccountQuoteUpsert) ClearChildScheduledPostID() *CrossAccountQuoteUpsert {
+	u.SetNull(crossaccountquote.FieldChildScheduledPostID)
+	return u
+}
+
+// SetFailureMessage sets the "failure_message" field.
+func (u *CrossAccountQuoteUpsert) SetFailureMessage(v string) *CrossAccountQuoteUpsert {
+	u.Set(crossaccountquote.FieldFailureMessage, v)
+	return u
+}
+
+// UpdateFailureMessage sets the "failure_message" field to the value that was provided on create.
+func (u *CrossAccountQuoteUpsert) UpdateFailureMessage() *CrossAccountQuoteUpsert {
+	u.SetExcluded(crossaccountquote.FieldFailureMessage)
+	return u
+}
+
+// ClearFailureMessage clears the value of the "failure_message" field.
+func (u *CrossAccountQuoteUpsert) ClearFailureMessage() *CrossAccountQuoteUpsert {
+	u.SetNull(crossaccountquote.FieldFailureMessage)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *CrossAccountQuoteUpsert) SetUpdatedAt(v time.Time) *CrossAccountQuoteUpsert {
+	u.Set(crossaccountquote.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *CrossAccountQuoteUpsert) UpdateUpdatedAt() *CrossAccountQuoteUpsert {
+	u.SetExcluded(crossaccountquote.FieldUpdatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.CrossAccountQuote.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(crossaccountquote.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *CrossAccountQuoteUpsertOne) UpdateNewValues() *CrossAccountQuoteUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(crossaccountquote.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(crossaccountquote.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(crossaccountquote.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.CrossAccountQuote.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *CrossAccountQuoteUpsertOne) Ignore() *CrossAccountQuoteUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *CrossAccountQuoteUpsertOne) DoNothing() *CrossAccountQuoteUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the CrossAccountQuoteCreate.OnConflict
+// documentation for more info.
+func (u *CrossAccountQuoteUpsertOne) Update(set func(*CrossAccountQuoteUpsert)) *CrossAccountQuoteUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&CrossAccountQuoteUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetRootScheduledPostID sets the "root_scheduled_post_id" field.
+func (u *CrossAccountQuoteUpsertOne) SetRootScheduledPostID(v string) *CrossAccountQuoteUpsertOne {
+	return u.Update(func(s *CrossAccountQuoteUpsert) {
+		s.SetRootScheduledPostID(v)
+	})
+}
+
+// UpdateRootScheduledPostID sets the "root_scheduled_post_id" field to the value that was provided on create.
+func (u *CrossAccountQuoteUpsertOne) UpdateRootScheduledPostID() *CrossAccountQuoteUpsertOne {
+	return u.Update(func(s *CrossAccountQuoteUpsert) {
+		s.UpdateRootScheduledPostID()
+	})
+}
+
+// SetQuoteSocialSetID sets the "quote_social_set_id" field.
+func (u *CrossAccountQuoteUpsertOne) SetQuoteSocialSetID(v string) *CrossAccountQuoteUpsertOne {
+	return u.Update(func(s *CrossAccountQuoteUpsert) {
+		s.SetQuoteSocialSetID(v)
+	})
+}
+
+// UpdateQuoteSocialSetID sets the "quote_social_set_id" field to the value that was provided on create.
+func (u *CrossAccountQuoteUpsertOne) UpdateQuoteSocialSetID() *CrossAccountQuoteUpsertOne {
+	return u.Update(func(s *CrossAccountQuoteUpsert) {
+		s.UpdateQuoteSocialSetID()
+	})
+}
+
+// SetQuoteChannelConnectionID sets the "quote_channel_connection_id" field.
+func (u *CrossAccountQuoteUpsertOne) SetQuoteChannelConnectionID(v string) *CrossAccountQuoteUpsertOne {
+	return u.Update(func(s *CrossAccountQuoteUpsert) {
+		s.SetQuoteChannelConnectionID(v)
+	})
+}
+
+// UpdateQuoteChannelConnectionID sets the "quote_channel_connection_id" field to the value that was provided on create.
+func (u *CrossAccountQuoteUpsertOne) UpdateQuoteChannelConnectionID() *CrossAccountQuoteUpsertOne {
+	return u.Update(func(s *CrossAccountQuoteUpsert) {
+		s.UpdateQuoteChannelConnectionID()
+	})
+}
+
+// SetPlatform sets the "platform" field.
+func (u *CrossAccountQuoteUpsertOne) SetPlatform(v string) *CrossAccountQuoteUpsertOne {
+	return u.Update(func(s *CrossAccountQuoteUpsert) {
+		s.SetPlatform(v)
+	})
+}
+
+// UpdatePlatform sets the "platform" field to the value that was provided on create.
+func (u *CrossAccountQuoteUpsertOne) UpdatePlatform() *CrossAccountQuoteUpsertOne {
+	return u.Update(func(s *CrossAccountQuoteUpsert) {
+		s.UpdatePlatform()
+	})
+}
+
+// SetCaption sets the "caption" field.
+func (u *CrossAccountQuoteUpsertOne) SetCaption(v string) *CrossAccountQuoteUpsertOne {
+	return u.Update(func(s *CrossAccountQuoteUpsert) {
+		s.SetCaption(v)
+	})
+}
+
+// UpdateCaption sets the "caption" field to the value that was provided on create.
+func (u *CrossAccountQuoteUpsertOne) UpdateCaption() *CrossAccountQuoteUpsertOne {
+	return u.Update(func(s *CrossAccountQuoteUpsert) {
+		s.UpdateCaption()
+	})
+}
+
+// SetDelayMinutes sets the "delay_minutes" field.
+func (u *CrossAccountQuoteUpsertOne) SetDelayMinutes(v int) *CrossAccountQuoteUpsertOne {
+	return u.Update(func(s *CrossAccountQuoteUpsert) {
+		s.SetDelayMinutes(v)
+	})
+}
+
+// AddDelayMinutes adds v to the "delay_minutes" field.
+func (u *CrossAccountQuoteUpsertOne) AddDelayMinutes(v int) *CrossAccountQuoteUpsertOne {
+	return u.Update(func(s *CrossAccountQuoteUpsert) {
+		s.AddDelayMinutes(v)
+	})
+}
+
+// UpdateDelayMinutes sets the "delay_minutes" field to the value that was provided on create.
+func (u *CrossAccountQuoteUpsertOne) UpdateDelayMinutes() *CrossAccountQuoteUpsertOne {
+	return u.Update(func(s *CrossAccountQuoteUpsert) {
+		s.UpdateDelayMinutes()
+	})
+}
+
+// SetStatus sets the "status" field.
+func (u *CrossAccountQuoteUpsertOne) SetStatus(v crossaccountquote.Status) *CrossAccountQuoteUpsertOne {
+	return u.Update(func(s *CrossAccountQuoteUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *CrossAccountQuoteUpsertOne) UpdateStatus() *CrossAccountQuoteUpsertOne {
+	return u.Update(func(s *CrossAccountQuoteUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetChildScheduledPostID sets the "child_scheduled_post_id" field.
+func (u *CrossAccountQuoteUpsertOne) SetChildScheduledPostID(v string) *CrossAccountQuoteUpsertOne {
+	return u.Update(func(s *CrossAccountQuoteUpsert) {
+		s.SetChildScheduledPostID(v)
+	})
+}
+
+// UpdateChildScheduledPostID sets the "child_scheduled_post_id" field to the value that was provided on create.
+func (u *CrossAccountQuoteUpsertOne) UpdateChildScheduledPostID() *CrossAccountQuoteUpsertOne {
+	return u.Update(func(s *CrossAccountQuoteUpsert) {
+		s.UpdateChildScheduledPostID()
+	})
+}
+
+// ClearChildScheduledPostID clears the value of the "child_scheduled_post_id" field.
+func (u *CrossAccountQuoteUpsertOne) ClearChildScheduledPostID() *CrossAccountQuoteUpsertOne {
+	return u.Update(func(s *CrossAccountQuoteUpsert) {
+		s.ClearChildScheduledPostID()
+	})
+}
+
+// SetFailureMessage sets the "failure_message" field.
+func (u *CrossAccountQuoteUpsertOne) SetFailureMessage(v string) *CrossAccountQuoteUpsertOne {
+	return u.Update(func(s *CrossAccountQuoteUpsert) {
+		s.SetFailureMessage(v)
+	})
+}
+
+// UpdateFailureMessage sets the "failure_message" field to the value that was provided on create.
+func (u *CrossAccountQuoteUpsertOne) UpdateFailureMessage() *CrossAccountQuoteUpsertOne {
+	return u.Update(func(s *CrossAccountQuoteUpsert) {
+		s.UpdateFailureMessage()
+	})
+}
+
+// ClearFailureMessage clears the value of the "failure_message" field.
+func (u *CrossAccountQuoteUpsertOne) ClearFailureMessage() *CrossAccountQuoteUpsertOne {
+	return u.Update(func(s *CrossAccountQuoteUpsert) {
+		s.ClearFailureMessage()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *CrossAccountQuoteUpsertOne) SetUpdatedAt(v time.Time) *CrossAccountQuoteUpsertOne {
+	return u.Update(func(s *CrossAccountQuoteUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *CrossAccountQuoteUpsertOne) UpdateUpdatedAt() *CrossAccountQuoteUpsertOne {
+	return u.Update(func(s *CrossAccountQuoteUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *CrossAccountQuoteUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for CrossAccountQuoteCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *CrossAccountQuoteUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *CrossAccountQuoteUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: CrossAccountQuoteUpsertOne.ID is not supported by MySQL driver. Use CrossAccountQuoteUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *CrossAccountQuoteUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // CrossAccountQuoteCreateBulk is the builder for creating many CrossAccountQuote entities in bulk.
 type CrossAccountQuoteCreateBulk struct {
 	config
 	err      error
 	builders []*CrossAccountQuoteCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the CrossAccountQuote entities in the database.
@@ -361,6 +806,7 @@ func (_c *CrossAccountQuoteCreateBulk) Save(ctx context.Context) ([]*CrossAccoun
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -407,6 +853,287 @@ func (_c *CrossAccountQuoteCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *CrossAccountQuoteCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.CrossAccountQuote.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.CrossAccountQuoteUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *CrossAccountQuoteCreateBulk) OnConflict(opts ...sql.ConflictOption) *CrossAccountQuoteUpsertBulk {
+	_c.conflict = opts
+	return &CrossAccountQuoteUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.CrossAccountQuote.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *CrossAccountQuoteCreateBulk) OnConflictColumns(columns ...string) *CrossAccountQuoteUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &CrossAccountQuoteUpsertBulk{
+		create: _c,
+	}
+}
+
+// CrossAccountQuoteUpsertBulk is the builder for "upsert"-ing
+// a bulk of CrossAccountQuote nodes.
+type CrossAccountQuoteUpsertBulk struct {
+	create *CrossAccountQuoteCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.CrossAccountQuote.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(crossaccountquote.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *CrossAccountQuoteUpsertBulk) UpdateNewValues() *CrossAccountQuoteUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(crossaccountquote.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(crossaccountquote.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(crossaccountquote.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.CrossAccountQuote.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *CrossAccountQuoteUpsertBulk) Ignore() *CrossAccountQuoteUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *CrossAccountQuoteUpsertBulk) DoNothing() *CrossAccountQuoteUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the CrossAccountQuoteCreateBulk.OnConflict
+// documentation for more info.
+func (u *CrossAccountQuoteUpsertBulk) Update(set func(*CrossAccountQuoteUpsert)) *CrossAccountQuoteUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&CrossAccountQuoteUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetRootScheduledPostID sets the "root_scheduled_post_id" field.
+func (u *CrossAccountQuoteUpsertBulk) SetRootScheduledPostID(v string) *CrossAccountQuoteUpsertBulk {
+	return u.Update(func(s *CrossAccountQuoteUpsert) {
+		s.SetRootScheduledPostID(v)
+	})
+}
+
+// UpdateRootScheduledPostID sets the "root_scheduled_post_id" field to the value that was provided on create.
+func (u *CrossAccountQuoteUpsertBulk) UpdateRootScheduledPostID() *CrossAccountQuoteUpsertBulk {
+	return u.Update(func(s *CrossAccountQuoteUpsert) {
+		s.UpdateRootScheduledPostID()
+	})
+}
+
+// SetQuoteSocialSetID sets the "quote_social_set_id" field.
+func (u *CrossAccountQuoteUpsertBulk) SetQuoteSocialSetID(v string) *CrossAccountQuoteUpsertBulk {
+	return u.Update(func(s *CrossAccountQuoteUpsert) {
+		s.SetQuoteSocialSetID(v)
+	})
+}
+
+// UpdateQuoteSocialSetID sets the "quote_social_set_id" field to the value that was provided on create.
+func (u *CrossAccountQuoteUpsertBulk) UpdateQuoteSocialSetID() *CrossAccountQuoteUpsertBulk {
+	return u.Update(func(s *CrossAccountQuoteUpsert) {
+		s.UpdateQuoteSocialSetID()
+	})
+}
+
+// SetQuoteChannelConnectionID sets the "quote_channel_connection_id" field.
+func (u *CrossAccountQuoteUpsertBulk) SetQuoteChannelConnectionID(v string) *CrossAccountQuoteUpsertBulk {
+	return u.Update(func(s *CrossAccountQuoteUpsert) {
+		s.SetQuoteChannelConnectionID(v)
+	})
+}
+
+// UpdateQuoteChannelConnectionID sets the "quote_channel_connection_id" field to the value that was provided on create.
+func (u *CrossAccountQuoteUpsertBulk) UpdateQuoteChannelConnectionID() *CrossAccountQuoteUpsertBulk {
+	return u.Update(func(s *CrossAccountQuoteUpsert) {
+		s.UpdateQuoteChannelConnectionID()
+	})
+}
+
+// SetPlatform sets the "platform" field.
+func (u *CrossAccountQuoteUpsertBulk) SetPlatform(v string) *CrossAccountQuoteUpsertBulk {
+	return u.Update(func(s *CrossAccountQuoteUpsert) {
+		s.SetPlatform(v)
+	})
+}
+
+// UpdatePlatform sets the "platform" field to the value that was provided on create.
+func (u *CrossAccountQuoteUpsertBulk) UpdatePlatform() *CrossAccountQuoteUpsertBulk {
+	return u.Update(func(s *CrossAccountQuoteUpsert) {
+		s.UpdatePlatform()
+	})
+}
+
+// SetCaption sets the "caption" field.
+func (u *CrossAccountQuoteUpsertBulk) SetCaption(v string) *CrossAccountQuoteUpsertBulk {
+	return u.Update(func(s *CrossAccountQuoteUpsert) {
+		s.SetCaption(v)
+	})
+}
+
+// UpdateCaption sets the "caption" field to the value that was provided on create.
+func (u *CrossAccountQuoteUpsertBulk) UpdateCaption() *CrossAccountQuoteUpsertBulk {
+	return u.Update(func(s *CrossAccountQuoteUpsert) {
+		s.UpdateCaption()
+	})
+}
+
+// SetDelayMinutes sets the "delay_minutes" field.
+func (u *CrossAccountQuoteUpsertBulk) SetDelayMinutes(v int) *CrossAccountQuoteUpsertBulk {
+	return u.Update(func(s *CrossAccountQuoteUpsert) {
+		s.SetDelayMinutes(v)
+	})
+}
+
+// AddDelayMinutes adds v to the "delay_minutes" field.
+func (u *CrossAccountQuoteUpsertBulk) AddDelayMinutes(v int) *CrossAccountQuoteUpsertBulk {
+	return u.Update(func(s *CrossAccountQuoteUpsert) {
+		s.AddDelayMinutes(v)
+	})
+}
+
+// UpdateDelayMinutes sets the "delay_minutes" field to the value that was provided on create.
+func (u *CrossAccountQuoteUpsertBulk) UpdateDelayMinutes() *CrossAccountQuoteUpsertBulk {
+	return u.Update(func(s *CrossAccountQuoteUpsert) {
+		s.UpdateDelayMinutes()
+	})
+}
+
+// SetStatus sets the "status" field.
+func (u *CrossAccountQuoteUpsertBulk) SetStatus(v crossaccountquote.Status) *CrossAccountQuoteUpsertBulk {
+	return u.Update(func(s *CrossAccountQuoteUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *CrossAccountQuoteUpsertBulk) UpdateStatus() *CrossAccountQuoteUpsertBulk {
+	return u.Update(func(s *CrossAccountQuoteUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetChildScheduledPostID sets the "child_scheduled_post_id" field.
+func (u *CrossAccountQuoteUpsertBulk) SetChildScheduledPostID(v string) *CrossAccountQuoteUpsertBulk {
+	return u.Update(func(s *CrossAccountQuoteUpsert) {
+		s.SetChildScheduledPostID(v)
+	})
+}
+
+// UpdateChildScheduledPostID sets the "child_scheduled_post_id" field to the value that was provided on create.
+func (u *CrossAccountQuoteUpsertBulk) UpdateChildScheduledPostID() *CrossAccountQuoteUpsertBulk {
+	return u.Update(func(s *CrossAccountQuoteUpsert) {
+		s.UpdateChildScheduledPostID()
+	})
+}
+
+// ClearChildScheduledPostID clears the value of the "child_scheduled_post_id" field.
+func (u *CrossAccountQuoteUpsertBulk) ClearChildScheduledPostID() *CrossAccountQuoteUpsertBulk {
+	return u.Update(func(s *CrossAccountQuoteUpsert) {
+		s.ClearChildScheduledPostID()
+	})
+}
+
+// SetFailureMessage sets the "failure_message" field.
+func (u *CrossAccountQuoteUpsertBulk) SetFailureMessage(v string) *CrossAccountQuoteUpsertBulk {
+	return u.Update(func(s *CrossAccountQuoteUpsert) {
+		s.SetFailureMessage(v)
+	})
+}
+
+// UpdateFailureMessage sets the "failure_message" field to the value that was provided on create.
+func (u *CrossAccountQuoteUpsertBulk) UpdateFailureMessage() *CrossAccountQuoteUpsertBulk {
+	return u.Update(func(s *CrossAccountQuoteUpsert) {
+		s.UpdateFailureMessage()
+	})
+}
+
+// ClearFailureMessage clears the value of the "failure_message" field.
+func (u *CrossAccountQuoteUpsertBulk) ClearFailureMessage() *CrossAccountQuoteUpsertBulk {
+	return u.Update(func(s *CrossAccountQuoteUpsert) {
+		s.ClearFailureMessage()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *CrossAccountQuoteUpsertBulk) SetUpdatedAt(v time.Time) *CrossAccountQuoteUpsertBulk {
+	return u.Update(func(s *CrossAccountQuoteUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *CrossAccountQuoteUpsertBulk) UpdateUpdatedAt() *CrossAccountQuoteUpsertBulk {
+	return u.Update(func(s *CrossAccountQuoteUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *CrossAccountQuoteUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the CrossAccountQuoteCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for CrossAccountQuoteCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *CrossAccountQuoteUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

@@ -18,8 +18,9 @@ import (
 // AnalyticsPostUpdate is the builder for updating AnalyticsPost entities.
 type AnalyticsPostUpdate struct {
 	config
-	hooks    []Hook
-	mutation *AnalyticsPostMutation
+	hooks     []Hook
+	mutation  *AnalyticsPostMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the AnalyticsPostUpdate builder.
@@ -241,6 +242,12 @@ func (_u *AnalyticsPostUpdate) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *AnalyticsPostUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *AnalyticsPostUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *AnalyticsPostUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -298,6 +305,7 @@ func (_u *AnalyticsPostUpdate) sqlSave(ctx context.Context) (_node int, err erro
 	if value, ok := _u.mutation.Availability(); ok {
 		_spec.SetField(analyticspost.FieldAvailability, field.TypeEnum, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{analyticspost.Label}
@@ -313,9 +321,10 @@ func (_u *AnalyticsPostUpdate) sqlSave(ctx context.Context) (_node int, err erro
 // AnalyticsPostUpdateOne is the builder for updating a single AnalyticsPost entity.
 type AnalyticsPostUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *AnalyticsPostMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *AnalyticsPostMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetScheduledPostID sets the "scheduled_post_id" field.
@@ -544,6 +553,12 @@ func (_u *AnalyticsPostUpdateOne) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *AnalyticsPostUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *AnalyticsPostUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *AnalyticsPostUpdateOne) sqlSave(ctx context.Context) (_node *AnalyticsPost, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -618,6 +633,7 @@ func (_u *AnalyticsPostUpdateOne) sqlSave(ctx context.Context) (_node *Analytics
 	if value, ok := _u.mutation.Availability(); ok {
 		_spec.SetField(analyticspost.FieldAvailability, field.TypeEnum, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &AnalyticsPost{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

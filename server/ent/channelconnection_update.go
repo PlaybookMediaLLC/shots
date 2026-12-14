@@ -19,8 +19,9 @@ import (
 // ChannelConnectionUpdate is the builder for updating ChannelConnection entities.
 type ChannelConnectionUpdate struct {
 	config
-	hooks    []Hook
-	mutation *ChannelConnectionMutation
+	hooks     []Hook
+	mutation  *ChannelConnectionMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the ChannelConnectionUpdate builder.
@@ -255,6 +256,12 @@ func (_u *ChannelConnectionUpdate) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *ChannelConnectionUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ChannelConnectionUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *ChannelConnectionUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -351,6 +358,7 @@ func (_u *ChannelConnectionUpdate) sqlSave(ctx context.Context) (_node int, err 
 		}
 		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{channelconnection.Label}
@@ -366,9 +374,10 @@ func (_u *ChannelConnectionUpdate) sqlSave(ctx context.Context) (_node int, err 
 // ChannelConnectionUpdateOne is the builder for updating a single ChannelConnection entity.
 type ChannelConnectionUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *ChannelConnectionMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *ChannelConnectionMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetPlatform sets the "platform" field.
@@ -610,6 +619,12 @@ func (_u *ChannelConnectionUpdateOne) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *ChannelConnectionUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ChannelConnectionUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *ChannelConnectionUpdateOne) sqlSave(ctx context.Context) (_node *ChannelConnection, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -723,6 +738,7 @@ func (_u *ChannelConnectionUpdateOne) sqlSave(ctx context.Context) (_node *Chann
 		}
 		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &ChannelConnection{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

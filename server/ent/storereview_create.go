@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/storereview"
@@ -18,6 +20,7 @@ type StoreReviewCreate struct {
 	config
 	mutation *StoreReviewMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -229,6 +232,7 @@ func (_c *StoreReviewCreate) createSpec() (*StoreReview, *sqlgraph.CreateSpec) {
 		_node = &StoreReview{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(storereview.Table, sqlgraph.NewFieldSpec(storereview.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -280,11 +284,380 @@ func (_c *StoreReviewCreate) createSpec() (*StoreReview, *sqlgraph.CreateSpec) {
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.StoreReview.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.StoreReviewUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *StoreReviewCreate) OnConflict(opts ...sql.ConflictOption) *StoreReviewUpsertOne {
+	_c.conflict = opts
+	return &StoreReviewUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.StoreReview.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *StoreReviewCreate) OnConflictColumns(columns ...string) *StoreReviewUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &StoreReviewUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// StoreReviewUpsertOne is the builder for "upsert"-ing
+	//  one StoreReview node.
+	StoreReviewUpsertOne struct {
+		create *StoreReviewCreate
+	}
+
+	// StoreReviewUpsert is the "OnConflict" setter.
+	StoreReviewUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetName sets the "name" field.
+func (u *StoreReviewUpsert) SetName(v string) *StoreReviewUpsert {
+	u.Set(storereview.FieldName, v)
+	return u
+}
+
+// UpdateName sets the "name" field to the value that was provided on create.
+func (u *StoreReviewUpsert) UpdateName() *StoreReviewUpsert {
+	u.SetExcluded(storereview.FieldName)
+	return u
+}
+
+// SetVersionLabel sets the "version_label" field.
+func (u *StoreReviewUpsert) SetVersionLabel(v string) *StoreReviewUpsert {
+	u.Set(storereview.FieldVersionLabel, v)
+	return u
+}
+
+// UpdateVersionLabel sets the "version_label" field to the value that was provided on create.
+func (u *StoreReviewUpsert) UpdateVersionLabel() *StoreReviewUpsert {
+	u.SetExcluded(storereview.FieldVersionLabel)
+	return u
+}
+
+// SetProjectRevision sets the "project_revision" field.
+func (u *StoreReviewUpsert) SetProjectRevision(v int) *StoreReviewUpsert {
+	u.Set(storereview.FieldProjectRevision, v)
+	return u
+}
+
+// UpdateProjectRevision sets the "project_revision" field to the value that was provided on create.
+func (u *StoreReviewUpsert) UpdateProjectRevision() *StoreReviewUpsert {
+	u.SetExcluded(storereview.FieldProjectRevision)
+	return u
+}
+
+// AddProjectRevision adds v to the "project_revision" field.
+func (u *StoreReviewUpsert) AddProjectRevision(v int) *StoreReviewUpsert {
+	u.Add(storereview.FieldProjectRevision, v)
+	return u
+}
+
+// SetSlides sets the "slides" field.
+func (u *StoreReviewUpsert) SetSlides(v []map[string]interface{}) *StoreReviewUpsert {
+	u.Set(storereview.FieldSlides, v)
+	return u
+}
+
+// UpdateSlides sets the "slides" field to the value that was provided on create.
+func (u *StoreReviewUpsert) UpdateSlides() *StoreReviewUpsert {
+	u.SetExcluded(storereview.FieldSlides)
+	return u
+}
+
+// SetRevokedAt sets the "revoked_at" field.
+func (u *StoreReviewUpsert) SetRevokedAt(v time.Time) *StoreReviewUpsert {
+	u.Set(storereview.FieldRevokedAt, v)
+	return u
+}
+
+// UpdateRevokedAt sets the "revoked_at" field to the value that was provided on create.
+func (u *StoreReviewUpsert) UpdateRevokedAt() *StoreReviewUpsert {
+	u.SetExcluded(storereview.FieldRevokedAt)
+	return u
+}
+
+// ClearRevokedAt clears the value of the "revoked_at" field.
+func (u *StoreReviewUpsert) ClearRevokedAt() *StoreReviewUpsert {
+	u.SetNull(storereview.FieldRevokedAt)
+	return u
+}
+
+// SetCreatedByUserID sets the "created_by_user_id" field.
+func (u *StoreReviewUpsert) SetCreatedByUserID(v string) *StoreReviewUpsert {
+	u.Set(storereview.FieldCreatedByUserID, v)
+	return u
+}
+
+// UpdateCreatedByUserID sets the "created_by_user_id" field to the value that was provided on create.
+func (u *StoreReviewUpsert) UpdateCreatedByUserID() *StoreReviewUpsert {
+	u.SetExcluded(storereview.FieldCreatedByUserID)
+	return u
+}
+
+// ClearCreatedByUserID clears the value of the "created_by_user_id" field.
+func (u *StoreReviewUpsert) ClearCreatedByUserID() *StoreReviewUpsert {
+	u.SetNull(storereview.FieldCreatedByUserID)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *StoreReviewUpsert) SetUpdatedAt(v time.Time) *StoreReviewUpsert {
+	u.Set(storereview.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *StoreReviewUpsert) UpdateUpdatedAt() *StoreReviewUpsert {
+	u.SetExcluded(storereview.FieldUpdatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.StoreReview.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(storereview.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *StoreReviewUpsertOne) UpdateNewValues() *StoreReviewUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(storereview.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(storereview.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.ProjectID(); exists {
+			s.SetIgnore(storereview.FieldProjectID)
+		}
+		if _, exists := u.create.mutation.ShareTokenID(); exists {
+			s.SetIgnore(storereview.FieldShareTokenID)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(storereview.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.StoreReview.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *StoreReviewUpsertOne) Ignore() *StoreReviewUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *StoreReviewUpsertOne) DoNothing() *StoreReviewUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the StoreReviewCreate.OnConflict
+// documentation for more info.
+func (u *StoreReviewUpsertOne) Update(set func(*StoreReviewUpsert)) *StoreReviewUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&StoreReviewUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetName sets the "name" field.
+func (u *StoreReviewUpsertOne) SetName(v string) *StoreReviewUpsertOne {
+	return u.Update(func(s *StoreReviewUpsert) {
+		s.SetName(v)
+	})
+}
+
+// UpdateName sets the "name" field to the value that was provided on create.
+func (u *StoreReviewUpsertOne) UpdateName() *StoreReviewUpsertOne {
+	return u.Update(func(s *StoreReviewUpsert) {
+		s.UpdateName()
+	})
+}
+
+// SetVersionLabel sets the "version_label" field.
+func (u *StoreReviewUpsertOne) SetVersionLabel(v string) *StoreReviewUpsertOne {
+	return u.Update(func(s *StoreReviewUpsert) {
+		s.SetVersionLabel(v)
+	})
+}
+
+// UpdateVersionLabel sets the "version_label" field to the value that was provided on create.
+func (u *StoreReviewUpsertOne) UpdateVersionLabel() *StoreReviewUpsertOne {
+	return u.Update(func(s *StoreReviewUpsert) {
+		s.UpdateVersionLabel()
+	})
+}
+
+// SetProjectRevision sets the "project_revision" field.
+func (u *StoreReviewUpsertOne) SetProjectRevision(v int) *StoreReviewUpsertOne {
+	return u.Update(func(s *StoreReviewUpsert) {
+		s.SetProjectRevision(v)
+	})
+}
+
+// AddProjectRevision adds v to the "project_revision" field.
+func (u *StoreReviewUpsertOne) AddProjectRevision(v int) *StoreReviewUpsertOne {
+	return u.Update(func(s *StoreReviewUpsert) {
+		s.AddProjectRevision(v)
+	})
+}
+
+// UpdateProjectRevision sets the "project_revision" field to the value that was provided on create.
+func (u *StoreReviewUpsertOne) UpdateProjectRevision() *StoreReviewUpsertOne {
+	return u.Update(func(s *StoreReviewUpsert) {
+		s.UpdateProjectRevision()
+	})
+}
+
+// SetSlides sets the "slides" field.
+func (u *StoreReviewUpsertOne) SetSlides(v []map[string]interface{}) *StoreReviewUpsertOne {
+	return u.Update(func(s *StoreReviewUpsert) {
+		s.SetSlides(v)
+	})
+}
+
+// UpdateSlides sets the "slides" field to the value that was provided on create.
+func (u *StoreReviewUpsertOne) UpdateSlides() *StoreReviewUpsertOne {
+	return u.Update(func(s *StoreReviewUpsert) {
+		s.UpdateSlides()
+	})
+}
+
+// SetRevokedAt sets the "revoked_at" field.
+func (u *StoreReviewUpsertOne) SetRevokedAt(v time.Time) *StoreReviewUpsertOne {
+	return u.Update(func(s *StoreReviewUpsert) {
+		s.SetRevokedAt(v)
+	})
+}
+
+// UpdateRevokedAt sets the "revoked_at" field to the value that was provided on create.
+func (u *StoreReviewUpsertOne) UpdateRevokedAt() *StoreReviewUpsertOne {
+	return u.Update(func(s *StoreReviewUpsert) {
+		s.UpdateRevokedAt()
+	})
+}
+
+// ClearRevokedAt clears the value of the "revoked_at" field.
+func (u *StoreReviewUpsertOne) ClearRevokedAt() *StoreReviewUpsertOne {
+	return u.Update(func(s *StoreReviewUpsert) {
+		s.ClearRevokedAt()
+	})
+}
+
+// SetCreatedByUserID sets the "created_by_user_id" field.
+func (u *StoreReviewUpsertOne) SetCreatedByUserID(v string) *StoreReviewUpsertOne {
+	return u.Update(func(s *StoreReviewUpsert) {
+		s.SetCreatedByUserID(v)
+	})
+}
+
+// UpdateCreatedByUserID sets the "created_by_user_id" field to the value that was provided on create.
+func (u *StoreReviewUpsertOne) UpdateCreatedByUserID() *StoreReviewUpsertOne {
+	return u.Update(func(s *StoreReviewUpsert) {
+		s.UpdateCreatedByUserID()
+	})
+}
+
+// ClearCreatedByUserID clears the value of the "created_by_user_id" field.
+func (u *StoreReviewUpsertOne) ClearCreatedByUserID() *StoreReviewUpsertOne {
+	return u.Update(func(s *StoreReviewUpsert) {
+		s.ClearCreatedByUserID()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *StoreReviewUpsertOne) SetUpdatedAt(v time.Time) *StoreReviewUpsertOne {
+	return u.Update(func(s *StoreReviewUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *StoreReviewUpsertOne) UpdateUpdatedAt() *StoreReviewUpsertOne {
+	return u.Update(func(s *StoreReviewUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *StoreReviewUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for StoreReviewCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *StoreReviewUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *StoreReviewUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: StoreReviewUpsertOne.ID is not supported by MySQL driver. Use StoreReviewUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *StoreReviewUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // StoreReviewCreateBulk is the builder for creating many StoreReview entities in bulk.
 type StoreReviewCreateBulk struct {
 	config
 	err      error
 	builders []*StoreReviewCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the StoreReview entities in the database.
@@ -314,6 +687,7 @@ func (_c *StoreReviewCreateBulk) Save(ctx context.Context) ([]*StoreReview, erro
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -360,6 +734,251 @@ func (_c *StoreReviewCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *StoreReviewCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.StoreReview.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.StoreReviewUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *StoreReviewCreateBulk) OnConflict(opts ...sql.ConflictOption) *StoreReviewUpsertBulk {
+	_c.conflict = opts
+	return &StoreReviewUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.StoreReview.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *StoreReviewCreateBulk) OnConflictColumns(columns ...string) *StoreReviewUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &StoreReviewUpsertBulk{
+		create: _c,
+	}
+}
+
+// StoreReviewUpsertBulk is the builder for "upsert"-ing
+// a bulk of StoreReview nodes.
+type StoreReviewUpsertBulk struct {
+	create *StoreReviewCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.StoreReview.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(storereview.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *StoreReviewUpsertBulk) UpdateNewValues() *StoreReviewUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(storereview.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(storereview.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.ProjectID(); exists {
+				s.SetIgnore(storereview.FieldProjectID)
+			}
+			if _, exists := b.mutation.ShareTokenID(); exists {
+				s.SetIgnore(storereview.FieldShareTokenID)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(storereview.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.StoreReview.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *StoreReviewUpsertBulk) Ignore() *StoreReviewUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *StoreReviewUpsertBulk) DoNothing() *StoreReviewUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the StoreReviewCreateBulk.OnConflict
+// documentation for more info.
+func (u *StoreReviewUpsertBulk) Update(set func(*StoreReviewUpsert)) *StoreReviewUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&StoreReviewUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetName sets the "name" field.
+func (u *StoreReviewUpsertBulk) SetName(v string) *StoreReviewUpsertBulk {
+	return u.Update(func(s *StoreReviewUpsert) {
+		s.SetName(v)
+	})
+}
+
+// UpdateName sets the "name" field to the value that was provided on create.
+func (u *StoreReviewUpsertBulk) UpdateName() *StoreReviewUpsertBulk {
+	return u.Update(func(s *StoreReviewUpsert) {
+		s.UpdateName()
+	})
+}
+
+// SetVersionLabel sets the "version_label" field.
+func (u *StoreReviewUpsertBulk) SetVersionLabel(v string) *StoreReviewUpsertBulk {
+	return u.Update(func(s *StoreReviewUpsert) {
+		s.SetVersionLabel(v)
+	})
+}
+
+// UpdateVersionLabel sets the "version_label" field to the value that was provided on create.
+func (u *StoreReviewUpsertBulk) UpdateVersionLabel() *StoreReviewUpsertBulk {
+	return u.Update(func(s *StoreReviewUpsert) {
+		s.UpdateVersionLabel()
+	})
+}
+
+// SetProjectRevision sets the "project_revision" field.
+func (u *StoreReviewUpsertBulk) SetProjectRevision(v int) *StoreReviewUpsertBulk {
+	return u.Update(func(s *StoreReviewUpsert) {
+		s.SetProjectRevision(v)
+	})
+}
+
+// AddProjectRevision adds v to the "project_revision" field.
+func (u *StoreReviewUpsertBulk) AddProjectRevision(v int) *StoreReviewUpsertBulk {
+	return u.Update(func(s *StoreReviewUpsert) {
+		s.AddProjectRevision(v)
+	})
+}
+
+// UpdateProjectRevision sets the "project_revision" field to the value that was provided on create.
+func (u *StoreReviewUpsertBulk) UpdateProjectRevision() *StoreReviewUpsertBulk {
+	return u.Update(func(s *StoreReviewUpsert) {
+		s.UpdateProjectRevision()
+	})
+}
+
+// SetSlides sets the "slides" field.
+func (u *StoreReviewUpsertBulk) SetSlides(v []map[string]interface{}) *StoreReviewUpsertBulk {
+	return u.Update(func(s *StoreReviewUpsert) {
+		s.SetSlides(v)
+	})
+}
+
+// UpdateSlides sets the "slides" field to the value that was provided on create.
+func (u *StoreReviewUpsertBulk) UpdateSlides() *StoreReviewUpsertBulk {
+	return u.Update(func(s *StoreReviewUpsert) {
+		s.UpdateSlides()
+	})
+}
+
+// SetRevokedAt sets the "revoked_at" field.
+func (u *StoreReviewUpsertBulk) SetRevokedAt(v time.Time) *StoreReviewUpsertBulk {
+	return u.Update(func(s *StoreReviewUpsert) {
+		s.SetRevokedAt(v)
+	})
+}
+
+// UpdateRevokedAt sets the "revoked_at" field to the value that was provided on create.
+func (u *StoreReviewUpsertBulk) UpdateRevokedAt() *StoreReviewUpsertBulk {
+	return u.Update(func(s *StoreReviewUpsert) {
+		s.UpdateRevokedAt()
+	})
+}
+
+// ClearRevokedAt clears the value of the "revoked_at" field.
+func (u *StoreReviewUpsertBulk) ClearRevokedAt() *StoreReviewUpsertBulk {
+	return u.Update(func(s *StoreReviewUpsert) {
+		s.ClearRevokedAt()
+	})
+}
+
+// SetCreatedByUserID sets the "created_by_user_id" field.
+func (u *StoreReviewUpsertBulk) SetCreatedByUserID(v string) *StoreReviewUpsertBulk {
+	return u.Update(func(s *StoreReviewUpsert) {
+		s.SetCreatedByUserID(v)
+	})
+}
+
+// UpdateCreatedByUserID sets the "created_by_user_id" field to the value that was provided on create.
+func (u *StoreReviewUpsertBulk) UpdateCreatedByUserID() *StoreReviewUpsertBulk {
+	return u.Update(func(s *StoreReviewUpsert) {
+		s.UpdateCreatedByUserID()
+	})
+}
+
+// ClearCreatedByUserID clears the value of the "created_by_user_id" field.
+func (u *StoreReviewUpsertBulk) ClearCreatedByUserID() *StoreReviewUpsertBulk {
+	return u.Update(func(s *StoreReviewUpsert) {
+		s.ClearCreatedByUserID()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *StoreReviewUpsertBulk) SetUpdatedAt(v time.Time) *StoreReviewUpsertBulk {
+	return u.Update(func(s *StoreReviewUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *StoreReviewUpsertBulk) UpdateUpdatedAt() *StoreReviewUpsertBulk {
+	return u.Update(func(s *StoreReviewUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *StoreReviewUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the StoreReviewCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for StoreReviewCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *StoreReviewUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

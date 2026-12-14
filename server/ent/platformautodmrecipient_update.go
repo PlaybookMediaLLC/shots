@@ -18,8 +18,9 @@ import (
 // PlatformAutoDMRecipientUpdate is the builder for updating PlatformAutoDMRecipient entities.
 type PlatformAutoDMRecipientUpdate struct {
 	config
-	hooks    []Hook
-	mutation *PlatformAutoDMRecipientMutation
+	hooks     []Hook
+	mutation  *PlatformAutoDMRecipientMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the PlatformAutoDMRecipientUpdate builder.
@@ -136,6 +137,12 @@ func (_u *PlatformAutoDMRecipientUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *PlatformAutoDMRecipientUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *PlatformAutoDMRecipientUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *PlatformAutoDMRecipientUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(platformautodmrecipient.Table, platformautodmrecipient.Columns, sqlgraph.NewFieldSpec(platformautodmrecipient.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -163,6 +170,7 @@ func (_u *PlatformAutoDMRecipientUpdate) sqlSave(ctx context.Context) (_node int
 	if value, ok := _u.mutation.ObservedAt(); ok {
 		_spec.SetField(platformautodmrecipient.FieldObservedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{platformautodmrecipient.Label}
@@ -178,9 +186,10 @@ func (_u *PlatformAutoDMRecipientUpdate) sqlSave(ctx context.Context) (_node int
 // PlatformAutoDMRecipientUpdateOne is the builder for updating a single PlatformAutoDMRecipient entity.
 type PlatformAutoDMRecipientUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *PlatformAutoDMRecipientMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *PlatformAutoDMRecipientMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -304,6 +313,12 @@ func (_u *PlatformAutoDMRecipientUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *PlatformAutoDMRecipientUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *PlatformAutoDMRecipientUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *PlatformAutoDMRecipientUpdateOne) sqlSave(ctx context.Context) (_node *PlatformAutoDMRecipient, err error) {
 	_spec := sqlgraph.NewUpdateSpec(platformautodmrecipient.Table, platformautodmrecipient.Columns, sqlgraph.NewFieldSpec(platformautodmrecipient.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -348,6 +363,7 @@ func (_u *PlatformAutoDMRecipientUpdateOne) sqlSave(ctx context.Context) (_node 
 	if value, ok := _u.mutation.ObservedAt(); ok {
 		_spec.SetField(platformautodmrecipient.FieldObservedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &PlatformAutoDMRecipient{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

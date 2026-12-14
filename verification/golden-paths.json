@@ -710,6 +710,7 @@
       "entryPoints": [
         "server/cmd/product-worker/main.go",
         "server/internal/httpapi/server.go",
+        "server/internal/httpapi/graphql.go",
         "server/internal/media/delivery.go"
       ],
       "canonicalImplementation": [
@@ -720,7 +721,14 @@
         "server/internal/temporalpublishing/recovery.go",
         "server/internal/publishing/repository.go",
         "server/internal/social/tenantpublishing/provider.go",
-        "server/internal/media/delivery.go"
+        "server/internal/media/delivery.go",
+        "server/internal/graphql/resolver.go",
+        "server/internal/graphql/globalid.go",
+        "server/internal/graphql/tenant.go",
+        "server/internal/graphql/tx.go",
+        "server/internal/graphql/limits.go",
+        "server/internal/graphql/errors.go",
+        "server/internal/graphql/nodes.go"
       ],
       "protectedFiles": [
         "server/internal/temporalpublishing/workflow_v2.go",
@@ -731,7 +739,17 @@
         "server/internal/temporalpublishing/missing_workflow.go",
         "server/internal/publishing/repository.go",
         "server/internal/social/tenantpublishing/provider.go",
-        "server/internal/media/delivery.go"
+        "server/internal/media/delivery.go",
+        "server/internal/httpapi/graphql.go",
+        "server/internal/graphql/resolver.go",
+        "server/internal/graphql/globalid.go",
+        "server/internal/graphql/tenant.go",
+        "server/internal/graphql/tx.go",
+        "server/internal/graphql/limits.go",
+        "server/internal/graphql/errors.go",
+        "server/internal/graphql/nodes.go",
+        "server/internal/graphql/ent.graphql",
+        "server/internal/graphql/shots.graphql"
       ],
       "transitiveDependencies": [
         "server/internal/publishing/auth.go",
@@ -753,15 +771,20 @@
           "server/internal/temporalpublishing/unknown_delivery_test.go",
           "server/internal/temporalpublishing/conformance_test.go",
           "server/internal/temporalpublishing/concurrency_test.go",
-          "server/internal/media/delivery_test.go"
+          "server/internal/media/delivery_test.go",
+          "server/internal/graphql/graphql_test.go",
+          "server/internal/graphql/schema_test.go",
+          "server/internal/httpapi/graphql_test.go"
         ],
         "integration": [
           "server/internal/publishing/recovery_integration_test.go",
           "server/internal/social/tenantpublishing/provider_integration_test.go",
-          "server/internal/social/tenantpublishing/reconnect_integration_test.go"
+          "server/internal/social/tenantpublishing/reconnect_integration_test.go",
+          "server/internal/graphql/integration_test.go"
         ],
         "contract": [
-          "server/internal/temporalpublishing/workflow_v2_replay_test.go"
+          "server/internal/temporalpublishing/workflow_v2_replay_test.go",
+          "server/internal/graphql/schema_test.go"
         ],
         "e2e": [
           "clients/apps/web/test/e2e/social-scheduling.spec.ts",
@@ -769,13 +792,16 @@
         ],
         "security": [
           "server/internal/media/delivery_test.go",
-          "server/internal/temporalpublishing/conformance_test.go"
+          "server/internal/temporalpublishing/conformance_test.go",
+          "server/internal/graphql/integration_test.go",
+          "server/internal/httpapi/graphql_test.go"
         ]
       },
       "securityRequirements": [
         "SubmitPost and RunAutomation run with MaximumAttempts=1.",
         "Ambiguous provider failures become UNKNOWN_DELIVERY and never auto-retry.",
-        "Provider media grants are AES-256-GCM encrypted with 24h max TTL and path-extension binding."
+        "Provider media grants are AES-256-GCM encrypted with 24h max TTL and path-extension binding.",
+        "Internal POST /v1/graphql is mounted strictly on :8080 behind authenticateProduct with 1 MiB cap, default-deny EntGQL schema exposure, fail-closed tenant interceptors, and complexity/depth/pagination limits."
       ],
       "performanceRequirements": {
         "description": "Due-post sweeps use indexed secondary lookups with zero sequential scans.",
@@ -1119,7 +1145,12 @@
         "server/internal/product/assets_media.go",
         "server/internal/product/asset_downloads.go",
         "server/internal/capture/capture.go",
-        "server/platformmigrations/migrations.go"
+        "server/platformmigrations/migrations.go",
+        "server/internal/entext/extension.go",
+        "server/internal/entext/manifest.go",
+        "server/internal/entmigrate/hooks.go",
+        "server/internal/entmigrate/checksum.go",
+        "server/ent/migrate/migratedata/migratedata.go"
       ],
       "protectedFiles": [
         "clients/apps/web/lib/launch/safe-fetch.ts",
@@ -1137,7 +1168,17 @@
         "server/internal/capture/capture.go",
         "server/internal/collab/token.go",
         "server/internal/collab/epochs.go",
-        "server/platformmigrations/migrations.go"
+        "server/platformmigrations/migrations.go",
+        "server/ent/entc.go",
+        "server/ent/migrate/main.go",
+        "server/ent/migrate/migratedata/migratedata.go",
+        "server/internal/entext/extension.go",
+        "server/internal/entext/manifest.go",
+        "server/internal/entmigrate/hooks.go",
+        "server/internal/entmigrate/checksum.go",
+        "server/atlas.hcl",
+        "server/platformmigrations/sql/atlas.sum",
+        "server/internal/social/migrations/atlas.sum"
       ],
       "transitiveDependencies": [
         "clients/apps/web/lib/e2e-hooks.ts",
@@ -1158,6 +1199,11 @@
           "clients/apps/web/test/vibe-guardrails.test.ts",
           "clients/apps/web/test/bundle-budget.test.ts",
           "server/platformmigrations/migrations_test.go",
+          "server/internal/entext/extension_test.go",
+          "server/internal/entmigrate/hooks_test.go",
+          "server/ent/migrate/migratedata/migratedata_test.go",
+          "server/internal/database/dbtest/pgtest_test.go",
+          "server/internal/database/dbtest/entunit/entunit_test.go",
           "server/internal/httpapi/guardrails_test.go"
         ],
         "integration": [

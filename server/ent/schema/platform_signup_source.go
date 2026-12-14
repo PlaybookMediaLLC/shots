@@ -8,6 +8,8 @@ import (
 	"entgo.io/ent/schema"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
+
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/schema/entmeta"
 )
 
 // PlatformSignupSource is where a person heard about Shots, as they answered
@@ -17,7 +19,10 @@ import (
 type PlatformSignupSource struct{ ent.Schema }
 
 func (PlatformSignupSource) Annotations() []schema.Annotation {
-	return []schema.Annotation{entsql.Annotation{Table: "platform_signup_source"}}
+	return []schema.Annotation{
+		entsql.Annotation{Table: "platform_signup_source"},
+		entmeta.TenantIndexExempt("one signup attribution row per user indexed by unique (userId)"),
+	}
 }
 
 func (PlatformSignupSource) Fields() []ent.Field {

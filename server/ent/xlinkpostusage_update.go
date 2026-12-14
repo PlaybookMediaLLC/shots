@@ -18,8 +18,9 @@ import (
 // XLinkPostUsageUpdate is the builder for updating XLinkPostUsage entities.
 type XLinkPostUsageUpdate struct {
 	config
-	hooks    []Hook
-	mutation *XLinkPostUsageMutation
+	hooks     []Hook
+	mutation  *XLinkPostUsageMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the XLinkPostUsageUpdate builder.
@@ -125,6 +126,12 @@ func (_u *XLinkPostUsageUpdate) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *XLinkPostUsageUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *XLinkPostUsageUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *XLinkPostUsageUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -155,6 +162,7 @@ func (_u *XLinkPostUsageUpdate) sqlSave(ctx context.Context) (_node int, err err
 	if _u.mutation.RefundedAtCleared() {
 		_spec.ClearField(xlinkpostusage.FieldRefundedAt, field.TypeTime)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{xlinkpostusage.Label}
@@ -170,9 +178,10 @@ func (_u *XLinkPostUsageUpdate) sqlSave(ctx context.Context) (_node int, err err
 // XLinkPostUsageUpdateOne is the builder for updating a single XLinkPostUsage entity.
 type XLinkPostUsageUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *XLinkPostUsageMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *XLinkPostUsageMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetLinkCount sets the "link_count" field.
@@ -285,6 +294,12 @@ func (_u *XLinkPostUsageUpdateOne) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *XLinkPostUsageUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *XLinkPostUsageUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *XLinkPostUsageUpdateOne) sqlSave(ctx context.Context) (_node *XLinkPostUsage, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -332,6 +347,7 @@ func (_u *XLinkPostUsageUpdateOne) sqlSave(ctx context.Context) (_node *XLinkPos
 	if _u.mutation.RefundedAtCleared() {
 		_spec.ClearField(xlinkpostusage.FieldRefundedAt, field.TypeTime)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &XLinkPostUsage{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

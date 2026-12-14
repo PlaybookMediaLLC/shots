@@ -19,8 +19,9 @@ import (
 // CampaignPostUpdate is the builder for updating CampaignPost entities.
 type CampaignPostUpdate struct {
 	config
-	hooks    []Hook
-	mutation *CampaignPostMutation
+	hooks     []Hook
+	mutation  *CampaignPostMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the CampaignPostUpdate builder.
@@ -414,6 +415,12 @@ func (_u *CampaignPostUpdate) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *CampaignPostUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *CampaignPostUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *CampaignPostUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -530,6 +537,7 @@ func (_u *CampaignPostUpdate) sqlSave(ctx context.Context) (_node int, err error
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(campaignpost.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{campaignpost.Label}
@@ -545,9 +553,10 @@ func (_u *CampaignPostUpdate) sqlSave(ctx context.Context) (_node int, err error
 // CampaignPostUpdateOne is the builder for updating a single CampaignPost entity.
 type CampaignPostUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *CampaignPostMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *CampaignPostMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetAngleID sets the "angle_id" field.
@@ -948,6 +957,12 @@ func (_u *CampaignPostUpdateOne) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *CampaignPostUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *CampaignPostUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *CampaignPostUpdateOne) sqlSave(ctx context.Context) (_node *CampaignPost, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -1081,6 +1096,7 @@ func (_u *CampaignPostUpdateOne) sqlSave(ctx context.Context) (_node *CampaignPo
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(campaignpost.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &CampaignPost{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

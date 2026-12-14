@@ -18,8 +18,9 @@ import (
 // PostAutomationRunUpdate is the builder for updating PostAutomationRun entities.
 type PostAutomationRunUpdate struct {
 	config
-	hooks    []Hook
-	mutation *PostAutomationRunMutation
+	hooks     []Hook
+	mutation  *PostAutomationRunMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the PostAutomationRunUpdate builder.
@@ -194,6 +195,12 @@ func (_u *PostAutomationRunUpdate) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *PostAutomationRunUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *PostAutomationRunUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *PostAutomationRunUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -239,6 +246,7 @@ func (_u *PostAutomationRunUpdate) sqlSave(ctx context.Context) (_node int, err 
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(postautomationrun.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{postautomationrun.Label}
@@ -254,9 +262,10 @@ func (_u *PostAutomationRunUpdate) sqlSave(ctx context.Context) (_node int, err 
 // PostAutomationRunUpdateOne is the builder for updating a single PostAutomationRun entity.
 type PostAutomationRunUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *PostAutomationRunMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *PostAutomationRunMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetStatus sets the "status" field.
@@ -438,6 +447,12 @@ func (_u *PostAutomationRunUpdateOne) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *PostAutomationRunUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *PostAutomationRunUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *PostAutomationRunUpdateOne) sqlSave(ctx context.Context) (_node *PostAutomationRun, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -500,6 +515,7 @@ func (_u *PostAutomationRunUpdateOne) sqlSave(ctx context.Context) (_node *PostA
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(postautomationrun.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &PostAutomationRun{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

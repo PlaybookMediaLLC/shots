@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	entreleaseautomation "github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releaseautomation"
@@ -19,6 +21,7 @@ type ReleaseAutomationCreate struct {
 	config
 	mutation *ReleaseAutomationMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -346,6 +349,7 @@ func (_c *ReleaseAutomationCreate) createSpec() (*ReleaseAutomation, *sqlgraph.C
 		_node = &ReleaseAutomation{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(entreleaseautomation.Table, sqlgraph.NewFieldSpec(entreleaseautomation.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -417,11 +421,523 @@ func (_c *ReleaseAutomationCreate) createSpec() (*ReleaseAutomation, *sqlgraph.C
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.ReleaseAutomation.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.ReleaseAutomationUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *ReleaseAutomationCreate) OnConflict(opts ...sql.ConflictOption) *ReleaseAutomationUpsertOne {
+	_c.conflict = opts
+	return &ReleaseAutomationUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.ReleaseAutomation.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *ReleaseAutomationCreate) OnConflictColumns(columns ...string) *ReleaseAutomationUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &ReleaseAutomationUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// ReleaseAutomationUpsertOne is the builder for "upsert"-ing
+	//  one ReleaseAutomation node.
+	ReleaseAutomationUpsertOne struct {
+		create *ReleaseAutomationCreate
+	}
+
+	// ReleaseAutomationUpsert is the "OnConflict" setter.
+	ReleaseAutomationUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetName sets the "name" field.
+func (u *ReleaseAutomationUpsert) SetName(v string) *ReleaseAutomationUpsert {
+	u.Set(entreleaseautomation.FieldName, v)
+	return u
+}
+
+// UpdateName sets the "name" field to the value that was provided on create.
+func (u *ReleaseAutomationUpsert) UpdateName() *ReleaseAutomationUpsert {
+	u.SetExcluded(entreleaseautomation.FieldName)
+	return u
+}
+
+// SetDescription sets the "description" field.
+func (u *ReleaseAutomationUpsert) SetDescription(v string) *ReleaseAutomationUpsert {
+	u.Set(entreleaseautomation.FieldDescription, v)
+	return u
+}
+
+// UpdateDescription sets the "description" field to the value that was provided on create.
+func (u *ReleaseAutomationUpsert) UpdateDescription() *ReleaseAutomationUpsert {
+	u.SetExcluded(entreleaseautomation.FieldDescription)
+	return u
+}
+
+// SetPriority sets the "priority" field.
+func (u *ReleaseAutomationUpsert) SetPriority(v int) *ReleaseAutomationUpsert {
+	u.Set(entreleaseautomation.FieldPriority, v)
+	return u
+}
+
+// UpdatePriority sets the "priority" field to the value that was provided on create.
+func (u *ReleaseAutomationUpsert) UpdatePriority() *ReleaseAutomationUpsert {
+	u.SetExcluded(entreleaseautomation.FieldPriority)
+	return u
+}
+
+// AddPriority adds v to the "priority" field.
+func (u *ReleaseAutomationUpsert) AddPriority(v int) *ReleaseAutomationUpsert {
+	u.Add(entreleaseautomation.FieldPriority, v)
+	return u
+}
+
+// SetRevision sets the "revision" field.
+func (u *ReleaseAutomationUpsert) SetRevision(v int) *ReleaseAutomationUpsert {
+	u.Set(entreleaseautomation.FieldRevision, v)
+	return u
+}
+
+// UpdateRevision sets the "revision" field to the value that was provided on create.
+func (u *ReleaseAutomationUpsert) UpdateRevision() *ReleaseAutomationUpsert {
+	u.SetExcluded(entreleaseautomation.FieldRevision)
+	return u
+}
+
+// AddRevision adds v to the "revision" field.
+func (u *ReleaseAutomationUpsert) AddRevision(v int) *ReleaseAutomationUpsert {
+	u.Add(entreleaseautomation.FieldRevision, v)
+	return u
+}
+
+// SetEnabled sets the "enabled" field.
+func (u *ReleaseAutomationUpsert) SetEnabled(v bool) *ReleaseAutomationUpsert {
+	u.Set(entreleaseautomation.FieldEnabled, v)
+	return u
+}
+
+// UpdateEnabled sets the "enabled" field to the value that was provided on create.
+func (u *ReleaseAutomationUpsert) UpdateEnabled() *ReleaseAutomationUpsert {
+	u.SetExcluded(entreleaseautomation.FieldEnabled)
+	return u
+}
+
+// SetArchived sets the "archived" field.
+func (u *ReleaseAutomationUpsert) SetArchived(v bool) *ReleaseAutomationUpsert {
+	u.Set(entreleaseautomation.FieldArchived, v)
+	return u
+}
+
+// UpdateArchived sets the "archived" field to the value that was provided on create.
+func (u *ReleaseAutomationUpsert) UpdateArchived() *ReleaseAutomationUpsert {
+	u.SetExcluded(entreleaseautomation.FieldArchived)
+	return u
+}
+
+// SetActivePriority sets the "active_priority" field.
+func (u *ReleaseAutomationUpsert) SetActivePriority(v int) *ReleaseAutomationUpsert {
+	u.Set(entreleaseautomation.FieldActivePriority, v)
+	return u
+}
+
+// UpdateActivePriority sets the "active_priority" field to the value that was provided on create.
+func (u *ReleaseAutomationUpsert) UpdateActivePriority() *ReleaseAutomationUpsert {
+	u.SetExcluded(entreleaseautomation.FieldActivePriority)
+	return u
+}
+
+// AddActivePriority adds v to the "active_priority" field.
+func (u *ReleaseAutomationUpsert) AddActivePriority(v int) *ReleaseAutomationUpsert {
+	u.Add(entreleaseautomation.FieldActivePriority, v)
+	return u
+}
+
+// SetActiveVersionID sets the "active_version_id" field.
+func (u *ReleaseAutomationUpsert) SetActiveVersionID(v string) *ReleaseAutomationUpsert {
+	u.Set(entreleaseautomation.FieldActiveVersionID, v)
+	return u
+}
+
+// UpdateActiveVersionID sets the "active_version_id" field to the value that was provided on create.
+func (u *ReleaseAutomationUpsert) UpdateActiveVersionID() *ReleaseAutomationUpsert {
+	u.SetExcluded(entreleaseautomation.FieldActiveVersionID)
+	return u
+}
+
+// ClearActiveVersionID clears the value of the "active_version_id" field.
+func (u *ReleaseAutomationUpsert) ClearActiveVersionID() *ReleaseAutomationUpsert {
+	u.SetNull(entreleaseautomation.FieldActiveVersionID)
+	return u
+}
+
+// SetDraft sets the "draft" field.
+func (u *ReleaseAutomationUpsert) SetDraft(v releaseautomation.Graph) *ReleaseAutomationUpsert {
+	u.Set(entreleaseautomation.FieldDraft, v)
+	return u
+}
+
+// UpdateDraft sets the "draft" field to the value that was provided on create.
+func (u *ReleaseAutomationUpsert) UpdateDraft() *ReleaseAutomationUpsert {
+	u.SetExcluded(entreleaseautomation.FieldDraft)
+	return u
+}
+
+// SetLayout sets the "layout" field.
+func (u *ReleaseAutomationUpsert) SetLayout(v map[string]releaseautomation.Position) *ReleaseAutomationUpsert {
+	u.Set(entreleaseautomation.FieldLayout, v)
+	return u
+}
+
+// UpdateLayout sets the "layout" field to the value that was provided on create.
+func (u *ReleaseAutomationUpsert) UpdateLayout() *ReleaseAutomationUpsert {
+	u.SetExcluded(entreleaseautomation.FieldLayout)
+	return u
+}
+
+// SetModifiedBy sets the "modified_by" field.
+func (u *ReleaseAutomationUpsert) SetModifiedBy(v string) *ReleaseAutomationUpsert {
+	u.Set(entreleaseautomation.FieldModifiedBy, v)
+	return u
+}
+
+// UpdateModifiedBy sets the "modified_by" field to the value that was provided on create.
+func (u *ReleaseAutomationUpsert) UpdateModifiedBy() *ReleaseAutomationUpsert {
+	u.SetExcluded(entreleaseautomation.FieldModifiedBy)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *ReleaseAutomationUpsert) SetUpdatedAt(v time.Time) *ReleaseAutomationUpsert {
+	u.Set(entreleaseautomation.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *ReleaseAutomationUpsert) UpdateUpdatedAt() *ReleaseAutomationUpsert {
+	u.SetExcluded(entreleaseautomation.FieldUpdatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.ReleaseAutomation.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(entreleaseautomation.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *ReleaseAutomationUpsertOne) UpdateNewValues() *ReleaseAutomationUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(entreleaseautomation.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(entreleaseautomation.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.SourceAppID(); exists {
+			s.SetIgnore(entreleaseautomation.FieldSourceAppID)
+		}
+		if _, exists := u.create.mutation.Family(); exists {
+			s.SetIgnore(entreleaseautomation.FieldFamily)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(entreleaseautomation.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.ReleaseAutomation.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *ReleaseAutomationUpsertOne) Ignore() *ReleaseAutomationUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *ReleaseAutomationUpsertOne) DoNothing() *ReleaseAutomationUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the ReleaseAutomationCreate.OnConflict
+// documentation for more info.
+func (u *ReleaseAutomationUpsertOne) Update(set func(*ReleaseAutomationUpsert)) *ReleaseAutomationUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&ReleaseAutomationUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetName sets the "name" field.
+func (u *ReleaseAutomationUpsertOne) SetName(v string) *ReleaseAutomationUpsertOne {
+	return u.Update(func(s *ReleaseAutomationUpsert) {
+		s.SetName(v)
+	})
+}
+
+// UpdateName sets the "name" field to the value that was provided on create.
+func (u *ReleaseAutomationUpsertOne) UpdateName() *ReleaseAutomationUpsertOne {
+	return u.Update(func(s *ReleaseAutomationUpsert) {
+		s.UpdateName()
+	})
+}
+
+// SetDescription sets the "description" field.
+func (u *ReleaseAutomationUpsertOne) SetDescription(v string) *ReleaseAutomationUpsertOne {
+	return u.Update(func(s *ReleaseAutomationUpsert) {
+		s.SetDescription(v)
+	})
+}
+
+// UpdateDescription sets the "description" field to the value that was provided on create.
+func (u *ReleaseAutomationUpsertOne) UpdateDescription() *ReleaseAutomationUpsertOne {
+	return u.Update(func(s *ReleaseAutomationUpsert) {
+		s.UpdateDescription()
+	})
+}
+
+// SetPriority sets the "priority" field.
+func (u *ReleaseAutomationUpsertOne) SetPriority(v int) *ReleaseAutomationUpsertOne {
+	return u.Update(func(s *ReleaseAutomationUpsert) {
+		s.SetPriority(v)
+	})
+}
+
+// AddPriority adds v to the "priority" field.
+func (u *ReleaseAutomationUpsertOne) AddPriority(v int) *ReleaseAutomationUpsertOne {
+	return u.Update(func(s *ReleaseAutomationUpsert) {
+		s.AddPriority(v)
+	})
+}
+
+// UpdatePriority sets the "priority" field to the value that was provided on create.
+func (u *ReleaseAutomationUpsertOne) UpdatePriority() *ReleaseAutomationUpsertOne {
+	return u.Update(func(s *ReleaseAutomationUpsert) {
+		s.UpdatePriority()
+	})
+}
+
+// SetRevision sets the "revision" field.
+func (u *ReleaseAutomationUpsertOne) SetRevision(v int) *ReleaseAutomationUpsertOne {
+	return u.Update(func(s *ReleaseAutomationUpsert) {
+		s.SetRevision(v)
+	})
+}
+
+// AddRevision adds v to the "revision" field.
+func (u *ReleaseAutomationUpsertOne) AddRevision(v int) *ReleaseAutomationUpsertOne {
+	return u.Update(func(s *ReleaseAutomationUpsert) {
+		s.AddRevision(v)
+	})
+}
+
+// UpdateRevision sets the "revision" field to the value that was provided on create.
+func (u *ReleaseAutomationUpsertOne) UpdateRevision() *ReleaseAutomationUpsertOne {
+	return u.Update(func(s *ReleaseAutomationUpsert) {
+		s.UpdateRevision()
+	})
+}
+
+// SetEnabled sets the "enabled" field.
+func (u *ReleaseAutomationUpsertOne) SetEnabled(v bool) *ReleaseAutomationUpsertOne {
+	return u.Update(func(s *ReleaseAutomationUpsert) {
+		s.SetEnabled(v)
+	})
+}
+
+// UpdateEnabled sets the "enabled" field to the value that was provided on create.
+func (u *ReleaseAutomationUpsertOne) UpdateEnabled() *ReleaseAutomationUpsertOne {
+	return u.Update(func(s *ReleaseAutomationUpsert) {
+		s.UpdateEnabled()
+	})
+}
+
+// SetArchived sets the "archived" field.
+func (u *ReleaseAutomationUpsertOne) SetArchived(v bool) *ReleaseAutomationUpsertOne {
+	return u.Update(func(s *ReleaseAutomationUpsert) {
+		s.SetArchived(v)
+	})
+}
+
+// UpdateArchived sets the "archived" field to the value that was provided on create.
+func (u *ReleaseAutomationUpsertOne) UpdateArchived() *ReleaseAutomationUpsertOne {
+	return u.Update(func(s *ReleaseAutomationUpsert) {
+		s.UpdateArchived()
+	})
+}
+
+// SetActivePriority sets the "active_priority" field.
+func (u *ReleaseAutomationUpsertOne) SetActivePriority(v int) *ReleaseAutomationUpsertOne {
+	return u.Update(func(s *ReleaseAutomationUpsert) {
+		s.SetActivePriority(v)
+	})
+}
+
+// AddActivePriority adds v to the "active_priority" field.
+func (u *ReleaseAutomationUpsertOne) AddActivePriority(v int) *ReleaseAutomationUpsertOne {
+	return u.Update(func(s *ReleaseAutomationUpsert) {
+		s.AddActivePriority(v)
+	})
+}
+
+// UpdateActivePriority sets the "active_priority" field to the value that was provided on create.
+func (u *ReleaseAutomationUpsertOne) UpdateActivePriority() *ReleaseAutomationUpsertOne {
+	return u.Update(func(s *ReleaseAutomationUpsert) {
+		s.UpdateActivePriority()
+	})
+}
+
+// SetActiveVersionID sets the "active_version_id" field.
+func (u *ReleaseAutomationUpsertOne) SetActiveVersionID(v string) *ReleaseAutomationUpsertOne {
+	return u.Update(func(s *ReleaseAutomationUpsert) {
+		s.SetActiveVersionID(v)
+	})
+}
+
+// UpdateActiveVersionID sets the "active_version_id" field to the value that was provided on create.
+func (u *ReleaseAutomationUpsertOne) UpdateActiveVersionID() *ReleaseAutomationUpsertOne {
+	return u.Update(func(s *ReleaseAutomationUpsert) {
+		s.UpdateActiveVersionID()
+	})
+}
+
+// ClearActiveVersionID clears the value of the "active_version_id" field.
+func (u *ReleaseAutomationUpsertOne) ClearActiveVersionID() *ReleaseAutomationUpsertOne {
+	return u.Update(func(s *ReleaseAutomationUpsert) {
+		s.ClearActiveVersionID()
+	})
+}
+
+// SetDraft sets the "draft" field.
+func (u *ReleaseAutomationUpsertOne) SetDraft(v releaseautomation.Graph) *ReleaseAutomationUpsertOne {
+	return u.Update(func(s *ReleaseAutomationUpsert) {
+		s.SetDraft(v)
+	})
+}
+
+// UpdateDraft sets the "draft" field to the value that was provided on create.
+func (u *ReleaseAutomationUpsertOne) UpdateDraft() *ReleaseAutomationUpsertOne {
+	return u.Update(func(s *ReleaseAutomationUpsert) {
+		s.UpdateDraft()
+	})
+}
+
+// SetLayout sets the "layout" field.
+func (u *ReleaseAutomationUpsertOne) SetLayout(v map[string]releaseautomation.Position) *ReleaseAutomationUpsertOne {
+	return u.Update(func(s *ReleaseAutomationUpsert) {
+		s.SetLayout(v)
+	})
+}
+
+// UpdateLayout sets the "layout" field to the value that was provided on create.
+func (u *ReleaseAutomationUpsertOne) UpdateLayout() *ReleaseAutomationUpsertOne {
+	return u.Update(func(s *ReleaseAutomationUpsert) {
+		s.UpdateLayout()
+	})
+}
+
+// SetModifiedBy sets the "modified_by" field.
+func (u *ReleaseAutomationUpsertOne) SetModifiedBy(v string) *ReleaseAutomationUpsertOne {
+	return u.Update(func(s *ReleaseAutomationUpsert) {
+		s.SetModifiedBy(v)
+	})
+}
+
+// UpdateModifiedBy sets the "modified_by" field to the value that was provided on create.
+func (u *ReleaseAutomationUpsertOne) UpdateModifiedBy() *ReleaseAutomationUpsertOne {
+	return u.Update(func(s *ReleaseAutomationUpsert) {
+		s.UpdateModifiedBy()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *ReleaseAutomationUpsertOne) SetUpdatedAt(v time.Time) *ReleaseAutomationUpsertOne {
+	return u.Update(func(s *ReleaseAutomationUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *ReleaseAutomationUpsertOne) UpdateUpdatedAt() *ReleaseAutomationUpsertOne {
+	return u.Update(func(s *ReleaseAutomationUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *ReleaseAutomationUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for ReleaseAutomationCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *ReleaseAutomationUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *ReleaseAutomationUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: ReleaseAutomationUpsertOne.ID is not supported by MySQL driver. Use ReleaseAutomationUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *ReleaseAutomationUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // ReleaseAutomationCreateBulk is the builder for creating many ReleaseAutomation entities in bulk.
 type ReleaseAutomationCreateBulk struct {
 	config
 	err      error
 	builders []*ReleaseAutomationCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the ReleaseAutomation entities in the database.
@@ -451,6 +967,7 @@ func (_c *ReleaseAutomationCreateBulk) Save(ctx context.Context) ([]*ReleaseAuto
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -497,6 +1014,328 @@ func (_c *ReleaseAutomationCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *ReleaseAutomationCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.ReleaseAutomation.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.ReleaseAutomationUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *ReleaseAutomationCreateBulk) OnConflict(opts ...sql.ConflictOption) *ReleaseAutomationUpsertBulk {
+	_c.conflict = opts
+	return &ReleaseAutomationUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.ReleaseAutomation.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *ReleaseAutomationCreateBulk) OnConflictColumns(columns ...string) *ReleaseAutomationUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &ReleaseAutomationUpsertBulk{
+		create: _c,
+	}
+}
+
+// ReleaseAutomationUpsertBulk is the builder for "upsert"-ing
+// a bulk of ReleaseAutomation nodes.
+type ReleaseAutomationUpsertBulk struct {
+	create *ReleaseAutomationCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.ReleaseAutomation.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(entreleaseautomation.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *ReleaseAutomationUpsertBulk) UpdateNewValues() *ReleaseAutomationUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(entreleaseautomation.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(entreleaseautomation.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.SourceAppID(); exists {
+				s.SetIgnore(entreleaseautomation.FieldSourceAppID)
+			}
+			if _, exists := b.mutation.Family(); exists {
+				s.SetIgnore(entreleaseautomation.FieldFamily)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(entreleaseautomation.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.ReleaseAutomation.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *ReleaseAutomationUpsertBulk) Ignore() *ReleaseAutomationUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *ReleaseAutomationUpsertBulk) DoNothing() *ReleaseAutomationUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the ReleaseAutomationCreateBulk.OnConflict
+// documentation for more info.
+func (u *ReleaseAutomationUpsertBulk) Update(set func(*ReleaseAutomationUpsert)) *ReleaseAutomationUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&ReleaseAutomationUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetName sets the "name" field.
+func (u *ReleaseAutomationUpsertBulk) SetName(v string) *ReleaseAutomationUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationUpsert) {
+		s.SetName(v)
+	})
+}
+
+// UpdateName sets the "name" field to the value that was provided on create.
+func (u *ReleaseAutomationUpsertBulk) UpdateName() *ReleaseAutomationUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationUpsert) {
+		s.UpdateName()
+	})
+}
+
+// SetDescription sets the "description" field.
+func (u *ReleaseAutomationUpsertBulk) SetDescription(v string) *ReleaseAutomationUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationUpsert) {
+		s.SetDescription(v)
+	})
+}
+
+// UpdateDescription sets the "description" field to the value that was provided on create.
+func (u *ReleaseAutomationUpsertBulk) UpdateDescription() *ReleaseAutomationUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationUpsert) {
+		s.UpdateDescription()
+	})
+}
+
+// SetPriority sets the "priority" field.
+func (u *ReleaseAutomationUpsertBulk) SetPriority(v int) *ReleaseAutomationUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationUpsert) {
+		s.SetPriority(v)
+	})
+}
+
+// AddPriority adds v to the "priority" field.
+func (u *ReleaseAutomationUpsertBulk) AddPriority(v int) *ReleaseAutomationUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationUpsert) {
+		s.AddPriority(v)
+	})
+}
+
+// UpdatePriority sets the "priority" field to the value that was provided on create.
+func (u *ReleaseAutomationUpsertBulk) UpdatePriority() *ReleaseAutomationUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationUpsert) {
+		s.UpdatePriority()
+	})
+}
+
+// SetRevision sets the "revision" field.
+func (u *ReleaseAutomationUpsertBulk) SetRevision(v int) *ReleaseAutomationUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationUpsert) {
+		s.SetRevision(v)
+	})
+}
+
+// AddRevision adds v to the "revision" field.
+func (u *ReleaseAutomationUpsertBulk) AddRevision(v int) *ReleaseAutomationUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationUpsert) {
+		s.AddRevision(v)
+	})
+}
+
+// UpdateRevision sets the "revision" field to the value that was provided on create.
+func (u *ReleaseAutomationUpsertBulk) UpdateRevision() *ReleaseAutomationUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationUpsert) {
+		s.UpdateRevision()
+	})
+}
+
+// SetEnabled sets the "enabled" field.
+func (u *ReleaseAutomationUpsertBulk) SetEnabled(v bool) *ReleaseAutomationUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationUpsert) {
+		s.SetEnabled(v)
+	})
+}
+
+// UpdateEnabled sets the "enabled" field to the value that was provided on create.
+func (u *ReleaseAutomationUpsertBulk) UpdateEnabled() *ReleaseAutomationUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationUpsert) {
+		s.UpdateEnabled()
+	})
+}
+
+// SetArchived sets the "archived" field.
+func (u *ReleaseAutomationUpsertBulk) SetArchived(v bool) *ReleaseAutomationUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationUpsert) {
+		s.SetArchived(v)
+	})
+}
+
+// UpdateArchived sets the "archived" field to the value that was provided on create.
+func (u *ReleaseAutomationUpsertBulk) UpdateArchived() *ReleaseAutomationUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationUpsert) {
+		s.UpdateArchived()
+	})
+}
+
+// SetActivePriority sets the "active_priority" field.
+func (u *ReleaseAutomationUpsertBulk) SetActivePriority(v int) *ReleaseAutomationUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationUpsert) {
+		s.SetActivePriority(v)
+	})
+}
+
+// AddActivePriority adds v to the "active_priority" field.
+func (u *ReleaseAutomationUpsertBulk) AddActivePriority(v int) *ReleaseAutomationUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationUpsert) {
+		s.AddActivePriority(v)
+	})
+}
+
+// UpdateActivePriority sets the "active_priority" field to the value that was provided on create.
+func (u *ReleaseAutomationUpsertBulk) UpdateActivePriority() *ReleaseAutomationUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationUpsert) {
+		s.UpdateActivePriority()
+	})
+}
+
+// SetActiveVersionID sets the "active_version_id" field.
+func (u *ReleaseAutomationUpsertBulk) SetActiveVersionID(v string) *ReleaseAutomationUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationUpsert) {
+		s.SetActiveVersionID(v)
+	})
+}
+
+// UpdateActiveVersionID sets the "active_version_id" field to the value that was provided on create.
+func (u *ReleaseAutomationUpsertBulk) UpdateActiveVersionID() *ReleaseAutomationUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationUpsert) {
+		s.UpdateActiveVersionID()
+	})
+}
+
+// ClearActiveVersionID clears the value of the "active_version_id" field.
+func (u *ReleaseAutomationUpsertBulk) ClearActiveVersionID() *ReleaseAutomationUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationUpsert) {
+		s.ClearActiveVersionID()
+	})
+}
+
+// SetDraft sets the "draft" field.
+func (u *ReleaseAutomationUpsertBulk) SetDraft(v releaseautomation.Graph) *ReleaseAutomationUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationUpsert) {
+		s.SetDraft(v)
+	})
+}
+
+// UpdateDraft sets the "draft" field to the value that was provided on create.
+func (u *ReleaseAutomationUpsertBulk) UpdateDraft() *ReleaseAutomationUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationUpsert) {
+		s.UpdateDraft()
+	})
+}
+
+// SetLayout sets the "layout" field.
+func (u *ReleaseAutomationUpsertBulk) SetLayout(v map[string]releaseautomation.Position) *ReleaseAutomationUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationUpsert) {
+		s.SetLayout(v)
+	})
+}
+
+// UpdateLayout sets the "layout" field to the value that was provided on create.
+func (u *ReleaseAutomationUpsertBulk) UpdateLayout() *ReleaseAutomationUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationUpsert) {
+		s.UpdateLayout()
+	})
+}
+
+// SetModifiedBy sets the "modified_by" field.
+func (u *ReleaseAutomationUpsertBulk) SetModifiedBy(v string) *ReleaseAutomationUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationUpsert) {
+		s.SetModifiedBy(v)
+	})
+}
+
+// UpdateModifiedBy sets the "modified_by" field to the value that was provided on create.
+func (u *ReleaseAutomationUpsertBulk) UpdateModifiedBy() *ReleaseAutomationUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationUpsert) {
+		s.UpdateModifiedBy()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *ReleaseAutomationUpsertBulk) SetUpdatedAt(v time.Time) *ReleaseAutomationUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *ReleaseAutomationUpsertBulk) UpdateUpdatedAt() *ReleaseAutomationUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *ReleaseAutomationUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the ReleaseAutomationCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for ReleaseAutomationCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *ReleaseAutomationUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

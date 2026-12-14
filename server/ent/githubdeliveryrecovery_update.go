@@ -18,8 +18,9 @@ import (
 // GitHubDeliveryRecoveryUpdate is the builder for updating GitHubDeliveryRecovery entities.
 type GitHubDeliveryRecoveryUpdate struct {
 	config
-	hooks    []Hook
-	mutation *GitHubDeliveryRecoveryMutation
+	hooks     []Hook
+	mutation  *GitHubDeliveryRecoveryMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the GitHubDeliveryRecoveryUpdate builder.
@@ -165,6 +166,12 @@ func (_u *GitHubDeliveryRecoveryUpdate) defaults() {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *GitHubDeliveryRecoveryUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *GitHubDeliveryRecoveryUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *GitHubDeliveryRecoveryUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(githubdeliveryrecovery.Table, githubdeliveryrecovery.Columns, sqlgraph.NewFieldSpec(githubdeliveryrecovery.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -201,6 +208,7 @@ func (_u *GitHubDeliveryRecoveryUpdate) sqlSave(ctx context.Context) (_node int,
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(githubdeliveryrecovery.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{githubdeliveryrecovery.Label}
@@ -216,9 +224,10 @@ func (_u *GitHubDeliveryRecoveryUpdate) sqlSave(ctx context.Context) (_node int,
 // GitHubDeliveryRecoveryUpdateOne is the builder for updating a single GitHubDeliveryRecovery entity.
 type GitHubDeliveryRecoveryUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *GitHubDeliveryRecoveryMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *GitHubDeliveryRecoveryMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetStatusCode sets the "status_code" field.
@@ -371,6 +380,12 @@ func (_u *GitHubDeliveryRecoveryUpdateOne) defaults() {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *GitHubDeliveryRecoveryUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *GitHubDeliveryRecoveryUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *GitHubDeliveryRecoveryUpdateOne) sqlSave(ctx context.Context) (_node *GitHubDeliveryRecovery, err error) {
 	_spec := sqlgraph.NewUpdateSpec(githubdeliveryrecovery.Table, githubdeliveryrecovery.Columns, sqlgraph.NewFieldSpec(githubdeliveryrecovery.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -424,6 +439,7 @@ func (_u *GitHubDeliveryRecoveryUpdateOne) sqlSave(ctx context.Context) (_node *
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(githubdeliveryrecovery.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &GitHubDeliveryRecovery{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

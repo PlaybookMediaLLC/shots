@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/sourceapp"
@@ -18,6 +20,7 @@ type SourceAppCreate struct {
 	config
 	mutation *SourceAppMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -379,6 +382,7 @@ func (_c *SourceAppCreate) createSpec() (*SourceApp, *sqlgraph.CreateSpec) {
 		_node = &SourceApp{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(sourceapp.Table, sqlgraph.NewFieldSpec(sourceapp.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -454,11 +458,608 @@ func (_c *SourceAppCreate) createSpec() (*SourceApp, *sqlgraph.CreateSpec) {
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.SourceApp.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.SourceAppUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *SourceAppCreate) OnConflict(opts ...sql.ConflictOption) *SourceAppUpsertOne {
+	_c.conflict = opts
+	return &SourceAppUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.SourceApp.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *SourceAppCreate) OnConflictColumns(columns ...string) *SourceAppUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &SourceAppUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// SourceAppUpsertOne is the builder for "upsert"-ing
+	//  one SourceApp node.
+	SourceAppUpsertOne struct {
+		create *SourceAppCreate
+	}
+
+	// SourceAppUpsert is the "OnConflict" setter.
+	SourceAppUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetPlatformOwnerUserID sets the "platform_owner_user_id" field.
+func (u *SourceAppUpsert) SetPlatformOwnerUserID(v string) *SourceAppUpsert {
+	u.Set(sourceapp.FieldPlatformOwnerUserID, v)
+	return u
+}
+
+// UpdatePlatformOwnerUserID sets the "platform_owner_user_id" field to the value that was provided on create.
+func (u *SourceAppUpsert) UpdatePlatformOwnerUserID() *SourceAppUpsert {
+	u.SetExcluded(sourceapp.FieldPlatformOwnerUserID)
+	return u
+}
+
+// ClearPlatformOwnerUserID clears the value of the "platform_owner_user_id" field.
+func (u *SourceAppUpsert) ClearPlatformOwnerUserID() *SourceAppUpsert {
+	u.SetNull(sourceapp.FieldPlatformOwnerUserID)
+	return u
+}
+
+// SetName sets the "name" field.
+func (u *SourceAppUpsert) SetName(v string) *SourceAppUpsert {
+	u.Set(sourceapp.FieldName, v)
+	return u
+}
+
+// UpdateName sets the "name" field to the value that was provided on create.
+func (u *SourceAppUpsert) UpdateName() *SourceAppUpsert {
+	u.SetExcluded(sourceapp.FieldName)
+	return u
+}
+
+// SetProvider sets the "provider" field.
+func (u *SourceAppUpsert) SetProvider(v string) *SourceAppUpsert {
+	u.Set(sourceapp.FieldProvider, v)
+	return u
+}
+
+// UpdateProvider sets the "provider" field to the value that was provided on create.
+func (u *SourceAppUpsert) UpdateProvider() *SourceAppUpsert {
+	u.SetExcluded(sourceapp.FieldProvider)
+	return u
+}
+
+// SetExternalID sets the "external_id" field.
+func (u *SourceAppUpsert) SetExternalID(v string) *SourceAppUpsert {
+	u.Set(sourceapp.FieldExternalID, v)
+	return u
+}
+
+// UpdateExternalID sets the "external_id" field to the value that was provided on create.
+func (u *SourceAppUpsert) UpdateExternalID() *SourceAppUpsert {
+	u.SetExcluded(sourceapp.FieldExternalID)
+	return u
+}
+
+// ClearExternalID clears the value of the "external_id" field.
+func (u *SourceAppUpsert) ClearExternalID() *SourceAppUpsert {
+	u.SetNull(sourceapp.FieldExternalID)
+	return u
+}
+
+// SetSecretReference sets the "secret_reference" field.
+func (u *SourceAppUpsert) SetSecretReference(v string) *SourceAppUpsert {
+	u.Set(sourceapp.FieldSecretReference, v)
+	return u
+}
+
+// UpdateSecretReference sets the "secret_reference" field to the value that was provided on create.
+func (u *SourceAppUpsert) UpdateSecretReference() *SourceAppUpsert {
+	u.SetExcluded(sourceapp.FieldSecretReference)
+	return u
+}
+
+// ClearSecretReference clears the value of the "secret_reference" field.
+func (u *SourceAppUpsert) ClearSecretReference() *SourceAppUpsert {
+	u.SetNull(sourceapp.FieldSecretReference)
+	return u
+}
+
+// SetAllowedHosts sets the "allowed_hosts" field.
+func (u *SourceAppUpsert) SetAllowedHosts(v []string) *SourceAppUpsert {
+	u.Set(sourceapp.FieldAllowedHosts, v)
+	return u
+}
+
+// UpdateAllowedHosts sets the "allowed_hosts" field to the value that was provided on create.
+func (u *SourceAppUpsert) UpdateAllowedHosts() *SourceAppUpsert {
+	u.SetExcluded(sourceapp.FieldAllowedHosts)
+	return u
+}
+
+// SetBranch sets the "branch" field.
+func (u *SourceAppUpsert) SetBranch(v string) *SourceAppUpsert {
+	u.Set(sourceapp.FieldBranch, v)
+	return u
+}
+
+// UpdateBranch sets the "branch" field to the value that was provided on create.
+func (u *SourceAppUpsert) UpdateBranch() *SourceAppUpsert {
+	u.SetExcluded(sourceapp.FieldBranch)
+	return u
+}
+
+// ClearBranch clears the value of the "branch" field.
+func (u *SourceAppUpsert) ClearBranch() *SourceAppUpsert {
+	u.SetNull(sourceapp.FieldBranch)
+	return u
+}
+
+// SetIgnoreBotPullRequests sets the "ignore_bot_pull_requests" field.
+func (u *SourceAppUpsert) SetIgnoreBotPullRequests(v bool) *SourceAppUpsert {
+	u.Set(sourceapp.FieldIgnoreBotPullRequests, v)
+	return u
+}
+
+// UpdateIgnoreBotPullRequests sets the "ignore_bot_pull_requests" field to the value that was provided on create.
+func (u *SourceAppUpsert) UpdateIgnoreBotPullRequests() *SourceAppUpsert {
+	u.SetExcluded(sourceapp.FieldIgnoreBotPullRequests)
+	return u
+}
+
+// SetIgnoredPullRequestAuthors sets the "ignored_pull_request_authors" field.
+func (u *SourceAppUpsert) SetIgnoredPullRequestAuthors(v []string) *SourceAppUpsert {
+	u.Set(sourceapp.FieldIgnoredPullRequestAuthors, v)
+	return u
+}
+
+// UpdateIgnoredPullRequestAuthors sets the "ignored_pull_request_authors" field to the value that was provided on create.
+func (u *SourceAppUpsert) UpdateIgnoredPullRequestAuthors() *SourceAppUpsert {
+	u.SetExcluded(sourceapp.FieldIgnoredPullRequestAuthors)
+	return u
+}
+
+// SetSkipPrereleases sets the "skip_prereleases" field.
+func (u *SourceAppUpsert) SetSkipPrereleases(v bool) *SourceAppUpsert {
+	u.Set(sourceapp.FieldSkipPrereleases, v)
+	return u
+}
+
+// UpdateSkipPrereleases sets the "skip_prereleases" field to the value that was provided on create.
+func (u *SourceAppUpsert) UpdateSkipPrereleases() *SourceAppUpsert {
+	u.SetExcluded(sourceapp.FieldSkipPrereleases)
+	return u
+}
+
+// SetReleaseAutomation sets the "release_automation" field.
+func (u *SourceAppUpsert) SetReleaseAutomation(v bool) *SourceAppUpsert {
+	u.Set(sourceapp.FieldReleaseAutomation, v)
+	return u
+}
+
+// UpdateReleaseAutomation sets the "release_automation" field to the value that was provided on create.
+func (u *SourceAppUpsert) UpdateReleaseAutomation() *SourceAppUpsert {
+	u.SetExcluded(sourceapp.FieldReleaseAutomation)
+	return u
+}
+
+// SetAutomationCollectUnmatched sets the "automation_collect_unmatched" field.
+func (u *SourceAppUpsert) SetAutomationCollectUnmatched(v bool) *SourceAppUpsert {
+	u.Set(sourceapp.FieldAutomationCollectUnmatched, v)
+	return u
+}
+
+// UpdateAutomationCollectUnmatched sets the "automation_collect_unmatched" field to the value that was provided on create.
+func (u *SourceAppUpsert) UpdateAutomationCollectUnmatched() *SourceAppUpsert {
+	u.SetExcluded(sourceapp.FieldAutomationCollectUnmatched)
+	return u
+}
+
+// SetGithubInstallationID sets the "github_installation_id" field.
+func (u *SourceAppUpsert) SetGithubInstallationID(v string) *SourceAppUpsert {
+	u.Set(sourceapp.FieldGithubInstallationID, v)
+	return u
+}
+
+// UpdateGithubInstallationID sets the "github_installation_id" field to the value that was provided on create.
+func (u *SourceAppUpsert) UpdateGithubInstallationID() *SourceAppUpsert {
+	u.SetExcluded(sourceapp.FieldGithubInstallationID)
+	return u
+}
+
+// ClearGithubInstallationID clears the value of the "github_installation_id" field.
+func (u *SourceAppUpsert) ClearGithubInstallationID() *SourceAppUpsert {
+	u.SetNull(sourceapp.FieldGithubInstallationID)
+	return u
+}
+
+// SetStatus sets the "status" field.
+func (u *SourceAppUpsert) SetStatus(v sourceapp.Status) *SourceAppUpsert {
+	u.Set(sourceapp.FieldStatus, v)
+	return u
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *SourceAppUpsert) UpdateStatus() *SourceAppUpsert {
+	u.SetExcluded(sourceapp.FieldStatus)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *SourceAppUpsert) SetUpdatedAt(v time.Time) *SourceAppUpsert {
+	u.Set(sourceapp.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *SourceAppUpsert) UpdateUpdatedAt() *SourceAppUpsert {
+	u.SetExcluded(sourceapp.FieldUpdatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.SourceApp.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(sourceapp.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *SourceAppUpsertOne) UpdateNewValues() *SourceAppUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(sourceapp.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(sourceapp.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(sourceapp.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.SourceApp.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *SourceAppUpsertOne) Ignore() *SourceAppUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *SourceAppUpsertOne) DoNothing() *SourceAppUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the SourceAppCreate.OnConflict
+// documentation for more info.
+func (u *SourceAppUpsertOne) Update(set func(*SourceAppUpsert)) *SourceAppUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&SourceAppUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetPlatformOwnerUserID sets the "platform_owner_user_id" field.
+func (u *SourceAppUpsertOne) SetPlatformOwnerUserID(v string) *SourceAppUpsertOne {
+	return u.Update(func(s *SourceAppUpsert) {
+		s.SetPlatformOwnerUserID(v)
+	})
+}
+
+// UpdatePlatformOwnerUserID sets the "platform_owner_user_id" field to the value that was provided on create.
+func (u *SourceAppUpsertOne) UpdatePlatformOwnerUserID() *SourceAppUpsertOne {
+	return u.Update(func(s *SourceAppUpsert) {
+		s.UpdatePlatformOwnerUserID()
+	})
+}
+
+// ClearPlatformOwnerUserID clears the value of the "platform_owner_user_id" field.
+func (u *SourceAppUpsertOne) ClearPlatformOwnerUserID() *SourceAppUpsertOne {
+	return u.Update(func(s *SourceAppUpsert) {
+		s.ClearPlatformOwnerUserID()
+	})
+}
+
+// SetName sets the "name" field.
+func (u *SourceAppUpsertOne) SetName(v string) *SourceAppUpsertOne {
+	return u.Update(func(s *SourceAppUpsert) {
+		s.SetName(v)
+	})
+}
+
+// UpdateName sets the "name" field to the value that was provided on create.
+func (u *SourceAppUpsertOne) UpdateName() *SourceAppUpsertOne {
+	return u.Update(func(s *SourceAppUpsert) {
+		s.UpdateName()
+	})
+}
+
+// SetProvider sets the "provider" field.
+func (u *SourceAppUpsertOne) SetProvider(v string) *SourceAppUpsertOne {
+	return u.Update(func(s *SourceAppUpsert) {
+		s.SetProvider(v)
+	})
+}
+
+// UpdateProvider sets the "provider" field to the value that was provided on create.
+func (u *SourceAppUpsertOne) UpdateProvider() *SourceAppUpsertOne {
+	return u.Update(func(s *SourceAppUpsert) {
+		s.UpdateProvider()
+	})
+}
+
+// SetExternalID sets the "external_id" field.
+func (u *SourceAppUpsertOne) SetExternalID(v string) *SourceAppUpsertOne {
+	return u.Update(func(s *SourceAppUpsert) {
+		s.SetExternalID(v)
+	})
+}
+
+// UpdateExternalID sets the "external_id" field to the value that was provided on create.
+func (u *SourceAppUpsertOne) UpdateExternalID() *SourceAppUpsertOne {
+	return u.Update(func(s *SourceAppUpsert) {
+		s.UpdateExternalID()
+	})
+}
+
+// ClearExternalID clears the value of the "external_id" field.
+func (u *SourceAppUpsertOne) ClearExternalID() *SourceAppUpsertOne {
+	return u.Update(func(s *SourceAppUpsert) {
+		s.ClearExternalID()
+	})
+}
+
+// SetSecretReference sets the "secret_reference" field.
+func (u *SourceAppUpsertOne) SetSecretReference(v string) *SourceAppUpsertOne {
+	return u.Update(func(s *SourceAppUpsert) {
+		s.SetSecretReference(v)
+	})
+}
+
+// UpdateSecretReference sets the "secret_reference" field to the value that was provided on create.
+func (u *SourceAppUpsertOne) UpdateSecretReference() *SourceAppUpsertOne {
+	return u.Update(func(s *SourceAppUpsert) {
+		s.UpdateSecretReference()
+	})
+}
+
+// ClearSecretReference clears the value of the "secret_reference" field.
+func (u *SourceAppUpsertOne) ClearSecretReference() *SourceAppUpsertOne {
+	return u.Update(func(s *SourceAppUpsert) {
+		s.ClearSecretReference()
+	})
+}
+
+// SetAllowedHosts sets the "allowed_hosts" field.
+func (u *SourceAppUpsertOne) SetAllowedHosts(v []string) *SourceAppUpsertOne {
+	return u.Update(func(s *SourceAppUpsert) {
+		s.SetAllowedHosts(v)
+	})
+}
+
+// UpdateAllowedHosts sets the "allowed_hosts" field to the value that was provided on create.
+func (u *SourceAppUpsertOne) UpdateAllowedHosts() *SourceAppUpsertOne {
+	return u.Update(func(s *SourceAppUpsert) {
+		s.UpdateAllowedHosts()
+	})
+}
+
+// SetBranch sets the "branch" field.
+func (u *SourceAppUpsertOne) SetBranch(v string) *SourceAppUpsertOne {
+	return u.Update(func(s *SourceAppUpsert) {
+		s.SetBranch(v)
+	})
+}
+
+// UpdateBranch sets the "branch" field to the value that was provided on create.
+func (u *SourceAppUpsertOne) UpdateBranch() *SourceAppUpsertOne {
+	return u.Update(func(s *SourceAppUpsert) {
+		s.UpdateBranch()
+	})
+}
+
+// ClearBranch clears the value of the "branch" field.
+func (u *SourceAppUpsertOne) ClearBranch() *SourceAppUpsertOne {
+	return u.Update(func(s *SourceAppUpsert) {
+		s.ClearBranch()
+	})
+}
+
+// SetIgnoreBotPullRequests sets the "ignore_bot_pull_requests" field.
+func (u *SourceAppUpsertOne) SetIgnoreBotPullRequests(v bool) *SourceAppUpsertOne {
+	return u.Update(func(s *SourceAppUpsert) {
+		s.SetIgnoreBotPullRequests(v)
+	})
+}
+
+// UpdateIgnoreBotPullRequests sets the "ignore_bot_pull_requests" field to the value that was provided on create.
+func (u *SourceAppUpsertOne) UpdateIgnoreBotPullRequests() *SourceAppUpsertOne {
+	return u.Update(func(s *SourceAppUpsert) {
+		s.UpdateIgnoreBotPullRequests()
+	})
+}
+
+// SetIgnoredPullRequestAuthors sets the "ignored_pull_request_authors" field.
+func (u *SourceAppUpsertOne) SetIgnoredPullRequestAuthors(v []string) *SourceAppUpsertOne {
+	return u.Update(func(s *SourceAppUpsert) {
+		s.SetIgnoredPullRequestAuthors(v)
+	})
+}
+
+// UpdateIgnoredPullRequestAuthors sets the "ignored_pull_request_authors" field to the value that was provided on create.
+func (u *SourceAppUpsertOne) UpdateIgnoredPullRequestAuthors() *SourceAppUpsertOne {
+	return u.Update(func(s *SourceAppUpsert) {
+		s.UpdateIgnoredPullRequestAuthors()
+	})
+}
+
+// SetSkipPrereleases sets the "skip_prereleases" field.
+func (u *SourceAppUpsertOne) SetSkipPrereleases(v bool) *SourceAppUpsertOne {
+	return u.Update(func(s *SourceAppUpsert) {
+		s.SetSkipPrereleases(v)
+	})
+}
+
+// UpdateSkipPrereleases sets the "skip_prereleases" field to the value that was provided on create.
+func (u *SourceAppUpsertOne) UpdateSkipPrereleases() *SourceAppUpsertOne {
+	return u.Update(func(s *SourceAppUpsert) {
+		s.UpdateSkipPrereleases()
+	})
+}
+
+// SetReleaseAutomation sets the "release_automation" field.
+func (u *SourceAppUpsertOne) SetReleaseAutomation(v bool) *SourceAppUpsertOne {
+	return u.Update(func(s *SourceAppUpsert) {
+		s.SetReleaseAutomation(v)
+	})
+}
+
+// UpdateReleaseAutomation sets the "release_automation" field to the value that was provided on create.
+func (u *SourceAppUpsertOne) UpdateReleaseAutomation() *SourceAppUpsertOne {
+	return u.Update(func(s *SourceAppUpsert) {
+		s.UpdateReleaseAutomation()
+	})
+}
+
+// SetAutomationCollectUnmatched sets the "automation_collect_unmatched" field.
+func (u *SourceAppUpsertOne) SetAutomationCollectUnmatched(v bool) *SourceAppUpsertOne {
+	return u.Update(func(s *SourceAppUpsert) {
+		s.SetAutomationCollectUnmatched(v)
+	})
+}
+
+// UpdateAutomationCollectUnmatched sets the "automation_collect_unmatched" field to the value that was provided on create.
+func (u *SourceAppUpsertOne) UpdateAutomationCollectUnmatched() *SourceAppUpsertOne {
+	return u.Update(func(s *SourceAppUpsert) {
+		s.UpdateAutomationCollectUnmatched()
+	})
+}
+
+// SetGithubInstallationID sets the "github_installation_id" field.
+func (u *SourceAppUpsertOne) SetGithubInstallationID(v string) *SourceAppUpsertOne {
+	return u.Update(func(s *SourceAppUpsert) {
+		s.SetGithubInstallationID(v)
+	})
+}
+
+// UpdateGithubInstallationID sets the "github_installation_id" field to the value that was provided on create.
+func (u *SourceAppUpsertOne) UpdateGithubInstallationID() *SourceAppUpsertOne {
+	return u.Update(func(s *SourceAppUpsert) {
+		s.UpdateGithubInstallationID()
+	})
+}
+
+// ClearGithubInstallationID clears the value of the "github_installation_id" field.
+func (u *SourceAppUpsertOne) ClearGithubInstallationID() *SourceAppUpsertOne {
+	return u.Update(func(s *SourceAppUpsert) {
+		s.ClearGithubInstallationID()
+	})
+}
+
+// SetStatus sets the "status" field.
+func (u *SourceAppUpsertOne) SetStatus(v sourceapp.Status) *SourceAppUpsertOne {
+	return u.Update(func(s *SourceAppUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *SourceAppUpsertOne) UpdateStatus() *SourceAppUpsertOne {
+	return u.Update(func(s *SourceAppUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *SourceAppUpsertOne) SetUpdatedAt(v time.Time) *SourceAppUpsertOne {
+	return u.Update(func(s *SourceAppUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *SourceAppUpsertOne) UpdateUpdatedAt() *SourceAppUpsertOne {
+	return u.Update(func(s *SourceAppUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *SourceAppUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for SourceAppCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *SourceAppUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *SourceAppUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: SourceAppUpsertOne.ID is not supported by MySQL driver. Use SourceAppUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *SourceAppUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // SourceAppCreateBulk is the builder for creating many SourceApp entities in bulk.
 type SourceAppCreateBulk struct {
 	config
 	err      error
 	builders []*SourceAppCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the SourceApp entities in the database.
@@ -488,6 +1089,7 @@ func (_c *SourceAppCreateBulk) Save(ctx context.Context) ([]*SourceApp, error) {
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -534,6 +1136,371 @@ func (_c *SourceAppCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *SourceAppCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.SourceApp.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.SourceAppUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *SourceAppCreateBulk) OnConflict(opts ...sql.ConflictOption) *SourceAppUpsertBulk {
+	_c.conflict = opts
+	return &SourceAppUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.SourceApp.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *SourceAppCreateBulk) OnConflictColumns(columns ...string) *SourceAppUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &SourceAppUpsertBulk{
+		create: _c,
+	}
+}
+
+// SourceAppUpsertBulk is the builder for "upsert"-ing
+// a bulk of SourceApp nodes.
+type SourceAppUpsertBulk struct {
+	create *SourceAppCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.SourceApp.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(sourceapp.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *SourceAppUpsertBulk) UpdateNewValues() *SourceAppUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(sourceapp.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(sourceapp.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(sourceapp.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.SourceApp.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *SourceAppUpsertBulk) Ignore() *SourceAppUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *SourceAppUpsertBulk) DoNothing() *SourceAppUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the SourceAppCreateBulk.OnConflict
+// documentation for more info.
+func (u *SourceAppUpsertBulk) Update(set func(*SourceAppUpsert)) *SourceAppUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&SourceAppUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetPlatformOwnerUserID sets the "platform_owner_user_id" field.
+func (u *SourceAppUpsertBulk) SetPlatformOwnerUserID(v string) *SourceAppUpsertBulk {
+	return u.Update(func(s *SourceAppUpsert) {
+		s.SetPlatformOwnerUserID(v)
+	})
+}
+
+// UpdatePlatformOwnerUserID sets the "platform_owner_user_id" field to the value that was provided on create.
+func (u *SourceAppUpsertBulk) UpdatePlatformOwnerUserID() *SourceAppUpsertBulk {
+	return u.Update(func(s *SourceAppUpsert) {
+		s.UpdatePlatformOwnerUserID()
+	})
+}
+
+// ClearPlatformOwnerUserID clears the value of the "platform_owner_user_id" field.
+func (u *SourceAppUpsertBulk) ClearPlatformOwnerUserID() *SourceAppUpsertBulk {
+	return u.Update(func(s *SourceAppUpsert) {
+		s.ClearPlatformOwnerUserID()
+	})
+}
+
+// SetName sets the "name" field.
+func (u *SourceAppUpsertBulk) SetName(v string) *SourceAppUpsertBulk {
+	return u.Update(func(s *SourceAppUpsert) {
+		s.SetName(v)
+	})
+}
+
+// UpdateName sets the "name" field to the value that was provided on create.
+func (u *SourceAppUpsertBulk) UpdateName() *SourceAppUpsertBulk {
+	return u.Update(func(s *SourceAppUpsert) {
+		s.UpdateName()
+	})
+}
+
+// SetProvider sets the "provider" field.
+func (u *SourceAppUpsertBulk) SetProvider(v string) *SourceAppUpsertBulk {
+	return u.Update(func(s *SourceAppUpsert) {
+		s.SetProvider(v)
+	})
+}
+
+// UpdateProvider sets the "provider" field to the value that was provided on create.
+func (u *SourceAppUpsertBulk) UpdateProvider() *SourceAppUpsertBulk {
+	return u.Update(func(s *SourceAppUpsert) {
+		s.UpdateProvider()
+	})
+}
+
+// SetExternalID sets the "external_id" field.
+func (u *SourceAppUpsertBulk) SetExternalID(v string) *SourceAppUpsertBulk {
+	return u.Update(func(s *SourceAppUpsert) {
+		s.SetExternalID(v)
+	})
+}
+
+// UpdateExternalID sets the "external_id" field to the value that was provided on create.
+func (u *SourceAppUpsertBulk) UpdateExternalID() *SourceAppUpsertBulk {
+	return u.Update(func(s *SourceAppUpsert) {
+		s.UpdateExternalID()
+	})
+}
+
+// ClearExternalID clears the value of the "external_id" field.
+func (u *SourceAppUpsertBulk) ClearExternalID() *SourceAppUpsertBulk {
+	return u.Update(func(s *SourceAppUpsert) {
+		s.ClearExternalID()
+	})
+}
+
+// SetSecretReference sets the "secret_reference" field.
+func (u *SourceAppUpsertBulk) SetSecretReference(v string) *SourceAppUpsertBulk {
+	return u.Update(func(s *SourceAppUpsert) {
+		s.SetSecretReference(v)
+	})
+}
+
+// UpdateSecretReference sets the "secret_reference" field to the value that was provided on create.
+func (u *SourceAppUpsertBulk) UpdateSecretReference() *SourceAppUpsertBulk {
+	return u.Update(func(s *SourceAppUpsert) {
+		s.UpdateSecretReference()
+	})
+}
+
+// ClearSecretReference clears the value of the "secret_reference" field.
+func (u *SourceAppUpsertBulk) ClearSecretReference() *SourceAppUpsertBulk {
+	return u.Update(func(s *SourceAppUpsert) {
+		s.ClearSecretReference()
+	})
+}
+
+// SetAllowedHosts sets the "allowed_hosts" field.
+func (u *SourceAppUpsertBulk) SetAllowedHosts(v []string) *SourceAppUpsertBulk {
+	return u.Update(func(s *SourceAppUpsert) {
+		s.SetAllowedHosts(v)
+	})
+}
+
+// UpdateAllowedHosts sets the "allowed_hosts" field to the value that was provided on create.
+func (u *SourceAppUpsertBulk) UpdateAllowedHosts() *SourceAppUpsertBulk {
+	return u.Update(func(s *SourceAppUpsert) {
+		s.UpdateAllowedHosts()
+	})
+}
+
+// SetBranch sets the "branch" field.
+func (u *SourceAppUpsertBulk) SetBranch(v string) *SourceAppUpsertBulk {
+	return u.Update(func(s *SourceAppUpsert) {
+		s.SetBranch(v)
+	})
+}
+
+// UpdateBranch sets the "branch" field to the value that was provided on create.
+func (u *SourceAppUpsertBulk) UpdateBranch() *SourceAppUpsertBulk {
+	return u.Update(func(s *SourceAppUpsert) {
+		s.UpdateBranch()
+	})
+}
+
+// ClearBranch clears the value of the "branch" field.
+func (u *SourceAppUpsertBulk) ClearBranch() *SourceAppUpsertBulk {
+	return u.Update(func(s *SourceAppUpsert) {
+		s.ClearBranch()
+	})
+}
+
+// SetIgnoreBotPullRequests sets the "ignore_bot_pull_requests" field.
+func (u *SourceAppUpsertBulk) SetIgnoreBotPullRequests(v bool) *SourceAppUpsertBulk {
+	return u.Update(func(s *SourceAppUpsert) {
+		s.SetIgnoreBotPullRequests(v)
+	})
+}
+
+// UpdateIgnoreBotPullRequests sets the "ignore_bot_pull_requests" field to the value that was provided on create.
+func (u *SourceAppUpsertBulk) UpdateIgnoreBotPullRequests() *SourceAppUpsertBulk {
+	return u.Update(func(s *SourceAppUpsert) {
+		s.UpdateIgnoreBotPullRequests()
+	})
+}
+
+// SetIgnoredPullRequestAuthors sets the "ignored_pull_request_authors" field.
+func (u *SourceAppUpsertBulk) SetIgnoredPullRequestAuthors(v []string) *SourceAppUpsertBulk {
+	return u.Update(func(s *SourceAppUpsert) {
+		s.SetIgnoredPullRequestAuthors(v)
+	})
+}
+
+// UpdateIgnoredPullRequestAuthors sets the "ignored_pull_request_authors" field to the value that was provided on create.
+func (u *SourceAppUpsertBulk) UpdateIgnoredPullRequestAuthors() *SourceAppUpsertBulk {
+	return u.Update(func(s *SourceAppUpsert) {
+		s.UpdateIgnoredPullRequestAuthors()
+	})
+}
+
+// SetSkipPrereleases sets the "skip_prereleases" field.
+func (u *SourceAppUpsertBulk) SetSkipPrereleases(v bool) *SourceAppUpsertBulk {
+	return u.Update(func(s *SourceAppUpsert) {
+		s.SetSkipPrereleases(v)
+	})
+}
+
+// UpdateSkipPrereleases sets the "skip_prereleases" field to the value that was provided on create.
+func (u *SourceAppUpsertBulk) UpdateSkipPrereleases() *SourceAppUpsertBulk {
+	return u.Update(func(s *SourceAppUpsert) {
+		s.UpdateSkipPrereleases()
+	})
+}
+
+// SetReleaseAutomation sets the "release_automation" field.
+func (u *SourceAppUpsertBulk) SetReleaseAutomation(v bool) *SourceAppUpsertBulk {
+	return u.Update(func(s *SourceAppUpsert) {
+		s.SetReleaseAutomation(v)
+	})
+}
+
+// UpdateReleaseAutomation sets the "release_automation" field to the value that was provided on create.
+func (u *SourceAppUpsertBulk) UpdateReleaseAutomation() *SourceAppUpsertBulk {
+	return u.Update(func(s *SourceAppUpsert) {
+		s.UpdateReleaseAutomation()
+	})
+}
+
+// SetAutomationCollectUnmatched sets the "automation_collect_unmatched" field.
+func (u *SourceAppUpsertBulk) SetAutomationCollectUnmatched(v bool) *SourceAppUpsertBulk {
+	return u.Update(func(s *SourceAppUpsert) {
+		s.SetAutomationCollectUnmatched(v)
+	})
+}
+
+// UpdateAutomationCollectUnmatched sets the "automation_collect_unmatched" field to the value that was provided on create.
+func (u *SourceAppUpsertBulk) UpdateAutomationCollectUnmatched() *SourceAppUpsertBulk {
+	return u.Update(func(s *SourceAppUpsert) {
+		s.UpdateAutomationCollectUnmatched()
+	})
+}
+
+// SetGithubInstallationID sets the "github_installation_id" field.
+func (u *SourceAppUpsertBulk) SetGithubInstallationID(v string) *SourceAppUpsertBulk {
+	return u.Update(func(s *SourceAppUpsert) {
+		s.SetGithubInstallationID(v)
+	})
+}
+
+// UpdateGithubInstallationID sets the "github_installation_id" field to the value that was provided on create.
+func (u *SourceAppUpsertBulk) UpdateGithubInstallationID() *SourceAppUpsertBulk {
+	return u.Update(func(s *SourceAppUpsert) {
+		s.UpdateGithubInstallationID()
+	})
+}
+
+// ClearGithubInstallationID clears the value of the "github_installation_id" field.
+func (u *SourceAppUpsertBulk) ClearGithubInstallationID() *SourceAppUpsertBulk {
+	return u.Update(func(s *SourceAppUpsert) {
+		s.ClearGithubInstallationID()
+	})
+}
+
+// SetStatus sets the "status" field.
+func (u *SourceAppUpsertBulk) SetStatus(v sourceapp.Status) *SourceAppUpsertBulk {
+	return u.Update(func(s *SourceAppUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *SourceAppUpsertBulk) UpdateStatus() *SourceAppUpsertBulk {
+	return u.Update(func(s *SourceAppUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *SourceAppUpsertBulk) SetUpdatedAt(v time.Time) *SourceAppUpsertBulk {
+	return u.Update(func(s *SourceAppUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *SourceAppUpsertBulk) UpdateUpdatedAt() *SourceAppUpsertBulk {
+	return u.Update(func(s *SourceAppUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *SourceAppUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the SourceAppCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for SourceAppCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *SourceAppUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

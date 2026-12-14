@@ -17,8 +17,9 @@ import (
 // PlatformFounderHubRevisionUpdate is the builder for updating PlatformFounderHubRevision entities.
 type PlatformFounderHubRevisionUpdate struct {
 	config
-	hooks    []Hook
-	mutation *PlatformFounderHubRevisionMutation
+	hooks     []Hook
+	mutation  *PlatformFounderHubRevisionMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the PlatformFounderHubRevisionUpdate builder.
@@ -80,6 +81,12 @@ func (_u *PlatformFounderHubRevisionUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *PlatformFounderHubRevisionUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *PlatformFounderHubRevisionUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *PlatformFounderHubRevisionUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(platformfounderhubrevision.Table, platformfounderhubrevision.Columns, sqlgraph.NewFieldSpec(platformfounderhubrevision.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -95,6 +102,7 @@ func (_u *PlatformFounderHubRevisionUpdate) sqlSave(ctx context.Context) (_node 
 	if value, ok := _u.mutation.AddedRevision(); ok {
 		_spec.AddField(platformfounderhubrevision.FieldRevision, field.TypeInt64, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{platformfounderhubrevision.Label}
@@ -110,9 +118,10 @@ func (_u *PlatformFounderHubRevisionUpdate) sqlSave(ctx context.Context) (_node 
 // PlatformFounderHubRevisionUpdateOne is the builder for updating a single PlatformFounderHubRevision entity.
 type PlatformFounderHubRevisionUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *PlatformFounderHubRevisionMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *PlatformFounderHubRevisionMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetRevision sets the "revision" field.
@@ -181,6 +190,12 @@ func (_u *PlatformFounderHubRevisionUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *PlatformFounderHubRevisionUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *PlatformFounderHubRevisionUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *PlatformFounderHubRevisionUpdateOne) sqlSave(ctx context.Context) (_node *PlatformFounderHubRevision, err error) {
 	_spec := sqlgraph.NewUpdateSpec(platformfounderhubrevision.Table, platformfounderhubrevision.Columns, sqlgraph.NewFieldSpec(platformfounderhubrevision.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -213,6 +228,7 @@ func (_u *PlatformFounderHubRevisionUpdateOne) sqlSave(ctx context.Context) (_no
 	if value, ok := _u.mutation.AddedRevision(); ok {
 		_spec.AddField(platformfounderhubrevision.FieldRevision, field.TypeInt64, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &PlatformFounderHubRevision{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

@@ -18,8 +18,9 @@ import (
 // VoiceAudioRunUpdate is the builder for updating VoiceAudioRun entities.
 type VoiceAudioRunUpdate struct {
 	config
-	hooks    []Hook
-	mutation *VoiceAudioRunMutation
+	hooks     []Hook
+	mutation  *VoiceAudioRunMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the VoiceAudioRunUpdate builder.
@@ -314,6 +315,12 @@ func (_u *VoiceAudioRunUpdate) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *VoiceAudioRunUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *VoiceAudioRunUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *VoiceAudioRunUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -392,6 +399,7 @@ func (_u *VoiceAudioRunUpdate) sqlSave(ctx context.Context) (_node int, err erro
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(voiceaudiorun.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{voiceaudiorun.Label}
@@ -407,9 +415,10 @@ func (_u *VoiceAudioRunUpdate) sqlSave(ctx context.Context) (_node int, err erro
 // VoiceAudioRunUpdateOne is the builder for updating a single VoiceAudioRun entity.
 type VoiceAudioRunUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *VoiceAudioRunMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *VoiceAudioRunMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetStartOffsetMs sets the "start_offset_ms" field.
@@ -711,6 +720,12 @@ func (_u *VoiceAudioRunUpdateOne) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *VoiceAudioRunUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *VoiceAudioRunUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *VoiceAudioRunUpdateOne) sqlSave(ctx context.Context) (_node *VoiceAudioRun, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -806,6 +821,7 @@ func (_u *VoiceAudioRunUpdateOne) sqlSave(ctx context.Context) (_node *VoiceAudi
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(voiceaudiorun.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &VoiceAudioRun{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

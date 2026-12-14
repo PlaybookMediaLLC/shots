@@ -18,8 +18,9 @@ import (
 // PlatformCreativeSetUpdate is the builder for updating PlatformCreativeSet entities.
 type PlatformCreativeSetUpdate struct {
 	config
-	hooks    []Hook
-	mutation *PlatformCreativeSetMutation
+	hooks     []Hook
+	mutation  *PlatformCreativeSetMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the PlatformCreativeSetUpdate builder.
@@ -191,6 +192,12 @@ func (_u *PlatformCreativeSetUpdate) defaults() {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *PlatformCreativeSetUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *PlatformCreativeSetUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *PlatformCreativeSetUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(platformcreativeset.Table, platformcreativeset.Columns, sqlgraph.NewFieldSpec(platformcreativeset.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -236,6 +243,7 @@ func (_u *PlatformCreativeSetUpdate) sqlSave(ctx context.Context) (_node int, er
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(platformcreativeset.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{platformcreativeset.Label}
@@ -251,9 +259,10 @@ func (_u *PlatformCreativeSetUpdate) sqlSave(ctx context.Context) (_node int, er
 // PlatformCreativeSetUpdateOne is the builder for updating a single PlatformCreativeSet entity.
 type PlatformCreativeSetUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *PlatformCreativeSetMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *PlatformCreativeSetMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetName sets the "name" field.
@@ -432,6 +441,12 @@ func (_u *PlatformCreativeSetUpdateOne) defaults() {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *PlatformCreativeSetUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *PlatformCreativeSetUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *PlatformCreativeSetUpdateOne) sqlSave(ctx context.Context) (_node *PlatformCreativeSet, err error) {
 	_spec := sqlgraph.NewUpdateSpec(platformcreativeset.Table, platformcreativeset.Columns, sqlgraph.NewFieldSpec(platformcreativeset.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -494,6 +509,7 @@ func (_u *PlatformCreativeSetUpdateOne) sqlSave(ctx context.Context) (_node *Pla
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(platformcreativeset.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &PlatformCreativeSet{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

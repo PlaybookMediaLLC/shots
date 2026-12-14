@@ -19,8 +19,9 @@ import (
 // ContentPillarUpdate is the builder for updating ContentPillar entities.
 type ContentPillarUpdate struct {
 	config
-	hooks    []Hook
-	mutation *ContentPillarMutation
+	hooks     []Hook
+	mutation  *ContentPillarMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the ContentPillarUpdate builder.
@@ -216,6 +217,12 @@ func (_u *ContentPillarUpdate) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *ContentPillarUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ContentPillarUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *ContentPillarUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -269,6 +276,7 @@ func (_u *ContentPillarUpdate) sqlSave(ctx context.Context) (_node int, err erro
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(contentpillar.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{contentpillar.Label}
@@ -284,9 +292,10 @@ func (_u *ContentPillarUpdate) sqlSave(ctx context.Context) (_node int, err erro
 // ContentPillarUpdateOne is the builder for updating a single ContentPillar entity.
 type ContentPillarUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *ContentPillarMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *ContentPillarMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetSocialSetID sets the "social_set_id" field.
@@ -489,6 +498,12 @@ func (_u *ContentPillarUpdateOne) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *ContentPillarUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ContentPillarUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *ContentPillarUpdateOne) sqlSave(ctx context.Context) (_node *ContentPillar, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -559,6 +574,7 @@ func (_u *ContentPillarUpdateOne) sqlSave(ctx context.Context) (_node *ContentPi
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(contentpillar.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &ContentPillar{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/analyticspost"
@@ -18,6 +20,7 @@ type AnalyticsPostCreate struct {
 	config
 	mutation *AnalyticsPostMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -340,6 +343,7 @@ func (_c *AnalyticsPostCreate) createSpec() (*AnalyticsPost, *sqlgraph.CreateSpe
 		_node = &AnalyticsPost{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(analyticspost.Table, sqlgraph.NewFieldSpec(analyticspost.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -407,11 +411,487 @@ func (_c *AnalyticsPostCreate) createSpec() (*AnalyticsPost, *sqlgraph.CreateSpe
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.AnalyticsPost.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.AnalyticsPostUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *AnalyticsPostCreate) OnConflict(opts ...sql.ConflictOption) *AnalyticsPostUpsertOne {
+	_c.conflict = opts
+	return &AnalyticsPostUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.AnalyticsPost.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *AnalyticsPostCreate) OnConflictColumns(columns ...string) *AnalyticsPostUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &AnalyticsPostUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// AnalyticsPostUpsertOne is the builder for "upsert"-ing
+	//  one AnalyticsPost node.
+	AnalyticsPostUpsertOne struct {
+		create *AnalyticsPostCreate
+	}
+
+	// AnalyticsPostUpsert is the "OnConflict" setter.
+	AnalyticsPostUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetScheduledPostID sets the "scheduled_post_id" field.
+func (u *AnalyticsPostUpsert) SetScheduledPostID(v string) *AnalyticsPostUpsert {
+	u.Set(analyticspost.FieldScheduledPostID, v)
+	return u
+}
+
+// UpdateScheduledPostID sets the "scheduled_post_id" field to the value that was provided on create.
+func (u *AnalyticsPostUpsert) UpdateScheduledPostID() *AnalyticsPostUpsert {
+	u.SetExcluded(analyticspost.FieldScheduledPostID)
+	return u
+}
+
+// ClearScheduledPostID clears the value of the "scheduled_post_id" field.
+func (u *AnalyticsPostUpsert) ClearScheduledPostID() *AnalyticsPostUpsert {
+	u.SetNull(analyticspost.FieldScheduledPostID)
+	return u
+}
+
+// SetCanonicalUpdatedAt sets the "canonical_updated_at" field.
+func (u *AnalyticsPostUpsert) SetCanonicalUpdatedAt(v time.Time) *AnalyticsPostUpsert {
+	u.Set(analyticspost.FieldCanonicalUpdatedAt, v)
+	return u
+}
+
+// UpdateCanonicalUpdatedAt sets the "canonical_updated_at" field to the value that was provided on create.
+func (u *AnalyticsPostUpsert) UpdateCanonicalUpdatedAt() *AnalyticsPostUpsert {
+	u.SetExcluded(analyticspost.FieldCanonicalUpdatedAt)
+	return u
+}
+
+// ClearCanonicalUpdatedAt clears the value of the "canonical_updated_at" field.
+func (u *AnalyticsPostUpsert) ClearCanonicalUpdatedAt() *AnalyticsPostUpsert {
+	u.SetNull(analyticspost.FieldCanonicalUpdatedAt)
+	return u
+}
+
+// SetThreadRootID sets the "thread_root_id" field.
+func (u *AnalyticsPostUpsert) SetThreadRootID(v string) *AnalyticsPostUpsert {
+	u.Set(analyticspost.FieldThreadRootID, v)
+	return u
+}
+
+// UpdateThreadRootID sets the "thread_root_id" field to the value that was provided on create.
+func (u *AnalyticsPostUpsert) UpdateThreadRootID() *AnalyticsPostUpsert {
+	u.SetExcluded(analyticspost.FieldThreadRootID)
+	return u
+}
+
+// ClearThreadRootID clears the value of the "thread_root_id" field.
+func (u *AnalyticsPostUpsert) ClearThreadRootID() *AnalyticsPostUpsert {
+	u.SetNull(analyticspost.FieldThreadRootID)
+	return u
+}
+
+// SetThreadPosition sets the "thread_position" field.
+func (u *AnalyticsPostUpsert) SetThreadPosition(v int) *AnalyticsPostUpsert {
+	u.Set(analyticspost.FieldThreadPosition, v)
+	return u
+}
+
+// UpdateThreadPosition sets the "thread_position" field to the value that was provided on create.
+func (u *AnalyticsPostUpsert) UpdateThreadPosition() *AnalyticsPostUpsert {
+	u.SetExcluded(analyticspost.FieldThreadPosition)
+	return u
+}
+
+// AddThreadPosition adds v to the "thread_position" field.
+func (u *AnalyticsPostUpsert) AddThreadPosition(v int) *AnalyticsPostUpsert {
+	u.Add(analyticspost.FieldThreadPosition, v)
+	return u
+}
+
+// SetIsReply sets the "is_reply" field.
+func (u *AnalyticsPostUpsert) SetIsReply(v bool) *AnalyticsPostUpsert {
+	u.Set(analyticspost.FieldIsReply, v)
+	return u
+}
+
+// UpdateIsReply sets the "is_reply" field to the value that was provided on create.
+func (u *AnalyticsPostUpsert) UpdateIsReply() *AnalyticsPostUpsert {
+	u.SetExcluded(analyticspost.FieldIsReply)
+	return u
+}
+
+// SetExcerpt sets the "excerpt" field.
+func (u *AnalyticsPostUpsert) SetExcerpt(v string) *AnalyticsPostUpsert {
+	u.Set(analyticspost.FieldExcerpt, v)
+	return u
+}
+
+// UpdateExcerpt sets the "excerpt" field to the value that was provided on create.
+func (u *AnalyticsPostUpsert) UpdateExcerpt() *AnalyticsPostUpsert {
+	u.SetExcluded(analyticspost.FieldExcerpt)
+	return u
+}
+
+// SetURL sets the "url" field.
+func (u *AnalyticsPostUpsert) SetURL(v string) *AnalyticsPostUpsert {
+	u.Set(analyticspost.FieldURL, v)
+	return u
+}
+
+// UpdateURL sets the "url" field to the value that was provided on create.
+func (u *AnalyticsPostUpsert) UpdateURL() *AnalyticsPostUpsert {
+	u.SetExcluded(analyticspost.FieldURL)
+	return u
+}
+
+// SetCheckedAt sets the "checked_at" field.
+func (u *AnalyticsPostUpsert) SetCheckedAt(v time.Time) *AnalyticsPostUpsert {
+	u.Set(analyticspost.FieldCheckedAt, v)
+	return u
+}
+
+// UpdateCheckedAt sets the "checked_at" field to the value that was provided on create.
+func (u *AnalyticsPostUpsert) UpdateCheckedAt() *AnalyticsPostUpsert {
+	u.SetExcluded(analyticspost.FieldCheckedAt)
+	return u
+}
+
+// ClearCheckedAt clears the value of the "checked_at" field.
+func (u *AnalyticsPostUpsert) ClearCheckedAt() *AnalyticsPostUpsert {
+	u.SetNull(analyticspost.FieldCheckedAt)
+	return u
+}
+
+// SetNextCheckAt sets the "next_check_at" field.
+func (u *AnalyticsPostUpsert) SetNextCheckAt(v time.Time) *AnalyticsPostUpsert {
+	u.Set(analyticspost.FieldNextCheckAt, v)
+	return u
+}
+
+// UpdateNextCheckAt sets the "next_check_at" field to the value that was provided on create.
+func (u *AnalyticsPostUpsert) UpdateNextCheckAt() *AnalyticsPostUpsert {
+	u.SetExcluded(analyticspost.FieldNextCheckAt)
+	return u
+}
+
+// SetAvailability sets the "availability" field.
+func (u *AnalyticsPostUpsert) SetAvailability(v analyticspost.Availability) *AnalyticsPostUpsert {
+	u.Set(analyticspost.FieldAvailability, v)
+	return u
+}
+
+// UpdateAvailability sets the "availability" field to the value that was provided on create.
+func (u *AnalyticsPostUpsert) UpdateAvailability() *AnalyticsPostUpsert {
+	u.SetExcluded(analyticspost.FieldAvailability)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.AnalyticsPost.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(analyticspost.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *AnalyticsPostUpsertOne) UpdateNewValues() *AnalyticsPostUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(analyticspost.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(analyticspost.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.ConnectionID(); exists {
+			s.SetIgnore(analyticspost.FieldConnectionID)
+		}
+		if _, exists := u.create.mutation.RemoteID(); exists {
+			s.SetIgnore(analyticspost.FieldRemoteID)
+		}
+		if _, exists := u.create.mutation.PublishedAt(); exists {
+			s.SetIgnore(analyticspost.FieldPublishedAt)
+		}
+		if _, exists := u.create.mutation.DiscoveredAt(); exists {
+			s.SetIgnore(analyticspost.FieldDiscoveredAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.AnalyticsPost.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *AnalyticsPostUpsertOne) Ignore() *AnalyticsPostUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *AnalyticsPostUpsertOne) DoNothing() *AnalyticsPostUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the AnalyticsPostCreate.OnConflict
+// documentation for more info.
+func (u *AnalyticsPostUpsertOne) Update(set func(*AnalyticsPostUpsert)) *AnalyticsPostUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&AnalyticsPostUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetScheduledPostID sets the "scheduled_post_id" field.
+func (u *AnalyticsPostUpsertOne) SetScheduledPostID(v string) *AnalyticsPostUpsertOne {
+	return u.Update(func(s *AnalyticsPostUpsert) {
+		s.SetScheduledPostID(v)
+	})
+}
+
+// UpdateScheduledPostID sets the "scheduled_post_id" field to the value that was provided on create.
+func (u *AnalyticsPostUpsertOne) UpdateScheduledPostID() *AnalyticsPostUpsertOne {
+	return u.Update(func(s *AnalyticsPostUpsert) {
+		s.UpdateScheduledPostID()
+	})
+}
+
+// ClearScheduledPostID clears the value of the "scheduled_post_id" field.
+func (u *AnalyticsPostUpsertOne) ClearScheduledPostID() *AnalyticsPostUpsertOne {
+	return u.Update(func(s *AnalyticsPostUpsert) {
+		s.ClearScheduledPostID()
+	})
+}
+
+// SetCanonicalUpdatedAt sets the "canonical_updated_at" field.
+func (u *AnalyticsPostUpsertOne) SetCanonicalUpdatedAt(v time.Time) *AnalyticsPostUpsertOne {
+	return u.Update(func(s *AnalyticsPostUpsert) {
+		s.SetCanonicalUpdatedAt(v)
+	})
+}
+
+// UpdateCanonicalUpdatedAt sets the "canonical_updated_at" field to the value that was provided on create.
+func (u *AnalyticsPostUpsertOne) UpdateCanonicalUpdatedAt() *AnalyticsPostUpsertOne {
+	return u.Update(func(s *AnalyticsPostUpsert) {
+		s.UpdateCanonicalUpdatedAt()
+	})
+}
+
+// ClearCanonicalUpdatedAt clears the value of the "canonical_updated_at" field.
+func (u *AnalyticsPostUpsertOne) ClearCanonicalUpdatedAt() *AnalyticsPostUpsertOne {
+	return u.Update(func(s *AnalyticsPostUpsert) {
+		s.ClearCanonicalUpdatedAt()
+	})
+}
+
+// SetThreadRootID sets the "thread_root_id" field.
+func (u *AnalyticsPostUpsertOne) SetThreadRootID(v string) *AnalyticsPostUpsertOne {
+	return u.Update(func(s *AnalyticsPostUpsert) {
+		s.SetThreadRootID(v)
+	})
+}
+
+// UpdateThreadRootID sets the "thread_root_id" field to the value that was provided on create.
+func (u *AnalyticsPostUpsertOne) UpdateThreadRootID() *AnalyticsPostUpsertOne {
+	return u.Update(func(s *AnalyticsPostUpsert) {
+		s.UpdateThreadRootID()
+	})
+}
+
+// ClearThreadRootID clears the value of the "thread_root_id" field.
+func (u *AnalyticsPostUpsertOne) ClearThreadRootID() *AnalyticsPostUpsertOne {
+	return u.Update(func(s *AnalyticsPostUpsert) {
+		s.ClearThreadRootID()
+	})
+}
+
+// SetThreadPosition sets the "thread_position" field.
+func (u *AnalyticsPostUpsertOne) SetThreadPosition(v int) *AnalyticsPostUpsertOne {
+	return u.Update(func(s *AnalyticsPostUpsert) {
+		s.SetThreadPosition(v)
+	})
+}
+
+// AddThreadPosition adds v to the "thread_position" field.
+func (u *AnalyticsPostUpsertOne) AddThreadPosition(v int) *AnalyticsPostUpsertOne {
+	return u.Update(func(s *AnalyticsPostUpsert) {
+		s.AddThreadPosition(v)
+	})
+}
+
+// UpdateThreadPosition sets the "thread_position" field to the value that was provided on create.
+func (u *AnalyticsPostUpsertOne) UpdateThreadPosition() *AnalyticsPostUpsertOne {
+	return u.Update(func(s *AnalyticsPostUpsert) {
+		s.UpdateThreadPosition()
+	})
+}
+
+// SetIsReply sets the "is_reply" field.
+func (u *AnalyticsPostUpsertOne) SetIsReply(v bool) *AnalyticsPostUpsertOne {
+	return u.Update(func(s *AnalyticsPostUpsert) {
+		s.SetIsReply(v)
+	})
+}
+
+// UpdateIsReply sets the "is_reply" field to the value that was provided on create.
+func (u *AnalyticsPostUpsertOne) UpdateIsReply() *AnalyticsPostUpsertOne {
+	return u.Update(func(s *AnalyticsPostUpsert) {
+		s.UpdateIsReply()
+	})
+}
+
+// SetExcerpt sets the "excerpt" field.
+func (u *AnalyticsPostUpsertOne) SetExcerpt(v string) *AnalyticsPostUpsertOne {
+	return u.Update(func(s *AnalyticsPostUpsert) {
+		s.SetExcerpt(v)
+	})
+}
+
+// UpdateExcerpt sets the "excerpt" field to the value that was provided on create.
+func (u *AnalyticsPostUpsertOne) UpdateExcerpt() *AnalyticsPostUpsertOne {
+	return u.Update(func(s *AnalyticsPostUpsert) {
+		s.UpdateExcerpt()
+	})
+}
+
+// SetURL sets the "url" field.
+func (u *AnalyticsPostUpsertOne) SetURL(v string) *AnalyticsPostUpsertOne {
+	return u.Update(func(s *AnalyticsPostUpsert) {
+		s.SetURL(v)
+	})
+}
+
+// UpdateURL sets the "url" field to the value that was provided on create.
+func (u *AnalyticsPostUpsertOne) UpdateURL() *AnalyticsPostUpsertOne {
+	return u.Update(func(s *AnalyticsPostUpsert) {
+		s.UpdateURL()
+	})
+}
+
+// SetCheckedAt sets the "checked_at" field.
+func (u *AnalyticsPostUpsertOne) SetCheckedAt(v time.Time) *AnalyticsPostUpsertOne {
+	return u.Update(func(s *AnalyticsPostUpsert) {
+		s.SetCheckedAt(v)
+	})
+}
+
+// UpdateCheckedAt sets the "checked_at" field to the value that was provided on create.
+func (u *AnalyticsPostUpsertOne) UpdateCheckedAt() *AnalyticsPostUpsertOne {
+	return u.Update(func(s *AnalyticsPostUpsert) {
+		s.UpdateCheckedAt()
+	})
+}
+
+// ClearCheckedAt clears the value of the "checked_at" field.
+func (u *AnalyticsPostUpsertOne) ClearCheckedAt() *AnalyticsPostUpsertOne {
+	return u.Update(func(s *AnalyticsPostUpsert) {
+		s.ClearCheckedAt()
+	})
+}
+
+// SetNextCheckAt sets the "next_check_at" field.
+func (u *AnalyticsPostUpsertOne) SetNextCheckAt(v time.Time) *AnalyticsPostUpsertOne {
+	return u.Update(func(s *AnalyticsPostUpsert) {
+		s.SetNextCheckAt(v)
+	})
+}
+
+// UpdateNextCheckAt sets the "next_check_at" field to the value that was provided on create.
+func (u *AnalyticsPostUpsertOne) UpdateNextCheckAt() *AnalyticsPostUpsertOne {
+	return u.Update(func(s *AnalyticsPostUpsert) {
+		s.UpdateNextCheckAt()
+	})
+}
+
+// SetAvailability sets the "availability" field.
+func (u *AnalyticsPostUpsertOne) SetAvailability(v analyticspost.Availability) *AnalyticsPostUpsertOne {
+	return u.Update(func(s *AnalyticsPostUpsert) {
+		s.SetAvailability(v)
+	})
+}
+
+// UpdateAvailability sets the "availability" field to the value that was provided on create.
+func (u *AnalyticsPostUpsertOne) UpdateAvailability() *AnalyticsPostUpsertOne {
+	return u.Update(func(s *AnalyticsPostUpsert) {
+		s.UpdateAvailability()
+	})
+}
+
+// Exec executes the query.
+func (u *AnalyticsPostUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for AnalyticsPostCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *AnalyticsPostUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *AnalyticsPostUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: AnalyticsPostUpsertOne.ID is not supported by MySQL driver. Use AnalyticsPostUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *AnalyticsPostUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // AnalyticsPostCreateBulk is the builder for creating many AnalyticsPost entities in bulk.
 type AnalyticsPostCreateBulk struct {
 	config
 	err      error
 	builders []*AnalyticsPostCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the AnalyticsPost entities in the database.
@@ -441,6 +921,7 @@ func (_c *AnalyticsPostCreateBulk) Save(ctx context.Context) ([]*AnalyticsPost, 
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -487,6 +968,310 @@ func (_c *AnalyticsPostCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *AnalyticsPostCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.AnalyticsPost.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.AnalyticsPostUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *AnalyticsPostCreateBulk) OnConflict(opts ...sql.ConflictOption) *AnalyticsPostUpsertBulk {
+	_c.conflict = opts
+	return &AnalyticsPostUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.AnalyticsPost.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *AnalyticsPostCreateBulk) OnConflictColumns(columns ...string) *AnalyticsPostUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &AnalyticsPostUpsertBulk{
+		create: _c,
+	}
+}
+
+// AnalyticsPostUpsertBulk is the builder for "upsert"-ing
+// a bulk of AnalyticsPost nodes.
+type AnalyticsPostUpsertBulk struct {
+	create *AnalyticsPostCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.AnalyticsPost.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(analyticspost.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *AnalyticsPostUpsertBulk) UpdateNewValues() *AnalyticsPostUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(analyticspost.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(analyticspost.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.ConnectionID(); exists {
+				s.SetIgnore(analyticspost.FieldConnectionID)
+			}
+			if _, exists := b.mutation.RemoteID(); exists {
+				s.SetIgnore(analyticspost.FieldRemoteID)
+			}
+			if _, exists := b.mutation.PublishedAt(); exists {
+				s.SetIgnore(analyticspost.FieldPublishedAt)
+			}
+			if _, exists := b.mutation.DiscoveredAt(); exists {
+				s.SetIgnore(analyticspost.FieldDiscoveredAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.AnalyticsPost.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *AnalyticsPostUpsertBulk) Ignore() *AnalyticsPostUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *AnalyticsPostUpsertBulk) DoNothing() *AnalyticsPostUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the AnalyticsPostCreateBulk.OnConflict
+// documentation for more info.
+func (u *AnalyticsPostUpsertBulk) Update(set func(*AnalyticsPostUpsert)) *AnalyticsPostUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&AnalyticsPostUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetScheduledPostID sets the "scheduled_post_id" field.
+func (u *AnalyticsPostUpsertBulk) SetScheduledPostID(v string) *AnalyticsPostUpsertBulk {
+	return u.Update(func(s *AnalyticsPostUpsert) {
+		s.SetScheduledPostID(v)
+	})
+}
+
+// UpdateScheduledPostID sets the "scheduled_post_id" field to the value that was provided on create.
+func (u *AnalyticsPostUpsertBulk) UpdateScheduledPostID() *AnalyticsPostUpsertBulk {
+	return u.Update(func(s *AnalyticsPostUpsert) {
+		s.UpdateScheduledPostID()
+	})
+}
+
+// ClearScheduledPostID clears the value of the "scheduled_post_id" field.
+func (u *AnalyticsPostUpsertBulk) ClearScheduledPostID() *AnalyticsPostUpsertBulk {
+	return u.Update(func(s *AnalyticsPostUpsert) {
+		s.ClearScheduledPostID()
+	})
+}
+
+// SetCanonicalUpdatedAt sets the "canonical_updated_at" field.
+func (u *AnalyticsPostUpsertBulk) SetCanonicalUpdatedAt(v time.Time) *AnalyticsPostUpsertBulk {
+	return u.Update(func(s *AnalyticsPostUpsert) {
+		s.SetCanonicalUpdatedAt(v)
+	})
+}
+
+// UpdateCanonicalUpdatedAt sets the "canonical_updated_at" field to the value that was provided on create.
+func (u *AnalyticsPostUpsertBulk) UpdateCanonicalUpdatedAt() *AnalyticsPostUpsertBulk {
+	return u.Update(func(s *AnalyticsPostUpsert) {
+		s.UpdateCanonicalUpdatedAt()
+	})
+}
+
+// ClearCanonicalUpdatedAt clears the value of the "canonical_updated_at" field.
+func (u *AnalyticsPostUpsertBulk) ClearCanonicalUpdatedAt() *AnalyticsPostUpsertBulk {
+	return u.Update(func(s *AnalyticsPostUpsert) {
+		s.ClearCanonicalUpdatedAt()
+	})
+}
+
+// SetThreadRootID sets the "thread_root_id" field.
+func (u *AnalyticsPostUpsertBulk) SetThreadRootID(v string) *AnalyticsPostUpsertBulk {
+	return u.Update(func(s *AnalyticsPostUpsert) {
+		s.SetThreadRootID(v)
+	})
+}
+
+// UpdateThreadRootID sets the "thread_root_id" field to the value that was provided on create.
+func (u *AnalyticsPostUpsertBulk) UpdateThreadRootID() *AnalyticsPostUpsertBulk {
+	return u.Update(func(s *AnalyticsPostUpsert) {
+		s.UpdateThreadRootID()
+	})
+}
+
+// ClearThreadRootID clears the value of the "thread_root_id" field.
+func (u *AnalyticsPostUpsertBulk) ClearThreadRootID() *AnalyticsPostUpsertBulk {
+	return u.Update(func(s *AnalyticsPostUpsert) {
+		s.ClearThreadRootID()
+	})
+}
+
+// SetThreadPosition sets the "thread_position" field.
+func (u *AnalyticsPostUpsertBulk) SetThreadPosition(v int) *AnalyticsPostUpsertBulk {
+	return u.Update(func(s *AnalyticsPostUpsert) {
+		s.SetThreadPosition(v)
+	})
+}
+
+// AddThreadPosition adds v to the "thread_position" field.
+func (u *AnalyticsPostUpsertBulk) AddThreadPosition(v int) *AnalyticsPostUpsertBulk {
+	return u.Update(func(s *AnalyticsPostUpsert) {
+		s.AddThreadPosition(v)
+	})
+}
+
+// UpdateThreadPosition sets the "thread_position" field to the value that was provided on create.
+func (u *AnalyticsPostUpsertBulk) UpdateThreadPosition() *AnalyticsPostUpsertBulk {
+	return u.Update(func(s *AnalyticsPostUpsert) {
+		s.UpdateThreadPosition()
+	})
+}
+
+// SetIsReply sets the "is_reply" field.
+func (u *AnalyticsPostUpsertBulk) SetIsReply(v bool) *AnalyticsPostUpsertBulk {
+	return u.Update(func(s *AnalyticsPostUpsert) {
+		s.SetIsReply(v)
+	})
+}
+
+// UpdateIsReply sets the "is_reply" field to the value that was provided on create.
+func (u *AnalyticsPostUpsertBulk) UpdateIsReply() *AnalyticsPostUpsertBulk {
+	return u.Update(func(s *AnalyticsPostUpsert) {
+		s.UpdateIsReply()
+	})
+}
+
+// SetExcerpt sets the "excerpt" field.
+func (u *AnalyticsPostUpsertBulk) SetExcerpt(v string) *AnalyticsPostUpsertBulk {
+	return u.Update(func(s *AnalyticsPostUpsert) {
+		s.SetExcerpt(v)
+	})
+}
+
+// UpdateExcerpt sets the "excerpt" field to the value that was provided on create.
+func (u *AnalyticsPostUpsertBulk) UpdateExcerpt() *AnalyticsPostUpsertBulk {
+	return u.Update(func(s *AnalyticsPostUpsert) {
+		s.UpdateExcerpt()
+	})
+}
+
+// SetURL sets the "url" field.
+func (u *AnalyticsPostUpsertBulk) SetURL(v string) *AnalyticsPostUpsertBulk {
+	return u.Update(func(s *AnalyticsPostUpsert) {
+		s.SetURL(v)
+	})
+}
+
+// UpdateURL sets the "url" field to the value that was provided on create.
+func (u *AnalyticsPostUpsertBulk) UpdateURL() *AnalyticsPostUpsertBulk {
+	return u.Update(func(s *AnalyticsPostUpsert) {
+		s.UpdateURL()
+	})
+}
+
+// SetCheckedAt sets the "checked_at" field.
+func (u *AnalyticsPostUpsertBulk) SetCheckedAt(v time.Time) *AnalyticsPostUpsertBulk {
+	return u.Update(func(s *AnalyticsPostUpsert) {
+		s.SetCheckedAt(v)
+	})
+}
+
+// UpdateCheckedAt sets the "checked_at" field to the value that was provided on create.
+func (u *AnalyticsPostUpsertBulk) UpdateCheckedAt() *AnalyticsPostUpsertBulk {
+	return u.Update(func(s *AnalyticsPostUpsert) {
+		s.UpdateCheckedAt()
+	})
+}
+
+// ClearCheckedAt clears the value of the "checked_at" field.
+func (u *AnalyticsPostUpsertBulk) ClearCheckedAt() *AnalyticsPostUpsertBulk {
+	return u.Update(func(s *AnalyticsPostUpsert) {
+		s.ClearCheckedAt()
+	})
+}
+
+// SetNextCheckAt sets the "next_check_at" field.
+func (u *AnalyticsPostUpsertBulk) SetNextCheckAt(v time.Time) *AnalyticsPostUpsertBulk {
+	return u.Update(func(s *AnalyticsPostUpsert) {
+		s.SetNextCheckAt(v)
+	})
+}
+
+// UpdateNextCheckAt sets the "next_check_at" field to the value that was provided on create.
+func (u *AnalyticsPostUpsertBulk) UpdateNextCheckAt() *AnalyticsPostUpsertBulk {
+	return u.Update(func(s *AnalyticsPostUpsert) {
+		s.UpdateNextCheckAt()
+	})
+}
+
+// SetAvailability sets the "availability" field.
+func (u *AnalyticsPostUpsertBulk) SetAvailability(v analyticspost.Availability) *AnalyticsPostUpsertBulk {
+	return u.Update(func(s *AnalyticsPostUpsert) {
+		s.SetAvailability(v)
+	})
+}
+
+// UpdateAvailability sets the "availability" field to the value that was provided on create.
+func (u *AnalyticsPostUpsertBulk) UpdateAvailability() *AnalyticsPostUpsertBulk {
+	return u.Update(func(s *AnalyticsPostUpsert) {
+		s.UpdateAvailability()
+	})
+}
+
+// Exec executes the query.
+func (u *AnalyticsPostUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the AnalyticsPostCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for AnalyticsPostCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *AnalyticsPostUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

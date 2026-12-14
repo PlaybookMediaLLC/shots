@@ -18,8 +18,9 @@ import (
 // VoiceMemberSettingsUpdate is the builder for updating VoiceMemberSettings entities.
 type VoiceMemberSettingsUpdate struct {
 	config
-	hooks    []Hook
-	mutation *VoiceMemberSettingsMutation
+	hooks     []Hook
+	mutation  *VoiceMemberSettingsMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the VoiceMemberSettingsUpdate builder.
@@ -109,6 +110,12 @@ func (_u *VoiceMemberSettingsUpdate) defaults() {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *VoiceMemberSettingsUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *VoiceMemberSettingsUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *VoiceMemberSettingsUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(voicemembersettings.Table, voicemembersettings.Columns, sqlgraph.NewFieldSpec(voicemembersettings.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -130,6 +137,7 @@ func (_u *VoiceMemberSettingsUpdate) sqlSave(ctx context.Context) (_node int, er
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(voicemembersettings.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{voicemembersettings.Label}
@@ -145,9 +153,10 @@ func (_u *VoiceMemberSettingsUpdate) sqlSave(ctx context.Context) (_node int, er
 // VoiceMemberSettingsUpdateOne is the builder for updating a single VoiceMemberSettings entity.
 type VoiceMemberSettingsUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *VoiceMemberSettingsMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *VoiceMemberSettingsMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetRemoteTextConsentAt sets the "remote_text_consent_at" field.
@@ -244,6 +253,12 @@ func (_u *VoiceMemberSettingsUpdateOne) defaults() {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *VoiceMemberSettingsUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *VoiceMemberSettingsUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *VoiceMemberSettingsUpdateOne) sqlSave(ctx context.Context) (_node *VoiceMemberSettings, err error) {
 	_spec := sqlgraph.NewUpdateSpec(voicemembersettings.Table, voicemembersettings.Columns, sqlgraph.NewFieldSpec(voicemembersettings.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -282,6 +297,7 @@ func (_u *VoiceMemberSettingsUpdateOne) sqlSave(ctx context.Context) (_node *Voi
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(voicemembersettings.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &VoiceMemberSettings{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

@@ -18,8 +18,9 @@ import (
 // ShortLinkUpdate is the builder for updating ShortLink entities.
 type ShortLinkUpdate struct {
 	config
-	hooks    []Hook
-	mutation *ShortLinkMutation
+	hooks     []Hook
+	mutation  *ShortLinkMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the ShortLinkUpdate builder.
@@ -235,6 +236,12 @@ func (_u *ShortLinkUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *ShortLinkUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ShortLinkUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *ShortLinkUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(shortlink.Table, shortlink.Columns, sqlgraph.NewFieldSpec(shortlink.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -295,6 +302,7 @@ func (_u *ShortLinkUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if _u.mutation.LastClickedAtCleared() {
 		_spec.ClearField(shortlink.FieldLastClickedAt, field.TypeTime)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{shortlink.Label}
@@ -310,9 +318,10 @@ func (_u *ShortLinkUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 // ShortLinkUpdateOne is the builder for updating a single ShortLink entity.
 type ShortLinkUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *ShortLinkMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *ShortLinkMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetDestinationURL sets the "destination_url" field.
@@ -535,6 +544,12 @@ func (_u *ShortLinkUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *ShortLinkUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ShortLinkUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *ShortLinkUpdateOne) sqlSave(ctx context.Context) (_node *ShortLink, err error) {
 	_spec := sqlgraph.NewUpdateSpec(shortlink.Table, shortlink.Columns, sqlgraph.NewFieldSpec(shortlink.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -612,6 +627,7 @@ func (_u *ShortLinkUpdateOne) sqlSave(ctx context.Context) (_node *ShortLink, er
 	if _u.mutation.LastClickedAtCleared() {
 		_spec.ClearField(shortlink.FieldLastClickedAt, field.TypeTime)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &ShortLink{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

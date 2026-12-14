@@ -18,8 +18,9 @@ import (
 // DocSyncConflictUpdate is the builder for updating DocSyncConflict entities.
 type DocSyncConflictUpdate struct {
 	config
-	hooks    []Hook
-	mutation *DocSyncConflictMutation
+	hooks     []Hook
+	mutation  *DocSyncConflictMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the DocSyncConflictUpdate builder.
@@ -332,6 +333,12 @@ func (_u *DocSyncConflictUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *DocSyncConflictUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *DocSyncConflictUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *DocSyncConflictUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(docsyncconflict.Table, docsyncconflict.Columns, sqlgraph.NewFieldSpec(docsyncconflict.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -413,6 +420,7 @@ func (_u *DocSyncConflictUpdate) sqlSave(ctx context.Context) (_node int, err er
 	if _u.mutation.ResolutionStrategyCleared() {
 		_spec.ClearField(docsyncconflict.FieldResolutionStrategy, field.TypeString)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{docsyncconflict.Label}
@@ -428,9 +436,10 @@ func (_u *DocSyncConflictUpdate) sqlSave(ctx context.Context) (_node int, err er
 // DocSyncConflictUpdateOne is the builder for updating a single DocSyncConflict entity.
 type DocSyncConflictUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *DocSyncConflictMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *DocSyncConflictMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetBaseMarkdown sets the "base_markdown" field.
@@ -750,6 +759,12 @@ func (_u *DocSyncConflictUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *DocSyncConflictUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *DocSyncConflictUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *DocSyncConflictUpdateOne) sqlSave(ctx context.Context) (_node *DocSyncConflict, err error) {
 	_spec := sqlgraph.NewUpdateSpec(docsyncconflict.Table, docsyncconflict.Columns, sqlgraph.NewFieldSpec(docsyncconflict.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -848,6 +863,7 @@ func (_u *DocSyncConflictUpdateOne) sqlSave(ctx context.Context) (_node *DocSync
 	if _u.mutation.ResolutionStrategyCleared() {
 		_spec.ClearField(docsyncconflict.FieldResolutionStrategy, field.TypeString)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &DocSyncConflict{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

@@ -1,0 +1,32 @@
+{{/* gotype: entgo.io/ent/entc/gen.Graph */}}
+
+{{ define "tenant_scope" }}
+{{- template "helper/shots_header" $ }}
+
+{{- $tenantField := "organization_id" }}
+{{- with $.Config.Annotations.ShotsCodegenConfig }}
+{{- if .TenantField }}
+{{- $tenantField = .TenantField }}
+{{- end }}
+{{- end }}
+
+import (
+{{- range $n := $.Nodes }}
+	{{- range $f := $n.Fields }}
+		{{- if eq $f.Name $tenantField }}
+	"{{ $.Config.Package }}/{{ $n.PackageDir }}"
+		{{- end }}
+	{{- end }}
+{{- end }}
+)
+{{ range $n := $.Nodes }}
+	{{- range $f := $n.Fields }}
+		{{- if eq $f.Name $tenantField }}
+// ForOrganization scopes the {{ $n.QueryName }} to records owned by orgID.
+func (_q *{{ $n.QueryName }}) ForOrganization(orgID string) *{{ $n.QueryName }} {
+	return _q.Where({{ $n.Package }}.{{ $f.StructField }}(orgID))
+}
+		{{- end }}
+	{{- end }}
+{{- end }}
+{{ end }}

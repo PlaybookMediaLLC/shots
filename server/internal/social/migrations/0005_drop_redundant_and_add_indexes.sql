@@ -1,4 +1,5 @@
 -- +migrate no-transaction
+-- atlas:txmode none
 -- Drop strictly redundant non-unique indexes (covered by identical or leading-column
 -- unique/primary/composite indexes) and add active-row composite indexes for hot queries.
 

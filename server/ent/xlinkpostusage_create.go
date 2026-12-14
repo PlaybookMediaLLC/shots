@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/xlinkpostusage"
@@ -18,6 +20,7 @@ type XLinkPostUsageCreate struct {
 	config
 	mutation *XLinkPostUsageMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -186,6 +189,7 @@ func (_c *XLinkPostUsageCreate) createSpec() (*XLinkPostUsage, *sqlgraph.CreateS
 		_node = &XLinkPostUsage{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(xlinkpostusage.Table, sqlgraph.NewFieldSpec(xlinkpostusage.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -221,11 +225,263 @@ func (_c *XLinkPostUsageCreate) createSpec() (*XLinkPostUsage, *sqlgraph.CreateS
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.XLinkPostUsage.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.XLinkPostUsageUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *XLinkPostUsageCreate) OnConflict(opts ...sql.ConflictOption) *XLinkPostUsageUpsertOne {
+	_c.conflict = opts
+	return &XLinkPostUsageUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.XLinkPostUsage.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *XLinkPostUsageCreate) OnConflictColumns(columns ...string) *XLinkPostUsageUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &XLinkPostUsageUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// XLinkPostUsageUpsertOne is the builder for "upsert"-ing
+	//  one XLinkPostUsage node.
+	XLinkPostUsageUpsertOne struct {
+		create *XLinkPostUsageCreate
+	}
+
+	// XLinkPostUsageUpsert is the "OnConflict" setter.
+	XLinkPostUsageUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetLinkCount sets the "link_count" field.
+func (u *XLinkPostUsageUpsert) SetLinkCount(v int) *XLinkPostUsageUpsert {
+	u.Set(xlinkpostusage.FieldLinkCount, v)
+	return u
+}
+
+// UpdateLinkCount sets the "link_count" field to the value that was provided on create.
+func (u *XLinkPostUsageUpsert) UpdateLinkCount() *XLinkPostUsageUpsert {
+	u.SetExcluded(xlinkpostusage.FieldLinkCount)
+	return u
+}
+
+// AddLinkCount adds v to the "link_count" field.
+func (u *XLinkPostUsageUpsert) AddLinkCount(v int) *XLinkPostUsageUpsert {
+	u.Add(xlinkpostusage.FieldLinkCount, v)
+	return u
+}
+
+// SetConsumedAt sets the "consumed_at" field.
+func (u *XLinkPostUsageUpsert) SetConsumedAt(v time.Time) *XLinkPostUsageUpsert {
+	u.Set(xlinkpostusage.FieldConsumedAt, v)
+	return u
+}
+
+// UpdateConsumedAt sets the "consumed_at" field to the value that was provided on create.
+func (u *XLinkPostUsageUpsert) UpdateConsumedAt() *XLinkPostUsageUpsert {
+	u.SetExcluded(xlinkpostusage.FieldConsumedAt)
+	return u
+}
+
+// SetRefundedAt sets the "refunded_at" field.
+func (u *XLinkPostUsageUpsert) SetRefundedAt(v time.Time) *XLinkPostUsageUpsert {
+	u.Set(xlinkpostusage.FieldRefundedAt, v)
+	return u
+}
+
+// UpdateRefundedAt sets the "refunded_at" field to the value that was provided on create.
+func (u *XLinkPostUsageUpsert) UpdateRefundedAt() *XLinkPostUsageUpsert {
+	u.SetExcluded(xlinkpostusage.FieldRefundedAt)
+	return u
+}
+
+// ClearRefundedAt clears the value of the "refunded_at" field.
+func (u *XLinkPostUsageUpsert) ClearRefundedAt() *XLinkPostUsageUpsert {
+	u.SetNull(xlinkpostusage.FieldRefundedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.XLinkPostUsage.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(xlinkpostusage.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *XLinkPostUsageUpsertOne) UpdateNewValues() *XLinkPostUsageUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(xlinkpostusage.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(xlinkpostusage.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.ScheduledPostID(); exists {
+			s.SetIgnore(xlinkpostusage.FieldScheduledPostID)
+		}
+		if _, exists := u.create.mutation.PartKey(); exists {
+			s.SetIgnore(xlinkpostusage.FieldPartKey)
+		}
+		if _, exists := u.create.mutation.IdempotencyKey(); exists {
+			s.SetIgnore(xlinkpostusage.FieldIdempotencyKey)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.XLinkPostUsage.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *XLinkPostUsageUpsertOne) Ignore() *XLinkPostUsageUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *XLinkPostUsageUpsertOne) DoNothing() *XLinkPostUsageUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the XLinkPostUsageCreate.OnConflict
+// documentation for more info.
+func (u *XLinkPostUsageUpsertOne) Update(set func(*XLinkPostUsageUpsert)) *XLinkPostUsageUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&XLinkPostUsageUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetLinkCount sets the "link_count" field.
+func (u *XLinkPostUsageUpsertOne) SetLinkCount(v int) *XLinkPostUsageUpsertOne {
+	return u.Update(func(s *XLinkPostUsageUpsert) {
+		s.SetLinkCount(v)
+	})
+}
+
+// AddLinkCount adds v to the "link_count" field.
+func (u *XLinkPostUsageUpsertOne) AddLinkCount(v int) *XLinkPostUsageUpsertOne {
+	return u.Update(func(s *XLinkPostUsageUpsert) {
+		s.AddLinkCount(v)
+	})
+}
+
+// UpdateLinkCount sets the "link_count" field to the value that was provided on create.
+func (u *XLinkPostUsageUpsertOne) UpdateLinkCount() *XLinkPostUsageUpsertOne {
+	return u.Update(func(s *XLinkPostUsageUpsert) {
+		s.UpdateLinkCount()
+	})
+}
+
+// SetConsumedAt sets the "consumed_at" field.
+func (u *XLinkPostUsageUpsertOne) SetConsumedAt(v time.Time) *XLinkPostUsageUpsertOne {
+	return u.Update(func(s *XLinkPostUsageUpsert) {
+		s.SetConsumedAt(v)
+	})
+}
+
+// UpdateConsumedAt sets the "consumed_at" field to the value that was provided on create.
+func (u *XLinkPostUsageUpsertOne) UpdateConsumedAt() *XLinkPostUsageUpsertOne {
+	return u.Update(func(s *XLinkPostUsageUpsert) {
+		s.UpdateConsumedAt()
+	})
+}
+
+// SetRefundedAt sets the "refunded_at" field.
+func (u *XLinkPostUsageUpsertOne) SetRefundedAt(v time.Time) *XLinkPostUsageUpsertOne {
+	return u.Update(func(s *XLinkPostUsageUpsert) {
+		s.SetRefundedAt(v)
+	})
+}
+
+// UpdateRefundedAt sets the "refunded_at" field to the value that was provided on create.
+func (u *XLinkPostUsageUpsertOne) UpdateRefundedAt() *XLinkPostUsageUpsertOne {
+	return u.Update(func(s *XLinkPostUsageUpsert) {
+		s.UpdateRefundedAt()
+	})
+}
+
+// ClearRefundedAt clears the value of the "refunded_at" field.
+func (u *XLinkPostUsageUpsertOne) ClearRefundedAt() *XLinkPostUsageUpsertOne {
+	return u.Update(func(s *XLinkPostUsageUpsert) {
+		s.ClearRefundedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *XLinkPostUsageUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for XLinkPostUsageCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *XLinkPostUsageUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *XLinkPostUsageUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: XLinkPostUsageUpsertOne.ID is not supported by MySQL driver. Use XLinkPostUsageUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *XLinkPostUsageUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // XLinkPostUsageCreateBulk is the builder for creating many XLinkPostUsage entities in bulk.
 type XLinkPostUsageCreateBulk struct {
 	config
 	err      error
 	builders []*XLinkPostUsageCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the XLinkPostUsage entities in the database.
@@ -255,6 +511,7 @@ func (_c *XLinkPostUsageCreateBulk) Save(ctx context.Context) ([]*XLinkPostUsage
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -301,6 +558,188 @@ func (_c *XLinkPostUsageCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *XLinkPostUsageCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.XLinkPostUsage.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.XLinkPostUsageUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *XLinkPostUsageCreateBulk) OnConflict(opts ...sql.ConflictOption) *XLinkPostUsageUpsertBulk {
+	_c.conflict = opts
+	return &XLinkPostUsageUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.XLinkPostUsage.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *XLinkPostUsageCreateBulk) OnConflictColumns(columns ...string) *XLinkPostUsageUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &XLinkPostUsageUpsertBulk{
+		create: _c,
+	}
+}
+
+// XLinkPostUsageUpsertBulk is the builder for "upsert"-ing
+// a bulk of XLinkPostUsage nodes.
+type XLinkPostUsageUpsertBulk struct {
+	create *XLinkPostUsageCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.XLinkPostUsage.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(xlinkpostusage.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *XLinkPostUsageUpsertBulk) UpdateNewValues() *XLinkPostUsageUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(xlinkpostusage.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(xlinkpostusage.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.ScheduledPostID(); exists {
+				s.SetIgnore(xlinkpostusage.FieldScheduledPostID)
+			}
+			if _, exists := b.mutation.PartKey(); exists {
+				s.SetIgnore(xlinkpostusage.FieldPartKey)
+			}
+			if _, exists := b.mutation.IdempotencyKey(); exists {
+				s.SetIgnore(xlinkpostusage.FieldIdempotencyKey)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.XLinkPostUsage.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *XLinkPostUsageUpsertBulk) Ignore() *XLinkPostUsageUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *XLinkPostUsageUpsertBulk) DoNothing() *XLinkPostUsageUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the XLinkPostUsageCreateBulk.OnConflict
+// documentation for more info.
+func (u *XLinkPostUsageUpsertBulk) Update(set func(*XLinkPostUsageUpsert)) *XLinkPostUsageUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&XLinkPostUsageUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetLinkCount sets the "link_count" field.
+func (u *XLinkPostUsageUpsertBulk) SetLinkCount(v int) *XLinkPostUsageUpsertBulk {
+	return u.Update(func(s *XLinkPostUsageUpsert) {
+		s.SetLinkCount(v)
+	})
+}
+
+// AddLinkCount adds v to the "link_count" field.
+func (u *XLinkPostUsageUpsertBulk) AddLinkCount(v int) *XLinkPostUsageUpsertBulk {
+	return u.Update(func(s *XLinkPostUsageUpsert) {
+		s.AddLinkCount(v)
+	})
+}
+
+// UpdateLinkCount sets the "link_count" field to the value that was provided on create.
+func (u *XLinkPostUsageUpsertBulk) UpdateLinkCount() *XLinkPostUsageUpsertBulk {
+	return u.Update(func(s *XLinkPostUsageUpsert) {
+		s.UpdateLinkCount()
+	})
+}
+
+// SetConsumedAt sets the "consumed_at" field.
+func (u *XLinkPostUsageUpsertBulk) SetConsumedAt(v time.Time) *XLinkPostUsageUpsertBulk {
+	return u.Update(func(s *XLinkPostUsageUpsert) {
+		s.SetConsumedAt(v)
+	})
+}
+
+// UpdateConsumedAt sets the "consumed_at" field to the value that was provided on create.
+func (u *XLinkPostUsageUpsertBulk) UpdateConsumedAt() *XLinkPostUsageUpsertBulk {
+	return u.Update(func(s *XLinkPostUsageUpsert) {
+		s.UpdateConsumedAt()
+	})
+}
+
+// SetRefundedAt sets the "refunded_at" field.
+func (u *XLinkPostUsageUpsertBulk) SetRefundedAt(v time.Time) *XLinkPostUsageUpsertBulk {
+	return u.Update(func(s *XLinkPostUsageUpsert) {
+		s.SetRefundedAt(v)
+	})
+}
+
+// UpdateRefundedAt sets the "refunded_at" field to the value that was provided on create.
+func (u *XLinkPostUsageUpsertBulk) UpdateRefundedAt() *XLinkPostUsageUpsertBulk {
+	return u.Update(func(s *XLinkPostUsageUpsert) {
+		s.UpdateRefundedAt()
+	})
+}
+
+// ClearRefundedAt clears the value of the "refunded_at" field.
+func (u *XLinkPostUsageUpsertBulk) ClearRefundedAt() *XLinkPostUsageUpsertBulk {
+	return u.Update(func(s *XLinkPostUsageUpsert) {
+		s.ClearRefundedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *XLinkPostUsageUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the XLinkPostUsageCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for XLinkPostUsageCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *XLinkPostUsageUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

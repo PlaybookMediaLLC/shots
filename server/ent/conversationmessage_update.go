@@ -17,8 +17,9 @@ import (
 // ConversationMessageUpdate is the builder for updating ConversationMessage entities.
 type ConversationMessageUpdate struct {
 	config
-	hooks    []Hook
-	mutation *ConversationMessageMutation
+	hooks     []Hook
+	mutation  *ConversationMessageMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the ConversationMessageUpdate builder.
@@ -79,6 +80,12 @@ func (_u *ConversationMessageUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *ConversationMessageUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ConversationMessageUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *ConversationMessageUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(conversationmessage.Table, conversationmessage.Columns, sqlgraph.NewFieldSpec(conversationmessage.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -100,6 +107,7 @@ func (_u *ConversationMessageUpdate) sqlSave(ctx context.Context) (_node int, er
 	if _u.mutation.MetadataCleared() {
 		_spec.ClearField(conversationmessage.FieldMetadata, field.TypeJSON)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{conversationmessage.Label}
@@ -115,9 +123,10 @@ func (_u *ConversationMessageUpdate) sqlSave(ctx context.Context) (_node int, er
 // ConversationMessageUpdateOne is the builder for updating a single ConversationMessage entity.
 type ConversationMessageUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *ConversationMessageMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *ConversationMessageMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetLaunchRunID sets the "launch_run_id" field.
@@ -185,6 +194,12 @@ func (_u *ConversationMessageUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *ConversationMessageUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ConversationMessageUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *ConversationMessageUpdateOne) sqlSave(ctx context.Context) (_node *ConversationMessage, err error) {
 	_spec := sqlgraph.NewUpdateSpec(conversationmessage.Table, conversationmessage.Columns, sqlgraph.NewFieldSpec(conversationmessage.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -223,6 +238,7 @@ func (_u *ConversationMessageUpdateOne) sqlSave(ctx context.Context) (_node *Con
 	if _u.mutation.MetadataCleared() {
 		_spec.ClearField(conversationmessage.FieldMetadata, field.TypeJSON)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &ConversationMessage{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

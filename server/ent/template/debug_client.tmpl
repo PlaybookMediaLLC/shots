@@ -1,0 +1,22 @@
+{{/* gotype: entgo.io/ent/entc/gen.Graph */}}
+
+{{ define "debug_client" }}
+{{- template "helper/shots_header" $ }}
+
+import (
+	"entgo.io/ent/dialect"
+)
+{{ range $n := $.Nodes }}
+// Debug returns a new {{ $n.Name }}Client that logs every executed query using
+// the client's configured logger.
+func (c *{{ $n.Name }}Client) Debug() *{{ $n.Name }}Client {
+	if c.debug {
+		return c
+	}
+	cfg := c.config
+	cfg.debug = true
+	cfg.driver = dialect.Debug(c.driver, c.log)
+	return New{{ $n.Name }}Client(cfg)
+}
+{{ end }}
+{{ end }}

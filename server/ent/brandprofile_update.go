@@ -20,8 +20,9 @@ import (
 // BrandProfileUpdate is the builder for updating BrandProfile entities.
 type BrandProfileUpdate struct {
 	config
-	hooks    []Hook
-	mutation *BrandProfileMutation
+	hooks     []Hook
+	mutation  *BrandProfileMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the BrandProfileUpdate builder.
@@ -189,6 +190,12 @@ func (_u *BrandProfileUpdate) defaults() {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *BrandProfileUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *BrandProfileUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *BrandProfileUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(brandprofile.Table, brandprofile.Columns, sqlgraph.NewFieldSpec(brandprofile.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -241,6 +248,7 @@ func (_u *BrandProfileUpdate) sqlSave(ctx context.Context) (_node int, err error
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(brandprofile.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{brandprofile.Label}
@@ -256,9 +264,10 @@ func (_u *BrandProfileUpdate) sqlSave(ctx context.Context) (_node int, err error
 // BrandProfileUpdateOne is the builder for updating a single BrandProfile entity.
 type BrandProfileUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *BrandProfileMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *BrandProfileMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetProductDescription sets the "product_description" field.
@@ -433,6 +442,12 @@ func (_u *BrandProfileUpdateOne) defaults() {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *BrandProfileUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *BrandProfileUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *BrandProfileUpdateOne) sqlSave(ctx context.Context) (_node *BrandProfile, err error) {
 	_spec := sqlgraph.NewUpdateSpec(brandprofile.Table, brandprofile.Columns, sqlgraph.NewFieldSpec(brandprofile.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -502,6 +517,7 @@ func (_u *BrandProfileUpdateOne) sqlSave(ctx context.Context) (_node *BrandProfi
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(brandprofile.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &BrandProfile{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

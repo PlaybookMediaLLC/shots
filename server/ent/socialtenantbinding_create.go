@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/socialtenantbinding"
@@ -18,6 +20,7 @@ type SocialTenantBindingCreate struct {
 	config
 	mutation *SocialTenantBindingMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetGoOrganizationID sets the "go_organization_id" field.
@@ -135,6 +138,7 @@ func (_c *SocialTenantBindingCreate) createSpec() (*SocialTenantBinding, *sqlgra
 		_node = &SocialTenantBinding{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(socialtenantbinding.Table, sqlgraph.NewFieldSpec(socialtenantbinding.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -154,11 +158,156 @@ func (_c *SocialTenantBindingCreate) createSpec() (*SocialTenantBinding, *sqlgra
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.SocialTenantBinding.Create().
+//		SetGoOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.SocialTenantBindingUpsert) {
+//			SetGoOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *SocialTenantBindingCreate) OnConflict(opts ...sql.ConflictOption) *SocialTenantBindingUpsertOne {
+	_c.conflict = opts
+	return &SocialTenantBindingUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.SocialTenantBinding.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *SocialTenantBindingCreate) OnConflictColumns(columns ...string) *SocialTenantBindingUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &SocialTenantBindingUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// SocialTenantBindingUpsertOne is the builder for "upsert"-ing
+	//  one SocialTenantBinding node.
+	SocialTenantBindingUpsertOne struct {
+		create *SocialTenantBindingCreate
+	}
+
+	// SocialTenantBindingUpsert is the "OnConflict" setter.
+	SocialTenantBindingUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.SocialTenantBinding.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(socialtenantbinding.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *SocialTenantBindingUpsertOne) UpdateNewValues() *SocialTenantBindingUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(socialtenantbinding.FieldID)
+		}
+		if _, exists := u.create.mutation.GoOrganizationID(); exists {
+			s.SetIgnore(socialtenantbinding.FieldGoOrganizationID)
+		}
+		if _, exists := u.create.mutation.SecretReference(); exists {
+			s.SetIgnore(socialtenantbinding.FieldSecretReference)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(socialtenantbinding.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.SocialTenantBinding.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *SocialTenantBindingUpsertOne) Ignore() *SocialTenantBindingUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *SocialTenantBindingUpsertOne) DoNothing() *SocialTenantBindingUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the SocialTenantBindingCreate.OnConflict
+// documentation for more info.
+func (u *SocialTenantBindingUpsertOne) Update(set func(*SocialTenantBindingUpsert)) *SocialTenantBindingUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&SocialTenantBindingUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// Exec executes the query.
+func (u *SocialTenantBindingUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for SocialTenantBindingCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *SocialTenantBindingUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *SocialTenantBindingUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: SocialTenantBindingUpsertOne.ID is not supported by MySQL driver. Use SocialTenantBindingUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *SocialTenantBindingUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // SocialTenantBindingCreateBulk is the builder for creating many SocialTenantBinding entities in bulk.
 type SocialTenantBindingCreateBulk struct {
 	config
 	err      error
 	builders []*SocialTenantBindingCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the SocialTenantBinding entities in the database.
@@ -188,6 +337,7 @@ func (_c *SocialTenantBindingCreateBulk) Save(ctx context.Context) ([]*SocialTen
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -234,6 +384,129 @@ func (_c *SocialTenantBindingCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *SocialTenantBindingCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.SocialTenantBinding.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.SocialTenantBindingUpsert) {
+//			SetGoOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *SocialTenantBindingCreateBulk) OnConflict(opts ...sql.ConflictOption) *SocialTenantBindingUpsertBulk {
+	_c.conflict = opts
+	return &SocialTenantBindingUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.SocialTenantBinding.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *SocialTenantBindingCreateBulk) OnConflictColumns(columns ...string) *SocialTenantBindingUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &SocialTenantBindingUpsertBulk{
+		create: _c,
+	}
+}
+
+// SocialTenantBindingUpsertBulk is the builder for "upsert"-ing
+// a bulk of SocialTenantBinding nodes.
+type SocialTenantBindingUpsertBulk struct {
+	create *SocialTenantBindingCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.SocialTenantBinding.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(socialtenantbinding.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *SocialTenantBindingUpsertBulk) UpdateNewValues() *SocialTenantBindingUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(socialtenantbinding.FieldID)
+			}
+			if _, exists := b.mutation.GoOrganizationID(); exists {
+				s.SetIgnore(socialtenantbinding.FieldGoOrganizationID)
+			}
+			if _, exists := b.mutation.SecretReference(); exists {
+				s.SetIgnore(socialtenantbinding.FieldSecretReference)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(socialtenantbinding.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.SocialTenantBinding.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *SocialTenantBindingUpsertBulk) Ignore() *SocialTenantBindingUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *SocialTenantBindingUpsertBulk) DoNothing() *SocialTenantBindingUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the SocialTenantBindingCreateBulk.OnConflict
+// documentation for more info.
+func (u *SocialTenantBindingUpsertBulk) Update(set func(*SocialTenantBindingUpsert)) *SocialTenantBindingUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&SocialTenantBindingUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// Exec executes the query.
+func (u *SocialTenantBindingUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the SocialTenantBindingCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for SocialTenantBindingCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *SocialTenantBindingUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

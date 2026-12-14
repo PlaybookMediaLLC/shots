@@ -4,6 +4,8 @@ package webhookdeliveryattempt
 
 import (
 	"fmt"
+	"io"
+	"strconv"
 
 	"entgo.io/ent/dialect/sql"
 )
@@ -125,4 +127,22 @@ func ByResponseStatus(opts ...sql.OrderTermOption) OrderOption {
 // ByErrorClass orders the results by the error_class field.
 func ByErrorClass(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldErrorClass, opts...).ToFunc()
+}
+
+// MarshalGQL implements graphql.Marshaler interface.
+func (e Outcome) MarshalGQL(w io.Writer) {
+	io.WriteString(w, strconv.Quote(e.String()))
+}
+
+// UnmarshalGQL implements graphql.Unmarshaler interface.
+func (e *Outcome) UnmarshalGQL(val interface{}) error {
+	str, ok := val.(string)
+	if !ok {
+		return fmt.Errorf("enum %T must be a string", val)
+	}
+	*e = Outcome(str)
+	if err := OutcomeValidator(*e); err != nil {
+		return fmt.Errorf("%s is not a valid Outcome", str)
+	}
+	return nil
 }

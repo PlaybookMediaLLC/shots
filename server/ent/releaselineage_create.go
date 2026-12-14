@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releaselineage"
@@ -18,6 +20,7 @@ type ReleaseLineageCreate struct {
 	config
 	mutation *ReleaseLineageMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -218,6 +221,7 @@ func (_c *ReleaseLineageCreate) createSpec() (*ReleaseLineage, *sqlgraph.CreateS
 		_node = &ReleaseLineage{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(releaselineage.Table, sqlgraph.NewFieldSpec(releaselineage.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -265,11 +269,177 @@ func (_c *ReleaseLineageCreate) createSpec() (*ReleaseLineage, *sqlgraph.CreateS
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.ReleaseLineage.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.ReleaseLineageUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *ReleaseLineageCreate) OnConflict(opts ...sql.ConflictOption) *ReleaseLineageUpsertOne {
+	_c.conflict = opts
+	return &ReleaseLineageUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.ReleaseLineage.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *ReleaseLineageCreate) OnConflictColumns(columns ...string) *ReleaseLineageUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &ReleaseLineageUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// ReleaseLineageUpsertOne is the builder for "upsert"-ing
+	//  one ReleaseLineage node.
+	ReleaseLineageUpsertOne struct {
+		create *ReleaseLineageCreate
+	}
+
+	// ReleaseLineageUpsert is the "OnConflict" setter.
+	ReleaseLineageUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.ReleaseLineage.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(releaselineage.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *ReleaseLineageUpsertOne) UpdateNewValues() *ReleaseLineageUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(releaselineage.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(releaselineage.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.Operation(); exists {
+			s.SetIgnore(releaselineage.FieldOperation)
+		}
+		if _, exists := u.create.mutation.SourceReleaseID(); exists {
+			s.SetIgnore(releaselineage.FieldSourceReleaseID)
+		}
+		if _, exists := u.create.mutation.DestinationReleaseID(); exists {
+			s.SetIgnore(releaselineage.FieldDestinationReleaseID)
+		}
+		if _, exists := u.create.mutation.SourceRevision(); exists {
+			s.SetIgnore(releaselineage.FieldSourceRevision)
+		}
+		if _, exists := u.create.mutation.DestinationRevision(); exists {
+			s.SetIgnore(releaselineage.FieldDestinationRevision)
+		}
+		if _, exists := u.create.mutation.Reason(); exists {
+			s.SetIgnore(releaselineage.FieldReason)
+		}
+		if _, exists := u.create.mutation.HumanUserID(); exists {
+			s.SetIgnore(releaselineage.FieldHumanUserID)
+		}
+		if _, exists := u.create.mutation.SessionID(); exists {
+			s.SetIgnore(releaselineage.FieldSessionID)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(releaselineage.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.ReleaseLineage.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *ReleaseLineageUpsertOne) Ignore() *ReleaseLineageUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *ReleaseLineageUpsertOne) DoNothing() *ReleaseLineageUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the ReleaseLineageCreate.OnConflict
+// documentation for more info.
+func (u *ReleaseLineageUpsertOne) Update(set func(*ReleaseLineageUpsert)) *ReleaseLineageUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&ReleaseLineageUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// Exec executes the query.
+func (u *ReleaseLineageUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for ReleaseLineageCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *ReleaseLineageUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *ReleaseLineageUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: ReleaseLineageUpsertOne.ID is not supported by MySQL driver. Use ReleaseLineageUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *ReleaseLineageUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // ReleaseLineageCreateBulk is the builder for creating many ReleaseLineage entities in bulk.
 type ReleaseLineageCreateBulk struct {
 	config
 	err      error
 	builders []*ReleaseLineageCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the ReleaseLineage entities in the database.
@@ -299,6 +469,7 @@ func (_c *ReleaseLineageCreateBulk) Save(ctx context.Context) ([]*ReleaseLineage
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -345,6 +516,150 @@ func (_c *ReleaseLineageCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *ReleaseLineageCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.ReleaseLineage.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.ReleaseLineageUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *ReleaseLineageCreateBulk) OnConflict(opts ...sql.ConflictOption) *ReleaseLineageUpsertBulk {
+	_c.conflict = opts
+	return &ReleaseLineageUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.ReleaseLineage.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *ReleaseLineageCreateBulk) OnConflictColumns(columns ...string) *ReleaseLineageUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &ReleaseLineageUpsertBulk{
+		create: _c,
+	}
+}
+
+// ReleaseLineageUpsertBulk is the builder for "upsert"-ing
+// a bulk of ReleaseLineage nodes.
+type ReleaseLineageUpsertBulk struct {
+	create *ReleaseLineageCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.ReleaseLineage.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(releaselineage.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *ReleaseLineageUpsertBulk) UpdateNewValues() *ReleaseLineageUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(releaselineage.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(releaselineage.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.Operation(); exists {
+				s.SetIgnore(releaselineage.FieldOperation)
+			}
+			if _, exists := b.mutation.SourceReleaseID(); exists {
+				s.SetIgnore(releaselineage.FieldSourceReleaseID)
+			}
+			if _, exists := b.mutation.DestinationReleaseID(); exists {
+				s.SetIgnore(releaselineage.FieldDestinationReleaseID)
+			}
+			if _, exists := b.mutation.SourceRevision(); exists {
+				s.SetIgnore(releaselineage.FieldSourceRevision)
+			}
+			if _, exists := b.mutation.DestinationRevision(); exists {
+				s.SetIgnore(releaselineage.FieldDestinationRevision)
+			}
+			if _, exists := b.mutation.Reason(); exists {
+				s.SetIgnore(releaselineage.FieldReason)
+			}
+			if _, exists := b.mutation.HumanUserID(); exists {
+				s.SetIgnore(releaselineage.FieldHumanUserID)
+			}
+			if _, exists := b.mutation.SessionID(); exists {
+				s.SetIgnore(releaselineage.FieldSessionID)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(releaselineage.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.ReleaseLineage.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *ReleaseLineageUpsertBulk) Ignore() *ReleaseLineageUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *ReleaseLineageUpsertBulk) DoNothing() *ReleaseLineageUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the ReleaseLineageCreateBulk.OnConflict
+// documentation for more info.
+func (u *ReleaseLineageUpsertBulk) Update(set func(*ReleaseLineageUpsert)) *ReleaseLineageUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&ReleaseLineageUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// Exec executes the query.
+func (u *ReleaseLineageUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the ReleaseLineageCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for ReleaseLineageCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *ReleaseLineageUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

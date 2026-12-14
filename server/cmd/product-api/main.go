@@ -23,6 +23,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/docsync"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/githubapp"
+	internalgraphql "github.com/PlaybookMediaLLC/screenshot-studio/services/internal/graphql"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/httpapi"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/hubclient"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/mcp"
@@ -229,11 +230,20 @@ func run(ctx context.Context) error {
 		}
 		verifier = connector
 	}
+	graphqlHandler, err := internalgraphql.NewServer(internalgraphql.Config{
+		SQL:                 db.SQL,
+		Scheduler:           scheduler,
+		EnableIntrospection: os.Getenv("GRAPHQL_ENABLE_INTROSPECTION") == "true",
+		EnablePlayground:    false,
+	})
+	if err != nil {
+		return fmt.Errorf("internal GraphQL server unavailable: %w", err)
+	}
 	server := &http.Server{
 		Addr: fmt.Sprintf(":%d", cfg.Port),
-		Handler: telemetry.Handler(httpx.Compress(httpapi.NewWithOnboarding(publishing.NewRepository(db.Client), scheduler, verifier, cfg.ServiceToken, configuration,
+		Handler: telemetry.Handler(httpx.Compress(httpapi.NewWithGraphQL(publishing.NewRepository(db.Client), scheduler, verifier, cfg.ServiceToken, configuration,
 			&onboarding.Service{Background: &temporalonboarding.Client{SeedSurfaces: os.Getenv("PLATFORM_ONBOARDING_SURFACES") == "enabled", Temporal: temporalClient},
-				FastPath: &onboarding.FastPath{Fetcher: onboarding.NewFetcher(), Model: model}, Store: configuration}, readyChecks...)), false),
+				FastPath: &onboarding.FastPath{Fetcher: onboarding.NewFetcher(), Model: model}, Store: configuration}, graphqlHandler, readyChecks...)), false),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       60 * time.Second,
 		// Above ReadTimeout so slow bodies or heavy endpoints are bounded by route

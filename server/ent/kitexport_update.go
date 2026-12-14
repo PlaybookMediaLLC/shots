@@ -18,8 +18,9 @@ import (
 // KitExportUpdate is the builder for updating KitExport entities.
 type KitExportUpdate struct {
 	config
-	hooks    []Hook
-	mutation *KitExportMutation
+	hooks     []Hook
+	mutation  *KitExportMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the KitExportUpdate builder.
@@ -178,6 +179,12 @@ func (_u *KitExportUpdate) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *KitExportUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *KitExportUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *KitExportUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -217,6 +224,7 @@ func (_u *KitExportUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if value, ok := _u.mutation.FailureCode(); ok {
 		_spec.SetField(kitexport.FieldFailureCode, field.TypeString, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{kitexport.Label}
@@ -232,9 +240,10 @@ func (_u *KitExportUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 // KitExportUpdateOne is the builder for updating a single KitExport entity.
 type KitExportUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *KitExportMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *KitExportMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetState sets the "state" field.
@@ -400,6 +409,12 @@ func (_u *KitExportUpdateOne) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *KitExportUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *KitExportUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *KitExportUpdateOne) sqlSave(ctx context.Context) (_node *KitExport, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -456,6 +471,7 @@ func (_u *KitExportUpdateOne) sqlSave(ctx context.Context) (_node *KitExport, er
 	if value, ok := _u.mutation.FailureCode(); ok {
 		_spec.SetField(kitexport.FieldFailureCode, field.TypeString, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &KitExport{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releaseautomationrun"
@@ -19,6 +21,7 @@ type ReleaseAutomationRunCreate struct {
 	config
 	mutation *ReleaseAutomationRunMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -369,6 +372,7 @@ func (_c *ReleaseAutomationRunCreate) createSpec() (*ReleaseAutomationRun, *sqlg
 		_node = &ReleaseAutomationRun{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(releaseautomationrun.Table, sqlgraph.NewFieldSpec(releaseautomationrun.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -440,11 +444,536 @@ func (_c *ReleaseAutomationRunCreate) createSpec() (*ReleaseAutomationRun, *sqlg
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.ReleaseAutomationRun.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.ReleaseAutomationRunUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *ReleaseAutomationRunCreate) OnConflict(opts ...sql.ConflictOption) *ReleaseAutomationRunUpsertOne {
+	_c.conflict = opts
+	return &ReleaseAutomationRunUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.ReleaseAutomationRun.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *ReleaseAutomationRunCreate) OnConflictColumns(columns ...string) *ReleaseAutomationRunUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &ReleaseAutomationRunUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// ReleaseAutomationRunUpsertOne is the builder for "upsert"-ing
+	//  one ReleaseAutomationRun node.
+	ReleaseAutomationRunUpsertOne struct {
+		create *ReleaseAutomationRunCreate
+	}
+
+	// ReleaseAutomationRunUpsert is the "OnConflict" setter.
+	ReleaseAutomationRunUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetDefinitionID sets the "definition_id" field.
+func (u *ReleaseAutomationRunUpsert) SetDefinitionID(v string) *ReleaseAutomationRunUpsert {
+	u.Set(releaseautomationrun.FieldDefinitionID, v)
+	return u
+}
+
+// UpdateDefinitionID sets the "definition_id" field to the value that was provided on create.
+func (u *ReleaseAutomationRunUpsert) UpdateDefinitionID() *ReleaseAutomationRunUpsert {
+	u.SetExcluded(releaseautomationrun.FieldDefinitionID)
+	return u
+}
+
+// ClearDefinitionID clears the value of the "definition_id" field.
+func (u *ReleaseAutomationRunUpsert) ClearDefinitionID() *ReleaseAutomationRunUpsert {
+	u.SetNull(releaseautomationrun.FieldDefinitionID)
+	return u
+}
+
+// SetVersionID sets the "version_id" field.
+func (u *ReleaseAutomationRunUpsert) SetVersionID(v string) *ReleaseAutomationRunUpsert {
+	u.Set(releaseautomationrun.FieldVersionID, v)
+	return u
+}
+
+// UpdateVersionID sets the "version_id" field to the value that was provided on create.
+func (u *ReleaseAutomationRunUpsert) UpdateVersionID() *ReleaseAutomationRunUpsert {
+	u.SetExcluded(releaseautomationrun.FieldVersionID)
+	return u
+}
+
+// ClearVersionID clears the value of the "version_id" field.
+func (u *ReleaseAutomationRunUpsert) ClearVersionID() *ReleaseAutomationRunUpsert {
+	u.SetNull(releaseautomationrun.FieldVersionID)
+	return u
+}
+
+// SetTemporalRunID sets the "temporal_run_id" field.
+func (u *ReleaseAutomationRunUpsert) SetTemporalRunID(v string) *ReleaseAutomationRunUpsert {
+	u.Set(releaseautomationrun.FieldTemporalRunID, v)
+	return u
+}
+
+// UpdateTemporalRunID sets the "temporal_run_id" field to the value that was provided on create.
+func (u *ReleaseAutomationRunUpsert) UpdateTemporalRunID() *ReleaseAutomationRunUpsert {
+	u.SetExcluded(releaseautomationrun.FieldTemporalRunID)
+	return u
+}
+
+// SetStatus sets the "status" field.
+func (u *ReleaseAutomationRunUpsert) SetStatus(v string) *ReleaseAutomationRunUpsert {
+	u.Set(releaseautomationrun.FieldStatus, v)
+	return u
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *ReleaseAutomationRunUpsert) UpdateStatus() *ReleaseAutomationRunUpsert {
+	u.SetExcluded(releaseautomationrun.FieldStatus)
+	return u
+}
+
+// SetCancelRequested sets the "cancel_requested" field.
+func (u *ReleaseAutomationRunUpsert) SetCancelRequested(v bool) *ReleaseAutomationRunUpsert {
+	u.Set(releaseautomationrun.FieldCancelRequested, v)
+	return u
+}
+
+// UpdateCancelRequested sets the "cancel_requested" field to the value that was provided on create.
+func (u *ReleaseAutomationRunUpsert) UpdateCancelRequested() *ReleaseAutomationRunUpsert {
+	u.SetExcluded(releaseautomationrun.FieldCancelRequested)
+	return u
+}
+
+// SetRecoveryAttempt sets the "recovery_attempt" field.
+func (u *ReleaseAutomationRunUpsert) SetRecoveryAttempt(v int) *ReleaseAutomationRunUpsert {
+	u.Set(releaseautomationrun.FieldRecoveryAttempt, v)
+	return u
+}
+
+// UpdateRecoveryAttempt sets the "recovery_attempt" field to the value that was provided on create.
+func (u *ReleaseAutomationRunUpsert) UpdateRecoveryAttempt() *ReleaseAutomationRunUpsert {
+	u.SetExcluded(releaseautomationrun.FieldRecoveryAttempt)
+	return u
+}
+
+// AddRecoveryAttempt adds v to the "recovery_attempt" field.
+func (u *ReleaseAutomationRunUpsert) AddRecoveryAttempt(v int) *ReleaseAutomationRunUpsert {
+	u.Add(releaseautomationrun.FieldRecoveryAttempt, v)
+	return u
+}
+
+// SetFailureCode sets the "failure_code" field.
+func (u *ReleaseAutomationRunUpsert) SetFailureCode(v string) *ReleaseAutomationRunUpsert {
+	u.Set(releaseautomationrun.FieldFailureCode, v)
+	return u
+}
+
+// UpdateFailureCode sets the "failure_code" field to the value that was provided on create.
+func (u *ReleaseAutomationRunUpsert) UpdateFailureCode() *ReleaseAutomationRunUpsert {
+	u.SetExcluded(releaseautomationrun.FieldFailureCode)
+	return u
+}
+
+// SetReason sets the "reason" field.
+func (u *ReleaseAutomationRunUpsert) SetReason(v string) *ReleaseAutomationRunUpsert {
+	u.Set(releaseautomationrun.FieldReason, v)
+	return u
+}
+
+// UpdateReason sets the "reason" field to the value that was provided on create.
+func (u *ReleaseAutomationRunUpsert) UpdateReason() *ReleaseAutomationRunUpsert {
+	u.SetExcluded(releaseautomationrun.FieldReason)
+	return u
+}
+
+// SetOutputs sets the "outputs" field.
+func (u *ReleaseAutomationRunUpsert) SetOutputs(v releaseautomation.Outputs) *ReleaseAutomationRunUpsert {
+	u.Set(releaseautomationrun.FieldOutputs, v)
+	return u
+}
+
+// UpdateOutputs sets the "outputs" field to the value that was provided on create.
+func (u *ReleaseAutomationRunUpsert) UpdateOutputs() *ReleaseAutomationRunUpsert {
+	u.SetExcluded(releaseautomationrun.FieldOutputs)
+	return u
+}
+
+// SetStartedAt sets the "started_at" field.
+func (u *ReleaseAutomationRunUpsert) SetStartedAt(v time.Time) *ReleaseAutomationRunUpsert {
+	u.Set(releaseautomationrun.FieldStartedAt, v)
+	return u
+}
+
+// UpdateStartedAt sets the "started_at" field to the value that was provided on create.
+func (u *ReleaseAutomationRunUpsert) UpdateStartedAt() *ReleaseAutomationRunUpsert {
+	u.SetExcluded(releaseautomationrun.FieldStartedAt)
+	return u
+}
+
+// ClearStartedAt clears the value of the "started_at" field.
+func (u *ReleaseAutomationRunUpsert) ClearStartedAt() *ReleaseAutomationRunUpsert {
+	u.SetNull(releaseautomationrun.FieldStartedAt)
+	return u
+}
+
+// SetCompletedAt sets the "completed_at" field.
+func (u *ReleaseAutomationRunUpsert) SetCompletedAt(v time.Time) *ReleaseAutomationRunUpsert {
+	u.Set(releaseautomationrun.FieldCompletedAt, v)
+	return u
+}
+
+// UpdateCompletedAt sets the "completed_at" field to the value that was provided on create.
+func (u *ReleaseAutomationRunUpsert) UpdateCompletedAt() *ReleaseAutomationRunUpsert {
+	u.SetExcluded(releaseautomationrun.FieldCompletedAt)
+	return u
+}
+
+// ClearCompletedAt clears the value of the "completed_at" field.
+func (u *ReleaseAutomationRunUpsert) ClearCompletedAt() *ReleaseAutomationRunUpsert {
+	u.SetNull(releaseautomationrun.FieldCompletedAt)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *ReleaseAutomationRunUpsert) SetUpdatedAt(v time.Time) *ReleaseAutomationRunUpsert {
+	u.Set(releaseautomationrun.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *ReleaseAutomationRunUpsert) UpdateUpdatedAt() *ReleaseAutomationRunUpsert {
+	u.SetExcluded(releaseautomationrun.FieldUpdatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.ReleaseAutomationRun.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(releaseautomationrun.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *ReleaseAutomationRunUpsertOne) UpdateNewValues() *ReleaseAutomationRunUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(releaseautomationrun.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(releaseautomationrun.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.EventID(); exists {
+			s.SetIgnore(releaseautomationrun.FieldEventID)
+		}
+		if _, exists := u.create.mutation.WorkflowID(); exists {
+			s.SetIgnore(releaseautomationrun.FieldWorkflowID)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(releaseautomationrun.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.ReleaseAutomationRun.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *ReleaseAutomationRunUpsertOne) Ignore() *ReleaseAutomationRunUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *ReleaseAutomationRunUpsertOne) DoNothing() *ReleaseAutomationRunUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the ReleaseAutomationRunCreate.OnConflict
+// documentation for more info.
+func (u *ReleaseAutomationRunUpsertOne) Update(set func(*ReleaseAutomationRunUpsert)) *ReleaseAutomationRunUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&ReleaseAutomationRunUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetDefinitionID sets the "definition_id" field.
+func (u *ReleaseAutomationRunUpsertOne) SetDefinitionID(v string) *ReleaseAutomationRunUpsertOne {
+	return u.Update(func(s *ReleaseAutomationRunUpsert) {
+		s.SetDefinitionID(v)
+	})
+}
+
+// UpdateDefinitionID sets the "definition_id" field to the value that was provided on create.
+func (u *ReleaseAutomationRunUpsertOne) UpdateDefinitionID() *ReleaseAutomationRunUpsertOne {
+	return u.Update(func(s *ReleaseAutomationRunUpsert) {
+		s.UpdateDefinitionID()
+	})
+}
+
+// ClearDefinitionID clears the value of the "definition_id" field.
+func (u *ReleaseAutomationRunUpsertOne) ClearDefinitionID() *ReleaseAutomationRunUpsertOne {
+	return u.Update(func(s *ReleaseAutomationRunUpsert) {
+		s.ClearDefinitionID()
+	})
+}
+
+// SetVersionID sets the "version_id" field.
+func (u *ReleaseAutomationRunUpsertOne) SetVersionID(v string) *ReleaseAutomationRunUpsertOne {
+	return u.Update(func(s *ReleaseAutomationRunUpsert) {
+		s.SetVersionID(v)
+	})
+}
+
+// UpdateVersionID sets the "version_id" field to the value that was provided on create.
+func (u *ReleaseAutomationRunUpsertOne) UpdateVersionID() *ReleaseAutomationRunUpsertOne {
+	return u.Update(func(s *ReleaseAutomationRunUpsert) {
+		s.UpdateVersionID()
+	})
+}
+
+// ClearVersionID clears the value of the "version_id" field.
+func (u *ReleaseAutomationRunUpsertOne) ClearVersionID() *ReleaseAutomationRunUpsertOne {
+	return u.Update(func(s *ReleaseAutomationRunUpsert) {
+		s.ClearVersionID()
+	})
+}
+
+// SetTemporalRunID sets the "temporal_run_id" field.
+func (u *ReleaseAutomationRunUpsertOne) SetTemporalRunID(v string) *ReleaseAutomationRunUpsertOne {
+	return u.Update(func(s *ReleaseAutomationRunUpsert) {
+		s.SetTemporalRunID(v)
+	})
+}
+
+// UpdateTemporalRunID sets the "temporal_run_id" field to the value that was provided on create.
+func (u *ReleaseAutomationRunUpsertOne) UpdateTemporalRunID() *ReleaseAutomationRunUpsertOne {
+	return u.Update(func(s *ReleaseAutomationRunUpsert) {
+		s.UpdateTemporalRunID()
+	})
+}
+
+// SetStatus sets the "status" field.
+func (u *ReleaseAutomationRunUpsertOne) SetStatus(v string) *ReleaseAutomationRunUpsertOne {
+	return u.Update(func(s *ReleaseAutomationRunUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *ReleaseAutomationRunUpsertOne) UpdateStatus() *ReleaseAutomationRunUpsertOne {
+	return u.Update(func(s *ReleaseAutomationRunUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetCancelRequested sets the "cancel_requested" field.
+func (u *ReleaseAutomationRunUpsertOne) SetCancelRequested(v bool) *ReleaseAutomationRunUpsertOne {
+	return u.Update(func(s *ReleaseAutomationRunUpsert) {
+		s.SetCancelRequested(v)
+	})
+}
+
+// UpdateCancelRequested sets the "cancel_requested" field to the value that was provided on create.
+func (u *ReleaseAutomationRunUpsertOne) UpdateCancelRequested() *ReleaseAutomationRunUpsertOne {
+	return u.Update(func(s *ReleaseAutomationRunUpsert) {
+		s.UpdateCancelRequested()
+	})
+}
+
+// SetRecoveryAttempt sets the "recovery_attempt" field.
+func (u *ReleaseAutomationRunUpsertOne) SetRecoveryAttempt(v int) *ReleaseAutomationRunUpsertOne {
+	return u.Update(func(s *ReleaseAutomationRunUpsert) {
+		s.SetRecoveryAttempt(v)
+	})
+}
+
+// AddRecoveryAttempt adds v to the "recovery_attempt" field.
+func (u *ReleaseAutomationRunUpsertOne) AddRecoveryAttempt(v int) *ReleaseAutomationRunUpsertOne {
+	return u.Update(func(s *ReleaseAutomationRunUpsert) {
+		s.AddRecoveryAttempt(v)
+	})
+}
+
+// UpdateRecoveryAttempt sets the "recovery_attempt" field to the value that was provided on create.
+func (u *ReleaseAutomationRunUpsertOne) UpdateRecoveryAttempt() *ReleaseAutomationRunUpsertOne {
+	return u.Update(func(s *ReleaseAutomationRunUpsert) {
+		s.UpdateRecoveryAttempt()
+	})
+}
+
+// SetFailureCode sets the "failure_code" field.
+func (u *ReleaseAutomationRunUpsertOne) SetFailureCode(v string) *ReleaseAutomationRunUpsertOne {
+	return u.Update(func(s *ReleaseAutomationRunUpsert) {
+		s.SetFailureCode(v)
+	})
+}
+
+// UpdateFailureCode sets the "failure_code" field to the value that was provided on create.
+func (u *ReleaseAutomationRunUpsertOne) UpdateFailureCode() *ReleaseAutomationRunUpsertOne {
+	return u.Update(func(s *ReleaseAutomationRunUpsert) {
+		s.UpdateFailureCode()
+	})
+}
+
+// SetReason sets the "reason" field.
+func (u *ReleaseAutomationRunUpsertOne) SetReason(v string) *ReleaseAutomationRunUpsertOne {
+	return u.Update(func(s *ReleaseAutomationRunUpsert) {
+		s.SetReason(v)
+	})
+}
+
+// UpdateReason sets the "reason" field to the value that was provided on create.
+func (u *ReleaseAutomationRunUpsertOne) UpdateReason() *ReleaseAutomationRunUpsertOne {
+	return u.Update(func(s *ReleaseAutomationRunUpsert) {
+		s.UpdateReason()
+	})
+}
+
+// SetOutputs sets the "outputs" field.
+func (u *ReleaseAutomationRunUpsertOne) SetOutputs(v releaseautomation.Outputs) *ReleaseAutomationRunUpsertOne {
+	return u.Update(func(s *ReleaseAutomationRunUpsert) {
+		s.SetOutputs(v)
+	})
+}
+
+// UpdateOutputs sets the "outputs" field to the value that was provided on create.
+func (u *ReleaseAutomationRunUpsertOne) UpdateOutputs() *ReleaseAutomationRunUpsertOne {
+	return u.Update(func(s *ReleaseAutomationRunUpsert) {
+		s.UpdateOutputs()
+	})
+}
+
+// SetStartedAt sets the "started_at" field.
+func (u *ReleaseAutomationRunUpsertOne) SetStartedAt(v time.Time) *ReleaseAutomationRunUpsertOne {
+	return u.Update(func(s *ReleaseAutomationRunUpsert) {
+		s.SetStartedAt(v)
+	})
+}
+
+// UpdateStartedAt sets the "started_at" field to the value that was provided on create.
+func (u *ReleaseAutomationRunUpsertOne) UpdateStartedAt() *ReleaseAutomationRunUpsertOne {
+	return u.Update(func(s *ReleaseAutomationRunUpsert) {
+		s.UpdateStartedAt()
+	})
+}
+
+// ClearStartedAt clears the value of the "started_at" field.
+func (u *ReleaseAutomationRunUpsertOne) ClearStartedAt() *ReleaseAutomationRunUpsertOne {
+	return u.Update(func(s *ReleaseAutomationRunUpsert) {
+		s.ClearStartedAt()
+	})
+}
+
+// SetCompletedAt sets the "completed_at" field.
+func (u *ReleaseAutomationRunUpsertOne) SetCompletedAt(v time.Time) *ReleaseAutomationRunUpsertOne {
+	return u.Update(func(s *ReleaseAutomationRunUpsert) {
+		s.SetCompletedAt(v)
+	})
+}
+
+// UpdateCompletedAt sets the "completed_at" field to the value that was provided on create.
+func (u *ReleaseAutomationRunUpsertOne) UpdateCompletedAt() *ReleaseAutomationRunUpsertOne {
+	return u.Update(func(s *ReleaseAutomationRunUpsert) {
+		s.UpdateCompletedAt()
+	})
+}
+
+// ClearCompletedAt clears the value of the "completed_at" field.
+func (u *ReleaseAutomationRunUpsertOne) ClearCompletedAt() *ReleaseAutomationRunUpsertOne {
+	return u.Update(func(s *ReleaseAutomationRunUpsert) {
+		s.ClearCompletedAt()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *ReleaseAutomationRunUpsertOne) SetUpdatedAt(v time.Time) *ReleaseAutomationRunUpsertOne {
+	return u.Update(func(s *ReleaseAutomationRunUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *ReleaseAutomationRunUpsertOne) UpdateUpdatedAt() *ReleaseAutomationRunUpsertOne {
+	return u.Update(func(s *ReleaseAutomationRunUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *ReleaseAutomationRunUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for ReleaseAutomationRunCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *ReleaseAutomationRunUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *ReleaseAutomationRunUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: ReleaseAutomationRunUpsertOne.ID is not supported by MySQL driver. Use ReleaseAutomationRunUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *ReleaseAutomationRunUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // ReleaseAutomationRunCreateBulk is the builder for creating many ReleaseAutomationRun entities in bulk.
 type ReleaseAutomationRunCreateBulk struct {
 	config
 	err      error
 	builders []*ReleaseAutomationRunCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the ReleaseAutomationRun entities in the database.
@@ -474,6 +1003,7 @@ func (_c *ReleaseAutomationRunCreateBulk) Save(ctx context.Context) ([]*ReleaseA
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -520,6 +1050,335 @@ func (_c *ReleaseAutomationRunCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *ReleaseAutomationRunCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.ReleaseAutomationRun.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.ReleaseAutomationRunUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *ReleaseAutomationRunCreateBulk) OnConflict(opts ...sql.ConflictOption) *ReleaseAutomationRunUpsertBulk {
+	_c.conflict = opts
+	return &ReleaseAutomationRunUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.ReleaseAutomationRun.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *ReleaseAutomationRunCreateBulk) OnConflictColumns(columns ...string) *ReleaseAutomationRunUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &ReleaseAutomationRunUpsertBulk{
+		create: _c,
+	}
+}
+
+// ReleaseAutomationRunUpsertBulk is the builder for "upsert"-ing
+// a bulk of ReleaseAutomationRun nodes.
+type ReleaseAutomationRunUpsertBulk struct {
+	create *ReleaseAutomationRunCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.ReleaseAutomationRun.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(releaseautomationrun.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *ReleaseAutomationRunUpsertBulk) UpdateNewValues() *ReleaseAutomationRunUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(releaseautomationrun.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(releaseautomationrun.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.EventID(); exists {
+				s.SetIgnore(releaseautomationrun.FieldEventID)
+			}
+			if _, exists := b.mutation.WorkflowID(); exists {
+				s.SetIgnore(releaseautomationrun.FieldWorkflowID)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(releaseautomationrun.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.ReleaseAutomationRun.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *ReleaseAutomationRunUpsertBulk) Ignore() *ReleaseAutomationRunUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *ReleaseAutomationRunUpsertBulk) DoNothing() *ReleaseAutomationRunUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the ReleaseAutomationRunCreateBulk.OnConflict
+// documentation for more info.
+func (u *ReleaseAutomationRunUpsertBulk) Update(set func(*ReleaseAutomationRunUpsert)) *ReleaseAutomationRunUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&ReleaseAutomationRunUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetDefinitionID sets the "definition_id" field.
+func (u *ReleaseAutomationRunUpsertBulk) SetDefinitionID(v string) *ReleaseAutomationRunUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationRunUpsert) {
+		s.SetDefinitionID(v)
+	})
+}
+
+// UpdateDefinitionID sets the "definition_id" field to the value that was provided on create.
+func (u *ReleaseAutomationRunUpsertBulk) UpdateDefinitionID() *ReleaseAutomationRunUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationRunUpsert) {
+		s.UpdateDefinitionID()
+	})
+}
+
+// ClearDefinitionID clears the value of the "definition_id" field.
+func (u *ReleaseAutomationRunUpsertBulk) ClearDefinitionID() *ReleaseAutomationRunUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationRunUpsert) {
+		s.ClearDefinitionID()
+	})
+}
+
+// SetVersionID sets the "version_id" field.
+func (u *ReleaseAutomationRunUpsertBulk) SetVersionID(v string) *ReleaseAutomationRunUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationRunUpsert) {
+		s.SetVersionID(v)
+	})
+}
+
+// UpdateVersionID sets the "version_id" field to the value that was provided on create.
+func (u *ReleaseAutomationRunUpsertBulk) UpdateVersionID() *ReleaseAutomationRunUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationRunUpsert) {
+		s.UpdateVersionID()
+	})
+}
+
+// ClearVersionID clears the value of the "version_id" field.
+func (u *ReleaseAutomationRunUpsertBulk) ClearVersionID() *ReleaseAutomationRunUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationRunUpsert) {
+		s.ClearVersionID()
+	})
+}
+
+// SetTemporalRunID sets the "temporal_run_id" field.
+func (u *ReleaseAutomationRunUpsertBulk) SetTemporalRunID(v string) *ReleaseAutomationRunUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationRunUpsert) {
+		s.SetTemporalRunID(v)
+	})
+}
+
+// UpdateTemporalRunID sets the "temporal_run_id" field to the value that was provided on create.
+func (u *ReleaseAutomationRunUpsertBulk) UpdateTemporalRunID() *ReleaseAutomationRunUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationRunUpsert) {
+		s.UpdateTemporalRunID()
+	})
+}
+
+// SetStatus sets the "status" field.
+func (u *ReleaseAutomationRunUpsertBulk) SetStatus(v string) *ReleaseAutomationRunUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationRunUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *ReleaseAutomationRunUpsertBulk) UpdateStatus() *ReleaseAutomationRunUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationRunUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetCancelRequested sets the "cancel_requested" field.
+func (u *ReleaseAutomationRunUpsertBulk) SetCancelRequested(v bool) *ReleaseAutomationRunUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationRunUpsert) {
+		s.SetCancelRequested(v)
+	})
+}
+
+// UpdateCancelRequested sets the "cancel_requested" field to the value that was provided on create.
+func (u *ReleaseAutomationRunUpsertBulk) UpdateCancelRequested() *ReleaseAutomationRunUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationRunUpsert) {
+		s.UpdateCancelRequested()
+	})
+}
+
+// SetRecoveryAttempt sets the "recovery_attempt" field.
+func (u *ReleaseAutomationRunUpsertBulk) SetRecoveryAttempt(v int) *ReleaseAutomationRunUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationRunUpsert) {
+		s.SetRecoveryAttempt(v)
+	})
+}
+
+// AddRecoveryAttempt adds v to the "recovery_attempt" field.
+func (u *ReleaseAutomationRunUpsertBulk) AddRecoveryAttempt(v int) *ReleaseAutomationRunUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationRunUpsert) {
+		s.AddRecoveryAttempt(v)
+	})
+}
+
+// UpdateRecoveryAttempt sets the "recovery_attempt" field to the value that was provided on create.
+func (u *ReleaseAutomationRunUpsertBulk) UpdateRecoveryAttempt() *ReleaseAutomationRunUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationRunUpsert) {
+		s.UpdateRecoveryAttempt()
+	})
+}
+
+// SetFailureCode sets the "failure_code" field.
+func (u *ReleaseAutomationRunUpsertBulk) SetFailureCode(v string) *ReleaseAutomationRunUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationRunUpsert) {
+		s.SetFailureCode(v)
+	})
+}
+
+// UpdateFailureCode sets the "failure_code" field to the value that was provided on create.
+func (u *ReleaseAutomationRunUpsertBulk) UpdateFailureCode() *ReleaseAutomationRunUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationRunUpsert) {
+		s.UpdateFailureCode()
+	})
+}
+
+// SetReason sets the "reason" field.
+func (u *ReleaseAutomationRunUpsertBulk) SetReason(v string) *ReleaseAutomationRunUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationRunUpsert) {
+		s.SetReason(v)
+	})
+}
+
+// UpdateReason sets the "reason" field to the value that was provided on create.
+func (u *ReleaseAutomationRunUpsertBulk) UpdateReason() *ReleaseAutomationRunUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationRunUpsert) {
+		s.UpdateReason()
+	})
+}
+
+// SetOutputs sets the "outputs" field.
+func (u *ReleaseAutomationRunUpsertBulk) SetOutputs(v releaseautomation.Outputs) *ReleaseAutomationRunUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationRunUpsert) {
+		s.SetOutputs(v)
+	})
+}
+
+// UpdateOutputs sets the "outputs" field to the value that was provided on create.
+func (u *ReleaseAutomationRunUpsertBulk) UpdateOutputs() *ReleaseAutomationRunUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationRunUpsert) {
+		s.UpdateOutputs()
+	})
+}
+
+// SetStartedAt sets the "started_at" field.
+func (u *ReleaseAutomationRunUpsertBulk) SetStartedAt(v time.Time) *ReleaseAutomationRunUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationRunUpsert) {
+		s.SetStartedAt(v)
+	})
+}
+
+// UpdateStartedAt sets the "started_at" field to the value that was provided on create.
+func (u *ReleaseAutomationRunUpsertBulk) UpdateStartedAt() *ReleaseAutomationRunUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationRunUpsert) {
+		s.UpdateStartedAt()
+	})
+}
+
+// ClearStartedAt clears the value of the "started_at" field.
+func (u *ReleaseAutomationRunUpsertBulk) ClearStartedAt() *ReleaseAutomationRunUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationRunUpsert) {
+		s.ClearStartedAt()
+	})
+}
+
+// SetCompletedAt sets the "completed_at" field.
+func (u *ReleaseAutomationRunUpsertBulk) SetCompletedAt(v time.Time) *ReleaseAutomationRunUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationRunUpsert) {
+		s.SetCompletedAt(v)
+	})
+}
+
+// UpdateCompletedAt sets the "completed_at" field to the value that was provided on create.
+func (u *ReleaseAutomationRunUpsertBulk) UpdateCompletedAt() *ReleaseAutomationRunUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationRunUpsert) {
+		s.UpdateCompletedAt()
+	})
+}
+
+// ClearCompletedAt clears the value of the "completed_at" field.
+func (u *ReleaseAutomationRunUpsertBulk) ClearCompletedAt() *ReleaseAutomationRunUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationRunUpsert) {
+		s.ClearCompletedAt()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *ReleaseAutomationRunUpsertBulk) SetUpdatedAt(v time.Time) *ReleaseAutomationRunUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationRunUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *ReleaseAutomationRunUpsertBulk) UpdateUpdatedAt() *ReleaseAutomationRunUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationRunUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *ReleaseAutomationRunUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the ReleaseAutomationRunCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for ReleaseAutomationRunCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *ReleaseAutomationRunUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformnotificationdelivery"
@@ -18,6 +20,7 @@ type PlatformNotificationDeliveryCreate struct {
 	config
 	mutation *PlatformNotificationDeliveryMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -442,6 +445,7 @@ func (_c *PlatformNotificationDeliveryCreate) createSpec() (*PlatformNotificatio
 		_node = &PlatformNotificationDelivery{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(platformnotificationdelivery.Table, sqlgraph.NewFieldSpec(platformnotificationdelivery.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -529,11 +533,732 @@ func (_c *PlatformNotificationDeliveryCreate) createSpec() (*PlatformNotificatio
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.PlatformNotificationDelivery.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.PlatformNotificationDeliveryUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *PlatformNotificationDeliveryCreate) OnConflict(opts ...sql.ConflictOption) *PlatformNotificationDeliveryUpsertOne {
+	_c.conflict = opts
+	return &PlatformNotificationDeliveryUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.PlatformNotificationDelivery.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *PlatformNotificationDeliveryCreate) OnConflictColumns(columns ...string) *PlatformNotificationDeliveryUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &PlatformNotificationDeliveryUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// PlatformNotificationDeliveryUpsertOne is the builder for "upsert"-ing
+	//  one PlatformNotificationDelivery node.
+	PlatformNotificationDeliveryUpsertOne struct {
+		create *PlatformNotificationDeliveryCreate
+	}
+
+	// PlatformNotificationDeliveryUpsert is the "OnConflict" setter.
+	PlatformNotificationDeliveryUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetOrganizationID sets the "organization_id" field.
+func (u *PlatformNotificationDeliveryUpsert) SetOrganizationID(v string) *PlatformNotificationDeliveryUpsert {
+	u.Set(platformnotificationdelivery.FieldOrganizationID, v)
+	return u
+}
+
+// UpdateOrganizationID sets the "organization_id" field to the value that was provided on create.
+func (u *PlatformNotificationDeliveryUpsert) UpdateOrganizationID() *PlatformNotificationDeliveryUpsert {
+	u.SetExcluded(platformnotificationdelivery.FieldOrganizationID)
+	return u
+}
+
+// SetEventID sets the "event_id" field.
+func (u *PlatformNotificationDeliveryUpsert) SetEventID(v string) *PlatformNotificationDeliveryUpsert {
+	u.Set(platformnotificationdelivery.FieldEventID, v)
+	return u
+}
+
+// UpdateEventID sets the "event_id" field to the value that was provided on create.
+func (u *PlatformNotificationDeliveryUpsert) UpdateEventID() *PlatformNotificationDeliveryUpsert {
+	u.SetExcluded(platformnotificationdelivery.FieldEventID)
+	return u
+}
+
+// SetKind sets the "kind" field.
+func (u *PlatformNotificationDeliveryUpsert) SetKind(v string) *PlatformNotificationDeliveryUpsert {
+	u.Set(platformnotificationdelivery.FieldKind, v)
+	return u
+}
+
+// UpdateKind sets the "kind" field to the value that was provided on create.
+func (u *PlatformNotificationDeliveryUpsert) UpdateKind() *PlatformNotificationDeliveryUpsert {
+	u.SetExcluded(platformnotificationdelivery.FieldKind)
+	return u
+}
+
+// SetChannel sets the "channel" field.
+func (u *PlatformNotificationDeliveryUpsert) SetChannel(v string) *PlatformNotificationDeliveryUpsert {
+	u.Set(platformnotificationdelivery.FieldChannel, v)
+	return u
+}
+
+// UpdateChannel sets the "channel" field to the value that was provided on create.
+func (u *PlatformNotificationDeliveryUpsert) UpdateChannel() *PlatformNotificationDeliveryUpsert {
+	u.SetExcluded(platformnotificationdelivery.FieldChannel)
+	return u
+}
+
+// SetDestination sets the "destination" field.
+func (u *PlatformNotificationDeliveryUpsert) SetDestination(v string) *PlatformNotificationDeliveryUpsert {
+	u.Set(platformnotificationdelivery.FieldDestination, v)
+	return u
+}
+
+// UpdateDestination sets the "destination" field to the value that was provided on create.
+func (u *PlatformNotificationDeliveryUpsert) UpdateDestination() *PlatformNotificationDeliveryUpsert {
+	u.SetExcluded(platformnotificationdelivery.FieldDestination)
+	return u
+}
+
+// SetStatus sets the "status" field.
+func (u *PlatformNotificationDeliveryUpsert) SetStatus(v string) *PlatformNotificationDeliveryUpsert {
+	u.Set(platformnotificationdelivery.FieldStatus, v)
+	return u
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *PlatformNotificationDeliveryUpsert) UpdateStatus() *PlatformNotificationDeliveryUpsert {
+	u.SetExcluded(platformnotificationdelivery.FieldStatus)
+	return u
+}
+
+// SetPolicyGeneration sets the "policy_generation" field.
+func (u *PlatformNotificationDeliveryUpsert) SetPolicyGeneration(v int) *PlatformNotificationDeliveryUpsert {
+	u.Set(platformnotificationdelivery.FieldPolicyGeneration, v)
+	return u
+}
+
+// UpdatePolicyGeneration sets the "policy_generation" field to the value that was provided on create.
+func (u *PlatformNotificationDeliveryUpsert) UpdatePolicyGeneration() *PlatformNotificationDeliveryUpsert {
+	u.SetExcluded(platformnotificationdelivery.FieldPolicyGeneration)
+	return u
+}
+
+// AddPolicyGeneration adds v to the "policy_generation" field.
+func (u *PlatformNotificationDeliveryUpsert) AddPolicyGeneration(v int) *PlatformNotificationDeliveryUpsert {
+	u.Add(platformnotificationdelivery.FieldPolicyGeneration, v)
+	return u
+}
+
+// SetPreferenceGeneration sets the "preference_generation" field.
+func (u *PlatformNotificationDeliveryUpsert) SetPreferenceGeneration(v int) *PlatformNotificationDeliveryUpsert {
+	u.Set(platformnotificationdelivery.FieldPreferenceGeneration, v)
+	return u
+}
+
+// UpdatePreferenceGeneration sets the "preference_generation" field to the value that was provided on create.
+func (u *PlatformNotificationDeliveryUpsert) UpdatePreferenceGeneration() *PlatformNotificationDeliveryUpsert {
+	u.SetExcluded(platformnotificationdelivery.FieldPreferenceGeneration)
+	return u
+}
+
+// AddPreferenceGeneration adds v to the "preference_generation" field.
+func (u *PlatformNotificationDeliveryUpsert) AddPreferenceGeneration(v int) *PlatformNotificationDeliveryUpsert {
+	u.Add(platformnotificationdelivery.FieldPreferenceGeneration, v)
+	return u
+}
+
+// SetConnectionID sets the "connection_id" field.
+func (u *PlatformNotificationDeliveryUpsert) SetConnectionID(v string) *PlatformNotificationDeliveryUpsert {
+	u.Set(platformnotificationdelivery.FieldConnectionID, v)
+	return u
+}
+
+// UpdateConnectionID sets the "connection_id" field to the value that was provided on create.
+func (u *PlatformNotificationDeliveryUpsert) UpdateConnectionID() *PlatformNotificationDeliveryUpsert {
+	u.SetExcluded(platformnotificationdelivery.FieldConnectionID)
+	return u
+}
+
+// SetClaimToken sets the "claim_token" field.
+func (u *PlatformNotificationDeliveryUpsert) SetClaimToken(v string) *PlatformNotificationDeliveryUpsert {
+	u.Set(platformnotificationdelivery.FieldClaimToken, v)
+	return u
+}
+
+// UpdateClaimToken sets the "claim_token" field to the value that was provided on create.
+func (u *PlatformNotificationDeliveryUpsert) UpdateClaimToken() *PlatformNotificationDeliveryUpsert {
+	u.SetExcluded(platformnotificationdelivery.FieldClaimToken)
+	return u
+}
+
+// SetClaimedAt sets the "claimed_at" field.
+func (u *PlatformNotificationDeliveryUpsert) SetClaimedAt(v time.Time) *PlatformNotificationDeliveryUpsert {
+	u.Set(platformnotificationdelivery.FieldClaimedAt, v)
+	return u
+}
+
+// UpdateClaimedAt sets the "claimed_at" field to the value that was provided on create.
+func (u *PlatformNotificationDeliveryUpsert) UpdateClaimedAt() *PlatformNotificationDeliveryUpsert {
+	u.SetExcluded(platformnotificationdelivery.FieldClaimedAt)
+	return u
+}
+
+// ClearClaimedAt clears the value of the "claimed_at" field.
+func (u *PlatformNotificationDeliveryUpsert) ClearClaimedAt() *PlatformNotificationDeliveryUpsert {
+	u.SetNull(platformnotificationdelivery.FieldClaimedAt)
+	return u
+}
+
+// SetSendStartedAt sets the "send_started_at" field.
+func (u *PlatformNotificationDeliveryUpsert) SetSendStartedAt(v time.Time) *PlatformNotificationDeliveryUpsert {
+	u.Set(platformnotificationdelivery.FieldSendStartedAt, v)
+	return u
+}
+
+// UpdateSendStartedAt sets the "send_started_at" field to the value that was provided on create.
+func (u *PlatformNotificationDeliveryUpsert) UpdateSendStartedAt() *PlatformNotificationDeliveryUpsert {
+	u.SetExcluded(platformnotificationdelivery.FieldSendStartedAt)
+	return u
+}
+
+// ClearSendStartedAt clears the value of the "send_started_at" field.
+func (u *PlatformNotificationDeliveryUpsert) ClearSendStartedAt() *PlatformNotificationDeliveryUpsert {
+	u.SetNull(platformnotificationdelivery.FieldSendStartedAt)
+	return u
+}
+
+// SetAttempts sets the "attempts" field.
+func (u *PlatformNotificationDeliveryUpsert) SetAttempts(v int) *PlatformNotificationDeliveryUpsert {
+	u.Set(platformnotificationdelivery.FieldAttempts, v)
+	return u
+}
+
+// UpdateAttempts sets the "attempts" field to the value that was provided on create.
+func (u *PlatformNotificationDeliveryUpsert) UpdateAttempts() *PlatformNotificationDeliveryUpsert {
+	u.SetExcluded(platformnotificationdelivery.FieldAttempts)
+	return u
+}
+
+// AddAttempts adds v to the "attempts" field.
+func (u *PlatformNotificationDeliveryUpsert) AddAttempts(v int) *PlatformNotificationDeliveryUpsert {
+	u.Add(platformnotificationdelivery.FieldAttempts, v)
+	return u
+}
+
+// SetNextAttemptAt sets the "next_attempt_at" field.
+func (u *PlatformNotificationDeliveryUpsert) SetNextAttemptAt(v time.Time) *PlatformNotificationDeliveryUpsert {
+	u.Set(platformnotificationdelivery.FieldNextAttemptAt, v)
+	return u
+}
+
+// UpdateNextAttemptAt sets the "next_attempt_at" field to the value that was provided on create.
+func (u *PlatformNotificationDeliveryUpsert) UpdateNextAttemptAt() *PlatformNotificationDeliveryUpsert {
+	u.SetExcluded(platformnotificationdelivery.FieldNextAttemptAt)
+	return u
+}
+
+// SetFailureCode sets the "failure_code" field.
+func (u *PlatformNotificationDeliveryUpsert) SetFailureCode(v string) *PlatformNotificationDeliveryUpsert {
+	u.Set(platformnotificationdelivery.FieldFailureCode, v)
+	return u
+}
+
+// UpdateFailureCode sets the "failure_code" field to the value that was provided on create.
+func (u *PlatformNotificationDeliveryUpsert) UpdateFailureCode() *PlatformNotificationDeliveryUpsert {
+	u.SetExcluded(platformnotificationdelivery.FieldFailureCode)
+	return u
+}
+
+// SetDecisionCode sets the "decision_code" field.
+func (u *PlatformNotificationDeliveryUpsert) SetDecisionCode(v string) *PlatformNotificationDeliveryUpsert {
+	u.Set(platformnotificationdelivery.FieldDecisionCode, v)
+	return u
+}
+
+// UpdateDecisionCode sets the "decision_code" field to the value that was provided on create.
+func (u *PlatformNotificationDeliveryUpsert) UpdateDecisionCode() *PlatformNotificationDeliveryUpsert {
+	u.SetExcluded(platformnotificationdelivery.FieldDecisionCode)
+	return u
+}
+
+// SetProviderReceipt sets the "provider_receipt" field.
+func (u *PlatformNotificationDeliveryUpsert) SetProviderReceipt(v string) *PlatformNotificationDeliveryUpsert {
+	u.Set(platformnotificationdelivery.FieldProviderReceipt, v)
+	return u
+}
+
+// UpdateProviderReceipt sets the "provider_receipt" field to the value that was provided on create.
+func (u *PlatformNotificationDeliveryUpsert) UpdateProviderReceipt() *PlatformNotificationDeliveryUpsert {
+	u.SetExcluded(platformnotificationdelivery.FieldProviderReceipt)
+	return u
+}
+
+// SetEncryptedPayload sets the "encrypted_payload" field.
+func (u *PlatformNotificationDeliveryUpsert) SetEncryptedPayload(v string) *PlatformNotificationDeliveryUpsert {
+	u.Set(platformnotificationdelivery.FieldEncryptedPayload, v)
+	return u
+}
+
+// UpdateEncryptedPayload sets the "encrypted_payload" field to the value that was provided on create.
+func (u *PlatformNotificationDeliveryUpsert) UpdateEncryptedPayload() *PlatformNotificationDeliveryUpsert {
+	u.SetExcluded(platformnotificationdelivery.FieldEncryptedPayload)
+	return u
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (u *PlatformNotificationDeliveryUpsert) SetCreatedAt(v time.Time) *PlatformNotificationDeliveryUpsert {
+	u.Set(platformnotificationdelivery.FieldCreatedAt, v)
+	return u
+}
+
+// UpdateCreatedAt sets the "created_at" field to the value that was provided on create.
+func (u *PlatformNotificationDeliveryUpsert) UpdateCreatedAt() *PlatformNotificationDeliveryUpsert {
+	u.SetExcluded(platformnotificationdelivery.FieldCreatedAt)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *PlatformNotificationDeliveryUpsert) SetUpdatedAt(v time.Time) *PlatformNotificationDeliveryUpsert {
+	u.Set(platformnotificationdelivery.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *PlatformNotificationDeliveryUpsert) UpdateUpdatedAt() *PlatformNotificationDeliveryUpsert {
+	u.SetExcluded(platformnotificationdelivery.FieldUpdatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.PlatformNotificationDelivery.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(platformnotificationdelivery.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *PlatformNotificationDeliveryUpsertOne) UpdateNewValues() *PlatformNotificationDeliveryUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(platformnotificationdelivery.FieldID)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.PlatformNotificationDelivery.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *PlatformNotificationDeliveryUpsertOne) Ignore() *PlatformNotificationDeliveryUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *PlatformNotificationDeliveryUpsertOne) DoNothing() *PlatformNotificationDeliveryUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the PlatformNotificationDeliveryCreate.OnConflict
+// documentation for more info.
+func (u *PlatformNotificationDeliveryUpsertOne) Update(set func(*PlatformNotificationDeliveryUpsert)) *PlatformNotificationDeliveryUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&PlatformNotificationDeliveryUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetOrganizationID sets the "organization_id" field.
+func (u *PlatformNotificationDeliveryUpsertOne) SetOrganizationID(v string) *PlatformNotificationDeliveryUpsertOne {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.SetOrganizationID(v)
+	})
+}
+
+// UpdateOrganizationID sets the "organization_id" field to the value that was provided on create.
+func (u *PlatformNotificationDeliveryUpsertOne) UpdateOrganizationID() *PlatformNotificationDeliveryUpsertOne {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.UpdateOrganizationID()
+	})
+}
+
+// SetEventID sets the "event_id" field.
+func (u *PlatformNotificationDeliveryUpsertOne) SetEventID(v string) *PlatformNotificationDeliveryUpsertOne {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.SetEventID(v)
+	})
+}
+
+// UpdateEventID sets the "event_id" field to the value that was provided on create.
+func (u *PlatformNotificationDeliveryUpsertOne) UpdateEventID() *PlatformNotificationDeliveryUpsertOne {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.UpdateEventID()
+	})
+}
+
+// SetKind sets the "kind" field.
+func (u *PlatformNotificationDeliveryUpsertOne) SetKind(v string) *PlatformNotificationDeliveryUpsertOne {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.SetKind(v)
+	})
+}
+
+// UpdateKind sets the "kind" field to the value that was provided on create.
+func (u *PlatformNotificationDeliveryUpsertOne) UpdateKind() *PlatformNotificationDeliveryUpsertOne {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.UpdateKind()
+	})
+}
+
+// SetChannel sets the "channel" field.
+func (u *PlatformNotificationDeliveryUpsertOne) SetChannel(v string) *PlatformNotificationDeliveryUpsertOne {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.SetChannel(v)
+	})
+}
+
+// UpdateChannel sets the "channel" field to the value that was provided on create.
+func (u *PlatformNotificationDeliveryUpsertOne) UpdateChannel() *PlatformNotificationDeliveryUpsertOne {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.UpdateChannel()
+	})
+}
+
+// SetDestination sets the "destination" field.
+func (u *PlatformNotificationDeliveryUpsertOne) SetDestination(v string) *PlatformNotificationDeliveryUpsertOne {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.SetDestination(v)
+	})
+}
+
+// UpdateDestination sets the "destination" field to the value that was provided on create.
+func (u *PlatformNotificationDeliveryUpsertOne) UpdateDestination() *PlatformNotificationDeliveryUpsertOne {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.UpdateDestination()
+	})
+}
+
+// SetStatus sets the "status" field.
+func (u *PlatformNotificationDeliveryUpsertOne) SetStatus(v string) *PlatformNotificationDeliveryUpsertOne {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *PlatformNotificationDeliveryUpsertOne) UpdateStatus() *PlatformNotificationDeliveryUpsertOne {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetPolicyGeneration sets the "policy_generation" field.
+func (u *PlatformNotificationDeliveryUpsertOne) SetPolicyGeneration(v int) *PlatformNotificationDeliveryUpsertOne {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.SetPolicyGeneration(v)
+	})
+}
+
+// AddPolicyGeneration adds v to the "policy_generation" field.
+func (u *PlatformNotificationDeliveryUpsertOne) AddPolicyGeneration(v int) *PlatformNotificationDeliveryUpsertOne {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.AddPolicyGeneration(v)
+	})
+}
+
+// UpdatePolicyGeneration sets the "policy_generation" field to the value that was provided on create.
+func (u *PlatformNotificationDeliveryUpsertOne) UpdatePolicyGeneration() *PlatformNotificationDeliveryUpsertOne {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.UpdatePolicyGeneration()
+	})
+}
+
+// SetPreferenceGeneration sets the "preference_generation" field.
+func (u *PlatformNotificationDeliveryUpsertOne) SetPreferenceGeneration(v int) *PlatformNotificationDeliveryUpsertOne {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.SetPreferenceGeneration(v)
+	})
+}
+
+// AddPreferenceGeneration adds v to the "preference_generation" field.
+func (u *PlatformNotificationDeliveryUpsertOne) AddPreferenceGeneration(v int) *PlatformNotificationDeliveryUpsertOne {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.AddPreferenceGeneration(v)
+	})
+}
+
+// UpdatePreferenceGeneration sets the "preference_generation" field to the value that was provided on create.
+func (u *PlatformNotificationDeliveryUpsertOne) UpdatePreferenceGeneration() *PlatformNotificationDeliveryUpsertOne {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.UpdatePreferenceGeneration()
+	})
+}
+
+// SetConnectionID sets the "connection_id" field.
+func (u *PlatformNotificationDeliveryUpsertOne) SetConnectionID(v string) *PlatformNotificationDeliveryUpsertOne {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.SetConnectionID(v)
+	})
+}
+
+// UpdateConnectionID sets the "connection_id" field to the value that was provided on create.
+func (u *PlatformNotificationDeliveryUpsertOne) UpdateConnectionID() *PlatformNotificationDeliveryUpsertOne {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.UpdateConnectionID()
+	})
+}
+
+// SetClaimToken sets the "claim_token" field.
+func (u *PlatformNotificationDeliveryUpsertOne) SetClaimToken(v string) *PlatformNotificationDeliveryUpsertOne {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.SetClaimToken(v)
+	})
+}
+
+// UpdateClaimToken sets the "claim_token" field to the value that was provided on create.
+func (u *PlatformNotificationDeliveryUpsertOne) UpdateClaimToken() *PlatformNotificationDeliveryUpsertOne {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.UpdateClaimToken()
+	})
+}
+
+// SetClaimedAt sets the "claimed_at" field.
+func (u *PlatformNotificationDeliveryUpsertOne) SetClaimedAt(v time.Time) *PlatformNotificationDeliveryUpsertOne {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.SetClaimedAt(v)
+	})
+}
+
+// UpdateClaimedAt sets the "claimed_at" field to the value that was provided on create.
+func (u *PlatformNotificationDeliveryUpsertOne) UpdateClaimedAt() *PlatformNotificationDeliveryUpsertOne {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.UpdateClaimedAt()
+	})
+}
+
+// ClearClaimedAt clears the value of the "claimed_at" field.
+func (u *PlatformNotificationDeliveryUpsertOne) ClearClaimedAt() *PlatformNotificationDeliveryUpsertOne {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.ClearClaimedAt()
+	})
+}
+
+// SetSendStartedAt sets the "send_started_at" field.
+func (u *PlatformNotificationDeliveryUpsertOne) SetSendStartedAt(v time.Time) *PlatformNotificationDeliveryUpsertOne {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.SetSendStartedAt(v)
+	})
+}
+
+// UpdateSendStartedAt sets the "send_started_at" field to the value that was provided on create.
+func (u *PlatformNotificationDeliveryUpsertOne) UpdateSendStartedAt() *PlatformNotificationDeliveryUpsertOne {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.UpdateSendStartedAt()
+	})
+}
+
+// ClearSendStartedAt clears the value of the "send_started_at" field.
+func (u *PlatformNotificationDeliveryUpsertOne) ClearSendStartedAt() *PlatformNotificationDeliveryUpsertOne {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.ClearSendStartedAt()
+	})
+}
+
+// SetAttempts sets the "attempts" field.
+func (u *PlatformNotificationDeliveryUpsertOne) SetAttempts(v int) *PlatformNotificationDeliveryUpsertOne {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.SetAttempts(v)
+	})
+}
+
+// AddAttempts adds v to the "attempts" field.
+func (u *PlatformNotificationDeliveryUpsertOne) AddAttempts(v int) *PlatformNotificationDeliveryUpsertOne {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.AddAttempts(v)
+	})
+}
+
+// UpdateAttempts sets the "attempts" field to the value that was provided on create.
+func (u *PlatformNotificationDeliveryUpsertOne) UpdateAttempts() *PlatformNotificationDeliveryUpsertOne {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.UpdateAttempts()
+	})
+}
+
+// SetNextAttemptAt sets the "next_attempt_at" field.
+func (u *PlatformNotificationDeliveryUpsertOne) SetNextAttemptAt(v time.Time) *PlatformNotificationDeliveryUpsertOne {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.SetNextAttemptAt(v)
+	})
+}
+
+// UpdateNextAttemptAt sets the "next_attempt_at" field to the value that was provided on create.
+func (u *PlatformNotificationDeliveryUpsertOne) UpdateNextAttemptAt() *PlatformNotificationDeliveryUpsertOne {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.UpdateNextAttemptAt()
+	})
+}
+
+// SetFailureCode sets the "failure_code" field.
+func (u *PlatformNotificationDeliveryUpsertOne) SetFailureCode(v string) *PlatformNotificationDeliveryUpsertOne {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.SetFailureCode(v)
+	})
+}
+
+// UpdateFailureCode sets the "failure_code" field to the value that was provided on create.
+func (u *PlatformNotificationDeliveryUpsertOne) UpdateFailureCode() *PlatformNotificationDeliveryUpsertOne {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.UpdateFailureCode()
+	})
+}
+
+// SetDecisionCode sets the "decision_code" field.
+func (u *PlatformNotificationDeliveryUpsertOne) SetDecisionCode(v string) *PlatformNotificationDeliveryUpsertOne {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.SetDecisionCode(v)
+	})
+}
+
+// UpdateDecisionCode sets the "decision_code" field to the value that was provided on create.
+func (u *PlatformNotificationDeliveryUpsertOne) UpdateDecisionCode() *PlatformNotificationDeliveryUpsertOne {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.UpdateDecisionCode()
+	})
+}
+
+// SetProviderReceipt sets the "provider_receipt" field.
+func (u *PlatformNotificationDeliveryUpsertOne) SetProviderReceipt(v string) *PlatformNotificationDeliveryUpsertOne {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.SetProviderReceipt(v)
+	})
+}
+
+// UpdateProviderReceipt sets the "provider_receipt" field to the value that was provided on create.
+func (u *PlatformNotificationDeliveryUpsertOne) UpdateProviderReceipt() *PlatformNotificationDeliveryUpsertOne {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.UpdateProviderReceipt()
+	})
+}
+
+// SetEncryptedPayload sets the "encrypted_payload" field.
+func (u *PlatformNotificationDeliveryUpsertOne) SetEncryptedPayload(v string) *PlatformNotificationDeliveryUpsertOne {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.SetEncryptedPayload(v)
+	})
+}
+
+// UpdateEncryptedPayload sets the "encrypted_payload" field to the value that was provided on create.
+func (u *PlatformNotificationDeliveryUpsertOne) UpdateEncryptedPayload() *PlatformNotificationDeliveryUpsertOne {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.UpdateEncryptedPayload()
+	})
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (u *PlatformNotificationDeliveryUpsertOne) SetCreatedAt(v time.Time) *PlatformNotificationDeliveryUpsertOne {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.SetCreatedAt(v)
+	})
+}
+
+// UpdateCreatedAt sets the "created_at" field to the value that was provided on create.
+func (u *PlatformNotificationDeliveryUpsertOne) UpdateCreatedAt() *PlatformNotificationDeliveryUpsertOne {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.UpdateCreatedAt()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *PlatformNotificationDeliveryUpsertOne) SetUpdatedAt(v time.Time) *PlatformNotificationDeliveryUpsertOne {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *PlatformNotificationDeliveryUpsertOne) UpdateUpdatedAt() *PlatformNotificationDeliveryUpsertOne {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *PlatformNotificationDeliveryUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for PlatformNotificationDeliveryCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *PlatformNotificationDeliveryUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *PlatformNotificationDeliveryUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: PlatformNotificationDeliveryUpsertOne.ID is not supported by MySQL driver. Use PlatformNotificationDeliveryUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *PlatformNotificationDeliveryUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // PlatformNotificationDeliveryCreateBulk is the builder for creating many PlatformNotificationDelivery entities in bulk.
 type PlatformNotificationDeliveryCreateBulk struct {
 	config
 	err      error
 	builders []*PlatformNotificationDeliveryCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the PlatformNotificationDelivery entities in the database.
@@ -563,6 +1288,7 @@ func (_c *PlatformNotificationDeliveryCreateBulk) Save(ctx context.Context) ([]*
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -609,6 +1335,435 @@ func (_c *PlatformNotificationDeliveryCreateBulk) Exec(ctx context.Context) erro
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *PlatformNotificationDeliveryCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.PlatformNotificationDelivery.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.PlatformNotificationDeliveryUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *PlatformNotificationDeliveryCreateBulk) OnConflict(opts ...sql.ConflictOption) *PlatformNotificationDeliveryUpsertBulk {
+	_c.conflict = opts
+	return &PlatformNotificationDeliveryUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.PlatformNotificationDelivery.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *PlatformNotificationDeliveryCreateBulk) OnConflictColumns(columns ...string) *PlatformNotificationDeliveryUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &PlatformNotificationDeliveryUpsertBulk{
+		create: _c,
+	}
+}
+
+// PlatformNotificationDeliveryUpsertBulk is the builder for "upsert"-ing
+// a bulk of PlatformNotificationDelivery nodes.
+type PlatformNotificationDeliveryUpsertBulk struct {
+	create *PlatformNotificationDeliveryCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.PlatformNotificationDelivery.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(platformnotificationdelivery.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *PlatformNotificationDeliveryUpsertBulk) UpdateNewValues() *PlatformNotificationDeliveryUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(platformnotificationdelivery.FieldID)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.PlatformNotificationDelivery.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *PlatformNotificationDeliveryUpsertBulk) Ignore() *PlatformNotificationDeliveryUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *PlatformNotificationDeliveryUpsertBulk) DoNothing() *PlatformNotificationDeliveryUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the PlatformNotificationDeliveryCreateBulk.OnConflict
+// documentation for more info.
+func (u *PlatformNotificationDeliveryUpsertBulk) Update(set func(*PlatformNotificationDeliveryUpsert)) *PlatformNotificationDeliveryUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&PlatformNotificationDeliveryUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetOrganizationID sets the "organization_id" field.
+func (u *PlatformNotificationDeliveryUpsertBulk) SetOrganizationID(v string) *PlatformNotificationDeliveryUpsertBulk {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.SetOrganizationID(v)
+	})
+}
+
+// UpdateOrganizationID sets the "organization_id" field to the value that was provided on create.
+func (u *PlatformNotificationDeliveryUpsertBulk) UpdateOrganizationID() *PlatformNotificationDeliveryUpsertBulk {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.UpdateOrganizationID()
+	})
+}
+
+// SetEventID sets the "event_id" field.
+func (u *PlatformNotificationDeliveryUpsertBulk) SetEventID(v string) *PlatformNotificationDeliveryUpsertBulk {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.SetEventID(v)
+	})
+}
+
+// UpdateEventID sets the "event_id" field to the value that was provided on create.
+func (u *PlatformNotificationDeliveryUpsertBulk) UpdateEventID() *PlatformNotificationDeliveryUpsertBulk {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.UpdateEventID()
+	})
+}
+
+// SetKind sets the "kind" field.
+func (u *PlatformNotificationDeliveryUpsertBulk) SetKind(v string) *PlatformNotificationDeliveryUpsertBulk {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.SetKind(v)
+	})
+}
+
+// UpdateKind sets the "kind" field to the value that was provided on create.
+func (u *PlatformNotificationDeliveryUpsertBulk) UpdateKind() *PlatformNotificationDeliveryUpsertBulk {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.UpdateKind()
+	})
+}
+
+// SetChannel sets the "channel" field.
+func (u *PlatformNotificationDeliveryUpsertBulk) SetChannel(v string) *PlatformNotificationDeliveryUpsertBulk {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.SetChannel(v)
+	})
+}
+
+// UpdateChannel sets the "channel" field to the value that was provided on create.
+func (u *PlatformNotificationDeliveryUpsertBulk) UpdateChannel() *PlatformNotificationDeliveryUpsertBulk {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.UpdateChannel()
+	})
+}
+
+// SetDestination sets the "destination" field.
+func (u *PlatformNotificationDeliveryUpsertBulk) SetDestination(v string) *PlatformNotificationDeliveryUpsertBulk {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.SetDestination(v)
+	})
+}
+
+// UpdateDestination sets the "destination" field to the value that was provided on create.
+func (u *PlatformNotificationDeliveryUpsertBulk) UpdateDestination() *PlatformNotificationDeliveryUpsertBulk {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.UpdateDestination()
+	})
+}
+
+// SetStatus sets the "status" field.
+func (u *PlatformNotificationDeliveryUpsertBulk) SetStatus(v string) *PlatformNotificationDeliveryUpsertBulk {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *PlatformNotificationDeliveryUpsertBulk) UpdateStatus() *PlatformNotificationDeliveryUpsertBulk {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetPolicyGeneration sets the "policy_generation" field.
+func (u *PlatformNotificationDeliveryUpsertBulk) SetPolicyGeneration(v int) *PlatformNotificationDeliveryUpsertBulk {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.SetPolicyGeneration(v)
+	})
+}
+
+// AddPolicyGeneration adds v to the "policy_generation" field.
+func (u *PlatformNotificationDeliveryUpsertBulk) AddPolicyGeneration(v int) *PlatformNotificationDeliveryUpsertBulk {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.AddPolicyGeneration(v)
+	})
+}
+
+// UpdatePolicyGeneration sets the "policy_generation" field to the value that was provided on create.
+func (u *PlatformNotificationDeliveryUpsertBulk) UpdatePolicyGeneration() *PlatformNotificationDeliveryUpsertBulk {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.UpdatePolicyGeneration()
+	})
+}
+
+// SetPreferenceGeneration sets the "preference_generation" field.
+func (u *PlatformNotificationDeliveryUpsertBulk) SetPreferenceGeneration(v int) *PlatformNotificationDeliveryUpsertBulk {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.SetPreferenceGeneration(v)
+	})
+}
+
+// AddPreferenceGeneration adds v to the "preference_generation" field.
+func (u *PlatformNotificationDeliveryUpsertBulk) AddPreferenceGeneration(v int) *PlatformNotificationDeliveryUpsertBulk {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.AddPreferenceGeneration(v)
+	})
+}
+
+// UpdatePreferenceGeneration sets the "preference_generation" field to the value that was provided on create.
+func (u *PlatformNotificationDeliveryUpsertBulk) UpdatePreferenceGeneration() *PlatformNotificationDeliveryUpsertBulk {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.UpdatePreferenceGeneration()
+	})
+}
+
+// SetConnectionID sets the "connection_id" field.
+func (u *PlatformNotificationDeliveryUpsertBulk) SetConnectionID(v string) *PlatformNotificationDeliveryUpsertBulk {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.SetConnectionID(v)
+	})
+}
+
+// UpdateConnectionID sets the "connection_id" field to the value that was provided on create.
+func (u *PlatformNotificationDeliveryUpsertBulk) UpdateConnectionID() *PlatformNotificationDeliveryUpsertBulk {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.UpdateConnectionID()
+	})
+}
+
+// SetClaimToken sets the "claim_token" field.
+func (u *PlatformNotificationDeliveryUpsertBulk) SetClaimToken(v string) *PlatformNotificationDeliveryUpsertBulk {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.SetClaimToken(v)
+	})
+}
+
+// UpdateClaimToken sets the "claim_token" field to the value that was provided on create.
+func (u *PlatformNotificationDeliveryUpsertBulk) UpdateClaimToken() *PlatformNotificationDeliveryUpsertBulk {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.UpdateClaimToken()
+	})
+}
+
+// SetClaimedAt sets the "claimed_at" field.
+func (u *PlatformNotificationDeliveryUpsertBulk) SetClaimedAt(v time.Time) *PlatformNotificationDeliveryUpsertBulk {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.SetClaimedAt(v)
+	})
+}
+
+// UpdateClaimedAt sets the "claimed_at" field to the value that was provided on create.
+func (u *PlatformNotificationDeliveryUpsertBulk) UpdateClaimedAt() *PlatformNotificationDeliveryUpsertBulk {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.UpdateClaimedAt()
+	})
+}
+
+// ClearClaimedAt clears the value of the "claimed_at" field.
+func (u *PlatformNotificationDeliveryUpsertBulk) ClearClaimedAt() *PlatformNotificationDeliveryUpsertBulk {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.ClearClaimedAt()
+	})
+}
+
+// SetSendStartedAt sets the "send_started_at" field.
+func (u *PlatformNotificationDeliveryUpsertBulk) SetSendStartedAt(v time.Time) *PlatformNotificationDeliveryUpsertBulk {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.SetSendStartedAt(v)
+	})
+}
+
+// UpdateSendStartedAt sets the "send_started_at" field to the value that was provided on create.
+func (u *PlatformNotificationDeliveryUpsertBulk) UpdateSendStartedAt() *PlatformNotificationDeliveryUpsertBulk {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.UpdateSendStartedAt()
+	})
+}
+
+// ClearSendStartedAt clears the value of the "send_started_at" field.
+func (u *PlatformNotificationDeliveryUpsertBulk) ClearSendStartedAt() *PlatformNotificationDeliveryUpsertBulk {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.ClearSendStartedAt()
+	})
+}
+
+// SetAttempts sets the "attempts" field.
+func (u *PlatformNotificationDeliveryUpsertBulk) SetAttempts(v int) *PlatformNotificationDeliveryUpsertBulk {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.SetAttempts(v)
+	})
+}
+
+// AddAttempts adds v to the "attempts" field.
+func (u *PlatformNotificationDeliveryUpsertBulk) AddAttempts(v int) *PlatformNotificationDeliveryUpsertBulk {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.AddAttempts(v)
+	})
+}
+
+// UpdateAttempts sets the "attempts" field to the value that was provided on create.
+func (u *PlatformNotificationDeliveryUpsertBulk) UpdateAttempts() *PlatformNotificationDeliveryUpsertBulk {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.UpdateAttempts()
+	})
+}
+
+// SetNextAttemptAt sets the "next_attempt_at" field.
+func (u *PlatformNotificationDeliveryUpsertBulk) SetNextAttemptAt(v time.Time) *PlatformNotificationDeliveryUpsertBulk {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.SetNextAttemptAt(v)
+	})
+}
+
+// UpdateNextAttemptAt sets the "next_attempt_at" field to the value that was provided on create.
+func (u *PlatformNotificationDeliveryUpsertBulk) UpdateNextAttemptAt() *PlatformNotificationDeliveryUpsertBulk {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.UpdateNextAttemptAt()
+	})
+}
+
+// SetFailureCode sets the "failure_code" field.
+func (u *PlatformNotificationDeliveryUpsertBulk) SetFailureCode(v string) *PlatformNotificationDeliveryUpsertBulk {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.SetFailureCode(v)
+	})
+}
+
+// UpdateFailureCode sets the "failure_code" field to the value that was provided on create.
+func (u *PlatformNotificationDeliveryUpsertBulk) UpdateFailureCode() *PlatformNotificationDeliveryUpsertBulk {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.UpdateFailureCode()
+	})
+}
+
+// SetDecisionCode sets the "decision_code" field.
+func (u *PlatformNotificationDeliveryUpsertBulk) SetDecisionCode(v string) *PlatformNotificationDeliveryUpsertBulk {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.SetDecisionCode(v)
+	})
+}
+
+// UpdateDecisionCode sets the "decision_code" field to the value that was provided on create.
+func (u *PlatformNotificationDeliveryUpsertBulk) UpdateDecisionCode() *PlatformNotificationDeliveryUpsertBulk {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.UpdateDecisionCode()
+	})
+}
+
+// SetProviderReceipt sets the "provider_receipt" field.
+func (u *PlatformNotificationDeliveryUpsertBulk) SetProviderReceipt(v string) *PlatformNotificationDeliveryUpsertBulk {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.SetProviderReceipt(v)
+	})
+}
+
+// UpdateProviderReceipt sets the "provider_receipt" field to the value that was provided on create.
+func (u *PlatformNotificationDeliveryUpsertBulk) UpdateProviderReceipt() *PlatformNotificationDeliveryUpsertBulk {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.UpdateProviderReceipt()
+	})
+}
+
+// SetEncryptedPayload sets the "encrypted_payload" field.
+func (u *PlatformNotificationDeliveryUpsertBulk) SetEncryptedPayload(v string) *PlatformNotificationDeliveryUpsertBulk {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.SetEncryptedPayload(v)
+	})
+}
+
+// UpdateEncryptedPayload sets the "encrypted_payload" field to the value that was provided on create.
+func (u *PlatformNotificationDeliveryUpsertBulk) UpdateEncryptedPayload() *PlatformNotificationDeliveryUpsertBulk {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.UpdateEncryptedPayload()
+	})
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (u *PlatformNotificationDeliveryUpsertBulk) SetCreatedAt(v time.Time) *PlatformNotificationDeliveryUpsertBulk {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.SetCreatedAt(v)
+	})
+}
+
+// UpdateCreatedAt sets the "created_at" field to the value that was provided on create.
+func (u *PlatformNotificationDeliveryUpsertBulk) UpdateCreatedAt() *PlatformNotificationDeliveryUpsertBulk {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.UpdateCreatedAt()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *PlatformNotificationDeliveryUpsertBulk) SetUpdatedAt(v time.Time) *PlatformNotificationDeliveryUpsertBulk {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *PlatformNotificationDeliveryUpsertBulk) UpdateUpdatedAt() *PlatformNotificationDeliveryUpsertBulk {
+	return u.Update(func(s *PlatformNotificationDeliveryUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *PlatformNotificationDeliveryUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the PlatformNotificationDeliveryCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for PlatformNotificationDeliveryCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *PlatformNotificationDeliveryUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

@@ -18,8 +18,9 @@ import (
 // ApikeyUpdate is the builder for updating Apikey entities.
 type ApikeyUpdate struct {
 	config
-	hooks    []Hook
-	mutation *ApikeyMutation
+	hooks     []Hook
+	mutation  *ApikeyMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the ApikeyUpdate builder.
@@ -290,6 +291,12 @@ func (_u *ApikeyUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *ApikeyUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ApikeyUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *ApikeyUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(apikey.Table, apikey.Columns, sqlgraph.NewFieldSpec(apikey.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -362,6 +369,7 @@ func (_u *ApikeyUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(apikey.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{apikey.Label}
@@ -377,9 +385,10 @@ func (_u *ApikeyUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 // ApikeyUpdateOne is the builder for updating a single Apikey entity.
 type ApikeyUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *ApikeyMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *ApikeyMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetConfigID sets the "config_id" field.
@@ -657,6 +666,12 @@ func (_u *ApikeyUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *ApikeyUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ApikeyUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *ApikeyUpdateOne) sqlSave(ctx context.Context) (_node *Apikey, err error) {
 	_spec := sqlgraph.NewUpdateSpec(apikey.Table, apikey.Columns, sqlgraph.NewFieldSpec(apikey.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -746,6 +761,7 @@ func (_u *ApikeyUpdateOne) sqlSave(ctx context.Context) (_node *Apikey, err erro
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(apikey.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &Apikey{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

@@ -20,8 +20,9 @@ import (
 // ProductProfileUpdate is the builder for updating ProductProfile entities.
 type ProductProfileUpdate struct {
 	config
-	hooks    []Hook
-	mutation *ProductProfileMutation
+	hooks     []Hook
+	mutation  *ProductProfileMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the ProductProfileUpdate builder.
@@ -203,6 +204,12 @@ func (_u *ProductProfileUpdate) defaults() {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *ProductProfileUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ProductProfileUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *ProductProfileUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(productprofile.Table, productprofile.Columns, sqlgraph.NewFieldSpec(productprofile.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -260,6 +267,7 @@ func (_u *ProductProfileUpdate) sqlSave(ctx context.Context) (_node int, err err
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(productprofile.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{productprofile.Label}
@@ -275,9 +283,10 @@ func (_u *ProductProfileUpdate) sqlSave(ctx context.Context) (_node int, err err
 // ProductProfileUpdateOne is the builder for updating a single ProductProfile entity.
 type ProductProfileUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *ProductProfileMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *ProductProfileMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetName sets the "name" field.
@@ -466,6 +475,12 @@ func (_u *ProductProfileUpdateOne) defaults() {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *ProductProfileUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ProductProfileUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *ProductProfileUpdateOne) sqlSave(ctx context.Context) (_node *ProductProfile, err error) {
 	_spec := sqlgraph.NewUpdateSpec(productprofile.Table, productprofile.Columns, sqlgraph.NewFieldSpec(productprofile.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -540,6 +555,7 @@ func (_u *ProductProfileUpdateOne) sqlSave(ctx context.Context) (_node *ProductP
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(productprofile.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &ProductProfile{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

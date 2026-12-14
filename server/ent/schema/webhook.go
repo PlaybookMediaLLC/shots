@@ -8,6 +8,8 @@ import (
 	"entgo.io/ent/schema"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
+
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/schema/entmeta"
 )
 
 // WebhookSubscription is a workspace's outbound endpoint (RFC 024): the
@@ -47,7 +49,10 @@ func (WebhookSubscription) Indexes() []ent.Index {
 type WebhookDelivery struct{ ent.Schema }
 
 func (WebhookDelivery) Annotations() []schema.Annotation {
-	return []schema.Annotation{entsql.Annotation{Table: "webhook_delivery"}}
+	return []schema.Annotation{
+		entsql.Annotation{Table: "webhook_delivery"},
+		entmeta.TenantIndexExempt("webhook deliveries are indexed by (subscriptionId, eventId), (subscriptionId, createdAt), and dispatch (status, nextAttemptAt)"),
+	}
 }
 
 func (WebhookDelivery) Fields() []ent.Field {
@@ -85,7 +90,10 @@ func (WebhookDelivery) Indexes() []ent.Index {
 type WebhookDeliveryAttempt struct{ ent.Schema }
 
 func (WebhookDeliveryAttempt) Annotations() []schema.Annotation {
-	return []schema.Annotation{entsql.Annotation{Table: "webhook_delivery_attempt"}}
+	return []schema.Annotation{
+		entsql.Annotation{Table: "webhook_delivery_attempt"},
+		entmeta.TenantIndexExempt("child attempt rows are indexed by unique (deliveryId, attemptNumber) under a tenant-owned delivery"),
+	}
 }
 
 func (WebhookDeliveryAttempt) Fields() []ent.Field {

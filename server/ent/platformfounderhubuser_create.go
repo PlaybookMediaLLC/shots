@@ -7,6 +7,8 @@ import (
 	"errors"
 	"fmt"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformfounderhubuser"
@@ -18,6 +20,7 @@ type PlatformFounderHubUserCreate struct {
 	config
 	mutation *PlatformFounderHubUserMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetAccountUserID sets the "account_user_id" field.
@@ -126,6 +129,7 @@ func (_c *PlatformFounderHubUserCreate) createSpec() (*PlatformFounderHubUser, *
 		_node = &PlatformFounderHubUser{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(platformfounderhubuser.Table, sqlgraph.NewFieldSpec(platformfounderhubuser.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -141,11 +145,176 @@ func (_c *PlatformFounderHubUserCreate) createSpec() (*PlatformFounderHubUser, *
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.PlatformFounderHubUser.Create().
+//		SetAccountUserID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.PlatformFounderHubUserUpsert) {
+//			SetAccountUserID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *PlatformFounderHubUserCreate) OnConflict(opts ...sql.ConflictOption) *PlatformFounderHubUserUpsertOne {
+	_c.conflict = opts
+	return &PlatformFounderHubUserUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.PlatformFounderHubUser.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *PlatformFounderHubUserCreate) OnConflictColumns(columns ...string) *PlatformFounderHubUserUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &PlatformFounderHubUserUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// PlatformFounderHubUserUpsertOne is the builder for "upsert"-ing
+	//  one PlatformFounderHubUser node.
+	PlatformFounderHubUserUpsertOne struct {
+		create *PlatformFounderHubUserCreate
+	}
+
+	// PlatformFounderHubUserUpsert is the "OnConflict" setter.
+	PlatformFounderHubUserUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetTemplatesInitialized sets the "templates_initialized" field.
+func (u *PlatformFounderHubUserUpsert) SetTemplatesInitialized(v bool) *PlatformFounderHubUserUpsert {
+	u.Set(platformfounderhubuser.FieldTemplatesInitialized, v)
+	return u
+}
+
+// UpdateTemplatesInitialized sets the "templates_initialized" field to the value that was provided on create.
+func (u *PlatformFounderHubUserUpsert) UpdateTemplatesInitialized() *PlatformFounderHubUserUpsert {
+	u.SetExcluded(platformfounderhubuser.FieldTemplatesInitialized)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.PlatformFounderHubUser.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(platformfounderhubuser.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *PlatformFounderHubUserUpsertOne) UpdateNewValues() *PlatformFounderHubUserUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(platformfounderhubuser.FieldID)
+		}
+		if _, exists := u.create.mutation.AccountUserID(); exists {
+			s.SetIgnore(platformfounderhubuser.FieldAccountUserID)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.PlatformFounderHubUser.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *PlatformFounderHubUserUpsertOne) Ignore() *PlatformFounderHubUserUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *PlatformFounderHubUserUpsertOne) DoNothing() *PlatformFounderHubUserUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the PlatformFounderHubUserCreate.OnConflict
+// documentation for more info.
+func (u *PlatformFounderHubUserUpsertOne) Update(set func(*PlatformFounderHubUserUpsert)) *PlatformFounderHubUserUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&PlatformFounderHubUserUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetTemplatesInitialized sets the "templates_initialized" field.
+func (u *PlatformFounderHubUserUpsertOne) SetTemplatesInitialized(v bool) *PlatformFounderHubUserUpsertOne {
+	return u.Update(func(s *PlatformFounderHubUserUpsert) {
+		s.SetTemplatesInitialized(v)
+	})
+}
+
+// UpdateTemplatesInitialized sets the "templates_initialized" field to the value that was provided on create.
+func (u *PlatformFounderHubUserUpsertOne) UpdateTemplatesInitialized() *PlatformFounderHubUserUpsertOne {
+	return u.Update(func(s *PlatformFounderHubUserUpsert) {
+		s.UpdateTemplatesInitialized()
+	})
+}
+
+// Exec executes the query.
+func (u *PlatformFounderHubUserUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for PlatformFounderHubUserCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *PlatformFounderHubUserUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *PlatformFounderHubUserUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: PlatformFounderHubUserUpsertOne.ID is not supported by MySQL driver. Use PlatformFounderHubUserUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *PlatformFounderHubUserUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // PlatformFounderHubUserCreateBulk is the builder for creating many PlatformFounderHubUser entities in bulk.
 type PlatformFounderHubUserCreateBulk struct {
 	config
 	err      error
 	builders []*PlatformFounderHubUserCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the PlatformFounderHubUser entities in the database.
@@ -175,6 +344,7 @@ func (_c *PlatformFounderHubUserCreateBulk) Save(ctx context.Context) ([]*Platfo
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -221,6 +391,137 @@ func (_c *PlatformFounderHubUserCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *PlatformFounderHubUserCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.PlatformFounderHubUser.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.PlatformFounderHubUserUpsert) {
+//			SetAccountUserID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *PlatformFounderHubUserCreateBulk) OnConflict(opts ...sql.ConflictOption) *PlatformFounderHubUserUpsertBulk {
+	_c.conflict = opts
+	return &PlatformFounderHubUserUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.PlatformFounderHubUser.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *PlatformFounderHubUserCreateBulk) OnConflictColumns(columns ...string) *PlatformFounderHubUserUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &PlatformFounderHubUserUpsertBulk{
+		create: _c,
+	}
+}
+
+// PlatformFounderHubUserUpsertBulk is the builder for "upsert"-ing
+// a bulk of PlatformFounderHubUser nodes.
+type PlatformFounderHubUserUpsertBulk struct {
+	create *PlatformFounderHubUserCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.PlatformFounderHubUser.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(platformfounderhubuser.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *PlatformFounderHubUserUpsertBulk) UpdateNewValues() *PlatformFounderHubUserUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(platformfounderhubuser.FieldID)
+			}
+			if _, exists := b.mutation.AccountUserID(); exists {
+				s.SetIgnore(platformfounderhubuser.FieldAccountUserID)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.PlatformFounderHubUser.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *PlatformFounderHubUserUpsertBulk) Ignore() *PlatformFounderHubUserUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *PlatformFounderHubUserUpsertBulk) DoNothing() *PlatformFounderHubUserUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the PlatformFounderHubUserCreateBulk.OnConflict
+// documentation for more info.
+func (u *PlatformFounderHubUserUpsertBulk) Update(set func(*PlatformFounderHubUserUpsert)) *PlatformFounderHubUserUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&PlatformFounderHubUserUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetTemplatesInitialized sets the "templates_initialized" field.
+func (u *PlatformFounderHubUserUpsertBulk) SetTemplatesInitialized(v bool) *PlatformFounderHubUserUpsertBulk {
+	return u.Update(func(s *PlatformFounderHubUserUpsert) {
+		s.SetTemplatesInitialized(v)
+	})
+}
+
+// UpdateTemplatesInitialized sets the "templates_initialized" field to the value that was provided on create.
+func (u *PlatformFounderHubUserUpsertBulk) UpdateTemplatesInitialized() *PlatformFounderHubUserUpsertBulk {
+	return u.Update(func(s *PlatformFounderHubUserUpsert) {
+		s.UpdateTemplatesInitialized()
+	})
+}
+
+// Exec executes the query.
+func (u *PlatformFounderHubUserUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the PlatformFounderHubUserCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for PlatformFounderHubUserCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *PlatformFounderHubUserUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

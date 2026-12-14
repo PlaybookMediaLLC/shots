@@ -19,8 +19,9 @@ import (
 // PlatformFounderHubDeviceUpdate is the builder for updating PlatformFounderHubDevice entities.
 type PlatformFounderHubDeviceUpdate struct {
 	config
-	hooks    []Hook
-	mutation *PlatformFounderHubDeviceMutation
+	hooks     []Hook
+	mutation  *PlatformFounderHubDeviceMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the PlatformFounderHubDeviceUpdate builder.
@@ -103,6 +104,12 @@ func (_u *PlatformFounderHubDeviceUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *PlatformFounderHubDeviceUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *PlatformFounderHubDeviceUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *PlatformFounderHubDeviceUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(platformfounderhubdevice.Table, platformfounderhubdevice.Columns, sqlgraph.NewFieldSpec(platformfounderhubdevice.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -121,6 +128,7 @@ func (_u *PlatformFounderHubDeviceUpdate) sqlSave(ctx context.Context) (_node in
 	if value, ok := _u.mutation.ReportedAt(); ok {
 		_spec.SetField(platformfounderhubdevice.FieldReportedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{platformfounderhubdevice.Label}
@@ -136,9 +144,10 @@ func (_u *PlatformFounderHubDeviceUpdate) sqlSave(ctx context.Context) (_node in
 // PlatformFounderHubDeviceUpdateOne is the builder for updating a single PlatformFounderHubDevice entity.
 type PlatformFounderHubDeviceUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *PlatformFounderHubDeviceMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *PlatformFounderHubDeviceMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetName sets the "name" field.
@@ -228,6 +237,12 @@ func (_u *PlatformFounderHubDeviceUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *PlatformFounderHubDeviceUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *PlatformFounderHubDeviceUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *PlatformFounderHubDeviceUpdateOne) sqlSave(ctx context.Context) (_node *PlatformFounderHubDevice, err error) {
 	_spec := sqlgraph.NewUpdateSpec(platformfounderhubdevice.Table, platformfounderhubdevice.Columns, sqlgraph.NewFieldSpec(platformfounderhubdevice.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -263,6 +278,7 @@ func (_u *PlatformFounderHubDeviceUpdateOne) sqlSave(ctx context.Context) (_node
 	if value, ok := _u.mutation.ReportedAt(); ok {
 		_spec.SetField(platformfounderhubdevice.FieldReportedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &PlatformFounderHubDevice{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

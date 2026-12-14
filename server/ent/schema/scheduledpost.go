@@ -3,6 +3,7 @@ package schema
 import (
 	"time"
 
+	"entgo.io/contrib/entgql"
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/entsql"
 	"entgo.io/ent/schema"
@@ -17,7 +18,11 @@ import (
 type ScheduledPost struct{ ent.Schema }
 
 func (ScheduledPost) Annotations() []schema.Annotation {
-	return []schema.Annotation{entsql.Annotation{Table: "scheduled_post"}}
+	return []schema.Annotation{
+		entsql.Annotation{Table: "scheduled_post"},
+		entgql.RelayConnection(),
+		entgql.QueryField("scheduledPosts"),
+	}
 }
 
 func (ScheduledPost) Fields() []ent.Field {
@@ -34,32 +39,32 @@ func (ScheduledPost) Fields() []ent.Field {
 		// scheduled before this column have only asset_id.
 		field.JSON("asset_ids", []string{}).StorageKey("assetIds").Optional().Immutable(),
 		// A thread's later posts, posted as replies to the first (X only).
-		field.JSON("replies", []thread.Reply{}).StorageKey("replies").Optional().Immutable(),
+		field.JSON("replies", []thread.Reply{}).StorageKey("replies").Optional().Immutable().Annotations(entgql.Skip(entgql.SkipAll)),
 		// The live post a resumed thread answers (a remote id); empty for a new post.
 		field.String("reply_to").StorageKey("replyTo").Optional().Nillable().Immutable(),
 		// After a post with replies goes out: how far the thread got.
-		field.JSON("thread_progress", postoptions.ThreadProgress{}).StorageKey("threadProgress").Optional(),
+		field.JSON("thread_progress", postoptions.ThreadProgress{}).StorageKey("threadProgress").Optional().Annotations(entgql.Skip(entgql.SkipAll)),
 		// The post's id on its platform, once live.
 		field.String("remote_post_id").StorageKey("remotePostId").Optional().Nillable(),
 		// Engagement, as last read from the platform.
-		field.JSON("metrics", postoptions.Metrics{}).StorageKey("metrics").Optional(),
+		field.JSON("metrics", postoptions.Metrics{}).StorageKey("metrics").Optional().Annotations(entgql.Skip(entgql.SkipAll)),
 		field.Time("published_at").StorageKey("publishedAt").Optional().Nillable(),
 		// When the live post was deleted from its platform through Shots; the
 		// parts are receipted in post_deletion. The post stays PUBLISHED.
 		field.Time("deleted_at").StorageKey("deletedAt").Optional().Nillable(),
 		field.Time("metrics_at").StorageKey("metricsAt").Optional().Nillable(),
 		// Follow-ups once the post is live (X: repost, plug, quote).
-		field.JSON("auto_actions", postoptions.AutoActions{}).StorageKey("autoActions").Optional().Immutable(),
+		field.JSON("auto_actions", postoptions.AutoActions{}).StorageKey("autoActions").Optional().Immutable().Annotations(entgql.Skip(entgql.SkipAll)),
 		// A poll on the post (X, LinkedIn).
-		field.JSON("poll", postoptions.Poll{}).StorageKey("poll").Optional().Immutable(),
+		field.JSON("poll", postoptions.Poll{}).StorageKey("poll").Optional().Immutable().Annotations(entgql.Skip(entgql.SkipAll)),
 		// The post's settings beyond its text (RFC 025), as scheduled.
-		field.JSON("publish_options", postoptions.PublishOptions{}).StorageKey("publishOptions").Optional().Immutable(),
+		field.JSON("publish_options", postoptions.PublishOptions{}).StorageKey("publishOptions").Optional().Immutable().Annotations(entgql.Skip(entgql.SkipAll)),
 		field.String("channel_connection_id").StorageKey("channelConnectionId").Immutable(),
-		field.Time("scheduled_for").StorageKey("scheduledFor"),
+		field.Time("scheduled_for").StorageKey("scheduledFor").Annotations(entgql.OrderField("SCHEDULED_FOR")),
 		field.Enum("status").StorageKey("status").Values("DRAFT", "SCHEDULED", "PROCESSING", "PUBLISHED", "FAILED", "CANCELLED", "UNKNOWN_DELIVERY", "SENT_TO_APP").Default("DRAFT"),
 		field.String("caption").StorageKey("caption"),
-		field.String("idempotency_key").StorageKey("idempotencyKey").NotEmpty().Immutable(),
-		field.String("trigger_run_id").StorageKey("triggerRunId").Optional().Nillable(),
+		field.String("idempotency_key").StorageKey("idempotencyKey").NotEmpty().Immutable().Annotations(entgql.Skip(entgql.SkipAll)),
+		field.String("trigger_run_id").StorageKey("triggerRunId").Optional().Nillable().Annotations(entgql.Skip(entgql.SkipAll)),
 		// How a draft post's instant was chosen (RFC 024): its set, queue or an
 		// explicit time, the instant before any natural offset, the offset, and
 		// the time zone it was read in.
@@ -86,7 +91,7 @@ func (ScheduledPost) Fields() []ent.Field {
 		// Total links stripped when publishing to X without the x_links add-on.
 		field.Int("x_links_stripped_count").StorageKey("xLinksStrippedCount").Default(0),
 		field.Time("created_at").StorageKey("createdAt").Default(time.Now).Immutable(),
-		field.Time("updated_at").StorageKey("updatedAt").Default(time.Now).UpdateDefault(time.Now),
+		field.Time("updated_at").StorageKey("updatedAt").Default(time.Now).UpdateDefault(time.Now).Annotations(entgql.OrderField("UPDATED_AT")),
 	}
 }
 
@@ -97,8 +102,10 @@ func (ScheduledPost) Edges() []ent.Edge {
 			Field("channel_connection_id").
 			Unique().
 			Required().
-			Immutable(),
-		edge.To("attempts", PublicationAttempt.Type),
+			Immutable().
+			Annotations(entgql.Bind()),
+		edge.To("attempts", PublicationAttempt.Type).
+			Annotations(entgql.Bind()),
 	}
 }
 

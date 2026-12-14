@@ -4,6 +4,8 @@ package analyticsaccount
 
 import (
 	"fmt"
+	"io"
+	"strconv"
 	"time"
 
 	"entgo.io/ent/dialect/sql"
@@ -136,4 +138,22 @@ func ByLeaseUntil(opts ...sql.OrderTermOption) OrderOption {
 // ByPublicToken orders the results by the public_token field.
 func ByPublicToken(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldPublicToken, opts...).ToFunc()
+}
+
+// MarshalGQL implements graphql.Marshaler interface.
+func (e Availability) MarshalGQL(w io.Writer) {
+	io.WriteString(w, strconv.Quote(e.String()))
+}
+
+// UnmarshalGQL implements graphql.Unmarshaler interface.
+func (e *Availability) UnmarshalGQL(val interface{}) error {
+	str, ok := val.(string)
+	if !ok {
+		return fmt.Errorf("enum %T must be a string", val)
+	}
+	*e = Availability(str)
+	if err := AvailabilityValidator(*e); err != nil {
+		return fmt.Errorf("%s is not a valid Availability", str)
+	}
+	return nil
 }

@@ -17,8 +17,9 @@ import (
 // ReleaseKitUpdate is the builder for updating ReleaseKit entities.
 type ReleaseKitUpdate struct {
 	config
-	hooks    []Hook
-	mutation *ReleaseKitMutation
+	hooks     []Hook
+	mutation  *ReleaseKitMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the ReleaseKitUpdate builder.
@@ -130,6 +131,12 @@ func (_u *ReleaseKitUpdate) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *ReleaseKitUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ReleaseKitUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *ReleaseKitUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -160,6 +167,7 @@ func (_u *ReleaseKitUpdate) sqlSave(ctx context.Context) (_node int, err error) 
 	if value, ok := _u.mutation.AddedLastVersion(); ok {
 		_spec.AddField(releasekit.FieldLastVersion, field.TypeInt64, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{releasekit.Label}
@@ -175,9 +183,10 @@ func (_u *ReleaseKitUpdate) sqlSave(ctx context.Context) (_node int, err error) 
 // ReleaseKitUpdateOne is the builder for updating a single ReleaseKit entity.
 type ReleaseKitUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *ReleaseKitMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *ReleaseKitMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetCurrentRevisionID sets the "current_revision_id" field.
@@ -296,6 +305,12 @@ func (_u *ReleaseKitUpdateOne) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *ReleaseKitUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ReleaseKitUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *ReleaseKitUpdateOne) sqlSave(ctx context.Context) (_node *ReleaseKit, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -343,6 +358,7 @@ func (_u *ReleaseKitUpdateOne) sqlSave(ctx context.Context) (_node *ReleaseKit, 
 	if value, ok := _u.mutation.AddedLastVersion(); ok {
 		_spec.AddField(releasekit.FieldLastVersion, field.TypeInt64, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &ReleaseKit{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

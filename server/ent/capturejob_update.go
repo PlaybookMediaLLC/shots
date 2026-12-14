@@ -19,8 +19,9 @@ import (
 // CaptureJobUpdate is the builder for updating CaptureJob entities.
 type CaptureJobUpdate struct {
 	config
-	hooks    []Hook
-	mutation *CaptureJobMutation
+	hooks     []Hook
+	mutation  *CaptureJobMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the CaptureJobUpdate builder.
@@ -362,6 +363,12 @@ func (_u *CaptureJobUpdate) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *CaptureJobUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *CaptureJobUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *CaptureJobUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -487,6 +494,7 @@ func (_u *CaptureJobUpdate) sqlSave(ctx context.Context) (_node int, err error) 
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(capturejob.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{capturejob.Label}
@@ -502,9 +510,10 @@ func (_u *CaptureJobUpdate) sqlSave(ctx context.Context) (_node int, err error) 
 // CaptureJobUpdateOne is the builder for updating a single CaptureJob entity.
 type CaptureJobUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *CaptureJobMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *CaptureJobMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetReleaseID sets the "release_id" field.
@@ -853,6 +862,12 @@ func (_u *CaptureJobUpdateOne) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *CaptureJobUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *CaptureJobUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *CaptureJobUpdateOne) sqlSave(ctx context.Context) (_node *CaptureJob, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -995,6 +1010,7 @@ func (_u *CaptureJobUpdateOne) sqlSave(ctx context.Context) (_node *CaptureJob, 
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(capturejob.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &CaptureJob{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

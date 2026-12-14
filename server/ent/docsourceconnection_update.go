@@ -19,8 +19,9 @@ import (
 // DocSourceConnectionUpdate is the builder for updating DocSourceConnection entities.
 type DocSourceConnectionUpdate struct {
 	config
-	hooks    []Hook
-	mutation *DocSourceConnectionMutation
+	hooks     []Hook
+	mutation  *DocSourceConnectionMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the DocSourceConnectionUpdate builder.
@@ -340,6 +341,12 @@ func (_u *DocSourceConnectionUpdate) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *DocSourceConnectionUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *DocSourceConnectionUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *DocSourceConnectionUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -429,6 +436,7 @@ func (_u *DocSourceConnectionUpdate) sqlSave(ctx context.Context) (_node int, er
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(docsourceconnection.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{docsourceconnection.Label}
@@ -444,9 +452,10 @@ func (_u *DocSourceConnectionUpdate) sqlSave(ctx context.Context) (_node int, er
 // DocSourceConnectionUpdateOne is the builder for updating a single DocSourceConnection entity.
 type DocSourceConnectionUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *DocSourceConnectionMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *DocSourceConnectionMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetMemberID sets the "member_id" field.
@@ -773,6 +782,12 @@ func (_u *DocSourceConnectionUpdateOne) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *DocSourceConnectionUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *DocSourceConnectionUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *DocSourceConnectionUpdateOne) sqlSave(ctx context.Context) (_node *DocSourceConnection, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -879,6 +894,7 @@ func (_u *DocSourceConnectionUpdateOne) sqlSave(ctx context.Context) (_node *Doc
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(docsourceconnection.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &DocSourceConnection{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

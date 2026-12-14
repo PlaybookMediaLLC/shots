@@ -17,8 +17,9 @@ import (
 // WorkspaceCreditGrantUpdate is the builder for updating WorkspaceCreditGrant entities.
 type WorkspaceCreditGrantUpdate struct {
 	config
-	hooks    []Hook
-	mutation *WorkspaceCreditGrantMutation
+	hooks     []Hook
+	mutation  *WorkspaceCreditGrantMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the WorkspaceCreditGrantUpdate builder.
@@ -80,6 +81,12 @@ func (_u *WorkspaceCreditGrantUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *WorkspaceCreditGrantUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *WorkspaceCreditGrantUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *WorkspaceCreditGrantUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(workspacecreditgrant.Table, workspacecreditgrant.Columns, sqlgraph.NewFieldSpec(workspacecreditgrant.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -95,6 +102,7 @@ func (_u *WorkspaceCreditGrantUpdate) sqlSave(ctx context.Context) (_node int, e
 	if value, ok := _u.mutation.AddedRemaining(); ok {
 		_spec.AddField(workspacecreditgrant.FieldRemaining, field.TypeInt, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{workspacecreditgrant.Label}
@@ -110,9 +118,10 @@ func (_u *WorkspaceCreditGrantUpdate) sqlSave(ctx context.Context) (_node int, e
 // WorkspaceCreditGrantUpdateOne is the builder for updating a single WorkspaceCreditGrant entity.
 type WorkspaceCreditGrantUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *WorkspaceCreditGrantMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *WorkspaceCreditGrantMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetRemaining sets the "remaining" field.
@@ -181,6 +190,12 @@ func (_u *WorkspaceCreditGrantUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *WorkspaceCreditGrantUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *WorkspaceCreditGrantUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *WorkspaceCreditGrantUpdateOne) sqlSave(ctx context.Context) (_node *WorkspaceCreditGrant, err error) {
 	_spec := sqlgraph.NewUpdateSpec(workspacecreditgrant.Table, workspacecreditgrant.Columns, sqlgraph.NewFieldSpec(workspacecreditgrant.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -213,6 +228,7 @@ func (_u *WorkspaceCreditGrantUpdateOne) sqlSave(ctx context.Context) (_node *Wo
 	if value, ok := _u.mutation.AddedRemaining(); ok {
 		_spec.AddField(workspacecreditgrant.FieldRemaining, field.TypeInt, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &WorkspaceCreditGrant{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

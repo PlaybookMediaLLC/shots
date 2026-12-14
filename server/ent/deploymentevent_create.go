@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/deploymentevent"
@@ -18,6 +20,7 @@ type DeploymentEventCreate struct {
 	config
 	mutation *DeploymentEventMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -302,6 +305,7 @@ func (_c *DeploymentEventCreate) createSpec() (*DeploymentEvent, *sqlgraph.Creat
 		_node = &DeploymentEvent{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(deploymentevent.Table, sqlgraph.NewFieldSpec(deploymentevent.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -361,11 +365,386 @@ func (_c *DeploymentEventCreate) createSpec() (*DeploymentEvent, *sqlgraph.Creat
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.DeploymentEvent.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.DeploymentEventUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *DeploymentEventCreate) OnConflict(opts ...sql.ConflictOption) *DeploymentEventUpsertOne {
+	_c.conflict = opts
+	return &DeploymentEventUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.DeploymentEvent.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *DeploymentEventCreate) OnConflictColumns(columns ...string) *DeploymentEventUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &DeploymentEventUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// DeploymentEventUpsertOne is the builder for "upsert"-ing
+	//  one DeploymentEvent node.
+	DeploymentEventUpsertOne struct {
+		create *DeploymentEventCreate
+	}
+
+	// DeploymentEventUpsert is the "OnConflict" setter.
+	DeploymentEventUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetEnvironment sets the "environment" field.
+func (u *DeploymentEventUpsert) SetEnvironment(v string) *DeploymentEventUpsert {
+	u.Set(deploymentevent.FieldEnvironment, v)
+	return u
+}
+
+// UpdateEnvironment sets the "environment" field to the value that was provided on create.
+func (u *DeploymentEventUpsert) UpdateEnvironment() *DeploymentEventUpsert {
+	u.SetExcluded(deploymentevent.FieldEnvironment)
+	return u
+}
+
+// SetURL sets the "url" field.
+func (u *DeploymentEventUpsert) SetURL(v string) *DeploymentEventUpsert {
+	u.Set(deploymentevent.FieldURL, v)
+	return u
+}
+
+// UpdateURL sets the "url" field to the value that was provided on create.
+func (u *DeploymentEventUpsert) UpdateURL() *DeploymentEventUpsert {
+	u.SetExcluded(deploymentevent.FieldURL)
+	return u
+}
+
+// ClearURL clears the value of the "url" field.
+func (u *DeploymentEventUpsert) ClearURL() *DeploymentEventUpsert {
+	u.SetNull(deploymentevent.FieldURL)
+	return u
+}
+
+// SetSha sets the "sha" field.
+func (u *DeploymentEventUpsert) SetSha(v string) *DeploymentEventUpsert {
+	u.Set(deploymentevent.FieldSha, v)
+	return u
+}
+
+// UpdateSha sets the "sha" field to the value that was provided on create.
+func (u *DeploymentEventUpsert) UpdateSha() *DeploymentEventUpsert {
+	u.SetExcluded(deploymentevent.FieldSha)
+	return u
+}
+
+// ClearSha clears the value of the "sha" field.
+func (u *DeploymentEventUpsert) ClearSha() *DeploymentEventUpsert {
+	u.SetNull(deploymentevent.FieldSha)
+	return u
+}
+
+// SetStatus sets the "status" field.
+func (u *DeploymentEventUpsert) SetStatus(v deploymentevent.Status) *DeploymentEventUpsert {
+	u.Set(deploymentevent.FieldStatus, v)
+	return u
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *DeploymentEventUpsert) UpdateStatus() *DeploymentEventUpsert {
+	u.SetExcluded(deploymentevent.FieldStatus)
+	return u
+}
+
+// SetFailureCode sets the "failure_code" field.
+func (u *DeploymentEventUpsert) SetFailureCode(v string) *DeploymentEventUpsert {
+	u.Set(deploymentevent.FieldFailureCode, v)
+	return u
+}
+
+// UpdateFailureCode sets the "failure_code" field to the value that was provided on create.
+func (u *DeploymentEventUpsert) UpdateFailureCode() *DeploymentEventUpsert {
+	u.SetExcluded(deploymentevent.FieldFailureCode)
+	return u
+}
+
+// ClearFailureCode clears the value of the "failure_code" field.
+func (u *DeploymentEventUpsert) ClearFailureCode() *DeploymentEventUpsert {
+	u.SetNull(deploymentevent.FieldFailureCode)
+	return u
+}
+
+// SetAssetIds sets the "asset_ids" field.
+func (u *DeploymentEventUpsert) SetAssetIds(v []string) *DeploymentEventUpsert {
+	u.Set(deploymentevent.FieldAssetIds, v)
+	return u
+}
+
+// UpdateAssetIds sets the "asset_ids" field to the value that was provided on create.
+func (u *DeploymentEventUpsert) UpdateAssetIds() *DeploymentEventUpsert {
+	u.SetExcluded(deploymentevent.FieldAssetIds)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *DeploymentEventUpsert) SetUpdatedAt(v time.Time) *DeploymentEventUpsert {
+	u.Set(deploymentevent.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *DeploymentEventUpsert) UpdateUpdatedAt() *DeploymentEventUpsert {
+	u.SetExcluded(deploymentevent.FieldUpdatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.DeploymentEvent.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(deploymentevent.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *DeploymentEventUpsertOne) UpdateNewValues() *DeploymentEventUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(deploymentevent.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(deploymentevent.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.SourceAppID(); exists {
+			s.SetIgnore(deploymentevent.FieldSourceAppID)
+		}
+		if _, exists := u.create.mutation.ExternalID(); exists {
+			s.SetIgnore(deploymentevent.FieldExternalID)
+		}
+		if _, exists := u.create.mutation.Kind(); exists {
+			s.SetIgnore(deploymentevent.FieldKind)
+		}
+		if _, exists := u.create.mutation.DeployedAt(); exists {
+			s.SetIgnore(deploymentevent.FieldDeployedAt)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(deploymentevent.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.DeploymentEvent.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *DeploymentEventUpsertOne) Ignore() *DeploymentEventUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *DeploymentEventUpsertOne) DoNothing() *DeploymentEventUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the DeploymentEventCreate.OnConflict
+// documentation for more info.
+func (u *DeploymentEventUpsertOne) Update(set func(*DeploymentEventUpsert)) *DeploymentEventUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&DeploymentEventUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetEnvironment sets the "environment" field.
+func (u *DeploymentEventUpsertOne) SetEnvironment(v string) *DeploymentEventUpsertOne {
+	return u.Update(func(s *DeploymentEventUpsert) {
+		s.SetEnvironment(v)
+	})
+}
+
+// UpdateEnvironment sets the "environment" field to the value that was provided on create.
+func (u *DeploymentEventUpsertOne) UpdateEnvironment() *DeploymentEventUpsertOne {
+	return u.Update(func(s *DeploymentEventUpsert) {
+		s.UpdateEnvironment()
+	})
+}
+
+// SetURL sets the "url" field.
+func (u *DeploymentEventUpsertOne) SetURL(v string) *DeploymentEventUpsertOne {
+	return u.Update(func(s *DeploymentEventUpsert) {
+		s.SetURL(v)
+	})
+}
+
+// UpdateURL sets the "url" field to the value that was provided on create.
+func (u *DeploymentEventUpsertOne) UpdateURL() *DeploymentEventUpsertOne {
+	return u.Update(func(s *DeploymentEventUpsert) {
+		s.UpdateURL()
+	})
+}
+
+// ClearURL clears the value of the "url" field.
+func (u *DeploymentEventUpsertOne) ClearURL() *DeploymentEventUpsertOne {
+	return u.Update(func(s *DeploymentEventUpsert) {
+		s.ClearURL()
+	})
+}
+
+// SetSha sets the "sha" field.
+func (u *DeploymentEventUpsertOne) SetSha(v string) *DeploymentEventUpsertOne {
+	return u.Update(func(s *DeploymentEventUpsert) {
+		s.SetSha(v)
+	})
+}
+
+// UpdateSha sets the "sha" field to the value that was provided on create.
+func (u *DeploymentEventUpsertOne) UpdateSha() *DeploymentEventUpsertOne {
+	return u.Update(func(s *DeploymentEventUpsert) {
+		s.UpdateSha()
+	})
+}
+
+// ClearSha clears the value of the "sha" field.
+func (u *DeploymentEventUpsertOne) ClearSha() *DeploymentEventUpsertOne {
+	return u.Update(func(s *DeploymentEventUpsert) {
+		s.ClearSha()
+	})
+}
+
+// SetStatus sets the "status" field.
+func (u *DeploymentEventUpsertOne) SetStatus(v deploymentevent.Status) *DeploymentEventUpsertOne {
+	return u.Update(func(s *DeploymentEventUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *DeploymentEventUpsertOne) UpdateStatus() *DeploymentEventUpsertOne {
+	return u.Update(func(s *DeploymentEventUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetFailureCode sets the "failure_code" field.
+func (u *DeploymentEventUpsertOne) SetFailureCode(v string) *DeploymentEventUpsertOne {
+	return u.Update(func(s *DeploymentEventUpsert) {
+		s.SetFailureCode(v)
+	})
+}
+
+// UpdateFailureCode sets the "failure_code" field to the value that was provided on create.
+func (u *DeploymentEventUpsertOne) UpdateFailureCode() *DeploymentEventUpsertOne {
+	return u.Update(func(s *DeploymentEventUpsert) {
+		s.UpdateFailureCode()
+	})
+}
+
+// ClearFailureCode clears the value of the "failure_code" field.
+func (u *DeploymentEventUpsertOne) ClearFailureCode() *DeploymentEventUpsertOne {
+	return u.Update(func(s *DeploymentEventUpsert) {
+		s.ClearFailureCode()
+	})
+}
+
+// SetAssetIds sets the "asset_ids" field.
+func (u *DeploymentEventUpsertOne) SetAssetIds(v []string) *DeploymentEventUpsertOne {
+	return u.Update(func(s *DeploymentEventUpsert) {
+		s.SetAssetIds(v)
+	})
+}
+
+// UpdateAssetIds sets the "asset_ids" field to the value that was provided on create.
+func (u *DeploymentEventUpsertOne) UpdateAssetIds() *DeploymentEventUpsertOne {
+	return u.Update(func(s *DeploymentEventUpsert) {
+		s.UpdateAssetIds()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *DeploymentEventUpsertOne) SetUpdatedAt(v time.Time) *DeploymentEventUpsertOne {
+	return u.Update(func(s *DeploymentEventUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *DeploymentEventUpsertOne) UpdateUpdatedAt() *DeploymentEventUpsertOne {
+	return u.Update(func(s *DeploymentEventUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *DeploymentEventUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for DeploymentEventCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *DeploymentEventUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *DeploymentEventUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: DeploymentEventUpsertOne.ID is not supported by MySQL driver. Use DeploymentEventUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *DeploymentEventUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // DeploymentEventCreateBulk is the builder for creating many DeploymentEvent entities in bulk.
 type DeploymentEventCreateBulk struct {
 	config
 	err      error
 	builders []*DeploymentEventCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the DeploymentEvent entities in the database.
@@ -395,6 +774,7 @@ func (_c *DeploymentEventCreateBulk) Save(ctx context.Context) ([]*DeploymentEve
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -441,6 +821,257 @@ func (_c *DeploymentEventCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *DeploymentEventCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.DeploymentEvent.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.DeploymentEventUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *DeploymentEventCreateBulk) OnConflict(opts ...sql.ConflictOption) *DeploymentEventUpsertBulk {
+	_c.conflict = opts
+	return &DeploymentEventUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.DeploymentEvent.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *DeploymentEventCreateBulk) OnConflictColumns(columns ...string) *DeploymentEventUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &DeploymentEventUpsertBulk{
+		create: _c,
+	}
+}
+
+// DeploymentEventUpsertBulk is the builder for "upsert"-ing
+// a bulk of DeploymentEvent nodes.
+type DeploymentEventUpsertBulk struct {
+	create *DeploymentEventCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.DeploymentEvent.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(deploymentevent.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *DeploymentEventUpsertBulk) UpdateNewValues() *DeploymentEventUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(deploymentevent.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(deploymentevent.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.SourceAppID(); exists {
+				s.SetIgnore(deploymentevent.FieldSourceAppID)
+			}
+			if _, exists := b.mutation.ExternalID(); exists {
+				s.SetIgnore(deploymentevent.FieldExternalID)
+			}
+			if _, exists := b.mutation.Kind(); exists {
+				s.SetIgnore(deploymentevent.FieldKind)
+			}
+			if _, exists := b.mutation.DeployedAt(); exists {
+				s.SetIgnore(deploymentevent.FieldDeployedAt)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(deploymentevent.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.DeploymentEvent.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *DeploymentEventUpsertBulk) Ignore() *DeploymentEventUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *DeploymentEventUpsertBulk) DoNothing() *DeploymentEventUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the DeploymentEventCreateBulk.OnConflict
+// documentation for more info.
+func (u *DeploymentEventUpsertBulk) Update(set func(*DeploymentEventUpsert)) *DeploymentEventUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&DeploymentEventUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetEnvironment sets the "environment" field.
+func (u *DeploymentEventUpsertBulk) SetEnvironment(v string) *DeploymentEventUpsertBulk {
+	return u.Update(func(s *DeploymentEventUpsert) {
+		s.SetEnvironment(v)
+	})
+}
+
+// UpdateEnvironment sets the "environment" field to the value that was provided on create.
+func (u *DeploymentEventUpsertBulk) UpdateEnvironment() *DeploymentEventUpsertBulk {
+	return u.Update(func(s *DeploymentEventUpsert) {
+		s.UpdateEnvironment()
+	})
+}
+
+// SetURL sets the "url" field.
+func (u *DeploymentEventUpsertBulk) SetURL(v string) *DeploymentEventUpsertBulk {
+	return u.Update(func(s *DeploymentEventUpsert) {
+		s.SetURL(v)
+	})
+}
+
+// UpdateURL sets the "url" field to the value that was provided on create.
+func (u *DeploymentEventUpsertBulk) UpdateURL() *DeploymentEventUpsertBulk {
+	return u.Update(func(s *DeploymentEventUpsert) {
+		s.UpdateURL()
+	})
+}
+
+// ClearURL clears the value of the "url" field.
+func (u *DeploymentEventUpsertBulk) ClearURL() *DeploymentEventUpsertBulk {
+	return u.Update(func(s *DeploymentEventUpsert) {
+		s.ClearURL()
+	})
+}
+
+// SetSha sets the "sha" field.
+func (u *DeploymentEventUpsertBulk) SetSha(v string) *DeploymentEventUpsertBulk {
+	return u.Update(func(s *DeploymentEventUpsert) {
+		s.SetSha(v)
+	})
+}
+
+// UpdateSha sets the "sha" field to the value that was provided on create.
+func (u *DeploymentEventUpsertBulk) UpdateSha() *DeploymentEventUpsertBulk {
+	return u.Update(func(s *DeploymentEventUpsert) {
+		s.UpdateSha()
+	})
+}
+
+// ClearSha clears the value of the "sha" field.
+func (u *DeploymentEventUpsertBulk) ClearSha() *DeploymentEventUpsertBulk {
+	return u.Update(func(s *DeploymentEventUpsert) {
+		s.ClearSha()
+	})
+}
+
+// SetStatus sets the "status" field.
+func (u *DeploymentEventUpsertBulk) SetStatus(v deploymentevent.Status) *DeploymentEventUpsertBulk {
+	return u.Update(func(s *DeploymentEventUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *DeploymentEventUpsertBulk) UpdateStatus() *DeploymentEventUpsertBulk {
+	return u.Update(func(s *DeploymentEventUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetFailureCode sets the "failure_code" field.
+func (u *DeploymentEventUpsertBulk) SetFailureCode(v string) *DeploymentEventUpsertBulk {
+	return u.Update(func(s *DeploymentEventUpsert) {
+		s.SetFailureCode(v)
+	})
+}
+
+// UpdateFailureCode sets the "failure_code" field to the value that was provided on create.
+func (u *DeploymentEventUpsertBulk) UpdateFailureCode() *DeploymentEventUpsertBulk {
+	return u.Update(func(s *DeploymentEventUpsert) {
+		s.UpdateFailureCode()
+	})
+}
+
+// ClearFailureCode clears the value of the "failure_code" field.
+func (u *DeploymentEventUpsertBulk) ClearFailureCode() *DeploymentEventUpsertBulk {
+	return u.Update(func(s *DeploymentEventUpsert) {
+		s.ClearFailureCode()
+	})
+}
+
+// SetAssetIds sets the "asset_ids" field.
+func (u *DeploymentEventUpsertBulk) SetAssetIds(v []string) *DeploymentEventUpsertBulk {
+	return u.Update(func(s *DeploymentEventUpsert) {
+		s.SetAssetIds(v)
+	})
+}
+
+// UpdateAssetIds sets the "asset_ids" field to the value that was provided on create.
+func (u *DeploymentEventUpsertBulk) UpdateAssetIds() *DeploymentEventUpsertBulk {
+	return u.Update(func(s *DeploymentEventUpsert) {
+		s.UpdateAssetIds()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *DeploymentEventUpsertBulk) SetUpdatedAt(v time.Time) *DeploymentEventUpsertBulk {
+	return u.Update(func(s *DeploymentEventUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *DeploymentEventUpsertBulk) UpdateUpdatedAt() *DeploymentEventUpsertBulk {
+	return u.Update(func(s *DeploymentEventUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *DeploymentEventUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the DeploymentEventCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for DeploymentEventCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *DeploymentEventUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

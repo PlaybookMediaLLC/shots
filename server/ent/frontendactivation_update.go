@@ -19,8 +19,9 @@ import (
 // FrontendActivationUpdate is the builder for updating FrontendActivation entities.
 type FrontendActivationUpdate struct {
 	config
-	hooks    []Hook
-	mutation *FrontendActivationMutation
+	hooks     []Hook
+	mutation  *FrontendActivationMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the FrontendActivationUpdate builder.
@@ -117,6 +118,12 @@ func (_u *FrontendActivationUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *FrontendActivationUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *FrontendActivationUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *FrontendActivationUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(frontendactivation.Table, frontendactivation.Columns, sqlgraph.NewFieldSpec(frontendactivation.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -138,6 +145,7 @@ func (_u *FrontendActivationUpdate) sqlSave(ctx context.Context) (_node int, err
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(frontendactivation.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{frontendactivation.Label}
@@ -153,9 +161,10 @@ func (_u *FrontendActivationUpdate) sqlSave(ctx context.Context) (_node int, err
 // FrontendActivationUpdateOne is the builder for updating a single FrontendActivation entity.
 type FrontendActivationUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *FrontendActivationMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *FrontendActivationMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetCommitSha sets the "commit_sha" field.
@@ -259,6 +268,12 @@ func (_u *FrontendActivationUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *FrontendActivationUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *FrontendActivationUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *FrontendActivationUpdateOne) sqlSave(ctx context.Context) (_node *FrontendActivation, err error) {
 	_spec := sqlgraph.NewUpdateSpec(frontendactivation.Table, frontendactivation.Columns, sqlgraph.NewFieldSpec(frontendactivation.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -297,6 +312,7 @@ func (_u *FrontendActivationUpdateOne) sqlSave(ctx context.Context) (_node *Fron
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(frontendactivation.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &FrontendActivation{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

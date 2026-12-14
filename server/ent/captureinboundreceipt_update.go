@@ -18,8 +18,9 @@ import (
 // CaptureInboundReceiptUpdate is the builder for updating CaptureInboundReceipt entities.
 type CaptureInboundReceiptUpdate struct {
 	config
-	hooks    []Hook
-	mutation *CaptureInboundReceiptMutation
+	hooks     []Hook
+	mutation  *CaptureInboundReceiptMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the CaptureInboundReceiptUpdate builder.
@@ -212,6 +213,12 @@ func (_u *CaptureInboundReceiptUpdate) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *CaptureInboundReceiptUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *CaptureInboundReceiptUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *CaptureInboundReceiptUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -263,6 +270,7 @@ func (_u *CaptureInboundReceiptUpdate) sqlSave(ctx context.Context) (_node int, 
 	if value, ok := _u.mutation.ExpiresAt(); ok {
 		_spec.SetField(captureinboundreceipt.FieldExpiresAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{captureinboundreceipt.Label}
@@ -278,9 +286,10 @@ func (_u *CaptureInboundReceiptUpdate) sqlSave(ctx context.Context) (_node int, 
 // CaptureInboundReceiptUpdateOne is the builder for updating a single CaptureInboundReceipt entity.
 type CaptureInboundReceiptUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *CaptureInboundReceiptMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *CaptureInboundReceiptMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -480,6 +489,12 @@ func (_u *CaptureInboundReceiptUpdateOne) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *CaptureInboundReceiptUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *CaptureInboundReceiptUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *CaptureInboundReceiptUpdateOne) sqlSave(ctx context.Context) (_node *CaptureInboundReceipt, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -548,6 +563,7 @@ func (_u *CaptureInboundReceiptUpdateOne) sqlSave(ctx context.Context) (_node *C
 	if value, ok := _u.mutation.ExpiresAt(); ok {
 		_spec.SetField(captureinboundreceipt.FieldExpiresAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &CaptureInboundReceipt{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

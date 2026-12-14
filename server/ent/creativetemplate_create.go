@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/creativetemplate"
@@ -18,6 +20,7 @@ type CreativeTemplateCreate struct {
 	config
 	mutation *CreativeTemplateMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -200,6 +203,7 @@ func (_c *CreativeTemplateCreate) createSpec() (*CreativeTemplate, *sqlgraph.Cre
 		_node = &CreativeTemplate{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(creativetemplate.Table, sqlgraph.NewFieldSpec(creativetemplate.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -235,11 +239,296 @@ func (_c *CreativeTemplateCreate) createSpec() (*CreativeTemplate, *sqlgraph.Cre
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.CreativeTemplate.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.CreativeTemplateUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *CreativeTemplateCreate) OnConflict(opts ...sql.ConflictOption) *CreativeTemplateUpsertOne {
+	_c.conflict = opts
+	return &CreativeTemplateUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.CreativeTemplate.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *CreativeTemplateCreate) OnConflictColumns(columns ...string) *CreativeTemplateUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &CreativeTemplateUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// CreativeTemplateUpsertOne is the builder for "upsert"-ing
+	//  one CreativeTemplate node.
+	CreativeTemplateUpsertOne struct {
+		create *CreativeTemplateCreate
+	}
+
+	// CreativeTemplateUpsert is the "OnConflict" setter.
+	CreativeTemplateUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetName sets the "name" field.
+func (u *CreativeTemplateUpsert) SetName(v string) *CreativeTemplateUpsert {
+	u.Set(creativetemplate.FieldName, v)
+	return u
+}
+
+// UpdateName sets the "name" field to the value that was provided on create.
+func (u *CreativeTemplateUpsert) UpdateName() *CreativeTemplateUpsert {
+	u.SetExcluded(creativetemplate.FieldName)
+	return u
+}
+
+// SetVersion sets the "version" field.
+func (u *CreativeTemplateUpsert) SetVersion(v int) *CreativeTemplateUpsert {
+	u.Set(creativetemplate.FieldVersion, v)
+	return u
+}
+
+// UpdateVersion sets the "version" field to the value that was provided on create.
+func (u *CreativeTemplateUpsert) UpdateVersion() *CreativeTemplateUpsert {
+	u.SetExcluded(creativetemplate.FieldVersion)
+	return u
+}
+
+// AddVersion adds v to the "version" field.
+func (u *CreativeTemplateUpsert) AddVersion(v int) *CreativeTemplateUpsert {
+	u.Add(creativetemplate.FieldVersion, v)
+	return u
+}
+
+// SetDefinition sets the "definition" field.
+func (u *CreativeTemplateUpsert) SetDefinition(v map[string]interface{}) *CreativeTemplateUpsert {
+	u.Set(creativetemplate.FieldDefinition, v)
+	return u
+}
+
+// UpdateDefinition sets the "definition" field to the value that was provided on create.
+func (u *CreativeTemplateUpsert) UpdateDefinition() *CreativeTemplateUpsert {
+	u.SetExcluded(creativetemplate.FieldDefinition)
+	return u
+}
+
+// SetStatus sets the "status" field.
+func (u *CreativeTemplateUpsert) SetStatus(v creativetemplate.Status) *CreativeTemplateUpsert {
+	u.Set(creativetemplate.FieldStatus, v)
+	return u
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *CreativeTemplateUpsert) UpdateStatus() *CreativeTemplateUpsert {
+	u.SetExcluded(creativetemplate.FieldStatus)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *CreativeTemplateUpsert) SetUpdatedAt(v time.Time) *CreativeTemplateUpsert {
+	u.Set(creativetemplate.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *CreativeTemplateUpsert) UpdateUpdatedAt() *CreativeTemplateUpsert {
+	u.SetExcluded(creativetemplate.FieldUpdatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.CreativeTemplate.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(creativetemplate.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *CreativeTemplateUpsertOne) UpdateNewValues() *CreativeTemplateUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(creativetemplate.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(creativetemplate.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(creativetemplate.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.CreativeTemplate.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *CreativeTemplateUpsertOne) Ignore() *CreativeTemplateUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *CreativeTemplateUpsertOne) DoNothing() *CreativeTemplateUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the CreativeTemplateCreate.OnConflict
+// documentation for more info.
+func (u *CreativeTemplateUpsertOne) Update(set func(*CreativeTemplateUpsert)) *CreativeTemplateUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&CreativeTemplateUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetName sets the "name" field.
+func (u *CreativeTemplateUpsertOne) SetName(v string) *CreativeTemplateUpsertOne {
+	return u.Update(func(s *CreativeTemplateUpsert) {
+		s.SetName(v)
+	})
+}
+
+// UpdateName sets the "name" field to the value that was provided on create.
+func (u *CreativeTemplateUpsertOne) UpdateName() *CreativeTemplateUpsertOne {
+	return u.Update(func(s *CreativeTemplateUpsert) {
+		s.UpdateName()
+	})
+}
+
+// SetVersion sets the "version" field.
+func (u *CreativeTemplateUpsertOne) SetVersion(v int) *CreativeTemplateUpsertOne {
+	return u.Update(func(s *CreativeTemplateUpsert) {
+		s.SetVersion(v)
+	})
+}
+
+// AddVersion adds v to the "version" field.
+func (u *CreativeTemplateUpsertOne) AddVersion(v int) *CreativeTemplateUpsertOne {
+	return u.Update(func(s *CreativeTemplateUpsert) {
+		s.AddVersion(v)
+	})
+}
+
+// UpdateVersion sets the "version" field to the value that was provided on create.
+func (u *CreativeTemplateUpsertOne) UpdateVersion() *CreativeTemplateUpsertOne {
+	return u.Update(func(s *CreativeTemplateUpsert) {
+		s.UpdateVersion()
+	})
+}
+
+// SetDefinition sets the "definition" field.
+func (u *CreativeTemplateUpsertOne) SetDefinition(v map[string]interface{}) *CreativeTemplateUpsertOne {
+	return u.Update(func(s *CreativeTemplateUpsert) {
+		s.SetDefinition(v)
+	})
+}
+
+// UpdateDefinition sets the "definition" field to the value that was provided on create.
+func (u *CreativeTemplateUpsertOne) UpdateDefinition() *CreativeTemplateUpsertOne {
+	return u.Update(func(s *CreativeTemplateUpsert) {
+		s.UpdateDefinition()
+	})
+}
+
+// SetStatus sets the "status" field.
+func (u *CreativeTemplateUpsertOne) SetStatus(v creativetemplate.Status) *CreativeTemplateUpsertOne {
+	return u.Update(func(s *CreativeTemplateUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *CreativeTemplateUpsertOne) UpdateStatus() *CreativeTemplateUpsertOne {
+	return u.Update(func(s *CreativeTemplateUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *CreativeTemplateUpsertOne) SetUpdatedAt(v time.Time) *CreativeTemplateUpsertOne {
+	return u.Update(func(s *CreativeTemplateUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *CreativeTemplateUpsertOne) UpdateUpdatedAt() *CreativeTemplateUpsertOne {
+	return u.Update(func(s *CreativeTemplateUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *CreativeTemplateUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for CreativeTemplateCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *CreativeTemplateUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *CreativeTemplateUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: CreativeTemplateUpsertOne.ID is not supported by MySQL driver. Use CreativeTemplateUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *CreativeTemplateUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // CreativeTemplateCreateBulk is the builder for creating many CreativeTemplate entities in bulk.
 type CreativeTemplateCreateBulk struct {
 	config
 	err      error
 	builders []*CreativeTemplateCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the CreativeTemplate entities in the database.
@@ -269,6 +558,7 @@ func (_c *CreativeTemplateCreateBulk) Save(ctx context.Context) ([]*CreativeTemp
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -315,6 +605,203 @@ func (_c *CreativeTemplateCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *CreativeTemplateCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.CreativeTemplate.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.CreativeTemplateUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *CreativeTemplateCreateBulk) OnConflict(opts ...sql.ConflictOption) *CreativeTemplateUpsertBulk {
+	_c.conflict = opts
+	return &CreativeTemplateUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.CreativeTemplate.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *CreativeTemplateCreateBulk) OnConflictColumns(columns ...string) *CreativeTemplateUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &CreativeTemplateUpsertBulk{
+		create: _c,
+	}
+}
+
+// CreativeTemplateUpsertBulk is the builder for "upsert"-ing
+// a bulk of CreativeTemplate nodes.
+type CreativeTemplateUpsertBulk struct {
+	create *CreativeTemplateCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.CreativeTemplate.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(creativetemplate.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *CreativeTemplateUpsertBulk) UpdateNewValues() *CreativeTemplateUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(creativetemplate.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(creativetemplate.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(creativetemplate.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.CreativeTemplate.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *CreativeTemplateUpsertBulk) Ignore() *CreativeTemplateUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *CreativeTemplateUpsertBulk) DoNothing() *CreativeTemplateUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the CreativeTemplateCreateBulk.OnConflict
+// documentation for more info.
+func (u *CreativeTemplateUpsertBulk) Update(set func(*CreativeTemplateUpsert)) *CreativeTemplateUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&CreativeTemplateUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetName sets the "name" field.
+func (u *CreativeTemplateUpsertBulk) SetName(v string) *CreativeTemplateUpsertBulk {
+	return u.Update(func(s *CreativeTemplateUpsert) {
+		s.SetName(v)
+	})
+}
+
+// UpdateName sets the "name" field to the value that was provided on create.
+func (u *CreativeTemplateUpsertBulk) UpdateName() *CreativeTemplateUpsertBulk {
+	return u.Update(func(s *CreativeTemplateUpsert) {
+		s.UpdateName()
+	})
+}
+
+// SetVersion sets the "version" field.
+func (u *CreativeTemplateUpsertBulk) SetVersion(v int) *CreativeTemplateUpsertBulk {
+	return u.Update(func(s *CreativeTemplateUpsert) {
+		s.SetVersion(v)
+	})
+}
+
+// AddVersion adds v to the "version" field.
+func (u *CreativeTemplateUpsertBulk) AddVersion(v int) *CreativeTemplateUpsertBulk {
+	return u.Update(func(s *CreativeTemplateUpsert) {
+		s.AddVersion(v)
+	})
+}
+
+// UpdateVersion sets the "version" field to the value that was provided on create.
+func (u *CreativeTemplateUpsertBulk) UpdateVersion() *CreativeTemplateUpsertBulk {
+	return u.Update(func(s *CreativeTemplateUpsert) {
+		s.UpdateVersion()
+	})
+}
+
+// SetDefinition sets the "definition" field.
+func (u *CreativeTemplateUpsertBulk) SetDefinition(v map[string]interface{}) *CreativeTemplateUpsertBulk {
+	return u.Update(func(s *CreativeTemplateUpsert) {
+		s.SetDefinition(v)
+	})
+}
+
+// UpdateDefinition sets the "definition" field to the value that was provided on create.
+func (u *CreativeTemplateUpsertBulk) UpdateDefinition() *CreativeTemplateUpsertBulk {
+	return u.Update(func(s *CreativeTemplateUpsert) {
+		s.UpdateDefinition()
+	})
+}
+
+// SetStatus sets the "status" field.
+func (u *CreativeTemplateUpsertBulk) SetStatus(v creativetemplate.Status) *CreativeTemplateUpsertBulk {
+	return u.Update(func(s *CreativeTemplateUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *CreativeTemplateUpsertBulk) UpdateStatus() *CreativeTemplateUpsertBulk {
+	return u.Update(func(s *CreativeTemplateUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *CreativeTemplateUpsertBulk) SetUpdatedAt(v time.Time) *CreativeTemplateUpsertBulk {
+	return u.Update(func(s *CreativeTemplateUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *CreativeTemplateUpsertBulk) UpdateUpdatedAt() *CreativeTemplateUpsertBulk {
+	return u.Update(func(s *CreativeTemplateUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *CreativeTemplateUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the CreativeTemplateCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for CreativeTemplateCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *CreativeTemplateUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

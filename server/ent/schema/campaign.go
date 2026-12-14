@@ -3,6 +3,7 @@ package schema
 import (
 	"time"
 
+	"entgo.io/contrib/entgql"
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/entsql"
 	"entgo.io/ent/schema"
@@ -14,7 +15,11 @@ import (
 type Campaign struct{ ent.Schema }
 
 func (Campaign) Annotations() []schema.Annotation {
-	return []schema.Annotation{entsql.Annotation{Table: "campaign"}}
+	return []schema.Annotation{
+		entsql.Annotation{Table: "campaign"},
+		entgql.RelayConnection(),
+		entgql.QueryField("campaigns"),
+	}
 }
 
 func (Campaign) Fields() []ent.Field {
@@ -32,7 +37,7 @@ func (Campaign) Fields() []ent.Field {
 		field.String("created_by_user_id").StorageKey("createdByUserId").Optional().Nillable(),
 		// The caller's Idempotency-Key: a retried create returns this campaign.
 		field.String("idempotency_key").StorageKey("idempotencyKey").Optional().Nillable().Immutable(),
-		field.Time("created_at").StorageKey("createdAt").Default(time.Now).Immutable(),
+		field.Time("created_at").StorageKey("createdAt").Default(time.Now).Immutable().Annotations(entgql.OrderField("CREATED_AT")),
 		field.Time("updated_at").StorageKey("updatedAt").Default(time.Now).UpdateDefault(time.Now),
 	}
 }

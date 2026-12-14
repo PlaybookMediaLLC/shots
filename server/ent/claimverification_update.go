@@ -17,8 +17,9 @@ import (
 // ClaimVerificationUpdate is the builder for updating ClaimVerification entities.
 type ClaimVerificationUpdate struct {
 	config
-	hooks    []Hook
-	mutation *ClaimVerificationMutation
+	hooks     []Hook
+	mutation  *ClaimVerificationMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the ClaimVerificationUpdate builder.
@@ -59,6 +60,12 @@ func (_u *ClaimVerificationUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *ClaimVerificationUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ClaimVerificationUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *ClaimVerificationUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(claimverification.Table, claimverification.Columns, sqlgraph.NewFieldSpec(claimverification.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -71,6 +78,7 @@ func (_u *ClaimVerificationUpdate) sqlSave(ctx context.Context) (_node int, err 
 	if _u.mutation.SupersedesIDCleared() {
 		_spec.ClearField(claimverification.FieldSupersedesID, field.TypeString)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{claimverification.Label}
@@ -86,9 +94,10 @@ func (_u *ClaimVerificationUpdate) sqlSave(ctx context.Context) (_node int, err 
 // ClaimVerificationUpdateOne is the builder for updating a single ClaimVerification entity.
 type ClaimVerificationUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *ClaimVerificationMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *ClaimVerificationMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Mutation returns the ClaimVerificationMutation object of the builder.
@@ -136,6 +145,12 @@ func (_u *ClaimVerificationUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *ClaimVerificationUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ClaimVerificationUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *ClaimVerificationUpdateOne) sqlSave(ctx context.Context) (_node *ClaimVerification, err error) {
 	_spec := sqlgraph.NewUpdateSpec(claimverification.Table, claimverification.Columns, sqlgraph.NewFieldSpec(claimverification.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -165,6 +180,7 @@ func (_u *ClaimVerificationUpdateOne) sqlSave(ctx context.Context) (_node *Claim
 	if _u.mutation.SupersedesIDCleared() {
 		_spec.ClearField(claimverification.FieldSupersedesID, field.TypeString)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &ClaimVerification{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

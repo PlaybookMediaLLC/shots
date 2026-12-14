@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releaseevidence"
@@ -18,6 +20,7 @@ type ReleaseEvidenceCreate struct {
 	config
 	mutation *ReleaseEvidenceMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -162,6 +165,7 @@ func (_c *ReleaseEvidenceCreate) createSpec() (*ReleaseEvidence, *sqlgraph.Creat
 		_node = &ReleaseEvidence{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(releaseevidence.Table, sqlgraph.NewFieldSpec(releaseevidence.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -193,11 +197,165 @@ func (_c *ReleaseEvidenceCreate) createSpec() (*ReleaseEvidence, *sqlgraph.Creat
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.ReleaseEvidence.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.ReleaseEvidenceUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *ReleaseEvidenceCreate) OnConflict(opts ...sql.ConflictOption) *ReleaseEvidenceUpsertOne {
+	_c.conflict = opts
+	return &ReleaseEvidenceUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.ReleaseEvidence.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *ReleaseEvidenceCreate) OnConflictColumns(columns ...string) *ReleaseEvidenceUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &ReleaseEvidenceUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// ReleaseEvidenceUpsertOne is the builder for "upsert"-ing
+	//  one ReleaseEvidence node.
+	ReleaseEvidenceUpsertOne struct {
+		create *ReleaseEvidenceCreate
+	}
+
+	// ReleaseEvidenceUpsert is the "OnConflict" setter.
+	ReleaseEvidenceUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.ReleaseEvidence.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(releaseevidence.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *ReleaseEvidenceUpsertOne) UpdateNewValues() *ReleaseEvidenceUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(releaseevidence.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(releaseevidence.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.ReleaseID(); exists {
+			s.SetIgnore(releaseevidence.FieldReleaseID)
+		}
+		if _, exists := u.create.mutation.EvidenceVersionID(); exists {
+			s.SetIgnore(releaseevidence.FieldEvidenceVersionID)
+		}
+		if _, exists := u.create.mutation.Purpose(); exists {
+			s.SetIgnore(releaseevidence.FieldPurpose)
+		}
+		if _, exists := u.create.mutation.AttachedByUserID(); exists {
+			s.SetIgnore(releaseevidence.FieldAttachedByUserID)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(releaseevidence.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.ReleaseEvidence.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *ReleaseEvidenceUpsertOne) Ignore() *ReleaseEvidenceUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *ReleaseEvidenceUpsertOne) DoNothing() *ReleaseEvidenceUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the ReleaseEvidenceCreate.OnConflict
+// documentation for more info.
+func (u *ReleaseEvidenceUpsertOne) Update(set func(*ReleaseEvidenceUpsert)) *ReleaseEvidenceUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&ReleaseEvidenceUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// Exec executes the query.
+func (u *ReleaseEvidenceUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for ReleaseEvidenceCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *ReleaseEvidenceUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *ReleaseEvidenceUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: ReleaseEvidenceUpsertOne.ID is not supported by MySQL driver. Use ReleaseEvidenceUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *ReleaseEvidenceUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // ReleaseEvidenceCreateBulk is the builder for creating many ReleaseEvidence entities in bulk.
 type ReleaseEvidenceCreateBulk struct {
 	config
 	err      error
 	builders []*ReleaseEvidenceCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the ReleaseEvidence entities in the database.
@@ -227,6 +385,7 @@ func (_c *ReleaseEvidenceCreateBulk) Save(ctx context.Context) ([]*ReleaseEviden
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -273,6 +432,138 @@ func (_c *ReleaseEvidenceCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *ReleaseEvidenceCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.ReleaseEvidence.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.ReleaseEvidenceUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *ReleaseEvidenceCreateBulk) OnConflict(opts ...sql.ConflictOption) *ReleaseEvidenceUpsertBulk {
+	_c.conflict = opts
+	return &ReleaseEvidenceUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.ReleaseEvidence.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *ReleaseEvidenceCreateBulk) OnConflictColumns(columns ...string) *ReleaseEvidenceUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &ReleaseEvidenceUpsertBulk{
+		create: _c,
+	}
+}
+
+// ReleaseEvidenceUpsertBulk is the builder for "upsert"-ing
+// a bulk of ReleaseEvidence nodes.
+type ReleaseEvidenceUpsertBulk struct {
+	create *ReleaseEvidenceCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.ReleaseEvidence.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(releaseevidence.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *ReleaseEvidenceUpsertBulk) UpdateNewValues() *ReleaseEvidenceUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(releaseevidence.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(releaseevidence.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.ReleaseID(); exists {
+				s.SetIgnore(releaseevidence.FieldReleaseID)
+			}
+			if _, exists := b.mutation.EvidenceVersionID(); exists {
+				s.SetIgnore(releaseevidence.FieldEvidenceVersionID)
+			}
+			if _, exists := b.mutation.Purpose(); exists {
+				s.SetIgnore(releaseevidence.FieldPurpose)
+			}
+			if _, exists := b.mutation.AttachedByUserID(); exists {
+				s.SetIgnore(releaseevidence.FieldAttachedByUserID)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(releaseevidence.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.ReleaseEvidence.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *ReleaseEvidenceUpsertBulk) Ignore() *ReleaseEvidenceUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *ReleaseEvidenceUpsertBulk) DoNothing() *ReleaseEvidenceUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the ReleaseEvidenceCreateBulk.OnConflict
+// documentation for more info.
+func (u *ReleaseEvidenceUpsertBulk) Update(set func(*ReleaseEvidenceUpsert)) *ReleaseEvidenceUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&ReleaseEvidenceUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// Exec executes the query.
+func (u *ReleaseEvidenceUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the ReleaseEvidenceCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for ReleaseEvidenceCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *ReleaseEvidenceUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

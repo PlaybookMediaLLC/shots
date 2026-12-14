@@ -18,8 +18,9 @@ import (
 // DocSyncBindingUpdate is the builder for updating DocSyncBinding entities.
 type DocSyncBindingUpdate struct {
 	config
-	hooks    []Hook
-	mutation *DocSyncBindingMutation
+	hooks     []Hook
+	mutation  *DocSyncBindingMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the DocSyncBindingUpdate builder.
@@ -219,6 +220,12 @@ func (_u *DocSyncBindingUpdate) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *DocSyncBindingUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *DocSyncBindingUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *DocSyncBindingUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -264,6 +271,7 @@ func (_u *DocSyncBindingUpdate) sqlSave(ctx context.Context) (_node int, err err
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(docsyncbinding.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{docsyncbinding.Label}
@@ -279,9 +287,10 @@ func (_u *DocSyncBindingUpdate) sqlSave(ctx context.Context) (_node int, err err
 // DocSyncBindingUpdateOne is the builder for updating a single DocSyncBinding entity.
 type DocSyncBindingUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *DocSyncBindingMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *DocSyncBindingMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetDisplayName sets the "display_name" field.
@@ -488,6 +497,12 @@ func (_u *DocSyncBindingUpdateOne) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *DocSyncBindingUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *DocSyncBindingUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *DocSyncBindingUpdateOne) sqlSave(ctx context.Context) (_node *DocSyncBinding, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -550,6 +565,7 @@ func (_u *DocSyncBindingUpdateOne) sqlSave(ctx context.Context) (_node *DocSyncB
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(docsyncbinding.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &DocSyncBinding{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

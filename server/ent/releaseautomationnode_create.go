@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releaseautomationnode"
@@ -19,6 +21,7 @@ type ReleaseAutomationNodeCreate struct {
 	config
 	mutation *ReleaseAutomationNodeMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -293,6 +296,7 @@ func (_c *ReleaseAutomationNodeCreate) createSpec() (*ReleaseAutomationNode, *sq
 		_node = &ReleaseAutomationNode{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(releaseautomationnode.Table, sqlgraph.NewFieldSpec(releaseautomationnode.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -352,11 +356,422 @@ func (_c *ReleaseAutomationNodeCreate) createSpec() (*ReleaseAutomationNode, *sq
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.ReleaseAutomationNode.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.ReleaseAutomationNodeUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *ReleaseAutomationNodeCreate) OnConflict(opts ...sql.ConflictOption) *ReleaseAutomationNodeUpsertOne {
+	_c.conflict = opts
+	return &ReleaseAutomationNodeUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.ReleaseAutomationNode.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *ReleaseAutomationNodeCreate) OnConflictColumns(columns ...string) *ReleaseAutomationNodeUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &ReleaseAutomationNodeUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// ReleaseAutomationNodeUpsertOne is the builder for "upsert"-ing
+	//  one ReleaseAutomationNode node.
+	ReleaseAutomationNodeUpsertOne struct {
+		create *ReleaseAutomationNodeCreate
+	}
+
+	// ReleaseAutomationNodeUpsert is the "OnConflict" setter.
+	ReleaseAutomationNodeUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetStatus sets the "status" field.
+func (u *ReleaseAutomationNodeUpsert) SetStatus(v string) *ReleaseAutomationNodeUpsert {
+	u.Set(releaseautomationnode.FieldStatus, v)
+	return u
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *ReleaseAutomationNodeUpsert) UpdateStatus() *ReleaseAutomationNodeUpsert {
+	u.SetExcluded(releaseautomationnode.FieldStatus)
+	return u
+}
+
+// SetAttempts sets the "attempts" field.
+func (u *ReleaseAutomationNodeUpsert) SetAttempts(v int) *ReleaseAutomationNodeUpsert {
+	u.Set(releaseautomationnode.FieldAttempts, v)
+	return u
+}
+
+// UpdateAttempts sets the "attempts" field to the value that was provided on create.
+func (u *ReleaseAutomationNodeUpsert) UpdateAttempts() *ReleaseAutomationNodeUpsert {
+	u.SetExcluded(releaseautomationnode.FieldAttempts)
+	return u
+}
+
+// AddAttempts adds v to the "attempts" field.
+func (u *ReleaseAutomationNodeUpsert) AddAttempts(v int) *ReleaseAutomationNodeUpsert {
+	u.Add(releaseautomationnode.FieldAttempts, v)
+	return u
+}
+
+// SetFailureCode sets the "failure_code" field.
+func (u *ReleaseAutomationNodeUpsert) SetFailureCode(v string) *ReleaseAutomationNodeUpsert {
+	u.Set(releaseautomationnode.FieldFailureCode, v)
+	return u
+}
+
+// UpdateFailureCode sets the "failure_code" field to the value that was provided on create.
+func (u *ReleaseAutomationNodeUpsert) UpdateFailureCode() *ReleaseAutomationNodeUpsert {
+	u.SetExcluded(releaseautomationnode.FieldFailureCode)
+	return u
+}
+
+// SetDecision sets the "decision" field.
+func (u *ReleaseAutomationNodeUpsert) SetDecision(v releaseautomation.Decision) *ReleaseAutomationNodeUpsert {
+	u.Set(releaseautomationnode.FieldDecision, v)
+	return u
+}
+
+// UpdateDecision sets the "decision" field to the value that was provided on create.
+func (u *ReleaseAutomationNodeUpsert) UpdateDecision() *ReleaseAutomationNodeUpsert {
+	u.SetExcluded(releaseautomationnode.FieldDecision)
+	return u
+}
+
+// ClearDecision clears the value of the "decision" field.
+func (u *ReleaseAutomationNodeUpsert) ClearDecision() *ReleaseAutomationNodeUpsert {
+	u.SetNull(releaseautomationnode.FieldDecision)
+	return u
+}
+
+// SetOutputs sets the "outputs" field.
+func (u *ReleaseAutomationNodeUpsert) SetOutputs(v releaseautomation.Outputs) *ReleaseAutomationNodeUpsert {
+	u.Set(releaseautomationnode.FieldOutputs, v)
+	return u
+}
+
+// UpdateOutputs sets the "outputs" field to the value that was provided on create.
+func (u *ReleaseAutomationNodeUpsert) UpdateOutputs() *ReleaseAutomationNodeUpsert {
+	u.SetExcluded(releaseautomationnode.FieldOutputs)
+	return u
+}
+
+// SetGeneration sets the "generation" field.
+func (u *ReleaseAutomationNodeUpsert) SetGeneration(v *releaseautomation.Generation) *ReleaseAutomationNodeUpsert {
+	u.Set(releaseautomationnode.FieldGeneration, v)
+	return u
+}
+
+// UpdateGeneration sets the "generation" field to the value that was provided on create.
+func (u *ReleaseAutomationNodeUpsert) UpdateGeneration() *ReleaseAutomationNodeUpsert {
+	u.SetExcluded(releaseautomationnode.FieldGeneration)
+	return u
+}
+
+// ClearGeneration clears the value of the "generation" field.
+func (u *ReleaseAutomationNodeUpsert) ClearGeneration() *ReleaseAutomationNodeUpsert {
+	u.SetNull(releaseautomationnode.FieldGeneration)
+	return u
+}
+
+// SetCharged sets the "charged" field.
+func (u *ReleaseAutomationNodeUpsert) SetCharged(v bool) *ReleaseAutomationNodeUpsert {
+	u.Set(releaseautomationnode.FieldCharged, v)
+	return u
+}
+
+// UpdateCharged sets the "charged" field to the value that was provided on create.
+func (u *ReleaseAutomationNodeUpsert) UpdateCharged() *ReleaseAutomationNodeUpsert {
+	u.SetExcluded(releaseautomationnode.FieldCharged)
+	return u
+}
+
+// SetCompletedAt sets the "completed_at" field.
+func (u *ReleaseAutomationNodeUpsert) SetCompletedAt(v time.Time) *ReleaseAutomationNodeUpsert {
+	u.Set(releaseautomationnode.FieldCompletedAt, v)
+	return u
+}
+
+// UpdateCompletedAt sets the "completed_at" field to the value that was provided on create.
+func (u *ReleaseAutomationNodeUpsert) UpdateCompletedAt() *ReleaseAutomationNodeUpsert {
+	u.SetExcluded(releaseautomationnode.FieldCompletedAt)
+	return u
+}
+
+// ClearCompletedAt clears the value of the "completed_at" field.
+func (u *ReleaseAutomationNodeUpsert) ClearCompletedAt() *ReleaseAutomationNodeUpsert {
+	u.SetNull(releaseautomationnode.FieldCompletedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.ReleaseAutomationNode.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(releaseautomationnode.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *ReleaseAutomationNodeUpsertOne) UpdateNewValues() *ReleaseAutomationNodeUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(releaseautomationnode.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(releaseautomationnode.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.RunID(); exists {
+			s.SetIgnore(releaseautomationnode.FieldRunID)
+		}
+		if _, exists := u.create.mutation.NodeID(); exists {
+			s.SetIgnore(releaseautomationnode.FieldNodeID)
+		}
+		if _, exists := u.create.mutation.ActionKey(); exists {
+			s.SetIgnore(releaseautomationnode.FieldActionKey)
+		}
+		if _, exists := u.create.mutation.StartedAt(); exists {
+			s.SetIgnore(releaseautomationnode.FieldStartedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.ReleaseAutomationNode.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *ReleaseAutomationNodeUpsertOne) Ignore() *ReleaseAutomationNodeUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *ReleaseAutomationNodeUpsertOne) DoNothing() *ReleaseAutomationNodeUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the ReleaseAutomationNodeCreate.OnConflict
+// documentation for more info.
+func (u *ReleaseAutomationNodeUpsertOne) Update(set func(*ReleaseAutomationNodeUpsert)) *ReleaseAutomationNodeUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&ReleaseAutomationNodeUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetStatus sets the "status" field.
+func (u *ReleaseAutomationNodeUpsertOne) SetStatus(v string) *ReleaseAutomationNodeUpsertOne {
+	return u.Update(func(s *ReleaseAutomationNodeUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *ReleaseAutomationNodeUpsertOne) UpdateStatus() *ReleaseAutomationNodeUpsertOne {
+	return u.Update(func(s *ReleaseAutomationNodeUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetAttempts sets the "attempts" field.
+func (u *ReleaseAutomationNodeUpsertOne) SetAttempts(v int) *ReleaseAutomationNodeUpsertOne {
+	return u.Update(func(s *ReleaseAutomationNodeUpsert) {
+		s.SetAttempts(v)
+	})
+}
+
+// AddAttempts adds v to the "attempts" field.
+func (u *ReleaseAutomationNodeUpsertOne) AddAttempts(v int) *ReleaseAutomationNodeUpsertOne {
+	return u.Update(func(s *ReleaseAutomationNodeUpsert) {
+		s.AddAttempts(v)
+	})
+}
+
+// UpdateAttempts sets the "attempts" field to the value that was provided on create.
+func (u *ReleaseAutomationNodeUpsertOne) UpdateAttempts() *ReleaseAutomationNodeUpsertOne {
+	return u.Update(func(s *ReleaseAutomationNodeUpsert) {
+		s.UpdateAttempts()
+	})
+}
+
+// SetFailureCode sets the "failure_code" field.
+func (u *ReleaseAutomationNodeUpsertOne) SetFailureCode(v string) *ReleaseAutomationNodeUpsertOne {
+	return u.Update(func(s *ReleaseAutomationNodeUpsert) {
+		s.SetFailureCode(v)
+	})
+}
+
+// UpdateFailureCode sets the "failure_code" field to the value that was provided on create.
+func (u *ReleaseAutomationNodeUpsertOne) UpdateFailureCode() *ReleaseAutomationNodeUpsertOne {
+	return u.Update(func(s *ReleaseAutomationNodeUpsert) {
+		s.UpdateFailureCode()
+	})
+}
+
+// SetDecision sets the "decision" field.
+func (u *ReleaseAutomationNodeUpsertOne) SetDecision(v releaseautomation.Decision) *ReleaseAutomationNodeUpsertOne {
+	return u.Update(func(s *ReleaseAutomationNodeUpsert) {
+		s.SetDecision(v)
+	})
+}
+
+// UpdateDecision sets the "decision" field to the value that was provided on create.
+func (u *ReleaseAutomationNodeUpsertOne) UpdateDecision() *ReleaseAutomationNodeUpsertOne {
+	return u.Update(func(s *ReleaseAutomationNodeUpsert) {
+		s.UpdateDecision()
+	})
+}
+
+// ClearDecision clears the value of the "decision" field.
+func (u *ReleaseAutomationNodeUpsertOne) ClearDecision() *ReleaseAutomationNodeUpsertOne {
+	return u.Update(func(s *ReleaseAutomationNodeUpsert) {
+		s.ClearDecision()
+	})
+}
+
+// SetOutputs sets the "outputs" field.
+func (u *ReleaseAutomationNodeUpsertOne) SetOutputs(v releaseautomation.Outputs) *ReleaseAutomationNodeUpsertOne {
+	return u.Update(func(s *ReleaseAutomationNodeUpsert) {
+		s.SetOutputs(v)
+	})
+}
+
+// UpdateOutputs sets the "outputs" field to the value that was provided on create.
+func (u *ReleaseAutomationNodeUpsertOne) UpdateOutputs() *ReleaseAutomationNodeUpsertOne {
+	return u.Update(func(s *ReleaseAutomationNodeUpsert) {
+		s.UpdateOutputs()
+	})
+}
+
+// SetGeneration sets the "generation" field.
+func (u *ReleaseAutomationNodeUpsertOne) SetGeneration(v *releaseautomation.Generation) *ReleaseAutomationNodeUpsertOne {
+	return u.Update(func(s *ReleaseAutomationNodeUpsert) {
+		s.SetGeneration(v)
+	})
+}
+
+// UpdateGeneration sets the "generation" field to the value that was provided on create.
+func (u *ReleaseAutomationNodeUpsertOne) UpdateGeneration() *ReleaseAutomationNodeUpsertOne {
+	return u.Update(func(s *ReleaseAutomationNodeUpsert) {
+		s.UpdateGeneration()
+	})
+}
+
+// ClearGeneration clears the value of the "generation" field.
+func (u *ReleaseAutomationNodeUpsertOne) ClearGeneration() *ReleaseAutomationNodeUpsertOne {
+	return u.Update(func(s *ReleaseAutomationNodeUpsert) {
+		s.ClearGeneration()
+	})
+}
+
+// SetCharged sets the "charged" field.
+func (u *ReleaseAutomationNodeUpsertOne) SetCharged(v bool) *ReleaseAutomationNodeUpsertOne {
+	return u.Update(func(s *ReleaseAutomationNodeUpsert) {
+		s.SetCharged(v)
+	})
+}
+
+// UpdateCharged sets the "charged" field to the value that was provided on create.
+func (u *ReleaseAutomationNodeUpsertOne) UpdateCharged() *ReleaseAutomationNodeUpsertOne {
+	return u.Update(func(s *ReleaseAutomationNodeUpsert) {
+		s.UpdateCharged()
+	})
+}
+
+// SetCompletedAt sets the "completed_at" field.
+func (u *ReleaseAutomationNodeUpsertOne) SetCompletedAt(v time.Time) *ReleaseAutomationNodeUpsertOne {
+	return u.Update(func(s *ReleaseAutomationNodeUpsert) {
+		s.SetCompletedAt(v)
+	})
+}
+
+// UpdateCompletedAt sets the "completed_at" field to the value that was provided on create.
+func (u *ReleaseAutomationNodeUpsertOne) UpdateCompletedAt() *ReleaseAutomationNodeUpsertOne {
+	return u.Update(func(s *ReleaseAutomationNodeUpsert) {
+		s.UpdateCompletedAt()
+	})
+}
+
+// ClearCompletedAt clears the value of the "completed_at" field.
+func (u *ReleaseAutomationNodeUpsertOne) ClearCompletedAt() *ReleaseAutomationNodeUpsertOne {
+	return u.Update(func(s *ReleaseAutomationNodeUpsert) {
+		s.ClearCompletedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *ReleaseAutomationNodeUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for ReleaseAutomationNodeCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *ReleaseAutomationNodeUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *ReleaseAutomationNodeUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: ReleaseAutomationNodeUpsertOne.ID is not supported by MySQL driver. Use ReleaseAutomationNodeUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *ReleaseAutomationNodeUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // ReleaseAutomationNodeCreateBulk is the builder for creating many ReleaseAutomationNode entities in bulk.
 type ReleaseAutomationNodeCreateBulk struct {
 	config
 	err      error
 	builders []*ReleaseAutomationNodeCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the ReleaseAutomationNode entities in the database.
@@ -386,6 +801,7 @@ func (_c *ReleaseAutomationNodeCreateBulk) Save(ctx context.Context) ([]*Release
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -432,6 +848,275 @@ func (_c *ReleaseAutomationNodeCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *ReleaseAutomationNodeCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.ReleaseAutomationNode.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.ReleaseAutomationNodeUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *ReleaseAutomationNodeCreateBulk) OnConflict(opts ...sql.ConflictOption) *ReleaseAutomationNodeUpsertBulk {
+	_c.conflict = opts
+	return &ReleaseAutomationNodeUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.ReleaseAutomationNode.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *ReleaseAutomationNodeCreateBulk) OnConflictColumns(columns ...string) *ReleaseAutomationNodeUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &ReleaseAutomationNodeUpsertBulk{
+		create: _c,
+	}
+}
+
+// ReleaseAutomationNodeUpsertBulk is the builder for "upsert"-ing
+// a bulk of ReleaseAutomationNode nodes.
+type ReleaseAutomationNodeUpsertBulk struct {
+	create *ReleaseAutomationNodeCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.ReleaseAutomationNode.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(releaseautomationnode.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *ReleaseAutomationNodeUpsertBulk) UpdateNewValues() *ReleaseAutomationNodeUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(releaseautomationnode.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(releaseautomationnode.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.RunID(); exists {
+				s.SetIgnore(releaseautomationnode.FieldRunID)
+			}
+			if _, exists := b.mutation.NodeID(); exists {
+				s.SetIgnore(releaseautomationnode.FieldNodeID)
+			}
+			if _, exists := b.mutation.ActionKey(); exists {
+				s.SetIgnore(releaseautomationnode.FieldActionKey)
+			}
+			if _, exists := b.mutation.StartedAt(); exists {
+				s.SetIgnore(releaseautomationnode.FieldStartedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.ReleaseAutomationNode.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *ReleaseAutomationNodeUpsertBulk) Ignore() *ReleaseAutomationNodeUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *ReleaseAutomationNodeUpsertBulk) DoNothing() *ReleaseAutomationNodeUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the ReleaseAutomationNodeCreateBulk.OnConflict
+// documentation for more info.
+func (u *ReleaseAutomationNodeUpsertBulk) Update(set func(*ReleaseAutomationNodeUpsert)) *ReleaseAutomationNodeUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&ReleaseAutomationNodeUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetStatus sets the "status" field.
+func (u *ReleaseAutomationNodeUpsertBulk) SetStatus(v string) *ReleaseAutomationNodeUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationNodeUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *ReleaseAutomationNodeUpsertBulk) UpdateStatus() *ReleaseAutomationNodeUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationNodeUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetAttempts sets the "attempts" field.
+func (u *ReleaseAutomationNodeUpsertBulk) SetAttempts(v int) *ReleaseAutomationNodeUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationNodeUpsert) {
+		s.SetAttempts(v)
+	})
+}
+
+// AddAttempts adds v to the "attempts" field.
+func (u *ReleaseAutomationNodeUpsertBulk) AddAttempts(v int) *ReleaseAutomationNodeUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationNodeUpsert) {
+		s.AddAttempts(v)
+	})
+}
+
+// UpdateAttempts sets the "attempts" field to the value that was provided on create.
+func (u *ReleaseAutomationNodeUpsertBulk) UpdateAttempts() *ReleaseAutomationNodeUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationNodeUpsert) {
+		s.UpdateAttempts()
+	})
+}
+
+// SetFailureCode sets the "failure_code" field.
+func (u *ReleaseAutomationNodeUpsertBulk) SetFailureCode(v string) *ReleaseAutomationNodeUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationNodeUpsert) {
+		s.SetFailureCode(v)
+	})
+}
+
+// UpdateFailureCode sets the "failure_code" field to the value that was provided on create.
+func (u *ReleaseAutomationNodeUpsertBulk) UpdateFailureCode() *ReleaseAutomationNodeUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationNodeUpsert) {
+		s.UpdateFailureCode()
+	})
+}
+
+// SetDecision sets the "decision" field.
+func (u *ReleaseAutomationNodeUpsertBulk) SetDecision(v releaseautomation.Decision) *ReleaseAutomationNodeUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationNodeUpsert) {
+		s.SetDecision(v)
+	})
+}
+
+// UpdateDecision sets the "decision" field to the value that was provided on create.
+func (u *ReleaseAutomationNodeUpsertBulk) UpdateDecision() *ReleaseAutomationNodeUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationNodeUpsert) {
+		s.UpdateDecision()
+	})
+}
+
+// ClearDecision clears the value of the "decision" field.
+func (u *ReleaseAutomationNodeUpsertBulk) ClearDecision() *ReleaseAutomationNodeUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationNodeUpsert) {
+		s.ClearDecision()
+	})
+}
+
+// SetOutputs sets the "outputs" field.
+func (u *ReleaseAutomationNodeUpsertBulk) SetOutputs(v releaseautomation.Outputs) *ReleaseAutomationNodeUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationNodeUpsert) {
+		s.SetOutputs(v)
+	})
+}
+
+// UpdateOutputs sets the "outputs" field to the value that was provided on create.
+func (u *ReleaseAutomationNodeUpsertBulk) UpdateOutputs() *ReleaseAutomationNodeUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationNodeUpsert) {
+		s.UpdateOutputs()
+	})
+}
+
+// SetGeneration sets the "generation" field.
+func (u *ReleaseAutomationNodeUpsertBulk) SetGeneration(v *releaseautomation.Generation) *ReleaseAutomationNodeUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationNodeUpsert) {
+		s.SetGeneration(v)
+	})
+}
+
+// UpdateGeneration sets the "generation" field to the value that was provided on create.
+func (u *ReleaseAutomationNodeUpsertBulk) UpdateGeneration() *ReleaseAutomationNodeUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationNodeUpsert) {
+		s.UpdateGeneration()
+	})
+}
+
+// ClearGeneration clears the value of the "generation" field.
+func (u *ReleaseAutomationNodeUpsertBulk) ClearGeneration() *ReleaseAutomationNodeUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationNodeUpsert) {
+		s.ClearGeneration()
+	})
+}
+
+// SetCharged sets the "charged" field.
+func (u *ReleaseAutomationNodeUpsertBulk) SetCharged(v bool) *ReleaseAutomationNodeUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationNodeUpsert) {
+		s.SetCharged(v)
+	})
+}
+
+// UpdateCharged sets the "charged" field to the value that was provided on create.
+func (u *ReleaseAutomationNodeUpsertBulk) UpdateCharged() *ReleaseAutomationNodeUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationNodeUpsert) {
+		s.UpdateCharged()
+	})
+}
+
+// SetCompletedAt sets the "completed_at" field.
+func (u *ReleaseAutomationNodeUpsertBulk) SetCompletedAt(v time.Time) *ReleaseAutomationNodeUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationNodeUpsert) {
+		s.SetCompletedAt(v)
+	})
+}
+
+// UpdateCompletedAt sets the "completed_at" field to the value that was provided on create.
+func (u *ReleaseAutomationNodeUpsertBulk) UpdateCompletedAt() *ReleaseAutomationNodeUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationNodeUpsert) {
+		s.UpdateCompletedAt()
+	})
+}
+
+// ClearCompletedAt clears the value of the "completed_at" field.
+func (u *ReleaseAutomationNodeUpsertBulk) ClearCompletedAt() *ReleaseAutomationNodeUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationNodeUpsert) {
+		s.ClearCompletedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *ReleaseAutomationNodeUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the ReleaseAutomationNodeCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for ReleaseAutomationNodeCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *ReleaseAutomationNodeUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

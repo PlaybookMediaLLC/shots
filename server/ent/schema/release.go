@@ -3,6 +3,7 @@ package schema
 import (
 	"time"
 
+	"entgo.io/contrib/entgql"
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/entsql"
 	"entgo.io/ent/schema"
@@ -15,7 +16,11 @@ import (
 type Release struct{ ent.Schema }
 
 func (Release) Annotations() []schema.Annotation {
-	return []schema.Annotation{entsql.Annotation{Table: "release"}}
+	return []schema.Annotation{
+		entsql.Annotation{Table: "release"},
+		entgql.RelayConnection(),
+		entgql.QueryField("releases"),
+	}
 }
 
 func (Release) Fields() []ent.Field {
@@ -29,13 +34,13 @@ func (Release) Fields() []ent.Field {
 		field.JSON("source_urls", []string{}).StorageKey("sourceUrls").Default([]string{}),
 		// The full release notes a source sent, cleaned; the brief keeps their opening.
 		field.String("notes").StorageKey("notes").Optional().Nillable(),
-		field.JSON("features", []releasenotes.Feature{}).StorageKey("features").Default([]releasenotes.Feature{}),
+		field.JSON("features", []releasenotes.Feature{}).StorageKey("features").Default([]releasenotes.Feature{}).Annotations(entgql.Skip(entgql.SkipAll)),
 		field.JSON("screenshot_asset_ids", []string{}).StorageKey("screenshotAssetIds").Default([]string{}),
 		field.String("product_surface_id").StorageKey("productSurfaceId").Optional().Nillable(),
 		field.Enum("status").StorageKey("status").Values("DRAFT", "READY", "ARCHIVED", "CANCELLED").Default("DRAFT"),
 		field.String("created_by_user_id").StorageKey("createdByUserId").Optional().Nillable(),
-		field.Time("created_at").StorageKey("createdAt").Default(time.Now).Immutable(),
-		field.Time("updated_at").StorageKey("updatedAt").Default(time.Now).UpdateDefault(time.Now),
+		field.Time("created_at").StorageKey("createdAt").Default(time.Now).Immutable().Annotations(entgql.OrderField("CREATED_AT")),
+		field.Time("updated_at").StorageKey("updatedAt").Default(time.Now).UpdateDefault(time.Now).Annotations(entgql.OrderField("UPDATED_AT")),
 	}
 }
 

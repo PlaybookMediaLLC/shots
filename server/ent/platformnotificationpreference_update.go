@@ -18,8 +18,9 @@ import (
 // PlatformNotificationPreferenceUpdate is the builder for updating PlatformNotificationPreference entities.
 type PlatformNotificationPreferenceUpdate struct {
 	config
-	hooks    []Hook
-	mutation *PlatformNotificationPreferenceMutation
+	hooks     []Hook
+	mutation  *PlatformNotificationPreferenceMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the PlatformNotificationPreferenceUpdate builder.
@@ -155,6 +156,12 @@ func (_u *PlatformNotificationPreferenceUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *PlatformNotificationPreferenceUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *PlatformNotificationPreferenceUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *PlatformNotificationPreferenceUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(platformnotificationpreference.Table, platformnotificationpreference.Columns, sqlgraph.NewFieldSpec(platformnotificationpreference.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -191,6 +198,7 @@ func (_u *PlatformNotificationPreferenceUpdate) sqlSave(ctx context.Context) (_n
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(platformnotificationpreference.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{platformnotificationpreference.Label}
@@ -206,9 +214,10 @@ func (_u *PlatformNotificationPreferenceUpdate) sqlSave(ctx context.Context) (_n
 // PlatformNotificationPreferenceUpdateOne is the builder for updating a single PlatformNotificationPreference entity.
 type PlatformNotificationPreferenceUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *PlatformNotificationPreferenceMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *PlatformNotificationPreferenceMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -351,6 +360,12 @@ func (_u *PlatformNotificationPreferenceUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *PlatformNotificationPreferenceUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *PlatformNotificationPreferenceUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *PlatformNotificationPreferenceUpdateOne) sqlSave(ctx context.Context) (_node *PlatformNotificationPreference, err error) {
 	_spec := sqlgraph.NewUpdateSpec(platformnotificationpreference.Table, platformnotificationpreference.Columns, sqlgraph.NewFieldSpec(platformnotificationpreference.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -404,6 +419,7 @@ func (_u *PlatformNotificationPreferenceUpdateOne) sqlSave(ctx context.Context) 
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(platformnotificationpreference.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &PlatformNotificationPreference{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

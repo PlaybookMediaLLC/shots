@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/captureactioncache"
@@ -18,6 +20,7 @@ type CaptureActionCacheCreate struct {
 	config
 	mutation *CaptureActionCacheMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -239,6 +242,7 @@ func (_c *CaptureActionCacheCreate) createSpec() (*CaptureActionCache, *sqlgraph
 		_node = &CaptureActionCache{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(captureactioncache.Table, sqlgraph.NewFieldSpec(captureactioncache.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -286,11 +290,331 @@ func (_c *CaptureActionCacheCreate) createSpec() (*CaptureActionCache, *sqlgraph
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.CaptureActionCache.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.CaptureActionCacheUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *CaptureActionCacheCreate) OnConflict(opts ...sql.ConflictOption) *CaptureActionCacheUpsertOne {
+	_c.conflict = opts
+	return &CaptureActionCacheUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.CaptureActionCache.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *CaptureActionCacheCreate) OnConflictColumns(columns ...string) *CaptureActionCacheUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &CaptureActionCacheUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// CaptureActionCacheUpsertOne is the builder for "upsert"-ing
+	//  one CaptureActionCache node.
+	CaptureActionCacheUpsertOne struct {
+		create *CaptureActionCacheCreate
+	}
+
+	// CaptureActionCacheUpsert is the "OnConflict" setter.
+	CaptureActionCacheUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetCompiledSteps sets the "compiled_steps" field.
+func (u *CaptureActionCacheUpsert) SetCompiledSteps(v []map[string]interface{}) *CaptureActionCacheUpsert {
+	u.Set(captureactioncache.FieldCompiledSteps, v)
+	return u
+}
+
+// UpdateCompiledSteps sets the "compiled_steps" field to the value that was provided on create.
+func (u *CaptureActionCacheUpsert) UpdateCompiledSteps() *CaptureActionCacheUpsert {
+	u.SetExcluded(captureactioncache.FieldCompiledSteps)
+	return u
+}
+
+// SetHitCount sets the "hit_count" field.
+func (u *CaptureActionCacheUpsert) SetHitCount(v int) *CaptureActionCacheUpsert {
+	u.Set(captureactioncache.FieldHitCount, v)
+	return u
+}
+
+// UpdateHitCount sets the "hit_count" field to the value that was provided on create.
+func (u *CaptureActionCacheUpsert) UpdateHitCount() *CaptureActionCacheUpsert {
+	u.SetExcluded(captureactioncache.FieldHitCount)
+	return u
+}
+
+// AddHitCount adds v to the "hit_count" field.
+func (u *CaptureActionCacheUpsert) AddHitCount(v int) *CaptureActionCacheUpsert {
+	u.Add(captureactioncache.FieldHitCount, v)
+	return u
+}
+
+// SetHealCount sets the "heal_count" field.
+func (u *CaptureActionCacheUpsert) SetHealCount(v int) *CaptureActionCacheUpsert {
+	u.Set(captureactioncache.FieldHealCount, v)
+	return u
+}
+
+// UpdateHealCount sets the "heal_count" field to the value that was provided on create.
+func (u *CaptureActionCacheUpsert) UpdateHealCount() *CaptureActionCacheUpsert {
+	u.SetExcluded(captureactioncache.FieldHealCount)
+	return u
+}
+
+// AddHealCount adds v to the "heal_count" field.
+func (u *CaptureActionCacheUpsert) AddHealCount(v int) *CaptureActionCacheUpsert {
+	u.Add(captureactioncache.FieldHealCount, v)
+	return u
+}
+
+// SetLastVerifiedAt sets the "last_verified_at" field.
+func (u *CaptureActionCacheUpsert) SetLastVerifiedAt(v time.Time) *CaptureActionCacheUpsert {
+	u.Set(captureactioncache.FieldLastVerifiedAt, v)
+	return u
+}
+
+// UpdateLastVerifiedAt sets the "last_verified_at" field to the value that was provided on create.
+func (u *CaptureActionCacheUpsert) UpdateLastVerifiedAt() *CaptureActionCacheUpsert {
+	u.SetExcluded(captureactioncache.FieldLastVerifiedAt)
+	return u
+}
+
+// ClearLastVerifiedAt clears the value of the "last_verified_at" field.
+func (u *CaptureActionCacheUpsert) ClearLastVerifiedAt() *CaptureActionCacheUpsert {
+	u.SetNull(captureactioncache.FieldLastVerifiedAt)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *CaptureActionCacheUpsert) SetUpdatedAt(v time.Time) *CaptureActionCacheUpsert {
+	u.Set(captureactioncache.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *CaptureActionCacheUpsert) UpdateUpdatedAt() *CaptureActionCacheUpsert {
+	u.SetExcluded(captureactioncache.FieldUpdatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.CaptureActionCache.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(captureactioncache.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *CaptureActionCacheUpsertOne) UpdateNewValues() *CaptureActionCacheUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(captureactioncache.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(captureactioncache.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.RecipeID(); exists {
+			s.SetIgnore(captureactioncache.FieldRecipeID)
+		}
+		if _, exists := u.create.mutation.RecipeHash(); exists {
+			s.SetIgnore(captureactioncache.FieldRecipeHash)
+		}
+		if _, exists := u.create.mutation.ObjectiveHash(); exists {
+			s.SetIgnore(captureactioncache.FieldObjectiveHash)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(captureactioncache.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.CaptureActionCache.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *CaptureActionCacheUpsertOne) Ignore() *CaptureActionCacheUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *CaptureActionCacheUpsertOne) DoNothing() *CaptureActionCacheUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the CaptureActionCacheCreate.OnConflict
+// documentation for more info.
+func (u *CaptureActionCacheUpsertOne) Update(set func(*CaptureActionCacheUpsert)) *CaptureActionCacheUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&CaptureActionCacheUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetCompiledSteps sets the "compiled_steps" field.
+func (u *CaptureActionCacheUpsertOne) SetCompiledSteps(v []map[string]interface{}) *CaptureActionCacheUpsertOne {
+	return u.Update(func(s *CaptureActionCacheUpsert) {
+		s.SetCompiledSteps(v)
+	})
+}
+
+// UpdateCompiledSteps sets the "compiled_steps" field to the value that was provided on create.
+func (u *CaptureActionCacheUpsertOne) UpdateCompiledSteps() *CaptureActionCacheUpsertOne {
+	return u.Update(func(s *CaptureActionCacheUpsert) {
+		s.UpdateCompiledSteps()
+	})
+}
+
+// SetHitCount sets the "hit_count" field.
+func (u *CaptureActionCacheUpsertOne) SetHitCount(v int) *CaptureActionCacheUpsertOne {
+	return u.Update(func(s *CaptureActionCacheUpsert) {
+		s.SetHitCount(v)
+	})
+}
+
+// AddHitCount adds v to the "hit_count" field.
+func (u *CaptureActionCacheUpsertOne) AddHitCount(v int) *CaptureActionCacheUpsertOne {
+	return u.Update(func(s *CaptureActionCacheUpsert) {
+		s.AddHitCount(v)
+	})
+}
+
+// UpdateHitCount sets the "hit_count" field to the value that was provided on create.
+func (u *CaptureActionCacheUpsertOne) UpdateHitCount() *CaptureActionCacheUpsertOne {
+	return u.Update(func(s *CaptureActionCacheUpsert) {
+		s.UpdateHitCount()
+	})
+}
+
+// SetHealCount sets the "heal_count" field.
+func (u *CaptureActionCacheUpsertOne) SetHealCount(v int) *CaptureActionCacheUpsertOne {
+	return u.Update(func(s *CaptureActionCacheUpsert) {
+		s.SetHealCount(v)
+	})
+}
+
+// AddHealCount adds v to the "heal_count" field.
+func (u *CaptureActionCacheUpsertOne) AddHealCount(v int) *CaptureActionCacheUpsertOne {
+	return u.Update(func(s *CaptureActionCacheUpsert) {
+		s.AddHealCount(v)
+	})
+}
+
+// UpdateHealCount sets the "heal_count" field to the value that was provided on create.
+func (u *CaptureActionCacheUpsertOne) UpdateHealCount() *CaptureActionCacheUpsertOne {
+	return u.Update(func(s *CaptureActionCacheUpsert) {
+		s.UpdateHealCount()
+	})
+}
+
+// SetLastVerifiedAt sets the "last_verified_at" field.
+func (u *CaptureActionCacheUpsertOne) SetLastVerifiedAt(v time.Time) *CaptureActionCacheUpsertOne {
+	return u.Update(func(s *CaptureActionCacheUpsert) {
+		s.SetLastVerifiedAt(v)
+	})
+}
+
+// UpdateLastVerifiedAt sets the "last_verified_at" field to the value that was provided on create.
+func (u *CaptureActionCacheUpsertOne) UpdateLastVerifiedAt() *CaptureActionCacheUpsertOne {
+	return u.Update(func(s *CaptureActionCacheUpsert) {
+		s.UpdateLastVerifiedAt()
+	})
+}
+
+// ClearLastVerifiedAt clears the value of the "last_verified_at" field.
+func (u *CaptureActionCacheUpsertOne) ClearLastVerifiedAt() *CaptureActionCacheUpsertOne {
+	return u.Update(func(s *CaptureActionCacheUpsert) {
+		s.ClearLastVerifiedAt()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *CaptureActionCacheUpsertOne) SetUpdatedAt(v time.Time) *CaptureActionCacheUpsertOne {
+	return u.Update(func(s *CaptureActionCacheUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *CaptureActionCacheUpsertOne) UpdateUpdatedAt() *CaptureActionCacheUpsertOne {
+	return u.Update(func(s *CaptureActionCacheUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *CaptureActionCacheUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for CaptureActionCacheCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *CaptureActionCacheUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *CaptureActionCacheUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: CaptureActionCacheUpsertOne.ID is not supported by MySQL driver. Use CaptureActionCacheUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *CaptureActionCacheUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // CaptureActionCacheCreateBulk is the builder for creating many CaptureActionCache entities in bulk.
 type CaptureActionCacheCreateBulk struct {
 	config
 	err      error
 	builders []*CaptureActionCacheCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the CaptureActionCache entities in the database.
@@ -320,6 +644,7 @@ func (_c *CaptureActionCacheCreateBulk) Save(ctx context.Context) ([]*CaptureAct
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -366,6 +691,226 @@ func (_c *CaptureActionCacheCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *CaptureActionCacheCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.CaptureActionCache.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.CaptureActionCacheUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *CaptureActionCacheCreateBulk) OnConflict(opts ...sql.ConflictOption) *CaptureActionCacheUpsertBulk {
+	_c.conflict = opts
+	return &CaptureActionCacheUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.CaptureActionCache.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *CaptureActionCacheCreateBulk) OnConflictColumns(columns ...string) *CaptureActionCacheUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &CaptureActionCacheUpsertBulk{
+		create: _c,
+	}
+}
+
+// CaptureActionCacheUpsertBulk is the builder for "upsert"-ing
+// a bulk of CaptureActionCache nodes.
+type CaptureActionCacheUpsertBulk struct {
+	create *CaptureActionCacheCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.CaptureActionCache.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(captureactioncache.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *CaptureActionCacheUpsertBulk) UpdateNewValues() *CaptureActionCacheUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(captureactioncache.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(captureactioncache.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.RecipeID(); exists {
+				s.SetIgnore(captureactioncache.FieldRecipeID)
+			}
+			if _, exists := b.mutation.RecipeHash(); exists {
+				s.SetIgnore(captureactioncache.FieldRecipeHash)
+			}
+			if _, exists := b.mutation.ObjectiveHash(); exists {
+				s.SetIgnore(captureactioncache.FieldObjectiveHash)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(captureactioncache.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.CaptureActionCache.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *CaptureActionCacheUpsertBulk) Ignore() *CaptureActionCacheUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *CaptureActionCacheUpsertBulk) DoNothing() *CaptureActionCacheUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the CaptureActionCacheCreateBulk.OnConflict
+// documentation for more info.
+func (u *CaptureActionCacheUpsertBulk) Update(set func(*CaptureActionCacheUpsert)) *CaptureActionCacheUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&CaptureActionCacheUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetCompiledSteps sets the "compiled_steps" field.
+func (u *CaptureActionCacheUpsertBulk) SetCompiledSteps(v []map[string]interface{}) *CaptureActionCacheUpsertBulk {
+	return u.Update(func(s *CaptureActionCacheUpsert) {
+		s.SetCompiledSteps(v)
+	})
+}
+
+// UpdateCompiledSteps sets the "compiled_steps" field to the value that was provided on create.
+func (u *CaptureActionCacheUpsertBulk) UpdateCompiledSteps() *CaptureActionCacheUpsertBulk {
+	return u.Update(func(s *CaptureActionCacheUpsert) {
+		s.UpdateCompiledSteps()
+	})
+}
+
+// SetHitCount sets the "hit_count" field.
+func (u *CaptureActionCacheUpsertBulk) SetHitCount(v int) *CaptureActionCacheUpsertBulk {
+	return u.Update(func(s *CaptureActionCacheUpsert) {
+		s.SetHitCount(v)
+	})
+}
+
+// AddHitCount adds v to the "hit_count" field.
+func (u *CaptureActionCacheUpsertBulk) AddHitCount(v int) *CaptureActionCacheUpsertBulk {
+	return u.Update(func(s *CaptureActionCacheUpsert) {
+		s.AddHitCount(v)
+	})
+}
+
+// UpdateHitCount sets the "hit_count" field to the value that was provided on create.
+func (u *CaptureActionCacheUpsertBulk) UpdateHitCount() *CaptureActionCacheUpsertBulk {
+	return u.Update(func(s *CaptureActionCacheUpsert) {
+		s.UpdateHitCount()
+	})
+}
+
+// SetHealCount sets the "heal_count" field.
+func (u *CaptureActionCacheUpsertBulk) SetHealCount(v int) *CaptureActionCacheUpsertBulk {
+	return u.Update(func(s *CaptureActionCacheUpsert) {
+		s.SetHealCount(v)
+	})
+}
+
+// AddHealCount adds v to the "heal_count" field.
+func (u *CaptureActionCacheUpsertBulk) AddHealCount(v int) *CaptureActionCacheUpsertBulk {
+	return u.Update(func(s *CaptureActionCacheUpsert) {
+		s.AddHealCount(v)
+	})
+}
+
+// UpdateHealCount sets the "heal_count" field to the value that was provided on create.
+func (u *CaptureActionCacheUpsertBulk) UpdateHealCount() *CaptureActionCacheUpsertBulk {
+	return u.Update(func(s *CaptureActionCacheUpsert) {
+		s.UpdateHealCount()
+	})
+}
+
+// SetLastVerifiedAt sets the "last_verified_at" field.
+func (u *CaptureActionCacheUpsertBulk) SetLastVerifiedAt(v time.Time) *CaptureActionCacheUpsertBulk {
+	return u.Update(func(s *CaptureActionCacheUpsert) {
+		s.SetLastVerifiedAt(v)
+	})
+}
+
+// UpdateLastVerifiedAt sets the "last_verified_at" field to the value that was provided on create.
+func (u *CaptureActionCacheUpsertBulk) UpdateLastVerifiedAt() *CaptureActionCacheUpsertBulk {
+	return u.Update(func(s *CaptureActionCacheUpsert) {
+		s.UpdateLastVerifiedAt()
+	})
+}
+
+// ClearLastVerifiedAt clears the value of the "last_verified_at" field.
+func (u *CaptureActionCacheUpsertBulk) ClearLastVerifiedAt() *CaptureActionCacheUpsertBulk {
+	return u.Update(func(s *CaptureActionCacheUpsert) {
+		s.ClearLastVerifiedAt()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *CaptureActionCacheUpsertBulk) SetUpdatedAt(v time.Time) *CaptureActionCacheUpsertBulk {
+	return u.Update(func(s *CaptureActionCacheUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *CaptureActionCacheUpsertBulk) UpdateUpdatedAt() *CaptureActionCacheUpsertBulk {
+	return u.Update(func(s *CaptureActionCacheUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *CaptureActionCacheUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the CaptureActionCacheCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for CaptureActionCacheCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *CaptureActionCacheUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

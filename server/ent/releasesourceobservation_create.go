@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releasesourceobservation"
@@ -19,6 +21,7 @@ type ReleaseSourceObservationCreate struct {
 	config
 	mutation *ReleaseSourceObservationMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -273,6 +276,7 @@ func (_c *ReleaseSourceObservationCreate) createSpec() (*ReleaseSourceObservatio
 		_node = &ReleaseSourceObservation{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(releasesourceobservation.Table, sqlgraph.NewFieldSpec(releasesourceobservation.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -332,11 +336,186 @@ func (_c *ReleaseSourceObservationCreate) createSpec() (*ReleaseSourceObservatio
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.ReleaseSourceObservation.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.ReleaseSourceObservationUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *ReleaseSourceObservationCreate) OnConflict(opts ...sql.ConflictOption) *ReleaseSourceObservationUpsertOne {
+	_c.conflict = opts
+	return &ReleaseSourceObservationUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.ReleaseSourceObservation.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *ReleaseSourceObservationCreate) OnConflictColumns(columns ...string) *ReleaseSourceObservationUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &ReleaseSourceObservationUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// ReleaseSourceObservationUpsertOne is the builder for "upsert"-ing
+	//  one ReleaseSourceObservation node.
+	ReleaseSourceObservationUpsertOne struct {
+		create *ReleaseSourceObservationCreate
+	}
+
+	// ReleaseSourceObservationUpsert is the "OnConflict" setter.
+	ReleaseSourceObservationUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.ReleaseSourceObservation.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(releasesourceobservation.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *ReleaseSourceObservationUpsertOne) UpdateNewValues() *ReleaseSourceObservationUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(releasesourceobservation.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(releasesourceobservation.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.SourceAppID(); exists {
+			s.SetIgnore(releasesourceobservation.FieldSourceAppID)
+		}
+		if _, exists := u.create.mutation.BindingID(); exists {
+			s.SetIgnore(releasesourceobservation.FieldBindingID)
+		}
+		if _, exists := u.create.mutation.EventKey(); exists {
+			s.SetIgnore(releasesourceobservation.FieldEventKey)
+		}
+		if _, exists := u.create.mutation.ProviderEventID(); exists {
+			s.SetIgnore(releasesourceobservation.FieldProviderEventID)
+		}
+		if _, exists := u.create.mutation.Sequence(); exists {
+			s.SetIgnore(releasesourceobservation.FieldSequence)
+		}
+		if _, exists := u.create.mutation.BodySha256(); exists {
+			s.SetIgnore(releasesourceobservation.FieldBodySha256)
+		}
+		if _, exists := u.create.mutation.SourceUpdatedAt(); exists {
+			s.SetIgnore(releasesourceobservation.FieldSourceUpdatedAt)
+		}
+		if _, exists := u.create.mutation.OccurredAt(); exists {
+			s.SetIgnore(releasesourceobservation.FieldOccurredAt)
+		}
+		if _, exists := u.create.mutation.Origin(); exists {
+			s.SetIgnore(releasesourceobservation.FieldOrigin)
+		}
+		if _, exists := u.create.mutation.SchemaVersion(); exists {
+			s.SetIgnore(releasesourceobservation.FieldSchemaVersion)
+		}
+		if _, exists := u.create.mutation.Snapshot(); exists {
+			s.SetIgnore(releasesourceobservation.FieldSnapshot)
+		}
+		if _, exists := u.create.mutation.ReceivedAt(); exists {
+			s.SetIgnore(releasesourceobservation.FieldReceivedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.ReleaseSourceObservation.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *ReleaseSourceObservationUpsertOne) Ignore() *ReleaseSourceObservationUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *ReleaseSourceObservationUpsertOne) DoNothing() *ReleaseSourceObservationUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the ReleaseSourceObservationCreate.OnConflict
+// documentation for more info.
+func (u *ReleaseSourceObservationUpsertOne) Update(set func(*ReleaseSourceObservationUpsert)) *ReleaseSourceObservationUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&ReleaseSourceObservationUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// Exec executes the query.
+func (u *ReleaseSourceObservationUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for ReleaseSourceObservationCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *ReleaseSourceObservationUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *ReleaseSourceObservationUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: ReleaseSourceObservationUpsertOne.ID is not supported by MySQL driver. Use ReleaseSourceObservationUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *ReleaseSourceObservationUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // ReleaseSourceObservationCreateBulk is the builder for creating many ReleaseSourceObservation entities in bulk.
 type ReleaseSourceObservationCreateBulk struct {
 	config
 	err      error
 	builders []*ReleaseSourceObservationCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the ReleaseSourceObservation entities in the database.
@@ -366,6 +545,7 @@ func (_c *ReleaseSourceObservationCreateBulk) Save(ctx context.Context) ([]*Rele
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -412,6 +592,159 @@ func (_c *ReleaseSourceObservationCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *ReleaseSourceObservationCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.ReleaseSourceObservation.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.ReleaseSourceObservationUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *ReleaseSourceObservationCreateBulk) OnConflict(opts ...sql.ConflictOption) *ReleaseSourceObservationUpsertBulk {
+	_c.conflict = opts
+	return &ReleaseSourceObservationUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.ReleaseSourceObservation.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *ReleaseSourceObservationCreateBulk) OnConflictColumns(columns ...string) *ReleaseSourceObservationUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &ReleaseSourceObservationUpsertBulk{
+		create: _c,
+	}
+}
+
+// ReleaseSourceObservationUpsertBulk is the builder for "upsert"-ing
+// a bulk of ReleaseSourceObservation nodes.
+type ReleaseSourceObservationUpsertBulk struct {
+	create *ReleaseSourceObservationCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.ReleaseSourceObservation.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(releasesourceobservation.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *ReleaseSourceObservationUpsertBulk) UpdateNewValues() *ReleaseSourceObservationUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(releasesourceobservation.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(releasesourceobservation.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.SourceAppID(); exists {
+				s.SetIgnore(releasesourceobservation.FieldSourceAppID)
+			}
+			if _, exists := b.mutation.BindingID(); exists {
+				s.SetIgnore(releasesourceobservation.FieldBindingID)
+			}
+			if _, exists := b.mutation.EventKey(); exists {
+				s.SetIgnore(releasesourceobservation.FieldEventKey)
+			}
+			if _, exists := b.mutation.ProviderEventID(); exists {
+				s.SetIgnore(releasesourceobservation.FieldProviderEventID)
+			}
+			if _, exists := b.mutation.Sequence(); exists {
+				s.SetIgnore(releasesourceobservation.FieldSequence)
+			}
+			if _, exists := b.mutation.BodySha256(); exists {
+				s.SetIgnore(releasesourceobservation.FieldBodySha256)
+			}
+			if _, exists := b.mutation.SourceUpdatedAt(); exists {
+				s.SetIgnore(releasesourceobservation.FieldSourceUpdatedAt)
+			}
+			if _, exists := b.mutation.OccurredAt(); exists {
+				s.SetIgnore(releasesourceobservation.FieldOccurredAt)
+			}
+			if _, exists := b.mutation.Origin(); exists {
+				s.SetIgnore(releasesourceobservation.FieldOrigin)
+			}
+			if _, exists := b.mutation.SchemaVersion(); exists {
+				s.SetIgnore(releasesourceobservation.FieldSchemaVersion)
+			}
+			if _, exists := b.mutation.Snapshot(); exists {
+				s.SetIgnore(releasesourceobservation.FieldSnapshot)
+			}
+			if _, exists := b.mutation.ReceivedAt(); exists {
+				s.SetIgnore(releasesourceobservation.FieldReceivedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.ReleaseSourceObservation.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *ReleaseSourceObservationUpsertBulk) Ignore() *ReleaseSourceObservationUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *ReleaseSourceObservationUpsertBulk) DoNothing() *ReleaseSourceObservationUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the ReleaseSourceObservationCreateBulk.OnConflict
+// documentation for more info.
+func (u *ReleaseSourceObservationUpsertBulk) Update(set func(*ReleaseSourceObservationUpsert)) *ReleaseSourceObservationUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&ReleaseSourceObservationUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// Exec executes the query.
+func (u *ReleaseSourceObservationUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the ReleaseSourceObservationCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for ReleaseSourceObservationCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *ReleaseSourceObservationUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

@@ -18,8 +18,9 @@ import (
 // PlatformSlackPersonalConnectionUpdate is the builder for updating PlatformSlackPersonalConnection entities.
 type PlatformSlackPersonalConnectionUpdate struct {
 	config
-	hooks    []Hook
-	mutation *PlatformSlackPersonalConnectionMutation
+	hooks     []Hook
+	mutation  *PlatformSlackPersonalConnectionMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the PlatformSlackPersonalConnectionUpdate builder.
@@ -144,6 +145,12 @@ func (_u *PlatformSlackPersonalConnectionUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *PlatformSlackPersonalConnectionUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *PlatformSlackPersonalConnectionUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *PlatformSlackPersonalConnectionUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(platformslackpersonalconnection.Table, platformslackpersonalconnection.Columns, sqlgraph.NewFieldSpec(platformslackpersonalconnection.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -171,6 +178,7 @@ func (_u *PlatformSlackPersonalConnectionUpdate) sqlSave(ctx context.Context) (_
 	if value, ok := _u.mutation.CreatedAt(); ok {
 		_spec.SetField(platformslackpersonalconnection.FieldCreatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{platformslackpersonalconnection.Label}
@@ -186,9 +194,10 @@ func (_u *PlatformSlackPersonalConnectionUpdate) sqlSave(ctx context.Context) (_
 // PlatformSlackPersonalConnectionUpdateOne is the builder for updating a single PlatformSlackPersonalConnection entity.
 type PlatformSlackPersonalConnectionUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *PlatformSlackPersonalConnectionMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *PlatformSlackPersonalConnectionMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -320,6 +329,12 @@ func (_u *PlatformSlackPersonalConnectionUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *PlatformSlackPersonalConnectionUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *PlatformSlackPersonalConnectionUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *PlatformSlackPersonalConnectionUpdateOne) sqlSave(ctx context.Context) (_node *PlatformSlackPersonalConnection, err error) {
 	_spec := sqlgraph.NewUpdateSpec(platformslackpersonalconnection.Table, platformslackpersonalconnection.Columns, sqlgraph.NewFieldSpec(platformslackpersonalconnection.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -364,6 +379,7 @@ func (_u *PlatformSlackPersonalConnectionUpdateOne) sqlSave(ctx context.Context)
 	if value, ok := _u.mutation.CreatedAt(); ok {
 		_spec.SetField(platformslackpersonalconnection.FieldCreatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &PlatformSlackPersonalConnection{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

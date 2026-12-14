@@ -13,7 +13,7 @@ import (
 )
 
 func TestMemberCommentsUseOneDatabaseConnection(t *testing.T) {
-	w := newTestWorkspace(t)
+	w := newDedicatedTestWorkspace(t)
 	subscribe(t, w.ctx, w.repo, w.org, "business")
 	w.addMember(t, "viewer", "viewer")
 	draft, err := w.repo.CreateContentDraft(w.ctx, w.owner, ContentDraftInput{Title: "Pool pressure"})

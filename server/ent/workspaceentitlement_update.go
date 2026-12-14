@@ -18,8 +18,9 @@ import (
 // WorkspaceEntitlementUpdate is the builder for updating WorkspaceEntitlement entities.
 type WorkspaceEntitlementUpdate struct {
 	config
-	hooks    []Hook
-	mutation *WorkspaceEntitlementMutation
+	hooks     []Hook
+	mutation  *WorkspaceEntitlementMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the WorkspaceEntitlementUpdate builder.
@@ -256,6 +257,12 @@ func (_u *WorkspaceEntitlementUpdate) defaults() {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *WorkspaceEntitlementUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *WorkspaceEntitlementUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *WorkspaceEntitlementUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(workspaceentitlement.Table, workspaceentitlement.Columns, sqlgraph.NewFieldSpec(workspaceentitlement.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -322,6 +329,7 @@ func (_u *WorkspaceEntitlementUpdate) sqlSave(ctx context.Context) (_node int, e
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(workspaceentitlement.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{workspaceentitlement.Label}
@@ -337,9 +345,10 @@ func (_u *WorkspaceEntitlementUpdate) sqlSave(ctx context.Context) (_node int, e
 // WorkspaceEntitlementUpdateOne is the builder for updating a single WorkspaceEntitlement entity.
 type WorkspaceEntitlementUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *WorkspaceEntitlementMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *WorkspaceEntitlementMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetPlan sets the "plan" field.
@@ -583,6 +592,12 @@ func (_u *WorkspaceEntitlementUpdateOne) defaults() {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *WorkspaceEntitlementUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *WorkspaceEntitlementUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *WorkspaceEntitlementUpdateOne) sqlSave(ctx context.Context) (_node *WorkspaceEntitlement, err error) {
 	_spec := sqlgraph.NewUpdateSpec(workspaceentitlement.Table, workspaceentitlement.Columns, sqlgraph.NewFieldSpec(workspaceentitlement.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -666,6 +681,7 @@ func (_u *WorkspaceEntitlementUpdateOne) sqlSave(ctx context.Context) (_node *Wo
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(workspaceentitlement.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &WorkspaceEntitlement{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues
