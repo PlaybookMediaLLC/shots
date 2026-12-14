@@ -281,3 +281,44 @@ test('[R7A-1] OAuth agent consent schema binds approval/denial to an explicit or
     assert.equal(parsed.data.organizationId, 'org_consent_1')
   }
 })
+
+test('SSO provider HTTP endpoints follow the e2e hook gate: loopback e2e builds only, never a deployed origin', () => {
+  const env = process.env as Record<string, string | undefined>
+  const keys = ['NODE_ENV', 'PLATFORM_E2E_HOOKS', 'BETTER_AUTH_URL', 'NEXT_PUBLIC_APP_URL'] as const
+  const previous = Object.fromEntries(keys.map((key) => [key, env[key]]))
+  const loopbackIdp = {
+    issuer: 'http://localhost:5680',
+    oidcConfig: {
+      authorizationEndpoint: 'http://localhost:5680/authorize',
+      tokenEndpoint: 'http://localhost:5680/token',
+    },
+  }
+  const set = (values: Partial<Record<(typeof keys)[number], string | undefined>>) => {
+    for (const key of keys) {
+      const value = values[key]
+      if (value === undefined) delete env[key]
+      else env[key] = value
+    }
+  }
+  try {
+    set({
+      NODE_ENV: 'production',
+      PLATFORM_E2E_HOOKS: '1',
+      BETTER_AUTH_URL: 'http://localhost:3000',
+    })
+    assert.doesNotThrow(() => assertSafeSsoProviderPayload(loopbackIdp))
+
+    for (const deployed of [
+      { NODE_ENV: 'production', PLATFORM_E2E_HOOKS: '1', BETTER_AUTH_URL: 'https://shots.so' },
+      { NODE_ENV: 'production', BETTER_AUTH_URL: 'http://localhost:3000' },
+    ]) {
+      set(deployed)
+      assert.throws(
+        () => assertSafeSsoProviderPayload(loopbackIdp),
+        (err: unknown) => err instanceof AuthorizationError && err.status === 403
+      )
+    }
+  } finally {
+    set(previous)
+  }
+})

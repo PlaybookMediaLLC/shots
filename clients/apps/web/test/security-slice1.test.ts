@@ -134,3 +134,28 @@ test('[R2-2] client SSO redirect parser blocks javascript:, data:, credentials, 
     'https://idp.example.com/sso?req=1'
   )
 })
+
+test('client SSO redirect parser accepts HTTP only on a page served from loopback in a production build', () => {
+  const env = process.env as Record<string, string | undefined>
+  const scope = globalThis as { window?: unknown }
+  const previousNodeEnv = env.NODE_ENV
+  const previousWindow = scope.window
+  const loopbackIdp = { url: 'http://localhost:5680/authorize?state=1' }
+  try {
+    env.NODE_ENV = 'production'
+    scope.window = { location: { origin: 'http://localhost:3000' } }
+    assert.equal(parseSsoRedirectUrl(loopbackIdp), loopbackIdp.url)
+    assert.throws(() => parseSsoRedirectUrl({ url: 'javascript:alert(1)' }))
+
+    scope.window = { location: { origin: 'https://shots.so' } }
+    assert.throws(() => parseSsoRedirectUrl(loopbackIdp))
+
+    delete scope.window
+    assert.throws(() => parseSsoRedirectUrl(loopbackIdp))
+  } finally {
+    if (previousNodeEnv === undefined) delete env.NODE_ENV
+    else env.NODE_ENV = previousNodeEnv
+    if (previousWindow === undefined) delete scope.window
+    else scope.window = previousWindow
+  }
+})

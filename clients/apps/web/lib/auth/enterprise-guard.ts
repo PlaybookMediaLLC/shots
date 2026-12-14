@@ -3,6 +3,7 @@ import 'server-only'
 import { z } from 'zod'
 import { getAuditRequestMetadata } from '@/lib/audit/request'
 import { backendSDK, serviceBackend } from '@/lib/backend/sdk'
+import { testHooksAllowed } from '@/lib/e2e-hooks'
 import {
   AuthorizationError,
   requireActiveOrganizationPermission,
@@ -86,10 +87,14 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-/** Rejects SSO provider payloads containing non-HTTPS redirect endpoints. */
+/**
+ * Rejects SSO provider payloads containing non-HTTPS redirect endpoints. HTTP
+ * is accepted only where e2e test hooks are (development, or a production build
+ * serving loopback with PLATFORM_E2E_HOOKS=1), never on a deployed origin.
+ */
 export function assertSafeSsoProviderPayload(
   rawBody: unknown,
-  allowHttp = process.env.NODE_ENV !== 'production'
+  allowHttp = testHooksAllowed()
 ): void {
   if (!isRecord(rawBody)) throw new AuthorizationError('Invalid request body.', 403)
   for (const candidate of extractSsoProviderUrls(rawBody)) {

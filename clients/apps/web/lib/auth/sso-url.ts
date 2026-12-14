@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { servedFromLoopbackOrigin } from '@/lib/e2e-hooks'
 
 const ssoRedirectSchema = z.object({ url: z.string().min(1) })
 const XML_SSO_LOCATION_PATTERN =
@@ -69,10 +70,14 @@ export function parseSafeSsoUrl(
   }
 }
 
-/** Parses and validates the `{ url }` redirect returned by `/api/auth/sign-in/sso`. */
+/**
+ * Parses and validates the `{ url }` redirect returned by `/api/auth/sign-in/sso`.
+ * HTTP is accepted outside production, or on a page served from loopback (the
+ * production-build e2e lane); a deployed origin always requires HTTPS.
+ */
 export function parseSsoRedirectUrl(
   body: unknown,
-  allowHttp = process.env.NODE_ENV !== 'production'
+  allowHttp = process.env.NODE_ENV !== 'production' || servedFromLoopbackOrigin()
 ): string {
   const { url } = ssoRedirectSchema.parse(body)
   const safe = parseSafeSsoUrl(url, allowHttp)
