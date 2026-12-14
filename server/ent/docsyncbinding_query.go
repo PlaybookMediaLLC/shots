@@ -29,6 +29,7 @@ type DocSyncBindingQuery struct {
 	predicates     []predicate.DocSyncBinding
 	withConnection *DocSourceConnectionQuery
 	withItems      *DocSyncItemQuery
+	loadTotal      []func(context.Context, []*DocSyncBinding) error
 	modifiers      []func(*sql.Selector)
 	withNamedItems map[string]*DocSyncItemQuery
 	// intermediate query (i.e. traversal path).
@@ -461,6 +462,11 @@ func (_q *DocSyncBindingQuery) sqlAll(ctx context.Context, hooks ...queryHook) (
 		if err := _q.loadItems(ctx, query, nodes,
 			func(n *DocSyncBinding) { n.appendNamedItems(name) },
 			func(n *DocSyncBinding, e *DocSyncItem) { n.appendNamedItems(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for i := range _q.loadTotal {
+		if err := _q.loadTotal[i](ctx, nodes); err != nil {
 			return nil, err
 		}
 	}

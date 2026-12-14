@@ -37,6 +37,7 @@ type SocialSetQuery struct {
 	withDraftTags               *ContentDraftTagQuery
 	withDraftFinishers          *ContentDraftFinisherQuery
 	withWritingSamples          *SocialSetWritingSampleQuery
+	loadTotal                   []func(context.Context, []*SocialSet) error
 	modifiers                   []func(*sql.Selector)
 	withNamedChannelConnections map[string]*ChannelConnectionQuery
 	withNamedScheduledPosts     map[string]*ScheduledPostQuery
@@ -684,6 +685,11 @@ func (_q *SocialSetQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*So
 		if err := _q.loadWritingSamples(ctx, query, nodes,
 			func(n *SocialSet) { n.appendNamedWritingSamples(name) },
 			func(n *SocialSet, e *SocialSetWritingSample) { n.appendNamedWritingSamples(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for i := range _q.loadTotal {
+		if err := _q.loadTotal[i](ctx, nodes); err != nil {
 			return nil, err
 		}
 	}

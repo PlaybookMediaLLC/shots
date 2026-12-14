@@ -29,6 +29,7 @@ type ContentAngleQuery struct {
 	predicates     []predicate.ContentAngle
 	withCampaign   *CampaignQuery
 	withPosts      *CampaignPostQuery
+	loadTotal      []func(context.Context, []*ContentAngle) error
 	modifiers      []func(*sql.Selector)
 	withNamedPosts map[string]*CampaignPostQuery
 	// intermediate query (i.e. traversal path).
@@ -461,6 +462,11 @@ func (_q *ContentAngleQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]
 		if err := _q.loadPosts(ctx, query, nodes,
 			func(n *ContentAngle) { n.appendNamedPosts(name) },
 			func(n *ContentAngle, e *CampaignPost) { n.appendNamedPosts(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for i := range _q.loadTotal {
+		if err := _q.loadTotal[i](ctx, nodes); err != nil {
 			return nil, err
 		}
 	}

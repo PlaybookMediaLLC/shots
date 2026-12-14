@@ -8,6 +8,8 @@ import (
 	"entgo.io/ent/schema"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
+
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/schema/entmeta"
 )
 
 // PostAutomationRun is the receipt of one follow-up of a live post (RFC 025):
@@ -17,7 +19,10 @@ import (
 type PostAutomationRun struct{ ent.Schema }
 
 func (PostAutomationRun) Annotations() []schema.Annotation {
-	return []schema.Annotation{entsql.Annotation{Table: "post_automation_run"}}
+	return []schema.Annotation{
+		entsql.Annotation{Table: "post_automation_run"},
+		entmeta.TenantIndexExempt("child automation receipts are indexed by unique (scheduledPostId, key) under a tenant-owned scheduled post"),
+	}
 }
 
 func (PostAutomationRun) Fields() []ent.Field {

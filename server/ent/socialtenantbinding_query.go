@@ -24,6 +24,7 @@ type SocialTenantBindingQuery struct {
 	order      []socialtenantbinding.OrderOption
 	inters     []Interceptor
 	predicates []predicate.SocialTenantBinding
+	loadTotal  []func(context.Context, []*SocialTenantBinding) error
 	modifiers  []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
@@ -364,6 +365,11 @@ func (_q *SocialTenantBindingQuery) sqlAll(ctx context.Context, hooks ...queryHo
 	}
 	if len(nodes) == 0 {
 		return nodes, nil
+	}
+	for i := range _q.loadTotal {
+		if err := _q.loadTotal[i](ctx, nodes); err != nil {
+			return nil, err
+		}
 	}
 	return nodes, nil
 }

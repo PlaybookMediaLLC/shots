@@ -24,6 +24,7 @@ type ReleaseReadinessQuery struct {
 	order      []releasereadiness.OrderOption
 	inters     []Interceptor
 	predicates []predicate.ReleaseReadiness
+	loadTotal  []func(context.Context, []*ReleaseReadiness) error
 	modifiers  []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
@@ -364,6 +365,11 @@ func (_q *ReleaseReadinessQuery) sqlAll(ctx context.Context, hooks ...queryHook)
 	}
 	if len(nodes) == 0 {
 		return nodes, nil
+	}
+	for i := range _q.loadTotal {
+		if err := _q.loadTotal[i](ctx, nodes); err != nil {
+			return nil, err
+		}
 	}
 	return nodes, nil
 }

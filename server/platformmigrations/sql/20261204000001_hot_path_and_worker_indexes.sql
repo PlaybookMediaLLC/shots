@@ -1,4 +1,5 @@
 -- +migrate no-transaction
+-- atlas:txmode none
 -- Production-safe CONCURRENTLY indexes for hot auth/lookup predicates and
 -- background worker / maintenance sweeps that previously scanned full tables.
 

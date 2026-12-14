@@ -67,7 +67,8 @@ type DocSyncBindingEdges struct {
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
 	loadedTypes [2]bool
-	namedItems  map[string][]*DocSyncItem
+
+	namedItems map[string][]*DocSyncItem
 }
 
 // ConnectionOrErr returns the Connection value or an error if the edge

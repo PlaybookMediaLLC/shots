@@ -84,7 +84,10 @@ type CampaignPostEdges struct {
 	ContentDrafts []*ContentDraft `json:"content_drafts,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes        [5]bool
+	loadedTypes [5]bool
+	// totalCount holds the count of the edges above.
+	totalCount [3]map[string]int
+
 	namedContentDrafts map[string][]*ContentDraft
 }
 

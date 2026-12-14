@@ -24,6 +24,7 @@ type EngagementOpportunityQuery struct {
 	order      []engagementopportunity.OrderOption
 	inters     []Interceptor
 	predicates []predicate.EngagementOpportunity
+	loadTotal  []func(context.Context, []*EngagementOpportunity) error
 	modifiers  []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
@@ -364,6 +365,11 @@ func (_q *EngagementOpportunityQuery) sqlAll(ctx context.Context, hooks ...query
 	}
 	if len(nodes) == 0 {
 		return nodes, nil
+	}
+	for i := range _q.loadTotal {
+		if err := _q.loadTotal[i](ctx, nodes); err != nil {
+			return nil, err
+		}
 	}
 	return nodes, nil
 }

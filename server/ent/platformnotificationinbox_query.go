@@ -24,6 +24,7 @@ type PlatformNotificationInboxQuery struct {
 	order      []platformnotificationinbox.OrderOption
 	inters     []Interceptor
 	predicates []predicate.PlatformNotificationInbox
+	loadTotal  []func(context.Context, []*PlatformNotificationInbox) error
 	modifiers  []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
@@ -364,6 +365,11 @@ func (_q *PlatformNotificationInboxQuery) sqlAll(ctx context.Context, hooks ...q
 	}
 	if len(nodes) == 0 {
 		return nodes, nil
+	}
+	for i := range _q.loadTotal {
+		if err := _q.loadTotal[i](ctx, nodes); err != nil {
+			return nil, err
+		}
 	}
 	return nodes, nil
 }

@@ -89,7 +89,10 @@ type SocialSetEdges struct {
 	WritingSamples []*SocialSetWritingSample `json:"writing_samples,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes             [6]bool
+	loadedTypes [6]bool
+	// totalCount holds the count of the edges above.
+	totalCount [2]map[string]int
+
 	namedChannelConnections map[string][]*ChannelConnection
 	namedScheduledPosts     map[string][]*ScheduledPost
 	namedContentDrafts      map[string][]*ContentDraft

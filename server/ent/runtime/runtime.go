@@ -678,21 +678,16 @@ func init() {
 		})
 	}
 	campaignMixinHooks0 := campaignMixin[0].Hooks()
-	campaignMixinHooks1 := campaignMixin[1].Hooks()
 
 	campaign.Hooks[1] = campaignMixinHooks0[0]
-
-	campaign.Hooks[2] = campaignMixinHooks1[0]
-	campaignMixinFields1 := campaignMixin[1].Fields()
-	_ = campaignMixinFields1
 	campaignFields := schema.Campaign{}.Fields()
 	_ = campaignFields
 	// campaignDescCreatedAt is the schema descriptor for created_at field.
-	campaignDescCreatedAt := campaignMixinFields1[0].Descriptor()
+	campaignDescCreatedAt := campaignFields[11].Descriptor()
 	// campaign.DefaultCreatedAt holds the default value on creation for the created_at field.
 	campaign.DefaultCreatedAt = campaignDescCreatedAt.Default.(func() time.Time)
 	// campaignDescUpdatedAt is the schema descriptor for updated_at field.
-	campaignDescUpdatedAt := campaignMixinFields1[1].Descriptor()
+	campaignDescUpdatedAt := campaignFields[12].Descriptor()
 	// campaign.DefaultUpdatedAt holds the default value on creation for the updated_at field.
 	campaign.DefaultUpdatedAt = campaignDescUpdatedAt.Default.(func() time.Time)
 	// campaign.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
@@ -4585,25 +4580,10 @@ func init() {
 		})
 	}
 	scheduledpostMixinHooks0 := scheduledpostMixin[0].Hooks()
-	scheduledpostMixinHooks1 := scheduledpostMixin[1].Hooks()
 
 	scheduledpost.Hooks[1] = scheduledpostMixinHooks0[0]
-
-	scheduledpost.Hooks[2] = scheduledpostMixinHooks1[0]
-	scheduledpostMixinFields1 := scheduledpostMixin[1].Fields()
-	_ = scheduledpostMixinFields1
 	scheduledpostFields := schema.ScheduledPost{}.Fields()
 	_ = scheduledpostFields
-	// scheduledpostDescCreatedAt is the schema descriptor for created_at field.
-	scheduledpostDescCreatedAt := scheduledpostMixinFields1[0].Descriptor()
-	// scheduledpost.DefaultCreatedAt holds the default value on creation for the created_at field.
-	scheduledpost.DefaultCreatedAt = scheduledpostDescCreatedAt.Default.(func() time.Time)
-	// scheduledpostDescUpdatedAt is the schema descriptor for updated_at field.
-	scheduledpostDescUpdatedAt := scheduledpostMixinFields1[1].Descriptor()
-	// scheduledpost.DefaultUpdatedAt holds the default value on creation for the updated_at field.
-	scheduledpost.DefaultUpdatedAt = scheduledpostDescUpdatedAt.Default.(func() time.Time)
-	// scheduledpost.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
-	scheduledpost.UpdateDefaultUpdatedAt = scheduledpostDescUpdatedAt.UpdateDefault.(func() time.Time)
 	// scheduledpostDescIdempotencyKey is the schema descriptor for idempotency_key field.
 	scheduledpostDescIdempotencyKey := scheduledpostFields[20].Descriptor()
 	// scheduledpost.IdempotencyKeyValidator is a validator for the "idempotency_key" field. It is called by the builders before save.
@@ -4612,6 +4592,16 @@ func init() {
 	scheduledpostDescXLinksStrippedCount := scheduledpostFields[33].Descriptor()
 	// scheduledpost.DefaultXLinksStrippedCount holds the default value on creation for the x_links_stripped_count field.
 	scheduledpost.DefaultXLinksStrippedCount = scheduledpostDescXLinksStrippedCount.Default.(int)
+	// scheduledpostDescCreatedAt is the schema descriptor for created_at field.
+	scheduledpostDescCreatedAt := scheduledpostFields[34].Descriptor()
+	// scheduledpost.DefaultCreatedAt holds the default value on creation for the created_at field.
+	scheduledpost.DefaultCreatedAt = scheduledpostDescCreatedAt.Default.(func() time.Time)
+	// scheduledpostDescUpdatedAt is the schema descriptor for updated_at field.
+	scheduledpostDescUpdatedAt := scheduledpostFields[35].Descriptor()
+	// scheduledpost.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	scheduledpost.DefaultUpdatedAt = scheduledpostDescUpdatedAt.Default.(func() time.Time)
+	// scheduledpost.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	scheduledpost.UpdateDefaultUpdatedAt = scheduledpostDescUpdatedAt.UpdateDefault.(func() time.Time)
 	screenshotcache.Policy = privacy.NewPolicies(schema.ScreenshotCache{})
 	screenshotcache.Hooks[0] = func(next ent.Mutator) ent.Mutator {
 		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {

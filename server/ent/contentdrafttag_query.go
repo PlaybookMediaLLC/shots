@@ -26,6 +26,7 @@ type ContentDraftTagQuery struct {
 	inters        []Interceptor
 	predicates    []predicate.ContentDraftTag
 	withSocialSet *SocialSetQuery
+	loadTotal     []func(context.Context, []*ContentDraftTag) error
 	modifiers     []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
@@ -408,6 +409,11 @@ func (_q *ContentDraftTagQuery) sqlAll(ctx context.Context, hooks ...queryHook) 
 	if query := _q.withSocialSet; query != nil {
 		if err := _q.loadSocialSet(ctx, query, nodes, nil,
 			func(n *ContentDraftTag, e *SocialSet) { n.Edges.SocialSet = e }); err != nil {
+			return nil, err
+		}
+	}
+	for i := range _q.loadTotal {
+		if err := _q.loadTotal[i](ctx, nodes); err != nil {
 			return nil, err
 		}
 	}

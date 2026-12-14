@@ -34,6 +34,7 @@ type KitArtifactClaimQuery struct {
 	withClaimVersion     *ReleaseClaimVersionQuery
 	withSupportSet       *ClaimSupportSetQuery
 	withVerification     *ClaimVerificationQuery
+	loadTotal            []func(context.Context, []*KitArtifactClaim) error
 	modifiers            []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
@@ -580,6 +581,11 @@ func (_q *KitArtifactClaimQuery) sqlAll(ctx context.Context, hooks ...queryHook)
 	if query := _q.withVerification; query != nil {
 		if err := _q.loadVerification(ctx, query, nodes, nil,
 			func(n *KitArtifactClaim, e *ClaimVerification) { n.Edges.Verification = e }); err != nil {
+			return nil, err
+		}
+	}
+	for i := range _q.loadTotal {
+		if err := _q.loadTotal[i](ctx, nodes); err != nil {
 			return nil, err
 		}
 	}

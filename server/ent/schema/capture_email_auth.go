@@ -8,6 +8,8 @@ import (
 	"entgo.io/ent/schema"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
+
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/schema/entmeta"
 )
 
 // CaptureEmailAuthConfig lets Shots sign in to one connection by itself, with
@@ -61,7 +63,10 @@ func (CaptureEmailAuthConfig) Indexes() []ent.Index {
 type CaptureAuthRecipeVersion struct{ ent.Schema }
 
 func (CaptureAuthRecipeVersion) Annotations() []schema.Annotation {
-	return []schema.Annotation{entsql.Annotation{Table: "capture_auth_recipe_version"}}
+	return []schema.Annotation{
+		entsql.Annotation{Table: "capture_auth_recipe_version"},
+		entmeta.TenantIndexExempt("child version rows are indexed by unique (configId, version) under a tenant-owned auth config"),
+	}
 }
 
 func (CaptureAuthRecipeVersion) Fields() []ent.Field {
@@ -137,7 +142,10 @@ func (CaptureAuthAttempt) Indexes() []ent.Index {
 type CaptureInboundReceipt struct{ ent.Schema }
 
 func (CaptureInboundReceipt) Annotations() []schema.Annotation {
-	return []schema.Annotation{entsql.Annotation{Table: "capture_inbound_receipt"}}
+	return []schema.Annotation{
+		entsql.Annotation{Table: "capture_inbound_receipt"},
+		entmeta.TenantIndexExempt("inbound email receipts are indexed by (provider, providerEventId/providerEmailId), attemptId, and expiresAt"),
+	}
 }
 
 func (CaptureInboundReceipt) Fields() []ent.Field {

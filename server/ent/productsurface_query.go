@@ -31,6 +31,7 @@ type ProductSurfaceQuery struct {
 	withReleases       *ReleaseQuery
 	withCampaigns      *CampaignQuery
 	withCaptures       *SurfaceCaptureQuery
+	loadTotal          []func(context.Context, []*ProductSurface) error
 	modifiers          []func(*sql.Selector)
 	withNamedReleases  map[string]*ReleaseQuery
 	withNamedCampaigns map[string]*CampaignQuery
@@ -522,6 +523,11 @@ func (_q *ProductSurfaceQuery) sqlAll(ctx context.Context, hooks ...queryHook) (
 		if err := _q.loadCaptures(ctx, query, nodes,
 			func(n *ProductSurface) { n.appendNamedCaptures(name) },
 			func(n *ProductSurface, e *SurfaceCapture) { n.appendNamedCaptures(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for i := range _q.loadTotal {
+		if err := _q.loadTotal[i](ctx, nodes); err != nil {
 			return nil, err
 		}
 	}

@@ -30,6 +30,7 @@ type VoiceNoteQuery struct {
 	withTranscriptRevisions       *VoiceTranscriptRevisionQuery
 	withCurrentTranscriptRevision *VoiceTranscriptRevisionQuery
 	withAudioRuns                 *VoiceAudioRunQuery
+	loadTotal                     []func(context.Context, []*VoiceNote) error
 	modifiers                     []func(*sql.Selector)
 	withNamedTranscriptRevisions  map[string]*VoiceTranscriptRevisionQuery
 	withNamedAudioRuns            map[string]*VoiceAudioRunQuery
@@ -514,6 +515,11 @@ func (_q *VoiceNoteQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Vo
 		if err := _q.loadAudioRuns(ctx, query, nodes,
 			func(n *VoiceNote) { n.appendNamedAudioRuns(name) },
 			func(n *VoiceNote, e *VoiceAudioRun) { n.appendNamedAudioRuns(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for i := range _q.loadTotal {
+		if err := _q.loadTotal[i](ctx, nodes); err != nil {
 			return nil, err
 		}
 	}

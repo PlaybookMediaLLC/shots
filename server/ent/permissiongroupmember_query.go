@@ -24,6 +24,7 @@ type PermissionGroupMemberQuery struct {
 	order      []permissiongroupmember.OrderOption
 	inters     []Interceptor
 	predicates []predicate.PermissionGroupMember
+	loadTotal  []func(context.Context, []*PermissionGroupMember) error
 	modifiers  []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
@@ -364,6 +365,11 @@ func (_q *PermissionGroupMemberQuery) sqlAll(ctx context.Context, hooks ...query
 	}
 	if len(nodes) == 0 {
 		return nodes, nil
+	}
+	for i := range _q.loadTotal {
+		if err := _q.loadTotal[i](ctx, nodes); err != nil {
+			return nil, err
+		}
 	}
 	return nodes, nil
 }

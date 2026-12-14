@@ -27,6 +27,7 @@ type AuditLogQuery struct {
 	inters     []Interceptor
 	predicates []predicate.AuditLog
 	withOutbox *AuditOutboxQuery
+	loadTotal  []func(context.Context, []*AuditLog) error
 	modifiers  []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
@@ -409,6 +410,11 @@ func (_q *AuditLogQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Aud
 	if query := _q.withOutbox; query != nil {
 		if err := _q.loadOutbox(ctx, query, nodes, nil,
 			func(n *AuditLog, e *AuditOutbox) { n.Edges.Outbox = e }); err != nil {
+			return nil, err
+		}
+	}
+	for i := range _q.loadTotal {
+		if err := _q.loadTotal[i](ctx, nodes); err != nil {
 			return nil, err
 		}
 	}

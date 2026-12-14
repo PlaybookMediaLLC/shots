@@ -7,6 +7,8 @@ import (
 	"entgo.io/ent/dialect/entsql"
 	"entgo.io/ent/schema"
 	"entgo.io/ent/schema/field"
+
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/schema/entmeta"
 )
 
 // VoiceCommand is the one scheduling proposal parsed from a voice note (plan
@@ -15,7 +17,10 @@ import (
 type VoiceCommand struct{ ent.Schema }
 
 func (VoiceCommand) Annotations() []schema.Annotation {
-	return []schema.Annotation{entsql.Annotation{Table: "voice_command"}}
+	return []schema.Annotation{
+		entsql.Annotation{Table: "voice_command"},
+		entmeta.TenantIndexExempt("1:1 with voice_note via unique noteId column; looked up by noteId or primary key id"),
+	}
 }
 
 func (VoiceCommand) Fields() []ent.Field {

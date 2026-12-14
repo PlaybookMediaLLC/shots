@@ -51,7 +51,8 @@ type UserEdges struct {
 	SentInvitations []*Invitation `json:"sent_invitations,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes          [3]bool
+	loadedTypes [3]bool
+
 	namedMemberships     map[string][]*Member
 	namedSessions        map[string][]*Session
 	namedSentInvitations map[string][]*Invitation

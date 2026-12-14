@@ -26,6 +26,7 @@ type ApprovalQuery struct {
 	inters      []Interceptor
 	predicates  []predicate.Approval
 	withVariant *CreativeVariantQuery
+	loadTotal   []func(context.Context, []*Approval) error
 	modifiers   []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
@@ -408,6 +409,11 @@ func (_q *ApprovalQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*App
 	if query := _q.withVariant; query != nil {
 		if err := _q.loadVariant(ctx, query, nodes, nil,
 			func(n *Approval, e *CreativeVariant) { n.Edges.Variant = e }); err != nil {
+			return nil, err
+		}
+	}
+	for i := range _q.loadTotal {
+		if err := _q.loadTotal[i](ctx, nodes); err != nil {
 			return nil, err
 		}
 	}

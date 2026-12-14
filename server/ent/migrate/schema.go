@@ -638,8 +638,6 @@ var (
 	CampaignColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
 		{Name: "organizationId", Type: field.TypeString},
-		{Name: "createdAt", Type: field.TypeTime},
-		{Name: "updatedAt", Type: field.TypeTime},
 		{Name: "name", Type: field.TypeString},
 		{Name: "objective", Type: field.TypeString},
 		{Name: "audience", Type: field.TypeString, Nullable: true},
@@ -648,6 +646,8 @@ var (
 		{Name: "status", Type: field.TypeEnum, Enums: []string{"DRAFT", "READY_FOR_REVIEW", "APPROVED", "ARCHIVED"}, Default: "DRAFT"},
 		{Name: "createdByUserId", Type: field.TypeString, Nullable: true},
 		{Name: "idempotencyKey", Type: field.TypeString, Nullable: true},
+		{Name: "createdAt", Type: field.TypeTime},
+		{Name: "updatedAt", Type: field.TypeTime},
 		{Name: "productSurfaceId", Type: field.TypeString, Nullable: true},
 		{Name: "releaseId", Type: field.TypeString, Nullable: true},
 	}
@@ -674,12 +674,12 @@ var (
 			{
 				Name:    "campaign_organizationId_idempotencyKey",
 				Unique:  true,
-				Columns: []*schema.Column{CampaignColumns[1], CampaignColumns[11]},
+				Columns: []*schema.Column{CampaignColumns[1], CampaignColumns[9]},
 			},
 			{
 				Name:    "campaign_organizationId_createdAt",
 				Unique:  false,
-				Columns: []*schema.Column{CampaignColumns[1], CampaignColumns[2]},
+				Columns: []*schema.Column{CampaignColumns[1], CampaignColumns[10]},
 			},
 			{
 				Name:    "campaign_organizationId_releaseId",
@@ -5865,8 +5865,6 @@ var (
 	ScheduledPostColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
 		{Name: "organizationId", Type: field.TypeString},
-		{Name: "createdAt", Type: field.TypeTime},
-		{Name: "updatedAt", Type: field.TypeTime},
 		{Name: "assetIds", Type: field.TypeJSON, Nullable: true},
 		{Name: "replies", Type: field.TypeJSON, Nullable: true},
 		{Name: "replyTo", Type: field.TypeString, Nullable: true},
@@ -5895,6 +5893,8 @@ var (
 		{Name: "approvedByUserId", Type: field.TypeString, Nullable: true},
 		{Name: "approvedVersion", Type: field.TypeInt, Nullable: true},
 		{Name: "xLinksStrippedCount", Type: field.TypeInt, Default: 0},
+		{Name: "createdAt", Type: field.TypeTime},
+		{Name: "updatedAt", Type: field.TypeTime},
 		{Name: "assetId", Type: field.TypeString, Nullable: true},
 		{Name: "channelConnectionId", Type: field.TypeString},
 		{Name: "contentDraftId", Type: field.TypeString, Nullable: true},
@@ -5942,17 +5942,17 @@ var (
 			{
 				Name:    "scheduledpost_channelConnectionId_idempotencyKey",
 				Unique:  true,
-				Columns: []*schema.Column{ScheduledPostColumns[33], ScheduledPostColumns[19]},
+				Columns: []*schema.Column{ScheduledPostColumns[33], ScheduledPostColumns[17]},
 			},
 			{
 				Name:    "scheduledpost_organizationId_status_scheduledFor",
 				Unique:  false,
-				Columns: []*schema.Column{ScheduledPostColumns[1], ScheduledPostColumns[17], ScheduledPostColumns[16]},
+				Columns: []*schema.Column{ScheduledPostColumns[1], ScheduledPostColumns[15], ScheduledPostColumns[14]},
 			},
 			{
 				Name:    "scheduledpost_status_updatedAt",
 				Unique:  false,
-				Columns: []*schema.Column{ScheduledPostColumns[17], ScheduledPostColumns[3]},
+				Columns: []*schema.Column{ScheduledPostColumns[15], ScheduledPostColumns[31]},
 			},
 			{
 				Name:    "scheduledpost_contentDraftId",

@@ -37,6 +37,7 @@ type ContentDraftQuery struct {
 	withCampaignPost        *CampaignPostQuery
 	withRevisions           *ContentDraftRevisionQuery
 	withScheduledPosts      *ScheduledPostQuery
+	loadTotal               []func(context.Context, []*ContentDraft) error
 	modifiers               []func(*sql.Selector)
 	withNamedRevisions      map[string]*ContentDraftRevisionQuery
 	withNamedScheduledPosts map[string]*ScheduledPostQuery
@@ -642,6 +643,11 @@ func (_q *ContentDraftQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]
 		if err := _q.loadScheduledPosts(ctx, query, nodes,
 			func(n *ContentDraft) { n.appendNamedScheduledPosts(name) },
 			func(n *ContentDraft, e *ScheduledPost) { n.appendNamedScheduledPosts(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for i := range _q.loadTotal {
+		if err := _q.loadTotal[i](ctx, nodes); err != nil {
 			return nil, err
 		}
 	}

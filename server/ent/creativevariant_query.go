@@ -35,6 +35,7 @@ type CreativeVariantQuery struct {
 	withRelease             *ReleaseQuery
 	withCampaignPosts       *CampaignPostQuery
 	withScheduledPosts      *ScheduledPostQuery
+	loadTotal               []func(context.Context, []*CreativeVariant) error
 	modifiers               []func(*sql.Selector)
 	withNamedCampaignPosts  map[string]*CampaignPostQuery
 	withNamedScheduledPosts map[string]*ScheduledPostQuery
@@ -599,6 +600,11 @@ func (_q *CreativeVariantQuery) sqlAll(ctx context.Context, hooks ...queryHook) 
 		if err := _q.loadScheduledPosts(ctx, query, nodes,
 			func(n *CreativeVariant) { n.appendNamedScheduledPosts(name) },
 			func(n *CreativeVariant, e *ScheduledPost) { n.appendNamedScheduledPosts(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for i := range _q.loadTotal {
+		if err := _q.loadTotal[i](ctx, nodes); err != nil {
 			return nil, err
 		}
 	}

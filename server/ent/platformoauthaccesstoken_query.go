@@ -24,6 +24,7 @@ type PlatformOAuthAccessTokenQuery struct {
 	order      []platformoauthaccesstoken.OrderOption
 	inters     []Interceptor
 	predicates []predicate.PlatformOAuthAccessToken
+	loadTotal  []func(context.Context, []*PlatformOAuthAccessToken) error
 	modifiers  []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
@@ -364,6 +365,11 @@ func (_q *PlatformOAuthAccessTokenQuery) sqlAll(ctx context.Context, hooks ...qu
 	}
 	if len(nodes) == 0 {
 		return nodes, nil
+	}
+	for i := range _q.loadTotal {
+		if err := _q.loadTotal[i](ctx, nodes); err != nil {
+			return nil, err
+		}
 	}
 	return nodes, nil
 }

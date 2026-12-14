@@ -26,6 +26,7 @@ type ContentDraftFinisherQuery struct {
 	inters        []Interceptor
 	predicates    []predicate.ContentDraftFinisher
 	withSocialSet *SocialSetQuery
+	loadTotal     []func(context.Context, []*ContentDraftFinisher) error
 	modifiers     []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
@@ -408,6 +409,11 @@ func (_q *ContentDraftFinisherQuery) sqlAll(ctx context.Context, hooks ...queryH
 	if query := _q.withSocialSet; query != nil {
 		if err := _q.loadSocialSet(ctx, query, nodes, nil,
 			func(n *ContentDraftFinisher, e *SocialSet) { n.Edges.SocialSet = e }); err != nil {
+			return nil, err
+		}
+	}
+	for i := range _q.loadTotal {
+		if err := _q.loadTotal[i](ctx, nodes); err != nil {
 			return nil, err
 		}
 	}

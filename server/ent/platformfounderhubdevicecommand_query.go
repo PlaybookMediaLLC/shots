@@ -24,6 +24,7 @@ type PlatformFounderHubDeviceCommandQuery struct {
 	order      []platformfounderhubdevicecommand.OrderOption
 	inters     []Interceptor
 	predicates []predicate.PlatformFounderHubDeviceCommand
+	loadTotal  []func(context.Context, []*PlatformFounderHubDeviceCommand) error
 	modifiers  []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
@@ -364,6 +365,11 @@ func (_q *PlatformFounderHubDeviceCommandQuery) sqlAll(ctx context.Context, hook
 	}
 	if len(nodes) == 0 {
 		return nodes, nil
+	}
+	for i := range _q.loadTotal {
+		if err := _q.loadTotal[i](ctx, nodes); err != nil {
+			return nil, err
+		}
 	}
 	return nodes, nil
 }

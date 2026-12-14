@@ -72,7 +72,8 @@ type DocSourceConnectionEdges struct {
 	Items []*DocSyncItem `json:"items,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes   [2]bool
+	loadedTypes [2]bool
+
 	namedBindings map[string][]*DocSyncBinding
 	namedItems    map[string][]*DocSyncItem
 }

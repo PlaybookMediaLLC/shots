@@ -49,7 +49,10 @@ type ReleaseKitEdges struct {
 	ApprovedRevision *KitRevision `json:"approved_revision,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes    [4]bool
+	loadedTypes [4]bool
+	// totalCount holds the count of the edges above.
+	totalCount [1]map[string]int
+
 	namedRevisions map[string][]*KitRevision
 }
 

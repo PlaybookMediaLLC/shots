@@ -35,6 +35,7 @@ type CampaignPostQuery struct {
 	withCreativeVariant    *CreativeVariantQuery
 	withScheduledPost      *ScheduledPostQuery
 	withContentDrafts      *ContentDraftQuery
+	loadTotal              []func(context.Context, []*CampaignPost) error
 	modifiers              []func(*sql.Selector)
 	withNamedContentDrafts map[string]*ContentDraftQuery
 	// intermediate query (i.e. traversal path).
@@ -590,6 +591,11 @@ func (_q *CampaignPostQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]
 		if err := _q.loadContentDrafts(ctx, query, nodes,
 			func(n *CampaignPost) { n.appendNamedContentDrafts(name) },
 			func(n *CampaignPost, e *ContentDraft) { n.appendNamedContentDrafts(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for i := range _q.loadTotal {
+		if err := _q.loadTotal[i](ctx, nodes); err != nil {
 			return nil, err
 		}
 	}

@@ -24,6 +24,7 @@ type ShareLinkQuery struct {
 	order      []sharelink.OrderOption
 	inters     []Interceptor
 	predicates []predicate.ShareLink
+	loadTotal  []func(context.Context, []*ShareLink) error
 	modifiers  []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
@@ -364,6 +365,11 @@ func (_q *ShareLinkQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Sh
 	}
 	if len(nodes) == 0 {
 		return nodes, nil
+	}
+	for i := range _q.loadTotal {
+		if err := _q.loadTotal[i](ctx, nodes); err != nil {
+			return nil, err
+		}
 	}
 	return nodes, nil
 }

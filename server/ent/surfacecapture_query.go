@@ -28,6 +28,7 @@ type SurfaceCaptureQuery struct {
 	predicates  []predicate.SurfaceCapture
 	withSurface *ProductSurfaceQuery
 	withAsset   *AssetQuery
+	loadTotal   []func(context.Context, []*SurfaceCapture) error
 	modifiers   []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
@@ -451,6 +452,11 @@ func (_q *SurfaceCaptureQuery) sqlAll(ctx context.Context, hooks ...queryHook) (
 	if query := _q.withAsset; query != nil {
 		if err := _q.loadAsset(ctx, query, nodes, nil,
 			func(n *SurfaceCapture, e *Asset) { n.Edges.Asset = e }); err != nil {
+			return nil, err
+		}
+	}
+	for i := range _q.loadTotal {
+		if err := _q.loadTotal[i](ctx, nodes); err != nil {
 			return nil, err
 		}
 	}

@@ -21,7 +21,7 @@ type ShareLink struct {
 	// OrganizationID holds the value of the "organization_id" field.
 	OrganizationID string `json:"organization_id,omitempty"`
 	// Token holds the value of the "token" field.
-	Token string `json:"token,omitempty"`
+	Token string `json:"-"`
 	// AssetID holds the value of the "asset_id" field.
 	AssetID string `json:"asset_id,omitempty"`
 	// PosterAssetID holds the value of the "poster_asset_id" field.
@@ -221,8 +221,7 @@ func (_m *ShareLink) String() string {
 	builder.WriteString("organization_id=")
 	builder.WriteString(_m.OrganizationID)
 	builder.WriteString(", ")
-	builder.WriteString("token=")
-	builder.WriteString(_m.Token)
+	builder.WriteString("token=<sensitive>")
 	builder.WriteString(", ")
 	builder.WriteString("asset_id=")
 	builder.WriteString(_m.AssetID)

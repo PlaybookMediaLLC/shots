@@ -4,6 +4,8 @@ package kitexport
 
 import (
 	"fmt"
+	"io"
+	"strconv"
 	"time"
 
 	"entgo.io/ent"
@@ -215,4 +217,22 @@ func newKitRevisionStep() *sqlgraph.Step {
 		sqlgraph.To(KitRevisionInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.M2O, true, KitRevisionTable, KitRevisionColumn),
 	)
+}
+
+// MarshalGQL implements graphql.Marshaler interface.
+func (e State) MarshalGQL(w io.Writer) {
+	io.WriteString(w, strconv.Quote(e.String()))
+}
+
+// UnmarshalGQL implements graphql.Unmarshaler interface.
+func (e *State) UnmarshalGQL(val interface{}) error {
+	str, ok := val.(string)
+	if !ok {
+		return fmt.Errorf("enum %T must be a string", val)
+	}
+	*e = State(str)
+	if err := StateValidator(*e); err != nil {
+		return fmt.Errorf("%s is not a valid State", str)
+	}
+	return nil
 }

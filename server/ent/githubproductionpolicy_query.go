@@ -24,6 +24,7 @@ type GitHubProductionPolicyQuery struct {
 	order      []githubproductionpolicy.OrderOption
 	inters     []Interceptor
 	predicates []predicate.GitHubProductionPolicy
+	loadTotal  []func(context.Context, []*GitHubProductionPolicy) error
 	modifiers  []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
@@ -364,6 +365,11 @@ func (_q *GitHubProductionPolicyQuery) sqlAll(ctx context.Context, hooks ...quer
 	}
 	if len(nodes) == 0 {
 		return nodes, nil
+	}
+	for i := range _q.loadTotal {
+		if err := _q.loadTotal[i](ctx, nodes); err != nil {
+			return nil, err
+		}
 	}
 	return nodes, nil
 }

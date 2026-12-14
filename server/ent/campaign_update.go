@@ -35,12 +35,6 @@ func (_u *CampaignUpdate) Where(ps ...predicate.Campaign) *CampaignUpdate {
 	return _u
 }
 
-// SetUpdatedAt sets the "updated_at" field.
-func (_u *CampaignUpdate) SetUpdatedAt(v time.Time) *CampaignUpdate {
-	_u.mutation.SetUpdatedAt(v)
-	return _u
-}
-
 // SetName sets the "name" field.
 func (_u *CampaignUpdate) SetName(v string) *CampaignUpdate {
 	_u.mutation.SetName(v)
@@ -200,6 +194,12 @@ func (_u *CampaignUpdate) SetNillableCreatedByUserID(v *string) *CampaignUpdate 
 // ClearCreatedByUserID clears the value of the "created_by_user_id" field.
 func (_u *CampaignUpdate) ClearCreatedByUserID() *CampaignUpdate {
 	_u.mutation.ClearCreatedByUserID()
+	return _u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (_u *CampaignUpdate) SetUpdatedAt(v time.Time) *CampaignUpdate {
+	_u.mutation.SetUpdatedAt(v)
 	return _u
 }
 
@@ -444,9 +444,6 @@ func (_u *CampaignUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			}
 		}
 	}
-	if value, ok := _u.mutation.UpdatedAt(); ok {
-		_spec.SetField(campaign.FieldUpdatedAt, field.TypeTime, value)
-	}
 	if value, ok := _u.mutation.Name(); ok {
 		_spec.SetField(campaign.FieldName, field.TypeString, value)
 	}
@@ -482,6 +479,9 @@ func (_u *CampaignUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if _u.mutation.IdempotencyKeyCleared() {
 		_spec.ClearField(campaign.FieldIdempotencyKey, field.TypeString)
+	}
+	if value, ok := _u.mutation.UpdatedAt(); ok {
+		_spec.SetField(campaign.FieldUpdatedAt, field.TypeTime, value)
 	}
 	if _u.mutation.ReleaseCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -743,12 +743,6 @@ type CampaignUpdateOne struct {
 	modifiers []func(*sql.UpdateBuilder)
 }
 
-// SetUpdatedAt sets the "updated_at" field.
-func (_u *CampaignUpdateOne) SetUpdatedAt(v time.Time) *CampaignUpdateOne {
-	_u.mutation.SetUpdatedAt(v)
-	return _u
-}
-
 // SetName sets the "name" field.
 func (_u *CampaignUpdateOne) SetName(v string) *CampaignUpdateOne {
 	_u.mutation.SetName(v)
@@ -908,6 +902,12 @@ func (_u *CampaignUpdateOne) SetNillableCreatedByUserID(v *string) *CampaignUpda
 // ClearCreatedByUserID clears the value of the "created_by_user_id" field.
 func (_u *CampaignUpdateOne) ClearCreatedByUserID() *CampaignUpdateOne {
 	_u.mutation.ClearCreatedByUserID()
+	return _u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (_u *CampaignUpdateOne) SetUpdatedAt(v time.Time) *CampaignUpdateOne {
+	_u.mutation.SetUpdatedAt(v)
 	return _u
 }
 
@@ -1182,9 +1182,6 @@ func (_u *CampaignUpdateOne) sqlSave(ctx context.Context) (_node *Campaign, err 
 			}
 		}
 	}
-	if value, ok := _u.mutation.UpdatedAt(); ok {
-		_spec.SetField(campaign.FieldUpdatedAt, field.TypeTime, value)
-	}
 	if value, ok := _u.mutation.Name(); ok {
 		_spec.SetField(campaign.FieldName, field.TypeString, value)
 	}
@@ -1220,6 +1217,9 @@ func (_u *CampaignUpdateOne) sqlSave(ctx context.Context) (_node *Campaign, err 
 	}
 	if _u.mutation.IdempotencyKeyCleared() {
 		_spec.ClearField(campaign.FieldIdempotencyKey, field.TypeString)
+	}
+	if value, ok := _u.mutation.UpdatedAt(); ok {
+		_spec.SetField(campaign.FieldUpdatedAt, field.TypeTime, value)
 	}
 	if _u.mutation.ReleaseCleared() {
 		edge := &sqlgraph.EdgeSpec{

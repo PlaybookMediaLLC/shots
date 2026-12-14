@@ -26,6 +26,7 @@ type VoiceTranscriptRevisionQuery struct {
 	inters     []Interceptor
 	predicates []predicate.VoiceTranscriptRevision
 	withNote   *VoiceNoteQuery
+	loadTotal  []func(context.Context, []*VoiceTranscriptRevision) error
 	modifiers  []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
@@ -408,6 +409,11 @@ func (_q *VoiceTranscriptRevisionQuery) sqlAll(ctx context.Context, hooks ...que
 	if query := _q.withNote; query != nil {
 		if err := _q.loadNote(ctx, query, nodes, nil,
 			func(n *VoiceTranscriptRevision, e *VoiceNote) { n.Edges.Note = e }); err != nil {
+			return nil, err
+		}
+	}
+	for i := range _q.loadTotal {
+		if err := _q.loadTotal[i](ctx, nodes); err != nil {
 			return nil, err
 		}
 	}

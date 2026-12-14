@@ -37,6 +37,7 @@ type CampaignQuery struct {
 	withPosts              *CampaignPostQuery
 	withAssets             *CampaignAssetQuery
 	withContentDrafts      *ContentDraftQuery
+	loadTotal              []func(context.Context, []*Campaign) error
 	modifiers              []func(*sql.Selector)
 	withNamedAngles        map[string]*ContentAngleQuery
 	withNamedPosts         map[string]*CampaignPostQuery
@@ -660,6 +661,11 @@ func (_q *CampaignQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Cam
 		if err := _q.loadContentDrafts(ctx, query, nodes,
 			func(n *Campaign) { n.appendNamedContentDrafts(name) },
 			func(n *Campaign, e *ContentDraft) { n.appendNamedContentDrafts(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for i := range _q.loadTotal {
+		if err := _q.loadTotal[i](ctx, nodes); err != nil {
 			return nil, err
 		}
 	}

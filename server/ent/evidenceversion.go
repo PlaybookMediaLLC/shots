@@ -84,7 +84,8 @@ type EvidenceVersionEdges struct {
 	ClaimSupports []*ClaimSupport `json:"claim_supports,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes        [4]bool
+	loadedTypes [4]bool
+
 	namedReleaseLinks  map[string][]*ReleaseEvidence
 	namedClearances    map[string][]*EvidenceClearance
 	namedClaimSupports map[string][]*ClaimSupport

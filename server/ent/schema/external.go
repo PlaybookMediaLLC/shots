@@ -1,6 +1,7 @@
 package schema
 
 import (
+	"entgo.io/contrib/entgql"
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/entsql"
 	"entgo.io/ent/schema"
@@ -14,7 +15,11 @@ import (
 type CreativeVariant struct{ ent.Schema }
 
 func (CreativeVariant) Annotations() []schema.Annotation {
-	return []schema.Annotation{entsql.Annotation{Table: "creative_variant"}}
+	return []schema.Annotation{
+		entsql.Annotation{Table: "creative_variant"},
+		entgql.RelayConnection(),
+		entgql.QueryField("creativeVariants"),
+	}
 }
 func (CreativeVariant) Fields() []ent.Field {
 	return []ent.Field{
@@ -31,17 +36,17 @@ func (CreativeVariant) Fields() []ent.Field {
 		field.String("aspect_ratio").StorageKey("aspectRatio").Immutable(),
 		field.Enum("status").StorageKey("status").Values("DRAFT", "APPROVED", "ARCHIVED"),
 		field.String("created_by_user_id").StorageKey("createdByUserId").Immutable(),
-		field.Time("created_at").StorageKey("createdAt").Default(time.Now).Immutable(),
+		field.Time("created_at").StorageKey("createdAt").Default(time.Now).Immutable().Annotations(entgql.OrderField("CREATED_AT")),
 		field.Time("updated_at").StorageKey("updatedAt").Default(time.Now).UpdateDefault(time.Now),
 	}
 }
 func (CreativeVariant) Edges() []ent.Edge {
 	return []ent.Edge{
-		edge.To("source_asset", Asset.Type).Field("source_asset_id").Unique().Required().Immutable(),
-		edge.To("approval", Approval.Type).Unique(),
-		edge.From("release", Release.Type).Ref("creative_variants").Field("release_id").Unique().Required().Immutable(),
+		edge.To("source_asset", Asset.Type).Field("source_asset_id").Unique().Required().Immutable().Annotations(entgql.Bind()),
+		edge.To("approval", Approval.Type).Unique().Annotations(entgql.Bind()),
+		edge.From("release", Release.Type).Ref("creative_variants").Field("release_id").Unique().Required().Immutable().Annotations(entgql.Skip(entgql.SkipAll)),
 		edge.To("campaign_posts", CampaignPost.Type),
-		edge.To("scheduled_posts", ScheduledPost.Type),
+		edge.To("scheduled_posts", ScheduledPost.Type).Annotations(entgql.Skip(entgql.SkipAll)),
 	}
 }
 func (CreativeVariant) Indexes() []ent.Index {
@@ -54,7 +59,11 @@ func (CreativeVariant) Indexes() []ent.Index {
 type Approval struct{ ent.Schema }
 
 func (Approval) Annotations() []schema.Annotation {
-	return []schema.Annotation{entsql.Annotation{Table: "approval"}}
+	return []schema.Annotation{
+		entsql.Annotation{Table: "approval"},
+		entgql.RelayConnection(),
+		entgql.QueryField("approvals"),
+	}
 }
 func (Approval) Fields() []ent.Field {
 	return []ent.Field{
@@ -65,13 +74,13 @@ func (Approval) Fields() []ent.Field {
 		field.String("decided_by_user_id").StorageKey("decidedByUserId").Optional().Nillable(),
 		field.Time("decided_at").StorageKey("decidedAt").Optional().Nillable(),
 		field.String("reason").StorageKey("reason").Optional().Nillable(),
-		field.Time("created_at").StorageKey("createdAt").Default(time.Now).Immutable(),
+		field.Time("created_at").StorageKey("createdAt").Default(time.Now).Immutable().Annotations(entgql.OrderField("CREATED_AT")),
 		field.Time("updated_at").StorageKey("updatedAt").Default(time.Now).UpdateDefault(time.Now),
 	}
 }
 func (Approval) Edges() []ent.Edge {
 	return []ent.Edge{
-		edge.From("variant", CreativeVariant.Type).Ref("approval").Field("variant_id").Unique().Required().Immutable(),
+		edge.From("variant", CreativeVariant.Type).Ref("approval").Field("variant_id").Unique().Required().Immutable().Annotations(entgql.Bind()),
 	}
 }
 func (Approval) Indexes() []ent.Index {
@@ -82,7 +91,11 @@ func (Approval) Indexes() []ent.Index {
 type Asset struct{ ent.Schema }
 
 func (Asset) Annotations() []schema.Annotation {
-	return []schema.Annotation{entsql.Annotation{Table: "asset"}}
+	return []schema.Annotation{
+		entsql.Annotation{Table: "asset"},
+		entgql.RelayConnection(),
+		entgql.QueryField("assets"),
+	}
 }
 func (Asset) Fields() []ent.Field {
 	return []ent.Field{
@@ -90,7 +103,7 @@ func (Asset) Fields() []ent.Field {
 		field.String("organization_id").StorageKey("organizationId").Immutable(),
 		field.String("capture_id").StorageKey("captureId").Optional().Nillable(),
 		field.String("parent_asset_id").StorageKey("parentAssetId").Optional().Nillable(),
-		field.String("object_key").StorageKey("objectKey").Immutable(),
+		field.String("object_key").StorageKey("objectKey").Immutable().Annotations(entgql.Skip(entgql.SkipAll)),
 		field.String("sha256").StorageKey("sha256").Optional().Nillable(),
 		field.String("media_type").StorageKey("mediaType").Immutable(),
 		field.Int("bytes").StorageKey("bytes"),
@@ -103,21 +116,21 @@ func (Asset) Fields() []ent.Field {
 		field.String("codecs").StorageKey("codecs").Optional().Nillable(),
 		// The storage multipart upload of a large file still being sent;
 		// cleared once the server completes it.
-		field.String("upload_id").StorageKey("uploadId").Optional().Nillable(),
+		field.String("upload_id").StorageKey("uploadId").Optional().Nillable().Annotations(entgql.Skip(entgql.SkipAll)),
 		field.Enum("status").StorageKey("status").Values("PENDING", "UPLOADED", "FAILED", "DELETED").Default("PENDING"),
 		// AltText describes an image for people who cannot see it (RFC 025);
 		// it goes out with the image wherever it is posted.
 		field.String("alt_text").StorageKey("altText").Optional().Nillable(),
-		field.Time("created_at").StorageKey("createdAt").Default(time.Now).Immutable(),
+		field.Time("created_at").StorageKey("createdAt").Default(time.Now).Immutable().Annotations(entgql.OrderField("CREATED_AT")),
 		field.Time("updated_at").StorageKey("updatedAt").Default(time.Now).UpdateDefault(time.Now),
 	}
 }
 func (Asset) Edges() []ent.Edge {
 	return []ent.Edge{
-		edge.From("variants", CreativeVariant.Type).Ref("source_asset"),
+		edge.From("variants", CreativeVariant.Type).Ref("source_asset").Annotations(entgql.Bind()),
 		edge.To("campaign_assets", CampaignAsset.Type),
 		edge.To("surface_captures", SurfaceCapture.Type),
-		edge.To("scheduled_posts", ScheduledPost.Type),
+		edge.To("scheduled_posts", ScheduledPost.Type).Annotations(entgql.Skip(entgql.SkipAll)),
 	}
 }
 func (Asset) Indexes() []ent.Index {

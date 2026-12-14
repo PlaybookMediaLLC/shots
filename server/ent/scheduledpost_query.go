@@ -39,6 +39,7 @@ type ScheduledPostQuery struct {
 	withAsset             *AssetQuery
 	withAttempts          *PublicationAttemptQuery
 	withCampaignPost      *CampaignPostQuery
+	loadTotal             []func(context.Context, []*ScheduledPost) error
 	modifiers             []func(*sql.Selector)
 	withNamedAttempts     map[string]*PublicationAttemptQuery
 	// intermediate query (i.e. traversal path).
@@ -676,6 +677,11 @@ func (_q *ScheduledPostQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([
 		if err := _q.loadAttempts(ctx, query, nodes,
 			func(n *ScheduledPost) { n.appendNamedAttempts(name) },
 			func(n *ScheduledPost, e *PublicationAttempt) { n.appendNamedAttempts(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for i := range _q.loadTotal {
+		if err := _q.loadTotal[i](ctx, nodes); err != nil {
 			return nil, err
 		}
 	}

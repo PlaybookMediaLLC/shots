@@ -28,6 +28,7 @@ type ReleaseEvidenceQuery struct {
 	predicates          []predicate.ReleaseEvidence
 	withRelease         *ReleaseQuery
 	withEvidenceVersion *EvidenceVersionQuery
+	loadTotal           []func(context.Context, []*ReleaseEvidence) error
 	modifiers           []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
@@ -451,6 +452,11 @@ func (_q *ReleaseEvidenceQuery) sqlAll(ctx context.Context, hooks ...queryHook) 
 	if query := _q.withEvidenceVersion; query != nil {
 		if err := _q.loadEvidenceVersion(ctx, query, nodes, nil,
 			func(n *ReleaseEvidence, e *EvidenceVersion) { n.Edges.EvidenceVersion = e }); err != nil {
+			return nil, err
+		}
+	}
+	for i := range _q.loadTotal {
+		if err := _q.loadTotal[i](ctx, nodes); err != nil {
 			return nil, err
 		}
 	}

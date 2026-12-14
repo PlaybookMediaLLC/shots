@@ -26,6 +26,7 @@ type ContentDraftRevisionQuery struct {
 	inters           []Interceptor
 	predicates       []predicate.ContentDraftRevision
 	withContentDraft *ContentDraftQuery
+	loadTotal        []func(context.Context, []*ContentDraftRevision) error
 	modifiers        []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
@@ -408,6 +409,11 @@ func (_q *ContentDraftRevisionQuery) sqlAll(ctx context.Context, hooks ...queryH
 	if query := _q.withContentDraft; query != nil {
 		if err := _q.loadContentDraft(ctx, query, nodes, nil,
 			func(n *ContentDraftRevision, e *ContentDraft) { n.Edges.ContentDraft = e }); err != nil {
+			return nil, err
+		}
+	}
+	for i := range _q.loadTotal {
+		if err := _q.loadTotal[i](ctx, nodes); err != nil {
 			return nil, err
 		}
 	}

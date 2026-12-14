@@ -9,6 +9,7 @@ import (
 	"entgo.io/ent/schema/edge"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/schema/entmeta"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/draftdoc"
 )
 
@@ -19,7 +20,10 @@ import (
 type ContentDraftRevision struct{ ent.Schema }
 
 func (ContentDraftRevision) Annotations() []schema.Annotation {
-	return []schema.Annotation{entsql.Annotation{Table: "content_draft_revision"}}
+	return []schema.Annotation{
+		entsql.Annotation{Table: "content_draft_revision"},
+		entmeta.TenantIndexExempt("child draft revisions are indexed by (contentDraftId, createdAt) under a tenant-owned content draft"),
+	}
 }
 
 func (ContentDraftRevision) Fields() []ent.Field {

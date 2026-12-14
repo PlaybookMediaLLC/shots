@@ -8,6 +8,8 @@ import (
 	"entgo.io/ent/schema"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
+
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/schema/entmeta"
 )
 
 // Project is a saved editor composition a workspace keeps working on. Every
@@ -43,7 +45,10 @@ func (Project) Indexes() []ent.Index {
 type ProjectVersion struct{ ent.Schema }
 
 func (ProjectVersion) Annotations() []schema.Annotation {
-	return []schema.Annotation{entsql.Annotation{Table: "project_version"}}
+	return []schema.Annotation{
+		entsql.Annotation{Table: "project_version"},
+		entmeta.TenantIndexExempt("child version history rows are indexed by (projectId, createdAt) under a tenant-owned project"),
+	}
 }
 
 func (ProjectVersion) Fields() []ent.Field {

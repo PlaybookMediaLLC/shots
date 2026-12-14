@@ -24,6 +24,7 @@ type FrontendActivationQuery struct {
 	order      []frontendactivation.OrderOption
 	inters     []Interceptor
 	predicates []predicate.FrontendActivation
+	loadTotal  []func(context.Context, []*FrontendActivation) error
 	modifiers  []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
@@ -364,6 +365,11 @@ func (_q *FrontendActivationQuery) sqlAll(ctx context.Context, hooks ...queryHoo
 	}
 	if len(nodes) == 0 {
 		return nodes, nil
+	}
+	for i := range _q.loadTotal {
+		if err := _q.loadTotal[i](ctx, nodes); err != nil {
+			return nil, err
+		}
 	}
 	return nodes, nil
 }

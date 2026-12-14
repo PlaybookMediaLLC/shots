@@ -75,7 +75,8 @@ type ReleaseEdges struct {
 	KitRevisions []*KitRevision `json:"kit_revisions,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes           [8]bool
+	loadedTypes [8]bool
+
 	namedCampaigns        map[string][]*Campaign
 	namedCreativeVariants map[string][]*CreativeVariant
 	namedContentDrafts    map[string][]*ContentDraft

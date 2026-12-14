@@ -29,6 +29,7 @@ type KitArtifactRevisionQuery struct {
 	predicates              []predicate.KitArtifactRevision
 	withKitMembers          *KitMemberQuery
 	withArtifactClaims      *KitArtifactClaimQuery
+	loadTotal               []func(context.Context, []*KitArtifactRevision) error
 	modifiers               []func(*sql.Selector)
 	withNamedKitMembers     map[string]*KitMemberQuery
 	withNamedArtifactClaims map[string]*KitArtifactClaimQuery
@@ -472,6 +473,11 @@ func (_q *KitArtifactRevisionQuery) sqlAll(ctx context.Context, hooks ...queryHo
 		if err := _q.loadArtifactClaims(ctx, query, nodes,
 			func(n *KitArtifactRevision) { n.appendNamedArtifactClaims(name) },
 			func(n *KitArtifactRevision, e *KitArtifactClaim) { n.appendNamedArtifactClaims(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for i := range _q.loadTotal {
+		if err := _q.loadTotal[i](ctx, nodes); err != nil {
 			return nil, err
 		}
 	}

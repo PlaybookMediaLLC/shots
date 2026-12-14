@@ -26,6 +26,7 @@ type KitExportQuery struct {
 	inters          []Interceptor
 	predicates      []predicate.KitExport
 	withKitRevision *KitRevisionQuery
+	loadTotal       []func(context.Context, []*KitExport) error
 	modifiers       []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
@@ -408,6 +409,11 @@ func (_q *KitExportQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Ki
 	if query := _q.withKitRevision; query != nil {
 		if err := _q.loadKitRevision(ctx, query, nodes, nil,
 			func(n *KitExport, e *KitRevision) { n.Edges.KitRevision = e }); err != nil {
+			return nil, err
+		}
+	}
+	for i := range _q.loadTotal {
+		if err := _q.loadTotal[i](ctx, nodes); err != nil {
 			return nil, err
 		}
 	}

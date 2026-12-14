@@ -28,6 +28,7 @@ type InvitationQuery struct {
 	predicates       []predicate.Invitation
 	withOrganization *OrganizationQuery
 	withInviter      *UserQuery
+	loadTotal        []func(context.Context, []*Invitation) error
 	modifiers        []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
@@ -451,6 +452,11 @@ func (_q *InvitationQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*I
 	if query := _q.withInviter; query != nil {
 		if err := _q.loadInviter(ctx, query, nodes, nil,
 			func(n *Invitation, e *User) { n.Edges.Inviter = e }); err != nil {
+			return nil, err
+		}
+	}
+	for i := range _q.loadTotal {
+		if err := _q.loadTotal[i](ctx, nodes); err != nil {
 			return nil, err
 		}
 	}

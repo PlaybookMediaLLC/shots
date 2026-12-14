@@ -68,7 +68,8 @@ type VoiceNoteEdges struct {
 	AudioRuns []*VoiceAudioRun `json:"audio_runs,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes              [3]bool
+	loadedTypes [3]bool
+
 	namedTranscriptRevisions map[string][]*VoiceTranscriptRevision
 	namedAudioRuns           map[string][]*VoiceAudioRun
 }

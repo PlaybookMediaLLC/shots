@@ -23,7 +23,7 @@ func (ShareLink) Fields() []ent.Field {
 	return []ent.Field{
 		field.String("id").StorageKey("id").Immutable(),
 		field.String("organization_id").StorageKey("organizationId").Immutable(),
-		field.String("token").StorageKey("token").Immutable(),
+		field.String("token").StorageKey("token").Immutable().Sensitive(),
 		field.String("asset_id").StorageKey("assetId").Immutable(),
 		field.String("poster_asset_id").StorageKey("posterAssetId").Optional().Nillable().Immutable(),
 		field.String("project_id").StorageKey("projectId").Optional().Nillable().Immutable(),

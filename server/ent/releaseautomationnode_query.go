@@ -24,6 +24,7 @@ type ReleaseAutomationNodeQuery struct {
 	order      []releaseautomationnode.OrderOption
 	inters     []Interceptor
 	predicates []predicate.ReleaseAutomationNode
+	loadTotal  []func(context.Context, []*ReleaseAutomationNode) error
 	modifiers  []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
@@ -364,6 +365,11 @@ func (_q *ReleaseAutomationNodeQuery) sqlAll(ctx context.Context, hooks ...query
 	}
 	if len(nodes) == 0 {
 		return nodes, nil
+	}
+	for i := range _q.loadTotal {
+		if err := _q.loadTotal[i](ctx, nodes); err != nil {
+			return nil, err
+		}
 	}
 	return nodes, nil
 }

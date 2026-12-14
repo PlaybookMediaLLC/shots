@@ -31,6 +31,7 @@ type DocSyncItemQuery struct {
 	withBinding        *DocSyncBindingQuery
 	withConnection     *DocSourceConnectionQuery
 	withConflicts      *DocSyncConflictQuery
+	loadTotal          []func(context.Context, []*DocSyncItem) error
 	modifiers          []func(*sql.Selector)
 	withNamedConflicts map[string]*DocSyncConflictQuery
 	// intermediate query (i.e. traversal path).
@@ -504,6 +505,11 @@ func (_q *DocSyncItemQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*
 		if err := _q.loadConflicts(ctx, query, nodes,
 			func(n *DocSyncItem) { n.appendNamedConflicts(name) },
 			func(n *DocSyncItem, e *DocSyncConflict) { n.appendNamedConflicts(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for i := range _q.loadTotal {
+		if err := _q.loadTotal[i](ctx, nodes); err != nil {
 			return nil, err
 		}
 	}

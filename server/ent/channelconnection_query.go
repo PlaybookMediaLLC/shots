@@ -29,6 +29,7 @@ type ChannelConnectionQuery struct {
 	predicates              []predicate.ChannelConnection
 	withScheduledPosts      *ScheduledPostQuery
 	withSocialSet           *SocialSetQuery
+	loadTotal               []func(context.Context, []*ChannelConnection) error
 	modifiers               []func(*sql.Selector)
 	withNamedScheduledPosts map[string]*ScheduledPostQuery
 	// intermediate query (i.e. traversal path).
@@ -463,6 +464,11 @@ func (_q *ChannelConnectionQuery) sqlAll(ctx context.Context, hooks ...queryHook
 		if err := _q.loadScheduledPosts(ctx, query, nodes,
 			func(n *ChannelConnection) { n.appendNamedScheduledPosts(name) },
 			func(n *ChannelConnection, e *ScheduledPost) { n.appendNamedScheduledPosts(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for i := range _q.loadTotal {
+		if err := _q.loadTotal[i](ctx, nodes); err != nil {
 			return nil, err
 		}
 	}

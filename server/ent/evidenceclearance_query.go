@@ -26,6 +26,7 @@ type EvidenceClearanceQuery struct {
 	inters              []Interceptor
 	predicates          []predicate.EvidenceClearance
 	withEvidenceVersion *EvidenceVersionQuery
+	loadTotal           []func(context.Context, []*EvidenceClearance) error
 	modifiers           []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
@@ -408,6 +409,11 @@ func (_q *EvidenceClearanceQuery) sqlAll(ctx context.Context, hooks ...queryHook
 	if query := _q.withEvidenceVersion; query != nil {
 		if err := _q.loadEvidenceVersion(ctx, query, nodes, nil,
 			func(n *EvidenceClearance, e *EvidenceVersion) { n.Edges.EvidenceVersion = e }); err != nil {
+			return nil, err
+		}
+	}
+	for i := range _q.loadTotal {
+		if err := _q.loadTotal[i](ctx, nodes); err != nil {
 			return nil, err
 		}
 	}

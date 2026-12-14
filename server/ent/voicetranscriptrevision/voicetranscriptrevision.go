@@ -4,6 +4,8 @@ package voicetranscriptrevision
 
 import (
 	"fmt"
+	"io"
+	"strconv"
 	"time"
 
 	"entgo.io/ent"
@@ -194,4 +196,22 @@ func newNoteStep() *sqlgraph.Step {
 		sqlgraph.To(NoteInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.M2O, true, NoteTable, NoteColumn),
 	)
+}
+
+// MarshalGQL implements graphql.Marshaler interface.
+func (e Origin) MarshalGQL(w io.Writer) {
+	io.WriteString(w, strconv.Quote(e.String()))
+}
+
+// UnmarshalGQL implements graphql.Unmarshaler interface.
+func (e *Origin) UnmarshalGQL(val interface{}) error {
+	str, ok := val.(string)
+	if !ok {
+		return fmt.Errorf("enum %T must be a string", val)
+	}
+	*e = Origin(str)
+	if err := OriginValidator(*e); err != nil {
+		return fmt.Errorf("%s is not a valid Origin", str)
+	}
+	return nil
 }

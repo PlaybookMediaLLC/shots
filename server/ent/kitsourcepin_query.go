@@ -28,6 +28,7 @@ type KitSourcePinQuery struct {
 	predicates      []predicate.KitSourcePin
 	withKitRevision *KitRevisionQuery
 	withSource      *EvidenceSourceQuery
+	loadTotal       []func(context.Context, []*KitSourcePin) error
 	modifiers       []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
@@ -451,6 +452,11 @@ func (_q *KitSourcePinQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]
 	if query := _q.withSource; query != nil {
 		if err := _q.loadSource(ctx, query, nodes, nil,
 			func(n *KitSourcePin, e *EvidenceSource) { n.Edges.Source = e }); err != nil {
+			return nil, err
+		}
+	}
+	for i := range _q.loadTotal {
+		if err := _q.loadTotal[i](ctx, nodes); err != nil {
 			return nil, err
 		}
 	}

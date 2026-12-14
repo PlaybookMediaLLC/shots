@@ -4,6 +4,8 @@ package scheduledpost
 
 import (
 	"fmt"
+	"io"
+	"strconv"
 	"time"
 
 	"entgo.io/ent"
@@ -18,10 +20,6 @@ const (
 	FieldID = "id"
 	// FieldOrganizationID holds the string denoting the organization_id field in the database.
 	FieldOrganizationID = "organizationId"
-	// FieldCreatedAt holds the string denoting the created_at field in the database.
-	FieldCreatedAt = "createdAt"
-	// FieldUpdatedAt holds the string denoting the updated_at field in the database.
-	FieldUpdatedAt = "updatedAt"
 	// FieldVariantID holds the string denoting the variant_id field in the database.
 	FieldVariantID = "variantId"
 	// FieldContentDraftID holds the string denoting the content_draft_id field in the database.
@@ -88,6 +86,10 @@ const (
 	FieldApprovedVersion = "approvedVersion"
 	// FieldXLinksStrippedCount holds the string denoting the x_links_stripped_count field in the database.
 	FieldXLinksStrippedCount = "xLinksStrippedCount"
+	// FieldCreatedAt holds the string denoting the created_at field in the database.
+	FieldCreatedAt = "createdAt"
+	// FieldUpdatedAt holds the string denoting the updated_at field in the database.
+	FieldUpdatedAt = "updatedAt"
 	// EdgeChannelConnection holds the string denoting the channel_connection edge name in mutations.
 	EdgeChannelConnection = "channel_connection"
 	// EdgeSocialSet holds the string denoting the social_set edge name in mutations.
@@ -159,8 +161,6 @@ const (
 var Columns = []string{
 	FieldID,
 	FieldOrganizationID,
-	FieldCreatedAt,
-	FieldUpdatedAt,
 	FieldVariantID,
 	FieldContentDraftID,
 	FieldAssetID,
@@ -194,6 +194,8 @@ var Columns = []string{
 	FieldApprovedByUserID,
 	FieldApprovedVersion,
 	FieldXLinksStrippedCount,
+	FieldCreatedAt,
+	FieldUpdatedAt,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -212,18 +214,18 @@ func ValidColumn(column string) bool {
 //
 //	import _ "github.com/PlaybookMediaLLC/screenshot-studio/services/ent/runtime"
 var (
-	Hooks  [3]ent.Hook
+	Hooks  [2]ent.Hook
 	Policy ent.Policy
+	// IdempotencyKeyValidator is a validator for the "idempotency_key" field. It is called by the builders before save.
+	IdempotencyKeyValidator func(string) error
+	// DefaultXLinksStrippedCount holds the default value on creation for the "x_links_stripped_count" field.
+	DefaultXLinksStrippedCount int
 	// DefaultCreatedAt holds the default value on creation for the "created_at" field.
 	DefaultCreatedAt func() time.Time
 	// DefaultUpdatedAt holds the default value on creation for the "updated_at" field.
 	DefaultUpdatedAt func() time.Time
 	// UpdateDefaultUpdatedAt holds the default value on update for the "updated_at" field.
 	UpdateDefaultUpdatedAt func() time.Time
-	// IdempotencyKeyValidator is a validator for the "idempotency_key" field. It is called by the builders before save.
-	IdempotencyKeyValidator func(string) error
-	// DefaultXLinksStrippedCount holds the default value on creation for the "x_links_stripped_count" field.
-	DefaultXLinksStrippedCount int
 )
 
 // Status defines the type for the "status" enum field.
@@ -292,16 +294,6 @@ func ByID(opts ...sql.OrderTermOption) OrderOption {
 // ByOrganizationID orders the results by the organization_id field.
 func ByOrganizationID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldOrganizationID, opts...).ToFunc()
-}
-
-// ByCreatedAt orders the results by the created_at field.
-func ByCreatedAt(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldCreatedAt, opts...).ToFunc()
-}
-
-// ByUpdatedAt orders the results by the updated_at field.
-func ByUpdatedAt(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldUpdatedAt, opts...).ToFunc()
 }
 
 // ByVariantID orders the results by the variant_id field.
@@ -434,6 +426,16 @@ func ByXLinksStrippedCount(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldXLinksStrippedCount, opts...).ToFunc()
 }
 
+// ByCreatedAt orders the results by the created_at field.
+func ByCreatedAt(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldCreatedAt, opts...).ToFunc()
+}
+
+// ByUpdatedAt orders the results by the updated_at field.
+func ByUpdatedAt(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldUpdatedAt, opts...).ToFunc()
+}
+
 // ByChannelConnectionField orders the results by channel_connection field.
 func ByChannelConnectionField(field string, opts ...sql.OrderTermOption) OrderOption {
 	return func(s *sql.Selector) {
@@ -537,4 +539,40 @@ func newCampaignPostStep() *sqlgraph.Step {
 		sqlgraph.To(CampaignPostInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2O, false, CampaignPostTable, CampaignPostColumn),
 	)
+}
+
+// MarshalGQL implements graphql.Marshaler interface.
+func (e Status) MarshalGQL(w io.Writer) {
+	io.WriteString(w, strconv.Quote(e.String()))
+}
+
+// UnmarshalGQL implements graphql.Unmarshaler interface.
+func (e *Status) UnmarshalGQL(val interface{}) error {
+	str, ok := val.(string)
+	if !ok {
+		return fmt.Errorf("enum %T must be a string", val)
+	}
+	*e = Status(str)
+	if err := StatusValidator(*e); err != nil {
+		return fmt.Errorf("%s is not a valid Status", str)
+	}
+	return nil
+}
+
+// MarshalGQL implements graphql.Marshaler interface.
+func (e ScheduleMode) MarshalGQL(w io.Writer) {
+	io.WriteString(w, strconv.Quote(e.String()))
+}
+
+// UnmarshalGQL implements graphql.Unmarshaler interface.
+func (e *ScheduleMode) UnmarshalGQL(val interface{}) error {
+	str, ok := val.(string)
+	if !ok {
+		return fmt.Errorf("enum %T must be a string", val)
+	}
+	*e = ScheduleMode(str)
+	if err := ScheduleModeValidator(*e); err != nil {
+		return fmt.Errorf("%s is not a valid ScheduleMode", str)
+	}
+	return nil
 }

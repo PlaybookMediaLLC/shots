@@ -29,6 +29,7 @@ type WebhookDeliveryQuery struct {
 	predicates                []predicate.WebhookDelivery
 	withSubscription          *WebhookSubscriptionQuery
 	withDeliveryAttempts      *WebhookDeliveryAttemptQuery
+	loadTotal                 []func(context.Context, []*WebhookDelivery) error
 	modifiers                 []func(*sql.Selector)
 	withNamedDeliveryAttempts map[string]*WebhookDeliveryAttemptQuery
 	// intermediate query (i.e. traversal path).
@@ -463,6 +464,11 @@ func (_q *WebhookDeliveryQuery) sqlAll(ctx context.Context, hooks ...queryHook) 
 		if err := _q.loadDeliveryAttempts(ctx, query, nodes,
 			func(n *WebhookDelivery) { n.appendNamedDeliveryAttempts(name) },
 			func(n *WebhookDelivery, e *WebhookDeliveryAttempt) { n.appendNamedDeliveryAttempts(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for i := range _q.loadTotal {
+		if err := _q.loadTotal[i](ctx, nodes); err != nil {
 			return nil, err
 		}
 	}

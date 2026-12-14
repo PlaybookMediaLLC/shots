@@ -32,12 +32,6 @@ func (_u *ScheduledPostUpdate) Where(ps ...predicate.ScheduledPost) *ScheduledPo
 	return _u
 }
 
-// SetUpdatedAt sets the "updated_at" field.
-func (_u *ScheduledPostUpdate) SetUpdatedAt(v time.Time) *ScheduledPostUpdate {
-	_u.mutation.SetUpdatedAt(v)
-	return _u
-}
-
 // SetThreadProgress sets the "thread_progress" field.
 func (_u *ScheduledPostUpdate) SetThreadProgress(v postoptions.ThreadProgress) *ScheduledPostUpdate {
 	_u.mutation.SetThreadProgress(v)
@@ -253,6 +247,12 @@ func (_u *ScheduledPostUpdate) AddXLinksStrippedCount(v int) *ScheduledPostUpdat
 	return _u
 }
 
+// SetUpdatedAt sets the "updated_at" field.
+func (_u *ScheduledPostUpdate) SetUpdatedAt(v time.Time) *ScheduledPostUpdate {
+	_u.mutation.SetUpdatedAt(v)
+	return _u
+}
+
 // AddAttemptIDs adds the "attempts" edge to the PublicationAttempt entity by IDs.
 func (_u *ScheduledPostUpdate) AddAttemptIDs(ids ...string) *ScheduledPostUpdate {
 	_u.mutation.AddAttemptIDs(ids...)
@@ -392,9 +392,6 @@ func (_u *ScheduledPostUpdate) sqlSave(ctx context.Context) (_node int, err erro
 			}
 		}
 	}
-	if value, ok := _u.mutation.UpdatedAt(); ok {
-		_spec.SetField(scheduledpost.FieldUpdatedAt, field.TypeTime, value)
-	}
 	if _u.mutation.AssetIdsCleared() {
 		_spec.ClearField(scheduledpost.FieldAssetIds, field.TypeJSON)
 	}
@@ -503,6 +500,9 @@ func (_u *ScheduledPostUpdate) sqlSave(ctx context.Context) (_node int, err erro
 	if value, ok := _u.mutation.AddedXLinksStrippedCount(); ok {
 		_spec.AddField(scheduledpost.FieldXLinksStrippedCount, field.TypeInt, value)
 	}
+	if value, ok := _u.mutation.UpdatedAt(); ok {
+		_spec.SetField(scheduledpost.FieldUpdatedAt, field.TypeTime, value)
+	}
 	if _u.mutation.AttemptsCleared() {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
@@ -597,12 +597,6 @@ type ScheduledPostUpdateOne struct {
 	hooks     []Hook
 	mutation  *ScheduledPostMutation
 	modifiers []func(*sql.UpdateBuilder)
-}
-
-// SetUpdatedAt sets the "updated_at" field.
-func (_u *ScheduledPostUpdateOne) SetUpdatedAt(v time.Time) *ScheduledPostUpdateOne {
-	_u.mutation.SetUpdatedAt(v)
-	return _u
 }
 
 // SetThreadProgress sets the "thread_progress" field.
@@ -820,6 +814,12 @@ func (_u *ScheduledPostUpdateOne) AddXLinksStrippedCount(v int) *ScheduledPostUp
 	return _u
 }
 
+// SetUpdatedAt sets the "updated_at" field.
+func (_u *ScheduledPostUpdateOne) SetUpdatedAt(v time.Time) *ScheduledPostUpdateOne {
+	_u.mutation.SetUpdatedAt(v)
+	return _u
+}
+
 // AddAttemptIDs adds the "attempts" edge to the PublicationAttempt entity by IDs.
 func (_u *ScheduledPostUpdateOne) AddAttemptIDs(ids ...string) *ScheduledPostUpdateOne {
 	_u.mutation.AddAttemptIDs(ids...)
@@ -989,9 +989,6 @@ func (_u *ScheduledPostUpdateOne) sqlSave(ctx context.Context) (_node *Scheduled
 			}
 		}
 	}
-	if value, ok := _u.mutation.UpdatedAt(); ok {
-		_spec.SetField(scheduledpost.FieldUpdatedAt, field.TypeTime, value)
-	}
 	if _u.mutation.AssetIdsCleared() {
 		_spec.ClearField(scheduledpost.FieldAssetIds, field.TypeJSON)
 	}
@@ -1099,6 +1096,9 @@ func (_u *ScheduledPostUpdateOne) sqlSave(ctx context.Context) (_node *Scheduled
 	}
 	if value, ok := _u.mutation.AddedXLinksStrippedCount(); ok {
 		_spec.AddField(scheduledpost.FieldXLinksStrippedCount, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.UpdatedAt(); ok {
+		_spec.SetField(scheduledpost.FieldUpdatedAt, field.TypeTime, value)
 	}
 	if _u.mutation.AttemptsCleared() {
 		edge := &sqlgraph.EdgeSpec{

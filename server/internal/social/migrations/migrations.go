@@ -21,13 +21,34 @@ var files embed.FS
 // Files exposes the embedded social migration scripts for safety linting.
 func Files() embed.FS { return files }
 
-const noTransactionDirective = "-- +migrate no-transaction"
+const (
+	noTransactionDirective = "-- +migrate no-transaction"
+	atlasNoTxDirective     = "-- atlas:txmode none"
+)
 
 // IsNoTransaction reports whether a SQL migration declares that it must execute
 // outside a transaction block (for example, CREATE/DROP INDEX CONCURRENTLY).
+// It scans leading comment lines (before the first SQL statement) for either
+// `-- +migrate no-transaction` or `-- atlas:txmode none`.
 func IsNoTransaction(script string) bool {
-	firstLine, _, _ := strings.Cut(strings.TrimLeft(script, "\r\n \t"), "\n")
-	return strings.TrimSpace(firstLine) == noTransactionDirective
+	rest := strings.TrimPrefix(script, "\uFEFF")
+	for len(rest) > 0 {
+		line, next, hasNewline := strings.Cut(rest, "\n")
+		trimmed := strings.TrimSpace(line)
+		if trimmed != "" {
+			if !strings.HasPrefix(trimmed, "--") {
+				return false
+			}
+			if trimmed == noTransactionDirective || trimmed == atlasNoTxDirective {
+				return true
+			}
+		}
+		if !hasNewline {
+			break
+		}
+		rest = next
+	}
+	return false
 }
 
 func matchDollarTag(s string) (string, bool) {

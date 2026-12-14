@@ -624,6 +624,25 @@ func TestSocialSetsPlatform(t *testing.T) {
 	})
 
 	t.Run("an owner cannot delete their account while they own the workspace", func(t *testing.T) {
+		const hubToken = "test-hub-internal-service-token-thirty-two-bytes"
+		hubServer := httptest.NewServer(http.HandlerFunc(func(wr http.ResponseWriter, r *http.Request) {
+			if r.Header.Get("x-hub-internal-service") != hubToken {
+				wr.WriteHeader(http.StatusUnauthorized)
+				return
+			}
+			if r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/deletion-blockers") {
+				_, _ = wr.Write([]byte(`{"blockers":[]}`))
+				return
+			}
+			wr.WriteHeader(http.StatusNotFound)
+		}))
+		defer hubServer.Close()
+		hubClient, err := hubclient.New(hubServer.URL, hubToken, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		repo.WithFounderHubClient(hubClient)
+		t.Cleanup(func() { repo.WithFounderHubClient(nil) })
 		status, err := repo.GetAccountDeletion(ctx, owner)
 		if err != nil || len(status.Blockers) != 1 || status.Blockers[0].WorkspaceID != org {
 			t.Fatalf("status=%+v err=%v", status, err)

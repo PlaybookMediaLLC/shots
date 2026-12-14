@@ -24,6 +24,7 @@ type PlatformCreativeSetVersionQuery struct {
 	order      []platformcreativesetversion.OrderOption
 	inters     []Interceptor
 	predicates []predicate.PlatformCreativeSetVersion
+	loadTotal  []func(context.Context, []*PlatformCreativeSetVersion) error
 	modifiers  []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
@@ -364,6 +365,11 @@ func (_q *PlatformCreativeSetVersionQuery) sqlAll(ctx context.Context, hooks ...
 	}
 	if len(nodes) == 0 {
 		return nodes, nil
+	}
+	for i := range _q.loadTotal {
+		if err := _q.loadTotal[i](ctx, nodes); err != nil {
+			return nil, err
+		}
 	}
 	return nodes, nil
 }

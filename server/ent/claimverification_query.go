@@ -31,6 +31,7 @@ type ClaimVerificationQuery struct {
 	withClaimVersion           *ReleaseClaimVersionQuery
 	withSupportSet             *ClaimSupportSetQuery
 	withKitArtifactClaims      *KitArtifactClaimQuery
+	loadTotal                  []func(context.Context, []*ClaimVerification) error
 	modifiers                  []func(*sql.Selector)
 	withNamedKitArtifactClaims map[string]*KitArtifactClaimQuery
 	// intermediate query (i.e. traversal path).
@@ -506,6 +507,11 @@ func (_q *ClaimVerificationQuery) sqlAll(ctx context.Context, hooks ...queryHook
 		if err := _q.loadKitArtifactClaims(ctx, query, nodes,
 			func(n *ClaimVerification) { n.appendNamedKitArtifactClaims(name) },
 			func(n *ClaimVerification, e *KitArtifactClaim) { n.appendNamedKitArtifactClaims(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for i := range _q.loadTotal {
+		if err := _q.loadTotal[i](ctx, nodes); err != nil {
 			return nil, err
 		}
 	}

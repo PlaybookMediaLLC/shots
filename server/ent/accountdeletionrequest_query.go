@@ -24,6 +24,7 @@ type AccountDeletionRequestQuery struct {
 	order      []accountdeletionrequest.OrderOption
 	inters     []Interceptor
 	predicates []predicate.AccountDeletionRequest
+	loadTotal  []func(context.Context, []*AccountDeletionRequest) error
 	modifiers  []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
@@ -364,6 +365,11 @@ func (_q *AccountDeletionRequestQuery) sqlAll(ctx context.Context, hooks ...quer
 	}
 	if len(nodes) == 0 {
 		return nodes, nil
+	}
+	for i := range _q.loadTotal {
+		if err := _q.loadTotal[i](ctx, nodes); err != nil {
+			return nil, err
+		}
 	}
 	return nodes, nil
 }

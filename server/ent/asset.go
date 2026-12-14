@@ -67,7 +67,10 @@ type AssetEdges struct {
 	ScheduledPosts []*ScheduledPost `json:"scheduled_posts,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes          [4]bool
+	loadedTypes [4]bool
+	// totalCount holds the count of the edges above.
+	totalCount [1]map[string]int
+
 	namedVariants        map[string][]*CreativeVariant
 	namedCampaignAssets  map[string][]*CampaignAsset
 	namedSurfaceCaptures map[string][]*SurfaceCapture

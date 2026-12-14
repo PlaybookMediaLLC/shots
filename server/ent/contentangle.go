@@ -47,7 +47,10 @@ type ContentAngleEdges struct {
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
 	loadedTypes [2]bool
-	namedPosts  map[string][]*CampaignPost
+	// totalCount holds the count of the edges above.
+	totalCount [1]map[string]int
+
+	namedPosts map[string][]*CampaignPost
 }
 
 // CampaignOrErr returns the Campaign value or an error if the edge

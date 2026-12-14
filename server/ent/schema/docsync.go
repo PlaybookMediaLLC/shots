@@ -9,6 +9,8 @@ import (
 	"entgo.io/ent/schema/edge"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
+
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/schema/entmeta"
 )
 
 // DocSourceConnection stores one user's private Notion or Google Drive OAuth
@@ -36,7 +38,7 @@ func (DocSourceConnection) Fields() []ent.Field {
 		field.Time("token_expires_at").Optional().Nillable(),
 		field.Enum("health").Values("CONNECTED", "NEEDS_RECONNECT", "ERROR").Default("CONNECTED"),
 		field.String("last_error_code").Optional().Nillable(),
-		field.String("drive_start_page_token").Optional().Nillable(),
+		field.String("drive_start_page_token").Optional().Nillable().Annotations(entmeta.ExemptSensitive("Google Drive change-feed pagination cursor, not a credential")),
 		field.String("drive_watch_channel_id").Optional().Nillable(),
 		field.String("drive_watch_resource_id").Optional().Nillable(),
 		field.String("drive_watch_token_hmac").Optional().Nillable().Sensitive(),

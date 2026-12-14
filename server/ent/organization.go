@@ -43,7 +43,8 @@ type OrganizationEdges struct {
 	Invitations []*Invitation `json:"invitations,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes      [3]bool
+	loadedTypes [3]bool
+
 	namedMembers     map[string][]*Member
 	namedSessions    map[string][]*Session
 	namedInvitations map[string][]*Invitation

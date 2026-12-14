@@ -46,7 +46,10 @@ type ReleaseClaimEdges struct {
 	KitArtifactClaims []*KitArtifactClaim `json:"kit_artifact_claims,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes            [3]bool
+	loadedTypes [3]bool
+	// totalCount holds the count of the edges above.
+	totalCount [1]map[string]int
+
 	namedVersions          map[string][]*ReleaseClaimVersion
 	namedKitArtifactClaims map[string][]*KitArtifactClaim
 }

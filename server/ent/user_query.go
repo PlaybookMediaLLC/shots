@@ -31,6 +31,7 @@ type UserQuery struct {
 	withMemberships          *MemberQuery
 	withSessions             *SessionQuery
 	withSentInvitations      *InvitationQuery
+	loadTotal                []func(context.Context, []*User) error
 	modifiers                []func(*sql.Selector)
 	withNamedMemberships     map[string]*MemberQuery
 	withNamedSessions        map[string]*SessionQuery
@@ -522,6 +523,11 @@ func (_q *UserQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*User, e
 		if err := _q.loadSentInvitations(ctx, query, nodes,
 			func(n *User) { n.appendNamedSentInvitations(name) },
 			func(n *User, e *Invitation) { n.appendNamedSentInvitations(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for i := range _q.loadTotal {
+		if err := _q.loadTotal[i](ctx, nodes); err != nil {
 			return nil, err
 		}
 	}

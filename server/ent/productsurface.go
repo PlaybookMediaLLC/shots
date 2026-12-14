@@ -64,7 +64,10 @@ type ProductSurfaceEdges struct {
 	Captures []*SurfaceCapture `json:"captures,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes    [3]bool
+	loadedTypes [3]bool
+	// totalCount holds the count of the edges above.
+	totalCount [2]map[string]int
+
 	namedReleases  map[string][]*Release
 	namedCampaigns map[string][]*Campaign
 	namedCaptures  map[string][]*SurfaceCapture

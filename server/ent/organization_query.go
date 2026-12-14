@@ -31,6 +31,7 @@ type OrganizationQuery struct {
 	withMembers          *MemberQuery
 	withSessions         *SessionQuery
 	withInvitations      *InvitationQuery
+	loadTotal            []func(context.Context, []*Organization) error
 	modifiers            []func(*sql.Selector)
 	withNamedMembers     map[string]*MemberQuery
 	withNamedSessions    map[string]*SessionQuery
@@ -522,6 +523,11 @@ func (_q *OrganizationQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]
 		if err := _q.loadInvitations(ctx, query, nodes,
 			func(n *Organization) { n.appendNamedInvitations(name) },
 			func(n *Organization, e *Invitation) { n.appendNamedInvitations(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for i := range _q.loadTotal {
+		if err := _q.loadTotal[i](ctx, nodes); err != nil {
 			return nil, err
 		}
 	}

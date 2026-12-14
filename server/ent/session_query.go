@@ -28,6 +28,7 @@ type SessionQuery struct {
 	predicates             []predicate.Session
 	withUser               *UserQuery
 	withActiveOrganization *OrganizationQuery
+	loadTotal              []func(context.Context, []*Session) error
 	modifiers              []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
@@ -451,6 +452,11 @@ func (_q *SessionQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Sess
 	if query := _q.withActiveOrganization; query != nil {
 		if err := _q.loadActiveOrganization(ctx, query, nodes, nil,
 			func(n *Session, e *Organization) { n.Edges.ActiveOrganization = e }); err != nil {
+			return nil, err
+		}
+	}
+	for i := range _q.loadTotal {
+		if err := _q.loadTotal[i](ctx, nodes); err != nil {
 			return nil, err
 		}
 	}

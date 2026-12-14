@@ -31,6 +31,7 @@ type ReleaseKitQuery struct {
 	withRevisions        *KitRevisionQuery
 	withCurrentRevision  *KitRevisionQuery
 	withApprovedRevision *KitRevisionQuery
+	loadTotal            []func(context.Context, []*ReleaseKit) error
 	modifiers            []func(*sql.Selector)
 	withNamedRevisions   map[string]*KitRevisionQuery
 	// intermediate query (i.e. traversal path).
@@ -545,6 +546,11 @@ func (_q *ReleaseKitQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*R
 		if err := _q.loadRevisions(ctx, query, nodes,
 			func(n *ReleaseKit) { n.appendNamedRevisions(name) },
 			func(n *ReleaseKit, e *KitRevision) { n.appendNamedRevisions(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for i := range _q.loadTotal {
+		if err := _q.loadTotal[i](ctx, nodes); err != nil {
 			return nil, err
 		}
 	}

@@ -28,6 +28,7 @@ type KitMemberQuery struct {
 	predicates           []predicate.KitMember
 	withKitRevision      *KitRevisionQuery
 	withArtifactRevision *KitArtifactRevisionQuery
+	loadTotal            []func(context.Context, []*KitMember) error
 	modifiers            []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
@@ -451,6 +452,11 @@ func (_q *KitMemberQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Ki
 	if query := _q.withArtifactRevision; query != nil {
 		if err := _q.loadArtifactRevision(ctx, query, nodes, nil,
 			func(n *KitMember, e *KitArtifactRevision) { n.Edges.ArtifactRevision = e }); err != nil {
+			return nil, err
+		}
+	}
+	for i := range _q.loadTotal {
+		if err := _q.loadTotal[i](ctx, nodes); err != nil {
 			return nil, err
 		}
 	}

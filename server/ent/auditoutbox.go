@@ -36,7 +36,8 @@ type AuditOutboxEdges struct {
 	Deliveries []*AuditDrainDelivery `json:"deliveries,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes     [2]bool
+	loadedTypes [2]bool
+
 	namedDeliveries map[string][]*AuditDrainDelivery
 }
 

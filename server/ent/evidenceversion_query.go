@@ -33,6 +33,7 @@ type EvidenceVersionQuery struct {
 	withReleaseLinks       *ReleaseEvidenceQuery
 	withClearances         *EvidenceClearanceQuery
 	withClaimSupports      *ClaimSupportQuery
+	loadTotal              []func(context.Context, []*EvidenceVersion) error
 	modifiers              []func(*sql.Selector)
 	withNamedReleaseLinks  map[string]*ReleaseEvidenceQuery
 	withNamedClearances    map[string]*EvidenceClearanceQuery
@@ -565,6 +566,11 @@ func (_q *EvidenceVersionQuery) sqlAll(ctx context.Context, hooks ...queryHook) 
 		if err := _q.loadClaimSupports(ctx, query, nodes,
 			func(n *EvidenceVersion) { n.appendNamedClaimSupports(name) },
 			func(n *EvidenceVersion, e *ClaimSupport) { n.appendNamedClaimSupports(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for i := range _q.loadTotal {
+		if err := _q.loadTotal[i](ctx, nodes); err != nil {
 			return nil, err
 		}
 	}

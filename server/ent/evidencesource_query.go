@@ -30,6 +30,7 @@ type EvidenceSourceQuery struct {
 	withVersions           *EvidenceVersionQuery
 	withCurrentVersion     *EvidenceVersionQuery
 	withKitSourcePins      *KitSourcePinQuery
+	loadTotal              []func(context.Context, []*EvidenceSource) error
 	modifiers              []func(*sql.Selector)
 	withNamedVersions      map[string]*EvidenceVersionQuery
 	withNamedKitSourcePins map[string]*KitSourcePinQuery
@@ -512,6 +513,11 @@ func (_q *EvidenceSourceQuery) sqlAll(ctx context.Context, hooks ...queryHook) (
 		if err := _q.loadKitSourcePins(ctx, query, nodes,
 			func(n *EvidenceSource) { n.appendNamedKitSourcePins(name) },
 			func(n *EvidenceSource, e *KitSourcePin) { n.appendNamedKitSourcePins(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for i := range _q.loadTotal {
+		if err := _q.loadTotal[i](ctx, nodes); err != nil {
 			return nil, err
 		}
 	}

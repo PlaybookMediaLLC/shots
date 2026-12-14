@@ -24,6 +24,7 @@ type CaptureActionCacheQuery struct {
 	order      []captureactioncache.OrderOption
 	inters     []Interceptor
 	predicates []predicate.CaptureActionCache
+	loadTotal  []func(context.Context, []*CaptureActionCache) error
 	modifiers  []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
@@ -364,6 +365,11 @@ func (_q *CaptureActionCacheQuery) sqlAll(ctx context.Context, hooks ...queryHoo
 	}
 	if len(nodes) == 0 {
 		return nodes, nil
+	}
+	for i := range _q.loadTotal {
+		if err := _q.loadTotal[i](ctx, nodes); err != nil {
+			return nil, err
+		}
 	}
 	return nodes, nil
 }

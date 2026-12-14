@@ -24,6 +24,7 @@ type LaunchRunQuery struct {
 	order      []launchrun.OrderOption
 	inters     []Interceptor
 	predicates []predicate.LaunchRun
+	loadTotal  []func(context.Context, []*LaunchRun) error
 	modifiers  []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
@@ -364,6 +365,11 @@ func (_q *LaunchRunQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*La
 	}
 	if len(nodes) == 0 {
 		return nodes, nil
+	}
+	for i := range _q.loadTotal {
+		if err := _q.loadTotal[i](ctx, nodes); err != nil {
+			return nil, err
+		}
 	}
 	return nodes, nil
 }

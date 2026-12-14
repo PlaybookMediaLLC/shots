@@ -29,6 +29,7 @@ type AuditOutboxQuery struct {
 	predicates          []predicate.AuditOutbox
 	withAuditLog        *AuditLogQuery
 	withDeliveries      *AuditDrainDeliveryQuery
+	loadTotal           []func(context.Context, []*AuditOutbox) error
 	modifiers           []func(*sql.Selector)
 	withNamedDeliveries map[string]*AuditDrainDeliveryQuery
 	// intermediate query (i.e. traversal path).
@@ -461,6 +462,11 @@ func (_q *AuditOutboxQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*
 		if err := _q.loadDeliveries(ctx, query, nodes,
 			func(n *AuditOutbox) { n.appendNamedDeliveries(name) },
 			func(n *AuditOutbox, e *AuditDrainDelivery) { n.appendNamedDeliveries(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for i := range _q.loadTotal {
+		if err := _q.loadTotal[i](ctx, nodes); err != nil {
 			return nil, err
 		}
 	}

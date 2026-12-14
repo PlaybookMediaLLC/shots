@@ -33,6 +33,7 @@ type ClaimSupportSetQuery struct {
 	withSupports               *ClaimSupportQuery
 	withVerifications          *ClaimVerificationQuery
 	withKitArtifactClaims      *KitArtifactClaimQuery
+	loadTotal                  []func(context.Context, []*ClaimSupportSet) error
 	modifiers                  []func(*sql.Selector)
 	withNamedSupports          map[string]*ClaimSupportQuery
 	withNamedVerifications     map[string]*ClaimVerificationQuery
@@ -569,6 +570,11 @@ func (_q *ClaimSupportSetQuery) sqlAll(ctx context.Context, hooks ...queryHook) 
 		if err := _q.loadKitArtifactClaims(ctx, query, nodes,
 			func(n *ClaimSupportSet) { n.appendNamedKitArtifactClaims(name) },
 			func(n *ClaimSupportSet, e *KitArtifactClaim) { n.appendNamedKitArtifactClaims(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for i := range _q.loadTotal {
+		if err := _q.loadTotal[i](ctx, nodes); err != nil {
 			return nil, err
 		}
 	}

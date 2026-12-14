@@ -8,6 +8,8 @@ import (
 	"entgo.io/ent/schema"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
+
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/schema/entmeta"
 )
 
 // GitHubInstallation is one installation of the platform's GitHub App on an
@@ -62,7 +64,10 @@ func (WorkspaceGitHubInstallation) Indexes() []ent.Index {
 type GitHubInstallStart struct{ ent.Schema }
 
 func (GitHubInstallStart) Annotations() []schema.Annotation {
-	return []schema.Annotation{entsql.Annotation{Table: "github_install_start"}}
+	return []schema.Annotation{
+		entsql.Annotation{Table: "github_install_start"},
+		entmeta.TenantIndexExempt("ephemeral GitHub App install handshakes are looked up by primary key id and swept by expiresAt"),
+	}
 }
 
 func (GitHubInstallStart) Fields() []ent.Field {

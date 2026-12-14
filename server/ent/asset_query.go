@@ -33,6 +33,7 @@ type AssetQuery struct {
 	withCampaignAssets       *CampaignAssetQuery
 	withSurfaceCaptures      *SurfaceCaptureQuery
 	withScheduledPosts       *ScheduledPostQuery
+	loadTotal                []func(context.Context, []*Asset) error
 	modifiers                []func(*sql.Selector)
 	withNamedVariants        map[string]*CreativeVariantQuery
 	withNamedCampaignAssets  map[string]*CampaignAssetQuery
@@ -574,6 +575,11 @@ func (_q *AssetQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Asset,
 		if err := _q.loadScheduledPosts(ctx, query, nodes,
 			func(n *Asset) { n.appendNamedScheduledPosts(name) },
 			func(n *Asset, e *ScheduledPost) { n.appendNamedScheduledPosts(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for i := range _q.loadTotal {
+		if err := _q.loadTotal[i](ctx, nodes); err != nil {
 			return nil, err
 		}
 	}

@@ -24,6 +24,7 @@ type CommunicationRecipientQuery struct {
 	order      []communicationrecipient.OrderOption
 	inters     []Interceptor
 	predicates []predicate.CommunicationRecipient
+	loadTotal  []func(context.Context, []*CommunicationRecipient) error
 	modifiers  []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
@@ -364,6 +365,11 @@ func (_q *CommunicationRecipientQuery) sqlAll(ctx context.Context, hooks ...quer
 	}
 	if len(nodes) == 0 {
 		return nodes, nil
+	}
+	for i := range _q.loadTotal {
+		if err := _q.loadTotal[i](ctx, nodes); err != nil {
+			return nil, err
+		}
 	}
 	return nodes, nil
 }

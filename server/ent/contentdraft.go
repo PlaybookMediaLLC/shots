@@ -55,7 +55,7 @@ type ContentDraft struct {
 	// ReviewNote holds the value of the "review_note" field.
 	ReviewNote *string `json:"review_note,omitempty"`
 	// ShareToken holds the value of the "share_token" field.
-	ShareToken *string `json:"share_token,omitempty"`
+	ShareToken *string `json:"-"`
 	// GuestComments holds the value of the "guest_comments" field.
 	GuestComments []map[string]string `json:"guest_comments,omitempty"`
 	// CalendarVersion holds the value of the "calendar_version" field.
@@ -132,7 +132,10 @@ type ContentDraftEdges struct {
 	ScheduledPosts []*ScheduledPost `json:"scheduled_posts,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes         [6]bool
+	loadedTypes [6]bool
+	// totalCount holds the count of the edges above.
+	totalCount [3]map[string]int
+
 	namedRevisions      map[string][]*ContentDraftRevision
 	namedScheduledPosts map[string][]*ScheduledPost
 }
@@ -649,10 +652,7 @@ func (_m *ContentDraft) String() string {
 		builder.WriteString(*v)
 	}
 	builder.WriteString(", ")
-	if v := _m.ShareToken; v != nil {
-		builder.WriteString("share_token=")
-		builder.WriteString(*v)
-	}
+	builder.WriteString("share_token=<sensitive>")
 	builder.WriteString(", ")
 	builder.WriteString("guest_comments=")
 	builder.WriteString(fmt.Sprintf("%v", _m.GuestComments))

@@ -37,6 +37,7 @@ type KitRevisionQuery struct {
 	withSourcePins           *KitSourcePinQuery
 	withReviewDecisions      *KitReviewDecisionQuery
 	withExports              *KitExportQuery
+	loadTotal                []func(context.Context, []*KitRevision) error
 	modifiers                []func(*sql.Selector)
 	withNamedMembers         map[string]*KitMemberQuery
 	withNamedSourcePins      map[string]*KitSourcePinQuery
@@ -662,6 +663,11 @@ func (_q *KitRevisionQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*
 		if err := _q.loadExports(ctx, query, nodes,
 			func(n *KitRevision) { n.appendNamedExports(name) },
 			func(n *KitRevision, e *KitExport) { n.appendNamedExports(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for i := range _q.loadTotal {
+		if err := _q.loadTotal[i](ctx, nodes); err != nil {
 			return nil, err
 		}
 	}

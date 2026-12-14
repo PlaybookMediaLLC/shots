@@ -350,6 +350,7 @@ type ReadyCheck struct {
 
 type Server struct {
 	configuration ConfigurationStore
+	graphql       http.Handler
 	onboarding    OnboardingService
 	readyChecks   []ReadyCheck
 	scheduler     WorkflowScheduler
@@ -368,7 +369,13 @@ func NewWithConfiguration(store Store, scheduler WorkflowScheduler, verifier Des
 
 // NewWithOnboarding also serves the onboarding agent's runs.
 func NewWithOnboarding(store Store, scheduler WorkflowScheduler, verifier DestinationVerifier, serviceToken string, configuration ConfigurationStore, onboarding OnboardingService, readyChecks ...ReadyCheck) http.Handler {
-	s := &Server{store: store, scheduler: scheduler, verifier: verifier, serviceToken: serviceToken, configuration: configuration, onboarding: onboarding, readyChecks: readyChecks}
+	return NewWithGraphQL(store, scheduler, verifier, serviceToken, configuration, onboarding, nil, readyChecks...)
+}
+
+// NewWithGraphQL constructs the internal HTTP API server with an optional
+// hardened GraphQL handler mounted strictly on POST /v1/graphql.
+func NewWithGraphQL(store Store, scheduler WorkflowScheduler, verifier DestinationVerifier, serviceToken string, configuration ConfigurationStore, onboarding OnboardingService, graphqlHandler http.Handler, readyChecks ...ReadyCheck) http.Handler {
+	s := &Server{store: store, scheduler: scheduler, verifier: verifier, serviceToken: serviceToken, configuration: configuration, graphql: graphqlHandler, onboarding: onboarding, readyChecks: readyChecks}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", s.health)
 	mux.HandleFunc("GET /readyz", s.ready)
@@ -421,6 +428,7 @@ func NewWithOnboarding(store Store, scheduler WorkflowScheduler, verifier Destin
 		s.registerVoiceCommands(mux)
 		s.registerNotifications(mux)
 		s.registerOnboarding(mux)
+		mux.Handle("POST /v1/graphql", s.authenticateProduct(http.HandlerFunc(s.serveGraphQL)))
 	}
 	return internalMiddleware(mux)
 }

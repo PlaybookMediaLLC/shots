@@ -26,6 +26,7 @@ type KitReviewDecisionQuery struct {
 	inters          []Interceptor
 	predicates      []predicate.KitReviewDecision
 	withKitRevision *KitRevisionQuery
+	loadTotal       []func(context.Context, []*KitReviewDecision) error
 	modifiers       []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
@@ -408,6 +409,11 @@ func (_q *KitReviewDecisionQuery) sqlAll(ctx context.Context, hooks ...queryHook
 	if query := _q.withKitRevision; query != nil {
 		if err := _q.loadKitRevision(ctx, query, nodes, nil,
 			func(n *KitReviewDecision, e *KitRevision) { n.Edges.KitRevision = e }); err != nil {
+			return nil, err
+		}
+	}
+	for i := range _q.loadTotal {
+		if err := _q.loadTotal[i](ctx, nodes); err != nil {
 			return nil, err
 		}
 	}

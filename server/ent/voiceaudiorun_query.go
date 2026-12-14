@@ -26,6 +26,7 @@ type VoiceAudioRunQuery struct {
 	inters     []Interceptor
 	predicates []predicate.VoiceAudioRun
 	withNote   *VoiceNoteQuery
+	loadTotal  []func(context.Context, []*VoiceAudioRun) error
 	modifiers  []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
@@ -408,6 +409,11 @@ func (_q *VoiceAudioRunQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([
 	if query := _q.withNote; query != nil {
 		if err := _q.loadNote(ctx, query, nodes, nil,
 			func(n *VoiceAudioRun, e *VoiceNote) { n.Edges.Note = e }); err != nil {
+			return nil, err
+		}
+	}
+	for i := range _q.loadTotal {
+		if err := _q.loadTotal[i](ctx, nodes); err != nil {
 			return nil, err
 		}
 	}

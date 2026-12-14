@@ -24,6 +24,7 @@ type ReleaseQualificationQuery struct {
 	order      []releasequalification.OrderOption
 	inters     []Interceptor
 	predicates []predicate.ReleaseQualification
+	loadTotal  []func(context.Context, []*ReleaseQualification) error
 	modifiers  []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
@@ -364,6 +365,11 @@ func (_q *ReleaseQualificationQuery) sqlAll(ctx context.Context, hooks ...queryH
 	}
 	if len(nodes) == 0 {
 		return nodes, nil
+	}
+	for i := range _q.loadTotal {
+		if err := _q.loadTotal[i](ctx, nodes); err != nil {
+			return nil, err
+		}
 	}
 	return nodes, nil
 }

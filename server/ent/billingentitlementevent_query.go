@@ -24,6 +24,7 @@ type BillingEntitlementEventQuery struct {
 	order      []billingentitlementevent.OrderOption
 	inters     []Interceptor
 	predicates []predicate.BillingEntitlementEvent
+	loadTotal  []func(context.Context, []*BillingEntitlementEvent) error
 	modifiers  []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
@@ -364,6 +365,11 @@ func (_q *BillingEntitlementEventQuery) sqlAll(ctx context.Context, hooks ...que
 	}
 	if len(nodes) == 0 {
 		return nodes, nil
+	}
+	for i := range _q.loadTotal {
+		if err := _q.loadTotal[i](ctx, nodes); err != nil {
+			return nil, err
+		}
 	}
 	return nodes, nil
 }

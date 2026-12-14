@@ -24,6 +24,7 @@ type UserAutomationEmailLogQuery struct {
 	order      []userautomationemaillog.OrderOption
 	inters     []Interceptor
 	predicates []predicate.UserAutomationEmailLog
+	loadTotal  []func(context.Context, []*UserAutomationEmailLog) error
 	modifiers  []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
@@ -364,6 +365,11 @@ func (_q *UserAutomationEmailLogQuery) sqlAll(ctx context.Context, hooks ...quer
 	}
 	if len(nodes) == 0 {
 		return nodes, nil
+	}
+	for i := range _q.loadTotal {
+		if err := _q.loadTotal[i](ctx, nodes); err != nil {
+			return nil, err
+		}
 	}
 	return nodes, nil
 }

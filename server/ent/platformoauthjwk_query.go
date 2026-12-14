@@ -24,6 +24,7 @@ type PlatformOAuthJWKQuery struct {
 	order      []platformoauthjwk.OrderOption
 	inters     []Interceptor
 	predicates []predicate.PlatformOAuthJWK
+	loadTotal  []func(context.Context, []*PlatformOAuthJWK) error
 	modifiers  []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
@@ -364,6 +365,11 @@ func (_q *PlatformOAuthJWKQuery) sqlAll(ctx context.Context, hooks ...queryHook)
 	}
 	if len(nodes) == 0 {
 		return nodes, nil
+	}
+	for i := range _q.loadTotal {
+		if err := _q.loadTotal[i](ctx, nodes); err != nil {
+			return nil, err
+		}
 	}
 	return nodes, nil
 }

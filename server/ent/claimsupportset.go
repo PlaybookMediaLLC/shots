@@ -56,7 +56,8 @@ type ClaimSupportSetEdges struct {
 	KitArtifactClaims []*KitArtifactClaim `json:"kit_artifact_claims,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes            [4]bool
+	loadedTypes [4]bool
+
 	namedSupports          map[string][]*ClaimSupport
 	namedVerifications     map[string][]*ClaimVerification
 	namedKitArtifactClaims map[string][]*KitArtifactClaim

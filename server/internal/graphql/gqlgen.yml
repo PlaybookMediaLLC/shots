@@ -1,0 +1,61 @@
+schema:
+  - ent.graphql
+  - shots.graphql
+
+exec:
+  layout: single-file
+  filename: generated/generated.go
+  package: generated
+
+model:
+  filename: model/models_gen.go
+  package: model
+
+resolver:
+  layout: follow-schema
+  dir: .
+  package: graphql
+  filename_template: "{name}.resolvers.go"
+
+autobind:
+  - github.com/PlaybookMediaLLC/screenshot-studio/services/ent
+
+models:
+  ID:
+    model:
+      - github.com/99designs/gqlgen/graphql.String
+  Node:
+    model:
+      - github.com/PlaybookMediaLLC/screenshot-studio/services/ent.Noder
+  ScheduledPost:
+    fields:
+      id:
+        resolver: true
+  ChannelConnection:
+    fields:
+      id:
+        resolver: true
+  PublicationAttempt:
+    fields:
+      id:
+        resolver: true
+  CreativeVariant:
+    fields:
+      id:
+        resolver: true
+  Approval:
+    fields:
+      id:
+        resolver: true
+  Asset:
+    fields:
+      id:
+        resolver: true
+  Campaign:
+    fields:
+      id:
+        resolver: true
+  Release:
+    fields:
+      id:
+        resolver: true

@@ -26,6 +26,7 @@ type DocSyncConflictQuery struct {
 	inters     []Interceptor
 	predicates []predicate.DocSyncConflict
 	withItem   *DocSyncItemQuery
+	loadTotal  []func(context.Context, []*DocSyncConflict) error
 	modifiers  []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
@@ -408,6 +409,11 @@ func (_q *DocSyncConflictQuery) sqlAll(ctx context.Context, hooks ...queryHook) 
 	if query := _q.withItem; query != nil {
 		if err := _q.loadItem(ctx, query, nodes, nil,
 			func(n *DocSyncConflict, e *DocSyncItem) { n.Edges.Item = e }); err != nil {
+			return nil, err
+		}
+	}
+	for i := range _q.loadTotal {
+		if err := _q.loadTotal[i](ctx, nodes); err != nil {
 			return nil, err
 		}
 	}

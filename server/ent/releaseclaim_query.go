@@ -31,6 +31,7 @@ type ReleaseClaimQuery struct {
 	withRelease                *ReleaseQuery
 	withVersions               *ReleaseClaimVersionQuery
 	withKitArtifactClaims      *KitArtifactClaimQuery
+	loadTotal                  []func(context.Context, []*ReleaseClaim) error
 	modifiers                  []func(*sql.Selector)
 	withNamedVersions          map[string]*ReleaseClaimVersionQuery
 	withNamedKitArtifactClaims map[string]*KitArtifactClaimQuery
@@ -515,6 +516,11 @@ func (_q *ReleaseClaimQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]
 		if err := _q.loadKitArtifactClaims(ctx, query, nodes,
 			func(n *ReleaseClaim) { n.appendNamedKitArtifactClaims(name) },
 			func(n *ReleaseClaim, e *KitArtifactClaim) { n.appendNamedKitArtifactClaims(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for i := range _q.loadTotal {
+		if err := _q.loadTotal[i](ctx, nodes); err != nil {
 			return nil, err
 		}
 	}

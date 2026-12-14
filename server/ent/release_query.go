@@ -41,6 +41,7 @@ type ReleaseQuery struct {
 	withClaims                *ReleaseClaimQuery
 	withReleaseKit            *ReleaseKitQuery
 	withKitRevisions          *KitRevisionQuery
+	loadTotal                 []func(context.Context, []*Release) error
 	modifiers                 []func(*sql.Selector)
 	withNamedCampaigns        map[string]*CampaignQuery
 	withNamedCreativeVariants map[string]*CreativeVariantQuery
@@ -764,6 +765,11 @@ func (_q *ReleaseQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Rele
 		if err := _q.loadKitRevisions(ctx, query, nodes,
 			func(n *Release) { n.appendNamedKitRevisions(name) },
 			func(n *Release, e *KitRevision) { n.appendNamedKitRevisions(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for i := range _q.loadTotal {
+		if err := _q.loadTotal[i](ctx, nodes); err != nil {
 			return nil, err
 		}
 	}

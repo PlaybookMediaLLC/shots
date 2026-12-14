@@ -3,6 +3,7 @@ package schema
 import (
 	"time"
 
+	"entgo.io/contrib/entgql"
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/entsql"
 	"entgo.io/ent/schema"
@@ -16,13 +17,16 @@ import (
 type Campaign struct{ ent.Schema }
 
 func (Campaign) Annotations() []schema.Annotation {
-	return []schema.Annotation{entsql.Annotation{Table: "campaign"}}
+	return []schema.Annotation{
+		entsql.Annotation{Table: "campaign"},
+		entgql.RelayConnection(),
+		entgql.QueryField("campaigns"),
+	}
 }
 
 func (Campaign) Mixin() []ent.Mixin {
 	return []ent.Mixin{
 		mixin.TenantMixin{},
-		mixin.TimeMixin{},
 	}
 }
 
@@ -40,12 +44,14 @@ func (Campaign) Fields() []ent.Field {
 		field.String("created_by_user_id").StorageKey("createdByUserId").Optional().Nillable(),
 		// The caller's Idempotency-Key: a retried create returns this campaign.
 		field.String("idempotency_key").StorageKey("idempotencyKey").Optional().Nillable().Immutable(),
+		field.Time("created_at").StorageKey("createdAt").Default(time.Now).Immutable().Annotations(entgql.OrderField("CREATED_AT")),
+		field.Time("updated_at").StorageKey("updatedAt").Default(time.Now).UpdateDefault(time.Now),
 	}
 }
 
 func (Campaign) Edges() []ent.Edge {
 	return []ent.Edge{
-		edge.From("release", Release.Type).Ref("campaigns").Field("release_id").Unique(),
+		edge.From("release", Release.Type).Ref("campaigns").Field("release_id").Unique().Annotations(entgql.Skip(entgql.SkipAll)),
 		edge.From("product_surface", ProductSurface.Type).Ref("campaigns").Field("product_surface_id").Unique(),
 		edge.To("angles", ContentAngle.Type),
 		edge.To("posts", CampaignPost.Type),

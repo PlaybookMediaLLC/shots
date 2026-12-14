@@ -9,6 +9,8 @@ import (
 	"entgo.io/ent/schema/edge"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
+
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/schema/entmeta"
 )
 
 // SocialSet is a publishing identity (RFC 024): the accounts one person or
@@ -139,7 +141,10 @@ func (SocialSet) Indexes() []ent.Index {
 type SocialSetWritingSample struct{ ent.Schema }
 
 func (SocialSetWritingSample) Annotations() []schema.Annotation {
-	return []schema.Annotation{entsql.Annotation{Table: "social_set_writing_sample"}}
+	return []schema.Annotation{
+		entsql.Annotation{Table: "social_set_writing_sample"},
+		entmeta.TenantIndexExempt("child writing samples are indexed by (socialSetId, createdAt) under a tenant-owned social set"),
+	}
 }
 
 func (SocialSetWritingSample) Fields() []ent.Field {
