@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/apikey"
@@ -18,6 +20,7 @@ type ApikeyCreate struct {
 	config
 	mutation *ApikeyMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetConfigID sets the "config_id" field.
@@ -265,6 +268,7 @@ func (_c *ApikeyCreate) createSpec() (*Apikey, *sqlgraph.CreateSpec) {
 		_node = &Apikey{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(apikey.Table, sqlgraph.NewFieldSpec(apikey.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -324,11 +328,589 @@ func (_c *ApikeyCreate) createSpec() (*Apikey, *sqlgraph.CreateSpec) {
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.Apikey.Create().
+//		SetConfigID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.ApikeyUpsert) {
+//			SetConfigID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *ApikeyCreate) OnConflict(opts ...sql.ConflictOption) *ApikeyUpsertOne {
+	_c.conflict = opts
+	return &ApikeyUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.Apikey.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *ApikeyCreate) OnConflictColumns(columns ...string) *ApikeyUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &ApikeyUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// ApikeyUpsertOne is the builder for "upsert"-ing
+	//  one Apikey node.
+	ApikeyUpsertOne struct {
+		create *ApikeyCreate
+	}
+
+	// ApikeyUpsert is the "OnConflict" setter.
+	ApikeyUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetConfigID sets the "config_id" field.
+func (u *ApikeyUpsert) SetConfigID(v string) *ApikeyUpsert {
+	u.Set(apikey.FieldConfigID, v)
+	return u
+}
+
+// UpdateConfigID sets the "config_id" field to the value that was provided on create.
+func (u *ApikeyUpsert) UpdateConfigID() *ApikeyUpsert {
+	u.SetExcluded(apikey.FieldConfigID)
+	return u
+}
+
+// SetName sets the "name" field.
+func (u *ApikeyUpsert) SetName(v string) *ApikeyUpsert {
+	u.Set(apikey.FieldName, v)
+	return u
+}
+
+// UpdateName sets the "name" field to the value that was provided on create.
+func (u *ApikeyUpsert) UpdateName() *ApikeyUpsert {
+	u.SetExcluded(apikey.FieldName)
+	return u
+}
+
+// ClearName clears the value of the "name" field.
+func (u *ApikeyUpsert) ClearName() *ApikeyUpsert {
+	u.SetNull(apikey.FieldName)
+	return u
+}
+
+// SetStart sets the "start" field.
+func (u *ApikeyUpsert) SetStart(v string) *ApikeyUpsert {
+	u.Set(apikey.FieldStart, v)
+	return u
+}
+
+// UpdateStart sets the "start" field to the value that was provided on create.
+func (u *ApikeyUpsert) UpdateStart() *ApikeyUpsert {
+	u.SetExcluded(apikey.FieldStart)
+	return u
+}
+
+// ClearStart clears the value of the "start" field.
+func (u *ApikeyUpsert) ClearStart() *ApikeyUpsert {
+	u.SetNull(apikey.FieldStart)
+	return u
+}
+
+// SetReferenceID sets the "reference_id" field.
+func (u *ApikeyUpsert) SetReferenceID(v string) *ApikeyUpsert {
+	u.Set(apikey.FieldReferenceID, v)
+	return u
+}
+
+// UpdateReferenceID sets the "reference_id" field to the value that was provided on create.
+func (u *ApikeyUpsert) UpdateReferenceID() *ApikeyUpsert {
+	u.SetExcluded(apikey.FieldReferenceID)
+	return u
+}
+
+// SetPrefix sets the "prefix" field.
+func (u *ApikeyUpsert) SetPrefix(v string) *ApikeyUpsert {
+	u.Set(apikey.FieldPrefix, v)
+	return u
+}
+
+// UpdatePrefix sets the "prefix" field to the value that was provided on create.
+func (u *ApikeyUpsert) UpdatePrefix() *ApikeyUpsert {
+	u.SetExcluded(apikey.FieldPrefix)
+	return u
+}
+
+// ClearPrefix clears the value of the "prefix" field.
+func (u *ApikeyUpsert) ClearPrefix() *ApikeyUpsert {
+	u.SetNull(apikey.FieldPrefix)
+	return u
+}
+
+// SetKey sets the "key" field.
+func (u *ApikeyUpsert) SetKey(v string) *ApikeyUpsert {
+	u.Set(apikey.FieldKey, v)
+	return u
+}
+
+// UpdateKey sets the "key" field to the value that was provided on create.
+func (u *ApikeyUpsert) UpdateKey() *ApikeyUpsert {
+	u.SetExcluded(apikey.FieldKey)
+	return u
+}
+
+// SetEnabled sets the "enabled" field.
+func (u *ApikeyUpsert) SetEnabled(v bool) *ApikeyUpsert {
+	u.Set(apikey.FieldEnabled, v)
+	return u
+}
+
+// UpdateEnabled sets the "enabled" field to the value that was provided on create.
+func (u *ApikeyUpsert) UpdateEnabled() *ApikeyUpsert {
+	u.SetExcluded(apikey.FieldEnabled)
+	return u
+}
+
+// ClearEnabled clears the value of the "enabled" field.
+func (u *ApikeyUpsert) ClearEnabled() *ApikeyUpsert {
+	u.SetNull(apikey.FieldEnabled)
+	return u
+}
+
+// SetExpiresAt sets the "expires_at" field.
+func (u *ApikeyUpsert) SetExpiresAt(v time.Time) *ApikeyUpsert {
+	u.Set(apikey.FieldExpiresAt, v)
+	return u
+}
+
+// UpdateExpiresAt sets the "expires_at" field to the value that was provided on create.
+func (u *ApikeyUpsert) UpdateExpiresAt() *ApikeyUpsert {
+	u.SetExcluded(apikey.FieldExpiresAt)
+	return u
+}
+
+// ClearExpiresAt clears the value of the "expires_at" field.
+func (u *ApikeyUpsert) ClearExpiresAt() *ApikeyUpsert {
+	u.SetNull(apikey.FieldExpiresAt)
+	return u
+}
+
+// SetLastRequest sets the "last_request" field.
+func (u *ApikeyUpsert) SetLastRequest(v time.Time) *ApikeyUpsert {
+	u.Set(apikey.FieldLastRequest, v)
+	return u
+}
+
+// UpdateLastRequest sets the "last_request" field to the value that was provided on create.
+func (u *ApikeyUpsert) UpdateLastRequest() *ApikeyUpsert {
+	u.SetExcluded(apikey.FieldLastRequest)
+	return u
+}
+
+// ClearLastRequest clears the value of the "last_request" field.
+func (u *ApikeyUpsert) ClearLastRequest() *ApikeyUpsert {
+	u.SetNull(apikey.FieldLastRequest)
+	return u
+}
+
+// SetPermissions sets the "permissions" field.
+func (u *ApikeyUpsert) SetPermissions(v string) *ApikeyUpsert {
+	u.Set(apikey.FieldPermissions, v)
+	return u
+}
+
+// UpdatePermissions sets the "permissions" field to the value that was provided on create.
+func (u *ApikeyUpsert) UpdatePermissions() *ApikeyUpsert {
+	u.SetExcluded(apikey.FieldPermissions)
+	return u
+}
+
+// ClearPermissions clears the value of the "permissions" field.
+func (u *ApikeyUpsert) ClearPermissions() *ApikeyUpsert {
+	u.SetNull(apikey.FieldPermissions)
+	return u
+}
+
+// SetMetadata sets the "metadata" field.
+func (u *ApikeyUpsert) SetMetadata(v string) *ApikeyUpsert {
+	u.Set(apikey.FieldMetadata, v)
+	return u
+}
+
+// UpdateMetadata sets the "metadata" field to the value that was provided on create.
+func (u *ApikeyUpsert) UpdateMetadata() *ApikeyUpsert {
+	u.SetExcluded(apikey.FieldMetadata)
+	return u
+}
+
+// ClearMetadata clears the value of the "metadata" field.
+func (u *ApikeyUpsert) ClearMetadata() *ApikeyUpsert {
+	u.SetNull(apikey.FieldMetadata)
+	return u
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (u *ApikeyUpsert) SetCreatedAt(v time.Time) *ApikeyUpsert {
+	u.Set(apikey.FieldCreatedAt, v)
+	return u
+}
+
+// UpdateCreatedAt sets the "created_at" field to the value that was provided on create.
+func (u *ApikeyUpsert) UpdateCreatedAt() *ApikeyUpsert {
+	u.SetExcluded(apikey.FieldCreatedAt)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *ApikeyUpsert) SetUpdatedAt(v time.Time) *ApikeyUpsert {
+	u.Set(apikey.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *ApikeyUpsert) UpdateUpdatedAt() *ApikeyUpsert {
+	u.SetExcluded(apikey.FieldUpdatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.Apikey.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(apikey.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *ApikeyUpsertOne) UpdateNewValues() *ApikeyUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(apikey.FieldID)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.Apikey.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *ApikeyUpsertOne) Ignore() *ApikeyUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *ApikeyUpsertOne) DoNothing() *ApikeyUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the ApikeyCreate.OnConflict
+// documentation for more info.
+func (u *ApikeyUpsertOne) Update(set func(*ApikeyUpsert)) *ApikeyUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&ApikeyUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetConfigID sets the "config_id" field.
+func (u *ApikeyUpsertOne) SetConfigID(v string) *ApikeyUpsertOne {
+	return u.Update(func(s *ApikeyUpsert) {
+		s.SetConfigID(v)
+	})
+}
+
+// UpdateConfigID sets the "config_id" field to the value that was provided on create.
+func (u *ApikeyUpsertOne) UpdateConfigID() *ApikeyUpsertOne {
+	return u.Update(func(s *ApikeyUpsert) {
+		s.UpdateConfigID()
+	})
+}
+
+// SetName sets the "name" field.
+func (u *ApikeyUpsertOne) SetName(v string) *ApikeyUpsertOne {
+	return u.Update(func(s *ApikeyUpsert) {
+		s.SetName(v)
+	})
+}
+
+// UpdateName sets the "name" field to the value that was provided on create.
+func (u *ApikeyUpsertOne) UpdateName() *ApikeyUpsertOne {
+	return u.Update(func(s *ApikeyUpsert) {
+		s.UpdateName()
+	})
+}
+
+// ClearName clears the value of the "name" field.
+func (u *ApikeyUpsertOne) ClearName() *ApikeyUpsertOne {
+	return u.Update(func(s *ApikeyUpsert) {
+		s.ClearName()
+	})
+}
+
+// SetStart sets the "start" field.
+func (u *ApikeyUpsertOne) SetStart(v string) *ApikeyUpsertOne {
+	return u.Update(func(s *ApikeyUpsert) {
+		s.SetStart(v)
+	})
+}
+
+// UpdateStart sets the "start" field to the value that was provided on create.
+func (u *ApikeyUpsertOne) UpdateStart() *ApikeyUpsertOne {
+	return u.Update(func(s *ApikeyUpsert) {
+		s.UpdateStart()
+	})
+}
+
+// ClearStart clears the value of the "start" field.
+func (u *ApikeyUpsertOne) ClearStart() *ApikeyUpsertOne {
+	return u.Update(func(s *ApikeyUpsert) {
+		s.ClearStart()
+	})
+}
+
+// SetReferenceID sets the "reference_id" field.
+func (u *ApikeyUpsertOne) SetReferenceID(v string) *ApikeyUpsertOne {
+	return u.Update(func(s *ApikeyUpsert) {
+		s.SetReferenceID(v)
+	})
+}
+
+// UpdateReferenceID sets the "reference_id" field to the value that was provided on create.
+func (u *ApikeyUpsertOne) UpdateReferenceID() *ApikeyUpsertOne {
+	return u.Update(func(s *ApikeyUpsert) {
+		s.UpdateReferenceID()
+	})
+}
+
+// SetPrefix sets the "prefix" field.
+func (u *ApikeyUpsertOne) SetPrefix(v string) *ApikeyUpsertOne {
+	return u.Update(func(s *ApikeyUpsert) {
+		s.SetPrefix(v)
+	})
+}
+
+// UpdatePrefix sets the "prefix" field to the value that was provided on create.
+func (u *ApikeyUpsertOne) UpdatePrefix() *ApikeyUpsertOne {
+	return u.Update(func(s *ApikeyUpsert) {
+		s.UpdatePrefix()
+	})
+}
+
+// ClearPrefix clears the value of the "prefix" field.
+func (u *ApikeyUpsertOne) ClearPrefix() *ApikeyUpsertOne {
+	return u.Update(func(s *ApikeyUpsert) {
+		s.ClearPrefix()
+	})
+}
+
+// SetKey sets the "key" field.
+func (u *ApikeyUpsertOne) SetKey(v string) *ApikeyUpsertOne {
+	return u.Update(func(s *ApikeyUpsert) {
+		s.SetKey(v)
+	})
+}
+
+// UpdateKey sets the "key" field to the value that was provided on create.
+func (u *ApikeyUpsertOne) UpdateKey() *ApikeyUpsertOne {
+	return u.Update(func(s *ApikeyUpsert) {
+		s.UpdateKey()
+	})
+}
+
+// SetEnabled sets the "enabled" field.
+func (u *ApikeyUpsertOne) SetEnabled(v bool) *ApikeyUpsertOne {
+	return u.Update(func(s *ApikeyUpsert) {
+		s.SetEnabled(v)
+	})
+}
+
+// UpdateEnabled sets the "enabled" field to the value that was provided on create.
+func (u *ApikeyUpsertOne) UpdateEnabled() *ApikeyUpsertOne {
+	return u.Update(func(s *ApikeyUpsert) {
+		s.UpdateEnabled()
+	})
+}
+
+// ClearEnabled clears the value of the "enabled" field.
+func (u *ApikeyUpsertOne) ClearEnabled() *ApikeyUpsertOne {
+	return u.Update(func(s *ApikeyUpsert) {
+		s.ClearEnabled()
+	})
+}
+
+// SetExpiresAt sets the "expires_at" field.
+func (u *ApikeyUpsertOne) SetExpiresAt(v time.Time) *ApikeyUpsertOne {
+	return u.Update(func(s *ApikeyUpsert) {
+		s.SetExpiresAt(v)
+	})
+}
+
+// UpdateExpiresAt sets the "expires_at" field to the value that was provided on create.
+func (u *ApikeyUpsertOne) UpdateExpiresAt() *ApikeyUpsertOne {
+	return u.Update(func(s *ApikeyUpsert) {
+		s.UpdateExpiresAt()
+	})
+}
+
+// ClearExpiresAt clears the value of the "expires_at" field.
+func (u *ApikeyUpsertOne) ClearExpiresAt() *ApikeyUpsertOne {
+	return u.Update(func(s *ApikeyUpsert) {
+		s.ClearExpiresAt()
+	})
+}
+
+// SetLastRequest sets the "last_request" field.
+func (u *ApikeyUpsertOne) SetLastRequest(v time.Time) *ApikeyUpsertOne {
+	return u.Update(func(s *ApikeyUpsert) {
+		s.SetLastRequest(v)
+	})
+}
+
+// UpdateLastRequest sets the "last_request" field to the value that was provided on create.
+func (u *ApikeyUpsertOne) UpdateLastRequest() *ApikeyUpsertOne {
+	return u.Update(func(s *ApikeyUpsert) {
+		s.UpdateLastRequest()
+	})
+}
+
+// ClearLastRequest clears the value of the "last_request" field.
+func (u *ApikeyUpsertOne) ClearLastRequest() *ApikeyUpsertOne {
+	return u.Update(func(s *ApikeyUpsert) {
+		s.ClearLastRequest()
+	})
+}
+
+// SetPermissions sets the "permissions" field.
+func (u *ApikeyUpsertOne) SetPermissions(v string) *ApikeyUpsertOne {
+	return u.Update(func(s *ApikeyUpsert) {
+		s.SetPermissions(v)
+	})
+}
+
+// UpdatePermissions sets the "permissions" field to the value that was provided on create.
+func (u *ApikeyUpsertOne) UpdatePermissions() *ApikeyUpsertOne {
+	return u.Update(func(s *ApikeyUpsert) {
+		s.UpdatePermissions()
+	})
+}
+
+// ClearPermissions clears the value of the "permissions" field.
+func (u *ApikeyUpsertOne) ClearPermissions() *ApikeyUpsertOne {
+	return u.Update(func(s *ApikeyUpsert) {
+		s.ClearPermissions()
+	})
+}
+
+// SetMetadata sets the "metadata" field.
+func (u *ApikeyUpsertOne) SetMetadata(v string) *ApikeyUpsertOne {
+	return u.Update(func(s *ApikeyUpsert) {
+		s.SetMetadata(v)
+	})
+}
+
+// UpdateMetadata sets the "metadata" field to the value that was provided on create.
+func (u *ApikeyUpsertOne) UpdateMetadata() *ApikeyUpsertOne {
+	return u.Update(func(s *ApikeyUpsert) {
+		s.UpdateMetadata()
+	})
+}
+
+// ClearMetadata clears the value of the "metadata" field.
+func (u *ApikeyUpsertOne) ClearMetadata() *ApikeyUpsertOne {
+	return u.Update(func(s *ApikeyUpsert) {
+		s.ClearMetadata()
+	})
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (u *ApikeyUpsertOne) SetCreatedAt(v time.Time) *ApikeyUpsertOne {
+	return u.Update(func(s *ApikeyUpsert) {
+		s.SetCreatedAt(v)
+	})
+}
+
+// UpdateCreatedAt sets the "created_at" field to the value that was provided on create.
+func (u *ApikeyUpsertOne) UpdateCreatedAt() *ApikeyUpsertOne {
+	return u.Update(func(s *ApikeyUpsert) {
+		s.UpdateCreatedAt()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *ApikeyUpsertOne) SetUpdatedAt(v time.Time) *ApikeyUpsertOne {
+	return u.Update(func(s *ApikeyUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *ApikeyUpsertOne) UpdateUpdatedAt() *ApikeyUpsertOne {
+	return u.Update(func(s *ApikeyUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *ApikeyUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for ApikeyCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *ApikeyUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *ApikeyUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: ApikeyUpsertOne.ID is not supported by MySQL driver. Use ApikeyUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *ApikeyUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // ApikeyCreateBulk is the builder for creating many Apikey entities in bulk.
 type ApikeyCreateBulk struct {
 	config
 	err      error
 	builders []*ApikeyCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the Apikey entities in the database.
@@ -358,6 +940,7 @@ func (_c *ApikeyCreateBulk) Save(ctx context.Context) ([]*Apikey, error) {
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -404,6 +987,358 @@ func (_c *ApikeyCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *ApikeyCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.Apikey.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.ApikeyUpsert) {
+//			SetConfigID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *ApikeyCreateBulk) OnConflict(opts ...sql.ConflictOption) *ApikeyUpsertBulk {
+	_c.conflict = opts
+	return &ApikeyUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.Apikey.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *ApikeyCreateBulk) OnConflictColumns(columns ...string) *ApikeyUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &ApikeyUpsertBulk{
+		create: _c,
+	}
+}
+
+// ApikeyUpsertBulk is the builder for "upsert"-ing
+// a bulk of Apikey nodes.
+type ApikeyUpsertBulk struct {
+	create *ApikeyCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.Apikey.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(apikey.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *ApikeyUpsertBulk) UpdateNewValues() *ApikeyUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(apikey.FieldID)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.Apikey.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *ApikeyUpsertBulk) Ignore() *ApikeyUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *ApikeyUpsertBulk) DoNothing() *ApikeyUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the ApikeyCreateBulk.OnConflict
+// documentation for more info.
+func (u *ApikeyUpsertBulk) Update(set func(*ApikeyUpsert)) *ApikeyUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&ApikeyUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetConfigID sets the "config_id" field.
+func (u *ApikeyUpsertBulk) SetConfigID(v string) *ApikeyUpsertBulk {
+	return u.Update(func(s *ApikeyUpsert) {
+		s.SetConfigID(v)
+	})
+}
+
+// UpdateConfigID sets the "config_id" field to the value that was provided on create.
+func (u *ApikeyUpsertBulk) UpdateConfigID() *ApikeyUpsertBulk {
+	return u.Update(func(s *ApikeyUpsert) {
+		s.UpdateConfigID()
+	})
+}
+
+// SetName sets the "name" field.
+func (u *ApikeyUpsertBulk) SetName(v string) *ApikeyUpsertBulk {
+	return u.Update(func(s *ApikeyUpsert) {
+		s.SetName(v)
+	})
+}
+
+// UpdateName sets the "name" field to the value that was provided on create.
+func (u *ApikeyUpsertBulk) UpdateName() *ApikeyUpsertBulk {
+	return u.Update(func(s *ApikeyUpsert) {
+		s.UpdateName()
+	})
+}
+
+// ClearName clears the value of the "name" field.
+func (u *ApikeyUpsertBulk) ClearName() *ApikeyUpsertBulk {
+	return u.Update(func(s *ApikeyUpsert) {
+		s.ClearName()
+	})
+}
+
+// SetStart sets the "start" field.
+func (u *ApikeyUpsertBulk) SetStart(v string) *ApikeyUpsertBulk {
+	return u.Update(func(s *ApikeyUpsert) {
+		s.SetStart(v)
+	})
+}
+
+// UpdateStart sets the "start" field to the value that was provided on create.
+func (u *ApikeyUpsertBulk) UpdateStart() *ApikeyUpsertBulk {
+	return u.Update(func(s *ApikeyUpsert) {
+		s.UpdateStart()
+	})
+}
+
+// ClearStart clears the value of the "start" field.
+func (u *ApikeyUpsertBulk) ClearStart() *ApikeyUpsertBulk {
+	return u.Update(func(s *ApikeyUpsert) {
+		s.ClearStart()
+	})
+}
+
+// SetReferenceID sets the "reference_id" field.
+func (u *ApikeyUpsertBulk) SetReferenceID(v string) *ApikeyUpsertBulk {
+	return u.Update(func(s *ApikeyUpsert) {
+		s.SetReferenceID(v)
+	})
+}
+
+// UpdateReferenceID sets the "reference_id" field to the value that was provided on create.
+func (u *ApikeyUpsertBulk) UpdateReferenceID() *ApikeyUpsertBulk {
+	return u.Update(func(s *ApikeyUpsert) {
+		s.UpdateReferenceID()
+	})
+}
+
+// SetPrefix sets the "prefix" field.
+func (u *ApikeyUpsertBulk) SetPrefix(v string) *ApikeyUpsertBulk {
+	return u.Update(func(s *ApikeyUpsert) {
+		s.SetPrefix(v)
+	})
+}
+
+// UpdatePrefix sets the "prefix" field to the value that was provided on create.
+func (u *ApikeyUpsertBulk) UpdatePrefix() *ApikeyUpsertBulk {
+	return u.Update(func(s *ApikeyUpsert) {
+		s.UpdatePrefix()
+	})
+}
+
+// ClearPrefix clears the value of the "prefix" field.
+func (u *ApikeyUpsertBulk) ClearPrefix() *ApikeyUpsertBulk {
+	return u.Update(func(s *ApikeyUpsert) {
+		s.ClearPrefix()
+	})
+}
+
+// SetKey sets the "key" field.
+func (u *ApikeyUpsertBulk) SetKey(v string) *ApikeyUpsertBulk {
+	return u.Update(func(s *ApikeyUpsert) {
+		s.SetKey(v)
+	})
+}
+
+// UpdateKey sets the "key" field to the value that was provided on create.
+func (u *ApikeyUpsertBulk) UpdateKey() *ApikeyUpsertBulk {
+	return u.Update(func(s *ApikeyUpsert) {
+		s.UpdateKey()
+	})
+}
+
+// SetEnabled sets the "enabled" field.
+func (u *ApikeyUpsertBulk) SetEnabled(v bool) *ApikeyUpsertBulk {
+	return u.Update(func(s *ApikeyUpsert) {
+		s.SetEnabled(v)
+	})
+}
+
+// UpdateEnabled sets the "enabled" field to the value that was provided on create.
+func (u *ApikeyUpsertBulk) UpdateEnabled() *ApikeyUpsertBulk {
+	return u.Update(func(s *ApikeyUpsert) {
+		s.UpdateEnabled()
+	})
+}
+
+// ClearEnabled clears the value of the "enabled" field.
+func (u *ApikeyUpsertBulk) ClearEnabled() *ApikeyUpsertBulk {
+	return u.Update(func(s *ApikeyUpsert) {
+		s.ClearEnabled()
+	})
+}
+
+// SetExpiresAt sets the "expires_at" field.
+func (u *ApikeyUpsertBulk) SetExpiresAt(v time.Time) *ApikeyUpsertBulk {
+	return u.Update(func(s *ApikeyUpsert) {
+		s.SetExpiresAt(v)
+	})
+}
+
+// UpdateExpiresAt sets the "expires_at" field to the value that was provided on create.
+func (u *ApikeyUpsertBulk) UpdateExpiresAt() *ApikeyUpsertBulk {
+	return u.Update(func(s *ApikeyUpsert) {
+		s.UpdateExpiresAt()
+	})
+}
+
+// ClearExpiresAt clears the value of the "expires_at" field.
+func (u *ApikeyUpsertBulk) ClearExpiresAt() *ApikeyUpsertBulk {
+	return u.Update(func(s *ApikeyUpsert) {
+		s.ClearExpiresAt()
+	})
+}
+
+// SetLastRequest sets the "last_request" field.
+func (u *ApikeyUpsertBulk) SetLastRequest(v time.Time) *ApikeyUpsertBulk {
+	return u.Update(func(s *ApikeyUpsert) {
+		s.SetLastRequest(v)
+	})
+}
+
+// UpdateLastRequest sets the "last_request" field to the value that was provided on create.
+func (u *ApikeyUpsertBulk) UpdateLastRequest() *ApikeyUpsertBulk {
+	return u.Update(func(s *ApikeyUpsert) {
+		s.UpdateLastRequest()
+	})
+}
+
+// ClearLastRequest clears the value of the "last_request" field.
+func (u *ApikeyUpsertBulk) ClearLastRequest() *ApikeyUpsertBulk {
+	return u.Update(func(s *ApikeyUpsert) {
+		s.ClearLastRequest()
+	})
+}
+
+// SetPermissions sets the "permissions" field.
+func (u *ApikeyUpsertBulk) SetPermissions(v string) *ApikeyUpsertBulk {
+	return u.Update(func(s *ApikeyUpsert) {
+		s.SetPermissions(v)
+	})
+}
+
+// UpdatePermissions sets the "permissions" field to the value that was provided on create.
+func (u *ApikeyUpsertBulk) UpdatePermissions() *ApikeyUpsertBulk {
+	return u.Update(func(s *ApikeyUpsert) {
+		s.UpdatePermissions()
+	})
+}
+
+// ClearPermissions clears the value of the "permissions" field.
+func (u *ApikeyUpsertBulk) ClearPermissions() *ApikeyUpsertBulk {
+	return u.Update(func(s *ApikeyUpsert) {
+		s.ClearPermissions()
+	})
+}
+
+// SetMetadata sets the "metadata" field.
+func (u *ApikeyUpsertBulk) SetMetadata(v string) *ApikeyUpsertBulk {
+	return u.Update(func(s *ApikeyUpsert) {
+		s.SetMetadata(v)
+	})
+}
+
+// UpdateMetadata sets the "metadata" field to the value that was provided on create.
+func (u *ApikeyUpsertBulk) UpdateMetadata() *ApikeyUpsertBulk {
+	return u.Update(func(s *ApikeyUpsert) {
+		s.UpdateMetadata()
+	})
+}
+
+// ClearMetadata clears the value of the "metadata" field.
+func (u *ApikeyUpsertBulk) ClearMetadata() *ApikeyUpsertBulk {
+	return u.Update(func(s *ApikeyUpsert) {
+		s.ClearMetadata()
+	})
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (u *ApikeyUpsertBulk) SetCreatedAt(v time.Time) *ApikeyUpsertBulk {
+	return u.Update(func(s *ApikeyUpsert) {
+		s.SetCreatedAt(v)
+	})
+}
+
+// UpdateCreatedAt sets the "created_at" field to the value that was provided on create.
+func (u *ApikeyUpsertBulk) UpdateCreatedAt() *ApikeyUpsertBulk {
+	return u.Update(func(s *ApikeyUpsert) {
+		s.UpdateCreatedAt()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *ApikeyUpsertBulk) SetUpdatedAt(v time.Time) *ApikeyUpsertBulk {
+	return u.Update(func(s *ApikeyUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *ApikeyUpsertBulk) UpdateUpdatedAt() *ApikeyUpsertBulk {
+	return u.Update(func(s *ApikeyUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *ApikeyUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the ApikeyCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for ApikeyCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *ApikeyUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

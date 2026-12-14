@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releaseautomationexecutor"
@@ -18,6 +20,7 @@ type ReleaseAutomationExecutorCreate struct {
 	config
 	mutation *ReleaseAutomationExecutorMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetSchemaVersion sets the "schema_version" field.
@@ -127,6 +130,7 @@ func (_c *ReleaseAutomationExecutorCreate) createSpec() (*ReleaseAutomationExecu
 		_node = &ReleaseAutomationExecutor{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(releaseautomationexecutor.Table, sqlgraph.NewFieldSpec(releaseautomationexecutor.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -146,11 +150,202 @@ func (_c *ReleaseAutomationExecutorCreate) createSpec() (*ReleaseAutomationExecu
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.ReleaseAutomationExecutor.Create().
+//		SetSchemaVersion(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.ReleaseAutomationExecutorUpsert) {
+//			SetSchemaVersion(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *ReleaseAutomationExecutorCreate) OnConflict(opts ...sql.ConflictOption) *ReleaseAutomationExecutorUpsertOne {
+	_c.conflict = opts
+	return &ReleaseAutomationExecutorUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.ReleaseAutomationExecutor.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *ReleaseAutomationExecutorCreate) OnConflictColumns(columns ...string) *ReleaseAutomationExecutorUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &ReleaseAutomationExecutorUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// ReleaseAutomationExecutorUpsertOne is the builder for "upsert"-ing
+	//  one ReleaseAutomationExecutor node.
+	ReleaseAutomationExecutorUpsertOne struct {
+		create *ReleaseAutomationExecutorCreate
+	}
+
+	// ReleaseAutomationExecutorUpsert is the "OnConflict" setter.
+	ReleaseAutomationExecutorUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetCapabilities sets the "capabilities" field.
+func (u *ReleaseAutomationExecutorUpsert) SetCapabilities(v []string) *ReleaseAutomationExecutorUpsert {
+	u.Set(releaseautomationexecutor.FieldCapabilities, v)
+	return u
+}
+
+// UpdateCapabilities sets the "capabilities" field to the value that was provided on create.
+func (u *ReleaseAutomationExecutorUpsert) UpdateCapabilities() *ReleaseAutomationExecutorUpsert {
+	u.SetExcluded(releaseautomationexecutor.FieldCapabilities)
+	return u
+}
+
+// SetExpiresAt sets the "expires_at" field.
+func (u *ReleaseAutomationExecutorUpsert) SetExpiresAt(v time.Time) *ReleaseAutomationExecutorUpsert {
+	u.Set(releaseautomationexecutor.FieldExpiresAt, v)
+	return u
+}
+
+// UpdateExpiresAt sets the "expires_at" field to the value that was provided on create.
+func (u *ReleaseAutomationExecutorUpsert) UpdateExpiresAt() *ReleaseAutomationExecutorUpsert {
+	u.SetExcluded(releaseautomationexecutor.FieldExpiresAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.ReleaseAutomationExecutor.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(releaseautomationexecutor.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *ReleaseAutomationExecutorUpsertOne) UpdateNewValues() *ReleaseAutomationExecutorUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(releaseautomationexecutor.FieldID)
+		}
+		if _, exists := u.create.mutation.SchemaVersion(); exists {
+			s.SetIgnore(releaseautomationexecutor.FieldSchemaVersion)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.ReleaseAutomationExecutor.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *ReleaseAutomationExecutorUpsertOne) Ignore() *ReleaseAutomationExecutorUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *ReleaseAutomationExecutorUpsertOne) DoNothing() *ReleaseAutomationExecutorUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the ReleaseAutomationExecutorCreate.OnConflict
+// documentation for more info.
+func (u *ReleaseAutomationExecutorUpsertOne) Update(set func(*ReleaseAutomationExecutorUpsert)) *ReleaseAutomationExecutorUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&ReleaseAutomationExecutorUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetCapabilities sets the "capabilities" field.
+func (u *ReleaseAutomationExecutorUpsertOne) SetCapabilities(v []string) *ReleaseAutomationExecutorUpsertOne {
+	return u.Update(func(s *ReleaseAutomationExecutorUpsert) {
+		s.SetCapabilities(v)
+	})
+}
+
+// UpdateCapabilities sets the "capabilities" field to the value that was provided on create.
+func (u *ReleaseAutomationExecutorUpsertOne) UpdateCapabilities() *ReleaseAutomationExecutorUpsertOne {
+	return u.Update(func(s *ReleaseAutomationExecutorUpsert) {
+		s.UpdateCapabilities()
+	})
+}
+
+// SetExpiresAt sets the "expires_at" field.
+func (u *ReleaseAutomationExecutorUpsertOne) SetExpiresAt(v time.Time) *ReleaseAutomationExecutorUpsertOne {
+	return u.Update(func(s *ReleaseAutomationExecutorUpsert) {
+		s.SetExpiresAt(v)
+	})
+}
+
+// UpdateExpiresAt sets the "expires_at" field to the value that was provided on create.
+func (u *ReleaseAutomationExecutorUpsertOne) UpdateExpiresAt() *ReleaseAutomationExecutorUpsertOne {
+	return u.Update(func(s *ReleaseAutomationExecutorUpsert) {
+		s.UpdateExpiresAt()
+	})
+}
+
+// Exec executes the query.
+func (u *ReleaseAutomationExecutorUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for ReleaseAutomationExecutorCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *ReleaseAutomationExecutorUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *ReleaseAutomationExecutorUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: ReleaseAutomationExecutorUpsertOne.ID is not supported by MySQL driver. Use ReleaseAutomationExecutorUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *ReleaseAutomationExecutorUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // ReleaseAutomationExecutorCreateBulk is the builder for creating many ReleaseAutomationExecutor entities in bulk.
 type ReleaseAutomationExecutorCreateBulk struct {
 	config
 	err      error
 	builders []*ReleaseAutomationExecutorCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the ReleaseAutomationExecutor entities in the database.
@@ -180,6 +375,7 @@ func (_c *ReleaseAutomationExecutorCreateBulk) Save(ctx context.Context) ([]*Rel
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -226,6 +422,151 @@ func (_c *ReleaseAutomationExecutorCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *ReleaseAutomationExecutorCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.ReleaseAutomationExecutor.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.ReleaseAutomationExecutorUpsert) {
+//			SetSchemaVersion(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *ReleaseAutomationExecutorCreateBulk) OnConflict(opts ...sql.ConflictOption) *ReleaseAutomationExecutorUpsertBulk {
+	_c.conflict = opts
+	return &ReleaseAutomationExecutorUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.ReleaseAutomationExecutor.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *ReleaseAutomationExecutorCreateBulk) OnConflictColumns(columns ...string) *ReleaseAutomationExecutorUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &ReleaseAutomationExecutorUpsertBulk{
+		create: _c,
+	}
+}
+
+// ReleaseAutomationExecutorUpsertBulk is the builder for "upsert"-ing
+// a bulk of ReleaseAutomationExecutor nodes.
+type ReleaseAutomationExecutorUpsertBulk struct {
+	create *ReleaseAutomationExecutorCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.ReleaseAutomationExecutor.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(releaseautomationexecutor.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *ReleaseAutomationExecutorUpsertBulk) UpdateNewValues() *ReleaseAutomationExecutorUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(releaseautomationexecutor.FieldID)
+			}
+			if _, exists := b.mutation.SchemaVersion(); exists {
+				s.SetIgnore(releaseautomationexecutor.FieldSchemaVersion)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.ReleaseAutomationExecutor.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *ReleaseAutomationExecutorUpsertBulk) Ignore() *ReleaseAutomationExecutorUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *ReleaseAutomationExecutorUpsertBulk) DoNothing() *ReleaseAutomationExecutorUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the ReleaseAutomationExecutorCreateBulk.OnConflict
+// documentation for more info.
+func (u *ReleaseAutomationExecutorUpsertBulk) Update(set func(*ReleaseAutomationExecutorUpsert)) *ReleaseAutomationExecutorUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&ReleaseAutomationExecutorUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetCapabilities sets the "capabilities" field.
+func (u *ReleaseAutomationExecutorUpsertBulk) SetCapabilities(v []string) *ReleaseAutomationExecutorUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationExecutorUpsert) {
+		s.SetCapabilities(v)
+	})
+}
+
+// UpdateCapabilities sets the "capabilities" field to the value that was provided on create.
+func (u *ReleaseAutomationExecutorUpsertBulk) UpdateCapabilities() *ReleaseAutomationExecutorUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationExecutorUpsert) {
+		s.UpdateCapabilities()
+	})
+}
+
+// SetExpiresAt sets the "expires_at" field.
+func (u *ReleaseAutomationExecutorUpsertBulk) SetExpiresAt(v time.Time) *ReleaseAutomationExecutorUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationExecutorUpsert) {
+		s.SetExpiresAt(v)
+	})
+}
+
+// UpdateExpiresAt sets the "expires_at" field to the value that was provided on create.
+func (u *ReleaseAutomationExecutorUpsertBulk) UpdateExpiresAt() *ReleaseAutomationExecutorUpsertBulk {
+	return u.Update(func(s *ReleaseAutomationExecutorUpsert) {
+		s.UpdateExpiresAt()
+	})
+}
+
+// Exec executes the query.
+func (u *ReleaseAutomationExecutorUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the ReleaseAutomationExecutorCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for ReleaseAutomationExecutorCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *ReleaseAutomationExecutorUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

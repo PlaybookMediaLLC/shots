@@ -46,7 +46,9 @@ type WebhooksEdges struct {
 	Integrations []*IntegrationsWebhooks `json:"integrations,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [3]bool
+	loadedTypes          [3]bool
+	namedIntegrationList map[string][]*Integration
+	namedIntegrations    map[string][]*IntegrationsWebhooks
 }
 
 // IntegrationListOrErr returns the IntegrationList value or an error if the edge
@@ -241,6 +243,54 @@ func (_m *Webhooks) MarshalJSON() ([]byte, error) {
 		w.field("integrations", prismaList(_m.Edges.Integrations))
 	}
 	return w.bytes()
+}
+
+// NamedIntegrationList returns the IntegrationList named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *Webhooks) NamedIntegrationList(name string) ([]*Integration, error) {
+	if _m.Edges.namedIntegrationList == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedIntegrationList[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *Webhooks) appendNamedIntegrationList(name string, edges ...*Integration) {
+	if _m.Edges.namedIntegrationList == nil {
+		_m.Edges.namedIntegrationList = make(map[string][]*Integration)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedIntegrationList[name] = []*Integration{}
+	} else {
+		_m.Edges.namedIntegrationList[name] = append(_m.Edges.namedIntegrationList[name], edges...)
+	}
+}
+
+// NamedIntegrations returns the Integrations named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *Webhooks) NamedIntegrations(name string) ([]*IntegrationsWebhooks, error) {
+	if _m.Edges.namedIntegrations == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedIntegrations[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *Webhooks) appendNamedIntegrations(name string, edges ...*IntegrationsWebhooks) {
+	if _m.Edges.namedIntegrations == nil {
+		_m.Edges.namedIntegrations = make(map[string][]*IntegrationsWebhooks)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedIntegrations[name] = []*IntegrationsWebhooks{}
+	} else {
+		_m.Edges.namedIntegrations[name] = append(_m.Edges.namedIntegrations[name], edges...)
+	}
 }
 
 // WebhooksSlice is a parsable slice of Webhooks.

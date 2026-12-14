@@ -18,8 +18,9 @@ import (
 // ScreenshotCacheUpdate is the builder for updating ScreenshotCache entities.
 type ScreenshotCacheUpdate struct {
 	config
-	hooks    []Hook
-	mutation *ScreenshotCacheMutation
+	hooks     []Hook
+	mutation  *ScreenshotCacheMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the ScreenshotCacheUpdate builder.
@@ -131,6 +132,12 @@ func (_u *ScreenshotCacheUpdate) defaults() {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *ScreenshotCacheUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ScreenshotCacheUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *ScreenshotCacheUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(screenshotcache.Table, screenshotcache.Columns, sqlgraph.NewFieldSpec(screenshotcache.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -155,6 +162,7 @@ func (_u *ScreenshotCacheUpdate) sqlSave(ctx context.Context) (_node int, err er
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(screenshotcache.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{screenshotcache.Label}
@@ -170,9 +178,10 @@ func (_u *ScreenshotCacheUpdate) sqlSave(ctx context.Context) (_node int, err er
 // ScreenshotCacheUpdateOne is the builder for updating a single ScreenshotCache entity.
 type ScreenshotCacheUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *ScreenshotCacheMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *ScreenshotCacheMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetURLHash sets the "url_hash" field.
@@ -291,6 +300,12 @@ func (_u *ScreenshotCacheUpdateOne) defaults() {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *ScreenshotCacheUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ScreenshotCacheUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *ScreenshotCacheUpdateOne) sqlSave(ctx context.Context) (_node *ScreenshotCache, err error) {
 	_spec := sqlgraph.NewUpdateSpec(screenshotcache.Table, screenshotcache.Columns, sqlgraph.NewFieldSpec(screenshotcache.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -332,6 +347,7 @@ func (_u *ScreenshotCacheUpdateOne) sqlSave(ctx context.Context) (_node *Screens
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(screenshotcache.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &ScreenshotCache{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

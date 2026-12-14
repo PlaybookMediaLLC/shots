@@ -19,8 +19,9 @@ import (
 // PlatformEnvironmentProfileUpdate is the builder for updating PlatformEnvironmentProfile entities.
 type PlatformEnvironmentProfileUpdate struct {
 	config
-	hooks    []Hook
-	mutation *PlatformEnvironmentProfileMutation
+	hooks     []Hook
+	mutation  *PlatformEnvironmentProfileMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the PlatformEnvironmentProfileUpdate builder.
@@ -258,6 +259,12 @@ func (_u *PlatformEnvironmentProfileUpdate) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *PlatformEnvironmentProfileUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *PlatformEnvironmentProfileUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *PlatformEnvironmentProfileUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -331,6 +338,7 @@ func (_u *PlatformEnvironmentProfileUpdate) sqlSave(ctx context.Context) (_node 
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(platformenvironmentprofile.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{platformenvironmentprofile.Label}
@@ -346,9 +354,10 @@ func (_u *PlatformEnvironmentProfileUpdate) sqlSave(ctx context.Context) (_node 
 // PlatformEnvironmentProfileUpdateOne is the builder for updating a single PlatformEnvironmentProfile entity.
 type PlatformEnvironmentProfileUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *PlatformEnvironmentProfileMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *PlatformEnvironmentProfileMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetSourceAppID sets the "source_app_id" field.
@@ -593,6 +602,12 @@ func (_u *PlatformEnvironmentProfileUpdateOne) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *PlatformEnvironmentProfileUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *PlatformEnvironmentProfileUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *PlatformEnvironmentProfileUpdateOne) sqlSave(ctx context.Context) (_node *PlatformEnvironmentProfile, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -683,6 +698,7 @@ func (_u *PlatformEnvironmentProfileUpdateOne) sqlSave(ctx context.Context) (_no
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(platformenvironmentprofile.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &PlatformEnvironmentProfile{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

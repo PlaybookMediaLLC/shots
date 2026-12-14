@@ -7,6 +7,8 @@ import (
 	"errors"
 	"fmt"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/permissiongroupmember"
@@ -17,6 +19,7 @@ type PermissionGroupMemberCreate struct {
 	config
 	mutation *PermissionGroupMemberMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetPermissionGroupID sets the "permission_group_id" field.
@@ -99,6 +102,7 @@ func (_c *PermissionGroupMemberCreate) createSpec() (*PermissionGroupMember, *sq
 		_node = &PermissionGroupMember{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(permissiongroupmember.Table, sqlgraph.NewFieldSpec(permissiongroupmember.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -110,11 +114,173 @@ func (_c *PermissionGroupMemberCreate) createSpec() (*PermissionGroupMember, *sq
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.PermissionGroupMember.Create().
+//		SetPermissionGroupID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.PermissionGroupMemberUpsert) {
+//			SetPermissionGroupID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *PermissionGroupMemberCreate) OnConflict(opts ...sql.ConflictOption) *PermissionGroupMemberUpsertOne {
+	_c.conflict = opts
+	return &PermissionGroupMemberUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.PermissionGroupMember.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *PermissionGroupMemberCreate) OnConflictColumns(columns ...string) *PermissionGroupMemberUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &PermissionGroupMemberUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// PermissionGroupMemberUpsertOne is the builder for "upsert"-ing
+	//  one PermissionGroupMember node.
+	PermissionGroupMemberUpsertOne struct {
+		create *PermissionGroupMemberCreate
+	}
+
+	// PermissionGroupMemberUpsert is the "OnConflict" setter.
+	PermissionGroupMemberUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetPermissionGroupID sets the "permission_group_id" field.
+func (u *PermissionGroupMemberUpsert) SetPermissionGroupID(v string) *PermissionGroupMemberUpsert {
+	u.Set(permissiongroupmember.FieldPermissionGroupID, v)
+	return u
+}
+
+// UpdatePermissionGroupID sets the "permission_group_id" field to the value that was provided on create.
+func (u *PermissionGroupMemberUpsert) UpdatePermissionGroupID() *PermissionGroupMemberUpsert {
+	u.SetExcluded(permissiongroupmember.FieldPermissionGroupID)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.PermissionGroupMember.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(permissiongroupmember.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *PermissionGroupMemberUpsertOne) UpdateNewValues() *PermissionGroupMemberUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(permissiongroupmember.FieldID)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.PermissionGroupMember.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *PermissionGroupMemberUpsertOne) Ignore() *PermissionGroupMemberUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *PermissionGroupMemberUpsertOne) DoNothing() *PermissionGroupMemberUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the PermissionGroupMemberCreate.OnConflict
+// documentation for more info.
+func (u *PermissionGroupMemberUpsertOne) Update(set func(*PermissionGroupMemberUpsert)) *PermissionGroupMemberUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&PermissionGroupMemberUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetPermissionGroupID sets the "permission_group_id" field.
+func (u *PermissionGroupMemberUpsertOne) SetPermissionGroupID(v string) *PermissionGroupMemberUpsertOne {
+	return u.Update(func(s *PermissionGroupMemberUpsert) {
+		s.SetPermissionGroupID(v)
+	})
+}
+
+// UpdatePermissionGroupID sets the "permission_group_id" field to the value that was provided on create.
+func (u *PermissionGroupMemberUpsertOne) UpdatePermissionGroupID() *PermissionGroupMemberUpsertOne {
+	return u.Update(func(s *PermissionGroupMemberUpsert) {
+		s.UpdatePermissionGroupID()
+	})
+}
+
+// Exec executes the query.
+func (u *PermissionGroupMemberUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for PermissionGroupMemberCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *PermissionGroupMemberUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *PermissionGroupMemberUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: PermissionGroupMemberUpsertOne.ID is not supported by MySQL driver. Use PermissionGroupMemberUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *PermissionGroupMemberUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // PermissionGroupMemberCreateBulk is the builder for creating many PermissionGroupMember entities in bulk.
 type PermissionGroupMemberCreateBulk struct {
 	config
 	err      error
 	builders []*PermissionGroupMemberCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the PermissionGroupMember entities in the database.
@@ -143,6 +309,7 @@ func (_c *PermissionGroupMemberCreateBulk) Save(ctx context.Context) ([]*Permiss
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -189,6 +356,134 @@ func (_c *PermissionGroupMemberCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *PermissionGroupMemberCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.PermissionGroupMember.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.PermissionGroupMemberUpsert) {
+//			SetPermissionGroupID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *PermissionGroupMemberCreateBulk) OnConflict(opts ...sql.ConflictOption) *PermissionGroupMemberUpsertBulk {
+	_c.conflict = opts
+	return &PermissionGroupMemberUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.PermissionGroupMember.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *PermissionGroupMemberCreateBulk) OnConflictColumns(columns ...string) *PermissionGroupMemberUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &PermissionGroupMemberUpsertBulk{
+		create: _c,
+	}
+}
+
+// PermissionGroupMemberUpsertBulk is the builder for "upsert"-ing
+// a bulk of PermissionGroupMember nodes.
+type PermissionGroupMemberUpsertBulk struct {
+	create *PermissionGroupMemberCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.PermissionGroupMember.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(permissiongroupmember.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *PermissionGroupMemberUpsertBulk) UpdateNewValues() *PermissionGroupMemberUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(permissiongroupmember.FieldID)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.PermissionGroupMember.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *PermissionGroupMemberUpsertBulk) Ignore() *PermissionGroupMemberUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *PermissionGroupMemberUpsertBulk) DoNothing() *PermissionGroupMemberUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the PermissionGroupMemberCreateBulk.OnConflict
+// documentation for more info.
+func (u *PermissionGroupMemberUpsertBulk) Update(set func(*PermissionGroupMemberUpsert)) *PermissionGroupMemberUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&PermissionGroupMemberUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetPermissionGroupID sets the "permission_group_id" field.
+func (u *PermissionGroupMemberUpsertBulk) SetPermissionGroupID(v string) *PermissionGroupMemberUpsertBulk {
+	return u.Update(func(s *PermissionGroupMemberUpsert) {
+		s.SetPermissionGroupID(v)
+	})
+}
+
+// UpdatePermissionGroupID sets the "permission_group_id" field to the value that was provided on create.
+func (u *PermissionGroupMemberUpsertBulk) UpdatePermissionGroupID() *PermissionGroupMemberUpsertBulk {
+	return u.Update(func(s *PermissionGroupMemberUpsert) {
+		s.UpdatePermissionGroupID()
+	})
+}
+
+// Exec executes the query.
+func (u *PermissionGroupMemberUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the PermissionGroupMemberCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for PermissionGroupMemberCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *PermissionGroupMemberUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

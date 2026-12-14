@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/workspaceaddon"
@@ -18,6 +20,7 @@ type WorkspaceAddonCreate struct {
 	config
 	mutation *WorkspaceAddonMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -324,6 +327,7 @@ func (_c *WorkspaceAddonCreate) createSpec() (*WorkspaceAddon, *sqlgraph.CreateS
 		_node = &WorkspaceAddon{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(workspaceaddon.Table, sqlgraph.NewFieldSpec(workspaceaddon.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -387,11 +391,546 @@ func (_c *WorkspaceAddonCreate) createSpec() (*WorkspaceAddon, *sqlgraph.CreateS
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.WorkspaceAddon.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.WorkspaceAddonUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *WorkspaceAddonCreate) OnConflict(opts ...sql.ConflictOption) *WorkspaceAddonUpsertOne {
+	_c.conflict = opts
+	return &WorkspaceAddonUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.WorkspaceAddon.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *WorkspaceAddonCreate) OnConflictColumns(columns ...string) *WorkspaceAddonUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &WorkspaceAddonUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// WorkspaceAddonUpsertOne is the builder for "upsert"-ing
+	//  one WorkspaceAddon node.
+	WorkspaceAddonUpsertOne struct {
+		create *WorkspaceAddonCreate
+	}
+
+	// WorkspaceAddonUpsert is the "OnConflict" setter.
+	WorkspaceAddonUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetStatus sets the "status" field.
+func (u *WorkspaceAddonUpsert) SetStatus(v string) *WorkspaceAddonUpsert {
+	u.Set(workspaceaddon.FieldStatus, v)
+	return u
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *WorkspaceAddonUpsert) UpdateStatus() *WorkspaceAddonUpsert {
+	u.SetExcluded(workspaceaddon.FieldStatus)
+	return u
+}
+
+// SetProvider sets the "provider" field.
+func (u *WorkspaceAddonUpsert) SetProvider(v string) *WorkspaceAddonUpsert {
+	u.Set(workspaceaddon.FieldProvider, v)
+	return u
+}
+
+// UpdateProvider sets the "provider" field to the value that was provided on create.
+func (u *WorkspaceAddonUpsert) UpdateProvider() *WorkspaceAddonUpsert {
+	u.SetExcluded(workspaceaddon.FieldProvider)
+	return u
+}
+
+// SetExternalSubscriptionID sets the "external_subscription_id" field.
+func (u *WorkspaceAddonUpsert) SetExternalSubscriptionID(v string) *WorkspaceAddonUpsert {
+	u.Set(workspaceaddon.FieldExternalSubscriptionID, v)
+	return u
+}
+
+// UpdateExternalSubscriptionID sets the "external_subscription_id" field to the value that was provided on create.
+func (u *WorkspaceAddonUpsert) UpdateExternalSubscriptionID() *WorkspaceAddonUpsert {
+	u.SetExcluded(workspaceaddon.FieldExternalSubscriptionID)
+	return u
+}
+
+// ClearExternalSubscriptionID clears the value of the "external_subscription_id" field.
+func (u *WorkspaceAddonUpsert) ClearExternalSubscriptionID() *WorkspaceAddonUpsert {
+	u.SetNull(workspaceaddon.FieldExternalSubscriptionID)
+	return u
+}
+
+// SetQuotaLimit sets the "quota_limit" field.
+func (u *WorkspaceAddonUpsert) SetQuotaLimit(v int) *WorkspaceAddonUpsert {
+	u.Set(workspaceaddon.FieldQuotaLimit, v)
+	return u
+}
+
+// UpdateQuotaLimit sets the "quota_limit" field to the value that was provided on create.
+func (u *WorkspaceAddonUpsert) UpdateQuotaLimit() *WorkspaceAddonUpsert {
+	u.SetExcluded(workspaceaddon.FieldQuotaLimit)
+	return u
+}
+
+// AddQuotaLimit adds v to the "quota_limit" field.
+func (u *WorkspaceAddonUpsert) AddQuotaLimit(v int) *WorkspaceAddonUpsert {
+	u.Add(workspaceaddon.FieldQuotaLimit, v)
+	return u
+}
+
+// ClearQuotaLimit clears the value of the "quota_limit" field.
+func (u *WorkspaceAddonUpsert) ClearQuotaLimit() *WorkspaceAddonUpsert {
+	u.SetNull(workspaceaddon.FieldQuotaLimit)
+	return u
+}
+
+// SetCurrentPeriodStart sets the "current_period_start" field.
+func (u *WorkspaceAddonUpsert) SetCurrentPeriodStart(v time.Time) *WorkspaceAddonUpsert {
+	u.Set(workspaceaddon.FieldCurrentPeriodStart, v)
+	return u
+}
+
+// UpdateCurrentPeriodStart sets the "current_period_start" field to the value that was provided on create.
+func (u *WorkspaceAddonUpsert) UpdateCurrentPeriodStart() *WorkspaceAddonUpsert {
+	u.SetExcluded(workspaceaddon.FieldCurrentPeriodStart)
+	return u
+}
+
+// ClearCurrentPeriodStart clears the value of the "current_period_start" field.
+func (u *WorkspaceAddonUpsert) ClearCurrentPeriodStart() *WorkspaceAddonUpsert {
+	u.SetNull(workspaceaddon.FieldCurrentPeriodStart)
+	return u
+}
+
+// SetCurrentPeriodEnd sets the "current_period_end" field.
+func (u *WorkspaceAddonUpsert) SetCurrentPeriodEnd(v time.Time) *WorkspaceAddonUpsert {
+	u.Set(workspaceaddon.FieldCurrentPeriodEnd, v)
+	return u
+}
+
+// UpdateCurrentPeriodEnd sets the "current_period_end" field to the value that was provided on create.
+func (u *WorkspaceAddonUpsert) UpdateCurrentPeriodEnd() *WorkspaceAddonUpsert {
+	u.SetExcluded(workspaceaddon.FieldCurrentPeriodEnd)
+	return u
+}
+
+// ClearCurrentPeriodEnd clears the value of the "current_period_end" field.
+func (u *WorkspaceAddonUpsert) ClearCurrentPeriodEnd() *WorkspaceAddonUpsert {
+	u.SetNull(workspaceaddon.FieldCurrentPeriodEnd)
+	return u
+}
+
+// SetCancelAtPeriodEnd sets the "cancel_at_period_end" field.
+func (u *WorkspaceAddonUpsert) SetCancelAtPeriodEnd(v bool) *WorkspaceAddonUpsert {
+	u.Set(workspaceaddon.FieldCancelAtPeriodEnd, v)
+	return u
+}
+
+// UpdateCancelAtPeriodEnd sets the "cancel_at_period_end" field to the value that was provided on create.
+func (u *WorkspaceAddonUpsert) UpdateCancelAtPeriodEnd() *WorkspaceAddonUpsert {
+	u.SetExcluded(workspaceaddon.FieldCancelAtPeriodEnd)
+	return u
+}
+
+// SetGraceUntil sets the "grace_until" field.
+func (u *WorkspaceAddonUpsert) SetGraceUntil(v time.Time) *WorkspaceAddonUpsert {
+	u.Set(workspaceaddon.FieldGraceUntil, v)
+	return u
+}
+
+// UpdateGraceUntil sets the "grace_until" field to the value that was provided on create.
+func (u *WorkspaceAddonUpsert) UpdateGraceUntil() *WorkspaceAddonUpsert {
+	u.SetExcluded(workspaceaddon.FieldGraceUntil)
+	return u
+}
+
+// ClearGraceUntil clears the value of the "grace_until" field.
+func (u *WorkspaceAddonUpsert) ClearGraceUntil() *WorkspaceAddonUpsert {
+	u.SetNull(workspaceaddon.FieldGraceUntil)
+	return u
+}
+
+// SetVersion sets the "version" field.
+func (u *WorkspaceAddonUpsert) SetVersion(v int) *WorkspaceAddonUpsert {
+	u.Set(workspaceaddon.FieldVersion, v)
+	return u
+}
+
+// UpdateVersion sets the "version" field to the value that was provided on create.
+func (u *WorkspaceAddonUpsert) UpdateVersion() *WorkspaceAddonUpsert {
+	u.SetExcluded(workspaceaddon.FieldVersion)
+	return u
+}
+
+// AddVersion adds v to the "version" field.
+func (u *WorkspaceAddonUpsert) AddVersion(v int) *WorkspaceAddonUpsert {
+	u.Add(workspaceaddon.FieldVersion, v)
+	return u
+}
+
+// SetLastSyncedAt sets the "last_synced_at" field.
+func (u *WorkspaceAddonUpsert) SetLastSyncedAt(v time.Time) *WorkspaceAddonUpsert {
+	u.Set(workspaceaddon.FieldLastSyncedAt, v)
+	return u
+}
+
+// UpdateLastSyncedAt sets the "last_synced_at" field to the value that was provided on create.
+func (u *WorkspaceAddonUpsert) UpdateLastSyncedAt() *WorkspaceAddonUpsert {
+	u.SetExcluded(workspaceaddon.FieldLastSyncedAt)
+	return u
+}
+
+// ClearLastSyncedAt clears the value of the "last_synced_at" field.
+func (u *WorkspaceAddonUpsert) ClearLastSyncedAt() *WorkspaceAddonUpsert {
+	u.SetNull(workspaceaddon.FieldLastSyncedAt)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *WorkspaceAddonUpsert) SetUpdatedAt(v time.Time) *WorkspaceAddonUpsert {
+	u.Set(workspaceaddon.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *WorkspaceAddonUpsert) UpdateUpdatedAt() *WorkspaceAddonUpsert {
+	u.SetExcluded(workspaceaddon.FieldUpdatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.WorkspaceAddon.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(workspaceaddon.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *WorkspaceAddonUpsertOne) UpdateNewValues() *WorkspaceAddonUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(workspaceaddon.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(workspaceaddon.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.AddonKey(); exists {
+			s.SetIgnore(workspaceaddon.FieldAddonKey)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(workspaceaddon.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.WorkspaceAddon.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *WorkspaceAddonUpsertOne) Ignore() *WorkspaceAddonUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *WorkspaceAddonUpsertOne) DoNothing() *WorkspaceAddonUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the WorkspaceAddonCreate.OnConflict
+// documentation for more info.
+func (u *WorkspaceAddonUpsertOne) Update(set func(*WorkspaceAddonUpsert)) *WorkspaceAddonUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&WorkspaceAddonUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetStatus sets the "status" field.
+func (u *WorkspaceAddonUpsertOne) SetStatus(v string) *WorkspaceAddonUpsertOne {
+	return u.Update(func(s *WorkspaceAddonUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *WorkspaceAddonUpsertOne) UpdateStatus() *WorkspaceAddonUpsertOne {
+	return u.Update(func(s *WorkspaceAddonUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetProvider sets the "provider" field.
+func (u *WorkspaceAddonUpsertOne) SetProvider(v string) *WorkspaceAddonUpsertOne {
+	return u.Update(func(s *WorkspaceAddonUpsert) {
+		s.SetProvider(v)
+	})
+}
+
+// UpdateProvider sets the "provider" field to the value that was provided on create.
+func (u *WorkspaceAddonUpsertOne) UpdateProvider() *WorkspaceAddonUpsertOne {
+	return u.Update(func(s *WorkspaceAddonUpsert) {
+		s.UpdateProvider()
+	})
+}
+
+// SetExternalSubscriptionID sets the "external_subscription_id" field.
+func (u *WorkspaceAddonUpsertOne) SetExternalSubscriptionID(v string) *WorkspaceAddonUpsertOne {
+	return u.Update(func(s *WorkspaceAddonUpsert) {
+		s.SetExternalSubscriptionID(v)
+	})
+}
+
+// UpdateExternalSubscriptionID sets the "external_subscription_id" field to the value that was provided on create.
+func (u *WorkspaceAddonUpsertOne) UpdateExternalSubscriptionID() *WorkspaceAddonUpsertOne {
+	return u.Update(func(s *WorkspaceAddonUpsert) {
+		s.UpdateExternalSubscriptionID()
+	})
+}
+
+// ClearExternalSubscriptionID clears the value of the "external_subscription_id" field.
+func (u *WorkspaceAddonUpsertOne) ClearExternalSubscriptionID() *WorkspaceAddonUpsertOne {
+	return u.Update(func(s *WorkspaceAddonUpsert) {
+		s.ClearExternalSubscriptionID()
+	})
+}
+
+// SetQuotaLimit sets the "quota_limit" field.
+func (u *WorkspaceAddonUpsertOne) SetQuotaLimit(v int) *WorkspaceAddonUpsertOne {
+	return u.Update(func(s *WorkspaceAddonUpsert) {
+		s.SetQuotaLimit(v)
+	})
+}
+
+// AddQuotaLimit adds v to the "quota_limit" field.
+func (u *WorkspaceAddonUpsertOne) AddQuotaLimit(v int) *WorkspaceAddonUpsertOne {
+	return u.Update(func(s *WorkspaceAddonUpsert) {
+		s.AddQuotaLimit(v)
+	})
+}
+
+// UpdateQuotaLimit sets the "quota_limit" field to the value that was provided on create.
+func (u *WorkspaceAddonUpsertOne) UpdateQuotaLimit() *WorkspaceAddonUpsertOne {
+	return u.Update(func(s *WorkspaceAddonUpsert) {
+		s.UpdateQuotaLimit()
+	})
+}
+
+// ClearQuotaLimit clears the value of the "quota_limit" field.
+func (u *WorkspaceAddonUpsertOne) ClearQuotaLimit() *WorkspaceAddonUpsertOne {
+	return u.Update(func(s *WorkspaceAddonUpsert) {
+		s.ClearQuotaLimit()
+	})
+}
+
+// SetCurrentPeriodStart sets the "current_period_start" field.
+func (u *WorkspaceAddonUpsertOne) SetCurrentPeriodStart(v time.Time) *WorkspaceAddonUpsertOne {
+	return u.Update(func(s *WorkspaceAddonUpsert) {
+		s.SetCurrentPeriodStart(v)
+	})
+}
+
+// UpdateCurrentPeriodStart sets the "current_period_start" field to the value that was provided on create.
+func (u *WorkspaceAddonUpsertOne) UpdateCurrentPeriodStart() *WorkspaceAddonUpsertOne {
+	return u.Update(func(s *WorkspaceAddonUpsert) {
+		s.UpdateCurrentPeriodStart()
+	})
+}
+
+// ClearCurrentPeriodStart clears the value of the "current_period_start" field.
+func (u *WorkspaceAddonUpsertOne) ClearCurrentPeriodStart() *WorkspaceAddonUpsertOne {
+	return u.Update(func(s *WorkspaceAddonUpsert) {
+		s.ClearCurrentPeriodStart()
+	})
+}
+
+// SetCurrentPeriodEnd sets the "current_period_end" field.
+func (u *WorkspaceAddonUpsertOne) SetCurrentPeriodEnd(v time.Time) *WorkspaceAddonUpsertOne {
+	return u.Update(func(s *WorkspaceAddonUpsert) {
+		s.SetCurrentPeriodEnd(v)
+	})
+}
+
+// UpdateCurrentPeriodEnd sets the "current_period_end" field to the value that was provided on create.
+func (u *WorkspaceAddonUpsertOne) UpdateCurrentPeriodEnd() *WorkspaceAddonUpsertOne {
+	return u.Update(func(s *WorkspaceAddonUpsert) {
+		s.UpdateCurrentPeriodEnd()
+	})
+}
+
+// ClearCurrentPeriodEnd clears the value of the "current_period_end" field.
+func (u *WorkspaceAddonUpsertOne) ClearCurrentPeriodEnd() *WorkspaceAddonUpsertOne {
+	return u.Update(func(s *WorkspaceAddonUpsert) {
+		s.ClearCurrentPeriodEnd()
+	})
+}
+
+// SetCancelAtPeriodEnd sets the "cancel_at_period_end" field.
+func (u *WorkspaceAddonUpsertOne) SetCancelAtPeriodEnd(v bool) *WorkspaceAddonUpsertOne {
+	return u.Update(func(s *WorkspaceAddonUpsert) {
+		s.SetCancelAtPeriodEnd(v)
+	})
+}
+
+// UpdateCancelAtPeriodEnd sets the "cancel_at_period_end" field to the value that was provided on create.
+func (u *WorkspaceAddonUpsertOne) UpdateCancelAtPeriodEnd() *WorkspaceAddonUpsertOne {
+	return u.Update(func(s *WorkspaceAddonUpsert) {
+		s.UpdateCancelAtPeriodEnd()
+	})
+}
+
+// SetGraceUntil sets the "grace_until" field.
+func (u *WorkspaceAddonUpsertOne) SetGraceUntil(v time.Time) *WorkspaceAddonUpsertOne {
+	return u.Update(func(s *WorkspaceAddonUpsert) {
+		s.SetGraceUntil(v)
+	})
+}
+
+// UpdateGraceUntil sets the "grace_until" field to the value that was provided on create.
+func (u *WorkspaceAddonUpsertOne) UpdateGraceUntil() *WorkspaceAddonUpsertOne {
+	return u.Update(func(s *WorkspaceAddonUpsert) {
+		s.UpdateGraceUntil()
+	})
+}
+
+// ClearGraceUntil clears the value of the "grace_until" field.
+func (u *WorkspaceAddonUpsertOne) ClearGraceUntil() *WorkspaceAddonUpsertOne {
+	return u.Update(func(s *WorkspaceAddonUpsert) {
+		s.ClearGraceUntil()
+	})
+}
+
+// SetVersion sets the "version" field.
+func (u *WorkspaceAddonUpsertOne) SetVersion(v int) *WorkspaceAddonUpsertOne {
+	return u.Update(func(s *WorkspaceAddonUpsert) {
+		s.SetVersion(v)
+	})
+}
+
+// AddVersion adds v to the "version" field.
+func (u *WorkspaceAddonUpsertOne) AddVersion(v int) *WorkspaceAddonUpsertOne {
+	return u.Update(func(s *WorkspaceAddonUpsert) {
+		s.AddVersion(v)
+	})
+}
+
+// UpdateVersion sets the "version" field to the value that was provided on create.
+func (u *WorkspaceAddonUpsertOne) UpdateVersion() *WorkspaceAddonUpsertOne {
+	return u.Update(func(s *WorkspaceAddonUpsert) {
+		s.UpdateVersion()
+	})
+}
+
+// SetLastSyncedAt sets the "last_synced_at" field.
+func (u *WorkspaceAddonUpsertOne) SetLastSyncedAt(v time.Time) *WorkspaceAddonUpsertOne {
+	return u.Update(func(s *WorkspaceAddonUpsert) {
+		s.SetLastSyncedAt(v)
+	})
+}
+
+// UpdateLastSyncedAt sets the "last_synced_at" field to the value that was provided on create.
+func (u *WorkspaceAddonUpsertOne) UpdateLastSyncedAt() *WorkspaceAddonUpsertOne {
+	return u.Update(func(s *WorkspaceAddonUpsert) {
+		s.UpdateLastSyncedAt()
+	})
+}
+
+// ClearLastSyncedAt clears the value of the "last_synced_at" field.
+func (u *WorkspaceAddonUpsertOne) ClearLastSyncedAt() *WorkspaceAddonUpsertOne {
+	return u.Update(func(s *WorkspaceAddonUpsert) {
+		s.ClearLastSyncedAt()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *WorkspaceAddonUpsertOne) SetUpdatedAt(v time.Time) *WorkspaceAddonUpsertOne {
+	return u.Update(func(s *WorkspaceAddonUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *WorkspaceAddonUpsertOne) UpdateUpdatedAt() *WorkspaceAddonUpsertOne {
+	return u.Update(func(s *WorkspaceAddonUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *WorkspaceAddonUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for WorkspaceAddonCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *WorkspaceAddonUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *WorkspaceAddonUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: WorkspaceAddonUpsertOne.ID is not supported by MySQL driver. Use WorkspaceAddonUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *WorkspaceAddonUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // WorkspaceAddonCreateBulk is the builder for creating many WorkspaceAddon entities in bulk.
 type WorkspaceAddonCreateBulk struct {
 	config
 	err      error
 	builders []*WorkspaceAddonCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the WorkspaceAddon entities in the database.
@@ -421,6 +960,7 @@ func (_c *WorkspaceAddonCreateBulk) Save(ctx context.Context) ([]*WorkspaceAddon
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -467,6 +1007,339 @@ func (_c *WorkspaceAddonCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *WorkspaceAddonCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.WorkspaceAddon.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.WorkspaceAddonUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *WorkspaceAddonCreateBulk) OnConflict(opts ...sql.ConflictOption) *WorkspaceAddonUpsertBulk {
+	_c.conflict = opts
+	return &WorkspaceAddonUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.WorkspaceAddon.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *WorkspaceAddonCreateBulk) OnConflictColumns(columns ...string) *WorkspaceAddonUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &WorkspaceAddonUpsertBulk{
+		create: _c,
+	}
+}
+
+// WorkspaceAddonUpsertBulk is the builder for "upsert"-ing
+// a bulk of WorkspaceAddon nodes.
+type WorkspaceAddonUpsertBulk struct {
+	create *WorkspaceAddonCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.WorkspaceAddon.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(workspaceaddon.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *WorkspaceAddonUpsertBulk) UpdateNewValues() *WorkspaceAddonUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(workspaceaddon.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(workspaceaddon.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.AddonKey(); exists {
+				s.SetIgnore(workspaceaddon.FieldAddonKey)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(workspaceaddon.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.WorkspaceAddon.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *WorkspaceAddonUpsertBulk) Ignore() *WorkspaceAddonUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *WorkspaceAddonUpsertBulk) DoNothing() *WorkspaceAddonUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the WorkspaceAddonCreateBulk.OnConflict
+// documentation for more info.
+func (u *WorkspaceAddonUpsertBulk) Update(set func(*WorkspaceAddonUpsert)) *WorkspaceAddonUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&WorkspaceAddonUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetStatus sets the "status" field.
+func (u *WorkspaceAddonUpsertBulk) SetStatus(v string) *WorkspaceAddonUpsertBulk {
+	return u.Update(func(s *WorkspaceAddonUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *WorkspaceAddonUpsertBulk) UpdateStatus() *WorkspaceAddonUpsertBulk {
+	return u.Update(func(s *WorkspaceAddonUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetProvider sets the "provider" field.
+func (u *WorkspaceAddonUpsertBulk) SetProvider(v string) *WorkspaceAddonUpsertBulk {
+	return u.Update(func(s *WorkspaceAddonUpsert) {
+		s.SetProvider(v)
+	})
+}
+
+// UpdateProvider sets the "provider" field to the value that was provided on create.
+func (u *WorkspaceAddonUpsertBulk) UpdateProvider() *WorkspaceAddonUpsertBulk {
+	return u.Update(func(s *WorkspaceAddonUpsert) {
+		s.UpdateProvider()
+	})
+}
+
+// SetExternalSubscriptionID sets the "external_subscription_id" field.
+func (u *WorkspaceAddonUpsertBulk) SetExternalSubscriptionID(v string) *WorkspaceAddonUpsertBulk {
+	return u.Update(func(s *WorkspaceAddonUpsert) {
+		s.SetExternalSubscriptionID(v)
+	})
+}
+
+// UpdateExternalSubscriptionID sets the "external_subscription_id" field to the value that was provided on create.
+func (u *WorkspaceAddonUpsertBulk) UpdateExternalSubscriptionID() *WorkspaceAddonUpsertBulk {
+	return u.Update(func(s *WorkspaceAddonUpsert) {
+		s.UpdateExternalSubscriptionID()
+	})
+}
+
+// ClearExternalSubscriptionID clears the value of the "external_subscription_id" field.
+func (u *WorkspaceAddonUpsertBulk) ClearExternalSubscriptionID() *WorkspaceAddonUpsertBulk {
+	return u.Update(func(s *WorkspaceAddonUpsert) {
+		s.ClearExternalSubscriptionID()
+	})
+}
+
+// SetQuotaLimit sets the "quota_limit" field.
+func (u *WorkspaceAddonUpsertBulk) SetQuotaLimit(v int) *WorkspaceAddonUpsertBulk {
+	return u.Update(func(s *WorkspaceAddonUpsert) {
+		s.SetQuotaLimit(v)
+	})
+}
+
+// AddQuotaLimit adds v to the "quota_limit" field.
+func (u *WorkspaceAddonUpsertBulk) AddQuotaLimit(v int) *WorkspaceAddonUpsertBulk {
+	return u.Update(func(s *WorkspaceAddonUpsert) {
+		s.AddQuotaLimit(v)
+	})
+}
+
+// UpdateQuotaLimit sets the "quota_limit" field to the value that was provided on create.
+func (u *WorkspaceAddonUpsertBulk) UpdateQuotaLimit() *WorkspaceAddonUpsertBulk {
+	return u.Update(func(s *WorkspaceAddonUpsert) {
+		s.UpdateQuotaLimit()
+	})
+}
+
+// ClearQuotaLimit clears the value of the "quota_limit" field.
+func (u *WorkspaceAddonUpsertBulk) ClearQuotaLimit() *WorkspaceAddonUpsertBulk {
+	return u.Update(func(s *WorkspaceAddonUpsert) {
+		s.ClearQuotaLimit()
+	})
+}
+
+// SetCurrentPeriodStart sets the "current_period_start" field.
+func (u *WorkspaceAddonUpsertBulk) SetCurrentPeriodStart(v time.Time) *WorkspaceAddonUpsertBulk {
+	return u.Update(func(s *WorkspaceAddonUpsert) {
+		s.SetCurrentPeriodStart(v)
+	})
+}
+
+// UpdateCurrentPeriodStart sets the "current_period_start" field to the value that was provided on create.
+func (u *WorkspaceAddonUpsertBulk) UpdateCurrentPeriodStart() *WorkspaceAddonUpsertBulk {
+	return u.Update(func(s *WorkspaceAddonUpsert) {
+		s.UpdateCurrentPeriodStart()
+	})
+}
+
+// ClearCurrentPeriodStart clears the value of the "current_period_start" field.
+func (u *WorkspaceAddonUpsertBulk) ClearCurrentPeriodStart() *WorkspaceAddonUpsertBulk {
+	return u.Update(func(s *WorkspaceAddonUpsert) {
+		s.ClearCurrentPeriodStart()
+	})
+}
+
+// SetCurrentPeriodEnd sets the "current_period_end" field.
+func (u *WorkspaceAddonUpsertBulk) SetCurrentPeriodEnd(v time.Time) *WorkspaceAddonUpsertBulk {
+	return u.Update(func(s *WorkspaceAddonUpsert) {
+		s.SetCurrentPeriodEnd(v)
+	})
+}
+
+// UpdateCurrentPeriodEnd sets the "current_period_end" field to the value that was provided on create.
+func (u *WorkspaceAddonUpsertBulk) UpdateCurrentPeriodEnd() *WorkspaceAddonUpsertBulk {
+	return u.Update(func(s *WorkspaceAddonUpsert) {
+		s.UpdateCurrentPeriodEnd()
+	})
+}
+
+// ClearCurrentPeriodEnd clears the value of the "current_period_end" field.
+func (u *WorkspaceAddonUpsertBulk) ClearCurrentPeriodEnd() *WorkspaceAddonUpsertBulk {
+	return u.Update(func(s *WorkspaceAddonUpsert) {
+		s.ClearCurrentPeriodEnd()
+	})
+}
+
+// SetCancelAtPeriodEnd sets the "cancel_at_period_end" field.
+func (u *WorkspaceAddonUpsertBulk) SetCancelAtPeriodEnd(v bool) *WorkspaceAddonUpsertBulk {
+	return u.Update(func(s *WorkspaceAddonUpsert) {
+		s.SetCancelAtPeriodEnd(v)
+	})
+}
+
+// UpdateCancelAtPeriodEnd sets the "cancel_at_period_end" field to the value that was provided on create.
+func (u *WorkspaceAddonUpsertBulk) UpdateCancelAtPeriodEnd() *WorkspaceAddonUpsertBulk {
+	return u.Update(func(s *WorkspaceAddonUpsert) {
+		s.UpdateCancelAtPeriodEnd()
+	})
+}
+
+// SetGraceUntil sets the "grace_until" field.
+func (u *WorkspaceAddonUpsertBulk) SetGraceUntil(v time.Time) *WorkspaceAddonUpsertBulk {
+	return u.Update(func(s *WorkspaceAddonUpsert) {
+		s.SetGraceUntil(v)
+	})
+}
+
+// UpdateGraceUntil sets the "grace_until" field to the value that was provided on create.
+func (u *WorkspaceAddonUpsertBulk) UpdateGraceUntil() *WorkspaceAddonUpsertBulk {
+	return u.Update(func(s *WorkspaceAddonUpsert) {
+		s.UpdateGraceUntil()
+	})
+}
+
+// ClearGraceUntil clears the value of the "grace_until" field.
+func (u *WorkspaceAddonUpsertBulk) ClearGraceUntil() *WorkspaceAddonUpsertBulk {
+	return u.Update(func(s *WorkspaceAddonUpsert) {
+		s.ClearGraceUntil()
+	})
+}
+
+// SetVersion sets the "version" field.
+func (u *WorkspaceAddonUpsertBulk) SetVersion(v int) *WorkspaceAddonUpsertBulk {
+	return u.Update(func(s *WorkspaceAddonUpsert) {
+		s.SetVersion(v)
+	})
+}
+
+// AddVersion adds v to the "version" field.
+func (u *WorkspaceAddonUpsertBulk) AddVersion(v int) *WorkspaceAddonUpsertBulk {
+	return u.Update(func(s *WorkspaceAddonUpsert) {
+		s.AddVersion(v)
+	})
+}
+
+// UpdateVersion sets the "version" field to the value that was provided on create.
+func (u *WorkspaceAddonUpsertBulk) UpdateVersion() *WorkspaceAddonUpsertBulk {
+	return u.Update(func(s *WorkspaceAddonUpsert) {
+		s.UpdateVersion()
+	})
+}
+
+// SetLastSyncedAt sets the "last_synced_at" field.
+func (u *WorkspaceAddonUpsertBulk) SetLastSyncedAt(v time.Time) *WorkspaceAddonUpsertBulk {
+	return u.Update(func(s *WorkspaceAddonUpsert) {
+		s.SetLastSyncedAt(v)
+	})
+}
+
+// UpdateLastSyncedAt sets the "last_synced_at" field to the value that was provided on create.
+func (u *WorkspaceAddonUpsertBulk) UpdateLastSyncedAt() *WorkspaceAddonUpsertBulk {
+	return u.Update(func(s *WorkspaceAddonUpsert) {
+		s.UpdateLastSyncedAt()
+	})
+}
+
+// ClearLastSyncedAt clears the value of the "last_synced_at" field.
+func (u *WorkspaceAddonUpsertBulk) ClearLastSyncedAt() *WorkspaceAddonUpsertBulk {
+	return u.Update(func(s *WorkspaceAddonUpsert) {
+		s.ClearLastSyncedAt()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *WorkspaceAddonUpsertBulk) SetUpdatedAt(v time.Time) *WorkspaceAddonUpsertBulk {
+	return u.Update(func(s *WorkspaceAddonUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *WorkspaceAddonUpsertBulk) UpdateUpdatedAt() *WorkspaceAddonUpsertBulk {
+	return u.Update(func(s *WorkspaceAddonUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *WorkspaceAddonUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the WorkspaceAddonCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for WorkspaceAddonCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *WorkspaceAddonUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

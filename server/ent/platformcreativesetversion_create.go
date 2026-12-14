@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformcreativesetversion"
@@ -18,6 +20,7 @@ type PlatformCreativeSetVersionCreate struct {
 	config
 	mutation *PlatformCreativeSetVersionMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetCreativeSetID sets the "creative_set_id" field.
@@ -195,6 +198,7 @@ func (_c *PlatformCreativeSetVersionCreate) createSpec() (*PlatformCreativeSetVe
 		_node = &PlatformCreativeSetVersion{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(platformcreativesetversion.Table, sqlgraph.NewFieldSpec(platformcreativesetversion.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -234,11 +238,207 @@ func (_c *PlatformCreativeSetVersionCreate) createSpec() (*PlatformCreativeSetVe
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.PlatformCreativeSetVersion.Create().
+//		SetCreativeSetID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.PlatformCreativeSetVersionUpsert) {
+//			SetCreativeSetID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *PlatformCreativeSetVersionCreate) OnConflict(opts ...sql.ConflictOption) *PlatformCreativeSetVersionUpsertOne {
+	_c.conflict = opts
+	return &PlatformCreativeSetVersionUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.PlatformCreativeSetVersion.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *PlatformCreativeSetVersionCreate) OnConflictColumns(columns ...string) *PlatformCreativeSetVersionUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &PlatformCreativeSetVersionUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// PlatformCreativeSetVersionUpsertOne is the builder for "upsert"-ing
+	//  one PlatformCreativeSetVersion node.
+	PlatformCreativeSetVersionUpsertOne struct {
+		create *PlatformCreativeSetVersionCreate
+	}
+
+	// PlatformCreativeSetVersionUpsert is the "OnConflict" setter.
+	PlatformCreativeSetVersionUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetName sets the "name" field.
+func (u *PlatformCreativeSetVersionUpsert) SetName(v string) *PlatformCreativeSetVersionUpsert {
+	u.Set(platformcreativesetversion.FieldName, v)
+	return u
+}
+
+// UpdateName sets the "name" field to the value that was provided on create.
+func (u *PlatformCreativeSetVersionUpsert) UpdateName() *PlatformCreativeSetVersionUpsert {
+	u.SetExcluded(platformcreativesetversion.FieldName)
+	return u
+}
+
+// ClearName clears the value of the "name" field.
+func (u *PlatformCreativeSetVersionUpsert) ClearName() *PlatformCreativeSetVersionUpsert {
+	u.SetNull(platformcreativesetversion.FieldName)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.PlatformCreativeSetVersion.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(platformcreativesetversion.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *PlatformCreativeSetVersionUpsertOne) UpdateNewValues() *PlatformCreativeSetVersionUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(platformcreativesetversion.FieldID)
+		}
+		if _, exists := u.create.mutation.CreativeSetID(); exists {
+			s.SetIgnore(platformcreativesetversion.FieldCreativeSetID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(platformcreativesetversion.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.Revision(); exists {
+			s.SetIgnore(platformcreativesetversion.FieldRevision)
+		}
+		if _, exists := u.create.mutation.Kind(); exists {
+			s.SetIgnore(platformcreativesetversion.FieldKind)
+		}
+		if _, exists := u.create.mutation.Document(); exists {
+			s.SetIgnore(platformcreativesetversion.FieldDocument)
+		}
+		if _, exists := u.create.mutation.CreatedByUserID(); exists {
+			s.SetIgnore(platformcreativesetversion.FieldCreatedByUserID)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(platformcreativesetversion.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.PlatformCreativeSetVersion.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *PlatformCreativeSetVersionUpsertOne) Ignore() *PlatformCreativeSetVersionUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *PlatformCreativeSetVersionUpsertOne) DoNothing() *PlatformCreativeSetVersionUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the PlatformCreativeSetVersionCreate.OnConflict
+// documentation for more info.
+func (u *PlatformCreativeSetVersionUpsertOne) Update(set func(*PlatformCreativeSetVersionUpsert)) *PlatformCreativeSetVersionUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&PlatformCreativeSetVersionUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetName sets the "name" field.
+func (u *PlatformCreativeSetVersionUpsertOne) SetName(v string) *PlatformCreativeSetVersionUpsertOne {
+	return u.Update(func(s *PlatformCreativeSetVersionUpsert) {
+		s.SetName(v)
+	})
+}
+
+// UpdateName sets the "name" field to the value that was provided on create.
+func (u *PlatformCreativeSetVersionUpsertOne) UpdateName() *PlatformCreativeSetVersionUpsertOne {
+	return u.Update(func(s *PlatformCreativeSetVersionUpsert) {
+		s.UpdateName()
+	})
+}
+
+// ClearName clears the value of the "name" field.
+func (u *PlatformCreativeSetVersionUpsertOne) ClearName() *PlatformCreativeSetVersionUpsertOne {
+	return u.Update(func(s *PlatformCreativeSetVersionUpsert) {
+		s.ClearName()
+	})
+}
+
+// Exec executes the query.
+func (u *PlatformCreativeSetVersionUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for PlatformCreativeSetVersionCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *PlatformCreativeSetVersionUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *PlatformCreativeSetVersionUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: PlatformCreativeSetVersionUpsertOne.ID is not supported by MySQL driver. Use PlatformCreativeSetVersionUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *PlatformCreativeSetVersionUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // PlatformCreativeSetVersionCreateBulk is the builder for creating many PlatformCreativeSetVersion entities in bulk.
 type PlatformCreativeSetVersionCreateBulk struct {
 	config
 	err      error
 	builders []*PlatformCreativeSetVersionCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the PlatformCreativeSetVersion entities in the database.
@@ -268,6 +468,7 @@ func (_c *PlatformCreativeSetVersionCreateBulk) Save(ctx context.Context) ([]*Pl
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -314,6 +515,162 @@ func (_c *PlatformCreativeSetVersionCreateBulk) Exec(ctx context.Context) error 
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *PlatformCreativeSetVersionCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.PlatformCreativeSetVersion.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.PlatformCreativeSetVersionUpsert) {
+//			SetCreativeSetID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *PlatformCreativeSetVersionCreateBulk) OnConflict(opts ...sql.ConflictOption) *PlatformCreativeSetVersionUpsertBulk {
+	_c.conflict = opts
+	return &PlatformCreativeSetVersionUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.PlatformCreativeSetVersion.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *PlatformCreativeSetVersionCreateBulk) OnConflictColumns(columns ...string) *PlatformCreativeSetVersionUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &PlatformCreativeSetVersionUpsertBulk{
+		create: _c,
+	}
+}
+
+// PlatformCreativeSetVersionUpsertBulk is the builder for "upsert"-ing
+// a bulk of PlatformCreativeSetVersion nodes.
+type PlatformCreativeSetVersionUpsertBulk struct {
+	create *PlatformCreativeSetVersionCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.PlatformCreativeSetVersion.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(platformcreativesetversion.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *PlatformCreativeSetVersionUpsertBulk) UpdateNewValues() *PlatformCreativeSetVersionUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(platformcreativesetversion.FieldID)
+			}
+			if _, exists := b.mutation.CreativeSetID(); exists {
+				s.SetIgnore(platformcreativesetversion.FieldCreativeSetID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(platformcreativesetversion.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.Revision(); exists {
+				s.SetIgnore(platformcreativesetversion.FieldRevision)
+			}
+			if _, exists := b.mutation.Kind(); exists {
+				s.SetIgnore(platformcreativesetversion.FieldKind)
+			}
+			if _, exists := b.mutation.Document(); exists {
+				s.SetIgnore(platformcreativesetversion.FieldDocument)
+			}
+			if _, exists := b.mutation.CreatedByUserID(); exists {
+				s.SetIgnore(platformcreativesetversion.FieldCreatedByUserID)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(platformcreativesetversion.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.PlatformCreativeSetVersion.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *PlatformCreativeSetVersionUpsertBulk) Ignore() *PlatformCreativeSetVersionUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *PlatformCreativeSetVersionUpsertBulk) DoNothing() *PlatformCreativeSetVersionUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the PlatformCreativeSetVersionCreateBulk.OnConflict
+// documentation for more info.
+func (u *PlatformCreativeSetVersionUpsertBulk) Update(set func(*PlatformCreativeSetVersionUpsert)) *PlatformCreativeSetVersionUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&PlatformCreativeSetVersionUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetName sets the "name" field.
+func (u *PlatformCreativeSetVersionUpsertBulk) SetName(v string) *PlatformCreativeSetVersionUpsertBulk {
+	return u.Update(func(s *PlatformCreativeSetVersionUpsert) {
+		s.SetName(v)
+	})
+}
+
+// UpdateName sets the "name" field to the value that was provided on create.
+func (u *PlatformCreativeSetVersionUpsertBulk) UpdateName() *PlatformCreativeSetVersionUpsertBulk {
+	return u.Update(func(s *PlatformCreativeSetVersionUpsert) {
+		s.UpdateName()
+	})
+}
+
+// ClearName clears the value of the "name" field.
+func (u *PlatformCreativeSetVersionUpsertBulk) ClearName() *PlatformCreativeSetVersionUpsertBulk {
+	return u.Update(func(s *PlatformCreativeSetVersionUpsert) {
+		s.ClearName()
+	})
+}
+
+// Exec executes the query.
+func (u *PlatformCreativeSetVersionUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the PlatformCreativeSetVersionCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for PlatformCreativeSetVersionCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *PlatformCreativeSetVersionUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

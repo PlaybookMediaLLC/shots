@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/capturejob"
@@ -18,6 +20,7 @@ type CaptureJobCreate struct {
 	config
 	mutation *CaptureJobMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -573,6 +576,7 @@ func (_c *CaptureJobCreate) createSpec() (*CaptureJob, *sqlgraph.CreateSpec) {
 		_node = &CaptureJob{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(capturejob.Table, sqlgraph.NewFieldSpec(capturejob.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -700,11 +704,738 @@ func (_c *CaptureJobCreate) createSpec() (*CaptureJob, *sqlgraph.CreateSpec) {
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.CaptureJob.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.CaptureJobUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *CaptureJobCreate) OnConflict(opts ...sql.ConflictOption) *CaptureJobUpsertOne {
+	_c.conflict = opts
+	return &CaptureJobUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.CaptureJob.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *CaptureJobCreate) OnConflictColumns(columns ...string) *CaptureJobUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &CaptureJobUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// CaptureJobUpsertOne is the builder for "upsert"-ing
+	//  one CaptureJob node.
+	CaptureJobUpsertOne struct {
+		create *CaptureJobCreate
+	}
+
+	// CaptureJobUpsert is the "OnConflict" setter.
+	CaptureJobUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetReleaseID sets the "release_id" field.
+func (u *CaptureJobUpsert) SetReleaseID(v string) *CaptureJobUpsert {
+	u.Set(capturejob.FieldReleaseID, v)
+	return u
+}
+
+// UpdateReleaseID sets the "release_id" field to the value that was provided on create.
+func (u *CaptureJobUpsert) UpdateReleaseID() *CaptureJobUpsert {
+	u.SetExcluded(capturejob.FieldReleaseID)
+	return u
+}
+
+// ClearReleaseID clears the value of the "release_id" field.
+func (u *CaptureJobUpsert) ClearReleaseID() *CaptureJobUpsert {
+	u.SetNull(capturejob.FieldReleaseID)
+	return u
+}
+
+// SetStatus sets the "status" field.
+func (u *CaptureJobUpsert) SetStatus(v capturejob.Status) *CaptureJobUpsert {
+	u.Set(capturejob.FieldStatus, v)
+	return u
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *CaptureJobUpsert) UpdateStatus() *CaptureJobUpsert {
+	u.SetExcluded(capturejob.FieldStatus)
+	return u
+}
+
+// SetPhase sets the "phase" field.
+func (u *CaptureJobUpsert) SetPhase(v capturejob.Phase) *CaptureJobUpsert {
+	u.Set(capturejob.FieldPhase, v)
+	return u
+}
+
+// UpdatePhase sets the "phase" field to the value that was provided on create.
+func (u *CaptureJobUpsert) UpdatePhase() *CaptureJobUpsert {
+	u.SetExcluded(capturejob.FieldPhase)
+	return u
+}
+
+// SetAttempts sets the "attempts" field.
+func (u *CaptureJobUpsert) SetAttempts(v int) *CaptureJobUpsert {
+	u.Set(capturejob.FieldAttempts, v)
+	return u
+}
+
+// UpdateAttempts sets the "attempts" field to the value that was provided on create.
+func (u *CaptureJobUpsert) UpdateAttempts() *CaptureJobUpsert {
+	u.SetExcluded(capturejob.FieldAttempts)
+	return u
+}
+
+// AddAttempts adds v to the "attempts" field.
+func (u *CaptureJobUpsert) AddAttempts(v int) *CaptureJobUpsert {
+	u.Add(capturejob.FieldAttempts, v)
+	return u
+}
+
+// SetNavigationAttempts sets the "navigation_attempts" field.
+func (u *CaptureJobUpsert) SetNavigationAttempts(v int) *CaptureJobUpsert {
+	u.Set(capturejob.FieldNavigationAttempts, v)
+	return u
+}
+
+// UpdateNavigationAttempts sets the "navigation_attempts" field to the value that was provided on create.
+func (u *CaptureJobUpsert) UpdateNavigationAttempts() *CaptureJobUpsert {
+	u.SetExcluded(capturejob.FieldNavigationAttempts)
+	return u
+}
+
+// AddNavigationAttempts adds v to the "navigation_attempts" field.
+func (u *CaptureJobUpsert) AddNavigationAttempts(v int) *CaptureJobUpsert {
+	u.Add(capturejob.FieldNavigationAttempts, v)
+	return u
+}
+
+// SetConnectionGeneration sets the "connection_generation" field.
+func (u *CaptureJobUpsert) SetConnectionGeneration(v int) *CaptureJobUpsert {
+	u.Set(capturejob.FieldConnectionGeneration, v)
+	return u
+}
+
+// UpdateConnectionGeneration sets the "connection_generation" field to the value that was provided on create.
+func (u *CaptureJobUpsert) UpdateConnectionGeneration() *CaptureJobUpsert {
+	u.SetExcluded(capturejob.FieldConnectionGeneration)
+	return u
+}
+
+// AddConnectionGeneration adds v to the "connection_generation" field.
+func (u *CaptureJobUpsert) AddConnectionGeneration(v int) *CaptureJobUpsert {
+	u.Add(capturejob.FieldConnectionGeneration, v)
+	return u
+}
+
+// SetFencingToken sets the "fencing_token" field.
+func (u *CaptureJobUpsert) SetFencingToken(v int64) *CaptureJobUpsert {
+	u.Set(capturejob.FieldFencingToken, v)
+	return u
+}
+
+// UpdateFencingToken sets the "fencing_token" field to the value that was provided on create.
+func (u *CaptureJobUpsert) UpdateFencingToken() *CaptureJobUpsert {
+	u.SetExcluded(capturejob.FieldFencingToken)
+	return u
+}
+
+// AddFencingToken adds v to the "fencing_token" field.
+func (u *CaptureJobUpsert) AddFencingToken(v int64) *CaptureJobUpsert {
+	u.Add(capturejob.FieldFencingToken, v)
+	return u
+}
+
+// SetFailureCode sets the "failure_code" field.
+func (u *CaptureJobUpsert) SetFailureCode(v string) *CaptureJobUpsert {
+	u.Set(capturejob.FieldFailureCode, v)
+	return u
+}
+
+// UpdateFailureCode sets the "failure_code" field to the value that was provided on create.
+func (u *CaptureJobUpsert) UpdateFailureCode() *CaptureJobUpsert {
+	u.SetExcluded(capturejob.FieldFailureCode)
+	return u
+}
+
+// ClearFailureCode clears the value of the "failure_code" field.
+func (u *CaptureJobUpsert) ClearFailureCode() *CaptureJobUpsert {
+	u.SetNull(capturejob.FieldFailureCode)
+	return u
+}
+
+// SetDeadlineAt sets the "deadline_at" field.
+func (u *CaptureJobUpsert) SetDeadlineAt(v time.Time) *CaptureJobUpsert {
+	u.Set(capturejob.FieldDeadlineAt, v)
+	return u
+}
+
+// UpdateDeadlineAt sets the "deadline_at" field to the value that was provided on create.
+func (u *CaptureJobUpsert) UpdateDeadlineAt() *CaptureJobUpsert {
+	u.SetExcluded(capturejob.FieldDeadlineAt)
+	return u
+}
+
+// ClearDeadlineAt clears the value of the "deadline_at" field.
+func (u *CaptureJobUpsert) ClearDeadlineAt() *CaptureJobUpsert {
+	u.SetNull(capturejob.FieldDeadlineAt)
+	return u
+}
+
+// SetSurfaceCaptureID sets the "surface_capture_id" field.
+func (u *CaptureJobUpsert) SetSurfaceCaptureID(v string) *CaptureJobUpsert {
+	u.Set(capturejob.FieldSurfaceCaptureID, v)
+	return u
+}
+
+// UpdateSurfaceCaptureID sets the "surface_capture_id" field to the value that was provided on create.
+func (u *CaptureJobUpsert) UpdateSurfaceCaptureID() *CaptureJobUpsert {
+	u.SetExcluded(capturejob.FieldSurfaceCaptureID)
+	return u
+}
+
+// ClearSurfaceCaptureID clears the value of the "surface_capture_id" field.
+func (u *CaptureJobUpsert) ClearSurfaceCaptureID() *CaptureJobUpsert {
+	u.SetNull(capturejob.FieldSurfaceCaptureID)
+	return u
+}
+
+// SetAssetID sets the "asset_id" field.
+func (u *CaptureJobUpsert) SetAssetID(v string) *CaptureJobUpsert {
+	u.Set(capturejob.FieldAssetID, v)
+	return u
+}
+
+// UpdateAssetID sets the "asset_id" field to the value that was provided on create.
+func (u *CaptureJobUpsert) UpdateAssetID() *CaptureJobUpsert {
+	u.SetExcluded(capturejob.FieldAssetID)
+	return u
+}
+
+// ClearAssetID clears the value of the "asset_id" field.
+func (u *CaptureJobUpsert) ClearAssetID() *CaptureJobUpsert {
+	u.SetNull(capturejob.FieldAssetID)
+	return u
+}
+
+// SetSequenceAssetIds sets the "sequence_asset_ids" field.
+func (u *CaptureJobUpsert) SetSequenceAssetIds(v []string) *CaptureJobUpsert {
+	u.Set(capturejob.FieldSequenceAssetIds, v)
+	return u
+}
+
+// UpdateSequenceAssetIds sets the "sequence_asset_ids" field to the value that was provided on create.
+func (u *CaptureJobUpsert) UpdateSequenceAssetIds() *CaptureJobUpsert {
+	u.SetExcluded(capturejob.FieldSequenceAssetIds)
+	return u
+}
+
+// ClearSequenceAssetIds clears the value of the "sequence_asset_ids" field.
+func (u *CaptureJobUpsert) ClearSequenceAssetIds() *CaptureJobUpsert {
+	u.SetNull(capturejob.FieldSequenceAssetIds)
+	return u
+}
+
+// SetMotionClipAssetID sets the "motion_clip_asset_id" field.
+func (u *CaptureJobUpsert) SetMotionClipAssetID(v string) *CaptureJobUpsert {
+	u.Set(capturejob.FieldMotionClipAssetID, v)
+	return u
+}
+
+// UpdateMotionClipAssetID sets the "motion_clip_asset_id" field to the value that was provided on create.
+func (u *CaptureJobUpsert) UpdateMotionClipAssetID() *CaptureJobUpsert {
+	u.SetExcluded(capturejob.FieldMotionClipAssetID)
+	return u
+}
+
+// ClearMotionClipAssetID clears the value of the "motion_clip_asset_id" field.
+func (u *CaptureJobUpsert) ClearMotionClipAssetID() *CaptureJobUpsert {
+	u.SetNull(capturejob.FieldMotionClipAssetID)
+	return u
+}
+
+// SetResumeCount sets the "resume_count" field.
+func (u *CaptureJobUpsert) SetResumeCount(v int) *CaptureJobUpsert {
+	u.Set(capturejob.FieldResumeCount, v)
+	return u
+}
+
+// UpdateResumeCount sets the "resume_count" field to the value that was provided on create.
+func (u *CaptureJobUpsert) UpdateResumeCount() *CaptureJobUpsert {
+	u.SetExcluded(capturejob.FieldResumeCount)
+	return u
+}
+
+// AddResumeCount adds v to the "resume_count" field.
+func (u *CaptureJobUpsert) AddResumeCount(v int) *CaptureJobUpsert {
+	u.Add(capturejob.FieldResumeCount, v)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *CaptureJobUpsert) SetUpdatedAt(v time.Time) *CaptureJobUpsert {
+	u.Set(capturejob.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *CaptureJobUpsert) UpdateUpdatedAt() *CaptureJobUpsert {
+	u.SetExcluded(capturejob.FieldUpdatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.CaptureJob.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(capturejob.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *CaptureJobUpsertOne) UpdateNewValues() *CaptureJobUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(capturejob.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(capturejob.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.RecipeID(); exists {
+			s.SetIgnore(capturejob.FieldRecipeID)
+		}
+		if _, exists := u.create.mutation.RecipeVersion(); exists {
+			s.SetIgnore(capturejob.FieldRecipeVersion)
+		}
+		if _, exists := u.create.mutation.Kind(); exists {
+			s.SetIgnore(capturejob.FieldKind)
+		}
+		if _, exists := u.create.mutation.TriggerRunID(); exists {
+			s.SetIgnore(capturejob.FieldTriggerRunID)
+		}
+		if _, exists := u.create.mutation.IdempotencyKey(); exists {
+			s.SetIgnore(capturejob.FieldIdempotencyKey)
+		}
+		if _, exists := u.create.mutation.SurfaceID(); exists {
+			s.SetIgnore(capturejob.FieldSurfaceID)
+		}
+		if _, exists := u.create.mutation.AppConnectionID(); exists {
+			s.SetIgnore(capturejob.FieldAppConnectionID)
+		}
+		if _, exists := u.create.mutation.DeploymentEventID(); exists {
+			s.SetIgnore(capturejob.FieldDeploymentEventID)
+		}
+		if _, exists := u.create.mutation.ExpectedRevision(); exists {
+			s.SetIgnore(capturejob.FieldExpectedRevision)
+		}
+		if _, exists := u.create.mutation.RecipeHash(); exists {
+			s.SetIgnore(capturejob.FieldRecipeHash)
+		}
+		if _, exists := u.create.mutation.ObjectiveEvidence(); exists {
+			s.SetIgnore(capturejob.FieldObjectiveEvidence)
+		}
+		if _, exists := u.create.mutation.RequestedByUserID(); exists {
+			s.SetIgnore(capturejob.FieldRequestedByUserID)
+		}
+		if _, exists := u.create.mutation.TargetOriginOverride(); exists {
+			s.SetIgnore(capturejob.FieldTargetOriginOverride)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(capturejob.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.CaptureJob.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *CaptureJobUpsertOne) Ignore() *CaptureJobUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *CaptureJobUpsertOne) DoNothing() *CaptureJobUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the CaptureJobCreate.OnConflict
+// documentation for more info.
+func (u *CaptureJobUpsertOne) Update(set func(*CaptureJobUpsert)) *CaptureJobUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&CaptureJobUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetReleaseID sets the "release_id" field.
+func (u *CaptureJobUpsertOne) SetReleaseID(v string) *CaptureJobUpsertOne {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.SetReleaseID(v)
+	})
+}
+
+// UpdateReleaseID sets the "release_id" field to the value that was provided on create.
+func (u *CaptureJobUpsertOne) UpdateReleaseID() *CaptureJobUpsertOne {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.UpdateReleaseID()
+	})
+}
+
+// ClearReleaseID clears the value of the "release_id" field.
+func (u *CaptureJobUpsertOne) ClearReleaseID() *CaptureJobUpsertOne {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.ClearReleaseID()
+	})
+}
+
+// SetStatus sets the "status" field.
+func (u *CaptureJobUpsertOne) SetStatus(v capturejob.Status) *CaptureJobUpsertOne {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *CaptureJobUpsertOne) UpdateStatus() *CaptureJobUpsertOne {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetPhase sets the "phase" field.
+func (u *CaptureJobUpsertOne) SetPhase(v capturejob.Phase) *CaptureJobUpsertOne {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.SetPhase(v)
+	})
+}
+
+// UpdatePhase sets the "phase" field to the value that was provided on create.
+func (u *CaptureJobUpsertOne) UpdatePhase() *CaptureJobUpsertOne {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.UpdatePhase()
+	})
+}
+
+// SetAttempts sets the "attempts" field.
+func (u *CaptureJobUpsertOne) SetAttempts(v int) *CaptureJobUpsertOne {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.SetAttempts(v)
+	})
+}
+
+// AddAttempts adds v to the "attempts" field.
+func (u *CaptureJobUpsertOne) AddAttempts(v int) *CaptureJobUpsertOne {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.AddAttempts(v)
+	})
+}
+
+// UpdateAttempts sets the "attempts" field to the value that was provided on create.
+func (u *CaptureJobUpsertOne) UpdateAttempts() *CaptureJobUpsertOne {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.UpdateAttempts()
+	})
+}
+
+// SetNavigationAttempts sets the "navigation_attempts" field.
+func (u *CaptureJobUpsertOne) SetNavigationAttempts(v int) *CaptureJobUpsertOne {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.SetNavigationAttempts(v)
+	})
+}
+
+// AddNavigationAttempts adds v to the "navigation_attempts" field.
+func (u *CaptureJobUpsertOne) AddNavigationAttempts(v int) *CaptureJobUpsertOne {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.AddNavigationAttempts(v)
+	})
+}
+
+// UpdateNavigationAttempts sets the "navigation_attempts" field to the value that was provided on create.
+func (u *CaptureJobUpsertOne) UpdateNavigationAttempts() *CaptureJobUpsertOne {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.UpdateNavigationAttempts()
+	})
+}
+
+// SetConnectionGeneration sets the "connection_generation" field.
+func (u *CaptureJobUpsertOne) SetConnectionGeneration(v int) *CaptureJobUpsertOne {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.SetConnectionGeneration(v)
+	})
+}
+
+// AddConnectionGeneration adds v to the "connection_generation" field.
+func (u *CaptureJobUpsertOne) AddConnectionGeneration(v int) *CaptureJobUpsertOne {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.AddConnectionGeneration(v)
+	})
+}
+
+// UpdateConnectionGeneration sets the "connection_generation" field to the value that was provided on create.
+func (u *CaptureJobUpsertOne) UpdateConnectionGeneration() *CaptureJobUpsertOne {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.UpdateConnectionGeneration()
+	})
+}
+
+// SetFencingToken sets the "fencing_token" field.
+func (u *CaptureJobUpsertOne) SetFencingToken(v int64) *CaptureJobUpsertOne {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.SetFencingToken(v)
+	})
+}
+
+// AddFencingToken adds v to the "fencing_token" field.
+func (u *CaptureJobUpsertOne) AddFencingToken(v int64) *CaptureJobUpsertOne {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.AddFencingToken(v)
+	})
+}
+
+// UpdateFencingToken sets the "fencing_token" field to the value that was provided on create.
+func (u *CaptureJobUpsertOne) UpdateFencingToken() *CaptureJobUpsertOne {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.UpdateFencingToken()
+	})
+}
+
+// SetFailureCode sets the "failure_code" field.
+func (u *CaptureJobUpsertOne) SetFailureCode(v string) *CaptureJobUpsertOne {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.SetFailureCode(v)
+	})
+}
+
+// UpdateFailureCode sets the "failure_code" field to the value that was provided on create.
+func (u *CaptureJobUpsertOne) UpdateFailureCode() *CaptureJobUpsertOne {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.UpdateFailureCode()
+	})
+}
+
+// ClearFailureCode clears the value of the "failure_code" field.
+func (u *CaptureJobUpsertOne) ClearFailureCode() *CaptureJobUpsertOne {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.ClearFailureCode()
+	})
+}
+
+// SetDeadlineAt sets the "deadline_at" field.
+func (u *CaptureJobUpsertOne) SetDeadlineAt(v time.Time) *CaptureJobUpsertOne {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.SetDeadlineAt(v)
+	})
+}
+
+// UpdateDeadlineAt sets the "deadline_at" field to the value that was provided on create.
+func (u *CaptureJobUpsertOne) UpdateDeadlineAt() *CaptureJobUpsertOne {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.UpdateDeadlineAt()
+	})
+}
+
+// ClearDeadlineAt clears the value of the "deadline_at" field.
+func (u *CaptureJobUpsertOne) ClearDeadlineAt() *CaptureJobUpsertOne {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.ClearDeadlineAt()
+	})
+}
+
+// SetSurfaceCaptureID sets the "surface_capture_id" field.
+func (u *CaptureJobUpsertOne) SetSurfaceCaptureID(v string) *CaptureJobUpsertOne {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.SetSurfaceCaptureID(v)
+	})
+}
+
+// UpdateSurfaceCaptureID sets the "surface_capture_id" field to the value that was provided on create.
+func (u *CaptureJobUpsertOne) UpdateSurfaceCaptureID() *CaptureJobUpsertOne {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.UpdateSurfaceCaptureID()
+	})
+}
+
+// ClearSurfaceCaptureID clears the value of the "surface_capture_id" field.
+func (u *CaptureJobUpsertOne) ClearSurfaceCaptureID() *CaptureJobUpsertOne {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.ClearSurfaceCaptureID()
+	})
+}
+
+// SetAssetID sets the "asset_id" field.
+func (u *CaptureJobUpsertOne) SetAssetID(v string) *CaptureJobUpsertOne {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.SetAssetID(v)
+	})
+}
+
+// UpdateAssetID sets the "asset_id" field to the value that was provided on create.
+func (u *CaptureJobUpsertOne) UpdateAssetID() *CaptureJobUpsertOne {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.UpdateAssetID()
+	})
+}
+
+// ClearAssetID clears the value of the "asset_id" field.
+func (u *CaptureJobUpsertOne) ClearAssetID() *CaptureJobUpsertOne {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.ClearAssetID()
+	})
+}
+
+// SetSequenceAssetIds sets the "sequence_asset_ids" field.
+func (u *CaptureJobUpsertOne) SetSequenceAssetIds(v []string) *CaptureJobUpsertOne {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.SetSequenceAssetIds(v)
+	})
+}
+
+// UpdateSequenceAssetIds sets the "sequence_asset_ids" field to the value that was provided on create.
+func (u *CaptureJobUpsertOne) UpdateSequenceAssetIds() *CaptureJobUpsertOne {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.UpdateSequenceAssetIds()
+	})
+}
+
+// ClearSequenceAssetIds clears the value of the "sequence_asset_ids" field.
+func (u *CaptureJobUpsertOne) ClearSequenceAssetIds() *CaptureJobUpsertOne {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.ClearSequenceAssetIds()
+	})
+}
+
+// SetMotionClipAssetID sets the "motion_clip_asset_id" field.
+func (u *CaptureJobUpsertOne) SetMotionClipAssetID(v string) *CaptureJobUpsertOne {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.SetMotionClipAssetID(v)
+	})
+}
+
+// UpdateMotionClipAssetID sets the "motion_clip_asset_id" field to the value that was provided on create.
+func (u *CaptureJobUpsertOne) UpdateMotionClipAssetID() *CaptureJobUpsertOne {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.UpdateMotionClipAssetID()
+	})
+}
+
+// ClearMotionClipAssetID clears the value of the "motion_clip_asset_id" field.
+func (u *CaptureJobUpsertOne) ClearMotionClipAssetID() *CaptureJobUpsertOne {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.ClearMotionClipAssetID()
+	})
+}
+
+// SetResumeCount sets the "resume_count" field.
+func (u *CaptureJobUpsertOne) SetResumeCount(v int) *CaptureJobUpsertOne {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.SetResumeCount(v)
+	})
+}
+
+// AddResumeCount adds v to the "resume_count" field.
+func (u *CaptureJobUpsertOne) AddResumeCount(v int) *CaptureJobUpsertOne {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.AddResumeCount(v)
+	})
+}
+
+// UpdateResumeCount sets the "resume_count" field to the value that was provided on create.
+func (u *CaptureJobUpsertOne) UpdateResumeCount() *CaptureJobUpsertOne {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.UpdateResumeCount()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *CaptureJobUpsertOne) SetUpdatedAt(v time.Time) *CaptureJobUpsertOne {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *CaptureJobUpsertOne) UpdateUpdatedAt() *CaptureJobUpsertOne {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *CaptureJobUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for CaptureJobCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *CaptureJobUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *CaptureJobUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: CaptureJobUpsertOne.ID is not supported by MySQL driver. Use CaptureJobUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *CaptureJobUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // CaptureJobCreateBulk is the builder for creating many CaptureJob entities in bulk.
 type CaptureJobCreateBulk struct {
 	config
 	err      error
 	builders []*CaptureJobCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the CaptureJob entities in the database.
@@ -734,6 +1465,7 @@ func (_c *CaptureJobCreateBulk) Save(ctx context.Context) ([]*CaptureJob, error)
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -780,6 +1512,459 @@ func (_c *CaptureJobCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *CaptureJobCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.CaptureJob.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.CaptureJobUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *CaptureJobCreateBulk) OnConflict(opts ...sql.ConflictOption) *CaptureJobUpsertBulk {
+	_c.conflict = opts
+	return &CaptureJobUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.CaptureJob.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *CaptureJobCreateBulk) OnConflictColumns(columns ...string) *CaptureJobUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &CaptureJobUpsertBulk{
+		create: _c,
+	}
+}
+
+// CaptureJobUpsertBulk is the builder for "upsert"-ing
+// a bulk of CaptureJob nodes.
+type CaptureJobUpsertBulk struct {
+	create *CaptureJobCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.CaptureJob.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(capturejob.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *CaptureJobUpsertBulk) UpdateNewValues() *CaptureJobUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(capturejob.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(capturejob.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.RecipeID(); exists {
+				s.SetIgnore(capturejob.FieldRecipeID)
+			}
+			if _, exists := b.mutation.RecipeVersion(); exists {
+				s.SetIgnore(capturejob.FieldRecipeVersion)
+			}
+			if _, exists := b.mutation.Kind(); exists {
+				s.SetIgnore(capturejob.FieldKind)
+			}
+			if _, exists := b.mutation.TriggerRunID(); exists {
+				s.SetIgnore(capturejob.FieldTriggerRunID)
+			}
+			if _, exists := b.mutation.IdempotencyKey(); exists {
+				s.SetIgnore(capturejob.FieldIdempotencyKey)
+			}
+			if _, exists := b.mutation.SurfaceID(); exists {
+				s.SetIgnore(capturejob.FieldSurfaceID)
+			}
+			if _, exists := b.mutation.AppConnectionID(); exists {
+				s.SetIgnore(capturejob.FieldAppConnectionID)
+			}
+			if _, exists := b.mutation.DeploymentEventID(); exists {
+				s.SetIgnore(capturejob.FieldDeploymentEventID)
+			}
+			if _, exists := b.mutation.ExpectedRevision(); exists {
+				s.SetIgnore(capturejob.FieldExpectedRevision)
+			}
+			if _, exists := b.mutation.RecipeHash(); exists {
+				s.SetIgnore(capturejob.FieldRecipeHash)
+			}
+			if _, exists := b.mutation.ObjectiveEvidence(); exists {
+				s.SetIgnore(capturejob.FieldObjectiveEvidence)
+			}
+			if _, exists := b.mutation.RequestedByUserID(); exists {
+				s.SetIgnore(capturejob.FieldRequestedByUserID)
+			}
+			if _, exists := b.mutation.TargetOriginOverride(); exists {
+				s.SetIgnore(capturejob.FieldTargetOriginOverride)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(capturejob.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.CaptureJob.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *CaptureJobUpsertBulk) Ignore() *CaptureJobUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *CaptureJobUpsertBulk) DoNothing() *CaptureJobUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the CaptureJobCreateBulk.OnConflict
+// documentation for more info.
+func (u *CaptureJobUpsertBulk) Update(set func(*CaptureJobUpsert)) *CaptureJobUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&CaptureJobUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetReleaseID sets the "release_id" field.
+func (u *CaptureJobUpsertBulk) SetReleaseID(v string) *CaptureJobUpsertBulk {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.SetReleaseID(v)
+	})
+}
+
+// UpdateReleaseID sets the "release_id" field to the value that was provided on create.
+func (u *CaptureJobUpsertBulk) UpdateReleaseID() *CaptureJobUpsertBulk {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.UpdateReleaseID()
+	})
+}
+
+// ClearReleaseID clears the value of the "release_id" field.
+func (u *CaptureJobUpsertBulk) ClearReleaseID() *CaptureJobUpsertBulk {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.ClearReleaseID()
+	})
+}
+
+// SetStatus sets the "status" field.
+func (u *CaptureJobUpsertBulk) SetStatus(v capturejob.Status) *CaptureJobUpsertBulk {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *CaptureJobUpsertBulk) UpdateStatus() *CaptureJobUpsertBulk {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetPhase sets the "phase" field.
+func (u *CaptureJobUpsertBulk) SetPhase(v capturejob.Phase) *CaptureJobUpsertBulk {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.SetPhase(v)
+	})
+}
+
+// UpdatePhase sets the "phase" field to the value that was provided on create.
+func (u *CaptureJobUpsertBulk) UpdatePhase() *CaptureJobUpsertBulk {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.UpdatePhase()
+	})
+}
+
+// SetAttempts sets the "attempts" field.
+func (u *CaptureJobUpsertBulk) SetAttempts(v int) *CaptureJobUpsertBulk {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.SetAttempts(v)
+	})
+}
+
+// AddAttempts adds v to the "attempts" field.
+func (u *CaptureJobUpsertBulk) AddAttempts(v int) *CaptureJobUpsertBulk {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.AddAttempts(v)
+	})
+}
+
+// UpdateAttempts sets the "attempts" field to the value that was provided on create.
+func (u *CaptureJobUpsertBulk) UpdateAttempts() *CaptureJobUpsertBulk {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.UpdateAttempts()
+	})
+}
+
+// SetNavigationAttempts sets the "navigation_attempts" field.
+func (u *CaptureJobUpsertBulk) SetNavigationAttempts(v int) *CaptureJobUpsertBulk {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.SetNavigationAttempts(v)
+	})
+}
+
+// AddNavigationAttempts adds v to the "navigation_attempts" field.
+func (u *CaptureJobUpsertBulk) AddNavigationAttempts(v int) *CaptureJobUpsertBulk {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.AddNavigationAttempts(v)
+	})
+}
+
+// UpdateNavigationAttempts sets the "navigation_attempts" field to the value that was provided on create.
+func (u *CaptureJobUpsertBulk) UpdateNavigationAttempts() *CaptureJobUpsertBulk {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.UpdateNavigationAttempts()
+	})
+}
+
+// SetConnectionGeneration sets the "connection_generation" field.
+func (u *CaptureJobUpsertBulk) SetConnectionGeneration(v int) *CaptureJobUpsertBulk {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.SetConnectionGeneration(v)
+	})
+}
+
+// AddConnectionGeneration adds v to the "connection_generation" field.
+func (u *CaptureJobUpsertBulk) AddConnectionGeneration(v int) *CaptureJobUpsertBulk {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.AddConnectionGeneration(v)
+	})
+}
+
+// UpdateConnectionGeneration sets the "connection_generation" field to the value that was provided on create.
+func (u *CaptureJobUpsertBulk) UpdateConnectionGeneration() *CaptureJobUpsertBulk {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.UpdateConnectionGeneration()
+	})
+}
+
+// SetFencingToken sets the "fencing_token" field.
+func (u *CaptureJobUpsertBulk) SetFencingToken(v int64) *CaptureJobUpsertBulk {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.SetFencingToken(v)
+	})
+}
+
+// AddFencingToken adds v to the "fencing_token" field.
+func (u *CaptureJobUpsertBulk) AddFencingToken(v int64) *CaptureJobUpsertBulk {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.AddFencingToken(v)
+	})
+}
+
+// UpdateFencingToken sets the "fencing_token" field to the value that was provided on create.
+func (u *CaptureJobUpsertBulk) UpdateFencingToken() *CaptureJobUpsertBulk {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.UpdateFencingToken()
+	})
+}
+
+// SetFailureCode sets the "failure_code" field.
+func (u *CaptureJobUpsertBulk) SetFailureCode(v string) *CaptureJobUpsertBulk {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.SetFailureCode(v)
+	})
+}
+
+// UpdateFailureCode sets the "failure_code" field to the value that was provided on create.
+func (u *CaptureJobUpsertBulk) UpdateFailureCode() *CaptureJobUpsertBulk {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.UpdateFailureCode()
+	})
+}
+
+// ClearFailureCode clears the value of the "failure_code" field.
+func (u *CaptureJobUpsertBulk) ClearFailureCode() *CaptureJobUpsertBulk {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.ClearFailureCode()
+	})
+}
+
+// SetDeadlineAt sets the "deadline_at" field.
+func (u *CaptureJobUpsertBulk) SetDeadlineAt(v time.Time) *CaptureJobUpsertBulk {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.SetDeadlineAt(v)
+	})
+}
+
+// UpdateDeadlineAt sets the "deadline_at" field to the value that was provided on create.
+func (u *CaptureJobUpsertBulk) UpdateDeadlineAt() *CaptureJobUpsertBulk {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.UpdateDeadlineAt()
+	})
+}
+
+// ClearDeadlineAt clears the value of the "deadline_at" field.
+func (u *CaptureJobUpsertBulk) ClearDeadlineAt() *CaptureJobUpsertBulk {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.ClearDeadlineAt()
+	})
+}
+
+// SetSurfaceCaptureID sets the "surface_capture_id" field.
+func (u *CaptureJobUpsertBulk) SetSurfaceCaptureID(v string) *CaptureJobUpsertBulk {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.SetSurfaceCaptureID(v)
+	})
+}
+
+// UpdateSurfaceCaptureID sets the "surface_capture_id" field to the value that was provided on create.
+func (u *CaptureJobUpsertBulk) UpdateSurfaceCaptureID() *CaptureJobUpsertBulk {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.UpdateSurfaceCaptureID()
+	})
+}
+
+// ClearSurfaceCaptureID clears the value of the "surface_capture_id" field.
+func (u *CaptureJobUpsertBulk) ClearSurfaceCaptureID() *CaptureJobUpsertBulk {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.ClearSurfaceCaptureID()
+	})
+}
+
+// SetAssetID sets the "asset_id" field.
+func (u *CaptureJobUpsertBulk) SetAssetID(v string) *CaptureJobUpsertBulk {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.SetAssetID(v)
+	})
+}
+
+// UpdateAssetID sets the "asset_id" field to the value that was provided on create.
+func (u *CaptureJobUpsertBulk) UpdateAssetID() *CaptureJobUpsertBulk {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.UpdateAssetID()
+	})
+}
+
+// ClearAssetID clears the value of the "asset_id" field.
+func (u *CaptureJobUpsertBulk) ClearAssetID() *CaptureJobUpsertBulk {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.ClearAssetID()
+	})
+}
+
+// SetSequenceAssetIds sets the "sequence_asset_ids" field.
+func (u *CaptureJobUpsertBulk) SetSequenceAssetIds(v []string) *CaptureJobUpsertBulk {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.SetSequenceAssetIds(v)
+	})
+}
+
+// UpdateSequenceAssetIds sets the "sequence_asset_ids" field to the value that was provided on create.
+func (u *CaptureJobUpsertBulk) UpdateSequenceAssetIds() *CaptureJobUpsertBulk {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.UpdateSequenceAssetIds()
+	})
+}
+
+// ClearSequenceAssetIds clears the value of the "sequence_asset_ids" field.
+func (u *CaptureJobUpsertBulk) ClearSequenceAssetIds() *CaptureJobUpsertBulk {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.ClearSequenceAssetIds()
+	})
+}
+
+// SetMotionClipAssetID sets the "motion_clip_asset_id" field.
+func (u *CaptureJobUpsertBulk) SetMotionClipAssetID(v string) *CaptureJobUpsertBulk {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.SetMotionClipAssetID(v)
+	})
+}
+
+// UpdateMotionClipAssetID sets the "motion_clip_asset_id" field to the value that was provided on create.
+func (u *CaptureJobUpsertBulk) UpdateMotionClipAssetID() *CaptureJobUpsertBulk {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.UpdateMotionClipAssetID()
+	})
+}
+
+// ClearMotionClipAssetID clears the value of the "motion_clip_asset_id" field.
+func (u *CaptureJobUpsertBulk) ClearMotionClipAssetID() *CaptureJobUpsertBulk {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.ClearMotionClipAssetID()
+	})
+}
+
+// SetResumeCount sets the "resume_count" field.
+func (u *CaptureJobUpsertBulk) SetResumeCount(v int) *CaptureJobUpsertBulk {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.SetResumeCount(v)
+	})
+}
+
+// AddResumeCount adds v to the "resume_count" field.
+func (u *CaptureJobUpsertBulk) AddResumeCount(v int) *CaptureJobUpsertBulk {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.AddResumeCount(v)
+	})
+}
+
+// UpdateResumeCount sets the "resume_count" field to the value that was provided on create.
+func (u *CaptureJobUpsertBulk) UpdateResumeCount() *CaptureJobUpsertBulk {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.UpdateResumeCount()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *CaptureJobUpsertBulk) SetUpdatedAt(v time.Time) *CaptureJobUpsertBulk {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *CaptureJobUpsertBulk) UpdateUpdatedAt() *CaptureJobUpsertBulk {
+	return u.Update(func(s *CaptureJobUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *CaptureJobUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the CaptureJobCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for CaptureJobCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *CaptureJobUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

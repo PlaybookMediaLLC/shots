@@ -22,13 +22,14 @@ import (
 // MessagesQuery is the builder for querying Messages entities.
 type MessagesQuery struct {
 	config
-	ctx        *QueryContext
-	order      []messages.OrderOption
-	inters     []Interceptor
-	predicates []predicate.Messages
-	withGroup  *MessagesGroupQuery
-	withPosts  *PostQuery
-	modifiers  []func(*sql.Selector)
+	ctx            *QueryContext
+	order          []messages.OrderOption
+	inters         []Interceptor
+	predicates     []predicate.Messages
+	withGroup      *MessagesGroupQuery
+	withPosts      *PostQuery
+	modifiers      []func(*sql.Selector)
+	withNamedPosts map[string]*PostQuery
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -449,6 +450,13 @@ func (_q *MessagesQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Mes
 			return nil, err
 		}
 	}
+	for name, query := range _q.withNamedPosts {
+		if err := _q.loadPosts(ctx, query, nodes,
+			func(n *Messages) { n.appendNamedPosts(name) },
+			func(n *Messages, e *Post) { n.appendNamedPosts(name, e) }); err != nil {
+			return nil, err
+		}
+	}
 	return nodes, nil
 }
 
@@ -635,6 +643,20 @@ func (_q *MessagesQuery) ForShare(opts ...sql.LockOption) *MessagesQuery {
 func (_q *MessagesQuery) Modify(modifiers ...func(s *sql.Selector)) *MessagesSelect {
 	_q.modifiers = append(_q.modifiers, modifiers...)
 	return _q.Select()
+}
+
+// WithNamedPosts tells the query-builder to eager-load the nodes that are connected to the "posts"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *MessagesQuery) WithNamedPosts(name string, opts ...func(*PostQuery)) *MessagesQuery {
+	query := (&PostClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedPosts == nil {
+		_q.withNamedPosts = make(map[string]*PostQuery)
+	}
+	_q.withNamedPosts[name] = query
+	return _q
 }
 
 // MessagesGroupBy is the group-by builder for Messages entities.

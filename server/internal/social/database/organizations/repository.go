@@ -5,12 +5,12 @@ package organizations
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"os"
 	"strings"
 	"time"
 
 	entsql "entgo.io/ent/dialect/sql"
+	socialdatabase "github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/database"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/dtos/auth"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/integration"
@@ -70,7 +70,7 @@ func (r *Repository) CreateMaxUser(ctx context.Context, id, name, saasName, emai
 		return nil, err
 	}
 	var out *CreatedMaxUser
-	err = withTx(ctx, r.client, func(tx *ent.Tx) error {
+	err = socialdatabase.WithTx(ctx, r.client, func(tx *ent.Tx) error {
 		org, err := tx.Organization.Create().SetName(displayName).SetAPIKey(apiKey).SetIsTrailing(false).Save(ctx)
 		if err != nil {
 			return err
@@ -375,7 +375,7 @@ func (r *Repository) CreateOrgAndUser(ctx context.Context, body *auth.CreateOrgU
 	provider := deref(body.Provider)
 
 	var out *ent.Organization
-	err = withTx(ctx, r.client, func(tx *ent.Tx) error {
+	err = socialdatabase.WithTx(ctx, r.client, func(tx *ent.Tx) error {
 		org, err := tx.Organization.Create().SetName(deref(body.Company)).SetAPIKey(apiKey).
 			SetAllowTrial(true).SetIsTrailing(true).Save(ctx)
 		if err != nil {
@@ -539,20 +539,6 @@ func first[T any](v *T, err error) (*T, error) {
 		return nil, nil
 	}
 	return v, err
-}
-
-func withTx(ctx context.Context, client *ent.Client, fn func(tx *ent.Tx) error) error {
-	tx, err := client.Tx(ctx)
-	if err != nil {
-		return err
-	}
-	if err := fn(tx); err != nil {
-		if rerr := tx.Rollback(); rerr != nil {
-			return fmt.Errorf("%w (rollback: %v)", err, rerr)
-		}
-		return err
-	}
-	return tx.Commit()
 }
 
 func deref(v *string) string {

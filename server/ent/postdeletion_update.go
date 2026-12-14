@@ -18,8 +18,9 @@ import (
 // PostDeletionUpdate is the builder for updating PostDeletion entities.
 type PostDeletionUpdate struct {
 	config
-	hooks    []Hook
-	mutation *PostDeletionMutation
+	hooks     []Hook
+	mutation  *PostDeletionMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the PostDeletionUpdate builder.
@@ -140,6 +141,12 @@ func (_u *PostDeletionUpdate) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *PostDeletionUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *PostDeletionUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *PostDeletionUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -170,6 +177,7 @@ func (_u *PostDeletionUpdate) sqlSave(ctx context.Context) (_node int, err error
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(postdeletion.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{postdeletion.Label}
@@ -185,9 +193,10 @@ func (_u *PostDeletionUpdate) sqlSave(ctx context.Context) (_node int, err error
 // PostDeletionUpdateOne is the builder for updating a single PostDeletion entity.
 type PostDeletionUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *PostDeletionMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *PostDeletionMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetStatus sets the "status" field.
@@ -315,6 +324,12 @@ func (_u *PostDeletionUpdateOne) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *PostDeletionUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *PostDeletionUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *PostDeletionUpdateOne) sqlSave(ctx context.Context) (_node *PostDeletion, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -362,6 +377,7 @@ func (_u *PostDeletionUpdateOne) sqlSave(ctx context.Context) (_node *PostDeleti
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(postdeletion.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &PostDeletion{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

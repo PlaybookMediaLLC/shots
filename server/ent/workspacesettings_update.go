@@ -19,8 +19,9 @@ import (
 // WorkspaceSettingsUpdate is the builder for updating WorkspaceSettings entities.
 type WorkspaceSettingsUpdate struct {
 	config
-	hooks    []Hook
-	mutation *WorkspaceSettingsMutation
+	hooks     []Hook
+	mutation  *WorkspaceSettingsMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the WorkspaceSettingsUpdate builder.
@@ -291,6 +292,12 @@ func (_u *WorkspaceSettingsUpdate) defaults() {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *WorkspaceSettingsUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *WorkspaceSettingsUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *WorkspaceSettingsUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(workspacesettings.Table, workspacesettings.Columns, sqlgraph.NewFieldSpec(workspacesettings.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -368,6 +375,7 @@ func (_u *WorkspaceSettingsUpdate) sqlSave(ctx context.Context) (_node int, err 
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(workspacesettings.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{workspacesettings.Label}
@@ -383,9 +391,10 @@ func (_u *WorkspaceSettingsUpdate) sqlSave(ctx context.Context) (_node int, err 
 // WorkspaceSettingsUpdateOne is the builder for updating a single WorkspaceSettings entity.
 type WorkspaceSettingsUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *WorkspaceSettingsMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *WorkspaceSettingsMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetDescription sets the "description" field.
@@ -663,6 +672,12 @@ func (_u *WorkspaceSettingsUpdateOne) defaults() {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *WorkspaceSettingsUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *WorkspaceSettingsUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *WorkspaceSettingsUpdateOne) sqlSave(ctx context.Context) (_node *WorkspaceSettings, err error) {
 	_spec := sqlgraph.NewUpdateSpec(workspacesettings.Table, workspacesettings.Columns, sqlgraph.NewFieldSpec(workspacesettings.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -757,6 +772,7 @@ func (_u *WorkspaceSettingsUpdateOne) sqlSave(ctx context.Context) (_node *Works
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(workspacesettings.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &WorkspaceSettings{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

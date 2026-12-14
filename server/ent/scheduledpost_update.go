@@ -20,8 +20,9 @@ import (
 // ScheduledPostUpdate is the builder for updating ScheduledPost entities.
 type ScheduledPostUpdate struct {
 	config
-	hooks    []Hook
-	mutation *ScheduledPostMutation
+	hooks     []Hook
+	mutation  *ScheduledPostMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the ScheduledPostUpdate builder.
@@ -341,6 +342,12 @@ func (_u *ScheduledPostUpdate) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *ScheduledPostUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ScheduledPostUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *ScheduledPostUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -521,6 +528,7 @@ func (_u *ScheduledPostUpdate) sqlSave(ctx context.Context) (_node int, err erro
 		}
 		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{scheduledpost.Label}
@@ -536,9 +544,10 @@ func (_u *ScheduledPostUpdate) sqlSave(ctx context.Context) (_node int, err erro
 // ScheduledPostUpdateOne is the builder for updating a single ScheduledPost entity.
 type ScheduledPostUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *ScheduledPostMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *ScheduledPostMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetThreadProgress sets the "thread_progress" field.
@@ -865,6 +874,12 @@ func (_u *ScheduledPostUpdateOne) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *ScheduledPostUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ScheduledPostUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *ScheduledPostUpdateOne) sqlSave(ctx context.Context) (_node *ScheduledPost, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -1062,6 +1077,7 @@ func (_u *ScheduledPostUpdateOne) sqlSave(ctx context.Context) (_node *Scheduled
 		}
 		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &ScheduledPost{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

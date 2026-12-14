@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/sharelink"
@@ -18,6 +20,7 @@ type ShareLinkCreate struct {
 	config
 	mutation *ShareLinkMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -304,6 +307,7 @@ func (_c *ShareLinkCreate) createSpec() (*ShareLink, *sqlgraph.CreateSpec) {
 		_node = &ShareLink{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(sharelink.Table, sqlgraph.NewFieldSpec(sharelink.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -371,11 +375,405 @@ func (_c *ShareLinkCreate) createSpec() (*ShareLink, *sqlgraph.CreateSpec) {
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.ShareLink.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.ShareLinkUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *ShareLinkCreate) OnConflict(opts ...sql.ConflictOption) *ShareLinkUpsertOne {
+	_c.conflict = opts
+	return &ShareLinkUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.ShareLink.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *ShareLinkCreate) OnConflictColumns(columns ...string) *ShareLinkUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &ShareLinkUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// ShareLinkUpsertOne is the builder for "upsert"-ing
+	//  one ShareLink node.
+	ShareLinkUpsertOne struct {
+		create *ShareLinkCreate
+	}
+
+	// ShareLinkUpsert is the "OnConflict" setter.
+	ShareLinkUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetTitle sets the "title" field.
+func (u *ShareLinkUpsert) SetTitle(v string) *ShareLinkUpsert {
+	u.Set(sharelink.FieldTitle, v)
+	return u
+}
+
+// UpdateTitle sets the "title" field to the value that was provided on create.
+func (u *ShareLinkUpsert) UpdateTitle() *ShareLinkUpsert {
+	u.SetExcluded(sharelink.FieldTitle)
+	return u
+}
+
+// SetDescription sets the "description" field.
+func (u *ShareLinkUpsert) SetDescription(v string) *ShareLinkUpsert {
+	u.Set(sharelink.FieldDescription, v)
+	return u
+}
+
+// UpdateDescription sets the "description" field to the value that was provided on create.
+func (u *ShareLinkUpsert) UpdateDescription() *ShareLinkUpsert {
+	u.SetExcluded(sharelink.FieldDescription)
+	return u
+}
+
+// ClearDescription clears the value of the "description" field.
+func (u *ShareLinkUpsert) ClearDescription() *ShareLinkUpsert {
+	u.SetNull(sharelink.FieldDescription)
+	return u
+}
+
+// SetAltText sets the "alt_text" field.
+func (u *ShareLinkUpsert) SetAltText(v string) *ShareLinkUpsert {
+	u.Set(sharelink.FieldAltText, v)
+	return u
+}
+
+// UpdateAltText sets the "alt_text" field to the value that was provided on create.
+func (u *ShareLinkUpsert) UpdateAltText() *ShareLinkUpsert {
+	u.SetExcluded(sharelink.FieldAltText)
+	return u
+}
+
+// ClearAltText clears the value of the "alt_text" field.
+func (u *ShareLinkUpsert) ClearAltText() *ShareLinkUpsert {
+	u.SetNull(sharelink.FieldAltText)
+	return u
+}
+
+// SetAccess sets the "access" field.
+func (u *ShareLinkUpsert) SetAccess(v sharelink.Access) *ShareLinkUpsert {
+	u.Set(sharelink.FieldAccess, v)
+	return u
+}
+
+// UpdateAccess sets the "access" field to the value that was provided on create.
+func (u *ShareLinkUpsert) UpdateAccess() *ShareLinkUpsert {
+	u.SetExcluded(sharelink.FieldAccess)
+	return u
+}
+
+// SetExpiresAt sets the "expires_at" field.
+func (u *ShareLinkUpsert) SetExpiresAt(v time.Time) *ShareLinkUpsert {
+	u.Set(sharelink.FieldExpiresAt, v)
+	return u
+}
+
+// UpdateExpiresAt sets the "expires_at" field to the value that was provided on create.
+func (u *ShareLinkUpsert) UpdateExpiresAt() *ShareLinkUpsert {
+	u.SetExcluded(sharelink.FieldExpiresAt)
+	return u
+}
+
+// ClearExpiresAt clears the value of the "expires_at" field.
+func (u *ShareLinkUpsert) ClearExpiresAt() *ShareLinkUpsert {
+	u.SetNull(sharelink.FieldExpiresAt)
+	return u
+}
+
+// SetRevokedAt sets the "revoked_at" field.
+func (u *ShareLinkUpsert) SetRevokedAt(v time.Time) *ShareLinkUpsert {
+	u.Set(sharelink.FieldRevokedAt, v)
+	return u
+}
+
+// UpdateRevokedAt sets the "revoked_at" field to the value that was provided on create.
+func (u *ShareLinkUpsert) UpdateRevokedAt() *ShareLinkUpsert {
+	u.SetExcluded(sharelink.FieldRevokedAt)
+	return u
+}
+
+// ClearRevokedAt clears the value of the "revoked_at" field.
+func (u *ShareLinkUpsert) ClearRevokedAt() *ShareLinkUpsert {
+	u.SetNull(sharelink.FieldRevokedAt)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *ShareLinkUpsert) SetUpdatedAt(v time.Time) *ShareLinkUpsert {
+	u.Set(sharelink.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *ShareLinkUpsert) UpdateUpdatedAt() *ShareLinkUpsert {
+	u.SetExcluded(sharelink.FieldUpdatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.ShareLink.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(sharelink.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *ShareLinkUpsertOne) UpdateNewValues() *ShareLinkUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(sharelink.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(sharelink.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.Token(); exists {
+			s.SetIgnore(sharelink.FieldToken)
+		}
+		if _, exists := u.create.mutation.AssetID(); exists {
+			s.SetIgnore(sharelink.FieldAssetID)
+		}
+		if _, exists := u.create.mutation.PosterAssetID(); exists {
+			s.SetIgnore(sharelink.FieldPosterAssetID)
+		}
+		if _, exists := u.create.mutation.ProjectID(); exists {
+			s.SetIgnore(sharelink.FieldProjectID)
+		}
+		if _, exists := u.create.mutation.Code(); exists {
+			s.SetIgnore(sharelink.FieldCode)
+		}
+		if _, exists := u.create.mutation.CreatedByUserID(); exists {
+			s.SetIgnore(sharelink.FieldCreatedByUserID)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(sharelink.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.ShareLink.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *ShareLinkUpsertOne) Ignore() *ShareLinkUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *ShareLinkUpsertOne) DoNothing() *ShareLinkUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the ShareLinkCreate.OnConflict
+// documentation for more info.
+func (u *ShareLinkUpsertOne) Update(set func(*ShareLinkUpsert)) *ShareLinkUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&ShareLinkUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetTitle sets the "title" field.
+func (u *ShareLinkUpsertOne) SetTitle(v string) *ShareLinkUpsertOne {
+	return u.Update(func(s *ShareLinkUpsert) {
+		s.SetTitle(v)
+	})
+}
+
+// UpdateTitle sets the "title" field to the value that was provided on create.
+func (u *ShareLinkUpsertOne) UpdateTitle() *ShareLinkUpsertOne {
+	return u.Update(func(s *ShareLinkUpsert) {
+		s.UpdateTitle()
+	})
+}
+
+// SetDescription sets the "description" field.
+func (u *ShareLinkUpsertOne) SetDescription(v string) *ShareLinkUpsertOne {
+	return u.Update(func(s *ShareLinkUpsert) {
+		s.SetDescription(v)
+	})
+}
+
+// UpdateDescription sets the "description" field to the value that was provided on create.
+func (u *ShareLinkUpsertOne) UpdateDescription() *ShareLinkUpsertOne {
+	return u.Update(func(s *ShareLinkUpsert) {
+		s.UpdateDescription()
+	})
+}
+
+// ClearDescription clears the value of the "description" field.
+func (u *ShareLinkUpsertOne) ClearDescription() *ShareLinkUpsertOne {
+	return u.Update(func(s *ShareLinkUpsert) {
+		s.ClearDescription()
+	})
+}
+
+// SetAltText sets the "alt_text" field.
+func (u *ShareLinkUpsertOne) SetAltText(v string) *ShareLinkUpsertOne {
+	return u.Update(func(s *ShareLinkUpsert) {
+		s.SetAltText(v)
+	})
+}
+
+// UpdateAltText sets the "alt_text" field to the value that was provided on create.
+func (u *ShareLinkUpsertOne) UpdateAltText() *ShareLinkUpsertOne {
+	return u.Update(func(s *ShareLinkUpsert) {
+		s.UpdateAltText()
+	})
+}
+
+// ClearAltText clears the value of the "alt_text" field.
+func (u *ShareLinkUpsertOne) ClearAltText() *ShareLinkUpsertOne {
+	return u.Update(func(s *ShareLinkUpsert) {
+		s.ClearAltText()
+	})
+}
+
+// SetAccess sets the "access" field.
+func (u *ShareLinkUpsertOne) SetAccess(v sharelink.Access) *ShareLinkUpsertOne {
+	return u.Update(func(s *ShareLinkUpsert) {
+		s.SetAccess(v)
+	})
+}
+
+// UpdateAccess sets the "access" field to the value that was provided on create.
+func (u *ShareLinkUpsertOne) UpdateAccess() *ShareLinkUpsertOne {
+	return u.Update(func(s *ShareLinkUpsert) {
+		s.UpdateAccess()
+	})
+}
+
+// SetExpiresAt sets the "expires_at" field.
+func (u *ShareLinkUpsertOne) SetExpiresAt(v time.Time) *ShareLinkUpsertOne {
+	return u.Update(func(s *ShareLinkUpsert) {
+		s.SetExpiresAt(v)
+	})
+}
+
+// UpdateExpiresAt sets the "expires_at" field to the value that was provided on create.
+func (u *ShareLinkUpsertOne) UpdateExpiresAt() *ShareLinkUpsertOne {
+	return u.Update(func(s *ShareLinkUpsert) {
+		s.UpdateExpiresAt()
+	})
+}
+
+// ClearExpiresAt clears the value of the "expires_at" field.
+func (u *ShareLinkUpsertOne) ClearExpiresAt() *ShareLinkUpsertOne {
+	return u.Update(func(s *ShareLinkUpsert) {
+		s.ClearExpiresAt()
+	})
+}
+
+// SetRevokedAt sets the "revoked_at" field.
+func (u *ShareLinkUpsertOne) SetRevokedAt(v time.Time) *ShareLinkUpsertOne {
+	return u.Update(func(s *ShareLinkUpsert) {
+		s.SetRevokedAt(v)
+	})
+}
+
+// UpdateRevokedAt sets the "revoked_at" field to the value that was provided on create.
+func (u *ShareLinkUpsertOne) UpdateRevokedAt() *ShareLinkUpsertOne {
+	return u.Update(func(s *ShareLinkUpsert) {
+		s.UpdateRevokedAt()
+	})
+}
+
+// ClearRevokedAt clears the value of the "revoked_at" field.
+func (u *ShareLinkUpsertOne) ClearRevokedAt() *ShareLinkUpsertOne {
+	return u.Update(func(s *ShareLinkUpsert) {
+		s.ClearRevokedAt()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *ShareLinkUpsertOne) SetUpdatedAt(v time.Time) *ShareLinkUpsertOne {
+	return u.Update(func(s *ShareLinkUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *ShareLinkUpsertOne) UpdateUpdatedAt() *ShareLinkUpsertOne {
+	return u.Update(func(s *ShareLinkUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *ShareLinkUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for ShareLinkCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *ShareLinkUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *ShareLinkUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: ShareLinkUpsertOne.ID is not supported by MySQL driver. Use ShareLinkUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *ShareLinkUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // ShareLinkCreateBulk is the builder for creating many ShareLink entities in bulk.
 type ShareLinkCreateBulk struct {
 	config
 	err      error
 	builders []*ShareLinkCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the ShareLink entities in the database.
@@ -405,6 +803,7 @@ func (_c *ShareLinkCreateBulk) Save(ctx context.Context) ([]*ShareLink, error) {
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -451,6 +850,270 @@ func (_c *ShareLinkCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *ShareLinkCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.ShareLink.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.ShareLinkUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *ShareLinkCreateBulk) OnConflict(opts ...sql.ConflictOption) *ShareLinkUpsertBulk {
+	_c.conflict = opts
+	return &ShareLinkUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.ShareLink.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *ShareLinkCreateBulk) OnConflictColumns(columns ...string) *ShareLinkUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &ShareLinkUpsertBulk{
+		create: _c,
+	}
+}
+
+// ShareLinkUpsertBulk is the builder for "upsert"-ing
+// a bulk of ShareLink nodes.
+type ShareLinkUpsertBulk struct {
+	create *ShareLinkCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.ShareLink.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(sharelink.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *ShareLinkUpsertBulk) UpdateNewValues() *ShareLinkUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(sharelink.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(sharelink.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.Token(); exists {
+				s.SetIgnore(sharelink.FieldToken)
+			}
+			if _, exists := b.mutation.AssetID(); exists {
+				s.SetIgnore(sharelink.FieldAssetID)
+			}
+			if _, exists := b.mutation.PosterAssetID(); exists {
+				s.SetIgnore(sharelink.FieldPosterAssetID)
+			}
+			if _, exists := b.mutation.ProjectID(); exists {
+				s.SetIgnore(sharelink.FieldProjectID)
+			}
+			if _, exists := b.mutation.Code(); exists {
+				s.SetIgnore(sharelink.FieldCode)
+			}
+			if _, exists := b.mutation.CreatedByUserID(); exists {
+				s.SetIgnore(sharelink.FieldCreatedByUserID)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(sharelink.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.ShareLink.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *ShareLinkUpsertBulk) Ignore() *ShareLinkUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *ShareLinkUpsertBulk) DoNothing() *ShareLinkUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the ShareLinkCreateBulk.OnConflict
+// documentation for more info.
+func (u *ShareLinkUpsertBulk) Update(set func(*ShareLinkUpsert)) *ShareLinkUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&ShareLinkUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetTitle sets the "title" field.
+func (u *ShareLinkUpsertBulk) SetTitle(v string) *ShareLinkUpsertBulk {
+	return u.Update(func(s *ShareLinkUpsert) {
+		s.SetTitle(v)
+	})
+}
+
+// UpdateTitle sets the "title" field to the value that was provided on create.
+func (u *ShareLinkUpsertBulk) UpdateTitle() *ShareLinkUpsertBulk {
+	return u.Update(func(s *ShareLinkUpsert) {
+		s.UpdateTitle()
+	})
+}
+
+// SetDescription sets the "description" field.
+func (u *ShareLinkUpsertBulk) SetDescription(v string) *ShareLinkUpsertBulk {
+	return u.Update(func(s *ShareLinkUpsert) {
+		s.SetDescription(v)
+	})
+}
+
+// UpdateDescription sets the "description" field to the value that was provided on create.
+func (u *ShareLinkUpsertBulk) UpdateDescription() *ShareLinkUpsertBulk {
+	return u.Update(func(s *ShareLinkUpsert) {
+		s.UpdateDescription()
+	})
+}
+
+// ClearDescription clears the value of the "description" field.
+func (u *ShareLinkUpsertBulk) ClearDescription() *ShareLinkUpsertBulk {
+	return u.Update(func(s *ShareLinkUpsert) {
+		s.ClearDescription()
+	})
+}
+
+// SetAltText sets the "alt_text" field.
+func (u *ShareLinkUpsertBulk) SetAltText(v string) *ShareLinkUpsertBulk {
+	return u.Update(func(s *ShareLinkUpsert) {
+		s.SetAltText(v)
+	})
+}
+
+// UpdateAltText sets the "alt_text" field to the value that was provided on create.
+func (u *ShareLinkUpsertBulk) UpdateAltText() *ShareLinkUpsertBulk {
+	return u.Update(func(s *ShareLinkUpsert) {
+		s.UpdateAltText()
+	})
+}
+
+// ClearAltText clears the value of the "alt_text" field.
+func (u *ShareLinkUpsertBulk) ClearAltText() *ShareLinkUpsertBulk {
+	return u.Update(func(s *ShareLinkUpsert) {
+		s.ClearAltText()
+	})
+}
+
+// SetAccess sets the "access" field.
+func (u *ShareLinkUpsertBulk) SetAccess(v sharelink.Access) *ShareLinkUpsertBulk {
+	return u.Update(func(s *ShareLinkUpsert) {
+		s.SetAccess(v)
+	})
+}
+
+// UpdateAccess sets the "access" field to the value that was provided on create.
+func (u *ShareLinkUpsertBulk) UpdateAccess() *ShareLinkUpsertBulk {
+	return u.Update(func(s *ShareLinkUpsert) {
+		s.UpdateAccess()
+	})
+}
+
+// SetExpiresAt sets the "expires_at" field.
+func (u *ShareLinkUpsertBulk) SetExpiresAt(v time.Time) *ShareLinkUpsertBulk {
+	return u.Update(func(s *ShareLinkUpsert) {
+		s.SetExpiresAt(v)
+	})
+}
+
+// UpdateExpiresAt sets the "expires_at" field to the value that was provided on create.
+func (u *ShareLinkUpsertBulk) UpdateExpiresAt() *ShareLinkUpsertBulk {
+	return u.Update(func(s *ShareLinkUpsert) {
+		s.UpdateExpiresAt()
+	})
+}
+
+// ClearExpiresAt clears the value of the "expires_at" field.
+func (u *ShareLinkUpsertBulk) ClearExpiresAt() *ShareLinkUpsertBulk {
+	return u.Update(func(s *ShareLinkUpsert) {
+		s.ClearExpiresAt()
+	})
+}
+
+// SetRevokedAt sets the "revoked_at" field.
+func (u *ShareLinkUpsertBulk) SetRevokedAt(v time.Time) *ShareLinkUpsertBulk {
+	return u.Update(func(s *ShareLinkUpsert) {
+		s.SetRevokedAt(v)
+	})
+}
+
+// UpdateRevokedAt sets the "revoked_at" field to the value that was provided on create.
+func (u *ShareLinkUpsertBulk) UpdateRevokedAt() *ShareLinkUpsertBulk {
+	return u.Update(func(s *ShareLinkUpsert) {
+		s.UpdateRevokedAt()
+	})
+}
+
+// ClearRevokedAt clears the value of the "revoked_at" field.
+func (u *ShareLinkUpsertBulk) ClearRevokedAt() *ShareLinkUpsertBulk {
+	return u.Update(func(s *ShareLinkUpsert) {
+		s.ClearRevokedAt()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *ShareLinkUpsertBulk) SetUpdatedAt(v time.Time) *ShareLinkUpsertBulk {
+	return u.Update(func(s *ShareLinkUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *ShareLinkUpsertBulk) UpdateUpdatedAt() *ShareLinkUpsertBulk {
+	return u.Update(func(s *ShareLinkUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *ShareLinkUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the ShareLinkCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for ShareLinkCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *ShareLinkUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

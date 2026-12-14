@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releaseautomationversion"
@@ -19,6 +21,7 @@ type ReleaseAutomationVersionCreate struct {
 	config
 	mutation *ReleaseAutomationVersionMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -172,6 +175,7 @@ func (_c *ReleaseAutomationVersionCreate) createSpec() (*ReleaseAutomationVersio
 		_node = &ReleaseAutomationVersion{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(releaseautomationversion.Table, sqlgraph.NewFieldSpec(releaseautomationversion.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -207,11 +211,168 @@ func (_c *ReleaseAutomationVersionCreate) createSpec() (*ReleaseAutomationVersio
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.ReleaseAutomationVersion.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.ReleaseAutomationVersionUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *ReleaseAutomationVersionCreate) OnConflict(opts ...sql.ConflictOption) *ReleaseAutomationVersionUpsertOne {
+	_c.conflict = opts
+	return &ReleaseAutomationVersionUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.ReleaseAutomationVersion.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *ReleaseAutomationVersionCreate) OnConflictColumns(columns ...string) *ReleaseAutomationVersionUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &ReleaseAutomationVersionUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// ReleaseAutomationVersionUpsertOne is the builder for "upsert"-ing
+	//  one ReleaseAutomationVersion node.
+	ReleaseAutomationVersionUpsertOne struct {
+		create *ReleaseAutomationVersionCreate
+	}
+
+	// ReleaseAutomationVersionUpsert is the "OnConflict" setter.
+	ReleaseAutomationVersionUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.ReleaseAutomationVersion.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(releaseautomationversion.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *ReleaseAutomationVersionUpsertOne) UpdateNewValues() *ReleaseAutomationVersionUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(releaseautomationversion.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(releaseautomationversion.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.DefinitionID(); exists {
+			s.SetIgnore(releaseautomationversion.FieldDefinitionID)
+		}
+		if _, exists := u.create.mutation.Revision(); exists {
+			s.SetIgnore(releaseautomationversion.FieldRevision)
+		}
+		if _, exists := u.create.mutation.Graph(); exists {
+			s.SetIgnore(releaseautomationversion.FieldGraph)
+		}
+		if _, exists := u.create.mutation.ContentHash(); exists {
+			s.SetIgnore(releaseautomationversion.FieldContentHash)
+		}
+		if _, exists := u.create.mutation.ActivatedBy(); exists {
+			s.SetIgnore(releaseautomationversion.FieldActivatedBy)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(releaseautomationversion.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.ReleaseAutomationVersion.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *ReleaseAutomationVersionUpsertOne) Ignore() *ReleaseAutomationVersionUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *ReleaseAutomationVersionUpsertOne) DoNothing() *ReleaseAutomationVersionUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the ReleaseAutomationVersionCreate.OnConflict
+// documentation for more info.
+func (u *ReleaseAutomationVersionUpsertOne) Update(set func(*ReleaseAutomationVersionUpsert)) *ReleaseAutomationVersionUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&ReleaseAutomationVersionUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// Exec executes the query.
+func (u *ReleaseAutomationVersionUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for ReleaseAutomationVersionCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *ReleaseAutomationVersionUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *ReleaseAutomationVersionUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: ReleaseAutomationVersionUpsertOne.ID is not supported by MySQL driver. Use ReleaseAutomationVersionUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *ReleaseAutomationVersionUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // ReleaseAutomationVersionCreateBulk is the builder for creating many ReleaseAutomationVersion entities in bulk.
 type ReleaseAutomationVersionCreateBulk struct {
 	config
 	err      error
 	builders []*ReleaseAutomationVersionCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the ReleaseAutomationVersion entities in the database.
@@ -241,6 +402,7 @@ func (_c *ReleaseAutomationVersionCreateBulk) Save(ctx context.Context) ([]*Rele
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -287,6 +449,141 @@ func (_c *ReleaseAutomationVersionCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *ReleaseAutomationVersionCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.ReleaseAutomationVersion.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.ReleaseAutomationVersionUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *ReleaseAutomationVersionCreateBulk) OnConflict(opts ...sql.ConflictOption) *ReleaseAutomationVersionUpsertBulk {
+	_c.conflict = opts
+	return &ReleaseAutomationVersionUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.ReleaseAutomationVersion.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *ReleaseAutomationVersionCreateBulk) OnConflictColumns(columns ...string) *ReleaseAutomationVersionUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &ReleaseAutomationVersionUpsertBulk{
+		create: _c,
+	}
+}
+
+// ReleaseAutomationVersionUpsertBulk is the builder for "upsert"-ing
+// a bulk of ReleaseAutomationVersion nodes.
+type ReleaseAutomationVersionUpsertBulk struct {
+	create *ReleaseAutomationVersionCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.ReleaseAutomationVersion.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(releaseautomationversion.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *ReleaseAutomationVersionUpsertBulk) UpdateNewValues() *ReleaseAutomationVersionUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(releaseautomationversion.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(releaseautomationversion.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.DefinitionID(); exists {
+				s.SetIgnore(releaseautomationversion.FieldDefinitionID)
+			}
+			if _, exists := b.mutation.Revision(); exists {
+				s.SetIgnore(releaseautomationversion.FieldRevision)
+			}
+			if _, exists := b.mutation.Graph(); exists {
+				s.SetIgnore(releaseautomationversion.FieldGraph)
+			}
+			if _, exists := b.mutation.ContentHash(); exists {
+				s.SetIgnore(releaseautomationversion.FieldContentHash)
+			}
+			if _, exists := b.mutation.ActivatedBy(); exists {
+				s.SetIgnore(releaseautomationversion.FieldActivatedBy)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(releaseautomationversion.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.ReleaseAutomationVersion.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *ReleaseAutomationVersionUpsertBulk) Ignore() *ReleaseAutomationVersionUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *ReleaseAutomationVersionUpsertBulk) DoNothing() *ReleaseAutomationVersionUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the ReleaseAutomationVersionCreateBulk.OnConflict
+// documentation for more info.
+func (u *ReleaseAutomationVersionUpsertBulk) Update(set func(*ReleaseAutomationVersionUpsert)) *ReleaseAutomationVersionUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&ReleaseAutomationVersionUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// Exec executes the query.
+func (u *ReleaseAutomationVersionUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the ReleaseAutomationVersionCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for ReleaseAutomationVersionCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *ReleaseAutomationVersionUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

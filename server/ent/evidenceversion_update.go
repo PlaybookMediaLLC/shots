@@ -18,8 +18,9 @@ import (
 // EvidenceVersionUpdate is the builder for updating EvidenceVersion entities.
 type EvidenceVersionUpdate struct {
 	config
-	hooks    []Hook
-	mutation *EvidenceVersionMutation
+	hooks     []Hook
+	mutation  *EvidenceVersionMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the EvidenceVersionUpdate builder.
@@ -473,6 +474,12 @@ func (_u *EvidenceVersionUpdate) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *EvidenceVersionUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *EvidenceVersionUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *EvidenceVersionUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -584,6 +591,7 @@ func (_u *EvidenceVersionUpdate) sqlSave(ctx context.Context) (_node int, err er
 	if _u.mutation.TombstonedAtCleared() {
 		_spec.ClearField(evidenceversion.FieldTombstonedAt, field.TypeTime)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{evidenceversion.Label}
@@ -599,9 +607,10 @@ func (_u *EvidenceVersionUpdate) sqlSave(ctx context.Context) (_node int, err er
 // EvidenceVersionUpdateOne is the builder for updating a single EvidenceVersion entity.
 type EvidenceVersionUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *EvidenceVersionMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *EvidenceVersionMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetSourceID sets the "source_id" field.
@@ -1062,6 +1071,12 @@ func (_u *EvidenceVersionUpdateOne) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *EvidenceVersionUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *EvidenceVersionUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *EvidenceVersionUpdateOne) sqlSave(ctx context.Context) (_node *EvidenceVersion, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -1190,6 +1205,7 @@ func (_u *EvidenceVersionUpdateOne) sqlSave(ctx context.Context) (_node *Evidenc
 	if _u.mutation.TombstonedAtCleared() {
 		_spec.ClearField(evidenceversion.FieldTombstonedAt, field.TypeTime)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &EvidenceVersion{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

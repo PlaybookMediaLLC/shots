@@ -17,8 +17,9 @@ import (
 // ClaimSupportUpdate is the builder for updating ClaimSupport entities.
 type ClaimSupportUpdate struct {
 	config
-	hooks    []Hook
-	mutation *ClaimSupportMutation
+	hooks     []Hook
+	mutation  *ClaimSupportMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the ClaimSupportUpdate builder.
@@ -59,6 +60,12 @@ func (_u *ClaimSupportUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *ClaimSupportUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ClaimSupportUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *ClaimSupportUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(claimsupport.Table, claimsupport.Columns, sqlgraph.NewFieldSpec(claimsupport.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -68,6 +75,7 @@ func (_u *ClaimSupportUpdate) sqlSave(ctx context.Context) (_node int, err error
 			}
 		}
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{claimsupport.Label}
@@ -83,9 +91,10 @@ func (_u *ClaimSupportUpdate) sqlSave(ctx context.Context) (_node int, err error
 // ClaimSupportUpdateOne is the builder for updating a single ClaimSupport entity.
 type ClaimSupportUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *ClaimSupportMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *ClaimSupportMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Mutation returns the ClaimSupportMutation object of the builder.
@@ -133,6 +142,12 @@ func (_u *ClaimSupportUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *ClaimSupportUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ClaimSupportUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *ClaimSupportUpdateOne) sqlSave(ctx context.Context) (_node *ClaimSupport, err error) {
 	_spec := sqlgraph.NewUpdateSpec(claimsupport.Table, claimsupport.Columns, sqlgraph.NewFieldSpec(claimsupport.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -159,6 +174,7 @@ func (_u *ClaimSupportUpdateOne) sqlSave(ctx context.Context) (_node *ClaimSuppo
 			}
 		}
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &ClaimSupport{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

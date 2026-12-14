@@ -21,8 +21,9 @@ import (
 // PlatformSocialObservationUpdate is the builder for updating PlatformSocialObservation entities.
 type PlatformSocialObservationUpdate struct {
 	config
-	hooks    []Hook
-	mutation *PlatformSocialObservationMutation
+	hooks     []Hook
+	mutation  *PlatformSocialObservationMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the PlatformSocialObservationUpdate builder.
@@ -143,6 +144,12 @@ func (_u *PlatformSocialObservationUpdate) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *PlatformSocialObservationUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *PlatformSocialObservationUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *PlatformSocialObservationUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -184,6 +191,7 @@ func (_u *PlatformSocialObservationUpdate) sqlSave(ctx context.Context) (_node i
 	if value, ok := _u.mutation.Status(); ok {
 		_spec.SetField(platformsocialobservation.FieldStatus, field.TypeEnum, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{platformsocialobservation.Label}
@@ -199,9 +207,10 @@ func (_u *PlatformSocialObservationUpdate) sqlSave(ctx context.Context) (_node i
 // PlatformSocialObservationUpdateOne is the builder for updating a single PlatformSocialObservation entity.
 type PlatformSocialObservationUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *PlatformSocialObservationMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *PlatformSocialObservationMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetObservedAt sets the "observed_at" field.
@@ -329,6 +338,12 @@ func (_u *PlatformSocialObservationUpdateOne) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *PlatformSocialObservationUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *PlatformSocialObservationUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *PlatformSocialObservationUpdateOne) sqlSave(ctx context.Context) (_node *PlatformSocialObservation, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -387,6 +402,7 @@ func (_u *PlatformSocialObservationUpdateOne) sqlSave(ctx context.Context) (_nod
 	if value, ok := _u.mutation.Status(); ok {
 		_spec.SetField(platformsocialobservation.FieldStatus, field.TypeEnum, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &PlatformSocialObservation{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

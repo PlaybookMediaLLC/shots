@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/organizationenterprisesettings"
@@ -19,6 +21,7 @@ type OrganizationEnterpriseSettingsCreate struct {
 	config
 	mutation *OrganizationEnterpriseSettingsMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetSSOEnabled sets the "sso_enabled" field.
@@ -174,6 +177,7 @@ func (_c *OrganizationEnterpriseSettingsCreate) createSpec() (*OrganizationEnter
 		_node = &OrganizationEnterpriseSettings{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(organizationenterprisesettings.Table, sqlgraph.NewFieldSpec(organizationenterprisesettings.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -197,11 +201,264 @@ func (_c *OrganizationEnterpriseSettingsCreate) createSpec() (*OrganizationEnter
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.OrganizationEnterpriseSettings.Create().
+//		SetSSOEnabled(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.OrganizationEnterpriseSettingsUpsert) {
+//			SetSSOEnabled(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *OrganizationEnterpriseSettingsCreate) OnConflict(opts ...sql.ConflictOption) *OrganizationEnterpriseSettingsUpsertOne {
+	_c.conflict = opts
+	return &OrganizationEnterpriseSettingsUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.OrganizationEnterpriseSettings.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *OrganizationEnterpriseSettingsCreate) OnConflictColumns(columns ...string) *OrganizationEnterpriseSettingsUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &OrganizationEnterpriseSettingsUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// OrganizationEnterpriseSettingsUpsertOne is the builder for "upsert"-ing
+	//  one OrganizationEnterpriseSettings node.
+	OrganizationEnterpriseSettingsUpsertOne struct {
+		create *OrganizationEnterpriseSettingsCreate
+	}
+
+	// OrganizationEnterpriseSettingsUpsert is the "OnConflict" setter.
+	OrganizationEnterpriseSettingsUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetSSOEnabled sets the "sso_enabled" field.
+func (u *OrganizationEnterpriseSettingsUpsert) SetSSOEnabled(v bool) *OrganizationEnterpriseSettingsUpsert {
+	u.Set(organizationenterprisesettings.FieldSSOEnabled, v)
+	return u
+}
+
+// UpdateSSOEnabled sets the "sso_enabled" field to the value that was provided on create.
+func (u *OrganizationEnterpriseSettingsUpsert) UpdateSSOEnabled() *OrganizationEnterpriseSettingsUpsert {
+	u.SetExcluded(organizationenterprisesettings.FieldSSOEnabled)
+	return u
+}
+
+// SetScimEnabled sets the "scim_enabled" field.
+func (u *OrganizationEnterpriseSettingsUpsert) SetScimEnabled(v bool) *OrganizationEnterpriseSettingsUpsert {
+	u.Set(organizationenterprisesettings.FieldScimEnabled, v)
+	return u
+}
+
+// UpdateScimEnabled sets the "scim_enabled" field to the value that was provided on create.
+func (u *OrganizationEnterpriseSettingsUpsert) UpdateScimEnabled() *OrganizationEnterpriseSettingsUpsert {
+	u.SetExcluded(organizationenterprisesettings.FieldScimEnabled)
+	return u
+}
+
+// SetWhitelabelSettings sets the "whitelabel_settings" field.
+func (u *OrganizationEnterpriseSettingsUpsert) SetWhitelabelSettings(v whitelabel.Settings) *OrganizationEnterpriseSettingsUpsert {
+	u.Set(organizationenterprisesettings.FieldWhitelabelSettings, v)
+	return u
+}
+
+// UpdateWhitelabelSettings sets the "whitelabel_settings" field to the value that was provided on create.
+func (u *OrganizationEnterpriseSettingsUpsert) UpdateWhitelabelSettings() *OrganizationEnterpriseSettingsUpsert {
+	u.SetExcluded(organizationenterprisesettings.FieldWhitelabelSettings)
+	return u
+}
+
+// ClearWhitelabelSettings clears the value of the "whitelabel_settings" field.
+func (u *OrganizationEnterpriseSettingsUpsert) ClearWhitelabelSettings() *OrganizationEnterpriseSettingsUpsert {
+	u.SetNull(organizationenterprisesettings.FieldWhitelabelSettings)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *OrganizationEnterpriseSettingsUpsert) SetUpdatedAt(v time.Time) *OrganizationEnterpriseSettingsUpsert {
+	u.Set(organizationenterprisesettings.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *OrganizationEnterpriseSettingsUpsert) UpdateUpdatedAt() *OrganizationEnterpriseSettingsUpsert {
+	u.SetExcluded(organizationenterprisesettings.FieldUpdatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.OrganizationEnterpriseSettings.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(organizationenterprisesettings.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *OrganizationEnterpriseSettingsUpsertOne) UpdateNewValues() *OrganizationEnterpriseSettingsUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(organizationenterprisesettings.FieldID)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.OrganizationEnterpriseSettings.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *OrganizationEnterpriseSettingsUpsertOne) Ignore() *OrganizationEnterpriseSettingsUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *OrganizationEnterpriseSettingsUpsertOne) DoNothing() *OrganizationEnterpriseSettingsUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the OrganizationEnterpriseSettingsCreate.OnConflict
+// documentation for more info.
+func (u *OrganizationEnterpriseSettingsUpsertOne) Update(set func(*OrganizationEnterpriseSettingsUpsert)) *OrganizationEnterpriseSettingsUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&OrganizationEnterpriseSettingsUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetSSOEnabled sets the "sso_enabled" field.
+func (u *OrganizationEnterpriseSettingsUpsertOne) SetSSOEnabled(v bool) *OrganizationEnterpriseSettingsUpsertOne {
+	return u.Update(func(s *OrganizationEnterpriseSettingsUpsert) {
+		s.SetSSOEnabled(v)
+	})
+}
+
+// UpdateSSOEnabled sets the "sso_enabled" field to the value that was provided on create.
+func (u *OrganizationEnterpriseSettingsUpsertOne) UpdateSSOEnabled() *OrganizationEnterpriseSettingsUpsertOne {
+	return u.Update(func(s *OrganizationEnterpriseSettingsUpsert) {
+		s.UpdateSSOEnabled()
+	})
+}
+
+// SetScimEnabled sets the "scim_enabled" field.
+func (u *OrganizationEnterpriseSettingsUpsertOne) SetScimEnabled(v bool) *OrganizationEnterpriseSettingsUpsertOne {
+	return u.Update(func(s *OrganizationEnterpriseSettingsUpsert) {
+		s.SetScimEnabled(v)
+	})
+}
+
+// UpdateScimEnabled sets the "scim_enabled" field to the value that was provided on create.
+func (u *OrganizationEnterpriseSettingsUpsertOne) UpdateScimEnabled() *OrganizationEnterpriseSettingsUpsertOne {
+	return u.Update(func(s *OrganizationEnterpriseSettingsUpsert) {
+		s.UpdateScimEnabled()
+	})
+}
+
+// SetWhitelabelSettings sets the "whitelabel_settings" field.
+func (u *OrganizationEnterpriseSettingsUpsertOne) SetWhitelabelSettings(v whitelabel.Settings) *OrganizationEnterpriseSettingsUpsertOne {
+	return u.Update(func(s *OrganizationEnterpriseSettingsUpsert) {
+		s.SetWhitelabelSettings(v)
+	})
+}
+
+// UpdateWhitelabelSettings sets the "whitelabel_settings" field to the value that was provided on create.
+func (u *OrganizationEnterpriseSettingsUpsertOne) UpdateWhitelabelSettings() *OrganizationEnterpriseSettingsUpsertOne {
+	return u.Update(func(s *OrganizationEnterpriseSettingsUpsert) {
+		s.UpdateWhitelabelSettings()
+	})
+}
+
+// ClearWhitelabelSettings clears the value of the "whitelabel_settings" field.
+func (u *OrganizationEnterpriseSettingsUpsertOne) ClearWhitelabelSettings() *OrganizationEnterpriseSettingsUpsertOne {
+	return u.Update(func(s *OrganizationEnterpriseSettingsUpsert) {
+		s.ClearWhitelabelSettings()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *OrganizationEnterpriseSettingsUpsertOne) SetUpdatedAt(v time.Time) *OrganizationEnterpriseSettingsUpsertOne {
+	return u.Update(func(s *OrganizationEnterpriseSettingsUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *OrganizationEnterpriseSettingsUpsertOne) UpdateUpdatedAt() *OrganizationEnterpriseSettingsUpsertOne {
+	return u.Update(func(s *OrganizationEnterpriseSettingsUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *OrganizationEnterpriseSettingsUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for OrganizationEnterpriseSettingsCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *OrganizationEnterpriseSettingsUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *OrganizationEnterpriseSettingsUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: OrganizationEnterpriseSettingsUpsertOne.ID is not supported by MySQL driver. Use OrganizationEnterpriseSettingsUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *OrganizationEnterpriseSettingsUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // OrganizationEnterpriseSettingsCreateBulk is the builder for creating many OrganizationEnterpriseSettings entities in bulk.
 type OrganizationEnterpriseSettingsCreateBulk struct {
 	config
 	err      error
 	builders []*OrganizationEnterpriseSettingsCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the OrganizationEnterpriseSettings entities in the database.
@@ -231,6 +488,7 @@ func (_c *OrganizationEnterpriseSettingsCreateBulk) Save(ctx context.Context) ([
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -277,6 +535,183 @@ func (_c *OrganizationEnterpriseSettingsCreateBulk) Exec(ctx context.Context) er
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *OrganizationEnterpriseSettingsCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.OrganizationEnterpriseSettings.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.OrganizationEnterpriseSettingsUpsert) {
+//			SetSSOEnabled(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *OrganizationEnterpriseSettingsCreateBulk) OnConflict(opts ...sql.ConflictOption) *OrganizationEnterpriseSettingsUpsertBulk {
+	_c.conflict = opts
+	return &OrganizationEnterpriseSettingsUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.OrganizationEnterpriseSettings.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *OrganizationEnterpriseSettingsCreateBulk) OnConflictColumns(columns ...string) *OrganizationEnterpriseSettingsUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &OrganizationEnterpriseSettingsUpsertBulk{
+		create: _c,
+	}
+}
+
+// OrganizationEnterpriseSettingsUpsertBulk is the builder for "upsert"-ing
+// a bulk of OrganizationEnterpriseSettings nodes.
+type OrganizationEnterpriseSettingsUpsertBulk struct {
+	create *OrganizationEnterpriseSettingsCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.OrganizationEnterpriseSettings.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(organizationenterprisesettings.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *OrganizationEnterpriseSettingsUpsertBulk) UpdateNewValues() *OrganizationEnterpriseSettingsUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(organizationenterprisesettings.FieldID)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.OrganizationEnterpriseSettings.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *OrganizationEnterpriseSettingsUpsertBulk) Ignore() *OrganizationEnterpriseSettingsUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *OrganizationEnterpriseSettingsUpsertBulk) DoNothing() *OrganizationEnterpriseSettingsUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the OrganizationEnterpriseSettingsCreateBulk.OnConflict
+// documentation for more info.
+func (u *OrganizationEnterpriseSettingsUpsertBulk) Update(set func(*OrganizationEnterpriseSettingsUpsert)) *OrganizationEnterpriseSettingsUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&OrganizationEnterpriseSettingsUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetSSOEnabled sets the "sso_enabled" field.
+func (u *OrganizationEnterpriseSettingsUpsertBulk) SetSSOEnabled(v bool) *OrganizationEnterpriseSettingsUpsertBulk {
+	return u.Update(func(s *OrganizationEnterpriseSettingsUpsert) {
+		s.SetSSOEnabled(v)
+	})
+}
+
+// UpdateSSOEnabled sets the "sso_enabled" field to the value that was provided on create.
+func (u *OrganizationEnterpriseSettingsUpsertBulk) UpdateSSOEnabled() *OrganizationEnterpriseSettingsUpsertBulk {
+	return u.Update(func(s *OrganizationEnterpriseSettingsUpsert) {
+		s.UpdateSSOEnabled()
+	})
+}
+
+// SetScimEnabled sets the "scim_enabled" field.
+func (u *OrganizationEnterpriseSettingsUpsertBulk) SetScimEnabled(v bool) *OrganizationEnterpriseSettingsUpsertBulk {
+	return u.Update(func(s *OrganizationEnterpriseSettingsUpsert) {
+		s.SetScimEnabled(v)
+	})
+}
+
+// UpdateScimEnabled sets the "scim_enabled" field to the value that was provided on create.
+func (u *OrganizationEnterpriseSettingsUpsertBulk) UpdateScimEnabled() *OrganizationEnterpriseSettingsUpsertBulk {
+	return u.Update(func(s *OrganizationEnterpriseSettingsUpsert) {
+		s.UpdateScimEnabled()
+	})
+}
+
+// SetWhitelabelSettings sets the "whitelabel_settings" field.
+func (u *OrganizationEnterpriseSettingsUpsertBulk) SetWhitelabelSettings(v whitelabel.Settings) *OrganizationEnterpriseSettingsUpsertBulk {
+	return u.Update(func(s *OrganizationEnterpriseSettingsUpsert) {
+		s.SetWhitelabelSettings(v)
+	})
+}
+
+// UpdateWhitelabelSettings sets the "whitelabel_settings" field to the value that was provided on create.
+func (u *OrganizationEnterpriseSettingsUpsertBulk) UpdateWhitelabelSettings() *OrganizationEnterpriseSettingsUpsertBulk {
+	return u.Update(func(s *OrganizationEnterpriseSettingsUpsert) {
+		s.UpdateWhitelabelSettings()
+	})
+}
+
+// ClearWhitelabelSettings clears the value of the "whitelabel_settings" field.
+func (u *OrganizationEnterpriseSettingsUpsertBulk) ClearWhitelabelSettings() *OrganizationEnterpriseSettingsUpsertBulk {
+	return u.Update(func(s *OrganizationEnterpriseSettingsUpsert) {
+		s.ClearWhitelabelSettings()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *OrganizationEnterpriseSettingsUpsertBulk) SetUpdatedAt(v time.Time) *OrganizationEnterpriseSettingsUpsertBulk {
+	return u.Update(func(s *OrganizationEnterpriseSettingsUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *OrganizationEnterpriseSettingsUpsertBulk) UpdateUpdatedAt() *OrganizationEnterpriseSettingsUpsertBulk {
+	return u.Update(func(s *OrganizationEnterpriseSettingsUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *OrganizationEnterpriseSettingsUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the OrganizationEnterpriseSettingsCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for OrganizationEnterpriseSettingsCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *OrganizationEnterpriseSettingsUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

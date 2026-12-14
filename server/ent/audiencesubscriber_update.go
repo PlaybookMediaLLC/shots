@@ -18,8 +18,9 @@ import (
 // AudienceSubscriberUpdate is the builder for updating AudienceSubscriber entities.
 type AudienceSubscriberUpdate struct {
 	config
-	hooks    []Hook
-	mutation *AudienceSubscriberMutation
+	hooks     []Hook
+	mutation  *AudienceSubscriberMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the AudienceSubscriberUpdate builder.
@@ -169,6 +170,12 @@ func (_u *AudienceSubscriberUpdate) defaults() {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *AudienceSubscriberUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *AudienceSubscriberUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *AudienceSubscriberUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(audiencesubscriber.Table, audiencesubscriber.Columns, sqlgraph.NewFieldSpec(audiencesubscriber.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -208,6 +215,7 @@ func (_u *AudienceSubscriberUpdate) sqlSave(ctx context.Context) (_node int, err
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(audiencesubscriber.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{audiencesubscriber.Label}
@@ -223,9 +231,10 @@ func (_u *AudienceSubscriberUpdate) sqlSave(ctx context.Context) (_node int, err
 // AudienceSubscriberUpdateOne is the builder for updating a single AudienceSubscriber entity.
 type AudienceSubscriberUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *AudienceSubscriberMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *AudienceSubscriberMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetEmail sets the "email" field.
@@ -382,6 +391,12 @@ func (_u *AudienceSubscriberUpdateOne) defaults() {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *AudienceSubscriberUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *AudienceSubscriberUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *AudienceSubscriberUpdateOne) sqlSave(ctx context.Context) (_node *AudienceSubscriber, err error) {
 	_spec := sqlgraph.NewUpdateSpec(audiencesubscriber.Table, audiencesubscriber.Columns, sqlgraph.NewFieldSpec(audiencesubscriber.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -438,6 +453,7 @@ func (_u *AudienceSubscriberUpdateOne) sqlSave(ctx context.Context) (_node *Audi
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(audiencesubscriber.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &AudienceSubscriber{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

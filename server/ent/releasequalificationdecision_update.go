@@ -17,8 +17,9 @@ import (
 // ReleaseQualificationDecisionUpdate is the builder for updating ReleaseQualificationDecision entities.
 type ReleaseQualificationDecisionUpdate struct {
 	config
-	hooks    []Hook
-	mutation *ReleaseQualificationDecisionMutation
+	hooks     []Hook
+	mutation  *ReleaseQualificationDecisionMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the ReleaseQualificationDecisionUpdate builder.
@@ -59,6 +60,12 @@ func (_u *ReleaseQualificationDecisionUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *ReleaseQualificationDecisionUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ReleaseQualificationDecisionUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *ReleaseQualificationDecisionUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(releasequalificationdecision.Table, releasequalificationdecision.Columns, sqlgraph.NewFieldSpec(releasequalificationdecision.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -71,6 +78,7 @@ func (_u *ReleaseQualificationDecisionUpdate) sqlSave(ctx context.Context) (_nod
 	if _u.mutation.RevisitAtCleared() {
 		_spec.ClearField(releasequalificationdecision.FieldRevisitAt, field.TypeTime)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{releasequalificationdecision.Label}
@@ -86,9 +94,10 @@ func (_u *ReleaseQualificationDecisionUpdate) sqlSave(ctx context.Context) (_nod
 // ReleaseQualificationDecisionUpdateOne is the builder for updating a single ReleaseQualificationDecision entity.
 type ReleaseQualificationDecisionUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *ReleaseQualificationDecisionMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *ReleaseQualificationDecisionMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Mutation returns the ReleaseQualificationDecisionMutation object of the builder.
@@ -136,6 +145,12 @@ func (_u *ReleaseQualificationDecisionUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *ReleaseQualificationDecisionUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ReleaseQualificationDecisionUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *ReleaseQualificationDecisionUpdateOne) sqlSave(ctx context.Context) (_node *ReleaseQualificationDecision, err error) {
 	_spec := sqlgraph.NewUpdateSpec(releasequalificationdecision.Table, releasequalificationdecision.Columns, sqlgraph.NewFieldSpec(releasequalificationdecision.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -165,6 +180,7 @@ func (_u *ReleaseQualificationDecisionUpdateOne) sqlSave(ctx context.Context) (_
 	if _u.mutation.RevisitAtCleared() {
 		_spec.ClearField(releasequalificationdecision.FieldRevisitAt, field.TypeTime)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &ReleaseQualificationDecision{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

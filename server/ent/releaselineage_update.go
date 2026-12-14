@@ -17,8 +17,9 @@ import (
 // ReleaseLineageUpdate is the builder for updating ReleaseLineage entities.
 type ReleaseLineageUpdate struct {
 	config
-	hooks    []Hook
-	mutation *ReleaseLineageMutation
+	hooks     []Hook
+	mutation  *ReleaseLineageMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the ReleaseLineageUpdate builder.
@@ -59,6 +60,12 @@ func (_u *ReleaseLineageUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *ReleaseLineageUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ReleaseLineageUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *ReleaseLineageUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(releaselineage.Table, releaselineage.Columns, sqlgraph.NewFieldSpec(releaselineage.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -68,6 +75,7 @@ func (_u *ReleaseLineageUpdate) sqlSave(ctx context.Context) (_node int, err err
 			}
 		}
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{releaselineage.Label}
@@ -83,9 +91,10 @@ func (_u *ReleaseLineageUpdate) sqlSave(ctx context.Context) (_node int, err err
 // ReleaseLineageUpdateOne is the builder for updating a single ReleaseLineage entity.
 type ReleaseLineageUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *ReleaseLineageMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *ReleaseLineageMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Mutation returns the ReleaseLineageMutation object of the builder.
@@ -133,6 +142,12 @@ func (_u *ReleaseLineageUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *ReleaseLineageUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ReleaseLineageUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *ReleaseLineageUpdateOne) sqlSave(ctx context.Context) (_node *ReleaseLineage, err error) {
 	_spec := sqlgraph.NewUpdateSpec(releaselineage.Table, releaselineage.Columns, sqlgraph.NewFieldSpec(releaselineage.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -159,6 +174,7 @@ func (_u *ReleaseLineageUpdateOne) sqlSave(ctx context.Context) (_node *ReleaseL
 			}
 		}
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &ReleaseLineage{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

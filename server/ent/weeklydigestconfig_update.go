@@ -19,8 +19,9 @@ import (
 // WeeklyDigestConfigUpdate is the builder for updating WeeklyDigestConfig entities.
 type WeeklyDigestConfigUpdate struct {
 	config
-	hooks    []Hook
-	mutation *WeeklyDigestConfigMutation
+	hooks     []Hook
+	mutation  *WeeklyDigestConfigMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the WeeklyDigestConfigUpdate builder.
@@ -289,6 +290,12 @@ func (_u *WeeklyDigestConfigUpdate) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *WeeklyDigestConfigUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *WeeklyDigestConfigUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *WeeklyDigestConfigUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -360,6 +367,7 @@ func (_u *WeeklyDigestConfigUpdate) sqlSave(ctx context.Context) (_node int, err
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(weeklydigestconfig.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{weeklydigestconfig.Label}
@@ -375,9 +383,10 @@ func (_u *WeeklyDigestConfigUpdate) sqlSave(ctx context.Context) (_node int, err
 // WeeklyDigestConfigUpdateOne is the builder for updating a single WeeklyDigestConfig entity.
 type WeeklyDigestConfigUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *WeeklyDigestConfigMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *WeeklyDigestConfigMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetEnabled sets the "enabled" field.
@@ -653,6 +662,12 @@ func (_u *WeeklyDigestConfigUpdateOne) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *WeeklyDigestConfigUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *WeeklyDigestConfigUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *WeeklyDigestConfigUpdateOne) sqlSave(ctx context.Context) (_node *WeeklyDigestConfig, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -741,6 +756,7 @@ func (_u *WeeklyDigestConfigUpdateOne) sqlSave(ctx context.Context) (_node *Week
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(weeklydigestconfig.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &WeeklyDigestConfig{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

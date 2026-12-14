@@ -17,8 +17,9 @@ import (
 // ReleaseAutomationVersionUpdate is the builder for updating ReleaseAutomationVersion entities.
 type ReleaseAutomationVersionUpdate struct {
 	config
-	hooks    []Hook
-	mutation *ReleaseAutomationVersionMutation
+	hooks     []Hook
+	mutation  *ReleaseAutomationVersionMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the ReleaseAutomationVersionUpdate builder.
@@ -59,6 +60,12 @@ func (_u *ReleaseAutomationVersionUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *ReleaseAutomationVersionUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ReleaseAutomationVersionUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *ReleaseAutomationVersionUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(releaseautomationversion.Table, releaseautomationversion.Columns, sqlgraph.NewFieldSpec(releaseautomationversion.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -68,6 +75,7 @@ func (_u *ReleaseAutomationVersionUpdate) sqlSave(ctx context.Context) (_node in
 			}
 		}
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{releaseautomationversion.Label}
@@ -83,9 +91,10 @@ func (_u *ReleaseAutomationVersionUpdate) sqlSave(ctx context.Context) (_node in
 // ReleaseAutomationVersionUpdateOne is the builder for updating a single ReleaseAutomationVersion entity.
 type ReleaseAutomationVersionUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *ReleaseAutomationVersionMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *ReleaseAutomationVersionMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Mutation returns the ReleaseAutomationVersionMutation object of the builder.
@@ -133,6 +142,12 @@ func (_u *ReleaseAutomationVersionUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *ReleaseAutomationVersionUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ReleaseAutomationVersionUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *ReleaseAutomationVersionUpdateOne) sqlSave(ctx context.Context) (_node *ReleaseAutomationVersion, err error) {
 	_spec := sqlgraph.NewUpdateSpec(releaseautomationversion.Table, releaseautomationversion.Columns, sqlgraph.NewFieldSpec(releaseautomationversion.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -159,6 +174,7 @@ func (_u *ReleaseAutomationVersionUpdateOne) sqlSave(ctx context.Context) (_node
 			}
 		}
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &ReleaseAutomationVersion{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

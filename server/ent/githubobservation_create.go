@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/githubobservation"
@@ -19,6 +21,7 @@ type GitHubObservationCreate struct {
 	config
 	mutation *GitHubObservationMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -332,6 +335,7 @@ func (_c *GitHubObservationCreate) createSpec() (*GitHubObservation, *sqlgraph.C
 		_node = &GitHubObservation{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(githubobservation.Table, sqlgraph.NewFieldSpec(githubobservation.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -407,11 +411,388 @@ func (_c *GitHubObservationCreate) createSpec() (*GitHubObservation, *sqlgraph.C
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.GitHubObservation.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.GitHubObservationUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *GitHubObservationCreate) OnConflict(opts ...sql.ConflictOption) *GitHubObservationUpsertOne {
+	_c.conflict = opts
+	return &GitHubObservationUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.GitHubObservation.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *GitHubObservationCreate) OnConflictColumns(columns ...string) *GitHubObservationUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &GitHubObservationUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// GitHubObservationUpsertOne is the builder for "upsert"-ing
+	//  one GitHubObservation node.
+	GitHubObservationUpsertOne struct {
+		create *GitHubObservationCreate
+	}
+
+	// GitHubObservationUpsert is the "OnConflict" setter.
+	GitHubObservationUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetEnrichment sets the "enrichment" field.
+func (u *GitHubObservationUpsert) SetEnrichment(v *releaseautomation.GitHubEvidence) *GitHubObservationUpsert {
+	u.Set(githubobservation.FieldEnrichment, v)
+	return u
+}
+
+// UpdateEnrichment sets the "enrichment" field to the value that was provided on create.
+func (u *GitHubObservationUpsert) UpdateEnrichment() *GitHubObservationUpsert {
+	u.SetExcluded(githubobservation.FieldEnrichment)
+	return u
+}
+
+// ClearEnrichment clears the value of the "enrichment" field.
+func (u *GitHubObservationUpsert) ClearEnrichment() *GitHubObservationUpsert {
+	u.SetNull(githubobservation.FieldEnrichment)
+	return u
+}
+
+// SetStatus sets the "status" field.
+func (u *GitHubObservationUpsert) SetStatus(v string) *GitHubObservationUpsert {
+	u.Set(githubobservation.FieldStatus, v)
+	return u
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *GitHubObservationUpsert) UpdateStatus() *GitHubObservationUpsert {
+	u.SetExcluded(githubobservation.FieldStatus)
+	return u
+}
+
+// SetDecision sets the "decision" field.
+func (u *GitHubObservationUpsert) SetDecision(v releaseautomation.ProductionDecision) *GitHubObservationUpsert {
+	u.Set(githubobservation.FieldDecision, v)
+	return u
+}
+
+// UpdateDecision sets the "decision" field to the value that was provided on create.
+func (u *GitHubObservationUpsert) UpdateDecision() *GitHubObservationUpsert {
+	u.SetExcluded(githubobservation.FieldDecision)
+	return u
+}
+
+// SetEventID sets the "event_id" field.
+func (u *GitHubObservationUpsert) SetEventID(v string) *GitHubObservationUpsert {
+	u.Set(githubobservation.FieldEventID, v)
+	return u
+}
+
+// UpdateEventID sets the "event_id" field to the value that was provided on create.
+func (u *GitHubObservationUpsert) UpdateEventID() *GitHubObservationUpsert {
+	u.SetExcluded(githubobservation.FieldEventID)
+	return u
+}
+
+// ClearEventID clears the value of the "event_id" field.
+func (u *GitHubObservationUpsert) ClearEventID() *GitHubObservationUpsert {
+	u.SetNull(githubobservation.FieldEventID)
+	return u
+}
+
+// SetDuplicateCount sets the "duplicate_count" field.
+func (u *GitHubObservationUpsert) SetDuplicateCount(v int) *GitHubObservationUpsert {
+	u.Set(githubobservation.FieldDuplicateCount, v)
+	return u
+}
+
+// UpdateDuplicateCount sets the "duplicate_count" field to the value that was provided on create.
+func (u *GitHubObservationUpsert) UpdateDuplicateCount() *GitHubObservationUpsert {
+	u.SetExcluded(githubobservation.FieldDuplicateCount)
+	return u
+}
+
+// AddDuplicateCount adds v to the "duplicate_count" field.
+func (u *GitHubObservationUpsert) AddDuplicateCount(v int) *GitHubObservationUpsert {
+	u.Add(githubobservation.FieldDuplicateCount, v)
+	return u
+}
+
+// SetProcessedAt sets the "processed_at" field.
+func (u *GitHubObservationUpsert) SetProcessedAt(v time.Time) *GitHubObservationUpsert {
+	u.Set(githubobservation.FieldProcessedAt, v)
+	return u
+}
+
+// UpdateProcessedAt sets the "processed_at" field to the value that was provided on create.
+func (u *GitHubObservationUpsert) UpdateProcessedAt() *GitHubObservationUpsert {
+	u.SetExcluded(githubobservation.FieldProcessedAt)
+	return u
+}
+
+// ClearProcessedAt clears the value of the "processed_at" field.
+func (u *GitHubObservationUpsert) ClearProcessedAt() *GitHubObservationUpsert {
+	u.SetNull(githubobservation.FieldProcessedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.GitHubObservation.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(githubobservation.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *GitHubObservationUpsertOne) UpdateNewValues() *GitHubObservationUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(githubobservation.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(githubobservation.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.SourceAppID(); exists {
+			s.SetIgnore(githubobservation.FieldSourceAppID)
+		}
+		if _, exists := u.create.mutation.SemanticKey(); exists {
+			s.SetIgnore(githubobservation.FieldSemanticKey)
+		}
+		if _, exists := u.create.mutation.ObjectKey(); exists {
+			s.SetIgnore(githubobservation.FieldObjectKey)
+		}
+		if _, exists := u.create.mutation.DeliveryID(); exists {
+			s.SetIgnore(githubobservation.FieldDeliveryID)
+		}
+		if _, exists := u.create.mutation.Evidence(); exists {
+			s.SetIgnore(githubobservation.FieldEvidence)
+		}
+		if _, exists := u.create.mutation.PolicyID(); exists {
+			s.SetIgnore(githubobservation.FieldPolicyID)
+		}
+		if _, exists := u.create.mutation.WorkflowVersionID(); exists {
+			s.SetIgnore(githubobservation.FieldWorkflowVersionID)
+		}
+		if _, exists := u.create.mutation.Origin(); exists {
+			s.SetIgnore(githubobservation.FieldOrigin)
+		}
+		if _, exists := u.create.mutation.OccurredAt(); exists {
+			s.SetIgnore(githubobservation.FieldOccurredAt)
+		}
+		if _, exists := u.create.mutation.ReceivedAt(); exists {
+			s.SetIgnore(githubobservation.FieldReceivedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.GitHubObservation.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *GitHubObservationUpsertOne) Ignore() *GitHubObservationUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *GitHubObservationUpsertOne) DoNothing() *GitHubObservationUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the GitHubObservationCreate.OnConflict
+// documentation for more info.
+func (u *GitHubObservationUpsertOne) Update(set func(*GitHubObservationUpsert)) *GitHubObservationUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&GitHubObservationUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetEnrichment sets the "enrichment" field.
+func (u *GitHubObservationUpsertOne) SetEnrichment(v *releaseautomation.GitHubEvidence) *GitHubObservationUpsertOne {
+	return u.Update(func(s *GitHubObservationUpsert) {
+		s.SetEnrichment(v)
+	})
+}
+
+// UpdateEnrichment sets the "enrichment" field to the value that was provided on create.
+func (u *GitHubObservationUpsertOne) UpdateEnrichment() *GitHubObservationUpsertOne {
+	return u.Update(func(s *GitHubObservationUpsert) {
+		s.UpdateEnrichment()
+	})
+}
+
+// ClearEnrichment clears the value of the "enrichment" field.
+func (u *GitHubObservationUpsertOne) ClearEnrichment() *GitHubObservationUpsertOne {
+	return u.Update(func(s *GitHubObservationUpsert) {
+		s.ClearEnrichment()
+	})
+}
+
+// SetStatus sets the "status" field.
+func (u *GitHubObservationUpsertOne) SetStatus(v string) *GitHubObservationUpsertOne {
+	return u.Update(func(s *GitHubObservationUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *GitHubObservationUpsertOne) UpdateStatus() *GitHubObservationUpsertOne {
+	return u.Update(func(s *GitHubObservationUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetDecision sets the "decision" field.
+func (u *GitHubObservationUpsertOne) SetDecision(v releaseautomation.ProductionDecision) *GitHubObservationUpsertOne {
+	return u.Update(func(s *GitHubObservationUpsert) {
+		s.SetDecision(v)
+	})
+}
+
+// UpdateDecision sets the "decision" field to the value that was provided on create.
+func (u *GitHubObservationUpsertOne) UpdateDecision() *GitHubObservationUpsertOne {
+	return u.Update(func(s *GitHubObservationUpsert) {
+		s.UpdateDecision()
+	})
+}
+
+// SetEventID sets the "event_id" field.
+func (u *GitHubObservationUpsertOne) SetEventID(v string) *GitHubObservationUpsertOne {
+	return u.Update(func(s *GitHubObservationUpsert) {
+		s.SetEventID(v)
+	})
+}
+
+// UpdateEventID sets the "event_id" field to the value that was provided on create.
+func (u *GitHubObservationUpsertOne) UpdateEventID() *GitHubObservationUpsertOne {
+	return u.Update(func(s *GitHubObservationUpsert) {
+		s.UpdateEventID()
+	})
+}
+
+// ClearEventID clears the value of the "event_id" field.
+func (u *GitHubObservationUpsertOne) ClearEventID() *GitHubObservationUpsertOne {
+	return u.Update(func(s *GitHubObservationUpsert) {
+		s.ClearEventID()
+	})
+}
+
+// SetDuplicateCount sets the "duplicate_count" field.
+func (u *GitHubObservationUpsertOne) SetDuplicateCount(v int) *GitHubObservationUpsertOne {
+	return u.Update(func(s *GitHubObservationUpsert) {
+		s.SetDuplicateCount(v)
+	})
+}
+
+// AddDuplicateCount adds v to the "duplicate_count" field.
+func (u *GitHubObservationUpsertOne) AddDuplicateCount(v int) *GitHubObservationUpsertOne {
+	return u.Update(func(s *GitHubObservationUpsert) {
+		s.AddDuplicateCount(v)
+	})
+}
+
+// UpdateDuplicateCount sets the "duplicate_count" field to the value that was provided on create.
+func (u *GitHubObservationUpsertOne) UpdateDuplicateCount() *GitHubObservationUpsertOne {
+	return u.Update(func(s *GitHubObservationUpsert) {
+		s.UpdateDuplicateCount()
+	})
+}
+
+// SetProcessedAt sets the "processed_at" field.
+func (u *GitHubObservationUpsertOne) SetProcessedAt(v time.Time) *GitHubObservationUpsertOne {
+	return u.Update(func(s *GitHubObservationUpsert) {
+		s.SetProcessedAt(v)
+	})
+}
+
+// UpdateProcessedAt sets the "processed_at" field to the value that was provided on create.
+func (u *GitHubObservationUpsertOne) UpdateProcessedAt() *GitHubObservationUpsertOne {
+	return u.Update(func(s *GitHubObservationUpsert) {
+		s.UpdateProcessedAt()
+	})
+}
+
+// ClearProcessedAt clears the value of the "processed_at" field.
+func (u *GitHubObservationUpsertOne) ClearProcessedAt() *GitHubObservationUpsertOne {
+	return u.Update(func(s *GitHubObservationUpsert) {
+		s.ClearProcessedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *GitHubObservationUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for GitHubObservationCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *GitHubObservationUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *GitHubObservationUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: GitHubObservationUpsertOne.ID is not supported by MySQL driver. Use GitHubObservationUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *GitHubObservationUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // GitHubObservationCreateBulk is the builder for creating many GitHubObservation entities in bulk.
 type GitHubObservationCreateBulk struct {
 	config
 	err      error
 	builders []*GitHubObservationCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the GitHubObservation entities in the database.
@@ -441,6 +822,7 @@ func (_c *GitHubObservationCreateBulk) Save(ctx context.Context) ([]*GitHubObser
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -487,6 +869,265 @@ func (_c *GitHubObservationCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *GitHubObservationCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.GitHubObservation.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.GitHubObservationUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *GitHubObservationCreateBulk) OnConflict(opts ...sql.ConflictOption) *GitHubObservationUpsertBulk {
+	_c.conflict = opts
+	return &GitHubObservationUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.GitHubObservation.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *GitHubObservationCreateBulk) OnConflictColumns(columns ...string) *GitHubObservationUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &GitHubObservationUpsertBulk{
+		create: _c,
+	}
+}
+
+// GitHubObservationUpsertBulk is the builder for "upsert"-ing
+// a bulk of GitHubObservation nodes.
+type GitHubObservationUpsertBulk struct {
+	create *GitHubObservationCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.GitHubObservation.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(githubobservation.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *GitHubObservationUpsertBulk) UpdateNewValues() *GitHubObservationUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(githubobservation.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(githubobservation.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.SourceAppID(); exists {
+				s.SetIgnore(githubobservation.FieldSourceAppID)
+			}
+			if _, exists := b.mutation.SemanticKey(); exists {
+				s.SetIgnore(githubobservation.FieldSemanticKey)
+			}
+			if _, exists := b.mutation.ObjectKey(); exists {
+				s.SetIgnore(githubobservation.FieldObjectKey)
+			}
+			if _, exists := b.mutation.DeliveryID(); exists {
+				s.SetIgnore(githubobservation.FieldDeliveryID)
+			}
+			if _, exists := b.mutation.Evidence(); exists {
+				s.SetIgnore(githubobservation.FieldEvidence)
+			}
+			if _, exists := b.mutation.PolicyID(); exists {
+				s.SetIgnore(githubobservation.FieldPolicyID)
+			}
+			if _, exists := b.mutation.WorkflowVersionID(); exists {
+				s.SetIgnore(githubobservation.FieldWorkflowVersionID)
+			}
+			if _, exists := b.mutation.Origin(); exists {
+				s.SetIgnore(githubobservation.FieldOrigin)
+			}
+			if _, exists := b.mutation.OccurredAt(); exists {
+				s.SetIgnore(githubobservation.FieldOccurredAt)
+			}
+			if _, exists := b.mutation.ReceivedAt(); exists {
+				s.SetIgnore(githubobservation.FieldReceivedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.GitHubObservation.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *GitHubObservationUpsertBulk) Ignore() *GitHubObservationUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *GitHubObservationUpsertBulk) DoNothing() *GitHubObservationUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the GitHubObservationCreateBulk.OnConflict
+// documentation for more info.
+func (u *GitHubObservationUpsertBulk) Update(set func(*GitHubObservationUpsert)) *GitHubObservationUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&GitHubObservationUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetEnrichment sets the "enrichment" field.
+func (u *GitHubObservationUpsertBulk) SetEnrichment(v *releaseautomation.GitHubEvidence) *GitHubObservationUpsertBulk {
+	return u.Update(func(s *GitHubObservationUpsert) {
+		s.SetEnrichment(v)
+	})
+}
+
+// UpdateEnrichment sets the "enrichment" field to the value that was provided on create.
+func (u *GitHubObservationUpsertBulk) UpdateEnrichment() *GitHubObservationUpsertBulk {
+	return u.Update(func(s *GitHubObservationUpsert) {
+		s.UpdateEnrichment()
+	})
+}
+
+// ClearEnrichment clears the value of the "enrichment" field.
+func (u *GitHubObservationUpsertBulk) ClearEnrichment() *GitHubObservationUpsertBulk {
+	return u.Update(func(s *GitHubObservationUpsert) {
+		s.ClearEnrichment()
+	})
+}
+
+// SetStatus sets the "status" field.
+func (u *GitHubObservationUpsertBulk) SetStatus(v string) *GitHubObservationUpsertBulk {
+	return u.Update(func(s *GitHubObservationUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *GitHubObservationUpsertBulk) UpdateStatus() *GitHubObservationUpsertBulk {
+	return u.Update(func(s *GitHubObservationUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetDecision sets the "decision" field.
+func (u *GitHubObservationUpsertBulk) SetDecision(v releaseautomation.ProductionDecision) *GitHubObservationUpsertBulk {
+	return u.Update(func(s *GitHubObservationUpsert) {
+		s.SetDecision(v)
+	})
+}
+
+// UpdateDecision sets the "decision" field to the value that was provided on create.
+func (u *GitHubObservationUpsertBulk) UpdateDecision() *GitHubObservationUpsertBulk {
+	return u.Update(func(s *GitHubObservationUpsert) {
+		s.UpdateDecision()
+	})
+}
+
+// SetEventID sets the "event_id" field.
+func (u *GitHubObservationUpsertBulk) SetEventID(v string) *GitHubObservationUpsertBulk {
+	return u.Update(func(s *GitHubObservationUpsert) {
+		s.SetEventID(v)
+	})
+}
+
+// UpdateEventID sets the "event_id" field to the value that was provided on create.
+func (u *GitHubObservationUpsertBulk) UpdateEventID() *GitHubObservationUpsertBulk {
+	return u.Update(func(s *GitHubObservationUpsert) {
+		s.UpdateEventID()
+	})
+}
+
+// ClearEventID clears the value of the "event_id" field.
+func (u *GitHubObservationUpsertBulk) ClearEventID() *GitHubObservationUpsertBulk {
+	return u.Update(func(s *GitHubObservationUpsert) {
+		s.ClearEventID()
+	})
+}
+
+// SetDuplicateCount sets the "duplicate_count" field.
+func (u *GitHubObservationUpsertBulk) SetDuplicateCount(v int) *GitHubObservationUpsertBulk {
+	return u.Update(func(s *GitHubObservationUpsert) {
+		s.SetDuplicateCount(v)
+	})
+}
+
+// AddDuplicateCount adds v to the "duplicate_count" field.
+func (u *GitHubObservationUpsertBulk) AddDuplicateCount(v int) *GitHubObservationUpsertBulk {
+	return u.Update(func(s *GitHubObservationUpsert) {
+		s.AddDuplicateCount(v)
+	})
+}
+
+// UpdateDuplicateCount sets the "duplicate_count" field to the value that was provided on create.
+func (u *GitHubObservationUpsertBulk) UpdateDuplicateCount() *GitHubObservationUpsertBulk {
+	return u.Update(func(s *GitHubObservationUpsert) {
+		s.UpdateDuplicateCount()
+	})
+}
+
+// SetProcessedAt sets the "processed_at" field.
+func (u *GitHubObservationUpsertBulk) SetProcessedAt(v time.Time) *GitHubObservationUpsertBulk {
+	return u.Update(func(s *GitHubObservationUpsert) {
+		s.SetProcessedAt(v)
+	})
+}
+
+// UpdateProcessedAt sets the "processed_at" field to the value that was provided on create.
+func (u *GitHubObservationUpsertBulk) UpdateProcessedAt() *GitHubObservationUpsertBulk {
+	return u.Update(func(s *GitHubObservationUpsert) {
+		s.UpdateProcessedAt()
+	})
+}
+
+// ClearProcessedAt clears the value of the "processed_at" field.
+func (u *GitHubObservationUpsertBulk) ClearProcessedAt() *GitHubObservationUpsertBulk {
+	return u.Update(func(s *GitHubObservationUpsert) {
+		s.ClearProcessedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *GitHubObservationUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the GitHubObservationCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for GitHubObservationCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *GitHubObservationUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

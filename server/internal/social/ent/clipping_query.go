@@ -29,6 +29,7 @@ type ClippingQuery struct {
 	withOrganization *OrganizationQuery
 	withClips        *ClippingClipQuery
 	modifiers        []func(*sql.Selector)
+	withNamedClips   map[string]*ClippingClipQuery
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -449,6 +450,13 @@ func (_q *ClippingQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Cli
 			return nil, err
 		}
 	}
+	for name, query := range _q.withNamedClips {
+		if err := _q.loadClips(ctx, query, nodes,
+			func(n *Clipping) { n.appendNamedClips(name) },
+			func(n *Clipping, e *ClippingClip) { n.appendNamedClips(name, e) }); err != nil {
+			return nil, err
+		}
+	}
 	return nodes, nil
 }
 
@@ -632,6 +640,20 @@ func (_q *ClippingQuery) ForShare(opts ...sql.LockOption) *ClippingQuery {
 func (_q *ClippingQuery) Modify(modifiers ...func(s *sql.Selector)) *ClippingSelect {
 	_q.modifiers = append(_q.modifiers, modifiers...)
 	return _q.Select()
+}
+
+// WithNamedClips tells the query-builder to eager-load the nodes that are connected to the "clips"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *ClippingQuery) WithNamedClips(name string, opts ...func(*ClippingClipQuery)) *ClippingQuery {
+	query := (&ClippingClipClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedClips == nil {
+		_q.withNamedClips = make(map[string]*ClippingClipQuery)
+	}
+	_q.withNamedClips[name] = query
+	return _q
 }
 
 // ClippingGroupBy is the group-by builder for Clipping entities.

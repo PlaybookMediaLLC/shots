@@ -19,8 +19,9 @@ import (
 // KitRevisionUpdate is the builder for updating KitRevision entities.
 type KitRevisionUpdate struct {
 	config
-	hooks    []Hook
-	mutation *KitRevisionMutation
+	hooks     []Hook
+	mutation  *KitRevisionMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the KitRevisionUpdate builder.
@@ -181,6 +182,12 @@ func (_u *KitRevisionUpdate) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *KitRevisionUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *KitRevisionUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *KitRevisionUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -220,6 +227,7 @@ func (_u *KitRevisionUpdate) sqlSave(ctx context.Context) (_node int, err error)
 	if _u.mutation.PreparedAtCleared() {
 		_spec.ClearField(kitrevision.FieldPreparedAt, field.TypeTime)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{kitrevision.Label}
@@ -235,9 +243,10 @@ func (_u *KitRevisionUpdate) sqlSave(ctx context.Context) (_node int, err error)
 // KitRevisionUpdateOne is the builder for updating a single KitRevision entity.
 type KitRevisionUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *KitRevisionMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *KitRevisionMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetState sets the "state" field.
@@ -405,6 +414,12 @@ func (_u *KitRevisionUpdateOne) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *KitRevisionUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *KitRevisionUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *KitRevisionUpdateOne) sqlSave(ctx context.Context) (_node *KitRevision, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -461,6 +476,7 @@ func (_u *KitRevisionUpdateOne) sqlSave(ctx context.Context) (_node *KitRevision
 	if _u.mutation.PreparedAtCleared() {
 		_spec.ClearField(kitrevision.FieldPreparedAt, field.TypeTime)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &KitRevision{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

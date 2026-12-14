@@ -19,8 +19,9 @@ import (
 // DeploymentEventUpdate is the builder for updating DeploymentEvent entities.
 type DeploymentEventUpdate struct {
 	config
-	hooks    []Hook
-	mutation *DeploymentEventMutation
+	hooks     []Hook
+	mutation  *DeploymentEventMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the DeploymentEventUpdate builder.
@@ -186,6 +187,12 @@ func (_u *DeploymentEventUpdate) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *DeploymentEventUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *DeploymentEventUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *DeploymentEventUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -233,6 +240,7 @@ func (_u *DeploymentEventUpdate) sqlSave(ctx context.Context) (_node int, err er
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(deploymentevent.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{deploymentevent.Label}
@@ -248,9 +256,10 @@ func (_u *DeploymentEventUpdate) sqlSave(ctx context.Context) (_node int, err er
 // DeploymentEventUpdateOne is the builder for updating a single DeploymentEvent entity.
 type DeploymentEventUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *DeploymentEventMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *DeploymentEventMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetEnvironment sets the "environment" field.
@@ -423,6 +432,12 @@ func (_u *DeploymentEventUpdateOne) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *DeploymentEventUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *DeploymentEventUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *DeploymentEventUpdateOne) sqlSave(ctx context.Context) (_node *DeploymentEvent, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -487,6 +502,7 @@ func (_u *DeploymentEventUpdateOne) sqlSave(ctx context.Context) (_node *Deploym
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(deploymentevent.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &DeploymentEvent{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

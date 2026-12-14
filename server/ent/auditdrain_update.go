@@ -18,8 +18,9 @@ import (
 // AuditDrainUpdate is the builder for updating AuditDrain entities.
 type AuditDrainUpdate struct {
 	config
-	hooks    []Hook
-	mutation *AuditDrainMutation
+	hooks     []Hook
+	mutation  *AuditDrainMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the AuditDrainUpdate builder.
@@ -155,6 +156,12 @@ func (_u *AuditDrainUpdate) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *AuditDrainUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *AuditDrainUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *AuditDrainUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -185,6 +192,7 @@ func (_u *AuditDrainUpdate) sqlSave(ctx context.Context) (_node int, err error) 
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(auditdrain.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{auditdrain.Label}
@@ -200,9 +208,10 @@ func (_u *AuditDrainUpdate) sqlSave(ctx context.Context) (_node int, err error) 
 // AuditDrainUpdateOne is the builder for updating a single AuditDrain entity.
 type AuditDrainUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *AuditDrainMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *AuditDrainMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetEnabled sets the "enabled" field.
@@ -345,6 +354,12 @@ func (_u *AuditDrainUpdateOne) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *AuditDrainUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *AuditDrainUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *AuditDrainUpdateOne) sqlSave(ctx context.Context) (_node *AuditDrain, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -392,6 +407,7 @@ func (_u *AuditDrainUpdateOne) sqlSave(ctx context.Context) (_node *AuditDrain, 
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(auditdrain.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &AuditDrain{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

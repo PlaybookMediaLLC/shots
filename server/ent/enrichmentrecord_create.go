@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/enrichmentrecord"
@@ -19,6 +21,7 @@ type EnrichmentRecordCreate struct {
 	config
 	mutation *EnrichmentRecordMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -258,6 +261,7 @@ func (_c *EnrichmentRecordCreate) createSpec() (*EnrichmentRecord, *sqlgraph.Cre
 		_node = &EnrichmentRecord{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(enrichmentrecord.Table, sqlgraph.NewFieldSpec(enrichmentrecord.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -313,11 +317,383 @@ func (_c *EnrichmentRecordCreate) createSpec() (*EnrichmentRecord, *sqlgraph.Cre
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.EnrichmentRecord.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.EnrichmentRecordUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *EnrichmentRecordCreate) OnConflict(opts ...sql.ConflictOption) *EnrichmentRecordUpsertOne {
+	_c.conflict = opts
+	return &EnrichmentRecordUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.EnrichmentRecord.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *EnrichmentRecordCreate) OnConflictColumns(columns ...string) *EnrichmentRecordUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &EnrichmentRecordUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// EnrichmentRecordUpsertOne is the builder for "upsert"-ing
+	//  one EnrichmentRecord node.
+	EnrichmentRecordUpsertOne struct {
+		create *EnrichmentRecordCreate
+	}
+
+	// EnrichmentRecordUpsert is the "OnConflict" setter.
+	EnrichmentRecordUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetValue sets the "value" field.
+func (u *EnrichmentRecordUpsert) SetValue(v json.RawMessage) *EnrichmentRecordUpsert {
+	u.Set(enrichmentrecord.FieldValue, v)
+	return u
+}
+
+// UpdateValue sets the "value" field to the value that was provided on create.
+func (u *EnrichmentRecordUpsert) UpdateValue() *EnrichmentRecordUpsert {
+	u.SetExcluded(enrichmentrecord.FieldValue)
+	return u
+}
+
+// SetConfidence sets the "confidence" field.
+func (u *EnrichmentRecordUpsert) SetConfidence(v float64) *EnrichmentRecordUpsert {
+	u.Set(enrichmentrecord.FieldConfidence, v)
+	return u
+}
+
+// UpdateConfidence sets the "confidence" field to the value that was provided on create.
+func (u *EnrichmentRecordUpsert) UpdateConfidence() *EnrichmentRecordUpsert {
+	u.SetExcluded(enrichmentrecord.FieldConfidence)
+	return u
+}
+
+// AddConfidence adds v to the "confidence" field.
+func (u *EnrichmentRecordUpsert) AddConfidence(v float64) *EnrichmentRecordUpsert {
+	u.Add(enrichmentrecord.FieldConfidence, v)
+	return u
+}
+
+// SetSourceURL sets the "source_url" field.
+func (u *EnrichmentRecordUpsert) SetSourceURL(v string) *EnrichmentRecordUpsert {
+	u.Set(enrichmentrecord.FieldSourceURL, v)
+	return u
+}
+
+// UpdateSourceURL sets the "source_url" field to the value that was provided on create.
+func (u *EnrichmentRecordUpsert) UpdateSourceURL() *EnrichmentRecordUpsert {
+	u.SetExcluded(enrichmentrecord.FieldSourceURL)
+	return u
+}
+
+// ClearSourceURL clears the value of the "source_url" field.
+func (u *EnrichmentRecordUpsert) ClearSourceURL() *EnrichmentRecordUpsert {
+	u.SetNull(enrichmentrecord.FieldSourceURL)
+	return u
+}
+
+// SetFetchedAt sets the "fetched_at" field.
+func (u *EnrichmentRecordUpsert) SetFetchedAt(v time.Time) *EnrichmentRecordUpsert {
+	u.Set(enrichmentrecord.FieldFetchedAt, v)
+	return u
+}
+
+// UpdateFetchedAt sets the "fetched_at" field to the value that was provided on create.
+func (u *EnrichmentRecordUpsert) UpdateFetchedAt() *EnrichmentRecordUpsert {
+	u.SetExcluded(enrichmentrecord.FieldFetchedAt)
+	return u
+}
+
+// SetExpiresAt sets the "expires_at" field.
+func (u *EnrichmentRecordUpsert) SetExpiresAt(v time.Time) *EnrichmentRecordUpsert {
+	u.Set(enrichmentrecord.FieldExpiresAt, v)
+	return u
+}
+
+// UpdateExpiresAt sets the "expires_at" field to the value that was provided on create.
+func (u *EnrichmentRecordUpsert) UpdateExpiresAt() *EnrichmentRecordUpsert {
+	u.SetExcluded(enrichmentrecord.FieldExpiresAt)
+	return u
+}
+
+// SetCostMicros sets the "cost_micros" field.
+func (u *EnrichmentRecordUpsert) SetCostMicros(v int64) *EnrichmentRecordUpsert {
+	u.Set(enrichmentrecord.FieldCostMicros, v)
+	return u
+}
+
+// UpdateCostMicros sets the "cost_micros" field to the value that was provided on create.
+func (u *EnrichmentRecordUpsert) UpdateCostMicros() *EnrichmentRecordUpsert {
+	u.SetExcluded(enrichmentrecord.FieldCostMicros)
+	return u
+}
+
+// AddCostMicros adds v to the "cost_micros" field.
+func (u *EnrichmentRecordUpsert) AddCostMicros(v int64) *EnrichmentRecordUpsert {
+	u.Add(enrichmentrecord.FieldCostMicros, v)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *EnrichmentRecordUpsert) SetUpdatedAt(v time.Time) *EnrichmentRecordUpsert {
+	u.Set(enrichmentrecord.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *EnrichmentRecordUpsert) UpdateUpdatedAt() *EnrichmentRecordUpsert {
+	u.SetExcluded(enrichmentrecord.FieldUpdatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.EnrichmentRecord.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(enrichmentrecord.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *EnrichmentRecordUpsertOne) UpdateNewValues() *EnrichmentRecordUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(enrichmentrecord.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(enrichmentrecord.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.Domain(); exists {
+			s.SetIgnore(enrichmentrecord.FieldDomain)
+		}
+		if _, exists := u.create.mutation.Provider(); exists {
+			s.SetIgnore(enrichmentrecord.FieldProvider)
+		}
+		if _, exists := u.create.mutation.GetField(); exists {
+			s.SetIgnore(enrichmentrecord.FieldField)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(enrichmentrecord.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.EnrichmentRecord.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *EnrichmentRecordUpsertOne) Ignore() *EnrichmentRecordUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *EnrichmentRecordUpsertOne) DoNothing() *EnrichmentRecordUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the EnrichmentRecordCreate.OnConflict
+// documentation for more info.
+func (u *EnrichmentRecordUpsertOne) Update(set func(*EnrichmentRecordUpsert)) *EnrichmentRecordUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&EnrichmentRecordUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetValue sets the "value" field.
+func (u *EnrichmentRecordUpsertOne) SetValue(v json.RawMessage) *EnrichmentRecordUpsertOne {
+	return u.Update(func(s *EnrichmentRecordUpsert) {
+		s.SetValue(v)
+	})
+}
+
+// UpdateValue sets the "value" field to the value that was provided on create.
+func (u *EnrichmentRecordUpsertOne) UpdateValue() *EnrichmentRecordUpsertOne {
+	return u.Update(func(s *EnrichmentRecordUpsert) {
+		s.UpdateValue()
+	})
+}
+
+// SetConfidence sets the "confidence" field.
+func (u *EnrichmentRecordUpsertOne) SetConfidence(v float64) *EnrichmentRecordUpsertOne {
+	return u.Update(func(s *EnrichmentRecordUpsert) {
+		s.SetConfidence(v)
+	})
+}
+
+// AddConfidence adds v to the "confidence" field.
+func (u *EnrichmentRecordUpsertOne) AddConfidence(v float64) *EnrichmentRecordUpsertOne {
+	return u.Update(func(s *EnrichmentRecordUpsert) {
+		s.AddConfidence(v)
+	})
+}
+
+// UpdateConfidence sets the "confidence" field to the value that was provided on create.
+func (u *EnrichmentRecordUpsertOne) UpdateConfidence() *EnrichmentRecordUpsertOne {
+	return u.Update(func(s *EnrichmentRecordUpsert) {
+		s.UpdateConfidence()
+	})
+}
+
+// SetSourceURL sets the "source_url" field.
+func (u *EnrichmentRecordUpsertOne) SetSourceURL(v string) *EnrichmentRecordUpsertOne {
+	return u.Update(func(s *EnrichmentRecordUpsert) {
+		s.SetSourceURL(v)
+	})
+}
+
+// UpdateSourceURL sets the "source_url" field to the value that was provided on create.
+func (u *EnrichmentRecordUpsertOne) UpdateSourceURL() *EnrichmentRecordUpsertOne {
+	return u.Update(func(s *EnrichmentRecordUpsert) {
+		s.UpdateSourceURL()
+	})
+}
+
+// ClearSourceURL clears the value of the "source_url" field.
+func (u *EnrichmentRecordUpsertOne) ClearSourceURL() *EnrichmentRecordUpsertOne {
+	return u.Update(func(s *EnrichmentRecordUpsert) {
+		s.ClearSourceURL()
+	})
+}
+
+// SetFetchedAt sets the "fetched_at" field.
+func (u *EnrichmentRecordUpsertOne) SetFetchedAt(v time.Time) *EnrichmentRecordUpsertOne {
+	return u.Update(func(s *EnrichmentRecordUpsert) {
+		s.SetFetchedAt(v)
+	})
+}
+
+// UpdateFetchedAt sets the "fetched_at" field to the value that was provided on create.
+func (u *EnrichmentRecordUpsertOne) UpdateFetchedAt() *EnrichmentRecordUpsertOne {
+	return u.Update(func(s *EnrichmentRecordUpsert) {
+		s.UpdateFetchedAt()
+	})
+}
+
+// SetExpiresAt sets the "expires_at" field.
+func (u *EnrichmentRecordUpsertOne) SetExpiresAt(v time.Time) *EnrichmentRecordUpsertOne {
+	return u.Update(func(s *EnrichmentRecordUpsert) {
+		s.SetExpiresAt(v)
+	})
+}
+
+// UpdateExpiresAt sets the "expires_at" field to the value that was provided on create.
+func (u *EnrichmentRecordUpsertOne) UpdateExpiresAt() *EnrichmentRecordUpsertOne {
+	return u.Update(func(s *EnrichmentRecordUpsert) {
+		s.UpdateExpiresAt()
+	})
+}
+
+// SetCostMicros sets the "cost_micros" field.
+func (u *EnrichmentRecordUpsertOne) SetCostMicros(v int64) *EnrichmentRecordUpsertOne {
+	return u.Update(func(s *EnrichmentRecordUpsert) {
+		s.SetCostMicros(v)
+	})
+}
+
+// AddCostMicros adds v to the "cost_micros" field.
+func (u *EnrichmentRecordUpsertOne) AddCostMicros(v int64) *EnrichmentRecordUpsertOne {
+	return u.Update(func(s *EnrichmentRecordUpsert) {
+		s.AddCostMicros(v)
+	})
+}
+
+// UpdateCostMicros sets the "cost_micros" field to the value that was provided on create.
+func (u *EnrichmentRecordUpsertOne) UpdateCostMicros() *EnrichmentRecordUpsertOne {
+	return u.Update(func(s *EnrichmentRecordUpsert) {
+		s.UpdateCostMicros()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *EnrichmentRecordUpsertOne) SetUpdatedAt(v time.Time) *EnrichmentRecordUpsertOne {
+	return u.Update(func(s *EnrichmentRecordUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *EnrichmentRecordUpsertOne) UpdateUpdatedAt() *EnrichmentRecordUpsertOne {
+	return u.Update(func(s *EnrichmentRecordUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *EnrichmentRecordUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for EnrichmentRecordCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *EnrichmentRecordUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *EnrichmentRecordUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: EnrichmentRecordUpsertOne.ID is not supported by MySQL driver. Use EnrichmentRecordUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *EnrichmentRecordUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // EnrichmentRecordCreateBulk is the builder for creating many EnrichmentRecord entities in bulk.
 type EnrichmentRecordCreateBulk struct {
 	config
 	err      error
 	builders []*EnrichmentRecordCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the EnrichmentRecord entities in the database.
@@ -347,6 +723,7 @@ func (_c *EnrichmentRecordCreateBulk) Save(ctx context.Context) ([]*EnrichmentRe
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -393,6 +770,254 @@ func (_c *EnrichmentRecordCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *EnrichmentRecordCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.EnrichmentRecord.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.EnrichmentRecordUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *EnrichmentRecordCreateBulk) OnConflict(opts ...sql.ConflictOption) *EnrichmentRecordUpsertBulk {
+	_c.conflict = opts
+	return &EnrichmentRecordUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.EnrichmentRecord.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *EnrichmentRecordCreateBulk) OnConflictColumns(columns ...string) *EnrichmentRecordUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &EnrichmentRecordUpsertBulk{
+		create: _c,
+	}
+}
+
+// EnrichmentRecordUpsertBulk is the builder for "upsert"-ing
+// a bulk of EnrichmentRecord nodes.
+type EnrichmentRecordUpsertBulk struct {
+	create *EnrichmentRecordCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.EnrichmentRecord.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(enrichmentrecord.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *EnrichmentRecordUpsertBulk) UpdateNewValues() *EnrichmentRecordUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(enrichmentrecord.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(enrichmentrecord.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.Domain(); exists {
+				s.SetIgnore(enrichmentrecord.FieldDomain)
+			}
+			if _, exists := b.mutation.Provider(); exists {
+				s.SetIgnore(enrichmentrecord.FieldProvider)
+			}
+			if _, exists := b.mutation.GetField(); exists {
+				s.SetIgnore(enrichmentrecord.FieldField)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(enrichmentrecord.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.EnrichmentRecord.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *EnrichmentRecordUpsertBulk) Ignore() *EnrichmentRecordUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *EnrichmentRecordUpsertBulk) DoNothing() *EnrichmentRecordUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the EnrichmentRecordCreateBulk.OnConflict
+// documentation for more info.
+func (u *EnrichmentRecordUpsertBulk) Update(set func(*EnrichmentRecordUpsert)) *EnrichmentRecordUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&EnrichmentRecordUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetValue sets the "value" field.
+func (u *EnrichmentRecordUpsertBulk) SetValue(v json.RawMessage) *EnrichmentRecordUpsertBulk {
+	return u.Update(func(s *EnrichmentRecordUpsert) {
+		s.SetValue(v)
+	})
+}
+
+// UpdateValue sets the "value" field to the value that was provided on create.
+func (u *EnrichmentRecordUpsertBulk) UpdateValue() *EnrichmentRecordUpsertBulk {
+	return u.Update(func(s *EnrichmentRecordUpsert) {
+		s.UpdateValue()
+	})
+}
+
+// SetConfidence sets the "confidence" field.
+func (u *EnrichmentRecordUpsertBulk) SetConfidence(v float64) *EnrichmentRecordUpsertBulk {
+	return u.Update(func(s *EnrichmentRecordUpsert) {
+		s.SetConfidence(v)
+	})
+}
+
+// AddConfidence adds v to the "confidence" field.
+func (u *EnrichmentRecordUpsertBulk) AddConfidence(v float64) *EnrichmentRecordUpsertBulk {
+	return u.Update(func(s *EnrichmentRecordUpsert) {
+		s.AddConfidence(v)
+	})
+}
+
+// UpdateConfidence sets the "confidence" field to the value that was provided on create.
+func (u *EnrichmentRecordUpsertBulk) UpdateConfidence() *EnrichmentRecordUpsertBulk {
+	return u.Update(func(s *EnrichmentRecordUpsert) {
+		s.UpdateConfidence()
+	})
+}
+
+// SetSourceURL sets the "source_url" field.
+func (u *EnrichmentRecordUpsertBulk) SetSourceURL(v string) *EnrichmentRecordUpsertBulk {
+	return u.Update(func(s *EnrichmentRecordUpsert) {
+		s.SetSourceURL(v)
+	})
+}
+
+// UpdateSourceURL sets the "source_url" field to the value that was provided on create.
+func (u *EnrichmentRecordUpsertBulk) UpdateSourceURL() *EnrichmentRecordUpsertBulk {
+	return u.Update(func(s *EnrichmentRecordUpsert) {
+		s.UpdateSourceURL()
+	})
+}
+
+// ClearSourceURL clears the value of the "source_url" field.
+func (u *EnrichmentRecordUpsertBulk) ClearSourceURL() *EnrichmentRecordUpsertBulk {
+	return u.Update(func(s *EnrichmentRecordUpsert) {
+		s.ClearSourceURL()
+	})
+}
+
+// SetFetchedAt sets the "fetched_at" field.
+func (u *EnrichmentRecordUpsertBulk) SetFetchedAt(v time.Time) *EnrichmentRecordUpsertBulk {
+	return u.Update(func(s *EnrichmentRecordUpsert) {
+		s.SetFetchedAt(v)
+	})
+}
+
+// UpdateFetchedAt sets the "fetched_at" field to the value that was provided on create.
+func (u *EnrichmentRecordUpsertBulk) UpdateFetchedAt() *EnrichmentRecordUpsertBulk {
+	return u.Update(func(s *EnrichmentRecordUpsert) {
+		s.UpdateFetchedAt()
+	})
+}
+
+// SetExpiresAt sets the "expires_at" field.
+func (u *EnrichmentRecordUpsertBulk) SetExpiresAt(v time.Time) *EnrichmentRecordUpsertBulk {
+	return u.Update(func(s *EnrichmentRecordUpsert) {
+		s.SetExpiresAt(v)
+	})
+}
+
+// UpdateExpiresAt sets the "expires_at" field to the value that was provided on create.
+func (u *EnrichmentRecordUpsertBulk) UpdateExpiresAt() *EnrichmentRecordUpsertBulk {
+	return u.Update(func(s *EnrichmentRecordUpsert) {
+		s.UpdateExpiresAt()
+	})
+}
+
+// SetCostMicros sets the "cost_micros" field.
+func (u *EnrichmentRecordUpsertBulk) SetCostMicros(v int64) *EnrichmentRecordUpsertBulk {
+	return u.Update(func(s *EnrichmentRecordUpsert) {
+		s.SetCostMicros(v)
+	})
+}
+
+// AddCostMicros adds v to the "cost_micros" field.
+func (u *EnrichmentRecordUpsertBulk) AddCostMicros(v int64) *EnrichmentRecordUpsertBulk {
+	return u.Update(func(s *EnrichmentRecordUpsert) {
+		s.AddCostMicros(v)
+	})
+}
+
+// UpdateCostMicros sets the "cost_micros" field to the value that was provided on create.
+func (u *EnrichmentRecordUpsertBulk) UpdateCostMicros() *EnrichmentRecordUpsertBulk {
+	return u.Update(func(s *EnrichmentRecordUpsert) {
+		s.UpdateCostMicros()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *EnrichmentRecordUpsertBulk) SetUpdatedAt(v time.Time) *EnrichmentRecordUpsertBulk {
+	return u.Update(func(s *EnrichmentRecordUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *EnrichmentRecordUpsertBulk) UpdateUpdatedAt() *EnrichmentRecordUpsertBulk {
+	return u.Update(func(s *EnrichmentRecordUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *EnrichmentRecordUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the EnrichmentRecordCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for EnrichmentRecordCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *EnrichmentRecordUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

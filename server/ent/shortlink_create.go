@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/shortlink"
@@ -18,6 +20,7 @@ type ShortLinkCreate struct {
 	config
 	mutation *ShortLinkMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -263,6 +266,7 @@ func (_c *ShortLinkCreate) createSpec() (*ShortLink, *sqlgraph.CreateSpec) {
 		_node = &ShortLink{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(shortlink.Table, sqlgraph.NewFieldSpec(shortlink.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -318,11 +322,494 @@ func (_c *ShortLinkCreate) createSpec() (*ShortLink, *sqlgraph.CreateSpec) {
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.ShortLink.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.ShortLinkUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *ShortLinkCreate) OnConflict(opts ...sql.ConflictOption) *ShortLinkUpsertOne {
+	_c.conflict = opts
+	return &ShortLinkUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.ShortLink.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *ShortLinkCreate) OnConflictColumns(columns ...string) *ShortLinkUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &ShortLinkUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// ShortLinkUpsertOne is the builder for "upsert"-ing
+	//  one ShortLink node.
+	ShortLinkUpsertOne struct {
+		create *ShortLinkCreate
+	}
+
+	// ShortLinkUpsert is the "OnConflict" setter.
+	ShortLinkUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetDestinationURL sets the "destination_url" field.
+func (u *ShortLinkUpsert) SetDestinationURL(v string) *ShortLinkUpsert {
+	u.Set(shortlink.FieldDestinationURL, v)
+	return u
+}
+
+// UpdateDestinationURL sets the "destination_url" field to the value that was provided on create.
+func (u *ShortLinkUpsert) UpdateDestinationURL() *ShortLinkUpsert {
+	u.SetExcluded(shortlink.FieldDestinationURL)
+	return u
+}
+
+// SetDraftID sets the "draft_id" field.
+func (u *ShortLinkUpsert) SetDraftID(v string) *ShortLinkUpsert {
+	u.Set(shortlink.FieldDraftID, v)
+	return u
+}
+
+// UpdateDraftID sets the "draft_id" field to the value that was provided on create.
+func (u *ShortLinkUpsert) UpdateDraftID() *ShortLinkUpsert {
+	u.SetExcluded(shortlink.FieldDraftID)
+	return u
+}
+
+// ClearDraftID clears the value of the "draft_id" field.
+func (u *ShortLinkUpsert) ClearDraftID() *ShortLinkUpsert {
+	u.SetNull(shortlink.FieldDraftID)
+	return u
+}
+
+// SetScheduledPostID sets the "scheduled_post_id" field.
+func (u *ShortLinkUpsert) SetScheduledPostID(v string) *ShortLinkUpsert {
+	u.Set(shortlink.FieldScheduledPostID, v)
+	return u
+}
+
+// UpdateScheduledPostID sets the "scheduled_post_id" field to the value that was provided on create.
+func (u *ShortLinkUpsert) UpdateScheduledPostID() *ShortLinkUpsert {
+	u.SetExcluded(shortlink.FieldScheduledPostID)
+	return u
+}
+
+// ClearScheduledPostID clears the value of the "scheduled_post_id" field.
+func (u *ShortLinkUpsert) ClearScheduledPostID() *ShortLinkUpsert {
+	u.SetNull(shortlink.FieldScheduledPostID)
+	return u
+}
+
+// SetPlatform sets the "platform" field.
+func (u *ShortLinkUpsert) SetPlatform(v string) *ShortLinkUpsert {
+	u.Set(shortlink.FieldPlatform, v)
+	return u
+}
+
+// UpdatePlatform sets the "platform" field to the value that was provided on create.
+func (u *ShortLinkUpsert) UpdatePlatform() *ShortLinkUpsert {
+	u.SetExcluded(shortlink.FieldPlatform)
+	return u
+}
+
+// ClearPlatform clears the value of the "platform" field.
+func (u *ShortLinkUpsert) ClearPlatform() *ShortLinkUpsert {
+	u.SetNull(shortlink.FieldPlatform)
+	return u
+}
+
+// SetUtmSource sets the "utm_source" field.
+func (u *ShortLinkUpsert) SetUtmSource(v string) *ShortLinkUpsert {
+	u.Set(shortlink.FieldUtmSource, v)
+	return u
+}
+
+// UpdateUtmSource sets the "utm_source" field to the value that was provided on create.
+func (u *ShortLinkUpsert) UpdateUtmSource() *ShortLinkUpsert {
+	u.SetExcluded(shortlink.FieldUtmSource)
+	return u
+}
+
+// ClearUtmSource clears the value of the "utm_source" field.
+func (u *ShortLinkUpsert) ClearUtmSource() *ShortLinkUpsert {
+	u.SetNull(shortlink.FieldUtmSource)
+	return u
+}
+
+// SetUtmMedium sets the "utm_medium" field.
+func (u *ShortLinkUpsert) SetUtmMedium(v string) *ShortLinkUpsert {
+	u.Set(shortlink.FieldUtmMedium, v)
+	return u
+}
+
+// UpdateUtmMedium sets the "utm_medium" field to the value that was provided on create.
+func (u *ShortLinkUpsert) UpdateUtmMedium() *ShortLinkUpsert {
+	u.SetExcluded(shortlink.FieldUtmMedium)
+	return u
+}
+
+// ClearUtmMedium clears the value of the "utm_medium" field.
+func (u *ShortLinkUpsert) ClearUtmMedium() *ShortLinkUpsert {
+	u.SetNull(shortlink.FieldUtmMedium)
+	return u
+}
+
+// SetUtmCampaign sets the "utm_campaign" field.
+func (u *ShortLinkUpsert) SetUtmCampaign(v string) *ShortLinkUpsert {
+	u.Set(shortlink.FieldUtmCampaign, v)
+	return u
+}
+
+// UpdateUtmCampaign sets the "utm_campaign" field to the value that was provided on create.
+func (u *ShortLinkUpsert) UpdateUtmCampaign() *ShortLinkUpsert {
+	u.SetExcluded(shortlink.FieldUtmCampaign)
+	return u
+}
+
+// ClearUtmCampaign clears the value of the "utm_campaign" field.
+func (u *ShortLinkUpsert) ClearUtmCampaign() *ShortLinkUpsert {
+	u.SetNull(shortlink.FieldUtmCampaign)
+	return u
+}
+
+// SetClickCount sets the "click_count" field.
+func (u *ShortLinkUpsert) SetClickCount(v int) *ShortLinkUpsert {
+	u.Set(shortlink.FieldClickCount, v)
+	return u
+}
+
+// UpdateClickCount sets the "click_count" field to the value that was provided on create.
+func (u *ShortLinkUpsert) UpdateClickCount() *ShortLinkUpsert {
+	u.SetExcluded(shortlink.FieldClickCount)
+	return u
+}
+
+// AddClickCount adds v to the "click_count" field.
+func (u *ShortLinkUpsert) AddClickCount(v int) *ShortLinkUpsert {
+	u.Add(shortlink.FieldClickCount, v)
+	return u
+}
+
+// SetLastClickedAt sets the "last_clicked_at" field.
+func (u *ShortLinkUpsert) SetLastClickedAt(v time.Time) *ShortLinkUpsert {
+	u.Set(shortlink.FieldLastClickedAt, v)
+	return u
+}
+
+// UpdateLastClickedAt sets the "last_clicked_at" field to the value that was provided on create.
+func (u *ShortLinkUpsert) UpdateLastClickedAt() *ShortLinkUpsert {
+	u.SetExcluded(shortlink.FieldLastClickedAt)
+	return u
+}
+
+// ClearLastClickedAt clears the value of the "last_clicked_at" field.
+func (u *ShortLinkUpsert) ClearLastClickedAt() *ShortLinkUpsert {
+	u.SetNull(shortlink.FieldLastClickedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.ShortLink.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(shortlink.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *ShortLinkUpsertOne) UpdateNewValues() *ShortLinkUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(shortlink.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(shortlink.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.Code(); exists {
+			s.SetIgnore(shortlink.FieldCode)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(shortlink.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.ShortLink.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *ShortLinkUpsertOne) Ignore() *ShortLinkUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *ShortLinkUpsertOne) DoNothing() *ShortLinkUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the ShortLinkCreate.OnConflict
+// documentation for more info.
+func (u *ShortLinkUpsertOne) Update(set func(*ShortLinkUpsert)) *ShortLinkUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&ShortLinkUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetDestinationURL sets the "destination_url" field.
+func (u *ShortLinkUpsertOne) SetDestinationURL(v string) *ShortLinkUpsertOne {
+	return u.Update(func(s *ShortLinkUpsert) {
+		s.SetDestinationURL(v)
+	})
+}
+
+// UpdateDestinationURL sets the "destination_url" field to the value that was provided on create.
+func (u *ShortLinkUpsertOne) UpdateDestinationURL() *ShortLinkUpsertOne {
+	return u.Update(func(s *ShortLinkUpsert) {
+		s.UpdateDestinationURL()
+	})
+}
+
+// SetDraftID sets the "draft_id" field.
+func (u *ShortLinkUpsertOne) SetDraftID(v string) *ShortLinkUpsertOne {
+	return u.Update(func(s *ShortLinkUpsert) {
+		s.SetDraftID(v)
+	})
+}
+
+// UpdateDraftID sets the "draft_id" field to the value that was provided on create.
+func (u *ShortLinkUpsertOne) UpdateDraftID() *ShortLinkUpsertOne {
+	return u.Update(func(s *ShortLinkUpsert) {
+		s.UpdateDraftID()
+	})
+}
+
+// ClearDraftID clears the value of the "draft_id" field.
+func (u *ShortLinkUpsertOne) ClearDraftID() *ShortLinkUpsertOne {
+	return u.Update(func(s *ShortLinkUpsert) {
+		s.ClearDraftID()
+	})
+}
+
+// SetScheduledPostID sets the "scheduled_post_id" field.
+func (u *ShortLinkUpsertOne) SetScheduledPostID(v string) *ShortLinkUpsertOne {
+	return u.Update(func(s *ShortLinkUpsert) {
+		s.SetScheduledPostID(v)
+	})
+}
+
+// UpdateScheduledPostID sets the "scheduled_post_id" field to the value that was provided on create.
+func (u *ShortLinkUpsertOne) UpdateScheduledPostID() *ShortLinkUpsertOne {
+	return u.Update(func(s *ShortLinkUpsert) {
+		s.UpdateScheduledPostID()
+	})
+}
+
+// ClearScheduledPostID clears the value of the "scheduled_post_id" field.
+func (u *ShortLinkUpsertOne) ClearScheduledPostID() *ShortLinkUpsertOne {
+	return u.Update(func(s *ShortLinkUpsert) {
+		s.ClearScheduledPostID()
+	})
+}
+
+// SetPlatform sets the "platform" field.
+func (u *ShortLinkUpsertOne) SetPlatform(v string) *ShortLinkUpsertOne {
+	return u.Update(func(s *ShortLinkUpsert) {
+		s.SetPlatform(v)
+	})
+}
+
+// UpdatePlatform sets the "platform" field to the value that was provided on create.
+func (u *ShortLinkUpsertOne) UpdatePlatform() *ShortLinkUpsertOne {
+	return u.Update(func(s *ShortLinkUpsert) {
+		s.UpdatePlatform()
+	})
+}
+
+// ClearPlatform clears the value of the "platform" field.
+func (u *ShortLinkUpsertOne) ClearPlatform() *ShortLinkUpsertOne {
+	return u.Update(func(s *ShortLinkUpsert) {
+		s.ClearPlatform()
+	})
+}
+
+// SetUtmSource sets the "utm_source" field.
+func (u *ShortLinkUpsertOne) SetUtmSource(v string) *ShortLinkUpsertOne {
+	return u.Update(func(s *ShortLinkUpsert) {
+		s.SetUtmSource(v)
+	})
+}
+
+// UpdateUtmSource sets the "utm_source" field to the value that was provided on create.
+func (u *ShortLinkUpsertOne) UpdateUtmSource() *ShortLinkUpsertOne {
+	return u.Update(func(s *ShortLinkUpsert) {
+		s.UpdateUtmSource()
+	})
+}
+
+// ClearUtmSource clears the value of the "utm_source" field.
+func (u *ShortLinkUpsertOne) ClearUtmSource() *ShortLinkUpsertOne {
+	return u.Update(func(s *ShortLinkUpsert) {
+		s.ClearUtmSource()
+	})
+}
+
+// SetUtmMedium sets the "utm_medium" field.
+func (u *ShortLinkUpsertOne) SetUtmMedium(v string) *ShortLinkUpsertOne {
+	return u.Update(func(s *ShortLinkUpsert) {
+		s.SetUtmMedium(v)
+	})
+}
+
+// UpdateUtmMedium sets the "utm_medium" field to the value that was provided on create.
+func (u *ShortLinkUpsertOne) UpdateUtmMedium() *ShortLinkUpsertOne {
+	return u.Update(func(s *ShortLinkUpsert) {
+		s.UpdateUtmMedium()
+	})
+}
+
+// ClearUtmMedium clears the value of the "utm_medium" field.
+func (u *ShortLinkUpsertOne) ClearUtmMedium() *ShortLinkUpsertOne {
+	return u.Update(func(s *ShortLinkUpsert) {
+		s.ClearUtmMedium()
+	})
+}
+
+// SetUtmCampaign sets the "utm_campaign" field.
+func (u *ShortLinkUpsertOne) SetUtmCampaign(v string) *ShortLinkUpsertOne {
+	return u.Update(func(s *ShortLinkUpsert) {
+		s.SetUtmCampaign(v)
+	})
+}
+
+// UpdateUtmCampaign sets the "utm_campaign" field to the value that was provided on create.
+func (u *ShortLinkUpsertOne) UpdateUtmCampaign() *ShortLinkUpsertOne {
+	return u.Update(func(s *ShortLinkUpsert) {
+		s.UpdateUtmCampaign()
+	})
+}
+
+// ClearUtmCampaign clears the value of the "utm_campaign" field.
+func (u *ShortLinkUpsertOne) ClearUtmCampaign() *ShortLinkUpsertOne {
+	return u.Update(func(s *ShortLinkUpsert) {
+		s.ClearUtmCampaign()
+	})
+}
+
+// SetClickCount sets the "click_count" field.
+func (u *ShortLinkUpsertOne) SetClickCount(v int) *ShortLinkUpsertOne {
+	return u.Update(func(s *ShortLinkUpsert) {
+		s.SetClickCount(v)
+	})
+}
+
+// AddClickCount adds v to the "click_count" field.
+func (u *ShortLinkUpsertOne) AddClickCount(v int) *ShortLinkUpsertOne {
+	return u.Update(func(s *ShortLinkUpsert) {
+		s.AddClickCount(v)
+	})
+}
+
+// UpdateClickCount sets the "click_count" field to the value that was provided on create.
+func (u *ShortLinkUpsertOne) UpdateClickCount() *ShortLinkUpsertOne {
+	return u.Update(func(s *ShortLinkUpsert) {
+		s.UpdateClickCount()
+	})
+}
+
+// SetLastClickedAt sets the "last_clicked_at" field.
+func (u *ShortLinkUpsertOne) SetLastClickedAt(v time.Time) *ShortLinkUpsertOne {
+	return u.Update(func(s *ShortLinkUpsert) {
+		s.SetLastClickedAt(v)
+	})
+}
+
+// UpdateLastClickedAt sets the "last_clicked_at" field to the value that was provided on create.
+func (u *ShortLinkUpsertOne) UpdateLastClickedAt() *ShortLinkUpsertOne {
+	return u.Update(func(s *ShortLinkUpsert) {
+		s.UpdateLastClickedAt()
+	})
+}
+
+// ClearLastClickedAt clears the value of the "last_clicked_at" field.
+func (u *ShortLinkUpsertOne) ClearLastClickedAt() *ShortLinkUpsertOne {
+	return u.Update(func(s *ShortLinkUpsert) {
+		s.ClearLastClickedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *ShortLinkUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for ShortLinkCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *ShortLinkUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *ShortLinkUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: ShortLinkUpsertOne.ID is not supported by MySQL driver. Use ShortLinkUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *ShortLinkUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // ShortLinkCreateBulk is the builder for creating many ShortLink entities in bulk.
 type ShortLinkCreateBulk struct {
 	config
 	err      error
 	builders []*ShortLinkCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the ShortLink entities in the database.
@@ -352,6 +839,7 @@ func (_c *ShortLinkCreateBulk) Save(ctx context.Context) ([]*ShortLink, error) {
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -398,6 +886,311 @@ func (_c *ShortLinkCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *ShortLinkCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.ShortLink.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.ShortLinkUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *ShortLinkCreateBulk) OnConflict(opts ...sql.ConflictOption) *ShortLinkUpsertBulk {
+	_c.conflict = opts
+	return &ShortLinkUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.ShortLink.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *ShortLinkCreateBulk) OnConflictColumns(columns ...string) *ShortLinkUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &ShortLinkUpsertBulk{
+		create: _c,
+	}
+}
+
+// ShortLinkUpsertBulk is the builder for "upsert"-ing
+// a bulk of ShortLink nodes.
+type ShortLinkUpsertBulk struct {
+	create *ShortLinkCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.ShortLink.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(shortlink.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *ShortLinkUpsertBulk) UpdateNewValues() *ShortLinkUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(shortlink.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(shortlink.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.Code(); exists {
+				s.SetIgnore(shortlink.FieldCode)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(shortlink.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.ShortLink.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *ShortLinkUpsertBulk) Ignore() *ShortLinkUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *ShortLinkUpsertBulk) DoNothing() *ShortLinkUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the ShortLinkCreateBulk.OnConflict
+// documentation for more info.
+func (u *ShortLinkUpsertBulk) Update(set func(*ShortLinkUpsert)) *ShortLinkUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&ShortLinkUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetDestinationURL sets the "destination_url" field.
+func (u *ShortLinkUpsertBulk) SetDestinationURL(v string) *ShortLinkUpsertBulk {
+	return u.Update(func(s *ShortLinkUpsert) {
+		s.SetDestinationURL(v)
+	})
+}
+
+// UpdateDestinationURL sets the "destination_url" field to the value that was provided on create.
+func (u *ShortLinkUpsertBulk) UpdateDestinationURL() *ShortLinkUpsertBulk {
+	return u.Update(func(s *ShortLinkUpsert) {
+		s.UpdateDestinationURL()
+	})
+}
+
+// SetDraftID sets the "draft_id" field.
+func (u *ShortLinkUpsertBulk) SetDraftID(v string) *ShortLinkUpsertBulk {
+	return u.Update(func(s *ShortLinkUpsert) {
+		s.SetDraftID(v)
+	})
+}
+
+// UpdateDraftID sets the "draft_id" field to the value that was provided on create.
+func (u *ShortLinkUpsertBulk) UpdateDraftID() *ShortLinkUpsertBulk {
+	return u.Update(func(s *ShortLinkUpsert) {
+		s.UpdateDraftID()
+	})
+}
+
+// ClearDraftID clears the value of the "draft_id" field.
+func (u *ShortLinkUpsertBulk) ClearDraftID() *ShortLinkUpsertBulk {
+	return u.Update(func(s *ShortLinkUpsert) {
+		s.ClearDraftID()
+	})
+}
+
+// SetScheduledPostID sets the "scheduled_post_id" field.
+func (u *ShortLinkUpsertBulk) SetScheduledPostID(v string) *ShortLinkUpsertBulk {
+	return u.Update(func(s *ShortLinkUpsert) {
+		s.SetScheduledPostID(v)
+	})
+}
+
+// UpdateScheduledPostID sets the "scheduled_post_id" field to the value that was provided on create.
+func (u *ShortLinkUpsertBulk) UpdateScheduledPostID() *ShortLinkUpsertBulk {
+	return u.Update(func(s *ShortLinkUpsert) {
+		s.UpdateScheduledPostID()
+	})
+}
+
+// ClearScheduledPostID clears the value of the "scheduled_post_id" field.
+func (u *ShortLinkUpsertBulk) ClearScheduledPostID() *ShortLinkUpsertBulk {
+	return u.Update(func(s *ShortLinkUpsert) {
+		s.ClearScheduledPostID()
+	})
+}
+
+// SetPlatform sets the "platform" field.
+func (u *ShortLinkUpsertBulk) SetPlatform(v string) *ShortLinkUpsertBulk {
+	return u.Update(func(s *ShortLinkUpsert) {
+		s.SetPlatform(v)
+	})
+}
+
+// UpdatePlatform sets the "platform" field to the value that was provided on create.
+func (u *ShortLinkUpsertBulk) UpdatePlatform() *ShortLinkUpsertBulk {
+	return u.Update(func(s *ShortLinkUpsert) {
+		s.UpdatePlatform()
+	})
+}
+
+// ClearPlatform clears the value of the "platform" field.
+func (u *ShortLinkUpsertBulk) ClearPlatform() *ShortLinkUpsertBulk {
+	return u.Update(func(s *ShortLinkUpsert) {
+		s.ClearPlatform()
+	})
+}
+
+// SetUtmSource sets the "utm_source" field.
+func (u *ShortLinkUpsertBulk) SetUtmSource(v string) *ShortLinkUpsertBulk {
+	return u.Update(func(s *ShortLinkUpsert) {
+		s.SetUtmSource(v)
+	})
+}
+
+// UpdateUtmSource sets the "utm_source" field to the value that was provided on create.
+func (u *ShortLinkUpsertBulk) UpdateUtmSource() *ShortLinkUpsertBulk {
+	return u.Update(func(s *ShortLinkUpsert) {
+		s.UpdateUtmSource()
+	})
+}
+
+// ClearUtmSource clears the value of the "utm_source" field.
+func (u *ShortLinkUpsertBulk) ClearUtmSource() *ShortLinkUpsertBulk {
+	return u.Update(func(s *ShortLinkUpsert) {
+		s.ClearUtmSource()
+	})
+}
+
+// SetUtmMedium sets the "utm_medium" field.
+func (u *ShortLinkUpsertBulk) SetUtmMedium(v string) *ShortLinkUpsertBulk {
+	return u.Update(func(s *ShortLinkUpsert) {
+		s.SetUtmMedium(v)
+	})
+}
+
+// UpdateUtmMedium sets the "utm_medium" field to the value that was provided on create.
+func (u *ShortLinkUpsertBulk) UpdateUtmMedium() *ShortLinkUpsertBulk {
+	return u.Update(func(s *ShortLinkUpsert) {
+		s.UpdateUtmMedium()
+	})
+}
+
+// ClearUtmMedium clears the value of the "utm_medium" field.
+func (u *ShortLinkUpsertBulk) ClearUtmMedium() *ShortLinkUpsertBulk {
+	return u.Update(func(s *ShortLinkUpsert) {
+		s.ClearUtmMedium()
+	})
+}
+
+// SetUtmCampaign sets the "utm_campaign" field.
+func (u *ShortLinkUpsertBulk) SetUtmCampaign(v string) *ShortLinkUpsertBulk {
+	return u.Update(func(s *ShortLinkUpsert) {
+		s.SetUtmCampaign(v)
+	})
+}
+
+// UpdateUtmCampaign sets the "utm_campaign" field to the value that was provided on create.
+func (u *ShortLinkUpsertBulk) UpdateUtmCampaign() *ShortLinkUpsertBulk {
+	return u.Update(func(s *ShortLinkUpsert) {
+		s.UpdateUtmCampaign()
+	})
+}
+
+// ClearUtmCampaign clears the value of the "utm_campaign" field.
+func (u *ShortLinkUpsertBulk) ClearUtmCampaign() *ShortLinkUpsertBulk {
+	return u.Update(func(s *ShortLinkUpsert) {
+		s.ClearUtmCampaign()
+	})
+}
+
+// SetClickCount sets the "click_count" field.
+func (u *ShortLinkUpsertBulk) SetClickCount(v int) *ShortLinkUpsertBulk {
+	return u.Update(func(s *ShortLinkUpsert) {
+		s.SetClickCount(v)
+	})
+}
+
+// AddClickCount adds v to the "click_count" field.
+func (u *ShortLinkUpsertBulk) AddClickCount(v int) *ShortLinkUpsertBulk {
+	return u.Update(func(s *ShortLinkUpsert) {
+		s.AddClickCount(v)
+	})
+}
+
+// UpdateClickCount sets the "click_count" field to the value that was provided on create.
+func (u *ShortLinkUpsertBulk) UpdateClickCount() *ShortLinkUpsertBulk {
+	return u.Update(func(s *ShortLinkUpsert) {
+		s.UpdateClickCount()
+	})
+}
+
+// SetLastClickedAt sets the "last_clicked_at" field.
+func (u *ShortLinkUpsertBulk) SetLastClickedAt(v time.Time) *ShortLinkUpsertBulk {
+	return u.Update(func(s *ShortLinkUpsert) {
+		s.SetLastClickedAt(v)
+	})
+}
+
+// UpdateLastClickedAt sets the "last_clicked_at" field to the value that was provided on create.
+func (u *ShortLinkUpsertBulk) UpdateLastClickedAt() *ShortLinkUpsertBulk {
+	return u.Update(func(s *ShortLinkUpsert) {
+		s.UpdateLastClickedAt()
+	})
+}
+
+// ClearLastClickedAt clears the value of the "last_clicked_at" field.
+func (u *ShortLinkUpsertBulk) ClearLastClickedAt() *ShortLinkUpsertBulk {
+	return u.Update(func(s *ShortLinkUpsert) {
+		s.ClearLastClickedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *ShortLinkUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the ShortLinkCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for ShortLinkCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *ShortLinkUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

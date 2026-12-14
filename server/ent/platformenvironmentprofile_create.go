@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformenvironmentprofile"
@@ -18,6 +20,7 @@ type PlatformEnvironmentProfileCreate struct {
 	config
 	mutation *PlatformEnvironmentProfileMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -289,6 +292,7 @@ func (_c *PlatformEnvironmentProfileCreate) createSpec() (*PlatformEnvironmentPr
 		_node = &PlatformEnvironmentProfile{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(platformenvironmentprofile.Table, sqlgraph.NewFieldSpec(platformenvironmentprofile.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -352,11 +356,520 @@ func (_c *PlatformEnvironmentProfileCreate) createSpec() (*PlatformEnvironmentPr
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.PlatformEnvironmentProfile.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.PlatformEnvironmentProfileUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *PlatformEnvironmentProfileCreate) OnConflict(opts ...sql.ConflictOption) *PlatformEnvironmentProfileUpsertOne {
+	_c.conflict = opts
+	return &PlatformEnvironmentProfileUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.PlatformEnvironmentProfile.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *PlatformEnvironmentProfileCreate) OnConflictColumns(columns ...string) *PlatformEnvironmentProfileUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &PlatformEnvironmentProfileUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// PlatformEnvironmentProfileUpsertOne is the builder for "upsert"-ing
+	//  one PlatformEnvironmentProfile node.
+	PlatformEnvironmentProfileUpsertOne struct {
+		create *PlatformEnvironmentProfileCreate
+	}
+
+	// PlatformEnvironmentProfileUpsert is the "OnConflict" setter.
+	PlatformEnvironmentProfileUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetSourceAppID sets the "source_app_id" field.
+func (u *PlatformEnvironmentProfileUpsert) SetSourceAppID(v string) *PlatformEnvironmentProfileUpsert {
+	u.Set(platformenvironmentprofile.FieldSourceAppID, v)
+	return u
+}
+
+// UpdateSourceAppID sets the "source_app_id" field to the value that was provided on create.
+func (u *PlatformEnvironmentProfileUpsert) UpdateSourceAppID() *PlatformEnvironmentProfileUpsert {
+	u.SetExcluded(platformenvironmentprofile.FieldSourceAppID)
+	return u
+}
+
+// ClearSourceAppID clears the value of the "source_app_id" field.
+func (u *PlatformEnvironmentProfileUpsert) ClearSourceAppID() *PlatformEnvironmentProfileUpsert {
+	u.SetNull(platformenvironmentprofile.FieldSourceAppID)
+	return u
+}
+
+// SetSlug sets the "slug" field.
+func (u *PlatformEnvironmentProfileUpsert) SetSlug(v string) *PlatformEnvironmentProfileUpsert {
+	u.Set(platformenvironmentprofile.FieldSlug, v)
+	return u
+}
+
+// UpdateSlug sets the "slug" field to the value that was provided on create.
+func (u *PlatformEnvironmentProfileUpsert) UpdateSlug() *PlatformEnvironmentProfileUpsert {
+	u.SetExcluded(platformenvironmentprofile.FieldSlug)
+	return u
+}
+
+// SetName sets the "name" field.
+func (u *PlatformEnvironmentProfileUpsert) SetName(v string) *PlatformEnvironmentProfileUpsert {
+	u.Set(platformenvironmentprofile.FieldName, v)
+	return u
+}
+
+// UpdateName sets the "name" field to the value that was provided on create.
+func (u *PlatformEnvironmentProfileUpsert) UpdateName() *PlatformEnvironmentProfileUpsert {
+	u.SetExcluded(platformenvironmentprofile.FieldName)
+	return u
+}
+
+// SetRuntimeProvider sets the "runtime_provider" field.
+func (u *PlatformEnvironmentProfileUpsert) SetRuntimeProvider(v platformenvironmentprofile.RuntimeProvider) *PlatformEnvironmentProfileUpsert {
+	u.Set(platformenvironmentprofile.FieldRuntimeProvider, v)
+	return u
+}
+
+// UpdateRuntimeProvider sets the "runtime_provider" field to the value that was provided on create.
+func (u *PlatformEnvironmentProfileUpsert) UpdateRuntimeProvider() *PlatformEnvironmentProfileUpsert {
+	u.SetExcluded(platformenvironmentprofile.FieldRuntimeProvider)
+	return u
+}
+
+// SetAllowEphemeralPreviews sets the "allow_ephemeral_previews" field.
+func (u *PlatformEnvironmentProfileUpsert) SetAllowEphemeralPreviews(v bool) *PlatformEnvironmentProfileUpsert {
+	u.Set(platformenvironmentprofile.FieldAllowEphemeralPreviews, v)
+	return u
+}
+
+// UpdateAllowEphemeralPreviews sets the "allow_ephemeral_previews" field to the value that was provided on create.
+func (u *PlatformEnvironmentProfileUpsert) UpdateAllowEphemeralPreviews() *PlatformEnvironmentProfileUpsert {
+	u.SetExcluded(platformenvironmentprofile.FieldAllowEphemeralPreviews)
+	return u
+}
+
+// SetPreviewHostPatterns sets the "preview_host_patterns" field.
+func (u *PlatformEnvironmentProfileUpsert) SetPreviewHostPatterns(v []string) *PlatformEnvironmentProfileUpsert {
+	u.Set(platformenvironmentprofile.FieldPreviewHostPatterns, v)
+	return u
+}
+
+// UpdatePreviewHostPatterns sets the "preview_host_patterns" field to the value that was provided on create.
+func (u *PlatformEnvironmentProfileUpsert) UpdatePreviewHostPatterns() *PlatformEnvironmentProfileUpsert {
+	u.SetExcluded(platformenvironmentprofile.FieldPreviewHostPatterns)
+	return u
+}
+
+// ClearPreviewHostPatterns clears the value of the "preview_host_patterns" field.
+func (u *PlatformEnvironmentProfileUpsert) ClearPreviewHostPatterns() *PlatformEnvironmentProfileUpsert {
+	u.SetNull(platformenvironmentprofile.FieldPreviewHostPatterns)
+	return u
+}
+
+// SetAccessHeadersCiphertext sets the "access_headers_ciphertext" field.
+func (u *PlatformEnvironmentProfileUpsert) SetAccessHeadersCiphertext(v string) *PlatformEnvironmentProfileUpsert {
+	u.Set(platformenvironmentprofile.FieldAccessHeadersCiphertext, v)
+	return u
+}
+
+// UpdateAccessHeadersCiphertext sets the "access_headers_ciphertext" field to the value that was provided on create.
+func (u *PlatformEnvironmentProfileUpsert) UpdateAccessHeadersCiphertext() *PlatformEnvironmentProfileUpsert {
+	u.SetExcluded(platformenvironmentprofile.FieldAccessHeadersCiphertext)
+	return u
+}
+
+// ClearAccessHeadersCiphertext clears the value of the "access_headers_ciphertext" field.
+func (u *PlatformEnvironmentProfileUpsert) ClearAccessHeadersCiphertext() *PlatformEnvironmentProfileUpsert {
+	u.SetNull(platformenvironmentprofile.FieldAccessHeadersCiphertext)
+	return u
+}
+
+// SetHeaderHostScopes sets the "header_host_scopes" field.
+func (u *PlatformEnvironmentProfileUpsert) SetHeaderHostScopes(v []string) *PlatformEnvironmentProfileUpsert {
+	u.Set(platformenvironmentprofile.FieldHeaderHostScopes, v)
+	return u
+}
+
+// UpdateHeaderHostScopes sets the "header_host_scopes" field to the value that was provided on create.
+func (u *PlatformEnvironmentProfileUpsert) UpdateHeaderHostScopes() *PlatformEnvironmentProfileUpsert {
+	u.SetExcluded(platformenvironmentprofile.FieldHeaderHostScopes)
+	return u
+}
+
+// ClearHeaderHostScopes clears the value of the "header_host_scopes" field.
+func (u *PlatformEnvironmentProfileUpsert) ClearHeaderHostScopes() *PlatformEnvironmentProfileUpsert {
+	u.SetNull(platformenvironmentprofile.FieldHeaderHostScopes)
+	return u
+}
+
+// SetWafBypassHeaderName sets the "waf_bypass_header_name" field.
+func (u *PlatformEnvironmentProfileUpsert) SetWafBypassHeaderName(v string) *PlatformEnvironmentProfileUpsert {
+	u.Set(platformenvironmentprofile.FieldWafBypassHeaderName, v)
+	return u
+}
+
+// UpdateWafBypassHeaderName sets the "waf_bypass_header_name" field to the value that was provided on create.
+func (u *PlatformEnvironmentProfileUpsert) UpdateWafBypassHeaderName() *PlatformEnvironmentProfileUpsert {
+	u.SetExcluded(platformenvironmentprofile.FieldWafBypassHeaderName)
+	return u
+}
+
+// ClearWafBypassHeaderName clears the value of the "waf_bypass_header_name" field.
+func (u *PlatformEnvironmentProfileUpsert) ClearWafBypassHeaderName() *PlatformEnvironmentProfileUpsert {
+	u.SetNull(platformenvironmentprofile.FieldWafBypassHeaderName)
+	return u
+}
+
+// SetPrivateRunnerID sets the "private_runner_id" field.
+func (u *PlatformEnvironmentProfileUpsert) SetPrivateRunnerID(v string) *PlatformEnvironmentProfileUpsert {
+	u.Set(platformenvironmentprofile.FieldPrivateRunnerID, v)
+	return u
+}
+
+// UpdatePrivateRunnerID sets the "private_runner_id" field to the value that was provided on create.
+func (u *PlatformEnvironmentProfileUpsert) UpdatePrivateRunnerID() *PlatformEnvironmentProfileUpsert {
+	u.SetExcluded(platformenvironmentprofile.FieldPrivateRunnerID)
+	return u
+}
+
+// ClearPrivateRunnerID clears the value of the "private_runner_id" field.
+func (u *PlatformEnvironmentProfileUpsert) ClearPrivateRunnerID() *PlatformEnvironmentProfileUpsert {
+	u.SetNull(platformenvironmentprofile.FieldPrivateRunnerID)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *PlatformEnvironmentProfileUpsert) SetUpdatedAt(v time.Time) *PlatformEnvironmentProfileUpsert {
+	u.Set(platformenvironmentprofile.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *PlatformEnvironmentProfileUpsert) UpdateUpdatedAt() *PlatformEnvironmentProfileUpsert {
+	u.SetExcluded(platformenvironmentprofile.FieldUpdatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.PlatformEnvironmentProfile.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(platformenvironmentprofile.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *PlatformEnvironmentProfileUpsertOne) UpdateNewValues() *PlatformEnvironmentProfileUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(platformenvironmentprofile.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(platformenvironmentprofile.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.CreatedByUserID(); exists {
+			s.SetIgnore(platformenvironmentprofile.FieldCreatedByUserID)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(platformenvironmentprofile.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.PlatformEnvironmentProfile.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *PlatformEnvironmentProfileUpsertOne) Ignore() *PlatformEnvironmentProfileUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *PlatformEnvironmentProfileUpsertOne) DoNothing() *PlatformEnvironmentProfileUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the PlatformEnvironmentProfileCreate.OnConflict
+// documentation for more info.
+func (u *PlatformEnvironmentProfileUpsertOne) Update(set func(*PlatformEnvironmentProfileUpsert)) *PlatformEnvironmentProfileUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&PlatformEnvironmentProfileUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetSourceAppID sets the "source_app_id" field.
+func (u *PlatformEnvironmentProfileUpsertOne) SetSourceAppID(v string) *PlatformEnvironmentProfileUpsertOne {
+	return u.Update(func(s *PlatformEnvironmentProfileUpsert) {
+		s.SetSourceAppID(v)
+	})
+}
+
+// UpdateSourceAppID sets the "source_app_id" field to the value that was provided on create.
+func (u *PlatformEnvironmentProfileUpsertOne) UpdateSourceAppID() *PlatformEnvironmentProfileUpsertOne {
+	return u.Update(func(s *PlatformEnvironmentProfileUpsert) {
+		s.UpdateSourceAppID()
+	})
+}
+
+// ClearSourceAppID clears the value of the "source_app_id" field.
+func (u *PlatformEnvironmentProfileUpsertOne) ClearSourceAppID() *PlatformEnvironmentProfileUpsertOne {
+	return u.Update(func(s *PlatformEnvironmentProfileUpsert) {
+		s.ClearSourceAppID()
+	})
+}
+
+// SetSlug sets the "slug" field.
+func (u *PlatformEnvironmentProfileUpsertOne) SetSlug(v string) *PlatformEnvironmentProfileUpsertOne {
+	return u.Update(func(s *PlatformEnvironmentProfileUpsert) {
+		s.SetSlug(v)
+	})
+}
+
+// UpdateSlug sets the "slug" field to the value that was provided on create.
+func (u *PlatformEnvironmentProfileUpsertOne) UpdateSlug() *PlatformEnvironmentProfileUpsertOne {
+	return u.Update(func(s *PlatformEnvironmentProfileUpsert) {
+		s.UpdateSlug()
+	})
+}
+
+// SetName sets the "name" field.
+func (u *PlatformEnvironmentProfileUpsertOne) SetName(v string) *PlatformEnvironmentProfileUpsertOne {
+	return u.Update(func(s *PlatformEnvironmentProfileUpsert) {
+		s.SetName(v)
+	})
+}
+
+// UpdateName sets the "name" field to the value that was provided on create.
+func (u *PlatformEnvironmentProfileUpsertOne) UpdateName() *PlatformEnvironmentProfileUpsertOne {
+	return u.Update(func(s *PlatformEnvironmentProfileUpsert) {
+		s.UpdateName()
+	})
+}
+
+// SetRuntimeProvider sets the "runtime_provider" field.
+func (u *PlatformEnvironmentProfileUpsertOne) SetRuntimeProvider(v platformenvironmentprofile.RuntimeProvider) *PlatformEnvironmentProfileUpsertOne {
+	return u.Update(func(s *PlatformEnvironmentProfileUpsert) {
+		s.SetRuntimeProvider(v)
+	})
+}
+
+// UpdateRuntimeProvider sets the "runtime_provider" field to the value that was provided on create.
+func (u *PlatformEnvironmentProfileUpsertOne) UpdateRuntimeProvider() *PlatformEnvironmentProfileUpsertOne {
+	return u.Update(func(s *PlatformEnvironmentProfileUpsert) {
+		s.UpdateRuntimeProvider()
+	})
+}
+
+// SetAllowEphemeralPreviews sets the "allow_ephemeral_previews" field.
+func (u *PlatformEnvironmentProfileUpsertOne) SetAllowEphemeralPreviews(v bool) *PlatformEnvironmentProfileUpsertOne {
+	return u.Update(func(s *PlatformEnvironmentProfileUpsert) {
+		s.SetAllowEphemeralPreviews(v)
+	})
+}
+
+// UpdateAllowEphemeralPreviews sets the "allow_ephemeral_previews" field to the value that was provided on create.
+func (u *PlatformEnvironmentProfileUpsertOne) UpdateAllowEphemeralPreviews() *PlatformEnvironmentProfileUpsertOne {
+	return u.Update(func(s *PlatformEnvironmentProfileUpsert) {
+		s.UpdateAllowEphemeralPreviews()
+	})
+}
+
+// SetPreviewHostPatterns sets the "preview_host_patterns" field.
+func (u *PlatformEnvironmentProfileUpsertOne) SetPreviewHostPatterns(v []string) *PlatformEnvironmentProfileUpsertOne {
+	return u.Update(func(s *PlatformEnvironmentProfileUpsert) {
+		s.SetPreviewHostPatterns(v)
+	})
+}
+
+// UpdatePreviewHostPatterns sets the "preview_host_patterns" field to the value that was provided on create.
+func (u *PlatformEnvironmentProfileUpsertOne) UpdatePreviewHostPatterns() *PlatformEnvironmentProfileUpsertOne {
+	return u.Update(func(s *PlatformEnvironmentProfileUpsert) {
+		s.UpdatePreviewHostPatterns()
+	})
+}
+
+// ClearPreviewHostPatterns clears the value of the "preview_host_patterns" field.
+func (u *PlatformEnvironmentProfileUpsertOne) ClearPreviewHostPatterns() *PlatformEnvironmentProfileUpsertOne {
+	return u.Update(func(s *PlatformEnvironmentProfileUpsert) {
+		s.ClearPreviewHostPatterns()
+	})
+}
+
+// SetAccessHeadersCiphertext sets the "access_headers_ciphertext" field.
+func (u *PlatformEnvironmentProfileUpsertOne) SetAccessHeadersCiphertext(v string) *PlatformEnvironmentProfileUpsertOne {
+	return u.Update(func(s *PlatformEnvironmentProfileUpsert) {
+		s.SetAccessHeadersCiphertext(v)
+	})
+}
+
+// UpdateAccessHeadersCiphertext sets the "access_headers_ciphertext" field to the value that was provided on create.
+func (u *PlatformEnvironmentProfileUpsertOne) UpdateAccessHeadersCiphertext() *PlatformEnvironmentProfileUpsertOne {
+	return u.Update(func(s *PlatformEnvironmentProfileUpsert) {
+		s.UpdateAccessHeadersCiphertext()
+	})
+}
+
+// ClearAccessHeadersCiphertext clears the value of the "access_headers_ciphertext" field.
+func (u *PlatformEnvironmentProfileUpsertOne) ClearAccessHeadersCiphertext() *PlatformEnvironmentProfileUpsertOne {
+	return u.Update(func(s *PlatformEnvironmentProfileUpsert) {
+		s.ClearAccessHeadersCiphertext()
+	})
+}
+
+// SetHeaderHostScopes sets the "header_host_scopes" field.
+func (u *PlatformEnvironmentProfileUpsertOne) SetHeaderHostScopes(v []string) *PlatformEnvironmentProfileUpsertOne {
+	return u.Update(func(s *PlatformEnvironmentProfileUpsert) {
+		s.SetHeaderHostScopes(v)
+	})
+}
+
+// UpdateHeaderHostScopes sets the "header_host_scopes" field to the value that was provided on create.
+func (u *PlatformEnvironmentProfileUpsertOne) UpdateHeaderHostScopes() *PlatformEnvironmentProfileUpsertOne {
+	return u.Update(func(s *PlatformEnvironmentProfileUpsert) {
+		s.UpdateHeaderHostScopes()
+	})
+}
+
+// ClearHeaderHostScopes clears the value of the "header_host_scopes" field.
+func (u *PlatformEnvironmentProfileUpsertOne) ClearHeaderHostScopes() *PlatformEnvironmentProfileUpsertOne {
+	return u.Update(func(s *PlatformEnvironmentProfileUpsert) {
+		s.ClearHeaderHostScopes()
+	})
+}
+
+// SetWafBypassHeaderName sets the "waf_bypass_header_name" field.
+func (u *PlatformEnvironmentProfileUpsertOne) SetWafBypassHeaderName(v string) *PlatformEnvironmentProfileUpsertOne {
+	return u.Update(func(s *PlatformEnvironmentProfileUpsert) {
+		s.SetWafBypassHeaderName(v)
+	})
+}
+
+// UpdateWafBypassHeaderName sets the "waf_bypass_header_name" field to the value that was provided on create.
+func (u *PlatformEnvironmentProfileUpsertOne) UpdateWafBypassHeaderName() *PlatformEnvironmentProfileUpsertOne {
+	return u.Update(func(s *PlatformEnvironmentProfileUpsert) {
+		s.UpdateWafBypassHeaderName()
+	})
+}
+
+// ClearWafBypassHeaderName clears the value of the "waf_bypass_header_name" field.
+func (u *PlatformEnvironmentProfileUpsertOne) ClearWafBypassHeaderName() *PlatformEnvironmentProfileUpsertOne {
+	return u.Update(func(s *PlatformEnvironmentProfileUpsert) {
+		s.ClearWafBypassHeaderName()
+	})
+}
+
+// SetPrivateRunnerID sets the "private_runner_id" field.
+func (u *PlatformEnvironmentProfileUpsertOne) SetPrivateRunnerID(v string) *PlatformEnvironmentProfileUpsertOne {
+	return u.Update(func(s *PlatformEnvironmentProfileUpsert) {
+		s.SetPrivateRunnerID(v)
+	})
+}
+
+// UpdatePrivateRunnerID sets the "private_runner_id" field to the value that was provided on create.
+func (u *PlatformEnvironmentProfileUpsertOne) UpdatePrivateRunnerID() *PlatformEnvironmentProfileUpsertOne {
+	return u.Update(func(s *PlatformEnvironmentProfileUpsert) {
+		s.UpdatePrivateRunnerID()
+	})
+}
+
+// ClearPrivateRunnerID clears the value of the "private_runner_id" field.
+func (u *PlatformEnvironmentProfileUpsertOne) ClearPrivateRunnerID() *PlatformEnvironmentProfileUpsertOne {
+	return u.Update(func(s *PlatformEnvironmentProfileUpsert) {
+		s.ClearPrivateRunnerID()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *PlatformEnvironmentProfileUpsertOne) SetUpdatedAt(v time.Time) *PlatformEnvironmentProfileUpsertOne {
+	return u.Update(func(s *PlatformEnvironmentProfileUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *PlatformEnvironmentProfileUpsertOne) UpdateUpdatedAt() *PlatformEnvironmentProfileUpsertOne {
+	return u.Update(func(s *PlatformEnvironmentProfileUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *PlatformEnvironmentProfileUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for PlatformEnvironmentProfileCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *PlatformEnvironmentProfileUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *PlatformEnvironmentProfileUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: PlatformEnvironmentProfileUpsertOne.ID is not supported by MySQL driver. Use PlatformEnvironmentProfileUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *PlatformEnvironmentProfileUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // PlatformEnvironmentProfileCreateBulk is the builder for creating many PlatformEnvironmentProfile entities in bulk.
 type PlatformEnvironmentProfileCreateBulk struct {
 	config
 	err      error
 	builders []*PlatformEnvironmentProfileCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the PlatformEnvironmentProfile entities in the database.
@@ -386,6 +899,7 @@ func (_c *PlatformEnvironmentProfileCreateBulk) Save(ctx context.Context) ([]*Pl
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -432,6 +946,325 @@ func (_c *PlatformEnvironmentProfileCreateBulk) Exec(ctx context.Context) error 
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *PlatformEnvironmentProfileCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.PlatformEnvironmentProfile.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.PlatformEnvironmentProfileUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *PlatformEnvironmentProfileCreateBulk) OnConflict(opts ...sql.ConflictOption) *PlatformEnvironmentProfileUpsertBulk {
+	_c.conflict = opts
+	return &PlatformEnvironmentProfileUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.PlatformEnvironmentProfile.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *PlatformEnvironmentProfileCreateBulk) OnConflictColumns(columns ...string) *PlatformEnvironmentProfileUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &PlatformEnvironmentProfileUpsertBulk{
+		create: _c,
+	}
+}
+
+// PlatformEnvironmentProfileUpsertBulk is the builder for "upsert"-ing
+// a bulk of PlatformEnvironmentProfile nodes.
+type PlatformEnvironmentProfileUpsertBulk struct {
+	create *PlatformEnvironmentProfileCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.PlatformEnvironmentProfile.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(platformenvironmentprofile.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *PlatformEnvironmentProfileUpsertBulk) UpdateNewValues() *PlatformEnvironmentProfileUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(platformenvironmentprofile.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(platformenvironmentprofile.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.CreatedByUserID(); exists {
+				s.SetIgnore(platformenvironmentprofile.FieldCreatedByUserID)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(platformenvironmentprofile.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.PlatformEnvironmentProfile.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *PlatformEnvironmentProfileUpsertBulk) Ignore() *PlatformEnvironmentProfileUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *PlatformEnvironmentProfileUpsertBulk) DoNothing() *PlatformEnvironmentProfileUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the PlatformEnvironmentProfileCreateBulk.OnConflict
+// documentation for more info.
+func (u *PlatformEnvironmentProfileUpsertBulk) Update(set func(*PlatformEnvironmentProfileUpsert)) *PlatformEnvironmentProfileUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&PlatformEnvironmentProfileUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetSourceAppID sets the "source_app_id" field.
+func (u *PlatformEnvironmentProfileUpsertBulk) SetSourceAppID(v string) *PlatformEnvironmentProfileUpsertBulk {
+	return u.Update(func(s *PlatformEnvironmentProfileUpsert) {
+		s.SetSourceAppID(v)
+	})
+}
+
+// UpdateSourceAppID sets the "source_app_id" field to the value that was provided on create.
+func (u *PlatformEnvironmentProfileUpsertBulk) UpdateSourceAppID() *PlatformEnvironmentProfileUpsertBulk {
+	return u.Update(func(s *PlatformEnvironmentProfileUpsert) {
+		s.UpdateSourceAppID()
+	})
+}
+
+// ClearSourceAppID clears the value of the "source_app_id" field.
+func (u *PlatformEnvironmentProfileUpsertBulk) ClearSourceAppID() *PlatformEnvironmentProfileUpsertBulk {
+	return u.Update(func(s *PlatformEnvironmentProfileUpsert) {
+		s.ClearSourceAppID()
+	})
+}
+
+// SetSlug sets the "slug" field.
+func (u *PlatformEnvironmentProfileUpsertBulk) SetSlug(v string) *PlatformEnvironmentProfileUpsertBulk {
+	return u.Update(func(s *PlatformEnvironmentProfileUpsert) {
+		s.SetSlug(v)
+	})
+}
+
+// UpdateSlug sets the "slug" field to the value that was provided on create.
+func (u *PlatformEnvironmentProfileUpsertBulk) UpdateSlug() *PlatformEnvironmentProfileUpsertBulk {
+	return u.Update(func(s *PlatformEnvironmentProfileUpsert) {
+		s.UpdateSlug()
+	})
+}
+
+// SetName sets the "name" field.
+func (u *PlatformEnvironmentProfileUpsertBulk) SetName(v string) *PlatformEnvironmentProfileUpsertBulk {
+	return u.Update(func(s *PlatformEnvironmentProfileUpsert) {
+		s.SetName(v)
+	})
+}
+
+// UpdateName sets the "name" field to the value that was provided on create.
+func (u *PlatformEnvironmentProfileUpsertBulk) UpdateName() *PlatformEnvironmentProfileUpsertBulk {
+	return u.Update(func(s *PlatformEnvironmentProfileUpsert) {
+		s.UpdateName()
+	})
+}
+
+// SetRuntimeProvider sets the "runtime_provider" field.
+func (u *PlatformEnvironmentProfileUpsertBulk) SetRuntimeProvider(v platformenvironmentprofile.RuntimeProvider) *PlatformEnvironmentProfileUpsertBulk {
+	return u.Update(func(s *PlatformEnvironmentProfileUpsert) {
+		s.SetRuntimeProvider(v)
+	})
+}
+
+// UpdateRuntimeProvider sets the "runtime_provider" field to the value that was provided on create.
+func (u *PlatformEnvironmentProfileUpsertBulk) UpdateRuntimeProvider() *PlatformEnvironmentProfileUpsertBulk {
+	return u.Update(func(s *PlatformEnvironmentProfileUpsert) {
+		s.UpdateRuntimeProvider()
+	})
+}
+
+// SetAllowEphemeralPreviews sets the "allow_ephemeral_previews" field.
+func (u *PlatformEnvironmentProfileUpsertBulk) SetAllowEphemeralPreviews(v bool) *PlatformEnvironmentProfileUpsertBulk {
+	return u.Update(func(s *PlatformEnvironmentProfileUpsert) {
+		s.SetAllowEphemeralPreviews(v)
+	})
+}
+
+// UpdateAllowEphemeralPreviews sets the "allow_ephemeral_previews" field to the value that was provided on create.
+func (u *PlatformEnvironmentProfileUpsertBulk) UpdateAllowEphemeralPreviews() *PlatformEnvironmentProfileUpsertBulk {
+	return u.Update(func(s *PlatformEnvironmentProfileUpsert) {
+		s.UpdateAllowEphemeralPreviews()
+	})
+}
+
+// SetPreviewHostPatterns sets the "preview_host_patterns" field.
+func (u *PlatformEnvironmentProfileUpsertBulk) SetPreviewHostPatterns(v []string) *PlatformEnvironmentProfileUpsertBulk {
+	return u.Update(func(s *PlatformEnvironmentProfileUpsert) {
+		s.SetPreviewHostPatterns(v)
+	})
+}
+
+// UpdatePreviewHostPatterns sets the "preview_host_patterns" field to the value that was provided on create.
+func (u *PlatformEnvironmentProfileUpsertBulk) UpdatePreviewHostPatterns() *PlatformEnvironmentProfileUpsertBulk {
+	return u.Update(func(s *PlatformEnvironmentProfileUpsert) {
+		s.UpdatePreviewHostPatterns()
+	})
+}
+
+// ClearPreviewHostPatterns clears the value of the "preview_host_patterns" field.
+func (u *PlatformEnvironmentProfileUpsertBulk) ClearPreviewHostPatterns() *PlatformEnvironmentProfileUpsertBulk {
+	return u.Update(func(s *PlatformEnvironmentProfileUpsert) {
+		s.ClearPreviewHostPatterns()
+	})
+}
+
+// SetAccessHeadersCiphertext sets the "access_headers_ciphertext" field.
+func (u *PlatformEnvironmentProfileUpsertBulk) SetAccessHeadersCiphertext(v string) *PlatformEnvironmentProfileUpsertBulk {
+	return u.Update(func(s *PlatformEnvironmentProfileUpsert) {
+		s.SetAccessHeadersCiphertext(v)
+	})
+}
+
+// UpdateAccessHeadersCiphertext sets the "access_headers_ciphertext" field to the value that was provided on create.
+func (u *PlatformEnvironmentProfileUpsertBulk) UpdateAccessHeadersCiphertext() *PlatformEnvironmentProfileUpsertBulk {
+	return u.Update(func(s *PlatformEnvironmentProfileUpsert) {
+		s.UpdateAccessHeadersCiphertext()
+	})
+}
+
+// ClearAccessHeadersCiphertext clears the value of the "access_headers_ciphertext" field.
+func (u *PlatformEnvironmentProfileUpsertBulk) ClearAccessHeadersCiphertext() *PlatformEnvironmentProfileUpsertBulk {
+	return u.Update(func(s *PlatformEnvironmentProfileUpsert) {
+		s.ClearAccessHeadersCiphertext()
+	})
+}
+
+// SetHeaderHostScopes sets the "header_host_scopes" field.
+func (u *PlatformEnvironmentProfileUpsertBulk) SetHeaderHostScopes(v []string) *PlatformEnvironmentProfileUpsertBulk {
+	return u.Update(func(s *PlatformEnvironmentProfileUpsert) {
+		s.SetHeaderHostScopes(v)
+	})
+}
+
+// UpdateHeaderHostScopes sets the "header_host_scopes" field to the value that was provided on create.
+func (u *PlatformEnvironmentProfileUpsertBulk) UpdateHeaderHostScopes() *PlatformEnvironmentProfileUpsertBulk {
+	return u.Update(func(s *PlatformEnvironmentProfileUpsert) {
+		s.UpdateHeaderHostScopes()
+	})
+}
+
+// ClearHeaderHostScopes clears the value of the "header_host_scopes" field.
+func (u *PlatformEnvironmentProfileUpsertBulk) ClearHeaderHostScopes() *PlatformEnvironmentProfileUpsertBulk {
+	return u.Update(func(s *PlatformEnvironmentProfileUpsert) {
+		s.ClearHeaderHostScopes()
+	})
+}
+
+// SetWafBypassHeaderName sets the "waf_bypass_header_name" field.
+func (u *PlatformEnvironmentProfileUpsertBulk) SetWafBypassHeaderName(v string) *PlatformEnvironmentProfileUpsertBulk {
+	return u.Update(func(s *PlatformEnvironmentProfileUpsert) {
+		s.SetWafBypassHeaderName(v)
+	})
+}
+
+// UpdateWafBypassHeaderName sets the "waf_bypass_header_name" field to the value that was provided on create.
+func (u *PlatformEnvironmentProfileUpsertBulk) UpdateWafBypassHeaderName() *PlatformEnvironmentProfileUpsertBulk {
+	return u.Update(func(s *PlatformEnvironmentProfileUpsert) {
+		s.UpdateWafBypassHeaderName()
+	})
+}
+
+// ClearWafBypassHeaderName clears the value of the "waf_bypass_header_name" field.
+func (u *PlatformEnvironmentProfileUpsertBulk) ClearWafBypassHeaderName() *PlatformEnvironmentProfileUpsertBulk {
+	return u.Update(func(s *PlatformEnvironmentProfileUpsert) {
+		s.ClearWafBypassHeaderName()
+	})
+}
+
+// SetPrivateRunnerID sets the "private_runner_id" field.
+func (u *PlatformEnvironmentProfileUpsertBulk) SetPrivateRunnerID(v string) *PlatformEnvironmentProfileUpsertBulk {
+	return u.Update(func(s *PlatformEnvironmentProfileUpsert) {
+		s.SetPrivateRunnerID(v)
+	})
+}
+
+// UpdatePrivateRunnerID sets the "private_runner_id" field to the value that was provided on create.
+func (u *PlatformEnvironmentProfileUpsertBulk) UpdatePrivateRunnerID() *PlatformEnvironmentProfileUpsertBulk {
+	return u.Update(func(s *PlatformEnvironmentProfileUpsert) {
+		s.UpdatePrivateRunnerID()
+	})
+}
+
+// ClearPrivateRunnerID clears the value of the "private_runner_id" field.
+func (u *PlatformEnvironmentProfileUpsertBulk) ClearPrivateRunnerID() *PlatformEnvironmentProfileUpsertBulk {
+	return u.Update(func(s *PlatformEnvironmentProfileUpsert) {
+		s.ClearPrivateRunnerID()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *PlatformEnvironmentProfileUpsertBulk) SetUpdatedAt(v time.Time) *PlatformEnvironmentProfileUpsertBulk {
+	return u.Update(func(s *PlatformEnvironmentProfileUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *PlatformEnvironmentProfileUpsertBulk) UpdateUpdatedAt() *PlatformEnvironmentProfileUpsertBulk {
+	return u.Update(func(s *PlatformEnvironmentProfileUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *PlatformEnvironmentProfileUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the PlatformEnvironmentProfileCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for PlatformEnvironmentProfileCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *PlatformEnvironmentProfileUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

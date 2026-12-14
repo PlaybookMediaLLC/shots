@@ -58,7 +58,8 @@ type ChannelConnectionEdges struct {
 	ScheduledPosts []*ScheduledPost `json:"scheduled_posts,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [1]bool
+	loadedTypes         [1]bool
+	namedScheduledPosts map[string][]*ScheduledPost
 }
 
 // ScheduledPostsOrErr returns the ScheduledPosts value or an error if the edge
@@ -284,6 +285,30 @@ func (_m *ChannelConnection) String() string {
 	builder.WriteString(_m.UpdatedAt.Format(time.ANSIC))
 	builder.WriteByte(')')
 	return builder.String()
+}
+
+// NamedScheduledPosts returns the ScheduledPosts named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *ChannelConnection) NamedScheduledPosts(name string) ([]*ScheduledPost, error) {
+	if _m.Edges.namedScheduledPosts == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedScheduledPosts[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *ChannelConnection) appendNamedScheduledPosts(name string, edges ...*ScheduledPost) {
+	if _m.Edges.namedScheduledPosts == nil {
+		_m.Edges.namedScheduledPosts = make(map[string][]*ScheduledPost)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedScheduledPosts[name] = []*ScheduledPost{}
+	} else {
+		_m.Edges.namedScheduledPosts[name] = append(_m.Edges.namedScheduledPosts[name], edges...)
+	}
 }
 
 // ChannelConnections is a parsable slice of ChannelConnection.

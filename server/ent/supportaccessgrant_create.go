@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/supportaccessgrant"
@@ -18,6 +20,7 @@ type SupportAccessGrantCreate struct {
 	config
 	mutation *SupportAccessGrantMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -167,6 +170,7 @@ func (_c *SupportAccessGrantCreate) createSpec() (*SupportAccessGrant, *sqlgraph
 		_node = &SupportAccessGrant{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(supportaccessgrant.Table, sqlgraph.NewFieldSpec(supportaccessgrant.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -198,11 +202,270 @@ func (_c *SupportAccessGrantCreate) createSpec() (*SupportAccessGrant, *sqlgraph
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.SupportAccessGrant.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.SupportAccessGrantUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *SupportAccessGrantCreate) OnConflict(opts ...sql.ConflictOption) *SupportAccessGrantUpsertOne {
+	_c.conflict = opts
+	return &SupportAccessGrantUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.SupportAccessGrant.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *SupportAccessGrantCreate) OnConflictColumns(columns ...string) *SupportAccessGrantUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &SupportAccessGrantUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// SupportAccessGrantUpsertOne is the builder for "upsert"-ing
+	//  one SupportAccessGrant node.
+	SupportAccessGrantUpsertOne struct {
+		create *SupportAccessGrantCreate
+	}
+
+	// SupportAccessGrantUpsert is the "OnConflict" setter.
+	SupportAccessGrantUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetScope sets the "scope" field.
+func (u *SupportAccessGrantUpsert) SetScope(v string) *SupportAccessGrantUpsert {
+	u.Set(supportaccessgrant.FieldScope, v)
+	return u
+}
+
+// UpdateScope sets the "scope" field to the value that was provided on create.
+func (u *SupportAccessGrantUpsert) UpdateScope() *SupportAccessGrantUpsert {
+	u.SetExcluded(supportaccessgrant.FieldScope)
+	return u
+}
+
+// SetPurpose sets the "purpose" field.
+func (u *SupportAccessGrantUpsert) SetPurpose(v string) *SupportAccessGrantUpsert {
+	u.Set(supportaccessgrant.FieldPurpose, v)
+	return u
+}
+
+// UpdatePurpose sets the "purpose" field to the value that was provided on create.
+func (u *SupportAccessGrantUpsert) UpdatePurpose() *SupportAccessGrantUpsert {
+	u.SetExcluded(supportaccessgrant.FieldPurpose)
+	return u
+}
+
+// SetExpiresAt sets the "expires_at" field.
+func (u *SupportAccessGrantUpsert) SetExpiresAt(v time.Time) *SupportAccessGrantUpsert {
+	u.Set(supportaccessgrant.FieldExpiresAt, v)
+	return u
+}
+
+// UpdateExpiresAt sets the "expires_at" field to the value that was provided on create.
+func (u *SupportAccessGrantUpsert) UpdateExpiresAt() *SupportAccessGrantUpsert {
+	u.SetExcluded(supportaccessgrant.FieldExpiresAt)
+	return u
+}
+
+// SetRevokedAt sets the "revoked_at" field.
+func (u *SupportAccessGrantUpsert) SetRevokedAt(v time.Time) *SupportAccessGrantUpsert {
+	u.Set(supportaccessgrant.FieldRevokedAt, v)
+	return u
+}
+
+// UpdateRevokedAt sets the "revoked_at" field to the value that was provided on create.
+func (u *SupportAccessGrantUpsert) UpdateRevokedAt() *SupportAccessGrantUpsert {
+	u.SetExcluded(supportaccessgrant.FieldRevokedAt)
+	return u
+}
+
+// ClearRevokedAt clears the value of the "revoked_at" field.
+func (u *SupportAccessGrantUpsert) ClearRevokedAt() *SupportAccessGrantUpsert {
+	u.SetNull(supportaccessgrant.FieldRevokedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.SupportAccessGrant.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(supportaccessgrant.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *SupportAccessGrantUpsertOne) UpdateNewValues() *SupportAccessGrantUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(supportaccessgrant.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(supportaccessgrant.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.UserID(); exists {
+			s.SetIgnore(supportaccessgrant.FieldUserID)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.SupportAccessGrant.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *SupportAccessGrantUpsertOne) Ignore() *SupportAccessGrantUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *SupportAccessGrantUpsertOne) DoNothing() *SupportAccessGrantUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the SupportAccessGrantCreate.OnConflict
+// documentation for more info.
+func (u *SupportAccessGrantUpsertOne) Update(set func(*SupportAccessGrantUpsert)) *SupportAccessGrantUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&SupportAccessGrantUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetScope sets the "scope" field.
+func (u *SupportAccessGrantUpsertOne) SetScope(v string) *SupportAccessGrantUpsertOne {
+	return u.Update(func(s *SupportAccessGrantUpsert) {
+		s.SetScope(v)
+	})
+}
+
+// UpdateScope sets the "scope" field to the value that was provided on create.
+func (u *SupportAccessGrantUpsertOne) UpdateScope() *SupportAccessGrantUpsertOne {
+	return u.Update(func(s *SupportAccessGrantUpsert) {
+		s.UpdateScope()
+	})
+}
+
+// SetPurpose sets the "purpose" field.
+func (u *SupportAccessGrantUpsertOne) SetPurpose(v string) *SupportAccessGrantUpsertOne {
+	return u.Update(func(s *SupportAccessGrantUpsert) {
+		s.SetPurpose(v)
+	})
+}
+
+// UpdatePurpose sets the "purpose" field to the value that was provided on create.
+func (u *SupportAccessGrantUpsertOne) UpdatePurpose() *SupportAccessGrantUpsertOne {
+	return u.Update(func(s *SupportAccessGrantUpsert) {
+		s.UpdatePurpose()
+	})
+}
+
+// SetExpiresAt sets the "expires_at" field.
+func (u *SupportAccessGrantUpsertOne) SetExpiresAt(v time.Time) *SupportAccessGrantUpsertOne {
+	return u.Update(func(s *SupportAccessGrantUpsert) {
+		s.SetExpiresAt(v)
+	})
+}
+
+// UpdateExpiresAt sets the "expires_at" field to the value that was provided on create.
+func (u *SupportAccessGrantUpsertOne) UpdateExpiresAt() *SupportAccessGrantUpsertOne {
+	return u.Update(func(s *SupportAccessGrantUpsert) {
+		s.UpdateExpiresAt()
+	})
+}
+
+// SetRevokedAt sets the "revoked_at" field.
+func (u *SupportAccessGrantUpsertOne) SetRevokedAt(v time.Time) *SupportAccessGrantUpsertOne {
+	return u.Update(func(s *SupportAccessGrantUpsert) {
+		s.SetRevokedAt(v)
+	})
+}
+
+// UpdateRevokedAt sets the "revoked_at" field to the value that was provided on create.
+func (u *SupportAccessGrantUpsertOne) UpdateRevokedAt() *SupportAccessGrantUpsertOne {
+	return u.Update(func(s *SupportAccessGrantUpsert) {
+		s.UpdateRevokedAt()
+	})
+}
+
+// ClearRevokedAt clears the value of the "revoked_at" field.
+func (u *SupportAccessGrantUpsertOne) ClearRevokedAt() *SupportAccessGrantUpsertOne {
+	return u.Update(func(s *SupportAccessGrantUpsert) {
+		s.ClearRevokedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *SupportAccessGrantUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for SupportAccessGrantCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *SupportAccessGrantUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *SupportAccessGrantUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: SupportAccessGrantUpsertOne.ID is not supported by MySQL driver. Use SupportAccessGrantUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *SupportAccessGrantUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // SupportAccessGrantCreateBulk is the builder for creating many SupportAccessGrant entities in bulk.
 type SupportAccessGrantCreateBulk struct {
 	config
 	err      error
 	builders []*SupportAccessGrantCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the SupportAccessGrant entities in the database.
@@ -232,6 +495,7 @@ func (_c *SupportAccessGrantCreateBulk) Save(ctx context.Context) ([]*SupportAcc
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -278,6 +542,189 @@ func (_c *SupportAccessGrantCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *SupportAccessGrantCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.SupportAccessGrant.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.SupportAccessGrantUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *SupportAccessGrantCreateBulk) OnConflict(opts ...sql.ConflictOption) *SupportAccessGrantUpsertBulk {
+	_c.conflict = opts
+	return &SupportAccessGrantUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.SupportAccessGrant.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *SupportAccessGrantCreateBulk) OnConflictColumns(columns ...string) *SupportAccessGrantUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &SupportAccessGrantUpsertBulk{
+		create: _c,
+	}
+}
+
+// SupportAccessGrantUpsertBulk is the builder for "upsert"-ing
+// a bulk of SupportAccessGrant nodes.
+type SupportAccessGrantUpsertBulk struct {
+	create *SupportAccessGrantCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.SupportAccessGrant.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(supportaccessgrant.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *SupportAccessGrantUpsertBulk) UpdateNewValues() *SupportAccessGrantUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(supportaccessgrant.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(supportaccessgrant.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.UserID(); exists {
+				s.SetIgnore(supportaccessgrant.FieldUserID)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.SupportAccessGrant.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *SupportAccessGrantUpsertBulk) Ignore() *SupportAccessGrantUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *SupportAccessGrantUpsertBulk) DoNothing() *SupportAccessGrantUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the SupportAccessGrantCreateBulk.OnConflict
+// documentation for more info.
+func (u *SupportAccessGrantUpsertBulk) Update(set func(*SupportAccessGrantUpsert)) *SupportAccessGrantUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&SupportAccessGrantUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetScope sets the "scope" field.
+func (u *SupportAccessGrantUpsertBulk) SetScope(v string) *SupportAccessGrantUpsertBulk {
+	return u.Update(func(s *SupportAccessGrantUpsert) {
+		s.SetScope(v)
+	})
+}
+
+// UpdateScope sets the "scope" field to the value that was provided on create.
+func (u *SupportAccessGrantUpsertBulk) UpdateScope() *SupportAccessGrantUpsertBulk {
+	return u.Update(func(s *SupportAccessGrantUpsert) {
+		s.UpdateScope()
+	})
+}
+
+// SetPurpose sets the "purpose" field.
+func (u *SupportAccessGrantUpsertBulk) SetPurpose(v string) *SupportAccessGrantUpsertBulk {
+	return u.Update(func(s *SupportAccessGrantUpsert) {
+		s.SetPurpose(v)
+	})
+}
+
+// UpdatePurpose sets the "purpose" field to the value that was provided on create.
+func (u *SupportAccessGrantUpsertBulk) UpdatePurpose() *SupportAccessGrantUpsertBulk {
+	return u.Update(func(s *SupportAccessGrantUpsert) {
+		s.UpdatePurpose()
+	})
+}
+
+// SetExpiresAt sets the "expires_at" field.
+func (u *SupportAccessGrantUpsertBulk) SetExpiresAt(v time.Time) *SupportAccessGrantUpsertBulk {
+	return u.Update(func(s *SupportAccessGrantUpsert) {
+		s.SetExpiresAt(v)
+	})
+}
+
+// UpdateExpiresAt sets the "expires_at" field to the value that was provided on create.
+func (u *SupportAccessGrantUpsertBulk) UpdateExpiresAt() *SupportAccessGrantUpsertBulk {
+	return u.Update(func(s *SupportAccessGrantUpsert) {
+		s.UpdateExpiresAt()
+	})
+}
+
+// SetRevokedAt sets the "revoked_at" field.
+func (u *SupportAccessGrantUpsertBulk) SetRevokedAt(v time.Time) *SupportAccessGrantUpsertBulk {
+	return u.Update(func(s *SupportAccessGrantUpsert) {
+		s.SetRevokedAt(v)
+	})
+}
+
+// UpdateRevokedAt sets the "revoked_at" field to the value that was provided on create.
+func (u *SupportAccessGrantUpsertBulk) UpdateRevokedAt() *SupportAccessGrantUpsertBulk {
+	return u.Update(func(s *SupportAccessGrantUpsert) {
+		s.UpdateRevokedAt()
+	})
+}
+
+// ClearRevokedAt clears the value of the "revoked_at" field.
+func (u *SupportAccessGrantUpsertBulk) ClearRevokedAt() *SupportAccessGrantUpsertBulk {
+	return u.Update(func(s *SupportAccessGrantUpsert) {
+		s.ClearRevokedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *SupportAccessGrantUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the SupportAccessGrantCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for SupportAccessGrantCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *SupportAccessGrantUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

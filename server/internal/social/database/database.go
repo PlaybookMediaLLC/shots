@@ -15,6 +15,7 @@ import (
 	"entgo.io/ent/dialect"
 	entsql "entgo.io/ent/dialect/sql"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent"
+	_ "github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/runtime"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/telemetry"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -28,10 +29,80 @@ type Database struct {
 	unregisterMetrics func() error
 }
 
+// ClientOption configures a social Ent client constructed via NewClient.
+type ClientOption func(*clientConfig)
+
+type clientConfig struct {
+	entOptions   []ent.Option
+	hooks        []ent.Hook
+	interceptors []ent.Interceptor
+	debug        bool
+}
+
+// WithEntOptions forwards raw ent.Option values to ent.NewClient.
+func WithEntOptions(opts ...ent.Option) ClientOption {
+	return func(c *clientConfig) {
+		c.entOptions = append(c.entOptions, opts...)
+	}
+}
+
+// WithHooks registers runtime mutation hooks on the constructed client via client.Use.
+func WithHooks(hooks ...ent.Hook) ClientOption {
+	return func(c *clientConfig) {
+		c.hooks = append(c.hooks, hooks...)
+	}
+}
+
+// WithInterceptors registers runtime query interceptors on the constructed client via client.Intercept.
+func WithInterceptors(interceptors ...ent.Interceptor) ClientOption {
+	return func(c *clientConfig) {
+		c.interceptors = append(c.interceptors, interceptors...)
+	}
+}
+
+// WithDebug enables Ent SQL debug logging on the constructed client.
+func WithDebug() ClientOption {
+	return func(c *clientConfig) {
+		c.debug = true
+	}
+}
+
+// NewClient constructs the canonical social Ent client over driver, ensuring
+// social ent/runtime schema registration is wired and applying any configured
+// hooks and interceptors. Production Open, WrapSQL, and test helpers construct
+// clients through NewClient so runtime behavior stays identical everywhere.
+func NewClient(driver dialect.Driver, opts ...ClientOption) *ent.Client {
+	var cfg clientConfig
+	for _, opt := range opts {
+		if opt != nil {
+			opt(&cfg)
+		}
+	}
+	entOpts := make([]ent.Option, 0, len(cfg.entOptions)+2)
+	entOpts = append(entOpts, ent.Driver(driver))
+	if cfg.debug {
+		entOpts = append(entOpts, ent.Debug())
+	}
+	entOpts = append(entOpts, cfg.entOptions...)
+
+	client := ent.NewClient(entOpts...)
+	if len(cfg.hooks) > 0 {
+		client.Use(cfg.hooks...)
+	}
+	if len(cfg.interceptors) > 0 {
+		client.Intercept(cfg.interceptors...)
+	}
+	return client
+}
+
 // WrapSQL creates a social Ent client backed by an existing shared SQL pool.
 // Closing the returned Database is a no-op; the pool owner closes db.
-func WrapSQL(db *stdsql.DB) *Database {
-	return &Database{Client: ent.NewClient(ent.Driver(entsql.OpenDB(dialect.Postgres, db))), SQL: db, shared: true}
+func WrapSQL(db *stdsql.DB, opts ...ClientOption) *Database {
+	return &Database{
+		Client: NewClient(entsql.OpenDB(dialect.Postgres, db), opts...),
+		SQL:    db,
+		shared: true,
+	}
 }
 
 func envPositiveInt(name string, fallback int) int {
@@ -103,6 +174,12 @@ func applySocialQueryExecMode(config *pgx.ConnConfig, databaseURL string) {
 }
 
 func Open(ctx context.Context, databaseURL string) (*Database, error) {
+	return OpenWithOptions(ctx, databaseURL)
+}
+
+// OpenWithOptions opens the social PostgreSQL pool and constructs its Ent client
+// through the canonical NewClient factory with the provided ClientOptions.
+func OpenWithOptions(ctx context.Context, databaseURL string, opts ...ClientOption) (*Database, error) {
 	config, err := pgx.ParseConfig(databaseURL)
 	if err != nil {
 		return nil, fmt.Errorf("open database: %w", err)
@@ -134,7 +211,11 @@ func Open(ctx context.Context, databaseURL string) (*Database, error) {
 		db.Close()
 		return nil, fmt.Errorf("ping database: %w", err)
 	}
-	return &Database{Client: ent.NewClient(ent.Driver(entsql.OpenDB(dialect.Postgres, db))), SQL: db, unregisterMetrics: unregisterMetrics}, nil
+	return &Database{
+		Client:            NewClient(entsql.OpenDB(dialect.Postgres, db), opts...),
+		SQL:               db,
+		unregisterMetrics: unregisterMetrics,
+	}, nil
 }
 
 func (d *Database) Close() error {

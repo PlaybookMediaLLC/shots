@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releasereadiness"
@@ -19,6 +21,7 @@ type ReleaseReadinessCreate struct {
 	config
 	mutation *ReleaseReadinessMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -286,6 +289,7 @@ func (_c *ReleaseReadinessCreate) createSpec() (*ReleaseReadiness, *sqlgraph.Cre
 		_node = &ReleaseReadiness{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(releasereadiness.Table, sqlgraph.NewFieldSpec(releasereadiness.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -337,11 +341,429 @@ func (_c *ReleaseReadinessCreate) createSpec() (*ReleaseReadiness, *sqlgraph.Cre
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.ReleaseReadiness.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.ReleaseReadinessUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *ReleaseReadinessCreate) OnConflict(opts ...sql.ConflictOption) *ReleaseReadinessUpsertOne {
+	_c.conflict = opts
+	return &ReleaseReadinessUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.ReleaseReadiness.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *ReleaseReadinessCreate) OnConflictColumns(columns ...string) *ReleaseReadinessUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &ReleaseReadinessUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// ReleaseReadinessUpsertOne is the builder for "upsert"-ing
+	//  one ReleaseReadiness node.
+	ReleaseReadinessUpsertOne struct {
+		create *ReleaseReadinessCreate
+	}
+
+	// ReleaseReadinessUpsert is the "OnConflict" setter.
+	ReleaseReadinessUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetHeadRevision sets the "head_revision" field.
+func (u *ReleaseReadinessUpsert) SetHeadRevision(v int64) *ReleaseReadinessUpsert {
+	u.Set(releasereadiness.FieldHeadRevision, v)
+	return u
+}
+
+// UpdateHeadRevision sets the "head_revision" field to the value that was provided on create.
+func (u *ReleaseReadinessUpsert) UpdateHeadRevision() *ReleaseReadinessUpsert {
+	u.SetExcluded(releasereadiness.FieldHeadRevision)
+	return u
+}
+
+// AddHeadRevision adds v to the "head_revision" field.
+func (u *ReleaseReadinessUpsert) AddHeadRevision(v int64) *ReleaseReadinessUpsert {
+	u.Add(releasereadiness.FieldHeadRevision, v)
+	return u
+}
+
+// SetQualificationRevisionID sets the "qualification_revision_id" field.
+func (u *ReleaseReadinessUpsert) SetQualificationRevisionID(v string) *ReleaseReadinessUpsert {
+	u.Set(releasereadiness.FieldQualificationRevisionID, v)
+	return u
+}
+
+// UpdateQualificationRevisionID sets the "qualification_revision_id" field to the value that was provided on create.
+func (u *ReleaseReadinessUpsert) UpdateQualificationRevisionID() *ReleaseReadinessUpsert {
+	u.SetExcluded(releasereadiness.FieldQualificationRevisionID)
+	return u
+}
+
+// ClearQualificationRevisionID clears the value of the "qualification_revision_id" field.
+func (u *ReleaseReadinessUpsert) ClearQualificationRevisionID() *ReleaseReadinessUpsert {
+	u.SetNull(releasereadiness.FieldQualificationRevisionID)
+	return u
+}
+
+// SetFirstQualifiedAt sets the "first_qualified_at" field.
+func (u *ReleaseReadinessUpsert) SetFirstQualifiedAt(v time.Time) *ReleaseReadinessUpsert {
+	u.Set(releasereadiness.FieldFirstQualifiedAt, v)
+	return u
+}
+
+// UpdateFirstQualifiedAt sets the "first_qualified_at" field to the value that was provided on create.
+func (u *ReleaseReadinessUpsert) UpdateFirstQualifiedAt() *ReleaseReadinessUpsert {
+	u.SetExcluded(releasereadiness.FieldFirstQualifiedAt)
+	return u
+}
+
+// ClearFirstQualifiedAt clears the value of the "first_qualified_at" field.
+func (u *ReleaseReadinessUpsert) ClearFirstQualifiedAt() *ReleaseReadinessUpsert {
+	u.SetNull(releasereadiness.FieldFirstQualifiedAt)
+	return u
+}
+
+// SetCanonicalState sets the "canonical_state" field.
+func (u *ReleaseReadinessUpsert) SetCanonicalState(v releasereadiness.CanonicalState) *ReleaseReadinessUpsert {
+	u.Set(releasereadiness.FieldCanonicalState, v)
+	return u
+}
+
+// UpdateCanonicalState sets the "canonical_state" field to the value that was provided on create.
+func (u *ReleaseReadinessUpsert) UpdateCanonicalState() *ReleaseReadinessUpsert {
+	u.SetExcluded(releasereadiness.FieldCanonicalState)
+	return u
+}
+
+// SetMergedIntoReleaseID sets the "merged_into_release_id" field.
+func (u *ReleaseReadinessUpsert) SetMergedIntoReleaseID(v string) *ReleaseReadinessUpsert {
+	u.Set(releasereadiness.FieldMergedIntoReleaseID, v)
+	return u
+}
+
+// UpdateMergedIntoReleaseID sets the "merged_into_release_id" field to the value that was provided on create.
+func (u *ReleaseReadinessUpsert) UpdateMergedIntoReleaseID() *ReleaseReadinessUpsert {
+	u.SetExcluded(releasereadiness.FieldMergedIntoReleaseID)
+	return u
+}
+
+// ClearMergedIntoReleaseID clears the value of the "merged_into_release_id" field.
+func (u *ReleaseReadinessUpsert) ClearMergedIntoReleaseID() *ReleaseReadinessUpsert {
+	u.SetNull(releasereadiness.FieldMergedIntoReleaseID)
+	return u
+}
+
+// SetNeedsReview sets the "needs_review" field.
+func (u *ReleaseReadinessUpsert) SetNeedsReview(v bool) *ReleaseReadinessUpsert {
+	u.Set(releasereadiness.FieldNeedsReview, v)
+	return u
+}
+
+// UpdateNeedsReview sets the "needs_review" field to the value that was provided on create.
+func (u *ReleaseReadinessUpsert) UpdateNeedsReview() *ReleaseReadinessUpsert {
+	u.SetExcluded(releasereadiness.FieldNeedsReview)
+	return u
+}
+
+// SetClaimImportProgress sets the "claim_import_progress" field.
+func (u *ReleaseReadinessUpsert) SetClaimImportProgress(v releasefacts.ClaimImportProgress) *ReleaseReadinessUpsert {
+	u.Set(releasereadiness.FieldClaimImportProgress, v)
+	return u
+}
+
+// UpdateClaimImportProgress sets the "claim_import_progress" field to the value that was provided on create.
+func (u *ReleaseReadinessUpsert) UpdateClaimImportProgress() *ReleaseReadinessUpsert {
+	u.SetExcluded(releasereadiness.FieldClaimImportProgress)
+	return u
+}
+
+// ClearClaimImportProgress clears the value of the "claim_import_progress" field.
+func (u *ReleaseReadinessUpsert) ClearClaimImportProgress() *ReleaseReadinessUpsert {
+	u.SetNull(releasereadiness.FieldClaimImportProgress)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *ReleaseReadinessUpsert) SetUpdatedAt(v time.Time) *ReleaseReadinessUpsert {
+	u.Set(releasereadiness.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *ReleaseReadinessUpsert) UpdateUpdatedAt() *ReleaseReadinessUpsert {
+	u.SetExcluded(releasereadiness.FieldUpdatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.ReleaseReadiness.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(releasereadiness.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *ReleaseReadinessUpsertOne) UpdateNewValues() *ReleaseReadinessUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(releasereadiness.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(releasereadiness.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.ReleaseID(); exists {
+			s.SetIgnore(releasereadiness.FieldReleaseID)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(releasereadiness.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.ReleaseReadiness.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *ReleaseReadinessUpsertOne) Ignore() *ReleaseReadinessUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *ReleaseReadinessUpsertOne) DoNothing() *ReleaseReadinessUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the ReleaseReadinessCreate.OnConflict
+// documentation for more info.
+func (u *ReleaseReadinessUpsertOne) Update(set func(*ReleaseReadinessUpsert)) *ReleaseReadinessUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&ReleaseReadinessUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetHeadRevision sets the "head_revision" field.
+func (u *ReleaseReadinessUpsertOne) SetHeadRevision(v int64) *ReleaseReadinessUpsertOne {
+	return u.Update(func(s *ReleaseReadinessUpsert) {
+		s.SetHeadRevision(v)
+	})
+}
+
+// AddHeadRevision adds v to the "head_revision" field.
+func (u *ReleaseReadinessUpsertOne) AddHeadRevision(v int64) *ReleaseReadinessUpsertOne {
+	return u.Update(func(s *ReleaseReadinessUpsert) {
+		s.AddHeadRevision(v)
+	})
+}
+
+// UpdateHeadRevision sets the "head_revision" field to the value that was provided on create.
+func (u *ReleaseReadinessUpsertOne) UpdateHeadRevision() *ReleaseReadinessUpsertOne {
+	return u.Update(func(s *ReleaseReadinessUpsert) {
+		s.UpdateHeadRevision()
+	})
+}
+
+// SetQualificationRevisionID sets the "qualification_revision_id" field.
+func (u *ReleaseReadinessUpsertOne) SetQualificationRevisionID(v string) *ReleaseReadinessUpsertOne {
+	return u.Update(func(s *ReleaseReadinessUpsert) {
+		s.SetQualificationRevisionID(v)
+	})
+}
+
+// UpdateQualificationRevisionID sets the "qualification_revision_id" field to the value that was provided on create.
+func (u *ReleaseReadinessUpsertOne) UpdateQualificationRevisionID() *ReleaseReadinessUpsertOne {
+	return u.Update(func(s *ReleaseReadinessUpsert) {
+		s.UpdateQualificationRevisionID()
+	})
+}
+
+// ClearQualificationRevisionID clears the value of the "qualification_revision_id" field.
+func (u *ReleaseReadinessUpsertOne) ClearQualificationRevisionID() *ReleaseReadinessUpsertOne {
+	return u.Update(func(s *ReleaseReadinessUpsert) {
+		s.ClearQualificationRevisionID()
+	})
+}
+
+// SetFirstQualifiedAt sets the "first_qualified_at" field.
+func (u *ReleaseReadinessUpsertOne) SetFirstQualifiedAt(v time.Time) *ReleaseReadinessUpsertOne {
+	return u.Update(func(s *ReleaseReadinessUpsert) {
+		s.SetFirstQualifiedAt(v)
+	})
+}
+
+// UpdateFirstQualifiedAt sets the "first_qualified_at" field to the value that was provided on create.
+func (u *ReleaseReadinessUpsertOne) UpdateFirstQualifiedAt() *ReleaseReadinessUpsertOne {
+	return u.Update(func(s *ReleaseReadinessUpsert) {
+		s.UpdateFirstQualifiedAt()
+	})
+}
+
+// ClearFirstQualifiedAt clears the value of the "first_qualified_at" field.
+func (u *ReleaseReadinessUpsertOne) ClearFirstQualifiedAt() *ReleaseReadinessUpsertOne {
+	return u.Update(func(s *ReleaseReadinessUpsert) {
+		s.ClearFirstQualifiedAt()
+	})
+}
+
+// SetCanonicalState sets the "canonical_state" field.
+func (u *ReleaseReadinessUpsertOne) SetCanonicalState(v releasereadiness.CanonicalState) *ReleaseReadinessUpsertOne {
+	return u.Update(func(s *ReleaseReadinessUpsert) {
+		s.SetCanonicalState(v)
+	})
+}
+
+// UpdateCanonicalState sets the "canonical_state" field to the value that was provided on create.
+func (u *ReleaseReadinessUpsertOne) UpdateCanonicalState() *ReleaseReadinessUpsertOne {
+	return u.Update(func(s *ReleaseReadinessUpsert) {
+		s.UpdateCanonicalState()
+	})
+}
+
+// SetMergedIntoReleaseID sets the "merged_into_release_id" field.
+func (u *ReleaseReadinessUpsertOne) SetMergedIntoReleaseID(v string) *ReleaseReadinessUpsertOne {
+	return u.Update(func(s *ReleaseReadinessUpsert) {
+		s.SetMergedIntoReleaseID(v)
+	})
+}
+
+// UpdateMergedIntoReleaseID sets the "merged_into_release_id" field to the value that was provided on create.
+func (u *ReleaseReadinessUpsertOne) UpdateMergedIntoReleaseID() *ReleaseReadinessUpsertOne {
+	return u.Update(func(s *ReleaseReadinessUpsert) {
+		s.UpdateMergedIntoReleaseID()
+	})
+}
+
+// ClearMergedIntoReleaseID clears the value of the "merged_into_release_id" field.
+func (u *ReleaseReadinessUpsertOne) ClearMergedIntoReleaseID() *ReleaseReadinessUpsertOne {
+	return u.Update(func(s *ReleaseReadinessUpsert) {
+		s.ClearMergedIntoReleaseID()
+	})
+}
+
+// SetNeedsReview sets the "needs_review" field.
+func (u *ReleaseReadinessUpsertOne) SetNeedsReview(v bool) *ReleaseReadinessUpsertOne {
+	return u.Update(func(s *ReleaseReadinessUpsert) {
+		s.SetNeedsReview(v)
+	})
+}
+
+// UpdateNeedsReview sets the "needs_review" field to the value that was provided on create.
+func (u *ReleaseReadinessUpsertOne) UpdateNeedsReview() *ReleaseReadinessUpsertOne {
+	return u.Update(func(s *ReleaseReadinessUpsert) {
+		s.UpdateNeedsReview()
+	})
+}
+
+// SetClaimImportProgress sets the "claim_import_progress" field.
+func (u *ReleaseReadinessUpsertOne) SetClaimImportProgress(v releasefacts.ClaimImportProgress) *ReleaseReadinessUpsertOne {
+	return u.Update(func(s *ReleaseReadinessUpsert) {
+		s.SetClaimImportProgress(v)
+	})
+}
+
+// UpdateClaimImportProgress sets the "claim_import_progress" field to the value that was provided on create.
+func (u *ReleaseReadinessUpsertOne) UpdateClaimImportProgress() *ReleaseReadinessUpsertOne {
+	return u.Update(func(s *ReleaseReadinessUpsert) {
+		s.UpdateClaimImportProgress()
+	})
+}
+
+// ClearClaimImportProgress clears the value of the "claim_import_progress" field.
+func (u *ReleaseReadinessUpsertOne) ClearClaimImportProgress() *ReleaseReadinessUpsertOne {
+	return u.Update(func(s *ReleaseReadinessUpsert) {
+		s.ClearClaimImportProgress()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *ReleaseReadinessUpsertOne) SetUpdatedAt(v time.Time) *ReleaseReadinessUpsertOne {
+	return u.Update(func(s *ReleaseReadinessUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *ReleaseReadinessUpsertOne) UpdateUpdatedAt() *ReleaseReadinessUpsertOne {
+	return u.Update(func(s *ReleaseReadinessUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *ReleaseReadinessUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for ReleaseReadinessCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *ReleaseReadinessUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *ReleaseReadinessUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: ReleaseReadinessUpsertOne.ID is not supported by MySQL driver. Use ReleaseReadinessUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *ReleaseReadinessUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // ReleaseReadinessCreateBulk is the builder for creating many ReleaseReadiness entities in bulk.
 type ReleaseReadinessCreateBulk struct {
 	config
 	err      error
 	builders []*ReleaseReadinessCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the ReleaseReadiness entities in the database.
@@ -371,6 +793,7 @@ func (_c *ReleaseReadinessCreateBulk) Save(ctx context.Context) ([]*ReleaseReadi
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -417,6 +840,276 @@ func (_c *ReleaseReadinessCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *ReleaseReadinessCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.ReleaseReadiness.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.ReleaseReadinessUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *ReleaseReadinessCreateBulk) OnConflict(opts ...sql.ConflictOption) *ReleaseReadinessUpsertBulk {
+	_c.conflict = opts
+	return &ReleaseReadinessUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.ReleaseReadiness.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *ReleaseReadinessCreateBulk) OnConflictColumns(columns ...string) *ReleaseReadinessUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &ReleaseReadinessUpsertBulk{
+		create: _c,
+	}
+}
+
+// ReleaseReadinessUpsertBulk is the builder for "upsert"-ing
+// a bulk of ReleaseReadiness nodes.
+type ReleaseReadinessUpsertBulk struct {
+	create *ReleaseReadinessCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.ReleaseReadiness.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(releasereadiness.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *ReleaseReadinessUpsertBulk) UpdateNewValues() *ReleaseReadinessUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(releasereadiness.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(releasereadiness.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.ReleaseID(); exists {
+				s.SetIgnore(releasereadiness.FieldReleaseID)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(releasereadiness.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.ReleaseReadiness.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *ReleaseReadinessUpsertBulk) Ignore() *ReleaseReadinessUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *ReleaseReadinessUpsertBulk) DoNothing() *ReleaseReadinessUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the ReleaseReadinessCreateBulk.OnConflict
+// documentation for more info.
+func (u *ReleaseReadinessUpsertBulk) Update(set func(*ReleaseReadinessUpsert)) *ReleaseReadinessUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&ReleaseReadinessUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetHeadRevision sets the "head_revision" field.
+func (u *ReleaseReadinessUpsertBulk) SetHeadRevision(v int64) *ReleaseReadinessUpsertBulk {
+	return u.Update(func(s *ReleaseReadinessUpsert) {
+		s.SetHeadRevision(v)
+	})
+}
+
+// AddHeadRevision adds v to the "head_revision" field.
+func (u *ReleaseReadinessUpsertBulk) AddHeadRevision(v int64) *ReleaseReadinessUpsertBulk {
+	return u.Update(func(s *ReleaseReadinessUpsert) {
+		s.AddHeadRevision(v)
+	})
+}
+
+// UpdateHeadRevision sets the "head_revision" field to the value that was provided on create.
+func (u *ReleaseReadinessUpsertBulk) UpdateHeadRevision() *ReleaseReadinessUpsertBulk {
+	return u.Update(func(s *ReleaseReadinessUpsert) {
+		s.UpdateHeadRevision()
+	})
+}
+
+// SetQualificationRevisionID sets the "qualification_revision_id" field.
+func (u *ReleaseReadinessUpsertBulk) SetQualificationRevisionID(v string) *ReleaseReadinessUpsertBulk {
+	return u.Update(func(s *ReleaseReadinessUpsert) {
+		s.SetQualificationRevisionID(v)
+	})
+}
+
+// UpdateQualificationRevisionID sets the "qualification_revision_id" field to the value that was provided on create.
+func (u *ReleaseReadinessUpsertBulk) UpdateQualificationRevisionID() *ReleaseReadinessUpsertBulk {
+	return u.Update(func(s *ReleaseReadinessUpsert) {
+		s.UpdateQualificationRevisionID()
+	})
+}
+
+// ClearQualificationRevisionID clears the value of the "qualification_revision_id" field.
+func (u *ReleaseReadinessUpsertBulk) ClearQualificationRevisionID() *ReleaseReadinessUpsertBulk {
+	return u.Update(func(s *ReleaseReadinessUpsert) {
+		s.ClearQualificationRevisionID()
+	})
+}
+
+// SetFirstQualifiedAt sets the "first_qualified_at" field.
+func (u *ReleaseReadinessUpsertBulk) SetFirstQualifiedAt(v time.Time) *ReleaseReadinessUpsertBulk {
+	return u.Update(func(s *ReleaseReadinessUpsert) {
+		s.SetFirstQualifiedAt(v)
+	})
+}
+
+// UpdateFirstQualifiedAt sets the "first_qualified_at" field to the value that was provided on create.
+func (u *ReleaseReadinessUpsertBulk) UpdateFirstQualifiedAt() *ReleaseReadinessUpsertBulk {
+	return u.Update(func(s *ReleaseReadinessUpsert) {
+		s.UpdateFirstQualifiedAt()
+	})
+}
+
+// ClearFirstQualifiedAt clears the value of the "first_qualified_at" field.
+func (u *ReleaseReadinessUpsertBulk) ClearFirstQualifiedAt() *ReleaseReadinessUpsertBulk {
+	return u.Update(func(s *ReleaseReadinessUpsert) {
+		s.ClearFirstQualifiedAt()
+	})
+}
+
+// SetCanonicalState sets the "canonical_state" field.
+func (u *ReleaseReadinessUpsertBulk) SetCanonicalState(v releasereadiness.CanonicalState) *ReleaseReadinessUpsertBulk {
+	return u.Update(func(s *ReleaseReadinessUpsert) {
+		s.SetCanonicalState(v)
+	})
+}
+
+// UpdateCanonicalState sets the "canonical_state" field to the value that was provided on create.
+func (u *ReleaseReadinessUpsertBulk) UpdateCanonicalState() *ReleaseReadinessUpsertBulk {
+	return u.Update(func(s *ReleaseReadinessUpsert) {
+		s.UpdateCanonicalState()
+	})
+}
+
+// SetMergedIntoReleaseID sets the "merged_into_release_id" field.
+func (u *ReleaseReadinessUpsertBulk) SetMergedIntoReleaseID(v string) *ReleaseReadinessUpsertBulk {
+	return u.Update(func(s *ReleaseReadinessUpsert) {
+		s.SetMergedIntoReleaseID(v)
+	})
+}
+
+// UpdateMergedIntoReleaseID sets the "merged_into_release_id" field to the value that was provided on create.
+func (u *ReleaseReadinessUpsertBulk) UpdateMergedIntoReleaseID() *ReleaseReadinessUpsertBulk {
+	return u.Update(func(s *ReleaseReadinessUpsert) {
+		s.UpdateMergedIntoReleaseID()
+	})
+}
+
+// ClearMergedIntoReleaseID clears the value of the "merged_into_release_id" field.
+func (u *ReleaseReadinessUpsertBulk) ClearMergedIntoReleaseID() *ReleaseReadinessUpsertBulk {
+	return u.Update(func(s *ReleaseReadinessUpsert) {
+		s.ClearMergedIntoReleaseID()
+	})
+}
+
+// SetNeedsReview sets the "needs_review" field.
+func (u *ReleaseReadinessUpsertBulk) SetNeedsReview(v bool) *ReleaseReadinessUpsertBulk {
+	return u.Update(func(s *ReleaseReadinessUpsert) {
+		s.SetNeedsReview(v)
+	})
+}
+
+// UpdateNeedsReview sets the "needs_review" field to the value that was provided on create.
+func (u *ReleaseReadinessUpsertBulk) UpdateNeedsReview() *ReleaseReadinessUpsertBulk {
+	return u.Update(func(s *ReleaseReadinessUpsert) {
+		s.UpdateNeedsReview()
+	})
+}
+
+// SetClaimImportProgress sets the "claim_import_progress" field.
+func (u *ReleaseReadinessUpsertBulk) SetClaimImportProgress(v releasefacts.ClaimImportProgress) *ReleaseReadinessUpsertBulk {
+	return u.Update(func(s *ReleaseReadinessUpsert) {
+		s.SetClaimImportProgress(v)
+	})
+}
+
+// UpdateClaimImportProgress sets the "claim_import_progress" field to the value that was provided on create.
+func (u *ReleaseReadinessUpsertBulk) UpdateClaimImportProgress() *ReleaseReadinessUpsertBulk {
+	return u.Update(func(s *ReleaseReadinessUpsert) {
+		s.UpdateClaimImportProgress()
+	})
+}
+
+// ClearClaimImportProgress clears the value of the "claim_import_progress" field.
+func (u *ReleaseReadinessUpsertBulk) ClearClaimImportProgress() *ReleaseReadinessUpsertBulk {
+	return u.Update(func(s *ReleaseReadinessUpsert) {
+		s.ClearClaimImportProgress()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *ReleaseReadinessUpsertBulk) SetUpdatedAt(v time.Time) *ReleaseReadinessUpsertBulk {
+	return u.Update(func(s *ReleaseReadinessUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *ReleaseReadinessUpsertBulk) UpdateUpdatedAt() *ReleaseReadinessUpsertBulk {
+	return u.Update(func(s *ReleaseReadinessUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *ReleaseReadinessUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the ReleaseReadinessCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for ReleaseReadinessCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *ReleaseReadinessUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

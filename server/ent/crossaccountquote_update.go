@@ -18,8 +18,9 @@ import (
 // CrossAccountQuoteUpdate is the builder for updating CrossAccountQuote entities.
 type CrossAccountQuoteUpdate struct {
 	config
-	hooks    []Hook
-	mutation *CrossAccountQuoteMutation
+	hooks     []Hook
+	mutation  *CrossAccountQuoteMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the CrossAccountQuoteUpdate builder.
@@ -235,6 +236,12 @@ func (_u *CrossAccountQuoteUpdate) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *CrossAccountQuoteUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *CrossAccountQuoteUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *CrossAccountQuoteUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -286,6 +293,7 @@ func (_u *CrossAccountQuoteUpdate) sqlSave(ctx context.Context) (_node int, err 
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(crossaccountquote.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{crossaccountquote.Label}
@@ -301,9 +309,10 @@ func (_u *CrossAccountQuoteUpdate) sqlSave(ctx context.Context) (_node int, err 
 // CrossAccountQuoteUpdateOne is the builder for updating a single CrossAccountQuote entity.
 type CrossAccountQuoteUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *CrossAccountQuoteMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *CrossAccountQuoteMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetRootScheduledPostID sets the "root_scheduled_post_id" field.
@@ -526,6 +535,12 @@ func (_u *CrossAccountQuoteUpdateOne) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *CrossAccountQuoteUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *CrossAccountQuoteUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *CrossAccountQuoteUpdateOne) sqlSave(ctx context.Context) (_node *CrossAccountQuote, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -594,6 +609,7 @@ func (_u *CrossAccountQuoteUpdateOne) sqlSave(ctx context.Context) (_node *Cross
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(crossaccountquote.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &CrossAccountQuote{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

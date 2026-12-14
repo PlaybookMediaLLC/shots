@@ -24,15 +24,17 @@ import (
 // OAuthAppQuery is the builder for querying OAuthApp entities.
 type OAuthAppQuery struct {
 	config
-	ctx                          *QueryContext
-	order                        []oauthapp.OrderOption
-	inters                       []Interceptor
-	predicates                   []predicate.OAuthApp
-	withOrganization             *OrganizationQuery
-	withPicture                  *MediaQuery
-	withAuthorizations           *OAuthAuthorizationQuery
-	withSelfHostedAuthorizations *OAuthSelfHostedAuthorizationQuery
-	modifiers                    []func(*sql.Selector)
+	ctx                               *QueryContext
+	order                             []oauthapp.OrderOption
+	inters                            []Interceptor
+	predicates                        []predicate.OAuthApp
+	withOrganization                  *OrganizationQuery
+	withPicture                       *MediaQuery
+	withAuthorizations                *OAuthAuthorizationQuery
+	withSelfHostedAuthorizations      *OAuthSelfHostedAuthorizationQuery
+	modifiers                         []func(*sql.Selector)
+	withNamedAuthorizations           map[string]*OAuthAuthorizationQuery
+	withNamedSelfHostedAuthorizations map[string]*OAuthSelfHostedAuthorizationQuery
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -538,6 +540,20 @@ func (_q *OAuthAppQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*OAu
 			return nil, err
 		}
 	}
+	for name, query := range _q.withNamedAuthorizations {
+		if err := _q.loadAuthorizations(ctx, query, nodes,
+			func(n *OAuthApp) { n.appendNamedAuthorizations(name) },
+			func(n *OAuthApp, e *OAuthAuthorization) { n.appendNamedAuthorizations(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedSelfHostedAuthorizations {
+		if err := _q.loadSelfHostedAuthorizations(ctx, query, nodes,
+			func(n *OAuthApp) { n.appendNamedSelfHostedAuthorizations(name) },
+			func(n *OAuthApp, e *OAuthSelfHostedAuthorization) { n.appendNamedSelfHostedAuthorizations(name, e) }); err != nil {
+			return nil, err
+		}
+	}
 	return nodes, nil
 }
 
@@ -789,6 +805,34 @@ func (_q *OAuthAppQuery) ForShare(opts ...sql.LockOption) *OAuthAppQuery {
 func (_q *OAuthAppQuery) Modify(modifiers ...func(s *sql.Selector)) *OAuthAppSelect {
 	_q.modifiers = append(_q.modifiers, modifiers...)
 	return _q.Select()
+}
+
+// WithNamedAuthorizations tells the query-builder to eager-load the nodes that are connected to the "authorizations"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *OAuthAppQuery) WithNamedAuthorizations(name string, opts ...func(*OAuthAuthorizationQuery)) *OAuthAppQuery {
+	query := (&OAuthAuthorizationClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedAuthorizations == nil {
+		_q.withNamedAuthorizations = make(map[string]*OAuthAuthorizationQuery)
+	}
+	_q.withNamedAuthorizations[name] = query
+	return _q
+}
+
+// WithNamedSelfHostedAuthorizations tells the query-builder to eager-load the nodes that are connected to the "selfHostedAuthorizations"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *OAuthAppQuery) WithNamedSelfHostedAuthorizations(name string, opts ...func(*OAuthSelfHostedAuthorizationQuery)) *OAuthAppQuery {
+	query := (&OAuthSelfHostedAuthorizationClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedSelfHostedAuthorizations == nil {
+		_q.withNamedSelfHostedAuthorizations = make(map[string]*OAuthSelfHostedAuthorizationQuery)
+	}
+	_q.withNamedSelfHostedAuthorizations[name] = query
+	return _q
 }
 
 // OAuthAppGroupBy is the group-by builder for OAuthApp entities.

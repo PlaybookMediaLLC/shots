@@ -18,8 +18,9 @@ import (
 // DocSyncItemUpdate is the builder for updating DocSyncItem entities.
 type DocSyncItemUpdate struct {
 	config
-	hooks    []Hook
-	mutation *DocSyncItemMutation
+	hooks     []Hook
+	mutation  *DocSyncItemMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the DocSyncItemUpdate builder.
@@ -454,6 +455,12 @@ func (_u *DocSyncItemUpdate) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *DocSyncItemUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *DocSyncItemUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *DocSyncItemUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -565,6 +572,7 @@ func (_u *DocSyncItemUpdate) sqlSave(ctx context.Context) (_node int, err error)
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(docsyncitem.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{docsyncitem.Label}
@@ -580,9 +588,10 @@ func (_u *DocSyncItemUpdate) sqlSave(ctx context.Context) (_node int, err error)
 // DocSyncItemUpdateOne is the builder for updating a single DocSyncItem entity.
 type DocSyncItemUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *DocSyncItemMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *DocSyncItemMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetExternalParentID sets the "external_parent_id" field.
@@ -1024,6 +1033,12 @@ func (_u *DocSyncItemUpdateOne) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *DocSyncItemUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *DocSyncItemUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *DocSyncItemUpdateOne) sqlSave(ctx context.Context) (_node *DocSyncItem, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -1152,6 +1167,7 @@ func (_u *DocSyncItemUpdateOne) sqlSave(ctx context.Context) (_node *DocSyncItem
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(docsyncitem.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &DocSyncItem{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

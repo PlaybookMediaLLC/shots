@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/privaterunnernode"
@@ -18,6 +20,7 @@ type PrivateRunnerNodeCreate struct {
 	config
 	mutation *PrivateRunnerNodeMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -263,6 +266,7 @@ func (_c *PrivateRunnerNodeCreate) createSpec() (*PrivateRunnerNode, *sqlgraph.C
 		_node = &PrivateRunnerNode{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(privaterunnernode.Table, sqlgraph.NewFieldSpec(privaterunnernode.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -322,11 +326,458 @@ func (_c *PrivateRunnerNodeCreate) createSpec() (*PrivateRunnerNode, *sqlgraph.C
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.PrivateRunnerNode.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.PrivateRunnerNodeUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *PrivateRunnerNodeCreate) OnConflict(opts ...sql.ConflictOption) *PrivateRunnerNodeUpsertOne {
+	_c.conflict = opts
+	return &PrivateRunnerNodeUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.PrivateRunnerNode.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *PrivateRunnerNodeCreate) OnConflictColumns(columns ...string) *PrivateRunnerNodeUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &PrivateRunnerNodeUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// PrivateRunnerNodeUpsertOne is the builder for "upsert"-ing
+	//  one PrivateRunnerNode node.
+	PrivateRunnerNodeUpsertOne struct {
+		create *PrivateRunnerNodeCreate
+	}
+
+	// PrivateRunnerNodeUpsert is the "OnConflict" setter.
+	PrivateRunnerNodeUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetName sets the "name" field.
+func (u *PrivateRunnerNodeUpsert) SetName(v string) *PrivateRunnerNodeUpsert {
+	u.Set(privaterunnernode.FieldName, v)
+	return u
+}
+
+// UpdateName sets the "name" field to the value that was provided on create.
+func (u *PrivateRunnerNodeUpsert) UpdateName() *PrivateRunnerNodeUpsert {
+	u.SetExcluded(privaterunnernode.FieldName)
+	return u
+}
+
+// SetTokenHash sets the "token_hash" field.
+func (u *PrivateRunnerNodeUpsert) SetTokenHash(v string) *PrivateRunnerNodeUpsert {
+	u.Set(privaterunnernode.FieldTokenHash, v)
+	return u
+}
+
+// UpdateTokenHash sets the "token_hash" field to the value that was provided on create.
+func (u *PrivateRunnerNodeUpsert) UpdateTokenHash() *PrivateRunnerNodeUpsert {
+	u.SetExcluded(privaterunnernode.FieldTokenHash)
+	return u
+}
+
+// SetAllowedHosts sets the "allowed_hosts" field.
+func (u *PrivateRunnerNodeUpsert) SetAllowedHosts(v []string) *PrivateRunnerNodeUpsert {
+	u.Set(privaterunnernode.FieldAllowedHosts, v)
+	return u
+}
+
+// UpdateAllowedHosts sets the "allowed_hosts" field to the value that was provided on create.
+func (u *PrivateRunnerNodeUpsert) UpdateAllowedHosts() *PrivateRunnerNodeUpsert {
+	u.SetExcluded(privaterunnernode.FieldAllowedHosts)
+	return u
+}
+
+// ClearAllowedHosts clears the value of the "allowed_hosts" field.
+func (u *PrivateRunnerNodeUpsert) ClearAllowedHosts() *PrivateRunnerNodeUpsert {
+	u.SetNull(privaterunnernode.FieldAllowedHosts)
+	return u
+}
+
+// SetAllowedCidrs sets the "allowed_cidrs" field.
+func (u *PrivateRunnerNodeUpsert) SetAllowedCidrs(v []string) *PrivateRunnerNodeUpsert {
+	u.Set(privaterunnernode.FieldAllowedCidrs, v)
+	return u
+}
+
+// UpdateAllowedCidrs sets the "allowed_cidrs" field to the value that was provided on create.
+func (u *PrivateRunnerNodeUpsert) UpdateAllowedCidrs() *PrivateRunnerNodeUpsert {
+	u.SetExcluded(privaterunnernode.FieldAllowedCidrs)
+	return u
+}
+
+// ClearAllowedCidrs clears the value of the "allowed_cidrs" field.
+func (u *PrivateRunnerNodeUpsert) ClearAllowedCidrs() *PrivateRunnerNodeUpsert {
+	u.SetNull(privaterunnernode.FieldAllowedCidrs)
+	return u
+}
+
+// SetStatus sets the "status" field.
+func (u *PrivateRunnerNodeUpsert) SetStatus(v privaterunnernode.Status) *PrivateRunnerNodeUpsert {
+	u.Set(privaterunnernode.FieldStatus, v)
+	return u
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *PrivateRunnerNodeUpsert) UpdateStatus() *PrivateRunnerNodeUpsert {
+	u.SetExcluded(privaterunnernode.FieldStatus)
+	return u
+}
+
+// SetVersion sets the "version" field.
+func (u *PrivateRunnerNodeUpsert) SetVersion(v string) *PrivateRunnerNodeUpsert {
+	u.Set(privaterunnernode.FieldVersion, v)
+	return u
+}
+
+// UpdateVersion sets the "version" field to the value that was provided on create.
+func (u *PrivateRunnerNodeUpsert) UpdateVersion() *PrivateRunnerNodeUpsert {
+	u.SetExcluded(privaterunnernode.FieldVersion)
+	return u
+}
+
+// ClearVersion clears the value of the "version" field.
+func (u *PrivateRunnerNodeUpsert) ClearVersion() *PrivateRunnerNodeUpsert {
+	u.SetNull(privaterunnernode.FieldVersion)
+	return u
+}
+
+// SetLastHeartbeatAt sets the "last_heartbeat_at" field.
+func (u *PrivateRunnerNodeUpsert) SetLastHeartbeatAt(v time.Time) *PrivateRunnerNodeUpsert {
+	u.Set(privaterunnernode.FieldLastHeartbeatAt, v)
+	return u
+}
+
+// UpdateLastHeartbeatAt sets the "last_heartbeat_at" field to the value that was provided on create.
+func (u *PrivateRunnerNodeUpsert) UpdateLastHeartbeatAt() *PrivateRunnerNodeUpsert {
+	u.SetExcluded(privaterunnernode.FieldLastHeartbeatAt)
+	return u
+}
+
+// ClearLastHeartbeatAt clears the value of the "last_heartbeat_at" field.
+func (u *PrivateRunnerNodeUpsert) ClearLastHeartbeatAt() *PrivateRunnerNodeUpsert {
+	u.SetNull(privaterunnernode.FieldLastHeartbeatAt)
+	return u
+}
+
+// SetRevokedAt sets the "revoked_at" field.
+func (u *PrivateRunnerNodeUpsert) SetRevokedAt(v time.Time) *PrivateRunnerNodeUpsert {
+	u.Set(privaterunnernode.FieldRevokedAt, v)
+	return u
+}
+
+// UpdateRevokedAt sets the "revoked_at" field to the value that was provided on create.
+func (u *PrivateRunnerNodeUpsert) UpdateRevokedAt() *PrivateRunnerNodeUpsert {
+	u.SetExcluded(privaterunnernode.FieldRevokedAt)
+	return u
+}
+
+// ClearRevokedAt clears the value of the "revoked_at" field.
+func (u *PrivateRunnerNodeUpsert) ClearRevokedAt() *PrivateRunnerNodeUpsert {
+	u.SetNull(privaterunnernode.FieldRevokedAt)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *PrivateRunnerNodeUpsert) SetUpdatedAt(v time.Time) *PrivateRunnerNodeUpsert {
+	u.Set(privaterunnernode.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *PrivateRunnerNodeUpsert) UpdateUpdatedAt() *PrivateRunnerNodeUpsert {
+	u.SetExcluded(privaterunnernode.FieldUpdatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.PrivateRunnerNode.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(privaterunnernode.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *PrivateRunnerNodeUpsertOne) UpdateNewValues() *PrivateRunnerNodeUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(privaterunnernode.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(privaterunnernode.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.TaskQueue(); exists {
+			s.SetIgnore(privaterunnernode.FieldTaskQueue)
+		}
+		if _, exists := u.create.mutation.CreatedByUserID(); exists {
+			s.SetIgnore(privaterunnernode.FieldCreatedByUserID)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(privaterunnernode.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.PrivateRunnerNode.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *PrivateRunnerNodeUpsertOne) Ignore() *PrivateRunnerNodeUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *PrivateRunnerNodeUpsertOne) DoNothing() *PrivateRunnerNodeUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the PrivateRunnerNodeCreate.OnConflict
+// documentation for more info.
+func (u *PrivateRunnerNodeUpsertOne) Update(set func(*PrivateRunnerNodeUpsert)) *PrivateRunnerNodeUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&PrivateRunnerNodeUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetName sets the "name" field.
+func (u *PrivateRunnerNodeUpsertOne) SetName(v string) *PrivateRunnerNodeUpsertOne {
+	return u.Update(func(s *PrivateRunnerNodeUpsert) {
+		s.SetName(v)
+	})
+}
+
+// UpdateName sets the "name" field to the value that was provided on create.
+func (u *PrivateRunnerNodeUpsertOne) UpdateName() *PrivateRunnerNodeUpsertOne {
+	return u.Update(func(s *PrivateRunnerNodeUpsert) {
+		s.UpdateName()
+	})
+}
+
+// SetTokenHash sets the "token_hash" field.
+func (u *PrivateRunnerNodeUpsertOne) SetTokenHash(v string) *PrivateRunnerNodeUpsertOne {
+	return u.Update(func(s *PrivateRunnerNodeUpsert) {
+		s.SetTokenHash(v)
+	})
+}
+
+// UpdateTokenHash sets the "token_hash" field to the value that was provided on create.
+func (u *PrivateRunnerNodeUpsertOne) UpdateTokenHash() *PrivateRunnerNodeUpsertOne {
+	return u.Update(func(s *PrivateRunnerNodeUpsert) {
+		s.UpdateTokenHash()
+	})
+}
+
+// SetAllowedHosts sets the "allowed_hosts" field.
+func (u *PrivateRunnerNodeUpsertOne) SetAllowedHosts(v []string) *PrivateRunnerNodeUpsertOne {
+	return u.Update(func(s *PrivateRunnerNodeUpsert) {
+		s.SetAllowedHosts(v)
+	})
+}
+
+// UpdateAllowedHosts sets the "allowed_hosts" field to the value that was provided on create.
+func (u *PrivateRunnerNodeUpsertOne) UpdateAllowedHosts() *PrivateRunnerNodeUpsertOne {
+	return u.Update(func(s *PrivateRunnerNodeUpsert) {
+		s.UpdateAllowedHosts()
+	})
+}
+
+// ClearAllowedHosts clears the value of the "allowed_hosts" field.
+func (u *PrivateRunnerNodeUpsertOne) ClearAllowedHosts() *PrivateRunnerNodeUpsertOne {
+	return u.Update(func(s *PrivateRunnerNodeUpsert) {
+		s.ClearAllowedHosts()
+	})
+}
+
+// SetAllowedCidrs sets the "allowed_cidrs" field.
+func (u *PrivateRunnerNodeUpsertOne) SetAllowedCidrs(v []string) *PrivateRunnerNodeUpsertOne {
+	return u.Update(func(s *PrivateRunnerNodeUpsert) {
+		s.SetAllowedCidrs(v)
+	})
+}
+
+// UpdateAllowedCidrs sets the "allowed_cidrs" field to the value that was provided on create.
+func (u *PrivateRunnerNodeUpsertOne) UpdateAllowedCidrs() *PrivateRunnerNodeUpsertOne {
+	return u.Update(func(s *PrivateRunnerNodeUpsert) {
+		s.UpdateAllowedCidrs()
+	})
+}
+
+// ClearAllowedCidrs clears the value of the "allowed_cidrs" field.
+func (u *PrivateRunnerNodeUpsertOne) ClearAllowedCidrs() *PrivateRunnerNodeUpsertOne {
+	return u.Update(func(s *PrivateRunnerNodeUpsert) {
+		s.ClearAllowedCidrs()
+	})
+}
+
+// SetStatus sets the "status" field.
+func (u *PrivateRunnerNodeUpsertOne) SetStatus(v privaterunnernode.Status) *PrivateRunnerNodeUpsertOne {
+	return u.Update(func(s *PrivateRunnerNodeUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *PrivateRunnerNodeUpsertOne) UpdateStatus() *PrivateRunnerNodeUpsertOne {
+	return u.Update(func(s *PrivateRunnerNodeUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetVersion sets the "version" field.
+func (u *PrivateRunnerNodeUpsertOne) SetVersion(v string) *PrivateRunnerNodeUpsertOne {
+	return u.Update(func(s *PrivateRunnerNodeUpsert) {
+		s.SetVersion(v)
+	})
+}
+
+// UpdateVersion sets the "version" field to the value that was provided on create.
+func (u *PrivateRunnerNodeUpsertOne) UpdateVersion() *PrivateRunnerNodeUpsertOne {
+	return u.Update(func(s *PrivateRunnerNodeUpsert) {
+		s.UpdateVersion()
+	})
+}
+
+// ClearVersion clears the value of the "version" field.
+func (u *PrivateRunnerNodeUpsertOne) ClearVersion() *PrivateRunnerNodeUpsertOne {
+	return u.Update(func(s *PrivateRunnerNodeUpsert) {
+		s.ClearVersion()
+	})
+}
+
+// SetLastHeartbeatAt sets the "last_heartbeat_at" field.
+func (u *PrivateRunnerNodeUpsertOne) SetLastHeartbeatAt(v time.Time) *PrivateRunnerNodeUpsertOne {
+	return u.Update(func(s *PrivateRunnerNodeUpsert) {
+		s.SetLastHeartbeatAt(v)
+	})
+}
+
+// UpdateLastHeartbeatAt sets the "last_heartbeat_at" field to the value that was provided on create.
+func (u *PrivateRunnerNodeUpsertOne) UpdateLastHeartbeatAt() *PrivateRunnerNodeUpsertOne {
+	return u.Update(func(s *PrivateRunnerNodeUpsert) {
+		s.UpdateLastHeartbeatAt()
+	})
+}
+
+// ClearLastHeartbeatAt clears the value of the "last_heartbeat_at" field.
+func (u *PrivateRunnerNodeUpsertOne) ClearLastHeartbeatAt() *PrivateRunnerNodeUpsertOne {
+	return u.Update(func(s *PrivateRunnerNodeUpsert) {
+		s.ClearLastHeartbeatAt()
+	})
+}
+
+// SetRevokedAt sets the "revoked_at" field.
+func (u *PrivateRunnerNodeUpsertOne) SetRevokedAt(v time.Time) *PrivateRunnerNodeUpsertOne {
+	return u.Update(func(s *PrivateRunnerNodeUpsert) {
+		s.SetRevokedAt(v)
+	})
+}
+
+// UpdateRevokedAt sets the "revoked_at" field to the value that was provided on create.
+func (u *PrivateRunnerNodeUpsertOne) UpdateRevokedAt() *PrivateRunnerNodeUpsertOne {
+	return u.Update(func(s *PrivateRunnerNodeUpsert) {
+		s.UpdateRevokedAt()
+	})
+}
+
+// ClearRevokedAt clears the value of the "revoked_at" field.
+func (u *PrivateRunnerNodeUpsertOne) ClearRevokedAt() *PrivateRunnerNodeUpsertOne {
+	return u.Update(func(s *PrivateRunnerNodeUpsert) {
+		s.ClearRevokedAt()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *PrivateRunnerNodeUpsertOne) SetUpdatedAt(v time.Time) *PrivateRunnerNodeUpsertOne {
+	return u.Update(func(s *PrivateRunnerNodeUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *PrivateRunnerNodeUpsertOne) UpdateUpdatedAt() *PrivateRunnerNodeUpsertOne {
+	return u.Update(func(s *PrivateRunnerNodeUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *PrivateRunnerNodeUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for PrivateRunnerNodeCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *PrivateRunnerNodeUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *PrivateRunnerNodeUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: PrivateRunnerNodeUpsertOne.ID is not supported by MySQL driver. Use PrivateRunnerNodeUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *PrivateRunnerNodeUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // PrivateRunnerNodeCreateBulk is the builder for creating many PrivateRunnerNode entities in bulk.
 type PrivateRunnerNodeCreateBulk struct {
 	config
 	err      error
 	builders []*PrivateRunnerNodeCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the PrivateRunnerNode entities in the database.
@@ -356,6 +807,7 @@ func (_c *PrivateRunnerNodeCreateBulk) Save(ctx context.Context) ([]*PrivateRunn
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -402,6 +854,293 @@ func (_c *PrivateRunnerNodeCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *PrivateRunnerNodeCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.PrivateRunnerNode.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.PrivateRunnerNodeUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *PrivateRunnerNodeCreateBulk) OnConflict(opts ...sql.ConflictOption) *PrivateRunnerNodeUpsertBulk {
+	_c.conflict = opts
+	return &PrivateRunnerNodeUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.PrivateRunnerNode.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *PrivateRunnerNodeCreateBulk) OnConflictColumns(columns ...string) *PrivateRunnerNodeUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &PrivateRunnerNodeUpsertBulk{
+		create: _c,
+	}
+}
+
+// PrivateRunnerNodeUpsertBulk is the builder for "upsert"-ing
+// a bulk of PrivateRunnerNode nodes.
+type PrivateRunnerNodeUpsertBulk struct {
+	create *PrivateRunnerNodeCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.PrivateRunnerNode.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(privaterunnernode.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *PrivateRunnerNodeUpsertBulk) UpdateNewValues() *PrivateRunnerNodeUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(privaterunnernode.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(privaterunnernode.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.TaskQueue(); exists {
+				s.SetIgnore(privaterunnernode.FieldTaskQueue)
+			}
+			if _, exists := b.mutation.CreatedByUserID(); exists {
+				s.SetIgnore(privaterunnernode.FieldCreatedByUserID)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(privaterunnernode.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.PrivateRunnerNode.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *PrivateRunnerNodeUpsertBulk) Ignore() *PrivateRunnerNodeUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *PrivateRunnerNodeUpsertBulk) DoNothing() *PrivateRunnerNodeUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the PrivateRunnerNodeCreateBulk.OnConflict
+// documentation for more info.
+func (u *PrivateRunnerNodeUpsertBulk) Update(set func(*PrivateRunnerNodeUpsert)) *PrivateRunnerNodeUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&PrivateRunnerNodeUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetName sets the "name" field.
+func (u *PrivateRunnerNodeUpsertBulk) SetName(v string) *PrivateRunnerNodeUpsertBulk {
+	return u.Update(func(s *PrivateRunnerNodeUpsert) {
+		s.SetName(v)
+	})
+}
+
+// UpdateName sets the "name" field to the value that was provided on create.
+func (u *PrivateRunnerNodeUpsertBulk) UpdateName() *PrivateRunnerNodeUpsertBulk {
+	return u.Update(func(s *PrivateRunnerNodeUpsert) {
+		s.UpdateName()
+	})
+}
+
+// SetTokenHash sets the "token_hash" field.
+func (u *PrivateRunnerNodeUpsertBulk) SetTokenHash(v string) *PrivateRunnerNodeUpsertBulk {
+	return u.Update(func(s *PrivateRunnerNodeUpsert) {
+		s.SetTokenHash(v)
+	})
+}
+
+// UpdateTokenHash sets the "token_hash" field to the value that was provided on create.
+func (u *PrivateRunnerNodeUpsertBulk) UpdateTokenHash() *PrivateRunnerNodeUpsertBulk {
+	return u.Update(func(s *PrivateRunnerNodeUpsert) {
+		s.UpdateTokenHash()
+	})
+}
+
+// SetAllowedHosts sets the "allowed_hosts" field.
+func (u *PrivateRunnerNodeUpsertBulk) SetAllowedHosts(v []string) *PrivateRunnerNodeUpsertBulk {
+	return u.Update(func(s *PrivateRunnerNodeUpsert) {
+		s.SetAllowedHosts(v)
+	})
+}
+
+// UpdateAllowedHosts sets the "allowed_hosts" field to the value that was provided on create.
+func (u *PrivateRunnerNodeUpsertBulk) UpdateAllowedHosts() *PrivateRunnerNodeUpsertBulk {
+	return u.Update(func(s *PrivateRunnerNodeUpsert) {
+		s.UpdateAllowedHosts()
+	})
+}
+
+// ClearAllowedHosts clears the value of the "allowed_hosts" field.
+func (u *PrivateRunnerNodeUpsertBulk) ClearAllowedHosts() *PrivateRunnerNodeUpsertBulk {
+	return u.Update(func(s *PrivateRunnerNodeUpsert) {
+		s.ClearAllowedHosts()
+	})
+}
+
+// SetAllowedCidrs sets the "allowed_cidrs" field.
+func (u *PrivateRunnerNodeUpsertBulk) SetAllowedCidrs(v []string) *PrivateRunnerNodeUpsertBulk {
+	return u.Update(func(s *PrivateRunnerNodeUpsert) {
+		s.SetAllowedCidrs(v)
+	})
+}
+
+// UpdateAllowedCidrs sets the "allowed_cidrs" field to the value that was provided on create.
+func (u *PrivateRunnerNodeUpsertBulk) UpdateAllowedCidrs() *PrivateRunnerNodeUpsertBulk {
+	return u.Update(func(s *PrivateRunnerNodeUpsert) {
+		s.UpdateAllowedCidrs()
+	})
+}
+
+// ClearAllowedCidrs clears the value of the "allowed_cidrs" field.
+func (u *PrivateRunnerNodeUpsertBulk) ClearAllowedCidrs() *PrivateRunnerNodeUpsertBulk {
+	return u.Update(func(s *PrivateRunnerNodeUpsert) {
+		s.ClearAllowedCidrs()
+	})
+}
+
+// SetStatus sets the "status" field.
+func (u *PrivateRunnerNodeUpsertBulk) SetStatus(v privaterunnernode.Status) *PrivateRunnerNodeUpsertBulk {
+	return u.Update(func(s *PrivateRunnerNodeUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *PrivateRunnerNodeUpsertBulk) UpdateStatus() *PrivateRunnerNodeUpsertBulk {
+	return u.Update(func(s *PrivateRunnerNodeUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetVersion sets the "version" field.
+func (u *PrivateRunnerNodeUpsertBulk) SetVersion(v string) *PrivateRunnerNodeUpsertBulk {
+	return u.Update(func(s *PrivateRunnerNodeUpsert) {
+		s.SetVersion(v)
+	})
+}
+
+// UpdateVersion sets the "version" field to the value that was provided on create.
+func (u *PrivateRunnerNodeUpsertBulk) UpdateVersion() *PrivateRunnerNodeUpsertBulk {
+	return u.Update(func(s *PrivateRunnerNodeUpsert) {
+		s.UpdateVersion()
+	})
+}
+
+// ClearVersion clears the value of the "version" field.
+func (u *PrivateRunnerNodeUpsertBulk) ClearVersion() *PrivateRunnerNodeUpsertBulk {
+	return u.Update(func(s *PrivateRunnerNodeUpsert) {
+		s.ClearVersion()
+	})
+}
+
+// SetLastHeartbeatAt sets the "last_heartbeat_at" field.
+func (u *PrivateRunnerNodeUpsertBulk) SetLastHeartbeatAt(v time.Time) *PrivateRunnerNodeUpsertBulk {
+	return u.Update(func(s *PrivateRunnerNodeUpsert) {
+		s.SetLastHeartbeatAt(v)
+	})
+}
+
+// UpdateLastHeartbeatAt sets the "last_heartbeat_at" field to the value that was provided on create.
+func (u *PrivateRunnerNodeUpsertBulk) UpdateLastHeartbeatAt() *PrivateRunnerNodeUpsertBulk {
+	return u.Update(func(s *PrivateRunnerNodeUpsert) {
+		s.UpdateLastHeartbeatAt()
+	})
+}
+
+// ClearLastHeartbeatAt clears the value of the "last_heartbeat_at" field.
+func (u *PrivateRunnerNodeUpsertBulk) ClearLastHeartbeatAt() *PrivateRunnerNodeUpsertBulk {
+	return u.Update(func(s *PrivateRunnerNodeUpsert) {
+		s.ClearLastHeartbeatAt()
+	})
+}
+
+// SetRevokedAt sets the "revoked_at" field.
+func (u *PrivateRunnerNodeUpsertBulk) SetRevokedAt(v time.Time) *PrivateRunnerNodeUpsertBulk {
+	return u.Update(func(s *PrivateRunnerNodeUpsert) {
+		s.SetRevokedAt(v)
+	})
+}
+
+// UpdateRevokedAt sets the "revoked_at" field to the value that was provided on create.
+func (u *PrivateRunnerNodeUpsertBulk) UpdateRevokedAt() *PrivateRunnerNodeUpsertBulk {
+	return u.Update(func(s *PrivateRunnerNodeUpsert) {
+		s.UpdateRevokedAt()
+	})
+}
+
+// ClearRevokedAt clears the value of the "revoked_at" field.
+func (u *PrivateRunnerNodeUpsertBulk) ClearRevokedAt() *PrivateRunnerNodeUpsertBulk {
+	return u.Update(func(s *PrivateRunnerNodeUpsert) {
+		s.ClearRevokedAt()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *PrivateRunnerNodeUpsertBulk) SetUpdatedAt(v time.Time) *PrivateRunnerNodeUpsertBulk {
+	return u.Update(func(s *PrivateRunnerNodeUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *PrivateRunnerNodeUpsertBulk) UpdateUpdatedAt() *PrivateRunnerNodeUpsertBulk {
+	return u.Update(func(s *PrivateRunnerNodeUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *PrivateRunnerNodeUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the PrivateRunnerNodeCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for PrivateRunnerNodeCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *PrivateRunnerNodeUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

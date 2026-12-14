@@ -46,7 +46,9 @@ type TagsEdges struct {
 	Posts []*TagsPosts `json:"posts,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [3]bool
+	loadedTypes   [3]bool
+	namedPostList map[string][]*Post
+	namedPosts    map[string][]*TagsPosts
 }
 
 // OrganizationOrErr returns the Organization value or an error if the edge
@@ -241,6 +243,54 @@ func (_m *Tags) MarshalJSON() ([]byte, error) {
 		w.field("posts", prismaList(_m.Edges.Posts))
 	}
 	return w.bytes()
+}
+
+// NamedPostList returns the PostList named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *Tags) NamedPostList(name string) ([]*Post, error) {
+	if _m.Edges.namedPostList == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedPostList[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *Tags) appendNamedPostList(name string, edges ...*Post) {
+	if _m.Edges.namedPostList == nil {
+		_m.Edges.namedPostList = make(map[string][]*Post)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedPostList[name] = []*Post{}
+	} else {
+		_m.Edges.namedPostList[name] = append(_m.Edges.namedPostList[name], edges...)
+	}
+}
+
+// NamedPosts returns the Posts named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *Tags) NamedPosts(name string) ([]*TagsPosts, error) {
+	if _m.Edges.namedPosts == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedPosts[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *Tags) appendNamedPosts(name string, edges ...*TagsPosts) {
+	if _m.Edges.namedPosts == nil {
+		_m.Edges.namedPosts = make(map[string][]*TagsPosts)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedPosts[name] = []*TagsPosts{}
+	} else {
+		_m.Edges.namedPosts[name] = append(_m.Edges.namedPosts[name], edges...)
+	}
 }
 
 // TagsSlice is a parsable slice of Tags.

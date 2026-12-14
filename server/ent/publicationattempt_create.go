@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/publicationattempt"
@@ -19,6 +21,7 @@ type PublicationAttemptCreate struct {
 	config
 	mutation *PublicationAttemptMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -289,6 +292,7 @@ func (_c *PublicationAttemptCreate) createSpec() (*PublicationAttempt, *sqlgraph
 		_node = &PublicationAttempt{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(publicationattempt.Table, sqlgraph.NewFieldSpec(publicationattempt.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -357,11 +361,458 @@ func (_c *PublicationAttemptCreate) createSpec() (*PublicationAttempt, *sqlgraph
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.PublicationAttempt.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.PublicationAttemptUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *PublicationAttemptCreate) OnConflict(opts ...sql.ConflictOption) *PublicationAttemptUpsertOne {
+	_c.conflict = opts
+	return &PublicationAttemptUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.PublicationAttempt.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *PublicationAttemptCreate) OnConflictColumns(columns ...string) *PublicationAttemptUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &PublicationAttemptUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// PublicationAttemptUpsertOne is the builder for "upsert"-ing
+	//  one PublicationAttempt node.
+	PublicationAttemptUpsertOne struct {
+		create *PublicationAttemptCreate
+	}
+
+	// PublicationAttemptUpsert is the "OnConflict" setter.
+	PublicationAttemptUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetCompletedAt sets the "completed_at" field.
+func (u *PublicationAttemptUpsert) SetCompletedAt(v time.Time) *PublicationAttemptUpsert {
+	u.Set(publicationattempt.FieldCompletedAt, v)
+	return u
+}
+
+// UpdateCompletedAt sets the "completed_at" field to the value that was provided on create.
+func (u *PublicationAttemptUpsert) UpdateCompletedAt() *PublicationAttemptUpsert {
+	u.SetExcluded(publicationattempt.FieldCompletedAt)
+	return u
+}
+
+// ClearCompletedAt clears the value of the "completed_at" field.
+func (u *PublicationAttemptUpsert) ClearCompletedAt() *PublicationAttemptUpsert {
+	u.SetNull(publicationattempt.FieldCompletedAt)
+	return u
+}
+
+// SetOutcome sets the "outcome" field.
+func (u *PublicationAttemptUpsert) SetOutcome(v publicationattempt.Outcome) *PublicationAttemptUpsert {
+	u.Set(publicationattempt.FieldOutcome, v)
+	return u
+}
+
+// UpdateOutcome sets the "outcome" field to the value that was provided on create.
+func (u *PublicationAttemptUpsert) UpdateOutcome() *PublicationAttemptUpsert {
+	u.SetExcluded(publicationattempt.FieldOutcome)
+	return u
+}
+
+// ClearOutcome clears the value of the "outcome" field.
+func (u *PublicationAttemptUpsert) ClearOutcome() *PublicationAttemptUpsert {
+	u.SetNull(publicationattempt.FieldOutcome)
+	return u
+}
+
+// SetProviderPostID sets the "provider_post_id" field.
+func (u *PublicationAttemptUpsert) SetProviderPostID(v string) *PublicationAttemptUpsert {
+	u.Set(publicationattempt.FieldProviderPostID, v)
+	return u
+}
+
+// UpdateProviderPostID sets the "provider_post_id" field to the value that was provided on create.
+func (u *PublicationAttemptUpsert) UpdateProviderPostID() *PublicationAttemptUpsert {
+	u.SetExcluded(publicationattempt.FieldProviderPostID)
+	return u
+}
+
+// ClearProviderPostID clears the value of the "provider_post_id" field.
+func (u *PublicationAttemptUpsert) ClearProviderPostID() *PublicationAttemptUpsert {
+	u.SetNull(publicationattempt.FieldProviderPostID)
+	return u
+}
+
+// SetFailureCode sets the "failure_code" field.
+func (u *PublicationAttemptUpsert) SetFailureCode(v string) *PublicationAttemptUpsert {
+	u.Set(publicationattempt.FieldFailureCode, v)
+	return u
+}
+
+// UpdateFailureCode sets the "failure_code" field to the value that was provided on create.
+func (u *PublicationAttemptUpsert) UpdateFailureCode() *PublicationAttemptUpsert {
+	u.SetExcluded(publicationattempt.FieldFailureCode)
+	return u
+}
+
+// ClearFailureCode clears the value of the "failure_code" field.
+func (u *PublicationAttemptUpsert) ClearFailureCode() *PublicationAttemptUpsert {
+	u.SetNull(publicationattempt.FieldFailureCode)
+	return u
+}
+
+// SetProviderMessage sets the "provider_message" field.
+func (u *PublicationAttemptUpsert) SetProviderMessage(v string) *PublicationAttemptUpsert {
+	u.Set(publicationattempt.FieldProviderMessage, v)
+	return u
+}
+
+// UpdateProviderMessage sets the "provider_message" field to the value that was provided on create.
+func (u *PublicationAttemptUpsert) UpdateProviderMessage() *PublicationAttemptUpsert {
+	u.SetExcluded(publicationattempt.FieldProviderMessage)
+	return u
+}
+
+// ClearProviderMessage clears the value of the "provider_message" field.
+func (u *PublicationAttemptUpsert) ClearProviderMessage() *PublicationAttemptUpsert {
+	u.SetNull(publicationattempt.FieldProviderMessage)
+	return u
+}
+
+// SetRemoteURL sets the "remote_url" field.
+func (u *PublicationAttemptUpsert) SetRemoteURL(v string) *PublicationAttemptUpsert {
+	u.Set(publicationattempt.FieldRemoteURL, v)
+	return u
+}
+
+// UpdateRemoteURL sets the "remote_url" field to the value that was provided on create.
+func (u *PublicationAttemptUpsert) UpdateRemoteURL() *PublicationAttemptUpsert {
+	u.SetExcluded(publicationattempt.FieldRemoteURL)
+	return u
+}
+
+// ClearRemoteURL clears the value of the "remote_url" field.
+func (u *PublicationAttemptUpsert) ClearRemoteURL() *PublicationAttemptUpsert {
+	u.SetNull(publicationattempt.FieldRemoteURL)
+	return u
+}
+
+// SetLinksStrippedCount sets the "links_stripped_count" field.
+func (u *PublicationAttemptUpsert) SetLinksStrippedCount(v int) *PublicationAttemptUpsert {
+	u.Set(publicationattempt.FieldLinksStrippedCount, v)
+	return u
+}
+
+// UpdateLinksStrippedCount sets the "links_stripped_count" field to the value that was provided on create.
+func (u *PublicationAttemptUpsert) UpdateLinksStrippedCount() *PublicationAttemptUpsert {
+	u.SetExcluded(publicationattempt.FieldLinksStrippedCount)
+	return u
+}
+
+// AddLinksStrippedCount adds v to the "links_stripped_count" field.
+func (u *PublicationAttemptUpsert) AddLinksStrippedCount(v int) *PublicationAttemptUpsert {
+	u.Add(publicationattempt.FieldLinksStrippedCount, v)
+	return u
+}
+
+// SetXLinkQuotaConsumed sets the "x_link_quota_consumed" field.
+func (u *PublicationAttemptUpsert) SetXLinkQuotaConsumed(v bool) *PublicationAttemptUpsert {
+	u.Set(publicationattempt.FieldXLinkQuotaConsumed, v)
+	return u
+}
+
+// UpdateXLinkQuotaConsumed sets the "x_link_quota_consumed" field to the value that was provided on create.
+func (u *PublicationAttemptUpsert) UpdateXLinkQuotaConsumed() *PublicationAttemptUpsert {
+	u.SetExcluded(publicationattempt.FieldXLinkQuotaConsumed)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.PublicationAttempt.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(publicationattempt.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *PublicationAttemptUpsertOne) UpdateNewValues() *PublicationAttemptUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(publicationattempt.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(publicationattempt.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.ScheduledPostID(); exists {
+			s.SetIgnore(publicationattempt.FieldScheduledPostID)
+		}
+		if _, exists := u.create.mutation.AttemptNumber(); exists {
+			s.SetIgnore(publicationattempt.FieldAttemptNumber)
+		}
+		if _, exists := u.create.mutation.StartedAt(); exists {
+			s.SetIgnore(publicationattempt.FieldStartedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.PublicationAttempt.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *PublicationAttemptUpsertOne) Ignore() *PublicationAttemptUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *PublicationAttemptUpsertOne) DoNothing() *PublicationAttemptUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the PublicationAttemptCreate.OnConflict
+// documentation for more info.
+func (u *PublicationAttemptUpsertOne) Update(set func(*PublicationAttemptUpsert)) *PublicationAttemptUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&PublicationAttemptUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetCompletedAt sets the "completed_at" field.
+func (u *PublicationAttemptUpsertOne) SetCompletedAt(v time.Time) *PublicationAttemptUpsertOne {
+	return u.Update(func(s *PublicationAttemptUpsert) {
+		s.SetCompletedAt(v)
+	})
+}
+
+// UpdateCompletedAt sets the "completed_at" field to the value that was provided on create.
+func (u *PublicationAttemptUpsertOne) UpdateCompletedAt() *PublicationAttemptUpsertOne {
+	return u.Update(func(s *PublicationAttemptUpsert) {
+		s.UpdateCompletedAt()
+	})
+}
+
+// ClearCompletedAt clears the value of the "completed_at" field.
+func (u *PublicationAttemptUpsertOne) ClearCompletedAt() *PublicationAttemptUpsertOne {
+	return u.Update(func(s *PublicationAttemptUpsert) {
+		s.ClearCompletedAt()
+	})
+}
+
+// SetOutcome sets the "outcome" field.
+func (u *PublicationAttemptUpsertOne) SetOutcome(v publicationattempt.Outcome) *PublicationAttemptUpsertOne {
+	return u.Update(func(s *PublicationAttemptUpsert) {
+		s.SetOutcome(v)
+	})
+}
+
+// UpdateOutcome sets the "outcome" field to the value that was provided on create.
+func (u *PublicationAttemptUpsertOne) UpdateOutcome() *PublicationAttemptUpsertOne {
+	return u.Update(func(s *PublicationAttemptUpsert) {
+		s.UpdateOutcome()
+	})
+}
+
+// ClearOutcome clears the value of the "outcome" field.
+func (u *PublicationAttemptUpsertOne) ClearOutcome() *PublicationAttemptUpsertOne {
+	return u.Update(func(s *PublicationAttemptUpsert) {
+		s.ClearOutcome()
+	})
+}
+
+// SetProviderPostID sets the "provider_post_id" field.
+func (u *PublicationAttemptUpsertOne) SetProviderPostID(v string) *PublicationAttemptUpsertOne {
+	return u.Update(func(s *PublicationAttemptUpsert) {
+		s.SetProviderPostID(v)
+	})
+}
+
+// UpdateProviderPostID sets the "provider_post_id" field to the value that was provided on create.
+func (u *PublicationAttemptUpsertOne) UpdateProviderPostID() *PublicationAttemptUpsertOne {
+	return u.Update(func(s *PublicationAttemptUpsert) {
+		s.UpdateProviderPostID()
+	})
+}
+
+// ClearProviderPostID clears the value of the "provider_post_id" field.
+func (u *PublicationAttemptUpsertOne) ClearProviderPostID() *PublicationAttemptUpsertOne {
+	return u.Update(func(s *PublicationAttemptUpsert) {
+		s.ClearProviderPostID()
+	})
+}
+
+// SetFailureCode sets the "failure_code" field.
+func (u *PublicationAttemptUpsertOne) SetFailureCode(v string) *PublicationAttemptUpsertOne {
+	return u.Update(func(s *PublicationAttemptUpsert) {
+		s.SetFailureCode(v)
+	})
+}
+
+// UpdateFailureCode sets the "failure_code" field to the value that was provided on create.
+func (u *PublicationAttemptUpsertOne) UpdateFailureCode() *PublicationAttemptUpsertOne {
+	return u.Update(func(s *PublicationAttemptUpsert) {
+		s.UpdateFailureCode()
+	})
+}
+
+// ClearFailureCode clears the value of the "failure_code" field.
+func (u *PublicationAttemptUpsertOne) ClearFailureCode() *PublicationAttemptUpsertOne {
+	return u.Update(func(s *PublicationAttemptUpsert) {
+		s.ClearFailureCode()
+	})
+}
+
+// SetProviderMessage sets the "provider_message" field.
+func (u *PublicationAttemptUpsertOne) SetProviderMessage(v string) *PublicationAttemptUpsertOne {
+	return u.Update(func(s *PublicationAttemptUpsert) {
+		s.SetProviderMessage(v)
+	})
+}
+
+// UpdateProviderMessage sets the "provider_message" field to the value that was provided on create.
+func (u *PublicationAttemptUpsertOne) UpdateProviderMessage() *PublicationAttemptUpsertOne {
+	return u.Update(func(s *PublicationAttemptUpsert) {
+		s.UpdateProviderMessage()
+	})
+}
+
+// ClearProviderMessage clears the value of the "provider_message" field.
+func (u *PublicationAttemptUpsertOne) ClearProviderMessage() *PublicationAttemptUpsertOne {
+	return u.Update(func(s *PublicationAttemptUpsert) {
+		s.ClearProviderMessage()
+	})
+}
+
+// SetRemoteURL sets the "remote_url" field.
+func (u *PublicationAttemptUpsertOne) SetRemoteURL(v string) *PublicationAttemptUpsertOne {
+	return u.Update(func(s *PublicationAttemptUpsert) {
+		s.SetRemoteURL(v)
+	})
+}
+
+// UpdateRemoteURL sets the "remote_url" field to the value that was provided on create.
+func (u *PublicationAttemptUpsertOne) UpdateRemoteURL() *PublicationAttemptUpsertOne {
+	return u.Update(func(s *PublicationAttemptUpsert) {
+		s.UpdateRemoteURL()
+	})
+}
+
+// ClearRemoteURL clears the value of the "remote_url" field.
+func (u *PublicationAttemptUpsertOne) ClearRemoteURL() *PublicationAttemptUpsertOne {
+	return u.Update(func(s *PublicationAttemptUpsert) {
+		s.ClearRemoteURL()
+	})
+}
+
+// SetLinksStrippedCount sets the "links_stripped_count" field.
+func (u *PublicationAttemptUpsertOne) SetLinksStrippedCount(v int) *PublicationAttemptUpsertOne {
+	return u.Update(func(s *PublicationAttemptUpsert) {
+		s.SetLinksStrippedCount(v)
+	})
+}
+
+// AddLinksStrippedCount adds v to the "links_stripped_count" field.
+func (u *PublicationAttemptUpsertOne) AddLinksStrippedCount(v int) *PublicationAttemptUpsertOne {
+	return u.Update(func(s *PublicationAttemptUpsert) {
+		s.AddLinksStrippedCount(v)
+	})
+}
+
+// UpdateLinksStrippedCount sets the "links_stripped_count" field to the value that was provided on create.
+func (u *PublicationAttemptUpsertOne) UpdateLinksStrippedCount() *PublicationAttemptUpsertOne {
+	return u.Update(func(s *PublicationAttemptUpsert) {
+		s.UpdateLinksStrippedCount()
+	})
+}
+
+// SetXLinkQuotaConsumed sets the "x_link_quota_consumed" field.
+func (u *PublicationAttemptUpsertOne) SetXLinkQuotaConsumed(v bool) *PublicationAttemptUpsertOne {
+	return u.Update(func(s *PublicationAttemptUpsert) {
+		s.SetXLinkQuotaConsumed(v)
+	})
+}
+
+// UpdateXLinkQuotaConsumed sets the "x_link_quota_consumed" field to the value that was provided on create.
+func (u *PublicationAttemptUpsertOne) UpdateXLinkQuotaConsumed() *PublicationAttemptUpsertOne {
+	return u.Update(func(s *PublicationAttemptUpsert) {
+		s.UpdateXLinkQuotaConsumed()
+	})
+}
+
+// Exec executes the query.
+func (u *PublicationAttemptUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for PublicationAttemptCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *PublicationAttemptUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *PublicationAttemptUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: PublicationAttemptUpsertOne.ID is not supported by MySQL driver. Use PublicationAttemptUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *PublicationAttemptUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // PublicationAttemptCreateBulk is the builder for creating many PublicationAttempt entities in bulk.
 type PublicationAttemptCreateBulk struct {
 	config
 	err      error
 	builders []*PublicationAttemptCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the PublicationAttempt entities in the database.
@@ -391,6 +842,7 @@ func (_c *PublicationAttemptCreateBulk) Save(ctx context.Context) ([]*Publicatio
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -437,6 +889,293 @@ func (_c *PublicationAttemptCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *PublicationAttemptCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.PublicationAttempt.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.PublicationAttemptUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *PublicationAttemptCreateBulk) OnConflict(opts ...sql.ConflictOption) *PublicationAttemptUpsertBulk {
+	_c.conflict = opts
+	return &PublicationAttemptUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.PublicationAttempt.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *PublicationAttemptCreateBulk) OnConflictColumns(columns ...string) *PublicationAttemptUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &PublicationAttemptUpsertBulk{
+		create: _c,
+	}
+}
+
+// PublicationAttemptUpsertBulk is the builder for "upsert"-ing
+// a bulk of PublicationAttempt nodes.
+type PublicationAttemptUpsertBulk struct {
+	create *PublicationAttemptCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.PublicationAttempt.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(publicationattempt.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *PublicationAttemptUpsertBulk) UpdateNewValues() *PublicationAttemptUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(publicationattempt.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(publicationattempt.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.ScheduledPostID(); exists {
+				s.SetIgnore(publicationattempt.FieldScheduledPostID)
+			}
+			if _, exists := b.mutation.AttemptNumber(); exists {
+				s.SetIgnore(publicationattempt.FieldAttemptNumber)
+			}
+			if _, exists := b.mutation.StartedAt(); exists {
+				s.SetIgnore(publicationattempt.FieldStartedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.PublicationAttempt.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *PublicationAttemptUpsertBulk) Ignore() *PublicationAttemptUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *PublicationAttemptUpsertBulk) DoNothing() *PublicationAttemptUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the PublicationAttemptCreateBulk.OnConflict
+// documentation for more info.
+func (u *PublicationAttemptUpsertBulk) Update(set func(*PublicationAttemptUpsert)) *PublicationAttemptUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&PublicationAttemptUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetCompletedAt sets the "completed_at" field.
+func (u *PublicationAttemptUpsertBulk) SetCompletedAt(v time.Time) *PublicationAttemptUpsertBulk {
+	return u.Update(func(s *PublicationAttemptUpsert) {
+		s.SetCompletedAt(v)
+	})
+}
+
+// UpdateCompletedAt sets the "completed_at" field to the value that was provided on create.
+func (u *PublicationAttemptUpsertBulk) UpdateCompletedAt() *PublicationAttemptUpsertBulk {
+	return u.Update(func(s *PublicationAttemptUpsert) {
+		s.UpdateCompletedAt()
+	})
+}
+
+// ClearCompletedAt clears the value of the "completed_at" field.
+func (u *PublicationAttemptUpsertBulk) ClearCompletedAt() *PublicationAttemptUpsertBulk {
+	return u.Update(func(s *PublicationAttemptUpsert) {
+		s.ClearCompletedAt()
+	})
+}
+
+// SetOutcome sets the "outcome" field.
+func (u *PublicationAttemptUpsertBulk) SetOutcome(v publicationattempt.Outcome) *PublicationAttemptUpsertBulk {
+	return u.Update(func(s *PublicationAttemptUpsert) {
+		s.SetOutcome(v)
+	})
+}
+
+// UpdateOutcome sets the "outcome" field to the value that was provided on create.
+func (u *PublicationAttemptUpsertBulk) UpdateOutcome() *PublicationAttemptUpsertBulk {
+	return u.Update(func(s *PublicationAttemptUpsert) {
+		s.UpdateOutcome()
+	})
+}
+
+// ClearOutcome clears the value of the "outcome" field.
+func (u *PublicationAttemptUpsertBulk) ClearOutcome() *PublicationAttemptUpsertBulk {
+	return u.Update(func(s *PublicationAttemptUpsert) {
+		s.ClearOutcome()
+	})
+}
+
+// SetProviderPostID sets the "provider_post_id" field.
+func (u *PublicationAttemptUpsertBulk) SetProviderPostID(v string) *PublicationAttemptUpsertBulk {
+	return u.Update(func(s *PublicationAttemptUpsert) {
+		s.SetProviderPostID(v)
+	})
+}
+
+// UpdateProviderPostID sets the "provider_post_id" field to the value that was provided on create.
+func (u *PublicationAttemptUpsertBulk) UpdateProviderPostID() *PublicationAttemptUpsertBulk {
+	return u.Update(func(s *PublicationAttemptUpsert) {
+		s.UpdateProviderPostID()
+	})
+}
+
+// ClearProviderPostID clears the value of the "provider_post_id" field.
+func (u *PublicationAttemptUpsertBulk) ClearProviderPostID() *PublicationAttemptUpsertBulk {
+	return u.Update(func(s *PublicationAttemptUpsert) {
+		s.ClearProviderPostID()
+	})
+}
+
+// SetFailureCode sets the "failure_code" field.
+func (u *PublicationAttemptUpsertBulk) SetFailureCode(v string) *PublicationAttemptUpsertBulk {
+	return u.Update(func(s *PublicationAttemptUpsert) {
+		s.SetFailureCode(v)
+	})
+}
+
+// UpdateFailureCode sets the "failure_code" field to the value that was provided on create.
+func (u *PublicationAttemptUpsertBulk) UpdateFailureCode() *PublicationAttemptUpsertBulk {
+	return u.Update(func(s *PublicationAttemptUpsert) {
+		s.UpdateFailureCode()
+	})
+}
+
+// ClearFailureCode clears the value of the "failure_code" field.
+func (u *PublicationAttemptUpsertBulk) ClearFailureCode() *PublicationAttemptUpsertBulk {
+	return u.Update(func(s *PublicationAttemptUpsert) {
+		s.ClearFailureCode()
+	})
+}
+
+// SetProviderMessage sets the "provider_message" field.
+func (u *PublicationAttemptUpsertBulk) SetProviderMessage(v string) *PublicationAttemptUpsertBulk {
+	return u.Update(func(s *PublicationAttemptUpsert) {
+		s.SetProviderMessage(v)
+	})
+}
+
+// UpdateProviderMessage sets the "provider_message" field to the value that was provided on create.
+func (u *PublicationAttemptUpsertBulk) UpdateProviderMessage() *PublicationAttemptUpsertBulk {
+	return u.Update(func(s *PublicationAttemptUpsert) {
+		s.UpdateProviderMessage()
+	})
+}
+
+// ClearProviderMessage clears the value of the "provider_message" field.
+func (u *PublicationAttemptUpsertBulk) ClearProviderMessage() *PublicationAttemptUpsertBulk {
+	return u.Update(func(s *PublicationAttemptUpsert) {
+		s.ClearProviderMessage()
+	})
+}
+
+// SetRemoteURL sets the "remote_url" field.
+func (u *PublicationAttemptUpsertBulk) SetRemoteURL(v string) *PublicationAttemptUpsertBulk {
+	return u.Update(func(s *PublicationAttemptUpsert) {
+		s.SetRemoteURL(v)
+	})
+}
+
+// UpdateRemoteURL sets the "remote_url" field to the value that was provided on create.
+func (u *PublicationAttemptUpsertBulk) UpdateRemoteURL() *PublicationAttemptUpsertBulk {
+	return u.Update(func(s *PublicationAttemptUpsert) {
+		s.UpdateRemoteURL()
+	})
+}
+
+// ClearRemoteURL clears the value of the "remote_url" field.
+func (u *PublicationAttemptUpsertBulk) ClearRemoteURL() *PublicationAttemptUpsertBulk {
+	return u.Update(func(s *PublicationAttemptUpsert) {
+		s.ClearRemoteURL()
+	})
+}
+
+// SetLinksStrippedCount sets the "links_stripped_count" field.
+func (u *PublicationAttemptUpsertBulk) SetLinksStrippedCount(v int) *PublicationAttemptUpsertBulk {
+	return u.Update(func(s *PublicationAttemptUpsert) {
+		s.SetLinksStrippedCount(v)
+	})
+}
+
+// AddLinksStrippedCount adds v to the "links_stripped_count" field.
+func (u *PublicationAttemptUpsertBulk) AddLinksStrippedCount(v int) *PublicationAttemptUpsertBulk {
+	return u.Update(func(s *PublicationAttemptUpsert) {
+		s.AddLinksStrippedCount(v)
+	})
+}
+
+// UpdateLinksStrippedCount sets the "links_stripped_count" field to the value that was provided on create.
+func (u *PublicationAttemptUpsertBulk) UpdateLinksStrippedCount() *PublicationAttemptUpsertBulk {
+	return u.Update(func(s *PublicationAttemptUpsert) {
+		s.UpdateLinksStrippedCount()
+	})
+}
+
+// SetXLinkQuotaConsumed sets the "x_link_quota_consumed" field.
+func (u *PublicationAttemptUpsertBulk) SetXLinkQuotaConsumed(v bool) *PublicationAttemptUpsertBulk {
+	return u.Update(func(s *PublicationAttemptUpsert) {
+		s.SetXLinkQuotaConsumed(v)
+	})
+}
+
+// UpdateXLinkQuotaConsumed sets the "x_link_quota_consumed" field to the value that was provided on create.
+func (u *PublicationAttemptUpsertBulk) UpdateXLinkQuotaConsumed() *PublicationAttemptUpsertBulk {
+	return u.Update(func(s *PublicationAttemptUpsert) {
+		s.UpdateXLinkQuotaConsumed()
+	})
+}
+
+// Exec executes the query.
+func (u *PublicationAttemptUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the PublicationAttemptCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for PublicationAttemptCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *PublicationAttemptUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

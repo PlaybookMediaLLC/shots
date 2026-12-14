@@ -17,8 +17,9 @@ import (
 // ReleaseClaimUpdate is the builder for updating ReleaseClaim entities.
 type ReleaseClaimUpdate struct {
 	config
-	hooks    []Hook
-	mutation *ReleaseClaimMutation
+	hooks     []Hook
+	mutation  *ReleaseClaimMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the ReleaseClaimUpdate builder.
@@ -133,6 +134,12 @@ func (_u *ReleaseClaimUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *ReleaseClaimUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ReleaseClaimUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *ReleaseClaimUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(releaseclaim.Table, releaseclaim.Columns, sqlgraph.NewFieldSpec(releaseclaim.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -163,6 +170,7 @@ func (_u *ReleaseClaimUpdate) sqlSave(ctx context.Context) (_node int, err error
 	if _u.mutation.CurrentDecisionIDCleared() {
 		_spec.ClearField(releaseclaim.FieldCurrentDecisionID, field.TypeString)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{releaseclaim.Label}
@@ -178,9 +186,10 @@ func (_u *ReleaseClaimUpdate) sqlSave(ctx context.Context) (_node int, err error
 // ReleaseClaimUpdateOne is the builder for updating a single ReleaseClaim entity.
 type ReleaseClaimUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *ReleaseClaimMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *ReleaseClaimMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetReleaseID sets the "release_id" field.
@@ -302,6 +311,12 @@ func (_u *ReleaseClaimUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *ReleaseClaimUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ReleaseClaimUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *ReleaseClaimUpdateOne) sqlSave(ctx context.Context) (_node *ReleaseClaim, err error) {
 	_spec := sqlgraph.NewUpdateSpec(releaseclaim.Table, releaseclaim.Columns, sqlgraph.NewFieldSpec(releaseclaim.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -349,6 +364,7 @@ func (_u *ReleaseClaimUpdateOne) sqlSave(ctx context.Context) (_node *ReleaseCla
 	if _u.mutation.CurrentDecisionIDCleared() {
 		_spec.ClearField(releaseclaim.FieldCurrentDecisionID, field.TypeString)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &ReleaseClaim{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

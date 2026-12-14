@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitmember"
@@ -18,6 +20,7 @@ type KitMemberCreate struct {
 	config
 	mutation *KitMemberMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -185,6 +188,7 @@ func (_c *KitMemberCreate) createSpec() (*KitMember, *sqlgraph.CreateSpec) {
 		_node = &KitMember{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(kitmember.Table, sqlgraph.NewFieldSpec(kitmember.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -224,11 +228,171 @@ func (_c *KitMemberCreate) createSpec() (*KitMember, *sqlgraph.CreateSpec) {
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.KitMember.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.KitMemberUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *KitMemberCreate) OnConflict(opts ...sql.ConflictOption) *KitMemberUpsertOne {
+	_c.conflict = opts
+	return &KitMemberUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.KitMember.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *KitMemberCreate) OnConflictColumns(columns ...string) *KitMemberUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &KitMemberUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// KitMemberUpsertOne is the builder for "upsert"-ing
+	//  one KitMember node.
+	KitMemberUpsertOne struct {
+		create *KitMemberCreate
+	}
+
+	// KitMemberUpsert is the "OnConflict" setter.
+	KitMemberUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.KitMember.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(kitmember.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *KitMemberUpsertOne) UpdateNewValues() *KitMemberUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(kitmember.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(kitmember.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.ReleaseID(); exists {
+			s.SetIgnore(kitmember.FieldReleaseID)
+		}
+		if _, exists := u.create.mutation.KitRevisionID(); exists {
+			s.SetIgnore(kitmember.FieldKitRevisionID)
+		}
+		if _, exists := u.create.mutation.ArtifactRevisionID(); exists {
+			s.SetIgnore(kitmember.FieldArtifactRevisionID)
+		}
+		if _, exists := u.create.mutation.AudienceID(); exists {
+			s.SetIgnore(kitmember.FieldAudienceID)
+		}
+		if _, exists := u.create.mutation.RequirementID(); exists {
+			s.SetIgnore(kitmember.FieldRequirementID)
+		}
+		if _, exists := u.create.mutation.DisplayOrder(); exists {
+			s.SetIgnore(kitmember.FieldDisplayOrder)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(kitmember.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.KitMember.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *KitMemberUpsertOne) Ignore() *KitMemberUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *KitMemberUpsertOne) DoNothing() *KitMemberUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the KitMemberCreate.OnConflict
+// documentation for more info.
+func (u *KitMemberUpsertOne) Update(set func(*KitMemberUpsert)) *KitMemberUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&KitMemberUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// Exec executes the query.
+func (u *KitMemberUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for KitMemberCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *KitMemberUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *KitMemberUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: KitMemberUpsertOne.ID is not supported by MySQL driver. Use KitMemberUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *KitMemberUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // KitMemberCreateBulk is the builder for creating many KitMember entities in bulk.
 type KitMemberCreateBulk struct {
 	config
 	err      error
 	builders []*KitMemberCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the KitMember entities in the database.
@@ -258,6 +422,7 @@ func (_c *KitMemberCreateBulk) Save(ctx context.Context) ([]*KitMember, error) {
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -304,6 +469,144 @@ func (_c *KitMemberCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *KitMemberCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.KitMember.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.KitMemberUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *KitMemberCreateBulk) OnConflict(opts ...sql.ConflictOption) *KitMemberUpsertBulk {
+	_c.conflict = opts
+	return &KitMemberUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.KitMember.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *KitMemberCreateBulk) OnConflictColumns(columns ...string) *KitMemberUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &KitMemberUpsertBulk{
+		create: _c,
+	}
+}
+
+// KitMemberUpsertBulk is the builder for "upsert"-ing
+// a bulk of KitMember nodes.
+type KitMemberUpsertBulk struct {
+	create *KitMemberCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.KitMember.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(kitmember.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *KitMemberUpsertBulk) UpdateNewValues() *KitMemberUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(kitmember.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(kitmember.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.ReleaseID(); exists {
+				s.SetIgnore(kitmember.FieldReleaseID)
+			}
+			if _, exists := b.mutation.KitRevisionID(); exists {
+				s.SetIgnore(kitmember.FieldKitRevisionID)
+			}
+			if _, exists := b.mutation.ArtifactRevisionID(); exists {
+				s.SetIgnore(kitmember.FieldArtifactRevisionID)
+			}
+			if _, exists := b.mutation.AudienceID(); exists {
+				s.SetIgnore(kitmember.FieldAudienceID)
+			}
+			if _, exists := b.mutation.RequirementID(); exists {
+				s.SetIgnore(kitmember.FieldRequirementID)
+			}
+			if _, exists := b.mutation.DisplayOrder(); exists {
+				s.SetIgnore(kitmember.FieldDisplayOrder)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(kitmember.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.KitMember.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *KitMemberUpsertBulk) Ignore() *KitMemberUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *KitMemberUpsertBulk) DoNothing() *KitMemberUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the KitMemberCreateBulk.OnConflict
+// documentation for more info.
+func (u *KitMemberUpsertBulk) Update(set func(*KitMemberUpsert)) *KitMemberUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&KitMemberUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// Exec executes the query.
+func (u *KitMemberUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the KitMemberCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for KitMemberCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *KitMemberUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

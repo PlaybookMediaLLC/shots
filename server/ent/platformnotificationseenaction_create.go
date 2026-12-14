@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformnotificationseenaction"
@@ -18,6 +20,7 @@ type PlatformNotificationSeenActionCreate struct {
 	config
 	mutation *PlatformNotificationSeenActionMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -186,6 +189,7 @@ func (_c *PlatformNotificationSeenActionCreate) createSpec() (*PlatformNotificat
 		_node = &PlatformNotificationSeenAction{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(platformnotificationseenaction.Table, sqlgraph.NewFieldSpec(platformnotificationseenaction.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -217,11 +221,316 @@ func (_c *PlatformNotificationSeenActionCreate) createSpec() (*PlatformNotificat
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.PlatformNotificationSeenAction.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.PlatformNotificationSeenActionUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *PlatformNotificationSeenActionCreate) OnConflict(opts ...sql.ConflictOption) *PlatformNotificationSeenActionUpsertOne {
+	_c.conflict = opts
+	return &PlatformNotificationSeenActionUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.PlatformNotificationSeenAction.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *PlatformNotificationSeenActionCreate) OnConflictColumns(columns ...string) *PlatformNotificationSeenActionUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &PlatformNotificationSeenActionUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// PlatformNotificationSeenActionUpsertOne is the builder for "upsert"-ing
+	//  one PlatformNotificationSeenAction node.
+	PlatformNotificationSeenActionUpsertOne struct {
+		create *PlatformNotificationSeenActionCreate
+	}
+
+	// PlatformNotificationSeenActionUpsert is the "OnConflict" setter.
+	PlatformNotificationSeenActionUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetOrganizationID sets the "organization_id" field.
+func (u *PlatformNotificationSeenActionUpsert) SetOrganizationID(v string) *PlatformNotificationSeenActionUpsert {
+	u.Set(platformnotificationseenaction.FieldOrganizationID, v)
+	return u
+}
+
+// UpdateOrganizationID sets the "organization_id" field to the value that was provided on create.
+func (u *PlatformNotificationSeenActionUpsert) UpdateOrganizationID() *PlatformNotificationSeenActionUpsert {
+	u.SetExcluded(platformnotificationseenaction.FieldOrganizationID)
+	return u
+}
+
+// SetUserID sets the "user_id" field.
+func (u *PlatformNotificationSeenActionUpsert) SetUserID(v string) *PlatformNotificationSeenActionUpsert {
+	u.Set(platformnotificationseenaction.FieldUserID, v)
+	return u
+}
+
+// UpdateUserID sets the "user_id" field to the value that was provided on create.
+func (u *PlatformNotificationSeenActionUpsert) UpdateUserID() *PlatformNotificationSeenActionUpsert {
+	u.SetExcluded(platformnotificationseenaction.FieldUserID)
+	return u
+}
+
+// SetRequestKey sets the "request_key" field.
+func (u *PlatformNotificationSeenActionUpsert) SetRequestKey(v string) *PlatformNotificationSeenActionUpsert {
+	u.Set(platformnotificationseenaction.FieldRequestKey, v)
+	return u
+}
+
+// UpdateRequestKey sets the "request_key" field to the value that was provided on create.
+func (u *PlatformNotificationSeenActionUpsert) UpdateRequestKey() *PlatformNotificationSeenActionUpsert {
+	u.SetExcluded(platformnotificationseenaction.FieldRequestKey)
+	return u
+}
+
+// SetRequestFingerprint sets the "request_fingerprint" field.
+func (u *PlatformNotificationSeenActionUpsert) SetRequestFingerprint(v string) *PlatformNotificationSeenActionUpsert {
+	u.Set(platformnotificationseenaction.FieldRequestFingerprint, v)
+	return u
+}
+
+// UpdateRequestFingerprint sets the "request_fingerprint" field to the value that was provided on create.
+func (u *PlatformNotificationSeenActionUpsert) UpdateRequestFingerprint() *PlatformNotificationSeenActionUpsert {
+	u.SetExcluded(platformnotificationseenaction.FieldRequestFingerprint)
+	return u
+}
+
+// SetDeletedCount sets the "deleted_count" field.
+func (u *PlatformNotificationSeenActionUpsert) SetDeletedCount(v int) *PlatformNotificationSeenActionUpsert {
+	u.Set(platformnotificationseenaction.FieldDeletedCount, v)
+	return u
+}
+
+// UpdateDeletedCount sets the "deleted_count" field to the value that was provided on create.
+func (u *PlatformNotificationSeenActionUpsert) UpdateDeletedCount() *PlatformNotificationSeenActionUpsert {
+	u.SetExcluded(platformnotificationseenaction.FieldDeletedCount)
+	return u
+}
+
+// AddDeletedCount adds v to the "deleted_count" field.
+func (u *PlatformNotificationSeenActionUpsert) AddDeletedCount(v int) *PlatformNotificationSeenActionUpsert {
+	u.Add(platformnotificationseenaction.FieldDeletedCount, v)
+	return u
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (u *PlatformNotificationSeenActionUpsert) SetCreatedAt(v time.Time) *PlatformNotificationSeenActionUpsert {
+	u.Set(platformnotificationseenaction.FieldCreatedAt, v)
+	return u
+}
+
+// UpdateCreatedAt sets the "created_at" field to the value that was provided on create.
+func (u *PlatformNotificationSeenActionUpsert) UpdateCreatedAt() *PlatformNotificationSeenActionUpsert {
+	u.SetExcluded(platformnotificationseenaction.FieldCreatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.PlatformNotificationSeenAction.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(platformnotificationseenaction.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *PlatformNotificationSeenActionUpsertOne) UpdateNewValues() *PlatformNotificationSeenActionUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(platformnotificationseenaction.FieldID)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.PlatformNotificationSeenAction.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *PlatformNotificationSeenActionUpsertOne) Ignore() *PlatformNotificationSeenActionUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *PlatformNotificationSeenActionUpsertOne) DoNothing() *PlatformNotificationSeenActionUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the PlatformNotificationSeenActionCreate.OnConflict
+// documentation for more info.
+func (u *PlatformNotificationSeenActionUpsertOne) Update(set func(*PlatformNotificationSeenActionUpsert)) *PlatformNotificationSeenActionUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&PlatformNotificationSeenActionUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetOrganizationID sets the "organization_id" field.
+func (u *PlatformNotificationSeenActionUpsertOne) SetOrganizationID(v string) *PlatformNotificationSeenActionUpsertOne {
+	return u.Update(func(s *PlatformNotificationSeenActionUpsert) {
+		s.SetOrganizationID(v)
+	})
+}
+
+// UpdateOrganizationID sets the "organization_id" field to the value that was provided on create.
+func (u *PlatformNotificationSeenActionUpsertOne) UpdateOrganizationID() *PlatformNotificationSeenActionUpsertOne {
+	return u.Update(func(s *PlatformNotificationSeenActionUpsert) {
+		s.UpdateOrganizationID()
+	})
+}
+
+// SetUserID sets the "user_id" field.
+func (u *PlatformNotificationSeenActionUpsertOne) SetUserID(v string) *PlatformNotificationSeenActionUpsertOne {
+	return u.Update(func(s *PlatformNotificationSeenActionUpsert) {
+		s.SetUserID(v)
+	})
+}
+
+// UpdateUserID sets the "user_id" field to the value that was provided on create.
+func (u *PlatformNotificationSeenActionUpsertOne) UpdateUserID() *PlatformNotificationSeenActionUpsertOne {
+	return u.Update(func(s *PlatformNotificationSeenActionUpsert) {
+		s.UpdateUserID()
+	})
+}
+
+// SetRequestKey sets the "request_key" field.
+func (u *PlatformNotificationSeenActionUpsertOne) SetRequestKey(v string) *PlatformNotificationSeenActionUpsertOne {
+	return u.Update(func(s *PlatformNotificationSeenActionUpsert) {
+		s.SetRequestKey(v)
+	})
+}
+
+// UpdateRequestKey sets the "request_key" field to the value that was provided on create.
+func (u *PlatformNotificationSeenActionUpsertOne) UpdateRequestKey() *PlatformNotificationSeenActionUpsertOne {
+	return u.Update(func(s *PlatformNotificationSeenActionUpsert) {
+		s.UpdateRequestKey()
+	})
+}
+
+// SetRequestFingerprint sets the "request_fingerprint" field.
+func (u *PlatformNotificationSeenActionUpsertOne) SetRequestFingerprint(v string) *PlatformNotificationSeenActionUpsertOne {
+	return u.Update(func(s *PlatformNotificationSeenActionUpsert) {
+		s.SetRequestFingerprint(v)
+	})
+}
+
+// UpdateRequestFingerprint sets the "request_fingerprint" field to the value that was provided on create.
+func (u *PlatformNotificationSeenActionUpsertOne) UpdateRequestFingerprint() *PlatformNotificationSeenActionUpsertOne {
+	return u.Update(func(s *PlatformNotificationSeenActionUpsert) {
+		s.UpdateRequestFingerprint()
+	})
+}
+
+// SetDeletedCount sets the "deleted_count" field.
+func (u *PlatformNotificationSeenActionUpsertOne) SetDeletedCount(v int) *PlatformNotificationSeenActionUpsertOne {
+	return u.Update(func(s *PlatformNotificationSeenActionUpsert) {
+		s.SetDeletedCount(v)
+	})
+}
+
+// AddDeletedCount adds v to the "deleted_count" field.
+func (u *PlatformNotificationSeenActionUpsertOne) AddDeletedCount(v int) *PlatformNotificationSeenActionUpsertOne {
+	return u.Update(func(s *PlatformNotificationSeenActionUpsert) {
+		s.AddDeletedCount(v)
+	})
+}
+
+// UpdateDeletedCount sets the "deleted_count" field to the value that was provided on create.
+func (u *PlatformNotificationSeenActionUpsertOne) UpdateDeletedCount() *PlatformNotificationSeenActionUpsertOne {
+	return u.Update(func(s *PlatformNotificationSeenActionUpsert) {
+		s.UpdateDeletedCount()
+	})
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (u *PlatformNotificationSeenActionUpsertOne) SetCreatedAt(v time.Time) *PlatformNotificationSeenActionUpsertOne {
+	return u.Update(func(s *PlatformNotificationSeenActionUpsert) {
+		s.SetCreatedAt(v)
+	})
+}
+
+// UpdateCreatedAt sets the "created_at" field to the value that was provided on create.
+func (u *PlatformNotificationSeenActionUpsertOne) UpdateCreatedAt() *PlatformNotificationSeenActionUpsertOne {
+	return u.Update(func(s *PlatformNotificationSeenActionUpsert) {
+		s.UpdateCreatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *PlatformNotificationSeenActionUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for PlatformNotificationSeenActionCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *PlatformNotificationSeenActionUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *PlatformNotificationSeenActionUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: PlatformNotificationSeenActionUpsertOne.ID is not supported by MySQL driver. Use PlatformNotificationSeenActionUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *PlatformNotificationSeenActionUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // PlatformNotificationSeenActionCreateBulk is the builder for creating many PlatformNotificationSeenAction entities in bulk.
 type PlatformNotificationSeenActionCreateBulk struct {
 	config
 	err      error
 	builders []*PlatformNotificationSeenActionCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the PlatformNotificationSeenAction entities in the database.
@@ -251,6 +560,7 @@ func (_c *PlatformNotificationSeenActionCreateBulk) Save(ctx context.Context) ([
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -297,6 +607,211 @@ func (_c *PlatformNotificationSeenActionCreateBulk) Exec(ctx context.Context) er
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *PlatformNotificationSeenActionCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.PlatformNotificationSeenAction.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.PlatformNotificationSeenActionUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *PlatformNotificationSeenActionCreateBulk) OnConflict(opts ...sql.ConflictOption) *PlatformNotificationSeenActionUpsertBulk {
+	_c.conflict = opts
+	return &PlatformNotificationSeenActionUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.PlatformNotificationSeenAction.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *PlatformNotificationSeenActionCreateBulk) OnConflictColumns(columns ...string) *PlatformNotificationSeenActionUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &PlatformNotificationSeenActionUpsertBulk{
+		create: _c,
+	}
+}
+
+// PlatformNotificationSeenActionUpsertBulk is the builder for "upsert"-ing
+// a bulk of PlatformNotificationSeenAction nodes.
+type PlatformNotificationSeenActionUpsertBulk struct {
+	create *PlatformNotificationSeenActionCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.PlatformNotificationSeenAction.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(platformnotificationseenaction.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *PlatformNotificationSeenActionUpsertBulk) UpdateNewValues() *PlatformNotificationSeenActionUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(platformnotificationseenaction.FieldID)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.PlatformNotificationSeenAction.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *PlatformNotificationSeenActionUpsertBulk) Ignore() *PlatformNotificationSeenActionUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *PlatformNotificationSeenActionUpsertBulk) DoNothing() *PlatformNotificationSeenActionUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the PlatformNotificationSeenActionCreateBulk.OnConflict
+// documentation for more info.
+func (u *PlatformNotificationSeenActionUpsertBulk) Update(set func(*PlatformNotificationSeenActionUpsert)) *PlatformNotificationSeenActionUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&PlatformNotificationSeenActionUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetOrganizationID sets the "organization_id" field.
+func (u *PlatformNotificationSeenActionUpsertBulk) SetOrganizationID(v string) *PlatformNotificationSeenActionUpsertBulk {
+	return u.Update(func(s *PlatformNotificationSeenActionUpsert) {
+		s.SetOrganizationID(v)
+	})
+}
+
+// UpdateOrganizationID sets the "organization_id" field to the value that was provided on create.
+func (u *PlatformNotificationSeenActionUpsertBulk) UpdateOrganizationID() *PlatformNotificationSeenActionUpsertBulk {
+	return u.Update(func(s *PlatformNotificationSeenActionUpsert) {
+		s.UpdateOrganizationID()
+	})
+}
+
+// SetUserID sets the "user_id" field.
+func (u *PlatformNotificationSeenActionUpsertBulk) SetUserID(v string) *PlatformNotificationSeenActionUpsertBulk {
+	return u.Update(func(s *PlatformNotificationSeenActionUpsert) {
+		s.SetUserID(v)
+	})
+}
+
+// UpdateUserID sets the "user_id" field to the value that was provided on create.
+func (u *PlatformNotificationSeenActionUpsertBulk) UpdateUserID() *PlatformNotificationSeenActionUpsertBulk {
+	return u.Update(func(s *PlatformNotificationSeenActionUpsert) {
+		s.UpdateUserID()
+	})
+}
+
+// SetRequestKey sets the "request_key" field.
+func (u *PlatformNotificationSeenActionUpsertBulk) SetRequestKey(v string) *PlatformNotificationSeenActionUpsertBulk {
+	return u.Update(func(s *PlatformNotificationSeenActionUpsert) {
+		s.SetRequestKey(v)
+	})
+}
+
+// UpdateRequestKey sets the "request_key" field to the value that was provided on create.
+func (u *PlatformNotificationSeenActionUpsertBulk) UpdateRequestKey() *PlatformNotificationSeenActionUpsertBulk {
+	return u.Update(func(s *PlatformNotificationSeenActionUpsert) {
+		s.UpdateRequestKey()
+	})
+}
+
+// SetRequestFingerprint sets the "request_fingerprint" field.
+func (u *PlatformNotificationSeenActionUpsertBulk) SetRequestFingerprint(v string) *PlatformNotificationSeenActionUpsertBulk {
+	return u.Update(func(s *PlatformNotificationSeenActionUpsert) {
+		s.SetRequestFingerprint(v)
+	})
+}
+
+// UpdateRequestFingerprint sets the "request_fingerprint" field to the value that was provided on create.
+func (u *PlatformNotificationSeenActionUpsertBulk) UpdateRequestFingerprint() *PlatformNotificationSeenActionUpsertBulk {
+	return u.Update(func(s *PlatformNotificationSeenActionUpsert) {
+		s.UpdateRequestFingerprint()
+	})
+}
+
+// SetDeletedCount sets the "deleted_count" field.
+func (u *PlatformNotificationSeenActionUpsertBulk) SetDeletedCount(v int) *PlatformNotificationSeenActionUpsertBulk {
+	return u.Update(func(s *PlatformNotificationSeenActionUpsert) {
+		s.SetDeletedCount(v)
+	})
+}
+
+// AddDeletedCount adds v to the "deleted_count" field.
+func (u *PlatformNotificationSeenActionUpsertBulk) AddDeletedCount(v int) *PlatformNotificationSeenActionUpsertBulk {
+	return u.Update(func(s *PlatformNotificationSeenActionUpsert) {
+		s.AddDeletedCount(v)
+	})
+}
+
+// UpdateDeletedCount sets the "deleted_count" field to the value that was provided on create.
+func (u *PlatformNotificationSeenActionUpsertBulk) UpdateDeletedCount() *PlatformNotificationSeenActionUpsertBulk {
+	return u.Update(func(s *PlatformNotificationSeenActionUpsert) {
+		s.UpdateDeletedCount()
+	})
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (u *PlatformNotificationSeenActionUpsertBulk) SetCreatedAt(v time.Time) *PlatformNotificationSeenActionUpsertBulk {
+	return u.Update(func(s *PlatformNotificationSeenActionUpsert) {
+		s.SetCreatedAt(v)
+	})
+}
+
+// UpdateCreatedAt sets the "created_at" field to the value that was provided on create.
+func (u *PlatformNotificationSeenActionUpsertBulk) UpdateCreatedAt() *PlatformNotificationSeenActionUpsertBulk {
+	return u.Update(func(s *PlatformNotificationSeenActionUpsert) {
+		s.UpdateCreatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *PlatformNotificationSeenActionUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the PlatformNotificationSeenActionCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for PlatformNotificationSeenActionCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *PlatformNotificationSeenActionUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

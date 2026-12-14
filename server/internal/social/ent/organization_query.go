@@ -43,35 +43,58 @@ import (
 // OrganizationQuery is the builder for querying Organization entities.
 type OrganizationQuery struct {
 	config
-	ctx                     *QueryContext
-	order                   []organization.OrderOption
-	inters                  []Interceptor
-	predicates              []predicate.Organization
-	withAutoPost            *AutoPostQuery
-	withComments            *CommentsQuery
-	withCredits             *CreditsQuery
-	withClippings           *ClippingQuery
-	withCustomers           *CustomerQuery
-	withErrors              *ErrorsQuery
-	withGithub              *GitHubQuery
-	withIntegration         *IntegrationQuery
-	withMedia               *MediaQuery
-	withBuyerOrganization   *MessagesGroupQuery
-	withNotifications       *NotificationsQuery
-	withPlugs               *PlugsQuery
-	withPost                *PostQuery
-	withSubmittedPost       *PostQuery
-	withSets                *SetsQuery
-	withSignatures          *SignaturesQuery
-	withSubscription        *SubscriptionQuery
-	withTags                *TagsQuery
-	withThirdParty          *ThirdPartyQuery
-	withUsedCodes           *UsedCodesQuery
-	withUsers               *UserOrganizationQuery
-	withWebhooks            *WebhooksQuery
-	withOauthApp            *OAuthAppQuery
-	withOauthAuthorizations *OAuthAuthorizationQuery
-	modifiers               []func(*sql.Selector)
+	ctx                          *QueryContext
+	order                        []organization.OrderOption
+	inters                       []Interceptor
+	predicates                   []predicate.Organization
+	withAutoPost                 *AutoPostQuery
+	withComments                 *CommentsQuery
+	withCredits                  *CreditsQuery
+	withClippings                *ClippingQuery
+	withCustomers                *CustomerQuery
+	withErrors                   *ErrorsQuery
+	withGithub                   *GitHubQuery
+	withIntegration              *IntegrationQuery
+	withMedia                    *MediaQuery
+	withBuyerOrganization        *MessagesGroupQuery
+	withNotifications            *NotificationsQuery
+	withPlugs                    *PlugsQuery
+	withPost                     *PostQuery
+	withSubmittedPost            *PostQuery
+	withSets                     *SetsQuery
+	withSignatures               *SignaturesQuery
+	withSubscription             *SubscriptionQuery
+	withTags                     *TagsQuery
+	withThirdParty               *ThirdPartyQuery
+	withUsedCodes                *UsedCodesQuery
+	withUsers                    *UserOrganizationQuery
+	withWebhooks                 *WebhooksQuery
+	withOauthApp                 *OAuthAppQuery
+	withOauthAuthorizations      *OAuthAuthorizationQuery
+	modifiers                    []func(*sql.Selector)
+	withNamedAutoPost            map[string]*AutoPostQuery
+	withNamedComments            map[string]*CommentsQuery
+	withNamedCredits             map[string]*CreditsQuery
+	withNamedClippings           map[string]*ClippingQuery
+	withNamedCustomers           map[string]*CustomerQuery
+	withNamedErrors              map[string]*ErrorsQuery
+	withNamedGithub              map[string]*GitHubQuery
+	withNamedIntegration         map[string]*IntegrationQuery
+	withNamedMedia               map[string]*MediaQuery
+	withNamedBuyerOrganization   map[string]*MessagesGroupQuery
+	withNamedNotifications       map[string]*NotificationsQuery
+	withNamedPlugs               map[string]*PlugsQuery
+	withNamedPost                map[string]*PostQuery
+	withNamedSubmittedPost       map[string]*PostQuery
+	withNamedSets                map[string]*SetsQuery
+	withNamedSignatures          map[string]*SignaturesQuery
+	withNamedTags                map[string]*TagsQuery
+	withNamedThirdParty          map[string]*ThirdPartyQuery
+	withNamedUsedCodes           map[string]*UsedCodesQuery
+	withNamedUsers               map[string]*UserOrganizationQuery
+	withNamedWebhooks            map[string]*WebhooksQuery
+	withNamedOauthApp            map[string]*OAuthAppQuery
+	withNamedOauthAuthorizations map[string]*OAuthAuthorizationQuery
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -1420,6 +1443,167 @@ func (_q *OrganizationQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]
 			return nil, err
 		}
 	}
+	for name, query := range _q.withNamedAutoPost {
+		if err := _q.loadAutoPost(ctx, query, nodes,
+			func(n *Organization) { n.appendNamedAutoPost(name) },
+			func(n *Organization, e *AutoPost) { n.appendNamedAutoPost(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedComments {
+		if err := _q.loadComments(ctx, query, nodes,
+			func(n *Organization) { n.appendNamedComments(name) },
+			func(n *Organization, e *Comments) { n.appendNamedComments(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedCredits {
+		if err := _q.loadCredits(ctx, query, nodes,
+			func(n *Organization) { n.appendNamedCredits(name) },
+			func(n *Organization, e *Credits) { n.appendNamedCredits(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedClippings {
+		if err := _q.loadClippings(ctx, query, nodes,
+			func(n *Organization) { n.appendNamedClippings(name) },
+			func(n *Organization, e *Clipping) { n.appendNamedClippings(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedCustomers {
+		if err := _q.loadCustomers(ctx, query, nodes,
+			func(n *Organization) { n.appendNamedCustomers(name) },
+			func(n *Organization, e *Customer) { n.appendNamedCustomers(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedErrors {
+		if err := _q.loadErrors(ctx, query, nodes,
+			func(n *Organization) { n.appendNamedErrors(name) },
+			func(n *Organization, e *Errors) { n.appendNamedErrors(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedGithub {
+		if err := _q.loadGithub(ctx, query, nodes,
+			func(n *Organization) { n.appendNamedGithub(name) },
+			func(n *Organization, e *GitHub) { n.appendNamedGithub(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedIntegration {
+		if err := _q.loadIntegration(ctx, query, nodes,
+			func(n *Organization) { n.appendNamedIntegration(name) },
+			func(n *Organization, e *Integration) { n.appendNamedIntegration(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedMedia {
+		if err := _q.loadMedia(ctx, query, nodes,
+			func(n *Organization) { n.appendNamedMedia(name) },
+			func(n *Organization, e *Media) { n.appendNamedMedia(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedBuyerOrganization {
+		if err := _q.loadBuyerOrganization(ctx, query, nodes,
+			func(n *Organization) { n.appendNamedBuyerOrganization(name) },
+			func(n *Organization, e *MessagesGroup) { n.appendNamedBuyerOrganization(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedNotifications {
+		if err := _q.loadNotifications(ctx, query, nodes,
+			func(n *Organization) { n.appendNamedNotifications(name) },
+			func(n *Organization, e *Notifications) { n.appendNamedNotifications(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedPlugs {
+		if err := _q.loadPlugs(ctx, query, nodes,
+			func(n *Organization) { n.appendNamedPlugs(name) },
+			func(n *Organization, e *Plugs) { n.appendNamedPlugs(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedPost {
+		if err := _q.loadPost(ctx, query, nodes,
+			func(n *Organization) { n.appendNamedPost(name) },
+			func(n *Organization, e *Post) { n.appendNamedPost(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedSubmittedPost {
+		if err := _q.loadSubmittedPost(ctx, query, nodes,
+			func(n *Organization) { n.appendNamedSubmittedPost(name) },
+			func(n *Organization, e *Post) { n.appendNamedSubmittedPost(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedSets {
+		if err := _q.loadSets(ctx, query, nodes,
+			func(n *Organization) { n.appendNamedSets(name) },
+			func(n *Organization, e *Sets) { n.appendNamedSets(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedSignatures {
+		if err := _q.loadSignatures(ctx, query, nodes,
+			func(n *Organization) { n.appendNamedSignatures(name) },
+			func(n *Organization, e *Signatures) { n.appendNamedSignatures(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedTags {
+		if err := _q.loadTags(ctx, query, nodes,
+			func(n *Organization) { n.appendNamedTags(name) },
+			func(n *Organization, e *Tags) { n.appendNamedTags(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedThirdParty {
+		if err := _q.loadThirdParty(ctx, query, nodes,
+			func(n *Organization) { n.appendNamedThirdParty(name) },
+			func(n *Organization, e *ThirdParty) { n.appendNamedThirdParty(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedUsedCodes {
+		if err := _q.loadUsedCodes(ctx, query, nodes,
+			func(n *Organization) { n.appendNamedUsedCodes(name) },
+			func(n *Organization, e *UsedCodes) { n.appendNamedUsedCodes(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedUsers {
+		if err := _q.loadUsers(ctx, query, nodes,
+			func(n *Organization) { n.appendNamedUsers(name) },
+			func(n *Organization, e *UserOrganization) { n.appendNamedUsers(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedWebhooks {
+		if err := _q.loadWebhooks(ctx, query, nodes,
+			func(n *Organization) { n.appendNamedWebhooks(name) },
+			func(n *Organization, e *Webhooks) { n.appendNamedWebhooks(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedOauthApp {
+		if err := _q.loadOauthApp(ctx, query, nodes,
+			func(n *Organization) { n.appendNamedOauthApp(name) },
+			func(n *Organization, e *OAuthApp) { n.appendNamedOauthApp(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedOauthAuthorizations {
+		if err := _q.loadOauthAuthorizations(ctx, query, nodes,
+			func(n *Organization) { n.appendNamedOauthAuthorizations(name) },
+			func(n *Organization, e *OAuthAuthorization) { n.appendNamedOauthAuthorizations(name, e) }); err != nil {
+			return nil, err
+		}
+	}
 	return nodes, nil
 }
 
@@ -2264,6 +2448,328 @@ func (_q *OrganizationQuery) ForShare(opts ...sql.LockOption) *OrganizationQuery
 func (_q *OrganizationQuery) Modify(modifiers ...func(s *sql.Selector)) *OrganizationSelect {
 	_q.modifiers = append(_q.modifiers, modifiers...)
 	return _q.Select()
+}
+
+// WithNamedAutoPost tells the query-builder to eager-load the nodes that are connected to the "autoPost"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *OrganizationQuery) WithNamedAutoPost(name string, opts ...func(*AutoPostQuery)) *OrganizationQuery {
+	query := (&AutoPostClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedAutoPost == nil {
+		_q.withNamedAutoPost = make(map[string]*AutoPostQuery)
+	}
+	_q.withNamedAutoPost[name] = query
+	return _q
+}
+
+// WithNamedComments tells the query-builder to eager-load the nodes that are connected to the "Comments"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *OrganizationQuery) WithNamedComments(name string, opts ...func(*CommentsQuery)) *OrganizationQuery {
+	query := (&CommentsClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedComments == nil {
+		_q.withNamedComments = make(map[string]*CommentsQuery)
+	}
+	_q.withNamedComments[name] = query
+	return _q
+}
+
+// WithNamedCredits tells the query-builder to eager-load the nodes that are connected to the "credits"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *OrganizationQuery) WithNamedCredits(name string, opts ...func(*CreditsQuery)) *OrganizationQuery {
+	query := (&CreditsClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedCredits == nil {
+		_q.withNamedCredits = make(map[string]*CreditsQuery)
+	}
+	_q.withNamedCredits[name] = query
+	return _q
+}
+
+// WithNamedClippings tells the query-builder to eager-load the nodes that are connected to the "clippings"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *OrganizationQuery) WithNamedClippings(name string, opts ...func(*ClippingQuery)) *OrganizationQuery {
+	query := (&ClippingClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedClippings == nil {
+		_q.withNamedClippings = make(map[string]*ClippingQuery)
+	}
+	_q.withNamedClippings[name] = query
+	return _q
+}
+
+// WithNamedCustomers tells the query-builder to eager-load the nodes that are connected to the "customers"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *OrganizationQuery) WithNamedCustomers(name string, opts ...func(*CustomerQuery)) *OrganizationQuery {
+	query := (&CustomerClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedCustomers == nil {
+		_q.withNamedCustomers = make(map[string]*CustomerQuery)
+	}
+	_q.withNamedCustomers[name] = query
+	return _q
+}
+
+// WithNamedErrors tells the query-builder to eager-load the nodes that are connected to the "errors"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *OrganizationQuery) WithNamedErrors(name string, opts ...func(*ErrorsQuery)) *OrganizationQuery {
+	query := (&ErrorsClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedErrors == nil {
+		_q.withNamedErrors = make(map[string]*ErrorsQuery)
+	}
+	_q.withNamedErrors[name] = query
+	return _q
+}
+
+// WithNamedGithub tells the query-builder to eager-load the nodes that are connected to the "github"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *OrganizationQuery) WithNamedGithub(name string, opts ...func(*GitHubQuery)) *OrganizationQuery {
+	query := (&GitHubClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedGithub == nil {
+		_q.withNamedGithub = make(map[string]*GitHubQuery)
+	}
+	_q.withNamedGithub[name] = query
+	return _q
+}
+
+// WithNamedIntegration tells the query-builder to eager-load the nodes that are connected to the "Integration"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *OrganizationQuery) WithNamedIntegration(name string, opts ...func(*IntegrationQuery)) *OrganizationQuery {
+	query := (&IntegrationClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedIntegration == nil {
+		_q.withNamedIntegration = make(map[string]*IntegrationQuery)
+	}
+	_q.withNamedIntegration[name] = query
+	return _q
+}
+
+// WithNamedMedia tells the query-builder to eager-load the nodes that are connected to the "media"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *OrganizationQuery) WithNamedMedia(name string, opts ...func(*MediaQuery)) *OrganizationQuery {
+	query := (&MediaClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedMedia == nil {
+		_q.withNamedMedia = make(map[string]*MediaQuery)
+	}
+	_q.withNamedMedia[name] = query
+	return _q
+}
+
+// WithNamedBuyerOrganization tells the query-builder to eager-load the nodes that are connected to the "buyerOrganization"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *OrganizationQuery) WithNamedBuyerOrganization(name string, opts ...func(*MessagesGroupQuery)) *OrganizationQuery {
+	query := (&MessagesGroupClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedBuyerOrganization == nil {
+		_q.withNamedBuyerOrganization = make(map[string]*MessagesGroupQuery)
+	}
+	_q.withNamedBuyerOrganization[name] = query
+	return _q
+}
+
+// WithNamedNotifications tells the query-builder to eager-load the nodes that are connected to the "notifications"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *OrganizationQuery) WithNamedNotifications(name string, opts ...func(*NotificationsQuery)) *OrganizationQuery {
+	query := (&NotificationsClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedNotifications == nil {
+		_q.withNamedNotifications = make(map[string]*NotificationsQuery)
+	}
+	_q.withNamedNotifications[name] = query
+	return _q
+}
+
+// WithNamedPlugs tells the query-builder to eager-load the nodes that are connected to the "plugs"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *OrganizationQuery) WithNamedPlugs(name string, opts ...func(*PlugsQuery)) *OrganizationQuery {
+	query := (&PlugsClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedPlugs == nil {
+		_q.withNamedPlugs = make(map[string]*PlugsQuery)
+	}
+	_q.withNamedPlugs[name] = query
+	return _q
+}
+
+// WithNamedPost tells the query-builder to eager-load the nodes that are connected to the "post"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *OrganizationQuery) WithNamedPost(name string, opts ...func(*PostQuery)) *OrganizationQuery {
+	query := (&PostClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedPost == nil {
+		_q.withNamedPost = make(map[string]*PostQuery)
+	}
+	_q.withNamedPost[name] = query
+	return _q
+}
+
+// WithNamedSubmittedPost tells the query-builder to eager-load the nodes that are connected to the "submittedPost"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *OrganizationQuery) WithNamedSubmittedPost(name string, opts ...func(*PostQuery)) *OrganizationQuery {
+	query := (&PostClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedSubmittedPost == nil {
+		_q.withNamedSubmittedPost = make(map[string]*PostQuery)
+	}
+	_q.withNamedSubmittedPost[name] = query
+	return _q
+}
+
+// WithNamedSets tells the query-builder to eager-load the nodes that are connected to the "sets"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *OrganizationQuery) WithNamedSets(name string, opts ...func(*SetsQuery)) *OrganizationQuery {
+	query := (&SetsClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedSets == nil {
+		_q.withNamedSets = make(map[string]*SetsQuery)
+	}
+	_q.withNamedSets[name] = query
+	return _q
+}
+
+// WithNamedSignatures tells the query-builder to eager-load the nodes that are connected to the "signatures"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *OrganizationQuery) WithNamedSignatures(name string, opts ...func(*SignaturesQuery)) *OrganizationQuery {
+	query := (&SignaturesClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedSignatures == nil {
+		_q.withNamedSignatures = make(map[string]*SignaturesQuery)
+	}
+	_q.withNamedSignatures[name] = query
+	return _q
+}
+
+// WithNamedTags tells the query-builder to eager-load the nodes that are connected to the "tags"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *OrganizationQuery) WithNamedTags(name string, opts ...func(*TagsQuery)) *OrganizationQuery {
+	query := (&TagsClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedTags == nil {
+		_q.withNamedTags = make(map[string]*TagsQuery)
+	}
+	_q.withNamedTags[name] = query
+	return _q
+}
+
+// WithNamedThirdParty tells the query-builder to eager-load the nodes that are connected to the "thirdParty"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *OrganizationQuery) WithNamedThirdParty(name string, opts ...func(*ThirdPartyQuery)) *OrganizationQuery {
+	query := (&ThirdPartyClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedThirdParty == nil {
+		_q.withNamedThirdParty = make(map[string]*ThirdPartyQuery)
+	}
+	_q.withNamedThirdParty[name] = query
+	return _q
+}
+
+// WithNamedUsedCodes tells the query-builder to eager-load the nodes that are connected to the "usedCodes"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *OrganizationQuery) WithNamedUsedCodes(name string, opts ...func(*UsedCodesQuery)) *OrganizationQuery {
+	query := (&UsedCodesClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedUsedCodes == nil {
+		_q.withNamedUsedCodes = make(map[string]*UsedCodesQuery)
+	}
+	_q.withNamedUsedCodes[name] = query
+	return _q
+}
+
+// WithNamedUsers tells the query-builder to eager-load the nodes that are connected to the "users"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *OrganizationQuery) WithNamedUsers(name string, opts ...func(*UserOrganizationQuery)) *OrganizationQuery {
+	query := (&UserOrganizationClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedUsers == nil {
+		_q.withNamedUsers = make(map[string]*UserOrganizationQuery)
+	}
+	_q.withNamedUsers[name] = query
+	return _q
+}
+
+// WithNamedWebhooks tells the query-builder to eager-load the nodes that are connected to the "webhooks"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *OrganizationQuery) WithNamedWebhooks(name string, opts ...func(*WebhooksQuery)) *OrganizationQuery {
+	query := (&WebhooksClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedWebhooks == nil {
+		_q.withNamedWebhooks = make(map[string]*WebhooksQuery)
+	}
+	_q.withNamedWebhooks[name] = query
+	return _q
+}
+
+// WithNamedOauthApp tells the query-builder to eager-load the nodes that are connected to the "oauthApp"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *OrganizationQuery) WithNamedOauthApp(name string, opts ...func(*OAuthAppQuery)) *OrganizationQuery {
+	query := (&OAuthAppClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedOauthApp == nil {
+		_q.withNamedOauthApp = make(map[string]*OAuthAppQuery)
+	}
+	_q.withNamedOauthApp[name] = query
+	return _q
+}
+
+// WithNamedOauthAuthorizations tells the query-builder to eager-load the nodes that are connected to the "oauthAuthorizations"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *OrganizationQuery) WithNamedOauthAuthorizations(name string, opts ...func(*OAuthAuthorizationQuery)) *OrganizationQuery {
+	query := (&OAuthAuthorizationClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedOauthAuthorizations == nil {
+		_q.withNamedOauthAuthorizations = make(map[string]*OAuthAuthorizationQuery)
+	}
+	_q.withNamedOauthAuthorizations[name] = query
+	return _q
 }
 
 // OrganizationGroupBy is the group-by builder for Organization entities.

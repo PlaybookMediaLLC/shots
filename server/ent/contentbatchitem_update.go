@@ -20,8 +20,9 @@ import (
 // ContentBatchItemUpdate is the builder for updating ContentBatchItem entities.
 type ContentBatchItemUpdate struct {
 	config
-	hooks    []Hook
-	mutation *ContentBatchItemMutation
+	hooks     []Hook
+	mutation  *ContentBatchItemMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the ContentBatchItemUpdate builder.
@@ -202,6 +203,12 @@ func (_u *ContentBatchItemUpdate) defaults() {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *ContentBatchItemUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ContentBatchItemUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *ContentBatchItemUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(contentbatchitem.Table, contentbatchitem.Columns, sqlgraph.NewFieldSpec(contentbatchitem.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -260,6 +267,7 @@ func (_u *ContentBatchItemUpdate) sqlSave(ctx context.Context) (_node int, err e
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(contentbatchitem.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{contentbatchitem.Label}
@@ -275,9 +283,10 @@ func (_u *ContentBatchItemUpdate) sqlSave(ctx context.Context) (_node int, err e
 // ContentBatchItemUpdateOne is the builder for updating a single ContentBatchItem entity.
 type ContentBatchItemUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *ContentBatchItemMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *ContentBatchItemMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetPosition sets the "position" field.
@@ -465,6 +474,12 @@ func (_u *ContentBatchItemUpdateOne) defaults() {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *ContentBatchItemUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ContentBatchItemUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *ContentBatchItemUpdateOne) sqlSave(ctx context.Context) (_node *ContentBatchItem, err error) {
 	_spec := sqlgraph.NewUpdateSpec(contentbatchitem.Table, contentbatchitem.Columns, sqlgraph.NewFieldSpec(contentbatchitem.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -540,6 +555,7 @@ func (_u *ContentBatchItemUpdateOne) sqlSave(ctx context.Context) (_node *Conten
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(contentbatchitem.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &ContentBatchItem{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

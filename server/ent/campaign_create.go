@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaign"
@@ -18,6 +20,7 @@ type CampaignCreate struct {
 	config
 	mutation *CampaignMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -289,6 +292,7 @@ func (_c *CampaignCreate) createSpec() (*Campaign, *sqlgraph.CreateSpec) {
 		_node = &Campaign{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(campaign.Table, sqlgraph.NewFieldSpec(campaign.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -348,11 +352,494 @@ func (_c *CampaignCreate) createSpec() (*Campaign, *sqlgraph.CreateSpec) {
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.Campaign.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.CampaignUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *CampaignCreate) OnConflict(opts ...sql.ConflictOption) *CampaignUpsertOne {
+	_c.conflict = opts
+	return &CampaignUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.Campaign.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *CampaignCreate) OnConflictColumns(columns ...string) *CampaignUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &CampaignUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// CampaignUpsertOne is the builder for "upsert"-ing
+	//  one Campaign node.
+	CampaignUpsertOne struct {
+		create *CampaignCreate
+	}
+
+	// CampaignUpsert is the "OnConflict" setter.
+	CampaignUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetName sets the "name" field.
+func (u *CampaignUpsert) SetName(v string) *CampaignUpsert {
+	u.Set(campaign.FieldName, v)
+	return u
+}
+
+// UpdateName sets the "name" field to the value that was provided on create.
+func (u *CampaignUpsert) UpdateName() *CampaignUpsert {
+	u.SetExcluded(campaign.FieldName)
+	return u
+}
+
+// SetObjective sets the "objective" field.
+func (u *CampaignUpsert) SetObjective(v string) *CampaignUpsert {
+	u.Set(campaign.FieldObjective, v)
+	return u
+}
+
+// UpdateObjective sets the "objective" field to the value that was provided on create.
+func (u *CampaignUpsert) UpdateObjective() *CampaignUpsert {
+	u.SetExcluded(campaign.FieldObjective)
+	return u
+}
+
+// SetAudience sets the "audience" field.
+func (u *CampaignUpsert) SetAudience(v string) *CampaignUpsert {
+	u.Set(campaign.FieldAudience, v)
+	return u
+}
+
+// UpdateAudience sets the "audience" field to the value that was provided on create.
+func (u *CampaignUpsert) UpdateAudience() *CampaignUpsert {
+	u.SetExcluded(campaign.FieldAudience)
+	return u
+}
+
+// ClearAudience clears the value of the "audience" field.
+func (u *CampaignUpsert) ClearAudience() *CampaignUpsert {
+	u.SetNull(campaign.FieldAudience)
+	return u
+}
+
+// SetFeature sets the "feature" field.
+func (u *CampaignUpsert) SetFeature(v string) *CampaignUpsert {
+	u.Set(campaign.FieldFeature, v)
+	return u
+}
+
+// UpdateFeature sets the "feature" field to the value that was provided on create.
+func (u *CampaignUpsert) UpdateFeature() *CampaignUpsert {
+	u.SetExcluded(campaign.FieldFeature)
+	return u
+}
+
+// ClearFeature clears the value of the "feature" field.
+func (u *CampaignUpsert) ClearFeature() *CampaignUpsert {
+	u.SetNull(campaign.FieldFeature)
+	return u
+}
+
+// SetMessaging sets the "messaging" field.
+func (u *CampaignUpsert) SetMessaging(v string) *CampaignUpsert {
+	u.Set(campaign.FieldMessaging, v)
+	return u
+}
+
+// UpdateMessaging sets the "messaging" field to the value that was provided on create.
+func (u *CampaignUpsert) UpdateMessaging() *CampaignUpsert {
+	u.SetExcluded(campaign.FieldMessaging)
+	return u
+}
+
+// ClearMessaging clears the value of the "messaging" field.
+func (u *CampaignUpsert) ClearMessaging() *CampaignUpsert {
+	u.SetNull(campaign.FieldMessaging)
+	return u
+}
+
+// SetStatus sets the "status" field.
+func (u *CampaignUpsert) SetStatus(v campaign.Status) *CampaignUpsert {
+	u.Set(campaign.FieldStatus, v)
+	return u
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *CampaignUpsert) UpdateStatus() *CampaignUpsert {
+	u.SetExcluded(campaign.FieldStatus)
+	return u
+}
+
+// SetReleaseID sets the "release_id" field.
+func (u *CampaignUpsert) SetReleaseID(v string) *CampaignUpsert {
+	u.Set(campaign.FieldReleaseID, v)
+	return u
+}
+
+// UpdateReleaseID sets the "release_id" field to the value that was provided on create.
+func (u *CampaignUpsert) UpdateReleaseID() *CampaignUpsert {
+	u.SetExcluded(campaign.FieldReleaseID)
+	return u
+}
+
+// ClearReleaseID clears the value of the "release_id" field.
+func (u *CampaignUpsert) ClearReleaseID() *CampaignUpsert {
+	u.SetNull(campaign.FieldReleaseID)
+	return u
+}
+
+// SetProductSurfaceID sets the "product_surface_id" field.
+func (u *CampaignUpsert) SetProductSurfaceID(v string) *CampaignUpsert {
+	u.Set(campaign.FieldProductSurfaceID, v)
+	return u
+}
+
+// UpdateProductSurfaceID sets the "product_surface_id" field to the value that was provided on create.
+func (u *CampaignUpsert) UpdateProductSurfaceID() *CampaignUpsert {
+	u.SetExcluded(campaign.FieldProductSurfaceID)
+	return u
+}
+
+// ClearProductSurfaceID clears the value of the "product_surface_id" field.
+func (u *CampaignUpsert) ClearProductSurfaceID() *CampaignUpsert {
+	u.SetNull(campaign.FieldProductSurfaceID)
+	return u
+}
+
+// SetCreatedByUserID sets the "created_by_user_id" field.
+func (u *CampaignUpsert) SetCreatedByUserID(v string) *CampaignUpsert {
+	u.Set(campaign.FieldCreatedByUserID, v)
+	return u
+}
+
+// UpdateCreatedByUserID sets the "created_by_user_id" field to the value that was provided on create.
+func (u *CampaignUpsert) UpdateCreatedByUserID() *CampaignUpsert {
+	u.SetExcluded(campaign.FieldCreatedByUserID)
+	return u
+}
+
+// ClearCreatedByUserID clears the value of the "created_by_user_id" field.
+func (u *CampaignUpsert) ClearCreatedByUserID() *CampaignUpsert {
+	u.SetNull(campaign.FieldCreatedByUserID)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *CampaignUpsert) SetUpdatedAt(v time.Time) *CampaignUpsert {
+	u.Set(campaign.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *CampaignUpsert) UpdateUpdatedAt() *CampaignUpsert {
+	u.SetExcluded(campaign.FieldUpdatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.Campaign.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(campaign.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *CampaignUpsertOne) UpdateNewValues() *CampaignUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(campaign.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(campaign.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.IdempotencyKey(); exists {
+			s.SetIgnore(campaign.FieldIdempotencyKey)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(campaign.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.Campaign.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *CampaignUpsertOne) Ignore() *CampaignUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *CampaignUpsertOne) DoNothing() *CampaignUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the CampaignCreate.OnConflict
+// documentation for more info.
+func (u *CampaignUpsertOne) Update(set func(*CampaignUpsert)) *CampaignUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&CampaignUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetName sets the "name" field.
+func (u *CampaignUpsertOne) SetName(v string) *CampaignUpsertOne {
+	return u.Update(func(s *CampaignUpsert) {
+		s.SetName(v)
+	})
+}
+
+// UpdateName sets the "name" field to the value that was provided on create.
+func (u *CampaignUpsertOne) UpdateName() *CampaignUpsertOne {
+	return u.Update(func(s *CampaignUpsert) {
+		s.UpdateName()
+	})
+}
+
+// SetObjective sets the "objective" field.
+func (u *CampaignUpsertOne) SetObjective(v string) *CampaignUpsertOne {
+	return u.Update(func(s *CampaignUpsert) {
+		s.SetObjective(v)
+	})
+}
+
+// UpdateObjective sets the "objective" field to the value that was provided on create.
+func (u *CampaignUpsertOne) UpdateObjective() *CampaignUpsertOne {
+	return u.Update(func(s *CampaignUpsert) {
+		s.UpdateObjective()
+	})
+}
+
+// SetAudience sets the "audience" field.
+func (u *CampaignUpsertOne) SetAudience(v string) *CampaignUpsertOne {
+	return u.Update(func(s *CampaignUpsert) {
+		s.SetAudience(v)
+	})
+}
+
+// UpdateAudience sets the "audience" field to the value that was provided on create.
+func (u *CampaignUpsertOne) UpdateAudience() *CampaignUpsertOne {
+	return u.Update(func(s *CampaignUpsert) {
+		s.UpdateAudience()
+	})
+}
+
+// ClearAudience clears the value of the "audience" field.
+func (u *CampaignUpsertOne) ClearAudience() *CampaignUpsertOne {
+	return u.Update(func(s *CampaignUpsert) {
+		s.ClearAudience()
+	})
+}
+
+// SetFeature sets the "feature" field.
+func (u *CampaignUpsertOne) SetFeature(v string) *CampaignUpsertOne {
+	return u.Update(func(s *CampaignUpsert) {
+		s.SetFeature(v)
+	})
+}
+
+// UpdateFeature sets the "feature" field to the value that was provided on create.
+func (u *CampaignUpsertOne) UpdateFeature() *CampaignUpsertOne {
+	return u.Update(func(s *CampaignUpsert) {
+		s.UpdateFeature()
+	})
+}
+
+// ClearFeature clears the value of the "feature" field.
+func (u *CampaignUpsertOne) ClearFeature() *CampaignUpsertOne {
+	return u.Update(func(s *CampaignUpsert) {
+		s.ClearFeature()
+	})
+}
+
+// SetMessaging sets the "messaging" field.
+func (u *CampaignUpsertOne) SetMessaging(v string) *CampaignUpsertOne {
+	return u.Update(func(s *CampaignUpsert) {
+		s.SetMessaging(v)
+	})
+}
+
+// UpdateMessaging sets the "messaging" field to the value that was provided on create.
+func (u *CampaignUpsertOne) UpdateMessaging() *CampaignUpsertOne {
+	return u.Update(func(s *CampaignUpsert) {
+		s.UpdateMessaging()
+	})
+}
+
+// ClearMessaging clears the value of the "messaging" field.
+func (u *CampaignUpsertOne) ClearMessaging() *CampaignUpsertOne {
+	return u.Update(func(s *CampaignUpsert) {
+		s.ClearMessaging()
+	})
+}
+
+// SetStatus sets the "status" field.
+func (u *CampaignUpsertOne) SetStatus(v campaign.Status) *CampaignUpsertOne {
+	return u.Update(func(s *CampaignUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *CampaignUpsertOne) UpdateStatus() *CampaignUpsertOne {
+	return u.Update(func(s *CampaignUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetReleaseID sets the "release_id" field.
+func (u *CampaignUpsertOne) SetReleaseID(v string) *CampaignUpsertOne {
+	return u.Update(func(s *CampaignUpsert) {
+		s.SetReleaseID(v)
+	})
+}
+
+// UpdateReleaseID sets the "release_id" field to the value that was provided on create.
+func (u *CampaignUpsertOne) UpdateReleaseID() *CampaignUpsertOne {
+	return u.Update(func(s *CampaignUpsert) {
+		s.UpdateReleaseID()
+	})
+}
+
+// ClearReleaseID clears the value of the "release_id" field.
+func (u *CampaignUpsertOne) ClearReleaseID() *CampaignUpsertOne {
+	return u.Update(func(s *CampaignUpsert) {
+		s.ClearReleaseID()
+	})
+}
+
+// SetProductSurfaceID sets the "product_surface_id" field.
+func (u *CampaignUpsertOne) SetProductSurfaceID(v string) *CampaignUpsertOne {
+	return u.Update(func(s *CampaignUpsert) {
+		s.SetProductSurfaceID(v)
+	})
+}
+
+// UpdateProductSurfaceID sets the "product_surface_id" field to the value that was provided on create.
+func (u *CampaignUpsertOne) UpdateProductSurfaceID() *CampaignUpsertOne {
+	return u.Update(func(s *CampaignUpsert) {
+		s.UpdateProductSurfaceID()
+	})
+}
+
+// ClearProductSurfaceID clears the value of the "product_surface_id" field.
+func (u *CampaignUpsertOne) ClearProductSurfaceID() *CampaignUpsertOne {
+	return u.Update(func(s *CampaignUpsert) {
+		s.ClearProductSurfaceID()
+	})
+}
+
+// SetCreatedByUserID sets the "created_by_user_id" field.
+func (u *CampaignUpsertOne) SetCreatedByUserID(v string) *CampaignUpsertOne {
+	return u.Update(func(s *CampaignUpsert) {
+		s.SetCreatedByUserID(v)
+	})
+}
+
+// UpdateCreatedByUserID sets the "created_by_user_id" field to the value that was provided on create.
+func (u *CampaignUpsertOne) UpdateCreatedByUserID() *CampaignUpsertOne {
+	return u.Update(func(s *CampaignUpsert) {
+		s.UpdateCreatedByUserID()
+	})
+}
+
+// ClearCreatedByUserID clears the value of the "created_by_user_id" field.
+func (u *CampaignUpsertOne) ClearCreatedByUserID() *CampaignUpsertOne {
+	return u.Update(func(s *CampaignUpsert) {
+		s.ClearCreatedByUserID()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *CampaignUpsertOne) SetUpdatedAt(v time.Time) *CampaignUpsertOne {
+	return u.Update(func(s *CampaignUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *CampaignUpsertOne) UpdateUpdatedAt() *CampaignUpsertOne {
+	return u.Update(func(s *CampaignUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *CampaignUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for CampaignCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *CampaignUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *CampaignUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: CampaignUpsertOne.ID is not supported by MySQL driver. Use CampaignUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *CampaignUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // CampaignCreateBulk is the builder for creating many Campaign entities in bulk.
 type CampaignCreateBulk struct {
 	config
 	err      error
 	builders []*CampaignCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the Campaign entities in the database.
@@ -382,6 +869,7 @@ func (_c *CampaignCreateBulk) Save(ctx context.Context) ([]*Campaign, error) {
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -428,6 +916,311 @@ func (_c *CampaignCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *CampaignCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.Campaign.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.CampaignUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *CampaignCreateBulk) OnConflict(opts ...sql.ConflictOption) *CampaignUpsertBulk {
+	_c.conflict = opts
+	return &CampaignUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.Campaign.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *CampaignCreateBulk) OnConflictColumns(columns ...string) *CampaignUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &CampaignUpsertBulk{
+		create: _c,
+	}
+}
+
+// CampaignUpsertBulk is the builder for "upsert"-ing
+// a bulk of Campaign nodes.
+type CampaignUpsertBulk struct {
+	create *CampaignCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.Campaign.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(campaign.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *CampaignUpsertBulk) UpdateNewValues() *CampaignUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(campaign.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(campaign.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.IdempotencyKey(); exists {
+				s.SetIgnore(campaign.FieldIdempotencyKey)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(campaign.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.Campaign.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *CampaignUpsertBulk) Ignore() *CampaignUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *CampaignUpsertBulk) DoNothing() *CampaignUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the CampaignCreateBulk.OnConflict
+// documentation for more info.
+func (u *CampaignUpsertBulk) Update(set func(*CampaignUpsert)) *CampaignUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&CampaignUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetName sets the "name" field.
+func (u *CampaignUpsertBulk) SetName(v string) *CampaignUpsertBulk {
+	return u.Update(func(s *CampaignUpsert) {
+		s.SetName(v)
+	})
+}
+
+// UpdateName sets the "name" field to the value that was provided on create.
+func (u *CampaignUpsertBulk) UpdateName() *CampaignUpsertBulk {
+	return u.Update(func(s *CampaignUpsert) {
+		s.UpdateName()
+	})
+}
+
+// SetObjective sets the "objective" field.
+func (u *CampaignUpsertBulk) SetObjective(v string) *CampaignUpsertBulk {
+	return u.Update(func(s *CampaignUpsert) {
+		s.SetObjective(v)
+	})
+}
+
+// UpdateObjective sets the "objective" field to the value that was provided on create.
+func (u *CampaignUpsertBulk) UpdateObjective() *CampaignUpsertBulk {
+	return u.Update(func(s *CampaignUpsert) {
+		s.UpdateObjective()
+	})
+}
+
+// SetAudience sets the "audience" field.
+func (u *CampaignUpsertBulk) SetAudience(v string) *CampaignUpsertBulk {
+	return u.Update(func(s *CampaignUpsert) {
+		s.SetAudience(v)
+	})
+}
+
+// UpdateAudience sets the "audience" field to the value that was provided on create.
+func (u *CampaignUpsertBulk) UpdateAudience() *CampaignUpsertBulk {
+	return u.Update(func(s *CampaignUpsert) {
+		s.UpdateAudience()
+	})
+}
+
+// ClearAudience clears the value of the "audience" field.
+func (u *CampaignUpsertBulk) ClearAudience() *CampaignUpsertBulk {
+	return u.Update(func(s *CampaignUpsert) {
+		s.ClearAudience()
+	})
+}
+
+// SetFeature sets the "feature" field.
+func (u *CampaignUpsertBulk) SetFeature(v string) *CampaignUpsertBulk {
+	return u.Update(func(s *CampaignUpsert) {
+		s.SetFeature(v)
+	})
+}
+
+// UpdateFeature sets the "feature" field to the value that was provided on create.
+func (u *CampaignUpsertBulk) UpdateFeature() *CampaignUpsertBulk {
+	return u.Update(func(s *CampaignUpsert) {
+		s.UpdateFeature()
+	})
+}
+
+// ClearFeature clears the value of the "feature" field.
+func (u *CampaignUpsertBulk) ClearFeature() *CampaignUpsertBulk {
+	return u.Update(func(s *CampaignUpsert) {
+		s.ClearFeature()
+	})
+}
+
+// SetMessaging sets the "messaging" field.
+func (u *CampaignUpsertBulk) SetMessaging(v string) *CampaignUpsertBulk {
+	return u.Update(func(s *CampaignUpsert) {
+		s.SetMessaging(v)
+	})
+}
+
+// UpdateMessaging sets the "messaging" field to the value that was provided on create.
+func (u *CampaignUpsertBulk) UpdateMessaging() *CampaignUpsertBulk {
+	return u.Update(func(s *CampaignUpsert) {
+		s.UpdateMessaging()
+	})
+}
+
+// ClearMessaging clears the value of the "messaging" field.
+func (u *CampaignUpsertBulk) ClearMessaging() *CampaignUpsertBulk {
+	return u.Update(func(s *CampaignUpsert) {
+		s.ClearMessaging()
+	})
+}
+
+// SetStatus sets the "status" field.
+func (u *CampaignUpsertBulk) SetStatus(v campaign.Status) *CampaignUpsertBulk {
+	return u.Update(func(s *CampaignUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *CampaignUpsertBulk) UpdateStatus() *CampaignUpsertBulk {
+	return u.Update(func(s *CampaignUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetReleaseID sets the "release_id" field.
+func (u *CampaignUpsertBulk) SetReleaseID(v string) *CampaignUpsertBulk {
+	return u.Update(func(s *CampaignUpsert) {
+		s.SetReleaseID(v)
+	})
+}
+
+// UpdateReleaseID sets the "release_id" field to the value that was provided on create.
+func (u *CampaignUpsertBulk) UpdateReleaseID() *CampaignUpsertBulk {
+	return u.Update(func(s *CampaignUpsert) {
+		s.UpdateReleaseID()
+	})
+}
+
+// ClearReleaseID clears the value of the "release_id" field.
+func (u *CampaignUpsertBulk) ClearReleaseID() *CampaignUpsertBulk {
+	return u.Update(func(s *CampaignUpsert) {
+		s.ClearReleaseID()
+	})
+}
+
+// SetProductSurfaceID sets the "product_surface_id" field.
+func (u *CampaignUpsertBulk) SetProductSurfaceID(v string) *CampaignUpsertBulk {
+	return u.Update(func(s *CampaignUpsert) {
+		s.SetProductSurfaceID(v)
+	})
+}
+
+// UpdateProductSurfaceID sets the "product_surface_id" field to the value that was provided on create.
+func (u *CampaignUpsertBulk) UpdateProductSurfaceID() *CampaignUpsertBulk {
+	return u.Update(func(s *CampaignUpsert) {
+		s.UpdateProductSurfaceID()
+	})
+}
+
+// ClearProductSurfaceID clears the value of the "product_surface_id" field.
+func (u *CampaignUpsertBulk) ClearProductSurfaceID() *CampaignUpsertBulk {
+	return u.Update(func(s *CampaignUpsert) {
+		s.ClearProductSurfaceID()
+	})
+}
+
+// SetCreatedByUserID sets the "created_by_user_id" field.
+func (u *CampaignUpsertBulk) SetCreatedByUserID(v string) *CampaignUpsertBulk {
+	return u.Update(func(s *CampaignUpsert) {
+		s.SetCreatedByUserID(v)
+	})
+}
+
+// UpdateCreatedByUserID sets the "created_by_user_id" field to the value that was provided on create.
+func (u *CampaignUpsertBulk) UpdateCreatedByUserID() *CampaignUpsertBulk {
+	return u.Update(func(s *CampaignUpsert) {
+		s.UpdateCreatedByUserID()
+	})
+}
+
+// ClearCreatedByUserID clears the value of the "created_by_user_id" field.
+func (u *CampaignUpsertBulk) ClearCreatedByUserID() *CampaignUpsertBulk {
+	return u.Update(func(s *CampaignUpsert) {
+		s.ClearCreatedByUserID()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *CampaignUpsertBulk) SetUpdatedAt(v time.Time) *CampaignUpsertBulk {
+	return u.Update(func(s *CampaignUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *CampaignUpsertBulk) UpdateUpdatedAt() *CampaignUpsertBulk {
+	return u.Update(func(s *CampaignUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *CampaignUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the CampaignCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for CampaignCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *CampaignUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

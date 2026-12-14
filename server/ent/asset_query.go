@@ -9,6 +9,7 @@ import (
 	"math"
 
 	"entgo.io/ent"
+	"entgo.io/ent/dialect"
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
@@ -20,11 +21,13 @@ import (
 // AssetQuery is the builder for querying Asset entities.
 type AssetQuery struct {
 	config
-	ctx          *QueryContext
-	order        []asset.OrderOption
-	inters       []Interceptor
-	predicates   []predicate.Asset
-	withVariants *CreativeVariantQuery
+	ctx               *QueryContext
+	order             []asset.OrderOption
+	inters            []Interceptor
+	predicates        []predicate.Asset
+	withVariants      *CreativeVariantQuery
+	modifiers         []func(*sql.Selector)
+	withNamedVariants map[string]*CreativeVariantQuery
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -277,8 +280,9 @@ func (_q *AssetQuery) Clone() *AssetQuery {
 		predicates:   append([]predicate.Asset{}, _q.predicates...),
 		withVariants: _q.withVariants.Clone(),
 		// clone intermediate query.
-		sql:  _q.sql.Clone(),
-		path: _q.path,
+		sql:       _q.sql.Clone(),
+		path:      _q.path,
+		modifiers: append([]func(*sql.Selector){}, _q.modifiers...),
 	}
 }
 
@@ -384,6 +388,9 @@ func (_q *AssetQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Asset,
 		node.Edges.loadedTypes = loadedTypes
 		return node.assignValues(columns, values)
 	}
+	if len(_q.modifiers) > 0 {
+		_spec.Modifiers = _q.modifiers
+	}
 	for i := range hooks {
 		hooks[i](ctx, _spec)
 	}
@@ -397,6 +404,13 @@ func (_q *AssetQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Asset,
 		if err := _q.loadVariants(ctx, query, nodes,
 			func(n *Asset) { n.Edges.Variants = []*CreativeVariant{} },
 			func(n *Asset, e *CreativeVariant) { n.Edges.Variants = append(n.Edges.Variants, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedVariants {
+		if err := _q.loadVariants(ctx, query, nodes,
+			func(n *Asset) { n.appendNamedVariants(name) },
+			func(n *Asset, e *CreativeVariant) { n.appendNamedVariants(name, e) }); err != nil {
 			return nil, err
 		}
 	}
@@ -436,6 +450,9 @@ func (_q *AssetQuery) loadVariants(ctx context.Context, query *CreativeVariantQu
 
 func (_q *AssetQuery) sqlCount(ctx context.Context) (int, error) {
 	_spec := _q.querySpec()
+	if len(_q.modifiers) > 0 {
+		_spec.Modifiers = _q.modifiers
+	}
 	_spec.Node.Columns = _q.ctx.Fields
 	if len(_q.ctx.Fields) > 0 {
 		_spec.Unique = _q.ctx.Unique != nil && *_q.ctx.Unique
@@ -498,6 +515,9 @@ func (_q *AssetQuery) sqlQuery(ctx context.Context) *sql.Selector {
 	if _q.ctx.Unique != nil && *_q.ctx.Unique {
 		selector.Distinct()
 	}
+	for _, m := range _q.modifiers {
+		m(selector)
+	}
 	for _, p := range _q.predicates {
 		p(selector)
 	}
@@ -513,6 +533,52 @@ func (_q *AssetQuery) sqlQuery(ctx context.Context) *sql.Selector {
 		selector.Limit(*limit)
 	}
 	return selector
+}
+
+// ForUpdate locks the selected rows against concurrent updates, and prevent them from being
+// updated, deleted or "selected ... for update" by other sessions, until the transaction is
+// either committed or rolled-back.
+func (_q *AssetQuery) ForUpdate(opts ...sql.LockOption) *AssetQuery {
+	if _q.driver.Dialect() == dialect.Postgres {
+		_q.Unique(false)
+	}
+	_q.modifiers = append(_q.modifiers, func(s *sql.Selector) {
+		s.ForUpdate(opts...)
+	})
+	return _q
+}
+
+// ForShare behaves similarly to ForUpdate, except that it acquires a shared mode lock
+// on any rows that are read. Other sessions can read the rows, but cannot modify them
+// until your transaction commits.
+func (_q *AssetQuery) ForShare(opts ...sql.LockOption) *AssetQuery {
+	if _q.driver.Dialect() == dialect.Postgres {
+		_q.Unique(false)
+	}
+	_q.modifiers = append(_q.modifiers, func(s *sql.Selector) {
+		s.ForShare(opts...)
+	})
+	return _q
+}
+
+// Modify adds a query modifier for attaching custom logic to queries.
+func (_q *AssetQuery) Modify(modifiers ...func(s *sql.Selector)) *AssetSelect {
+	_q.modifiers = append(_q.modifiers, modifiers...)
+	return _q.Select()
+}
+
+// WithNamedVariants tells the query-builder to eager-load the nodes that are connected to the "variants"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *AssetQuery) WithNamedVariants(name string, opts ...func(*CreativeVariantQuery)) *AssetQuery {
+	query := (&CreativeVariantClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedVariants == nil {
+		_q.withNamedVariants = make(map[string]*CreativeVariantQuery)
+	}
+	_q.withNamedVariants[name] = query
+	return _q
 }
 
 // AssetGroupBy is the group-by builder for Asset entities.
@@ -603,4 +669,10 @@ func (_s *AssetSelect) sqlScan(ctx context.Context, root *AssetQuery, v any) err
 	}
 	defer rows.Close()
 	return sql.ScanSlice(rows, v)
+}
+
+// Modify adds a query modifier for attaching custom logic to queries.
+func (_s *AssetSelect) Modify(modifiers ...func(s *sql.Selector)) *AssetSelect {
+	_s.modifiers = append(_s.modifiers, modifiers...)
+	return _s
 }

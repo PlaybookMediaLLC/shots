@@ -18,8 +18,9 @@ import (
 // AuditRetentionPolicyUpdate is the builder for updating AuditRetentionPolicy entities.
 type AuditRetentionPolicyUpdate struct {
 	config
-	hooks    []Hook
-	mutation *AuditRetentionPolicyMutation
+	hooks     []Hook
+	mutation  *AuditRetentionPolicyMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the AuditRetentionPolicyUpdate builder.
@@ -110,6 +111,12 @@ func (_u *AuditRetentionPolicyUpdate) defaults() {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *AuditRetentionPolicyUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *AuditRetentionPolicyUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *AuditRetentionPolicyUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(auditretentionpolicy.Table, auditretentionpolicy.Columns, sqlgraph.NewFieldSpec(auditretentionpolicy.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -131,6 +138,7 @@ func (_u *AuditRetentionPolicyUpdate) sqlSave(ctx context.Context) (_node int, e
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(auditretentionpolicy.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{auditretentionpolicy.Label}
@@ -146,9 +154,10 @@ func (_u *AuditRetentionPolicyUpdate) sqlSave(ctx context.Context) (_node int, e
 // AuditRetentionPolicyUpdateOne is the builder for updating a single AuditRetentionPolicy entity.
 type AuditRetentionPolicyUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *AuditRetentionPolicyMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *AuditRetentionPolicyMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetRetentionDays sets the "retention_days" field.
@@ -246,6 +255,12 @@ func (_u *AuditRetentionPolicyUpdateOne) defaults() {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *AuditRetentionPolicyUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *AuditRetentionPolicyUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *AuditRetentionPolicyUpdateOne) sqlSave(ctx context.Context) (_node *AuditRetentionPolicy, err error) {
 	_spec := sqlgraph.NewUpdateSpec(auditretentionpolicy.Table, auditretentionpolicy.Columns, sqlgraph.NewFieldSpec(auditretentionpolicy.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -284,6 +299,7 @@ func (_u *AuditRetentionPolicyUpdateOne) sqlSave(ctx context.Context) (_node *Au
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(auditretentionpolicy.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &AuditRetentionPolicy{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

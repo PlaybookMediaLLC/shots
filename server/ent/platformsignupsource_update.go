@@ -17,8 +17,9 @@ import (
 // PlatformSignupSourceUpdate is the builder for updating PlatformSignupSource entities.
 type PlatformSignupSourceUpdate struct {
 	config
-	hooks    []Hook
-	mutation *PlatformSignupSourceMutation
+	hooks     []Hook
+	mutation  *PlatformSignupSourceMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the PlatformSignupSourceUpdate builder.
@@ -59,6 +60,12 @@ func (_u *PlatformSignupSourceUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *PlatformSignupSourceUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *PlatformSignupSourceUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *PlatformSignupSourceUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(platformsignupsource.Table, platformsignupsource.Columns, sqlgraph.NewFieldSpec(platformsignupsource.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -71,6 +78,7 @@ func (_u *PlatformSignupSourceUpdate) sqlSave(ctx context.Context) (_node int, e
 	if _u.mutation.DetailCleared() {
 		_spec.ClearField(platformsignupsource.FieldDetail, field.TypeString)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{platformsignupsource.Label}
@@ -86,9 +94,10 @@ func (_u *PlatformSignupSourceUpdate) sqlSave(ctx context.Context) (_node int, e
 // PlatformSignupSourceUpdateOne is the builder for updating a single PlatformSignupSource entity.
 type PlatformSignupSourceUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *PlatformSignupSourceMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *PlatformSignupSourceMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Mutation returns the PlatformSignupSourceMutation object of the builder.
@@ -136,6 +145,12 @@ func (_u *PlatformSignupSourceUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *PlatformSignupSourceUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *PlatformSignupSourceUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *PlatformSignupSourceUpdateOne) sqlSave(ctx context.Context) (_node *PlatformSignupSource, err error) {
 	_spec := sqlgraph.NewUpdateSpec(platformsignupsource.Table, platformsignupsource.Columns, sqlgraph.NewFieldSpec(platformsignupsource.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -165,6 +180,7 @@ func (_u *PlatformSignupSourceUpdateOne) sqlSave(ctx context.Context) (_node *Pl
 	if _u.mutation.DetailCleared() {
 		_spec.ClearField(platformsignupsource.FieldDetail, field.TypeString)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &PlatformSignupSource{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

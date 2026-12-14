@@ -19,8 +19,9 @@ import (
 // CaptureEmailAuthConfigUpdate is the builder for updating CaptureEmailAuthConfig entities.
 type CaptureEmailAuthConfigUpdate struct {
 	config
-	hooks    []Hook
-	mutation *CaptureEmailAuthConfigMutation
+	hooks     []Hook
+	mutation  *CaptureEmailAuthConfigMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the CaptureEmailAuthConfigUpdate builder.
@@ -333,6 +334,12 @@ func (_u *CaptureEmailAuthConfigUpdate) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *CaptureEmailAuthConfigUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *CaptureEmailAuthConfigUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *CaptureEmailAuthConfigUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -422,6 +429,7 @@ func (_u *CaptureEmailAuthConfigUpdate) sqlSave(ctx context.Context) (_node int,
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(captureemailauthconfig.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{captureemailauthconfig.Label}
@@ -437,9 +445,10 @@ func (_u *CaptureEmailAuthConfigUpdate) sqlSave(ctx context.Context) (_node int,
 // CaptureEmailAuthConfigUpdateOne is the builder for updating a single CaptureEmailAuthConfig entity.
 type CaptureEmailAuthConfigUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *CaptureEmailAuthConfigMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *CaptureEmailAuthConfigMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetMethod sets the "method" field.
@@ -759,6 +768,12 @@ func (_u *CaptureEmailAuthConfigUpdateOne) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *CaptureEmailAuthConfigUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *CaptureEmailAuthConfigUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *CaptureEmailAuthConfigUpdateOne) sqlSave(ctx context.Context) (_node *CaptureEmailAuthConfig, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -865,6 +880,7 @@ func (_u *CaptureEmailAuthConfigUpdateOne) sqlSave(ctx context.Context) (_node *
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(captureemailauthconfig.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &CaptureEmailAuthConfig{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

@@ -29,22 +29,31 @@ import (
 // UserQuery is the builder for querying User entities.
 type UserQuery struct {
 	config
-	ctx                     *QueryContext
-	order                   []user.OrderOption
-	inters                  []Interceptor
-	predicates              []predicate.User
-	withComments            *CommentsQuery
-	withItems               *ItemUserQuery
-	withGroupBuyer          *MessagesGroupQuery
-	withGroupSeller         *MessagesGroupQuery
-	withOrderBuyer          *OrdersQuery
-	withOrderSeller         *OrdersQuery
-	withPayoutProblems      *PayoutProblemsQuery
-	withAgencies            *SocialMediaAgencyQuery
-	withPicture             *MediaQuery
-	withOrganizations       *UserOrganizationQuery
-	withOauthAuthorizations *OAuthAuthorizationQuery
-	modifiers               []func(*sql.Selector)
+	ctx                          *QueryContext
+	order                        []user.OrderOption
+	inters                       []Interceptor
+	predicates                   []predicate.User
+	withComments                 *CommentsQuery
+	withItems                    *ItemUserQuery
+	withGroupBuyer               *MessagesGroupQuery
+	withGroupSeller              *MessagesGroupQuery
+	withOrderBuyer               *OrdersQuery
+	withOrderSeller              *OrdersQuery
+	withPayoutProblems           *PayoutProblemsQuery
+	withAgencies                 *SocialMediaAgencyQuery
+	withPicture                  *MediaQuery
+	withOrganizations            *UserOrganizationQuery
+	withOauthAuthorizations      *OAuthAuthorizationQuery
+	modifiers                    []func(*sql.Selector)
+	withNamedComments            map[string]*CommentsQuery
+	withNamedItems               map[string]*ItemUserQuery
+	withNamedGroupBuyer          map[string]*MessagesGroupQuery
+	withNamedGroupSeller         map[string]*MessagesGroupQuery
+	withNamedOrderBuyer          map[string]*OrdersQuery
+	withNamedOrderSeller         map[string]*OrdersQuery
+	withNamedPayoutProblems      map[string]*PayoutProblemsQuery
+	withNamedOrganizations       map[string]*UserOrganizationQuery
+	withNamedOauthAuthorizations map[string]*OAuthAuthorizationQuery
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -844,6 +853,69 @@ func (_q *UserQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*User, e
 			return nil, err
 		}
 	}
+	for name, query := range _q.withNamedComments {
+		if err := _q.loadComments(ctx, query, nodes,
+			func(n *User) { n.appendNamedComments(name) },
+			func(n *User, e *Comments) { n.appendNamedComments(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedItems {
+		if err := _q.loadItems(ctx, query, nodes,
+			func(n *User) { n.appendNamedItems(name) },
+			func(n *User, e *ItemUser) { n.appendNamedItems(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedGroupBuyer {
+		if err := _q.loadGroupBuyer(ctx, query, nodes,
+			func(n *User) { n.appendNamedGroupBuyer(name) },
+			func(n *User, e *MessagesGroup) { n.appendNamedGroupBuyer(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedGroupSeller {
+		if err := _q.loadGroupSeller(ctx, query, nodes,
+			func(n *User) { n.appendNamedGroupSeller(name) },
+			func(n *User, e *MessagesGroup) { n.appendNamedGroupSeller(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedOrderBuyer {
+		if err := _q.loadOrderBuyer(ctx, query, nodes,
+			func(n *User) { n.appendNamedOrderBuyer(name) },
+			func(n *User, e *Orders) { n.appendNamedOrderBuyer(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedOrderSeller {
+		if err := _q.loadOrderSeller(ctx, query, nodes,
+			func(n *User) { n.appendNamedOrderSeller(name) },
+			func(n *User, e *Orders) { n.appendNamedOrderSeller(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedPayoutProblems {
+		if err := _q.loadPayoutProblems(ctx, query, nodes,
+			func(n *User) { n.appendNamedPayoutProblems(name) },
+			func(n *User, e *PayoutProblems) { n.appendNamedPayoutProblems(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedOrganizations {
+		if err := _q.loadOrganizations(ctx, query, nodes,
+			func(n *User) { n.appendNamedOrganizations(name) },
+			func(n *User, e *UserOrganization) { n.appendNamedOrganizations(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedOauthAuthorizations {
+		if err := _q.loadOauthAuthorizations(ctx, query, nodes,
+			func(n *User) { n.appendNamedOauthAuthorizations(name) },
+			func(n *User, e *OAuthAuthorization) { n.appendNamedOauthAuthorizations(name, e) }); err != nil {
+			return nil, err
+		}
+	}
 	return nodes, nil
 }
 
@@ -1300,6 +1372,132 @@ func (_q *UserQuery) ForShare(opts ...sql.LockOption) *UserQuery {
 func (_q *UserQuery) Modify(modifiers ...func(s *sql.Selector)) *UserSelect {
 	_q.modifiers = append(_q.modifiers, modifiers...)
 	return _q.Select()
+}
+
+// WithNamedComments tells the query-builder to eager-load the nodes that are connected to the "comments"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *UserQuery) WithNamedComments(name string, opts ...func(*CommentsQuery)) *UserQuery {
+	query := (&CommentsClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedComments == nil {
+		_q.withNamedComments = make(map[string]*CommentsQuery)
+	}
+	_q.withNamedComments[name] = query
+	return _q
+}
+
+// WithNamedItems tells the query-builder to eager-load the nodes that are connected to the "items"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *UserQuery) WithNamedItems(name string, opts ...func(*ItemUserQuery)) *UserQuery {
+	query := (&ItemUserClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedItems == nil {
+		_q.withNamedItems = make(map[string]*ItemUserQuery)
+	}
+	_q.withNamedItems[name] = query
+	return _q
+}
+
+// WithNamedGroupBuyer tells the query-builder to eager-load the nodes that are connected to the "groupBuyer"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *UserQuery) WithNamedGroupBuyer(name string, opts ...func(*MessagesGroupQuery)) *UserQuery {
+	query := (&MessagesGroupClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedGroupBuyer == nil {
+		_q.withNamedGroupBuyer = make(map[string]*MessagesGroupQuery)
+	}
+	_q.withNamedGroupBuyer[name] = query
+	return _q
+}
+
+// WithNamedGroupSeller tells the query-builder to eager-load the nodes that are connected to the "groupSeller"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *UserQuery) WithNamedGroupSeller(name string, opts ...func(*MessagesGroupQuery)) *UserQuery {
+	query := (&MessagesGroupClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedGroupSeller == nil {
+		_q.withNamedGroupSeller = make(map[string]*MessagesGroupQuery)
+	}
+	_q.withNamedGroupSeller[name] = query
+	return _q
+}
+
+// WithNamedOrderBuyer tells the query-builder to eager-load the nodes that are connected to the "orderBuyer"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *UserQuery) WithNamedOrderBuyer(name string, opts ...func(*OrdersQuery)) *UserQuery {
+	query := (&OrdersClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedOrderBuyer == nil {
+		_q.withNamedOrderBuyer = make(map[string]*OrdersQuery)
+	}
+	_q.withNamedOrderBuyer[name] = query
+	return _q
+}
+
+// WithNamedOrderSeller tells the query-builder to eager-load the nodes that are connected to the "orderSeller"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *UserQuery) WithNamedOrderSeller(name string, opts ...func(*OrdersQuery)) *UserQuery {
+	query := (&OrdersClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedOrderSeller == nil {
+		_q.withNamedOrderSeller = make(map[string]*OrdersQuery)
+	}
+	_q.withNamedOrderSeller[name] = query
+	return _q
+}
+
+// WithNamedPayoutProblems tells the query-builder to eager-load the nodes that are connected to the "payoutProblems"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *UserQuery) WithNamedPayoutProblems(name string, opts ...func(*PayoutProblemsQuery)) *UserQuery {
+	query := (&PayoutProblemsClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedPayoutProblems == nil {
+		_q.withNamedPayoutProblems = make(map[string]*PayoutProblemsQuery)
+	}
+	_q.withNamedPayoutProblems[name] = query
+	return _q
+}
+
+// WithNamedOrganizations tells the query-builder to eager-load the nodes that are connected to the "organizations"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *UserQuery) WithNamedOrganizations(name string, opts ...func(*UserOrganizationQuery)) *UserQuery {
+	query := (&UserOrganizationClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedOrganizations == nil {
+		_q.withNamedOrganizations = make(map[string]*UserOrganizationQuery)
+	}
+	_q.withNamedOrganizations[name] = query
+	return _q
+}
+
+// WithNamedOauthAuthorizations tells the query-builder to eager-load the nodes that are connected to the "oauthAuthorizations"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *UserQuery) WithNamedOauthAuthorizations(name string, opts ...func(*OAuthAuthorizationQuery)) *UserQuery {
+	query := (&OAuthAuthorizationClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedOauthAuthorizations == nil {
+		_q.withNamedOauthAuthorizations = make(map[string]*OAuthAuthorizationQuery)
+	}
+	_q.withNamedOauthAuthorizations[name] = query
+	return _q
 }
 
 // UserGroupBy is the group-by builder for User entities.

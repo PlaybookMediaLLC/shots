@@ -18,8 +18,9 @@ import (
 // KitArtifactRevisionUpdate is the builder for updating KitArtifactRevision entities.
 type KitArtifactRevisionUpdate struct {
 	config
-	hooks    []Hook
-	mutation *KitArtifactRevisionMutation
+	hooks     []Hook
+	mutation  *KitArtifactRevisionMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the KitArtifactRevisionUpdate builder.
@@ -179,6 +180,12 @@ func (_u *KitArtifactRevisionUpdate) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *KitArtifactRevisionUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *KitArtifactRevisionUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *KitArtifactRevisionUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -221,6 +228,7 @@ func (_u *KitArtifactRevisionUpdate) sqlSave(ctx context.Context) (_node int, er
 	if _u.mutation.PreparedAtCleared() {
 		_spec.ClearField(kitartifactrevision.FieldPreparedAt, field.TypeTime)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{kitartifactrevision.Label}
@@ -236,9 +244,10 @@ func (_u *KitArtifactRevisionUpdate) sqlSave(ctx context.Context) (_node int, er
 // KitArtifactRevisionUpdateOne is the builder for updating a single KitArtifactRevision entity.
 type KitArtifactRevisionUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *KitArtifactRevisionMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *KitArtifactRevisionMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetOutputKey sets the "output_key" field.
@@ -405,6 +414,12 @@ func (_u *KitArtifactRevisionUpdateOne) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *KitArtifactRevisionUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *KitArtifactRevisionUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *KitArtifactRevisionUpdateOne) sqlSave(ctx context.Context) (_node *KitArtifactRevision, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -464,6 +479,7 @@ func (_u *KitArtifactRevisionUpdateOne) sqlSave(ctx context.Context) (_node *Kit
 	if _u.mutation.PreparedAtCleared() {
 		_spec.ClearField(kitartifactrevision.FieldPreparedAt, field.TypeTime)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &KitArtifactRevision{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

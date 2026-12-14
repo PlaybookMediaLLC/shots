@@ -28,19 +28,25 @@ import (
 // IntegrationQuery is the builder for querying Integration entities.
 type IntegrationQuery struct {
 	config
-	ctx                 *QueryContext
-	order               []integration.OrderOption
-	inters              []Interceptor
-	predicates          []predicate.Integration
-	withExisingPlugData *ExisingPlugDataQuery
-	withCustomer        *CustomerQuery
-	withOrganization    *OrganizationQuery
-	withWebhookList     *WebhooksQuery
-	withOrderItems      *OrderItemsQuery
-	withPlugs           *PlugsQuery
-	withPosts           *PostQuery
-	withWebhooks        *IntegrationsWebhooksQuery
-	modifiers           []func(*sql.Selector)
+	ctx                      *QueryContext
+	order                    []integration.OrderOption
+	inters                   []Interceptor
+	predicates               []predicate.Integration
+	withExisingPlugData      *ExisingPlugDataQuery
+	withCustomer             *CustomerQuery
+	withOrganization         *OrganizationQuery
+	withWebhookList          *WebhooksQuery
+	withOrderItems           *OrderItemsQuery
+	withPlugs                *PlugsQuery
+	withPosts                *PostQuery
+	withWebhooks             *IntegrationsWebhooksQuery
+	modifiers                []func(*sql.Selector)
+	withNamedExisingPlugData map[string]*ExisingPlugDataQuery
+	withNamedWebhookList     map[string]*WebhooksQuery
+	withNamedOrderItems      map[string]*OrderItemsQuery
+	withNamedPlugs           map[string]*PlugsQuery
+	withNamedPosts           map[string]*PostQuery
+	withNamedWebhooks        map[string]*IntegrationsWebhooksQuery
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -712,6 +718,48 @@ func (_q *IntegrationQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*
 			return nil, err
 		}
 	}
+	for name, query := range _q.withNamedExisingPlugData {
+		if err := _q.loadExisingPlugData(ctx, query, nodes,
+			func(n *Integration) { n.appendNamedExisingPlugData(name) },
+			func(n *Integration, e *ExisingPlugData) { n.appendNamedExisingPlugData(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedWebhookList {
+		if err := _q.loadWebhookList(ctx, query, nodes,
+			func(n *Integration) { n.appendNamedWebhookList(name) },
+			func(n *Integration, e *Webhooks) { n.appendNamedWebhookList(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedOrderItems {
+		if err := _q.loadOrderItems(ctx, query, nodes,
+			func(n *Integration) { n.appendNamedOrderItems(name) },
+			func(n *Integration, e *OrderItems) { n.appendNamedOrderItems(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedPlugs {
+		if err := _q.loadPlugs(ctx, query, nodes,
+			func(n *Integration) { n.appendNamedPlugs(name) },
+			func(n *Integration, e *Plugs) { n.appendNamedPlugs(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedPosts {
+		if err := _q.loadPosts(ctx, query, nodes,
+			func(n *Integration) { n.appendNamedPosts(name) },
+			func(n *Integration, e *Post) { n.appendNamedPosts(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedWebhooks {
+		if err := _q.loadWebhooks(ctx, query, nodes,
+			func(n *Integration) { n.appendNamedWebhooks(name) },
+			func(n *Integration, e *IntegrationsWebhooks) { n.appendNamedWebhooks(name, e) }); err != nil {
+			return nil, err
+		}
+	}
 	return nodes, nil
 }
 
@@ -1111,6 +1159,90 @@ func (_q *IntegrationQuery) ForShare(opts ...sql.LockOption) *IntegrationQuery {
 func (_q *IntegrationQuery) Modify(modifiers ...func(s *sql.Selector)) *IntegrationSelect {
 	_q.modifiers = append(_q.modifiers, modifiers...)
 	return _q.Select()
+}
+
+// WithNamedExisingPlugData tells the query-builder to eager-load the nodes that are connected to the "exisingPlugData"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *IntegrationQuery) WithNamedExisingPlugData(name string, opts ...func(*ExisingPlugDataQuery)) *IntegrationQuery {
+	query := (&ExisingPlugDataClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedExisingPlugData == nil {
+		_q.withNamedExisingPlugData = make(map[string]*ExisingPlugDataQuery)
+	}
+	_q.withNamedExisingPlugData[name] = query
+	return _q
+}
+
+// WithNamedWebhookList tells the query-builder to eager-load the nodes that are connected to the "webhookList"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *IntegrationQuery) WithNamedWebhookList(name string, opts ...func(*WebhooksQuery)) *IntegrationQuery {
+	query := (&WebhooksClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedWebhookList == nil {
+		_q.withNamedWebhookList = make(map[string]*WebhooksQuery)
+	}
+	_q.withNamedWebhookList[name] = query
+	return _q
+}
+
+// WithNamedOrderItems tells the query-builder to eager-load the nodes that are connected to the "orderItems"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *IntegrationQuery) WithNamedOrderItems(name string, opts ...func(*OrderItemsQuery)) *IntegrationQuery {
+	query := (&OrderItemsClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedOrderItems == nil {
+		_q.withNamedOrderItems = make(map[string]*OrderItemsQuery)
+	}
+	_q.withNamedOrderItems[name] = query
+	return _q
+}
+
+// WithNamedPlugs tells the query-builder to eager-load the nodes that are connected to the "plugs"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *IntegrationQuery) WithNamedPlugs(name string, opts ...func(*PlugsQuery)) *IntegrationQuery {
+	query := (&PlugsClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedPlugs == nil {
+		_q.withNamedPlugs = make(map[string]*PlugsQuery)
+	}
+	_q.withNamedPlugs[name] = query
+	return _q
+}
+
+// WithNamedPosts tells the query-builder to eager-load the nodes that are connected to the "posts"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *IntegrationQuery) WithNamedPosts(name string, opts ...func(*PostQuery)) *IntegrationQuery {
+	query := (&PostClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedPosts == nil {
+		_q.withNamedPosts = make(map[string]*PostQuery)
+	}
+	_q.withNamedPosts[name] = query
+	return _q
+}
+
+// WithNamedWebhooks tells the query-builder to eager-load the nodes that are connected to the "webhooks"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *IntegrationQuery) WithNamedWebhooks(name string, opts ...func(*IntegrationsWebhooksQuery)) *IntegrationQuery {
+	query := (&IntegrationsWebhooksClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedWebhooks == nil {
+		_q.withNamedWebhooks = make(map[string]*IntegrationsWebhooksQuery)
+	}
+	_q.withNamedWebhooks[name] = query
+	return _q
 }
 
 // IntegrationGroupBy is the group-by builder for Integration entities.

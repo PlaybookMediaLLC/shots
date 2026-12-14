@@ -19,8 +19,9 @@ import (
 // ReleaseSourceEventUpdate is the builder for updating ReleaseSourceEvent entities.
 type ReleaseSourceEventUpdate struct {
 	config
-	hooks    []Hook
-	mutation *ReleaseSourceEventMutation
+	hooks     []Hook
+	mutation  *ReleaseSourceEventMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the ReleaseSourceEventUpdate builder.
@@ -115,6 +116,12 @@ func (_u *ReleaseSourceEventUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *ReleaseSourceEventUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ReleaseSourceEventUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *ReleaseSourceEventUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(releasesourceevent.Table, releasesourceevent.Columns, sqlgraph.NewFieldSpec(releasesourceevent.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -139,6 +146,7 @@ func (_u *ReleaseSourceEventUpdate) sqlSave(ctx context.Context) (_node int, err
 	if _u.mutation.EnrichedAtCleared() {
 		_spec.ClearField(releasesourceevent.FieldEnrichedAt, field.TypeTime)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{releasesourceevent.Label}
@@ -154,9 +162,10 @@ func (_u *ReleaseSourceEventUpdate) sqlSave(ctx context.Context) (_node int, err
 // ReleaseSourceEventUpdateOne is the builder for updating a single ReleaseSourceEvent entity.
 type ReleaseSourceEventUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *ReleaseSourceEventMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *ReleaseSourceEventMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetDisposition sets the "disposition" field.
@@ -258,6 +267,12 @@ func (_u *ReleaseSourceEventUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *ReleaseSourceEventUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ReleaseSourceEventUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *ReleaseSourceEventUpdateOne) sqlSave(ctx context.Context) (_node *ReleaseSourceEvent, err error) {
 	_spec := sqlgraph.NewUpdateSpec(releasesourceevent.Table, releasesourceevent.Columns, sqlgraph.NewFieldSpec(releasesourceevent.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -299,6 +314,7 @@ func (_u *ReleaseSourceEventUpdateOne) sqlSave(ctx context.Context) (_node *Rele
 	if _u.mutation.EnrichedAtCleared() {
 		_spec.ClearField(releasesourceevent.FieldEnrichedAt, field.TypeTime)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &ReleaseSourceEvent{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

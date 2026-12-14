@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/schema"
@@ -19,6 +21,7 @@ type SocialSetCreate struct {
 	config
 	mutation *SocialSetMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -517,6 +520,7 @@ func (_c *SocialSetCreate) createSpec() (*SocialSet, *sqlgraph.CreateSpec) {
 		_node = &SocialSet{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(socialset.Table, sqlgraph.NewFieldSpec(socialset.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -620,11 +624,806 @@ func (_c *SocialSetCreate) createSpec() (*SocialSet, *sqlgraph.CreateSpec) {
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.SocialSet.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.SocialSetUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *SocialSetCreate) OnConflict(opts ...sql.ConflictOption) *SocialSetUpsertOne {
+	_c.conflict = opts
+	return &SocialSetUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.SocialSet.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *SocialSetCreate) OnConflictColumns(columns ...string) *SocialSetUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &SocialSetUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// SocialSetUpsertOne is the builder for "upsert"-ing
+	//  one SocialSet node.
+	SocialSetUpsertOne struct {
+		create *SocialSetCreate
+	}
+
+	// SocialSetUpsert is the "OnConflict" setter.
+	SocialSetUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetName sets the "name" field.
+func (u *SocialSetUpsert) SetName(v string) *SocialSetUpsert {
+	u.Set(socialset.FieldName, v)
+	return u
+}
+
+// UpdateName sets the "name" field to the value that was provided on create.
+func (u *SocialSetUpsert) UpdateName() *SocialSetUpsert {
+	u.SetExcluded(socialset.FieldName)
+	return u
+}
+
+// SetColor sets the "color" field.
+func (u *SocialSetUpsert) SetColor(v string) *SocialSetUpsert {
+	u.Set(socialset.FieldColor, v)
+	return u
+}
+
+// UpdateColor sets the "color" field to the value that was provided on create.
+func (u *SocialSetUpsert) UpdateColor() *SocialSetUpsert {
+	u.SetExcluded(socialset.FieldColor)
+	return u
+}
+
+// SetVisibility sets the "visibility" field.
+func (u *SocialSetUpsert) SetVisibility(v socialset.Visibility) *SocialSetUpsert {
+	u.Set(socialset.FieldVisibility, v)
+	return u
+}
+
+// UpdateVisibility sets the "visibility" field to the value that was provided on create.
+func (u *SocialSetUpsert) UpdateVisibility() *SocialSetUpsert {
+	u.SetExcluded(socialset.FieldVisibility)
+	return u
+}
+
+// SetOwnerUserID sets the "owner_user_id" field.
+func (u *SocialSetUpsert) SetOwnerUserID(v string) *SocialSetUpsert {
+	u.Set(socialset.FieldOwnerUserID, v)
+	return u
+}
+
+// UpdateOwnerUserID sets the "owner_user_id" field to the value that was provided on create.
+func (u *SocialSetUpsert) UpdateOwnerUserID() *SocialSetUpsert {
+	u.SetExcluded(socialset.FieldOwnerUserID)
+	return u
+}
+
+// ClearOwnerUserID clears the value of the "owner_user_id" field.
+func (u *SocialSetUpsert) ClearOwnerUserID() *SocialSetUpsert {
+	u.SetNull(socialset.FieldOwnerUserID)
+	return u
+}
+
+// SetTimeZone sets the "time_zone" field.
+func (u *SocialSetUpsert) SetTimeZone(v string) *SocialSetUpsert {
+	u.Set(socialset.FieldTimeZone, v)
+	return u
+}
+
+// UpdateTimeZone sets the "time_zone" field to the value that was provided on create.
+func (u *SocialSetUpsert) UpdateTimeZone() *SocialSetUpsert {
+	u.SetExcluded(socialset.FieldTimeZone)
+	return u
+}
+
+// SetPostingSlots sets the "posting_slots" field.
+func (u *SocialSetUpsert) SetPostingSlots(v []schema.QueueSlot) *SocialSetUpsert {
+	u.Set(socialset.FieldPostingSlots, v)
+	return u
+}
+
+// UpdatePostingSlots sets the "posting_slots" field to the value that was provided on create.
+func (u *SocialSetUpsert) UpdatePostingSlots() *SocialSetUpsert {
+	u.SetExcluded(socialset.FieldPostingSlots)
+	return u
+}
+
+// SetNaturalPostingTimes sets the "natural_posting_times" field.
+func (u *SocialSetUpsert) SetNaturalPostingTimes(v bool) *SocialSetUpsert {
+	u.Set(socialset.FieldNaturalPostingTimes, v)
+	return u
+}
+
+// UpdateNaturalPostingTimes sets the "natural_posting_times" field to the value that was provided on create.
+func (u *SocialSetUpsert) UpdateNaturalPostingTimes() *SocialSetUpsert {
+	u.SetExcluded(socialset.FieldNaturalPostingTimes)
+	return u
+}
+
+// SetNaturalPostingWindowMinutes sets the "natural_posting_window_minutes" field.
+func (u *SocialSetUpsert) SetNaturalPostingWindowMinutes(v int) *SocialSetUpsert {
+	u.Set(socialset.FieldNaturalPostingWindowMinutes, v)
+	return u
+}
+
+// UpdateNaturalPostingWindowMinutes sets the "natural_posting_window_minutes" field to the value that was provided on create.
+func (u *SocialSetUpsert) UpdateNaturalPostingWindowMinutes() *SocialSetUpsert {
+	u.SetExcluded(socialset.FieldNaturalPostingWindowMinutes)
+	return u
+}
+
+// AddNaturalPostingWindowMinutes adds v to the "natural_posting_window_minutes" field.
+func (u *SocialSetUpsert) AddNaturalPostingWindowMinutes(v int) *SocialSetUpsert {
+	u.Add(socialset.FieldNaturalPostingWindowMinutes, v)
+	return u
+}
+
+// SetDefaultPlatforms sets the "default_platforms" field.
+func (u *SocialSetUpsert) SetDefaultPlatforms(v []string) *SocialSetUpsert {
+	u.Set(socialset.FieldDefaultPlatforms, v)
+	return u
+}
+
+// UpdateDefaultPlatforms sets the "default_platforms" field to the value that was provided on create.
+func (u *SocialSetUpsert) UpdateDefaultPlatforms() *SocialSetUpsert {
+	u.SetExcluded(socialset.FieldDefaultPlatforms)
+	return u
+}
+
+// SetPrimaryPlatform sets the "primary_platform" field.
+func (u *SocialSetUpsert) SetPrimaryPlatform(v string) *SocialSetUpsert {
+	u.Set(socialset.FieldPrimaryPlatform, v)
+	return u
+}
+
+// UpdatePrimaryPlatform sets the "primary_platform" field to the value that was provided on create.
+func (u *SocialSetUpsert) UpdatePrimaryPlatform() *SocialSetUpsert {
+	u.SetExcluded(socialset.FieldPrimaryPlatform)
+	return u
+}
+
+// ClearPrimaryPlatform clears the value of the "primary_platform" field.
+func (u *SocialSetUpsert) ClearPrimaryPlatform() *SocialSetUpsert {
+	u.SetNull(socialset.FieldPrimaryPlatform)
+	return u
+}
+
+// SetEngagementDefaults sets the "engagement_defaults" field.
+func (u *SocialSetUpsert) SetEngagementDefaults(v schema.Engagement) *SocialSetUpsert {
+	u.Set(socialset.FieldEngagementDefaults, v)
+	return u
+}
+
+// UpdateEngagementDefaults sets the "engagement_defaults" field to the value that was provided on create.
+func (u *SocialSetUpsert) UpdateEngagementDefaults() *SocialSetUpsert {
+	u.SetExcluded(socialset.FieldEngagementDefaults)
+	return u
+}
+
+// SetPublicProfile sets the "public_profile" field.
+func (u *SocialSetUpsert) SetPublicProfile(v bool) *SocialSetUpsert {
+	u.Set(socialset.FieldPublicProfile, v)
+	return u
+}
+
+// UpdatePublicProfile sets the "public_profile" field to the value that was provided on create.
+func (u *SocialSetUpsert) UpdatePublicProfile() *SocialSetUpsert {
+	u.SetExcluded(socialset.FieldPublicProfile)
+	return u
+}
+
+// SetPublicBio sets the "public_bio" field.
+func (u *SocialSetUpsert) SetPublicBio(v string) *SocialSetUpsert {
+	u.Set(socialset.FieldPublicBio, v)
+	return u
+}
+
+// UpdatePublicBio sets the "public_bio" field to the value that was provided on create.
+func (u *SocialSetUpsert) UpdatePublicBio() *SocialSetUpsert {
+	u.SetExcluded(socialset.FieldPublicBio)
+	return u
+}
+
+// ClearPublicBio clears the value of the "public_bio" field.
+func (u *SocialSetUpsert) ClearPublicBio() *SocialSetUpsert {
+	u.SetNull(socialset.FieldPublicBio)
+	return u
+}
+
+// SetPublicWebsiteURL sets the "public_website_url" field.
+func (u *SocialSetUpsert) SetPublicWebsiteURL(v string) *SocialSetUpsert {
+	u.Set(socialset.FieldPublicWebsiteURL, v)
+	return u
+}
+
+// UpdatePublicWebsiteURL sets the "public_website_url" field to the value that was provided on create.
+func (u *SocialSetUpsert) UpdatePublicWebsiteURL() *SocialSetUpsert {
+	u.SetExcluded(socialset.FieldPublicWebsiteURL)
+	return u
+}
+
+// ClearPublicWebsiteURL clears the value of the "public_website_url" field.
+func (u *SocialSetUpsert) ClearPublicWebsiteURL() *SocialSetUpsert {
+	u.SetNull(socialset.FieldPublicWebsiteURL)
+	return u
+}
+
+// SetPublicEmailCapture sets the "public_email_capture" field.
+func (u *SocialSetUpsert) SetPublicEmailCapture(v bool) *SocialSetUpsert {
+	u.Set(socialset.FieldPublicEmailCapture, v)
+	return u
+}
+
+// UpdatePublicEmailCapture sets the "public_email_capture" field to the value that was provided on create.
+func (u *SocialSetUpsert) UpdatePublicEmailCapture() *SocialSetUpsert {
+	u.SetExcluded(socialset.FieldPublicEmailCapture)
+	return u
+}
+
+// SetPublicIndexable sets the "public_indexable" field.
+func (u *SocialSetUpsert) SetPublicIndexable(v bool) *SocialSetUpsert {
+	u.Set(socialset.FieldPublicIndexable, v)
+	return u
+}
+
+// UpdatePublicIndexable sets the "public_indexable" field to the value that was provided on create.
+func (u *SocialSetUpsert) UpdatePublicIndexable() *SocialSetUpsert {
+	u.SetExcluded(socialset.FieldPublicIndexable)
+	return u
+}
+
+// SetWritingAssistant sets the "writing_assistant" field.
+func (u *SocialSetUpsert) SetWritingAssistant(v schema.WritingAssistant) *SocialSetUpsert {
+	u.Set(socialset.FieldWritingAssistant, v)
+	return u
+}
+
+// UpdateWritingAssistant sets the "writing_assistant" field to the value that was provided on create.
+func (u *SocialSetUpsert) UpdateWritingAssistant() *SocialSetUpsert {
+	u.SetExcluded(socialset.FieldWritingAssistant)
+	return u
+}
+
+// SetVersion sets the "version" field.
+func (u *SocialSetUpsert) SetVersion(v int) *SocialSetUpsert {
+	u.Set(socialset.FieldVersion, v)
+	return u
+}
+
+// UpdateVersion sets the "version" field to the value that was provided on create.
+func (u *SocialSetUpsert) UpdateVersion() *SocialSetUpsert {
+	u.SetExcluded(socialset.FieldVersion)
+	return u
+}
+
+// AddVersion adds v to the "version" field.
+func (u *SocialSetUpsert) AddVersion(v int) *SocialSetUpsert {
+	u.Add(socialset.FieldVersion, v)
+	return u
+}
+
+// SetCreatedByUserID sets the "created_by_user_id" field.
+func (u *SocialSetUpsert) SetCreatedByUserID(v string) *SocialSetUpsert {
+	u.Set(socialset.FieldCreatedByUserID, v)
+	return u
+}
+
+// UpdateCreatedByUserID sets the "created_by_user_id" field to the value that was provided on create.
+func (u *SocialSetUpsert) UpdateCreatedByUserID() *SocialSetUpsert {
+	u.SetExcluded(socialset.FieldCreatedByUserID)
+	return u
+}
+
+// ClearCreatedByUserID clears the value of the "created_by_user_id" field.
+func (u *SocialSetUpsert) ClearCreatedByUserID() *SocialSetUpsert {
+	u.SetNull(socialset.FieldCreatedByUserID)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *SocialSetUpsert) SetUpdatedAt(v time.Time) *SocialSetUpsert {
+	u.Set(socialset.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *SocialSetUpsert) UpdateUpdatedAt() *SocialSetUpsert {
+	u.SetExcluded(socialset.FieldUpdatedAt)
+	return u
+}
+
+// SetDeletedAt sets the "deleted_at" field.
+func (u *SocialSetUpsert) SetDeletedAt(v time.Time) *SocialSetUpsert {
+	u.Set(socialset.FieldDeletedAt, v)
+	return u
+}
+
+// UpdateDeletedAt sets the "deleted_at" field to the value that was provided on create.
+func (u *SocialSetUpsert) UpdateDeletedAt() *SocialSetUpsert {
+	u.SetExcluded(socialset.FieldDeletedAt)
+	return u
+}
+
+// ClearDeletedAt clears the value of the "deleted_at" field.
+func (u *SocialSetUpsert) ClearDeletedAt() *SocialSetUpsert {
+	u.SetNull(socialset.FieldDeletedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.SocialSet.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(socialset.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *SocialSetUpsertOne) UpdateNewValues() *SocialSetUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(socialset.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(socialset.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.PublicSlug(); exists {
+			s.SetIgnore(socialset.FieldPublicSlug)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(socialset.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.SocialSet.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *SocialSetUpsertOne) Ignore() *SocialSetUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *SocialSetUpsertOne) DoNothing() *SocialSetUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the SocialSetCreate.OnConflict
+// documentation for more info.
+func (u *SocialSetUpsertOne) Update(set func(*SocialSetUpsert)) *SocialSetUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&SocialSetUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetName sets the "name" field.
+func (u *SocialSetUpsertOne) SetName(v string) *SocialSetUpsertOne {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.SetName(v)
+	})
+}
+
+// UpdateName sets the "name" field to the value that was provided on create.
+func (u *SocialSetUpsertOne) UpdateName() *SocialSetUpsertOne {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.UpdateName()
+	})
+}
+
+// SetColor sets the "color" field.
+func (u *SocialSetUpsertOne) SetColor(v string) *SocialSetUpsertOne {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.SetColor(v)
+	})
+}
+
+// UpdateColor sets the "color" field to the value that was provided on create.
+func (u *SocialSetUpsertOne) UpdateColor() *SocialSetUpsertOne {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.UpdateColor()
+	})
+}
+
+// SetVisibility sets the "visibility" field.
+func (u *SocialSetUpsertOne) SetVisibility(v socialset.Visibility) *SocialSetUpsertOne {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.SetVisibility(v)
+	})
+}
+
+// UpdateVisibility sets the "visibility" field to the value that was provided on create.
+func (u *SocialSetUpsertOne) UpdateVisibility() *SocialSetUpsertOne {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.UpdateVisibility()
+	})
+}
+
+// SetOwnerUserID sets the "owner_user_id" field.
+func (u *SocialSetUpsertOne) SetOwnerUserID(v string) *SocialSetUpsertOne {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.SetOwnerUserID(v)
+	})
+}
+
+// UpdateOwnerUserID sets the "owner_user_id" field to the value that was provided on create.
+func (u *SocialSetUpsertOne) UpdateOwnerUserID() *SocialSetUpsertOne {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.UpdateOwnerUserID()
+	})
+}
+
+// ClearOwnerUserID clears the value of the "owner_user_id" field.
+func (u *SocialSetUpsertOne) ClearOwnerUserID() *SocialSetUpsertOne {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.ClearOwnerUserID()
+	})
+}
+
+// SetTimeZone sets the "time_zone" field.
+func (u *SocialSetUpsertOne) SetTimeZone(v string) *SocialSetUpsertOne {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.SetTimeZone(v)
+	})
+}
+
+// UpdateTimeZone sets the "time_zone" field to the value that was provided on create.
+func (u *SocialSetUpsertOne) UpdateTimeZone() *SocialSetUpsertOne {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.UpdateTimeZone()
+	})
+}
+
+// SetPostingSlots sets the "posting_slots" field.
+func (u *SocialSetUpsertOne) SetPostingSlots(v []schema.QueueSlot) *SocialSetUpsertOne {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.SetPostingSlots(v)
+	})
+}
+
+// UpdatePostingSlots sets the "posting_slots" field to the value that was provided on create.
+func (u *SocialSetUpsertOne) UpdatePostingSlots() *SocialSetUpsertOne {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.UpdatePostingSlots()
+	})
+}
+
+// SetNaturalPostingTimes sets the "natural_posting_times" field.
+func (u *SocialSetUpsertOne) SetNaturalPostingTimes(v bool) *SocialSetUpsertOne {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.SetNaturalPostingTimes(v)
+	})
+}
+
+// UpdateNaturalPostingTimes sets the "natural_posting_times" field to the value that was provided on create.
+func (u *SocialSetUpsertOne) UpdateNaturalPostingTimes() *SocialSetUpsertOne {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.UpdateNaturalPostingTimes()
+	})
+}
+
+// SetNaturalPostingWindowMinutes sets the "natural_posting_window_minutes" field.
+func (u *SocialSetUpsertOne) SetNaturalPostingWindowMinutes(v int) *SocialSetUpsertOne {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.SetNaturalPostingWindowMinutes(v)
+	})
+}
+
+// AddNaturalPostingWindowMinutes adds v to the "natural_posting_window_minutes" field.
+func (u *SocialSetUpsertOne) AddNaturalPostingWindowMinutes(v int) *SocialSetUpsertOne {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.AddNaturalPostingWindowMinutes(v)
+	})
+}
+
+// UpdateNaturalPostingWindowMinutes sets the "natural_posting_window_minutes" field to the value that was provided on create.
+func (u *SocialSetUpsertOne) UpdateNaturalPostingWindowMinutes() *SocialSetUpsertOne {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.UpdateNaturalPostingWindowMinutes()
+	})
+}
+
+// SetDefaultPlatforms sets the "default_platforms" field.
+func (u *SocialSetUpsertOne) SetDefaultPlatforms(v []string) *SocialSetUpsertOne {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.SetDefaultPlatforms(v)
+	})
+}
+
+// UpdateDefaultPlatforms sets the "default_platforms" field to the value that was provided on create.
+func (u *SocialSetUpsertOne) UpdateDefaultPlatforms() *SocialSetUpsertOne {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.UpdateDefaultPlatforms()
+	})
+}
+
+// SetPrimaryPlatform sets the "primary_platform" field.
+func (u *SocialSetUpsertOne) SetPrimaryPlatform(v string) *SocialSetUpsertOne {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.SetPrimaryPlatform(v)
+	})
+}
+
+// UpdatePrimaryPlatform sets the "primary_platform" field to the value that was provided on create.
+func (u *SocialSetUpsertOne) UpdatePrimaryPlatform() *SocialSetUpsertOne {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.UpdatePrimaryPlatform()
+	})
+}
+
+// ClearPrimaryPlatform clears the value of the "primary_platform" field.
+func (u *SocialSetUpsertOne) ClearPrimaryPlatform() *SocialSetUpsertOne {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.ClearPrimaryPlatform()
+	})
+}
+
+// SetEngagementDefaults sets the "engagement_defaults" field.
+func (u *SocialSetUpsertOne) SetEngagementDefaults(v schema.Engagement) *SocialSetUpsertOne {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.SetEngagementDefaults(v)
+	})
+}
+
+// UpdateEngagementDefaults sets the "engagement_defaults" field to the value that was provided on create.
+func (u *SocialSetUpsertOne) UpdateEngagementDefaults() *SocialSetUpsertOne {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.UpdateEngagementDefaults()
+	})
+}
+
+// SetPublicProfile sets the "public_profile" field.
+func (u *SocialSetUpsertOne) SetPublicProfile(v bool) *SocialSetUpsertOne {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.SetPublicProfile(v)
+	})
+}
+
+// UpdatePublicProfile sets the "public_profile" field to the value that was provided on create.
+func (u *SocialSetUpsertOne) UpdatePublicProfile() *SocialSetUpsertOne {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.UpdatePublicProfile()
+	})
+}
+
+// SetPublicBio sets the "public_bio" field.
+func (u *SocialSetUpsertOne) SetPublicBio(v string) *SocialSetUpsertOne {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.SetPublicBio(v)
+	})
+}
+
+// UpdatePublicBio sets the "public_bio" field to the value that was provided on create.
+func (u *SocialSetUpsertOne) UpdatePublicBio() *SocialSetUpsertOne {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.UpdatePublicBio()
+	})
+}
+
+// ClearPublicBio clears the value of the "public_bio" field.
+func (u *SocialSetUpsertOne) ClearPublicBio() *SocialSetUpsertOne {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.ClearPublicBio()
+	})
+}
+
+// SetPublicWebsiteURL sets the "public_website_url" field.
+func (u *SocialSetUpsertOne) SetPublicWebsiteURL(v string) *SocialSetUpsertOne {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.SetPublicWebsiteURL(v)
+	})
+}
+
+// UpdatePublicWebsiteURL sets the "public_website_url" field to the value that was provided on create.
+func (u *SocialSetUpsertOne) UpdatePublicWebsiteURL() *SocialSetUpsertOne {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.UpdatePublicWebsiteURL()
+	})
+}
+
+// ClearPublicWebsiteURL clears the value of the "public_website_url" field.
+func (u *SocialSetUpsertOne) ClearPublicWebsiteURL() *SocialSetUpsertOne {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.ClearPublicWebsiteURL()
+	})
+}
+
+// SetPublicEmailCapture sets the "public_email_capture" field.
+func (u *SocialSetUpsertOne) SetPublicEmailCapture(v bool) *SocialSetUpsertOne {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.SetPublicEmailCapture(v)
+	})
+}
+
+// UpdatePublicEmailCapture sets the "public_email_capture" field to the value that was provided on create.
+func (u *SocialSetUpsertOne) UpdatePublicEmailCapture() *SocialSetUpsertOne {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.UpdatePublicEmailCapture()
+	})
+}
+
+// SetPublicIndexable sets the "public_indexable" field.
+func (u *SocialSetUpsertOne) SetPublicIndexable(v bool) *SocialSetUpsertOne {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.SetPublicIndexable(v)
+	})
+}
+
+// UpdatePublicIndexable sets the "public_indexable" field to the value that was provided on create.
+func (u *SocialSetUpsertOne) UpdatePublicIndexable() *SocialSetUpsertOne {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.UpdatePublicIndexable()
+	})
+}
+
+// SetWritingAssistant sets the "writing_assistant" field.
+func (u *SocialSetUpsertOne) SetWritingAssistant(v schema.WritingAssistant) *SocialSetUpsertOne {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.SetWritingAssistant(v)
+	})
+}
+
+// UpdateWritingAssistant sets the "writing_assistant" field to the value that was provided on create.
+func (u *SocialSetUpsertOne) UpdateWritingAssistant() *SocialSetUpsertOne {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.UpdateWritingAssistant()
+	})
+}
+
+// SetVersion sets the "version" field.
+func (u *SocialSetUpsertOne) SetVersion(v int) *SocialSetUpsertOne {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.SetVersion(v)
+	})
+}
+
+// AddVersion adds v to the "version" field.
+func (u *SocialSetUpsertOne) AddVersion(v int) *SocialSetUpsertOne {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.AddVersion(v)
+	})
+}
+
+// UpdateVersion sets the "version" field to the value that was provided on create.
+func (u *SocialSetUpsertOne) UpdateVersion() *SocialSetUpsertOne {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.UpdateVersion()
+	})
+}
+
+// SetCreatedByUserID sets the "created_by_user_id" field.
+func (u *SocialSetUpsertOne) SetCreatedByUserID(v string) *SocialSetUpsertOne {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.SetCreatedByUserID(v)
+	})
+}
+
+// UpdateCreatedByUserID sets the "created_by_user_id" field to the value that was provided on create.
+func (u *SocialSetUpsertOne) UpdateCreatedByUserID() *SocialSetUpsertOne {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.UpdateCreatedByUserID()
+	})
+}
+
+// ClearCreatedByUserID clears the value of the "created_by_user_id" field.
+func (u *SocialSetUpsertOne) ClearCreatedByUserID() *SocialSetUpsertOne {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.ClearCreatedByUserID()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *SocialSetUpsertOne) SetUpdatedAt(v time.Time) *SocialSetUpsertOne {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *SocialSetUpsertOne) UpdateUpdatedAt() *SocialSetUpsertOne {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// SetDeletedAt sets the "deleted_at" field.
+func (u *SocialSetUpsertOne) SetDeletedAt(v time.Time) *SocialSetUpsertOne {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.SetDeletedAt(v)
+	})
+}
+
+// UpdateDeletedAt sets the "deleted_at" field to the value that was provided on create.
+func (u *SocialSetUpsertOne) UpdateDeletedAt() *SocialSetUpsertOne {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.UpdateDeletedAt()
+	})
+}
+
+// ClearDeletedAt clears the value of the "deleted_at" field.
+func (u *SocialSetUpsertOne) ClearDeletedAt() *SocialSetUpsertOne {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.ClearDeletedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *SocialSetUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for SocialSetCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *SocialSetUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *SocialSetUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: SocialSetUpsertOne.ID is not supported by MySQL driver. Use SocialSetUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *SocialSetUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // SocialSetCreateBulk is the builder for creating many SocialSet entities in bulk.
 type SocialSetCreateBulk struct {
 	config
 	err      error
 	builders []*SocialSetCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the SocialSet entities in the database.
@@ -654,6 +1453,7 @@ func (_c *SocialSetCreateBulk) Save(ctx context.Context) ([]*SocialSet, error) {
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -700,6 +1500,479 @@ func (_c *SocialSetCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *SocialSetCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.SocialSet.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.SocialSetUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *SocialSetCreateBulk) OnConflict(opts ...sql.ConflictOption) *SocialSetUpsertBulk {
+	_c.conflict = opts
+	return &SocialSetUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.SocialSet.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *SocialSetCreateBulk) OnConflictColumns(columns ...string) *SocialSetUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &SocialSetUpsertBulk{
+		create: _c,
+	}
+}
+
+// SocialSetUpsertBulk is the builder for "upsert"-ing
+// a bulk of SocialSet nodes.
+type SocialSetUpsertBulk struct {
+	create *SocialSetCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.SocialSet.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(socialset.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *SocialSetUpsertBulk) UpdateNewValues() *SocialSetUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(socialset.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(socialset.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.PublicSlug(); exists {
+				s.SetIgnore(socialset.FieldPublicSlug)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(socialset.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.SocialSet.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *SocialSetUpsertBulk) Ignore() *SocialSetUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *SocialSetUpsertBulk) DoNothing() *SocialSetUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the SocialSetCreateBulk.OnConflict
+// documentation for more info.
+func (u *SocialSetUpsertBulk) Update(set func(*SocialSetUpsert)) *SocialSetUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&SocialSetUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetName sets the "name" field.
+func (u *SocialSetUpsertBulk) SetName(v string) *SocialSetUpsertBulk {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.SetName(v)
+	})
+}
+
+// UpdateName sets the "name" field to the value that was provided on create.
+func (u *SocialSetUpsertBulk) UpdateName() *SocialSetUpsertBulk {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.UpdateName()
+	})
+}
+
+// SetColor sets the "color" field.
+func (u *SocialSetUpsertBulk) SetColor(v string) *SocialSetUpsertBulk {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.SetColor(v)
+	})
+}
+
+// UpdateColor sets the "color" field to the value that was provided on create.
+func (u *SocialSetUpsertBulk) UpdateColor() *SocialSetUpsertBulk {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.UpdateColor()
+	})
+}
+
+// SetVisibility sets the "visibility" field.
+func (u *SocialSetUpsertBulk) SetVisibility(v socialset.Visibility) *SocialSetUpsertBulk {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.SetVisibility(v)
+	})
+}
+
+// UpdateVisibility sets the "visibility" field to the value that was provided on create.
+func (u *SocialSetUpsertBulk) UpdateVisibility() *SocialSetUpsertBulk {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.UpdateVisibility()
+	})
+}
+
+// SetOwnerUserID sets the "owner_user_id" field.
+func (u *SocialSetUpsertBulk) SetOwnerUserID(v string) *SocialSetUpsertBulk {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.SetOwnerUserID(v)
+	})
+}
+
+// UpdateOwnerUserID sets the "owner_user_id" field to the value that was provided on create.
+func (u *SocialSetUpsertBulk) UpdateOwnerUserID() *SocialSetUpsertBulk {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.UpdateOwnerUserID()
+	})
+}
+
+// ClearOwnerUserID clears the value of the "owner_user_id" field.
+func (u *SocialSetUpsertBulk) ClearOwnerUserID() *SocialSetUpsertBulk {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.ClearOwnerUserID()
+	})
+}
+
+// SetTimeZone sets the "time_zone" field.
+func (u *SocialSetUpsertBulk) SetTimeZone(v string) *SocialSetUpsertBulk {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.SetTimeZone(v)
+	})
+}
+
+// UpdateTimeZone sets the "time_zone" field to the value that was provided on create.
+func (u *SocialSetUpsertBulk) UpdateTimeZone() *SocialSetUpsertBulk {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.UpdateTimeZone()
+	})
+}
+
+// SetPostingSlots sets the "posting_slots" field.
+func (u *SocialSetUpsertBulk) SetPostingSlots(v []schema.QueueSlot) *SocialSetUpsertBulk {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.SetPostingSlots(v)
+	})
+}
+
+// UpdatePostingSlots sets the "posting_slots" field to the value that was provided on create.
+func (u *SocialSetUpsertBulk) UpdatePostingSlots() *SocialSetUpsertBulk {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.UpdatePostingSlots()
+	})
+}
+
+// SetNaturalPostingTimes sets the "natural_posting_times" field.
+func (u *SocialSetUpsertBulk) SetNaturalPostingTimes(v bool) *SocialSetUpsertBulk {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.SetNaturalPostingTimes(v)
+	})
+}
+
+// UpdateNaturalPostingTimes sets the "natural_posting_times" field to the value that was provided on create.
+func (u *SocialSetUpsertBulk) UpdateNaturalPostingTimes() *SocialSetUpsertBulk {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.UpdateNaturalPostingTimes()
+	})
+}
+
+// SetNaturalPostingWindowMinutes sets the "natural_posting_window_minutes" field.
+func (u *SocialSetUpsertBulk) SetNaturalPostingWindowMinutes(v int) *SocialSetUpsertBulk {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.SetNaturalPostingWindowMinutes(v)
+	})
+}
+
+// AddNaturalPostingWindowMinutes adds v to the "natural_posting_window_minutes" field.
+func (u *SocialSetUpsertBulk) AddNaturalPostingWindowMinutes(v int) *SocialSetUpsertBulk {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.AddNaturalPostingWindowMinutes(v)
+	})
+}
+
+// UpdateNaturalPostingWindowMinutes sets the "natural_posting_window_minutes" field to the value that was provided on create.
+func (u *SocialSetUpsertBulk) UpdateNaturalPostingWindowMinutes() *SocialSetUpsertBulk {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.UpdateNaturalPostingWindowMinutes()
+	})
+}
+
+// SetDefaultPlatforms sets the "default_platforms" field.
+func (u *SocialSetUpsertBulk) SetDefaultPlatforms(v []string) *SocialSetUpsertBulk {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.SetDefaultPlatforms(v)
+	})
+}
+
+// UpdateDefaultPlatforms sets the "default_platforms" field to the value that was provided on create.
+func (u *SocialSetUpsertBulk) UpdateDefaultPlatforms() *SocialSetUpsertBulk {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.UpdateDefaultPlatforms()
+	})
+}
+
+// SetPrimaryPlatform sets the "primary_platform" field.
+func (u *SocialSetUpsertBulk) SetPrimaryPlatform(v string) *SocialSetUpsertBulk {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.SetPrimaryPlatform(v)
+	})
+}
+
+// UpdatePrimaryPlatform sets the "primary_platform" field to the value that was provided on create.
+func (u *SocialSetUpsertBulk) UpdatePrimaryPlatform() *SocialSetUpsertBulk {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.UpdatePrimaryPlatform()
+	})
+}
+
+// ClearPrimaryPlatform clears the value of the "primary_platform" field.
+func (u *SocialSetUpsertBulk) ClearPrimaryPlatform() *SocialSetUpsertBulk {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.ClearPrimaryPlatform()
+	})
+}
+
+// SetEngagementDefaults sets the "engagement_defaults" field.
+func (u *SocialSetUpsertBulk) SetEngagementDefaults(v schema.Engagement) *SocialSetUpsertBulk {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.SetEngagementDefaults(v)
+	})
+}
+
+// UpdateEngagementDefaults sets the "engagement_defaults" field to the value that was provided on create.
+func (u *SocialSetUpsertBulk) UpdateEngagementDefaults() *SocialSetUpsertBulk {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.UpdateEngagementDefaults()
+	})
+}
+
+// SetPublicProfile sets the "public_profile" field.
+func (u *SocialSetUpsertBulk) SetPublicProfile(v bool) *SocialSetUpsertBulk {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.SetPublicProfile(v)
+	})
+}
+
+// UpdatePublicProfile sets the "public_profile" field to the value that was provided on create.
+func (u *SocialSetUpsertBulk) UpdatePublicProfile() *SocialSetUpsertBulk {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.UpdatePublicProfile()
+	})
+}
+
+// SetPublicBio sets the "public_bio" field.
+func (u *SocialSetUpsertBulk) SetPublicBio(v string) *SocialSetUpsertBulk {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.SetPublicBio(v)
+	})
+}
+
+// UpdatePublicBio sets the "public_bio" field to the value that was provided on create.
+func (u *SocialSetUpsertBulk) UpdatePublicBio() *SocialSetUpsertBulk {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.UpdatePublicBio()
+	})
+}
+
+// ClearPublicBio clears the value of the "public_bio" field.
+func (u *SocialSetUpsertBulk) ClearPublicBio() *SocialSetUpsertBulk {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.ClearPublicBio()
+	})
+}
+
+// SetPublicWebsiteURL sets the "public_website_url" field.
+func (u *SocialSetUpsertBulk) SetPublicWebsiteURL(v string) *SocialSetUpsertBulk {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.SetPublicWebsiteURL(v)
+	})
+}
+
+// UpdatePublicWebsiteURL sets the "public_website_url" field to the value that was provided on create.
+func (u *SocialSetUpsertBulk) UpdatePublicWebsiteURL() *SocialSetUpsertBulk {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.UpdatePublicWebsiteURL()
+	})
+}
+
+// ClearPublicWebsiteURL clears the value of the "public_website_url" field.
+func (u *SocialSetUpsertBulk) ClearPublicWebsiteURL() *SocialSetUpsertBulk {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.ClearPublicWebsiteURL()
+	})
+}
+
+// SetPublicEmailCapture sets the "public_email_capture" field.
+func (u *SocialSetUpsertBulk) SetPublicEmailCapture(v bool) *SocialSetUpsertBulk {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.SetPublicEmailCapture(v)
+	})
+}
+
+// UpdatePublicEmailCapture sets the "public_email_capture" field to the value that was provided on create.
+func (u *SocialSetUpsertBulk) UpdatePublicEmailCapture() *SocialSetUpsertBulk {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.UpdatePublicEmailCapture()
+	})
+}
+
+// SetPublicIndexable sets the "public_indexable" field.
+func (u *SocialSetUpsertBulk) SetPublicIndexable(v bool) *SocialSetUpsertBulk {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.SetPublicIndexable(v)
+	})
+}
+
+// UpdatePublicIndexable sets the "public_indexable" field to the value that was provided on create.
+func (u *SocialSetUpsertBulk) UpdatePublicIndexable() *SocialSetUpsertBulk {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.UpdatePublicIndexable()
+	})
+}
+
+// SetWritingAssistant sets the "writing_assistant" field.
+func (u *SocialSetUpsertBulk) SetWritingAssistant(v schema.WritingAssistant) *SocialSetUpsertBulk {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.SetWritingAssistant(v)
+	})
+}
+
+// UpdateWritingAssistant sets the "writing_assistant" field to the value that was provided on create.
+func (u *SocialSetUpsertBulk) UpdateWritingAssistant() *SocialSetUpsertBulk {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.UpdateWritingAssistant()
+	})
+}
+
+// SetVersion sets the "version" field.
+func (u *SocialSetUpsertBulk) SetVersion(v int) *SocialSetUpsertBulk {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.SetVersion(v)
+	})
+}
+
+// AddVersion adds v to the "version" field.
+func (u *SocialSetUpsertBulk) AddVersion(v int) *SocialSetUpsertBulk {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.AddVersion(v)
+	})
+}
+
+// UpdateVersion sets the "version" field to the value that was provided on create.
+func (u *SocialSetUpsertBulk) UpdateVersion() *SocialSetUpsertBulk {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.UpdateVersion()
+	})
+}
+
+// SetCreatedByUserID sets the "created_by_user_id" field.
+func (u *SocialSetUpsertBulk) SetCreatedByUserID(v string) *SocialSetUpsertBulk {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.SetCreatedByUserID(v)
+	})
+}
+
+// UpdateCreatedByUserID sets the "created_by_user_id" field to the value that was provided on create.
+func (u *SocialSetUpsertBulk) UpdateCreatedByUserID() *SocialSetUpsertBulk {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.UpdateCreatedByUserID()
+	})
+}
+
+// ClearCreatedByUserID clears the value of the "created_by_user_id" field.
+func (u *SocialSetUpsertBulk) ClearCreatedByUserID() *SocialSetUpsertBulk {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.ClearCreatedByUserID()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *SocialSetUpsertBulk) SetUpdatedAt(v time.Time) *SocialSetUpsertBulk {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *SocialSetUpsertBulk) UpdateUpdatedAt() *SocialSetUpsertBulk {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// SetDeletedAt sets the "deleted_at" field.
+func (u *SocialSetUpsertBulk) SetDeletedAt(v time.Time) *SocialSetUpsertBulk {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.SetDeletedAt(v)
+	})
+}
+
+// UpdateDeletedAt sets the "deleted_at" field to the value that was provided on create.
+func (u *SocialSetUpsertBulk) UpdateDeletedAt() *SocialSetUpsertBulk {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.UpdateDeletedAt()
+	})
+}
+
+// ClearDeletedAt clears the value of the "deleted_at" field.
+func (u *SocialSetUpsertBulk) ClearDeletedAt() *SocialSetUpsertBulk {
+	return u.Update(func(s *SocialSetUpsert) {
+		s.ClearDeletedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *SocialSetUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the SocialSetCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for SocialSetCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *SocialSetUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

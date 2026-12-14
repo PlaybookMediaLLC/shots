@@ -55,7 +55,10 @@ type OrdersEdges struct {
 	Posts []*Post `json:"posts,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [6]bool
+	loadedTypes         [6]bool
+	namedOrdersItems    map[string][]*OrderItems
+	namedPayoutProblems map[string][]*PayoutProblems
+	namedPosts          map[string][]*Post
 }
 
 // OrdersItemsOrErr returns the OrdersItems value or an error if the edge
@@ -315,6 +318,78 @@ func (_m *Orders) MarshalJSON() ([]byte, error) {
 		w.field("posts", prismaList(_m.Edges.Posts))
 	}
 	return w.bytes()
+}
+
+// NamedOrdersItems returns the OrdersItems named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *Orders) NamedOrdersItems(name string) ([]*OrderItems, error) {
+	if _m.Edges.namedOrdersItems == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedOrdersItems[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *Orders) appendNamedOrdersItems(name string, edges ...*OrderItems) {
+	if _m.Edges.namedOrdersItems == nil {
+		_m.Edges.namedOrdersItems = make(map[string][]*OrderItems)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedOrdersItems[name] = []*OrderItems{}
+	} else {
+		_m.Edges.namedOrdersItems[name] = append(_m.Edges.namedOrdersItems[name], edges...)
+	}
+}
+
+// NamedPayoutProblems returns the PayoutProblems named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *Orders) NamedPayoutProblems(name string) ([]*PayoutProblems, error) {
+	if _m.Edges.namedPayoutProblems == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedPayoutProblems[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *Orders) appendNamedPayoutProblems(name string, edges ...*PayoutProblems) {
+	if _m.Edges.namedPayoutProblems == nil {
+		_m.Edges.namedPayoutProblems = make(map[string][]*PayoutProblems)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedPayoutProblems[name] = []*PayoutProblems{}
+	} else {
+		_m.Edges.namedPayoutProblems[name] = append(_m.Edges.namedPayoutProblems[name], edges...)
+	}
+}
+
+// NamedPosts returns the Posts named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *Orders) NamedPosts(name string) ([]*Post, error) {
+	if _m.Edges.namedPosts == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedPosts[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *Orders) appendNamedPosts(name string, edges ...*Post) {
+	if _m.Edges.namedPosts == nil {
+		_m.Edges.namedPosts = make(map[string][]*Post)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedPosts[name] = []*Post{}
+	} else {
+		_m.Edges.namedPosts[name] = append(_m.Edges.namedPosts[name], edges...)
+	}
 }
 
 // OrdersSlice is a parsable slice of Orders.

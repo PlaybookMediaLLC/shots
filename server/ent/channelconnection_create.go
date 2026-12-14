@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/channelconnection"
@@ -19,6 +21,7 @@ type ChannelConnectionCreate struct {
 	config
 	mutation *ChannelConnectionMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -337,6 +340,7 @@ func (_c *ChannelConnectionCreate) createSpec() (*ChannelConnection, *sqlgraph.C
 		_node = &ChannelConnection{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(channelconnection.Table, sqlgraph.NewFieldSpec(channelconnection.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -416,11 +420,448 @@ func (_c *ChannelConnectionCreate) createSpec() (*ChannelConnection, *sqlgraph.C
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.ChannelConnection.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.ChannelConnectionUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *ChannelConnectionCreate) OnConflict(opts ...sql.ConflictOption) *ChannelConnectionUpsertOne {
+	_c.conflict = opts
+	return &ChannelConnectionUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.ChannelConnection.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *ChannelConnectionCreate) OnConflictColumns(columns ...string) *ChannelConnectionUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &ChannelConnectionUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// ChannelConnectionUpsertOne is the builder for "upsert"-ing
+	//  one ChannelConnection node.
+	ChannelConnectionUpsertOne struct {
+		create *ChannelConnectionCreate
+	}
+
+	// ChannelConnectionUpsert is the "OnConflict" setter.
+	ChannelConnectionUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetPlatform sets the "platform" field.
+func (u *ChannelConnectionUpsert) SetPlatform(v string) *ChannelConnectionUpsert {
+	u.Set(channelconnection.FieldPlatform, v)
+	return u
+}
+
+// UpdatePlatform sets the "platform" field to the value that was provided on create.
+func (u *ChannelConnectionUpsert) UpdatePlatform() *ChannelConnectionUpsert {
+	u.SetExcluded(channelconnection.FieldPlatform)
+	return u
+}
+
+// SetProviderSettings sets the "provider_settings" field.
+func (u *ChannelConnectionUpsert) SetProviderSettings(v map[string]interface{}) *ChannelConnectionUpsert {
+	u.Set(channelconnection.FieldProviderSettings, v)
+	return u
+}
+
+// UpdateProviderSettings sets the "provider_settings" field to the value that was provided on create.
+func (u *ChannelConnectionUpsert) UpdateProviderSettings() *ChannelConnectionUpsert {
+	u.SetExcluded(channelconnection.FieldProviderSettings)
+	return u
+}
+
+// SetSecretReference sets the "secret_reference" field.
+func (u *ChannelConnectionUpsert) SetSecretReference(v string) *ChannelConnectionUpsert {
+	u.Set(channelconnection.FieldSecretReference, v)
+	return u
+}
+
+// UpdateSecretReference sets the "secret_reference" field to the value that was provided on create.
+func (u *ChannelConnectionUpsert) UpdateSecretReference() *ChannelConnectionUpsert {
+	u.SetExcluded(channelconnection.FieldSecretReference)
+	return u
+}
+
+// SetStatus sets the "status" field.
+func (u *ChannelConnectionUpsert) SetStatus(v channelconnection.Status) *ChannelConnectionUpsert {
+	u.Set(channelconnection.FieldStatus, v)
+	return u
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *ChannelConnectionUpsert) UpdateStatus() *ChannelConnectionUpsert {
+	u.SetExcluded(channelconnection.FieldStatus)
+	return u
+}
+
+// SetDisplayName sets the "display_name" field.
+func (u *ChannelConnectionUpsert) SetDisplayName(v string) *ChannelConnectionUpsert {
+	u.Set(channelconnection.FieldDisplayName, v)
+	return u
+}
+
+// UpdateDisplayName sets the "display_name" field to the value that was provided on create.
+func (u *ChannelConnectionUpsert) UpdateDisplayName() *ChannelConnectionUpsert {
+	u.SetExcluded(channelconnection.FieldDisplayName)
+	return u
+}
+
+// ClearDisplayName clears the value of the "display_name" field.
+func (u *ChannelConnectionUpsert) ClearDisplayName() *ChannelConnectionUpsert {
+	u.SetNull(channelconnection.FieldDisplayName)
+	return u
+}
+
+// SetHandle sets the "handle" field.
+func (u *ChannelConnectionUpsert) SetHandle(v string) *ChannelConnectionUpsert {
+	u.Set(channelconnection.FieldHandle, v)
+	return u
+}
+
+// UpdateHandle sets the "handle" field to the value that was provided on create.
+func (u *ChannelConnectionUpsert) UpdateHandle() *ChannelConnectionUpsert {
+	u.SetExcluded(channelconnection.FieldHandle)
+	return u
+}
+
+// ClearHandle clears the value of the "handle" field.
+func (u *ChannelConnectionUpsert) ClearHandle() *ChannelConnectionUpsert {
+	u.SetNull(channelconnection.FieldHandle)
+	return u
+}
+
+// SetAvatarURL sets the "avatar_url" field.
+func (u *ChannelConnectionUpsert) SetAvatarURL(v string) *ChannelConnectionUpsert {
+	u.Set(channelconnection.FieldAvatarURL, v)
+	return u
+}
+
+// UpdateAvatarURL sets the "avatar_url" field to the value that was provided on create.
+func (u *ChannelConnectionUpsert) UpdateAvatarURL() *ChannelConnectionUpsert {
+	u.SetExcluded(channelconnection.FieldAvatarURL)
+	return u
+}
+
+// ClearAvatarURL clears the value of the "avatar_url" field.
+func (u *ChannelConnectionUpsert) ClearAvatarURL() *ChannelConnectionUpsert {
+	u.SetNull(channelconnection.FieldAvatarURL)
+	return u
+}
+
+// SetSocialSetID sets the "social_set_id" field.
+func (u *ChannelConnectionUpsert) SetSocialSetID(v string) *ChannelConnectionUpsert {
+	u.Set(channelconnection.FieldSocialSetID, v)
+	return u
+}
+
+// UpdateSocialSetID sets the "social_set_id" field to the value that was provided on create.
+func (u *ChannelConnectionUpsert) UpdateSocialSetID() *ChannelConnectionUpsert {
+	u.SetExcluded(channelconnection.FieldSocialSetID)
+	return u
+}
+
+// ClearSocialSetID clears the value of the "social_set_id" field.
+func (u *ChannelConnectionUpsert) ClearSocialSetID() *ChannelConnectionUpsert {
+	u.SetNull(channelconnection.FieldSocialSetID)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *ChannelConnectionUpsert) SetUpdatedAt(v time.Time) *ChannelConnectionUpsert {
+	u.Set(channelconnection.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *ChannelConnectionUpsert) UpdateUpdatedAt() *ChannelConnectionUpsert {
+	u.SetExcluded(channelconnection.FieldUpdatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.ChannelConnection.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(channelconnection.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *ChannelConnectionUpsertOne) UpdateNewValues() *ChannelConnectionUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(channelconnection.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(channelconnection.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.Provider(); exists {
+			s.SetIgnore(channelconnection.FieldProvider)
+		}
+		if _, exists := u.create.mutation.ExternalAccountID(); exists {
+			s.SetIgnore(channelconnection.FieldExternalAccountID)
+		}
+		if _, exists := u.create.mutation.CreatedByUserID(); exists {
+			s.SetIgnore(channelconnection.FieldCreatedByUserID)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(channelconnection.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.ChannelConnection.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *ChannelConnectionUpsertOne) Ignore() *ChannelConnectionUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *ChannelConnectionUpsertOne) DoNothing() *ChannelConnectionUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the ChannelConnectionCreate.OnConflict
+// documentation for more info.
+func (u *ChannelConnectionUpsertOne) Update(set func(*ChannelConnectionUpsert)) *ChannelConnectionUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&ChannelConnectionUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetPlatform sets the "platform" field.
+func (u *ChannelConnectionUpsertOne) SetPlatform(v string) *ChannelConnectionUpsertOne {
+	return u.Update(func(s *ChannelConnectionUpsert) {
+		s.SetPlatform(v)
+	})
+}
+
+// UpdatePlatform sets the "platform" field to the value that was provided on create.
+func (u *ChannelConnectionUpsertOne) UpdatePlatform() *ChannelConnectionUpsertOne {
+	return u.Update(func(s *ChannelConnectionUpsert) {
+		s.UpdatePlatform()
+	})
+}
+
+// SetProviderSettings sets the "provider_settings" field.
+func (u *ChannelConnectionUpsertOne) SetProviderSettings(v map[string]interface{}) *ChannelConnectionUpsertOne {
+	return u.Update(func(s *ChannelConnectionUpsert) {
+		s.SetProviderSettings(v)
+	})
+}
+
+// UpdateProviderSettings sets the "provider_settings" field to the value that was provided on create.
+func (u *ChannelConnectionUpsertOne) UpdateProviderSettings() *ChannelConnectionUpsertOne {
+	return u.Update(func(s *ChannelConnectionUpsert) {
+		s.UpdateProviderSettings()
+	})
+}
+
+// SetSecretReference sets the "secret_reference" field.
+func (u *ChannelConnectionUpsertOne) SetSecretReference(v string) *ChannelConnectionUpsertOne {
+	return u.Update(func(s *ChannelConnectionUpsert) {
+		s.SetSecretReference(v)
+	})
+}
+
+// UpdateSecretReference sets the "secret_reference" field to the value that was provided on create.
+func (u *ChannelConnectionUpsertOne) UpdateSecretReference() *ChannelConnectionUpsertOne {
+	return u.Update(func(s *ChannelConnectionUpsert) {
+		s.UpdateSecretReference()
+	})
+}
+
+// SetStatus sets the "status" field.
+func (u *ChannelConnectionUpsertOne) SetStatus(v channelconnection.Status) *ChannelConnectionUpsertOne {
+	return u.Update(func(s *ChannelConnectionUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *ChannelConnectionUpsertOne) UpdateStatus() *ChannelConnectionUpsertOne {
+	return u.Update(func(s *ChannelConnectionUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetDisplayName sets the "display_name" field.
+func (u *ChannelConnectionUpsertOne) SetDisplayName(v string) *ChannelConnectionUpsertOne {
+	return u.Update(func(s *ChannelConnectionUpsert) {
+		s.SetDisplayName(v)
+	})
+}
+
+// UpdateDisplayName sets the "display_name" field to the value that was provided on create.
+func (u *ChannelConnectionUpsertOne) UpdateDisplayName() *ChannelConnectionUpsertOne {
+	return u.Update(func(s *ChannelConnectionUpsert) {
+		s.UpdateDisplayName()
+	})
+}
+
+// ClearDisplayName clears the value of the "display_name" field.
+func (u *ChannelConnectionUpsertOne) ClearDisplayName() *ChannelConnectionUpsertOne {
+	return u.Update(func(s *ChannelConnectionUpsert) {
+		s.ClearDisplayName()
+	})
+}
+
+// SetHandle sets the "handle" field.
+func (u *ChannelConnectionUpsertOne) SetHandle(v string) *ChannelConnectionUpsertOne {
+	return u.Update(func(s *ChannelConnectionUpsert) {
+		s.SetHandle(v)
+	})
+}
+
+// UpdateHandle sets the "handle" field to the value that was provided on create.
+func (u *ChannelConnectionUpsertOne) UpdateHandle() *ChannelConnectionUpsertOne {
+	return u.Update(func(s *ChannelConnectionUpsert) {
+		s.UpdateHandle()
+	})
+}
+
+// ClearHandle clears the value of the "handle" field.
+func (u *ChannelConnectionUpsertOne) ClearHandle() *ChannelConnectionUpsertOne {
+	return u.Update(func(s *ChannelConnectionUpsert) {
+		s.ClearHandle()
+	})
+}
+
+// SetAvatarURL sets the "avatar_url" field.
+func (u *ChannelConnectionUpsertOne) SetAvatarURL(v string) *ChannelConnectionUpsertOne {
+	return u.Update(func(s *ChannelConnectionUpsert) {
+		s.SetAvatarURL(v)
+	})
+}
+
+// UpdateAvatarURL sets the "avatar_url" field to the value that was provided on create.
+func (u *ChannelConnectionUpsertOne) UpdateAvatarURL() *ChannelConnectionUpsertOne {
+	return u.Update(func(s *ChannelConnectionUpsert) {
+		s.UpdateAvatarURL()
+	})
+}
+
+// ClearAvatarURL clears the value of the "avatar_url" field.
+func (u *ChannelConnectionUpsertOne) ClearAvatarURL() *ChannelConnectionUpsertOne {
+	return u.Update(func(s *ChannelConnectionUpsert) {
+		s.ClearAvatarURL()
+	})
+}
+
+// SetSocialSetID sets the "social_set_id" field.
+func (u *ChannelConnectionUpsertOne) SetSocialSetID(v string) *ChannelConnectionUpsertOne {
+	return u.Update(func(s *ChannelConnectionUpsert) {
+		s.SetSocialSetID(v)
+	})
+}
+
+// UpdateSocialSetID sets the "social_set_id" field to the value that was provided on create.
+func (u *ChannelConnectionUpsertOne) UpdateSocialSetID() *ChannelConnectionUpsertOne {
+	return u.Update(func(s *ChannelConnectionUpsert) {
+		s.UpdateSocialSetID()
+	})
+}
+
+// ClearSocialSetID clears the value of the "social_set_id" field.
+func (u *ChannelConnectionUpsertOne) ClearSocialSetID() *ChannelConnectionUpsertOne {
+	return u.Update(func(s *ChannelConnectionUpsert) {
+		s.ClearSocialSetID()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *ChannelConnectionUpsertOne) SetUpdatedAt(v time.Time) *ChannelConnectionUpsertOne {
+	return u.Update(func(s *ChannelConnectionUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *ChannelConnectionUpsertOne) UpdateUpdatedAt() *ChannelConnectionUpsertOne {
+	return u.Update(func(s *ChannelConnectionUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *ChannelConnectionUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for ChannelConnectionCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *ChannelConnectionUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *ChannelConnectionUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: ChannelConnectionUpsertOne.ID is not supported by MySQL driver. Use ChannelConnectionUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *ChannelConnectionUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // ChannelConnectionCreateBulk is the builder for creating many ChannelConnection entities in bulk.
 type ChannelConnectionCreateBulk struct {
 	config
 	err      error
 	builders []*ChannelConnectionCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the ChannelConnection entities in the database.
@@ -450,6 +891,7 @@ func (_c *ChannelConnectionCreateBulk) Save(ctx context.Context) ([]*ChannelConn
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -496,6 +938,289 @@ func (_c *ChannelConnectionCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *ChannelConnectionCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.ChannelConnection.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.ChannelConnectionUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *ChannelConnectionCreateBulk) OnConflict(opts ...sql.ConflictOption) *ChannelConnectionUpsertBulk {
+	_c.conflict = opts
+	return &ChannelConnectionUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.ChannelConnection.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *ChannelConnectionCreateBulk) OnConflictColumns(columns ...string) *ChannelConnectionUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &ChannelConnectionUpsertBulk{
+		create: _c,
+	}
+}
+
+// ChannelConnectionUpsertBulk is the builder for "upsert"-ing
+// a bulk of ChannelConnection nodes.
+type ChannelConnectionUpsertBulk struct {
+	create *ChannelConnectionCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.ChannelConnection.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(channelconnection.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *ChannelConnectionUpsertBulk) UpdateNewValues() *ChannelConnectionUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(channelconnection.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(channelconnection.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.Provider(); exists {
+				s.SetIgnore(channelconnection.FieldProvider)
+			}
+			if _, exists := b.mutation.ExternalAccountID(); exists {
+				s.SetIgnore(channelconnection.FieldExternalAccountID)
+			}
+			if _, exists := b.mutation.CreatedByUserID(); exists {
+				s.SetIgnore(channelconnection.FieldCreatedByUserID)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(channelconnection.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.ChannelConnection.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *ChannelConnectionUpsertBulk) Ignore() *ChannelConnectionUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *ChannelConnectionUpsertBulk) DoNothing() *ChannelConnectionUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the ChannelConnectionCreateBulk.OnConflict
+// documentation for more info.
+func (u *ChannelConnectionUpsertBulk) Update(set func(*ChannelConnectionUpsert)) *ChannelConnectionUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&ChannelConnectionUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetPlatform sets the "platform" field.
+func (u *ChannelConnectionUpsertBulk) SetPlatform(v string) *ChannelConnectionUpsertBulk {
+	return u.Update(func(s *ChannelConnectionUpsert) {
+		s.SetPlatform(v)
+	})
+}
+
+// UpdatePlatform sets the "platform" field to the value that was provided on create.
+func (u *ChannelConnectionUpsertBulk) UpdatePlatform() *ChannelConnectionUpsertBulk {
+	return u.Update(func(s *ChannelConnectionUpsert) {
+		s.UpdatePlatform()
+	})
+}
+
+// SetProviderSettings sets the "provider_settings" field.
+func (u *ChannelConnectionUpsertBulk) SetProviderSettings(v map[string]interface{}) *ChannelConnectionUpsertBulk {
+	return u.Update(func(s *ChannelConnectionUpsert) {
+		s.SetProviderSettings(v)
+	})
+}
+
+// UpdateProviderSettings sets the "provider_settings" field to the value that was provided on create.
+func (u *ChannelConnectionUpsertBulk) UpdateProviderSettings() *ChannelConnectionUpsertBulk {
+	return u.Update(func(s *ChannelConnectionUpsert) {
+		s.UpdateProviderSettings()
+	})
+}
+
+// SetSecretReference sets the "secret_reference" field.
+func (u *ChannelConnectionUpsertBulk) SetSecretReference(v string) *ChannelConnectionUpsertBulk {
+	return u.Update(func(s *ChannelConnectionUpsert) {
+		s.SetSecretReference(v)
+	})
+}
+
+// UpdateSecretReference sets the "secret_reference" field to the value that was provided on create.
+func (u *ChannelConnectionUpsertBulk) UpdateSecretReference() *ChannelConnectionUpsertBulk {
+	return u.Update(func(s *ChannelConnectionUpsert) {
+		s.UpdateSecretReference()
+	})
+}
+
+// SetStatus sets the "status" field.
+func (u *ChannelConnectionUpsertBulk) SetStatus(v channelconnection.Status) *ChannelConnectionUpsertBulk {
+	return u.Update(func(s *ChannelConnectionUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *ChannelConnectionUpsertBulk) UpdateStatus() *ChannelConnectionUpsertBulk {
+	return u.Update(func(s *ChannelConnectionUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetDisplayName sets the "display_name" field.
+func (u *ChannelConnectionUpsertBulk) SetDisplayName(v string) *ChannelConnectionUpsertBulk {
+	return u.Update(func(s *ChannelConnectionUpsert) {
+		s.SetDisplayName(v)
+	})
+}
+
+// UpdateDisplayName sets the "display_name" field to the value that was provided on create.
+func (u *ChannelConnectionUpsertBulk) UpdateDisplayName() *ChannelConnectionUpsertBulk {
+	return u.Update(func(s *ChannelConnectionUpsert) {
+		s.UpdateDisplayName()
+	})
+}
+
+// ClearDisplayName clears the value of the "display_name" field.
+func (u *ChannelConnectionUpsertBulk) ClearDisplayName() *ChannelConnectionUpsertBulk {
+	return u.Update(func(s *ChannelConnectionUpsert) {
+		s.ClearDisplayName()
+	})
+}
+
+// SetHandle sets the "handle" field.
+func (u *ChannelConnectionUpsertBulk) SetHandle(v string) *ChannelConnectionUpsertBulk {
+	return u.Update(func(s *ChannelConnectionUpsert) {
+		s.SetHandle(v)
+	})
+}
+
+// UpdateHandle sets the "handle" field to the value that was provided on create.
+func (u *ChannelConnectionUpsertBulk) UpdateHandle() *ChannelConnectionUpsertBulk {
+	return u.Update(func(s *ChannelConnectionUpsert) {
+		s.UpdateHandle()
+	})
+}
+
+// ClearHandle clears the value of the "handle" field.
+func (u *ChannelConnectionUpsertBulk) ClearHandle() *ChannelConnectionUpsertBulk {
+	return u.Update(func(s *ChannelConnectionUpsert) {
+		s.ClearHandle()
+	})
+}
+
+// SetAvatarURL sets the "avatar_url" field.
+func (u *ChannelConnectionUpsertBulk) SetAvatarURL(v string) *ChannelConnectionUpsertBulk {
+	return u.Update(func(s *ChannelConnectionUpsert) {
+		s.SetAvatarURL(v)
+	})
+}
+
+// UpdateAvatarURL sets the "avatar_url" field to the value that was provided on create.
+func (u *ChannelConnectionUpsertBulk) UpdateAvatarURL() *ChannelConnectionUpsertBulk {
+	return u.Update(func(s *ChannelConnectionUpsert) {
+		s.UpdateAvatarURL()
+	})
+}
+
+// ClearAvatarURL clears the value of the "avatar_url" field.
+func (u *ChannelConnectionUpsertBulk) ClearAvatarURL() *ChannelConnectionUpsertBulk {
+	return u.Update(func(s *ChannelConnectionUpsert) {
+		s.ClearAvatarURL()
+	})
+}
+
+// SetSocialSetID sets the "social_set_id" field.
+func (u *ChannelConnectionUpsertBulk) SetSocialSetID(v string) *ChannelConnectionUpsertBulk {
+	return u.Update(func(s *ChannelConnectionUpsert) {
+		s.SetSocialSetID(v)
+	})
+}
+
+// UpdateSocialSetID sets the "social_set_id" field to the value that was provided on create.
+func (u *ChannelConnectionUpsertBulk) UpdateSocialSetID() *ChannelConnectionUpsertBulk {
+	return u.Update(func(s *ChannelConnectionUpsert) {
+		s.UpdateSocialSetID()
+	})
+}
+
+// ClearSocialSetID clears the value of the "social_set_id" field.
+func (u *ChannelConnectionUpsertBulk) ClearSocialSetID() *ChannelConnectionUpsertBulk {
+	return u.Update(func(s *ChannelConnectionUpsert) {
+		s.ClearSocialSetID()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *ChannelConnectionUpsertBulk) SetUpdatedAt(v time.Time) *ChannelConnectionUpsertBulk {
+	return u.Update(func(s *ChannelConnectionUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *ChannelConnectionUpsertBulk) UpdateUpdatedAt() *ChannelConnectionUpsertBulk {
+	return u.Update(func(s *ChannelConnectionUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *ChannelConnectionUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the ChannelConnectionCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for ChannelConnectionCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *ChannelConnectionUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

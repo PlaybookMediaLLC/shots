@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/launchrunstep"
@@ -19,6 +21,7 @@ type LaunchRunStepCreate struct {
 	config
 	mutation *LaunchRunStepMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -295,6 +298,7 @@ func (_c *LaunchRunStepCreate) createSpec() (*LaunchRunStep, *sqlgraph.CreateSpe
 		_node = &LaunchRunStep{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(launchrunstep.Table, sqlgraph.NewFieldSpec(launchrunstep.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -358,11 +362,189 @@ func (_c *LaunchRunStepCreate) createSpec() (*LaunchRunStep, *sqlgraph.CreateSpe
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.LaunchRunStep.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.LaunchRunStepUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *LaunchRunStepCreate) OnConflict(opts ...sql.ConflictOption) *LaunchRunStepUpsertOne {
+	_c.conflict = opts
+	return &LaunchRunStepUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.LaunchRunStep.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *LaunchRunStepCreate) OnConflictColumns(columns ...string) *LaunchRunStepUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &LaunchRunStepUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// LaunchRunStepUpsertOne is the builder for "upsert"-ing
+	//  one LaunchRunStep node.
+	LaunchRunStepUpsertOne struct {
+		create *LaunchRunStepCreate
+	}
+
+	// LaunchRunStepUpsert is the "OnConflict" setter.
+	LaunchRunStepUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.LaunchRunStep.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(launchrunstep.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *LaunchRunStepUpsertOne) UpdateNewValues() *LaunchRunStepUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(launchrunstep.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(launchrunstep.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.RunID(); exists {
+			s.SetIgnore(launchrunstep.FieldRunID)
+		}
+		if _, exists := u.create.mutation.Index(); exists {
+			s.SetIgnore(launchrunstep.FieldIndex)
+		}
+		if _, exists := u.create.mutation.Kind(); exists {
+			s.SetIgnore(launchrunstep.FieldKind)
+		}
+		if _, exists := u.create.mutation.ToolName(); exists {
+			s.SetIgnore(launchrunstep.FieldToolName)
+		}
+		if _, exists := u.create.mutation.Effect(); exists {
+			s.SetIgnore(launchrunstep.FieldEffect)
+		}
+		if _, exists := u.create.mutation.Status(); exists {
+			s.SetIgnore(launchrunstep.FieldStatus)
+		}
+		if _, exists := u.create.mutation.ErrorCode(); exists {
+			s.SetIgnore(launchrunstep.FieldErrorCode)
+		}
+		if _, exists := u.create.mutation.InputSummary(); exists {
+			s.SetIgnore(launchrunstep.FieldInputSummary)
+		}
+		if _, exists := u.create.mutation.OutputSummary(); exists {
+			s.SetIgnore(launchrunstep.FieldOutputSummary)
+		}
+		if _, exists := u.create.mutation.TokensIn(); exists {
+			s.SetIgnore(launchrunstep.FieldTokensIn)
+		}
+		if _, exists := u.create.mutation.TokensOut(); exists {
+			s.SetIgnore(launchrunstep.FieldTokensOut)
+		}
+		if _, exists := u.create.mutation.DurationMs(); exists {
+			s.SetIgnore(launchrunstep.FieldDurationMs)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(launchrunstep.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.LaunchRunStep.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *LaunchRunStepUpsertOne) Ignore() *LaunchRunStepUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *LaunchRunStepUpsertOne) DoNothing() *LaunchRunStepUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the LaunchRunStepCreate.OnConflict
+// documentation for more info.
+func (u *LaunchRunStepUpsertOne) Update(set func(*LaunchRunStepUpsert)) *LaunchRunStepUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&LaunchRunStepUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// Exec executes the query.
+func (u *LaunchRunStepUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for LaunchRunStepCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *LaunchRunStepUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *LaunchRunStepUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: LaunchRunStepUpsertOne.ID is not supported by MySQL driver. Use LaunchRunStepUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *LaunchRunStepUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // LaunchRunStepCreateBulk is the builder for creating many LaunchRunStep entities in bulk.
 type LaunchRunStepCreateBulk struct {
 	config
 	err      error
 	builders []*LaunchRunStepCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the LaunchRunStep entities in the database.
@@ -392,6 +574,7 @@ func (_c *LaunchRunStepCreateBulk) Save(ctx context.Context) ([]*LaunchRunStep, 
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -438,6 +621,162 @@ func (_c *LaunchRunStepCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *LaunchRunStepCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.LaunchRunStep.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.LaunchRunStepUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *LaunchRunStepCreateBulk) OnConflict(opts ...sql.ConflictOption) *LaunchRunStepUpsertBulk {
+	_c.conflict = opts
+	return &LaunchRunStepUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.LaunchRunStep.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *LaunchRunStepCreateBulk) OnConflictColumns(columns ...string) *LaunchRunStepUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &LaunchRunStepUpsertBulk{
+		create: _c,
+	}
+}
+
+// LaunchRunStepUpsertBulk is the builder for "upsert"-ing
+// a bulk of LaunchRunStep nodes.
+type LaunchRunStepUpsertBulk struct {
+	create *LaunchRunStepCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.LaunchRunStep.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(launchrunstep.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *LaunchRunStepUpsertBulk) UpdateNewValues() *LaunchRunStepUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(launchrunstep.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(launchrunstep.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.RunID(); exists {
+				s.SetIgnore(launchrunstep.FieldRunID)
+			}
+			if _, exists := b.mutation.Index(); exists {
+				s.SetIgnore(launchrunstep.FieldIndex)
+			}
+			if _, exists := b.mutation.Kind(); exists {
+				s.SetIgnore(launchrunstep.FieldKind)
+			}
+			if _, exists := b.mutation.ToolName(); exists {
+				s.SetIgnore(launchrunstep.FieldToolName)
+			}
+			if _, exists := b.mutation.Effect(); exists {
+				s.SetIgnore(launchrunstep.FieldEffect)
+			}
+			if _, exists := b.mutation.Status(); exists {
+				s.SetIgnore(launchrunstep.FieldStatus)
+			}
+			if _, exists := b.mutation.ErrorCode(); exists {
+				s.SetIgnore(launchrunstep.FieldErrorCode)
+			}
+			if _, exists := b.mutation.InputSummary(); exists {
+				s.SetIgnore(launchrunstep.FieldInputSummary)
+			}
+			if _, exists := b.mutation.OutputSummary(); exists {
+				s.SetIgnore(launchrunstep.FieldOutputSummary)
+			}
+			if _, exists := b.mutation.TokensIn(); exists {
+				s.SetIgnore(launchrunstep.FieldTokensIn)
+			}
+			if _, exists := b.mutation.TokensOut(); exists {
+				s.SetIgnore(launchrunstep.FieldTokensOut)
+			}
+			if _, exists := b.mutation.DurationMs(); exists {
+				s.SetIgnore(launchrunstep.FieldDurationMs)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(launchrunstep.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.LaunchRunStep.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *LaunchRunStepUpsertBulk) Ignore() *LaunchRunStepUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *LaunchRunStepUpsertBulk) DoNothing() *LaunchRunStepUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the LaunchRunStepCreateBulk.OnConflict
+// documentation for more info.
+func (u *LaunchRunStepUpsertBulk) Update(set func(*LaunchRunStepUpsert)) *LaunchRunStepUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&LaunchRunStepUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// Exec executes the query.
+func (u *LaunchRunStepUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the LaunchRunStepCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for LaunchRunStepCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *LaunchRunStepUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

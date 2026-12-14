@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformautodmrecipient"
@@ -18,6 +20,7 @@ type PlatformAutoDMRecipientCreate struct {
 	config
 	mutation *PlatformAutoDMRecipientMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -145,6 +148,7 @@ func (_c *PlatformAutoDMRecipientCreate) createSpec() (*PlatformAutoDMRecipient,
 		_node = &PlatformAutoDMRecipient{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(platformautodmrecipient.Table, sqlgraph.NewFieldSpec(platformautodmrecipient.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -176,11 +180,303 @@ func (_c *PlatformAutoDMRecipientCreate) createSpec() (*PlatformAutoDMRecipient,
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.PlatformAutoDMRecipient.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.PlatformAutoDMRecipientUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *PlatformAutoDMRecipientCreate) OnConflict(opts ...sql.ConflictOption) *PlatformAutoDMRecipientUpsertOne {
+	_c.conflict = opts
+	return &PlatformAutoDMRecipientUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.PlatformAutoDMRecipient.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *PlatformAutoDMRecipientCreate) OnConflictColumns(columns ...string) *PlatformAutoDMRecipientUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &PlatformAutoDMRecipientUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// PlatformAutoDMRecipientUpsertOne is the builder for "upsert"-ing
+	//  one PlatformAutoDMRecipient node.
+	PlatformAutoDMRecipientUpsertOne struct {
+		create *PlatformAutoDMRecipientCreate
+	}
+
+	// PlatformAutoDMRecipientUpsert is the "OnConflict" setter.
+	PlatformAutoDMRecipientUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetOrganizationID sets the "organization_id" field.
+func (u *PlatformAutoDMRecipientUpsert) SetOrganizationID(v string) *PlatformAutoDMRecipientUpsert {
+	u.Set(platformautodmrecipient.FieldOrganizationID, v)
+	return u
+}
+
+// UpdateOrganizationID sets the "organization_id" field to the value that was provided on create.
+func (u *PlatformAutoDMRecipientUpsert) UpdateOrganizationID() *PlatformAutoDMRecipientUpsert {
+	u.SetExcluded(platformautodmrecipient.FieldOrganizationID)
+	return u
+}
+
+// SetAccountID sets the "account_id" field.
+func (u *PlatformAutoDMRecipientUpsert) SetAccountID(v string) *PlatformAutoDMRecipientUpsert {
+	u.Set(platformautodmrecipient.FieldAccountID, v)
+	return u
+}
+
+// UpdateAccountID sets the "account_id" field to the value that was provided on create.
+func (u *PlatformAutoDMRecipientUpsert) UpdateAccountID() *PlatformAutoDMRecipientUpsert {
+	u.SetExcluded(platformautodmrecipient.FieldAccountID)
+	return u
+}
+
+// SetCampaignID sets the "campaign_id" field.
+func (u *PlatformAutoDMRecipientUpsert) SetCampaignID(v string) *PlatformAutoDMRecipientUpsert {
+	u.Set(platformautodmrecipient.FieldCampaignID, v)
+	return u
+}
+
+// UpdateCampaignID sets the "campaign_id" field to the value that was provided on create.
+func (u *PlatformAutoDMRecipientUpsert) UpdateCampaignID() *PlatformAutoDMRecipientUpsert {
+	u.SetExcluded(platformautodmrecipient.FieldCampaignID)
+	return u
+}
+
+// SetRecipientID sets the "recipient_id" field.
+func (u *PlatformAutoDMRecipientUpsert) SetRecipientID(v string) *PlatformAutoDMRecipientUpsert {
+	u.Set(platformautodmrecipient.FieldRecipientID, v)
+	return u
+}
+
+// UpdateRecipientID sets the "recipient_id" field to the value that was provided on create.
+func (u *PlatformAutoDMRecipientUpsert) UpdateRecipientID() *PlatformAutoDMRecipientUpsert {
+	u.SetExcluded(platformautodmrecipient.FieldRecipientID)
+	return u
+}
+
+// SetSnapshot sets the "snapshot" field.
+func (u *PlatformAutoDMRecipientUpsert) SetSnapshot(v map[string]interface{}) *PlatformAutoDMRecipientUpsert {
+	u.Set(platformautodmrecipient.FieldSnapshot, v)
+	return u
+}
+
+// UpdateSnapshot sets the "snapshot" field to the value that was provided on create.
+func (u *PlatformAutoDMRecipientUpsert) UpdateSnapshot() *PlatformAutoDMRecipientUpsert {
+	u.SetExcluded(platformautodmrecipient.FieldSnapshot)
+	return u
+}
+
+// SetObservedAt sets the "observed_at" field.
+func (u *PlatformAutoDMRecipientUpsert) SetObservedAt(v time.Time) *PlatformAutoDMRecipientUpsert {
+	u.Set(platformautodmrecipient.FieldObservedAt, v)
+	return u
+}
+
+// UpdateObservedAt sets the "observed_at" field to the value that was provided on create.
+func (u *PlatformAutoDMRecipientUpsert) UpdateObservedAt() *PlatformAutoDMRecipientUpsert {
+	u.SetExcluded(platformautodmrecipient.FieldObservedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.PlatformAutoDMRecipient.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(platformautodmrecipient.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *PlatformAutoDMRecipientUpsertOne) UpdateNewValues() *PlatformAutoDMRecipientUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(platformautodmrecipient.FieldID)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.PlatformAutoDMRecipient.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *PlatformAutoDMRecipientUpsertOne) Ignore() *PlatformAutoDMRecipientUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *PlatformAutoDMRecipientUpsertOne) DoNothing() *PlatformAutoDMRecipientUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the PlatformAutoDMRecipientCreate.OnConflict
+// documentation for more info.
+func (u *PlatformAutoDMRecipientUpsertOne) Update(set func(*PlatformAutoDMRecipientUpsert)) *PlatformAutoDMRecipientUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&PlatformAutoDMRecipientUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetOrganizationID sets the "organization_id" field.
+func (u *PlatformAutoDMRecipientUpsertOne) SetOrganizationID(v string) *PlatformAutoDMRecipientUpsertOne {
+	return u.Update(func(s *PlatformAutoDMRecipientUpsert) {
+		s.SetOrganizationID(v)
+	})
+}
+
+// UpdateOrganizationID sets the "organization_id" field to the value that was provided on create.
+func (u *PlatformAutoDMRecipientUpsertOne) UpdateOrganizationID() *PlatformAutoDMRecipientUpsertOne {
+	return u.Update(func(s *PlatformAutoDMRecipientUpsert) {
+		s.UpdateOrganizationID()
+	})
+}
+
+// SetAccountID sets the "account_id" field.
+func (u *PlatformAutoDMRecipientUpsertOne) SetAccountID(v string) *PlatformAutoDMRecipientUpsertOne {
+	return u.Update(func(s *PlatformAutoDMRecipientUpsert) {
+		s.SetAccountID(v)
+	})
+}
+
+// UpdateAccountID sets the "account_id" field to the value that was provided on create.
+func (u *PlatformAutoDMRecipientUpsertOne) UpdateAccountID() *PlatformAutoDMRecipientUpsertOne {
+	return u.Update(func(s *PlatformAutoDMRecipientUpsert) {
+		s.UpdateAccountID()
+	})
+}
+
+// SetCampaignID sets the "campaign_id" field.
+func (u *PlatformAutoDMRecipientUpsertOne) SetCampaignID(v string) *PlatformAutoDMRecipientUpsertOne {
+	return u.Update(func(s *PlatformAutoDMRecipientUpsert) {
+		s.SetCampaignID(v)
+	})
+}
+
+// UpdateCampaignID sets the "campaign_id" field to the value that was provided on create.
+func (u *PlatformAutoDMRecipientUpsertOne) UpdateCampaignID() *PlatformAutoDMRecipientUpsertOne {
+	return u.Update(func(s *PlatformAutoDMRecipientUpsert) {
+		s.UpdateCampaignID()
+	})
+}
+
+// SetRecipientID sets the "recipient_id" field.
+func (u *PlatformAutoDMRecipientUpsertOne) SetRecipientID(v string) *PlatformAutoDMRecipientUpsertOne {
+	return u.Update(func(s *PlatformAutoDMRecipientUpsert) {
+		s.SetRecipientID(v)
+	})
+}
+
+// UpdateRecipientID sets the "recipient_id" field to the value that was provided on create.
+func (u *PlatformAutoDMRecipientUpsertOne) UpdateRecipientID() *PlatformAutoDMRecipientUpsertOne {
+	return u.Update(func(s *PlatformAutoDMRecipientUpsert) {
+		s.UpdateRecipientID()
+	})
+}
+
+// SetSnapshot sets the "snapshot" field.
+func (u *PlatformAutoDMRecipientUpsertOne) SetSnapshot(v map[string]interface{}) *PlatformAutoDMRecipientUpsertOne {
+	return u.Update(func(s *PlatformAutoDMRecipientUpsert) {
+		s.SetSnapshot(v)
+	})
+}
+
+// UpdateSnapshot sets the "snapshot" field to the value that was provided on create.
+func (u *PlatformAutoDMRecipientUpsertOne) UpdateSnapshot() *PlatformAutoDMRecipientUpsertOne {
+	return u.Update(func(s *PlatformAutoDMRecipientUpsert) {
+		s.UpdateSnapshot()
+	})
+}
+
+// SetObservedAt sets the "observed_at" field.
+func (u *PlatformAutoDMRecipientUpsertOne) SetObservedAt(v time.Time) *PlatformAutoDMRecipientUpsertOne {
+	return u.Update(func(s *PlatformAutoDMRecipientUpsert) {
+		s.SetObservedAt(v)
+	})
+}
+
+// UpdateObservedAt sets the "observed_at" field to the value that was provided on create.
+func (u *PlatformAutoDMRecipientUpsertOne) UpdateObservedAt() *PlatformAutoDMRecipientUpsertOne {
+	return u.Update(func(s *PlatformAutoDMRecipientUpsert) {
+		s.UpdateObservedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *PlatformAutoDMRecipientUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for PlatformAutoDMRecipientCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *PlatformAutoDMRecipientUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *PlatformAutoDMRecipientUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: PlatformAutoDMRecipientUpsertOne.ID is not supported by MySQL driver. Use PlatformAutoDMRecipientUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *PlatformAutoDMRecipientUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // PlatformAutoDMRecipientCreateBulk is the builder for creating many PlatformAutoDMRecipient entities in bulk.
 type PlatformAutoDMRecipientCreateBulk struct {
 	config
 	err      error
 	builders []*PlatformAutoDMRecipientCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the PlatformAutoDMRecipient entities in the database.
@@ -209,6 +505,7 @@ func (_c *PlatformAutoDMRecipientCreateBulk) Save(ctx context.Context) ([]*Platf
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -255,6 +552,204 @@ func (_c *PlatformAutoDMRecipientCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *PlatformAutoDMRecipientCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.PlatformAutoDMRecipient.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.PlatformAutoDMRecipientUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *PlatformAutoDMRecipientCreateBulk) OnConflict(opts ...sql.ConflictOption) *PlatformAutoDMRecipientUpsertBulk {
+	_c.conflict = opts
+	return &PlatformAutoDMRecipientUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.PlatformAutoDMRecipient.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *PlatformAutoDMRecipientCreateBulk) OnConflictColumns(columns ...string) *PlatformAutoDMRecipientUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &PlatformAutoDMRecipientUpsertBulk{
+		create: _c,
+	}
+}
+
+// PlatformAutoDMRecipientUpsertBulk is the builder for "upsert"-ing
+// a bulk of PlatformAutoDMRecipient nodes.
+type PlatformAutoDMRecipientUpsertBulk struct {
+	create *PlatformAutoDMRecipientCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.PlatformAutoDMRecipient.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(platformautodmrecipient.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *PlatformAutoDMRecipientUpsertBulk) UpdateNewValues() *PlatformAutoDMRecipientUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(platformautodmrecipient.FieldID)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.PlatformAutoDMRecipient.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *PlatformAutoDMRecipientUpsertBulk) Ignore() *PlatformAutoDMRecipientUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *PlatformAutoDMRecipientUpsertBulk) DoNothing() *PlatformAutoDMRecipientUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the PlatformAutoDMRecipientCreateBulk.OnConflict
+// documentation for more info.
+func (u *PlatformAutoDMRecipientUpsertBulk) Update(set func(*PlatformAutoDMRecipientUpsert)) *PlatformAutoDMRecipientUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&PlatformAutoDMRecipientUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetOrganizationID sets the "organization_id" field.
+func (u *PlatformAutoDMRecipientUpsertBulk) SetOrganizationID(v string) *PlatformAutoDMRecipientUpsertBulk {
+	return u.Update(func(s *PlatformAutoDMRecipientUpsert) {
+		s.SetOrganizationID(v)
+	})
+}
+
+// UpdateOrganizationID sets the "organization_id" field to the value that was provided on create.
+func (u *PlatformAutoDMRecipientUpsertBulk) UpdateOrganizationID() *PlatformAutoDMRecipientUpsertBulk {
+	return u.Update(func(s *PlatformAutoDMRecipientUpsert) {
+		s.UpdateOrganizationID()
+	})
+}
+
+// SetAccountID sets the "account_id" field.
+func (u *PlatformAutoDMRecipientUpsertBulk) SetAccountID(v string) *PlatformAutoDMRecipientUpsertBulk {
+	return u.Update(func(s *PlatformAutoDMRecipientUpsert) {
+		s.SetAccountID(v)
+	})
+}
+
+// UpdateAccountID sets the "account_id" field to the value that was provided on create.
+func (u *PlatformAutoDMRecipientUpsertBulk) UpdateAccountID() *PlatformAutoDMRecipientUpsertBulk {
+	return u.Update(func(s *PlatformAutoDMRecipientUpsert) {
+		s.UpdateAccountID()
+	})
+}
+
+// SetCampaignID sets the "campaign_id" field.
+func (u *PlatformAutoDMRecipientUpsertBulk) SetCampaignID(v string) *PlatformAutoDMRecipientUpsertBulk {
+	return u.Update(func(s *PlatformAutoDMRecipientUpsert) {
+		s.SetCampaignID(v)
+	})
+}
+
+// UpdateCampaignID sets the "campaign_id" field to the value that was provided on create.
+func (u *PlatformAutoDMRecipientUpsertBulk) UpdateCampaignID() *PlatformAutoDMRecipientUpsertBulk {
+	return u.Update(func(s *PlatformAutoDMRecipientUpsert) {
+		s.UpdateCampaignID()
+	})
+}
+
+// SetRecipientID sets the "recipient_id" field.
+func (u *PlatformAutoDMRecipientUpsertBulk) SetRecipientID(v string) *PlatformAutoDMRecipientUpsertBulk {
+	return u.Update(func(s *PlatformAutoDMRecipientUpsert) {
+		s.SetRecipientID(v)
+	})
+}
+
+// UpdateRecipientID sets the "recipient_id" field to the value that was provided on create.
+func (u *PlatformAutoDMRecipientUpsertBulk) UpdateRecipientID() *PlatformAutoDMRecipientUpsertBulk {
+	return u.Update(func(s *PlatformAutoDMRecipientUpsert) {
+		s.UpdateRecipientID()
+	})
+}
+
+// SetSnapshot sets the "snapshot" field.
+func (u *PlatformAutoDMRecipientUpsertBulk) SetSnapshot(v map[string]interface{}) *PlatformAutoDMRecipientUpsertBulk {
+	return u.Update(func(s *PlatformAutoDMRecipientUpsert) {
+		s.SetSnapshot(v)
+	})
+}
+
+// UpdateSnapshot sets the "snapshot" field to the value that was provided on create.
+func (u *PlatformAutoDMRecipientUpsertBulk) UpdateSnapshot() *PlatformAutoDMRecipientUpsertBulk {
+	return u.Update(func(s *PlatformAutoDMRecipientUpsert) {
+		s.UpdateSnapshot()
+	})
+}
+
+// SetObservedAt sets the "observed_at" field.
+func (u *PlatformAutoDMRecipientUpsertBulk) SetObservedAt(v time.Time) *PlatformAutoDMRecipientUpsertBulk {
+	return u.Update(func(s *PlatformAutoDMRecipientUpsert) {
+		s.SetObservedAt(v)
+	})
+}
+
+// UpdateObservedAt sets the "observed_at" field to the value that was provided on create.
+func (u *PlatformAutoDMRecipientUpsertBulk) UpdateObservedAt() *PlatformAutoDMRecipientUpsertBulk {
+	return u.Update(func(s *PlatformAutoDMRecipientUpsert) {
+		s.UpdateObservedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *PlatformAutoDMRecipientUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the PlatformAutoDMRecipientCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for PlatformAutoDMRecipientCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *PlatformAutoDMRecipientUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

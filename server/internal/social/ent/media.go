@@ -64,7 +64,10 @@ type MediaEdges struct {
 	OauthApps []*OAuthApp `json:"oauthApps,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [4]bool
+	loadedTypes      [4]bool
+	namedAgencies    map[string][]*SocialMediaAgency
+	namedUserPicture map[string][]*User
+	namedOauthApps   map[string][]*OAuthApp
 }
 
 // OrganizationOrErr returns the Organization value or an error if the edge
@@ -373,6 +376,78 @@ func (_m *Media) MarshalJSON() ([]byte, error) {
 		w.field("oauthApps", prismaList(_m.Edges.OauthApps))
 	}
 	return w.bytes()
+}
+
+// NamedAgencies returns the Agencies named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *Media) NamedAgencies(name string) ([]*SocialMediaAgency, error) {
+	if _m.Edges.namedAgencies == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedAgencies[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *Media) appendNamedAgencies(name string, edges ...*SocialMediaAgency) {
+	if _m.Edges.namedAgencies == nil {
+		_m.Edges.namedAgencies = make(map[string][]*SocialMediaAgency)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedAgencies[name] = []*SocialMediaAgency{}
+	} else {
+		_m.Edges.namedAgencies[name] = append(_m.Edges.namedAgencies[name], edges...)
+	}
+}
+
+// NamedUserPicture returns the UserPicture named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *Media) NamedUserPicture(name string) ([]*User, error) {
+	if _m.Edges.namedUserPicture == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedUserPicture[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *Media) appendNamedUserPicture(name string, edges ...*User) {
+	if _m.Edges.namedUserPicture == nil {
+		_m.Edges.namedUserPicture = make(map[string][]*User)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedUserPicture[name] = []*User{}
+	} else {
+		_m.Edges.namedUserPicture[name] = append(_m.Edges.namedUserPicture[name], edges...)
+	}
+}
+
+// NamedOauthApps returns the OauthApps named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *Media) NamedOauthApps(name string) ([]*OAuthApp, error) {
+	if _m.Edges.namedOauthApps == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedOauthApps[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *Media) appendNamedOauthApps(name string, edges ...*OAuthApp) {
+	if _m.Edges.namedOauthApps == nil {
+		_m.Edges.namedOauthApps = make(map[string][]*OAuthApp)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedOauthApps[name] = []*OAuthApp{}
+	} else {
+		_m.Edges.namedOauthApps[name] = append(_m.Edges.namedOauthApps[name], edges...)
+	}
 }
 
 // MediaSlice is a parsable slice of Media.

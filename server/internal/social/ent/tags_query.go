@@ -23,14 +23,16 @@ import (
 // TagsQuery is the builder for querying Tags entities.
 type TagsQuery struct {
 	config
-	ctx              *QueryContext
-	order            []tags.OrderOption
-	inters           []Interceptor
-	predicates       []predicate.Tags
-	withOrganization *OrganizationQuery
-	withPostList     *PostQuery
-	withPosts        *TagsPostsQuery
-	modifiers        []func(*sql.Selector)
+	ctx               *QueryContext
+	order             []tags.OrderOption
+	inters            []Interceptor
+	predicates        []predicate.Tags
+	withOrganization  *OrganizationQuery
+	withPostList      *PostQuery
+	withPosts         *TagsPostsQuery
+	modifiers         []func(*sql.Selector)
+	withNamedPostList map[string]*PostQuery
+	withNamedPosts    map[string]*TagsPostsQuery
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -493,6 +495,20 @@ func (_q *TagsQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Tags, e
 			return nil, err
 		}
 	}
+	for name, query := range _q.withNamedPostList {
+		if err := _q.loadPostList(ctx, query, nodes,
+			func(n *Tags) { n.appendNamedPostList(name) },
+			func(n *Tags, e *Post) { n.appendNamedPostList(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedPosts {
+		if err := _q.loadPosts(ctx, query, nodes,
+			func(n *Tags) { n.appendNamedPosts(name) },
+			func(n *Tags, e *TagsPosts) { n.appendNamedPosts(name, e) }); err != nil {
+			return nil, err
+		}
+	}
 	return nodes, nil
 }
 
@@ -737,6 +753,34 @@ func (_q *TagsQuery) ForShare(opts ...sql.LockOption) *TagsQuery {
 func (_q *TagsQuery) Modify(modifiers ...func(s *sql.Selector)) *TagsSelect {
 	_q.modifiers = append(_q.modifiers, modifiers...)
 	return _q.Select()
+}
+
+// WithNamedPostList tells the query-builder to eager-load the nodes that are connected to the "postList"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *TagsQuery) WithNamedPostList(name string, opts ...func(*PostQuery)) *TagsQuery {
+	query := (&PostClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedPostList == nil {
+		_q.withNamedPostList = make(map[string]*PostQuery)
+	}
+	_q.withNamedPostList[name] = query
+	return _q
+}
+
+// WithNamedPosts tells the query-builder to eager-load the nodes that are connected to the "posts"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *TagsQuery) WithNamedPosts(name string, opts ...func(*TagsPostsQuery)) *TagsQuery {
+	query := (&TagsPostsClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedPosts == nil {
+		_q.withNamedPosts = make(map[string]*TagsPostsQuery)
+	}
+	_q.withNamedPosts[name] = query
+	return _q
 }
 
 // TagsGroupBy is the group-by builder for Tags entities.

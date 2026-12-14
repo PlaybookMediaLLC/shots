@@ -101,7 +101,13 @@ type IntegrationEdges struct {
 	Webhooks []*IntegrationsWebhooks `json:"webhooks,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [8]bool
+	loadedTypes          [8]bool
+	namedExisingPlugData map[string][]*ExisingPlugData
+	namedWebhookList     map[string][]*Webhooks
+	namedOrderItems      map[string][]*OrderItems
+	namedPlugs           map[string][]*Plugs
+	namedPosts           map[string][]*Post
+	namedWebhooks        map[string][]*IntegrationsWebhooks
 }
 
 // ExisingPlugDataOrErr returns the ExisingPlugData value or an error if the edge
@@ -633,6 +639,150 @@ func (_m *Integration) MarshalJSON() ([]byte, error) {
 		w.field("webhooks", prismaList(_m.Edges.Webhooks))
 	}
 	return w.bytes()
+}
+
+// NamedExisingPlugData returns the ExisingPlugData named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *Integration) NamedExisingPlugData(name string) ([]*ExisingPlugData, error) {
+	if _m.Edges.namedExisingPlugData == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedExisingPlugData[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *Integration) appendNamedExisingPlugData(name string, edges ...*ExisingPlugData) {
+	if _m.Edges.namedExisingPlugData == nil {
+		_m.Edges.namedExisingPlugData = make(map[string][]*ExisingPlugData)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedExisingPlugData[name] = []*ExisingPlugData{}
+	} else {
+		_m.Edges.namedExisingPlugData[name] = append(_m.Edges.namedExisingPlugData[name], edges...)
+	}
+}
+
+// NamedWebhookList returns the WebhookList named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *Integration) NamedWebhookList(name string) ([]*Webhooks, error) {
+	if _m.Edges.namedWebhookList == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedWebhookList[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *Integration) appendNamedWebhookList(name string, edges ...*Webhooks) {
+	if _m.Edges.namedWebhookList == nil {
+		_m.Edges.namedWebhookList = make(map[string][]*Webhooks)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedWebhookList[name] = []*Webhooks{}
+	} else {
+		_m.Edges.namedWebhookList[name] = append(_m.Edges.namedWebhookList[name], edges...)
+	}
+}
+
+// NamedOrderItems returns the OrderItems named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *Integration) NamedOrderItems(name string) ([]*OrderItems, error) {
+	if _m.Edges.namedOrderItems == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedOrderItems[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *Integration) appendNamedOrderItems(name string, edges ...*OrderItems) {
+	if _m.Edges.namedOrderItems == nil {
+		_m.Edges.namedOrderItems = make(map[string][]*OrderItems)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedOrderItems[name] = []*OrderItems{}
+	} else {
+		_m.Edges.namedOrderItems[name] = append(_m.Edges.namedOrderItems[name], edges...)
+	}
+}
+
+// NamedPlugs returns the Plugs named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *Integration) NamedPlugs(name string) ([]*Plugs, error) {
+	if _m.Edges.namedPlugs == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedPlugs[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *Integration) appendNamedPlugs(name string, edges ...*Plugs) {
+	if _m.Edges.namedPlugs == nil {
+		_m.Edges.namedPlugs = make(map[string][]*Plugs)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedPlugs[name] = []*Plugs{}
+	} else {
+		_m.Edges.namedPlugs[name] = append(_m.Edges.namedPlugs[name], edges...)
+	}
+}
+
+// NamedPosts returns the Posts named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *Integration) NamedPosts(name string) ([]*Post, error) {
+	if _m.Edges.namedPosts == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedPosts[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *Integration) appendNamedPosts(name string, edges ...*Post) {
+	if _m.Edges.namedPosts == nil {
+		_m.Edges.namedPosts = make(map[string][]*Post)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedPosts[name] = []*Post{}
+	} else {
+		_m.Edges.namedPosts[name] = append(_m.Edges.namedPosts[name], edges...)
+	}
+}
+
+// NamedWebhooks returns the Webhooks named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *Integration) NamedWebhooks(name string) ([]*IntegrationsWebhooks, error) {
+	if _m.Edges.namedWebhooks == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedWebhooks[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *Integration) appendNamedWebhooks(name string, edges ...*IntegrationsWebhooks) {
+	if _m.Edges.namedWebhooks == nil {
+		_m.Edges.namedWebhooks = make(map[string][]*IntegrationsWebhooks)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedWebhooks[name] = []*IntegrationsWebhooks{}
+	} else {
+		_m.Edges.namedWebhooks[name] = append(_m.Edges.namedWebhooks[name], edges...)
+	}
 }
 
 // Integrations is a parsable slice of Integration.

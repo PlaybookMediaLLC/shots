@@ -18,8 +18,9 @@ import (
 // SocialInboxReplyUpdate is the builder for updating SocialInboxReply entities.
 type SocialInboxReplyUpdate struct {
 	config
-	hooks    []Hook
-	mutation *SocialInboxReplyMutation
+	hooks     []Hook
+	mutation  *SocialInboxReplyMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the SocialInboxReplyUpdate builder.
@@ -277,6 +278,12 @@ func (_u *SocialInboxReplyUpdate) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *SocialInboxReplyUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *SocialInboxReplyUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *SocialInboxReplyUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -340,6 +347,7 @@ func (_u *SocialInboxReplyUpdate) sqlSave(ctx context.Context) (_node int, err e
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(socialinboxreply.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{socialinboxreply.Label}
@@ -355,9 +363,10 @@ func (_u *SocialInboxReplyUpdate) sqlSave(ctx context.Context) (_node int, err e
 // SocialInboxReplyUpdateOne is the builder for updating a single SocialInboxReply entity.
 type SocialInboxReplyUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *SocialInboxReplyMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *SocialInboxReplyMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetSocialSetID sets the "social_set_id" field.
@@ -622,6 +631,12 @@ func (_u *SocialInboxReplyUpdateOne) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *SocialInboxReplyUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *SocialInboxReplyUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *SocialInboxReplyUpdateOne) sqlSave(ctx context.Context) (_node *SocialInboxReply, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -702,6 +717,7 @@ func (_u *SocialInboxReplyUpdateOne) sqlSave(ctx context.Context) (_node *Social
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(socialinboxreply.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &SocialInboxReply{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

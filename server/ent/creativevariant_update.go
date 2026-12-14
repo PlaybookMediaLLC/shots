@@ -19,8 +19,9 @@ import (
 // CreativeVariantUpdate is the builder for updating CreativeVariant entities.
 type CreativeVariantUpdate struct {
 	config
-	hooks    []Hook
-	mutation *CreativeVariantMutation
+	hooks     []Hook
+	mutation  *CreativeVariantMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the CreativeVariantUpdate builder.
@@ -128,6 +129,12 @@ func (_u *CreativeVariantUpdate) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *CreativeVariantUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *CreativeVariantUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *CreativeVariantUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -190,6 +197,7 @@ func (_u *CreativeVariantUpdate) sqlSave(ctx context.Context) (_node int, err er
 		}
 		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{creativevariant.Label}
@@ -205,9 +213,10 @@ func (_u *CreativeVariantUpdate) sqlSave(ctx context.Context) (_node int, err er
 // CreativeVariantUpdateOne is the builder for updating a single CreativeVariant entity.
 type CreativeVariantUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *CreativeVariantMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *CreativeVariantMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetStatus sets the "status" field.
@@ -322,6 +331,12 @@ func (_u *CreativeVariantUpdateOne) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *CreativeVariantUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *CreativeVariantUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *CreativeVariantUpdateOne) sqlSave(ctx context.Context) (_node *CreativeVariant, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -401,6 +416,7 @@ func (_u *CreativeVariantUpdateOne) sqlSave(ctx context.Context) (_node *Creativ
 		}
 		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &CreativeVariant{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

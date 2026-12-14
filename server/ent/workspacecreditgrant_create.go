@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/workspacecreditgrant"
@@ -18,6 +20,7 @@ type WorkspaceCreditGrantCreate struct {
 	config
 	mutation *WorkspaceCreditGrantMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -162,6 +165,7 @@ func (_c *WorkspaceCreditGrantCreate) createSpec() (*WorkspaceCreditGrant, *sqlg
 		_node = &WorkspaceCreditGrant{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(workspacecreditgrant.Table, sqlgraph.NewFieldSpec(workspacecreditgrant.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -193,11 +197,201 @@ func (_c *WorkspaceCreditGrantCreate) createSpec() (*WorkspaceCreditGrant, *sqlg
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.WorkspaceCreditGrant.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.WorkspaceCreditGrantUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *WorkspaceCreditGrantCreate) OnConflict(opts ...sql.ConflictOption) *WorkspaceCreditGrantUpsertOne {
+	_c.conflict = opts
+	return &WorkspaceCreditGrantUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.WorkspaceCreditGrant.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *WorkspaceCreditGrantCreate) OnConflictColumns(columns ...string) *WorkspaceCreditGrantUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &WorkspaceCreditGrantUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// WorkspaceCreditGrantUpsertOne is the builder for "upsert"-ing
+	//  one WorkspaceCreditGrant node.
+	WorkspaceCreditGrantUpsertOne struct {
+		create *WorkspaceCreditGrantCreate
+	}
+
+	// WorkspaceCreditGrantUpsert is the "OnConflict" setter.
+	WorkspaceCreditGrantUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetRemaining sets the "remaining" field.
+func (u *WorkspaceCreditGrantUpsert) SetRemaining(v int) *WorkspaceCreditGrantUpsert {
+	u.Set(workspacecreditgrant.FieldRemaining, v)
+	return u
+}
+
+// UpdateRemaining sets the "remaining" field to the value that was provided on create.
+func (u *WorkspaceCreditGrantUpsert) UpdateRemaining() *WorkspaceCreditGrantUpsert {
+	u.SetExcluded(workspacecreditgrant.FieldRemaining)
+	return u
+}
+
+// AddRemaining adds v to the "remaining" field.
+func (u *WorkspaceCreditGrantUpsert) AddRemaining(v int) *WorkspaceCreditGrantUpsert {
+	u.Add(workspacecreditgrant.FieldRemaining, v)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.WorkspaceCreditGrant.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(workspacecreditgrant.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *WorkspaceCreditGrantUpsertOne) UpdateNewValues() *WorkspaceCreditGrantUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(workspacecreditgrant.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(workspacecreditgrant.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.Provider(); exists {
+			s.SetIgnore(workspacecreditgrant.FieldProvider)
+		}
+		if _, exists := u.create.mutation.Reference(); exists {
+			s.SetIgnore(workspacecreditgrant.FieldReference)
+		}
+		if _, exists := u.create.mutation.Credits(); exists {
+			s.SetIgnore(workspacecreditgrant.FieldCredits)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(workspacecreditgrant.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.WorkspaceCreditGrant.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *WorkspaceCreditGrantUpsertOne) Ignore() *WorkspaceCreditGrantUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *WorkspaceCreditGrantUpsertOne) DoNothing() *WorkspaceCreditGrantUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the WorkspaceCreditGrantCreate.OnConflict
+// documentation for more info.
+func (u *WorkspaceCreditGrantUpsertOne) Update(set func(*WorkspaceCreditGrantUpsert)) *WorkspaceCreditGrantUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&WorkspaceCreditGrantUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetRemaining sets the "remaining" field.
+func (u *WorkspaceCreditGrantUpsertOne) SetRemaining(v int) *WorkspaceCreditGrantUpsertOne {
+	return u.Update(func(s *WorkspaceCreditGrantUpsert) {
+		s.SetRemaining(v)
+	})
+}
+
+// AddRemaining adds v to the "remaining" field.
+func (u *WorkspaceCreditGrantUpsertOne) AddRemaining(v int) *WorkspaceCreditGrantUpsertOne {
+	return u.Update(func(s *WorkspaceCreditGrantUpsert) {
+		s.AddRemaining(v)
+	})
+}
+
+// UpdateRemaining sets the "remaining" field to the value that was provided on create.
+func (u *WorkspaceCreditGrantUpsertOne) UpdateRemaining() *WorkspaceCreditGrantUpsertOne {
+	return u.Update(func(s *WorkspaceCreditGrantUpsert) {
+		s.UpdateRemaining()
+	})
+}
+
+// Exec executes the query.
+func (u *WorkspaceCreditGrantUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for WorkspaceCreditGrantCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *WorkspaceCreditGrantUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *WorkspaceCreditGrantUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: WorkspaceCreditGrantUpsertOne.ID is not supported by MySQL driver. Use WorkspaceCreditGrantUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *WorkspaceCreditGrantUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // WorkspaceCreditGrantCreateBulk is the builder for creating many WorkspaceCreditGrant entities in bulk.
 type WorkspaceCreditGrantCreateBulk struct {
 	config
 	err      error
 	builders []*WorkspaceCreditGrantCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the WorkspaceCreditGrant entities in the database.
@@ -227,6 +421,7 @@ func (_c *WorkspaceCreditGrantCreateBulk) Save(ctx context.Context) ([]*Workspac
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -273,6 +468,156 @@ func (_c *WorkspaceCreditGrantCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *WorkspaceCreditGrantCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.WorkspaceCreditGrant.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.WorkspaceCreditGrantUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *WorkspaceCreditGrantCreateBulk) OnConflict(opts ...sql.ConflictOption) *WorkspaceCreditGrantUpsertBulk {
+	_c.conflict = opts
+	return &WorkspaceCreditGrantUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.WorkspaceCreditGrant.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *WorkspaceCreditGrantCreateBulk) OnConflictColumns(columns ...string) *WorkspaceCreditGrantUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &WorkspaceCreditGrantUpsertBulk{
+		create: _c,
+	}
+}
+
+// WorkspaceCreditGrantUpsertBulk is the builder for "upsert"-ing
+// a bulk of WorkspaceCreditGrant nodes.
+type WorkspaceCreditGrantUpsertBulk struct {
+	create *WorkspaceCreditGrantCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.WorkspaceCreditGrant.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(workspacecreditgrant.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *WorkspaceCreditGrantUpsertBulk) UpdateNewValues() *WorkspaceCreditGrantUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(workspacecreditgrant.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(workspacecreditgrant.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.Provider(); exists {
+				s.SetIgnore(workspacecreditgrant.FieldProvider)
+			}
+			if _, exists := b.mutation.Reference(); exists {
+				s.SetIgnore(workspacecreditgrant.FieldReference)
+			}
+			if _, exists := b.mutation.Credits(); exists {
+				s.SetIgnore(workspacecreditgrant.FieldCredits)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(workspacecreditgrant.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.WorkspaceCreditGrant.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *WorkspaceCreditGrantUpsertBulk) Ignore() *WorkspaceCreditGrantUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *WorkspaceCreditGrantUpsertBulk) DoNothing() *WorkspaceCreditGrantUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the WorkspaceCreditGrantCreateBulk.OnConflict
+// documentation for more info.
+func (u *WorkspaceCreditGrantUpsertBulk) Update(set func(*WorkspaceCreditGrantUpsert)) *WorkspaceCreditGrantUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&WorkspaceCreditGrantUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetRemaining sets the "remaining" field.
+func (u *WorkspaceCreditGrantUpsertBulk) SetRemaining(v int) *WorkspaceCreditGrantUpsertBulk {
+	return u.Update(func(s *WorkspaceCreditGrantUpsert) {
+		s.SetRemaining(v)
+	})
+}
+
+// AddRemaining adds v to the "remaining" field.
+func (u *WorkspaceCreditGrantUpsertBulk) AddRemaining(v int) *WorkspaceCreditGrantUpsertBulk {
+	return u.Update(func(s *WorkspaceCreditGrantUpsert) {
+		s.AddRemaining(v)
+	})
+}
+
+// UpdateRemaining sets the "remaining" field to the value that was provided on create.
+func (u *WorkspaceCreditGrantUpsertBulk) UpdateRemaining() *WorkspaceCreditGrantUpsertBulk {
+	return u.Update(func(s *WorkspaceCreditGrantUpsert) {
+		s.UpdateRemaining()
+	})
+}
+
+// Exec executes the query.
+func (u *WorkspaceCreditGrantUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the WorkspaceCreditGrantCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for WorkspaceCreditGrantCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *WorkspaceCreditGrantUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

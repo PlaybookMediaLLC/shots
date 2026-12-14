@@ -19,8 +19,9 @@ import (
 // IntegrationConnectionUpdate is the builder for updating IntegrationConnection entities.
 type IntegrationConnectionUpdate struct {
 	config
-	hooks    []Hook
-	mutation *IntegrationConnectionMutation
+	hooks     []Hook
+	mutation  *IntegrationConnectionMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the IntegrationConnectionUpdate builder.
@@ -156,6 +157,12 @@ func (_u *IntegrationConnectionUpdate) defaults() {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *IntegrationConnectionUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *IntegrationConnectionUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *IntegrationConnectionUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(integrationconnection.Table, integrationconnection.Columns, sqlgraph.NewFieldSpec(integrationconnection.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -194,6 +201,7 @@ func (_u *IntegrationConnectionUpdate) sqlSave(ctx context.Context) (_node int, 
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(integrationconnection.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{integrationconnection.Label}
@@ -209,9 +217,10 @@ func (_u *IntegrationConnectionUpdate) sqlSave(ctx context.Context) (_node int, 
 // IntegrationConnectionUpdateOne is the builder for updating a single IntegrationConnection entity.
 type IntegrationConnectionUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *IntegrationConnectionMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *IntegrationConnectionMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetDisplayName sets the "display_name" field.
@@ -354,6 +363,12 @@ func (_u *IntegrationConnectionUpdateOne) defaults() {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *IntegrationConnectionUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *IntegrationConnectionUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *IntegrationConnectionUpdateOne) sqlSave(ctx context.Context) (_node *IntegrationConnection, err error) {
 	_spec := sqlgraph.NewUpdateSpec(integrationconnection.Table, integrationconnection.Columns, sqlgraph.NewFieldSpec(integrationconnection.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -409,6 +424,7 @@ func (_u *IntegrationConnectionUpdateOne) sqlSave(ctx context.Context) (_node *I
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(integrationconnection.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &IntegrationConnection{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

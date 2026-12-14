@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"entgo.io/ent/dialect"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/database"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/migrations"
@@ -22,9 +23,23 @@ func init() {
 	time.Local = time.UTC
 }
 
+// NewClient constructs a social Ent client over an arbitrary test driver
+// through the canonical database.NewClient factory so runtime hooks,
+// interceptors, and schema registration match production.
+func NewClient(driver dialect.Driver, opts ...database.ClientOption) *ent.Client {
+	return database.NewClient(driver, opts...)
+}
+
 // Open creates a fresh database for the test, applies the social migrations,
 // and drops it when the test ends.
 func Open(t *testing.T) *ent.Client {
+	t.Helper()
+	return OpenWithOptions(t)
+}
+
+// OpenWithOptions creates a fresh migrated test database and constructs its
+// Ent client through database.OpenWithOptions -> database.NewClient.
+func OpenWithOptions(t *testing.T, opts ...database.ClientOption) *ent.Client {
 	t.Helper()
 	base := os.Getenv("SOCIAL_TEST_DATABASE_URL")
 	if base == "" {
@@ -46,7 +61,7 @@ func Open(t *testing.T) *ent.Client {
 		t.Fatal(err)
 	}
 	url := replaceDatabase(base, name)
-	db, err := database.Open(ctx, url)
+	db, err := database.OpenWithOptions(ctx, url, opts...)
 	if err != nil {
 		t.Fatal(err)
 	}

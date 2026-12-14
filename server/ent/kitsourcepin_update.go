@@ -17,8 +17,9 @@ import (
 // KitSourcePinUpdate is the builder for updating KitSourcePin entities.
 type KitSourcePinUpdate struct {
 	config
-	hooks    []Hook
-	mutation *KitSourcePinMutation
+	hooks     []Hook
+	mutation  *KitSourcePinMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the KitSourcePinUpdate builder.
@@ -59,6 +60,12 @@ func (_u *KitSourcePinUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *KitSourcePinUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *KitSourcePinUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *KitSourcePinUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(kitsourcepin.Table, kitsourcepin.Columns, sqlgraph.NewFieldSpec(kitsourcepin.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -68,6 +75,7 @@ func (_u *KitSourcePinUpdate) sqlSave(ctx context.Context) (_node int, err error
 			}
 		}
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{kitsourcepin.Label}
@@ -83,9 +91,10 @@ func (_u *KitSourcePinUpdate) sqlSave(ctx context.Context) (_node int, err error
 // KitSourcePinUpdateOne is the builder for updating a single KitSourcePin entity.
 type KitSourcePinUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *KitSourcePinMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *KitSourcePinMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Mutation returns the KitSourcePinMutation object of the builder.
@@ -133,6 +142,12 @@ func (_u *KitSourcePinUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *KitSourcePinUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *KitSourcePinUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *KitSourcePinUpdateOne) sqlSave(ctx context.Context) (_node *KitSourcePin, err error) {
 	_spec := sqlgraph.NewUpdateSpec(kitsourcepin.Table, kitsourcepin.Columns, sqlgraph.NewFieldSpec(kitsourcepin.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -159,6 +174,7 @@ func (_u *KitSourcePinUpdateOne) sqlSave(ctx context.Context) (_node *KitSourceP
 			}
 		}
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &KitSourcePin{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

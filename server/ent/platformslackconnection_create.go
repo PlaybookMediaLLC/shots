@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformslackconnection"
@@ -18,6 +20,7 @@ type PlatformSlackConnectionCreate struct {
 	config
 	mutation *PlatformSlackConnectionMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -156,6 +159,7 @@ func (_c *PlatformSlackConnectionCreate) createSpec() (*PlatformSlackConnection,
 		_node = &PlatformSlackConnection{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(platformslackconnection.Table, sqlgraph.NewFieldSpec(platformslackconnection.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -179,11 +183,251 @@ func (_c *PlatformSlackConnectionCreate) createSpec() (*PlatformSlackConnection,
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.PlatformSlackConnection.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.PlatformSlackConnectionUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *PlatformSlackConnectionCreate) OnConflict(opts ...sql.ConflictOption) *PlatformSlackConnectionUpsertOne {
+	_c.conflict = opts
+	return &PlatformSlackConnectionUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.PlatformSlackConnection.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *PlatformSlackConnectionCreate) OnConflictColumns(columns ...string) *PlatformSlackConnectionUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &PlatformSlackConnectionUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// PlatformSlackConnectionUpsertOne is the builder for "upsert"-ing
+	//  one PlatformSlackConnection node.
+	PlatformSlackConnectionUpsertOne struct {
+		create *PlatformSlackConnectionCreate
+	}
+
+	// PlatformSlackConnectionUpsert is the "OnConflict" setter.
+	PlatformSlackConnectionUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetOrganizationID sets the "organization_id" field.
+func (u *PlatformSlackConnectionUpsert) SetOrganizationID(v string) *PlatformSlackConnectionUpsert {
+	u.Set(platformslackconnection.FieldOrganizationID, v)
+	return u
+}
+
+// UpdateOrganizationID sets the "organization_id" field to the value that was provided on create.
+func (u *PlatformSlackConnectionUpsert) UpdateOrganizationID() *PlatformSlackConnectionUpsert {
+	u.SetExcluded(platformslackconnection.FieldOrganizationID)
+	return u
+}
+
+// SetInstallationID sets the "installation_id" field.
+func (u *PlatformSlackConnectionUpsert) SetInstallationID(v string) *PlatformSlackConnectionUpsert {
+	u.Set(platformslackconnection.FieldInstallationID, v)
+	return u
+}
+
+// UpdateInstallationID sets the "installation_id" field to the value that was provided on create.
+func (u *PlatformSlackConnectionUpsert) UpdateInstallationID() *PlatformSlackConnectionUpsert {
+	u.SetExcluded(platformslackconnection.FieldInstallationID)
+	return u
+}
+
+// SetLegacySocialID sets the "legacy_social_id" field.
+func (u *PlatformSlackConnectionUpsert) SetLegacySocialID(v string) *PlatformSlackConnectionUpsert {
+	u.Set(platformslackconnection.FieldLegacySocialID, v)
+	return u
+}
+
+// UpdateLegacySocialID sets the "legacy_social_id" field to the value that was provided on create.
+func (u *PlatformSlackConnectionUpsert) UpdateLegacySocialID() *PlatformSlackConnectionUpsert {
+	u.SetExcluded(platformslackconnection.FieldLegacySocialID)
+	return u
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (u *PlatformSlackConnectionUpsert) SetCreatedAt(v time.Time) *PlatformSlackConnectionUpsert {
+	u.Set(platformslackconnection.FieldCreatedAt, v)
+	return u
+}
+
+// UpdateCreatedAt sets the "created_at" field to the value that was provided on create.
+func (u *PlatformSlackConnectionUpsert) UpdateCreatedAt() *PlatformSlackConnectionUpsert {
+	u.SetExcluded(platformslackconnection.FieldCreatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.PlatformSlackConnection.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(platformslackconnection.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *PlatformSlackConnectionUpsertOne) UpdateNewValues() *PlatformSlackConnectionUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(platformslackconnection.FieldID)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.PlatformSlackConnection.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *PlatformSlackConnectionUpsertOne) Ignore() *PlatformSlackConnectionUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *PlatformSlackConnectionUpsertOne) DoNothing() *PlatformSlackConnectionUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the PlatformSlackConnectionCreate.OnConflict
+// documentation for more info.
+func (u *PlatformSlackConnectionUpsertOne) Update(set func(*PlatformSlackConnectionUpsert)) *PlatformSlackConnectionUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&PlatformSlackConnectionUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetOrganizationID sets the "organization_id" field.
+func (u *PlatformSlackConnectionUpsertOne) SetOrganizationID(v string) *PlatformSlackConnectionUpsertOne {
+	return u.Update(func(s *PlatformSlackConnectionUpsert) {
+		s.SetOrganizationID(v)
+	})
+}
+
+// UpdateOrganizationID sets the "organization_id" field to the value that was provided on create.
+func (u *PlatformSlackConnectionUpsertOne) UpdateOrganizationID() *PlatformSlackConnectionUpsertOne {
+	return u.Update(func(s *PlatformSlackConnectionUpsert) {
+		s.UpdateOrganizationID()
+	})
+}
+
+// SetInstallationID sets the "installation_id" field.
+func (u *PlatformSlackConnectionUpsertOne) SetInstallationID(v string) *PlatformSlackConnectionUpsertOne {
+	return u.Update(func(s *PlatformSlackConnectionUpsert) {
+		s.SetInstallationID(v)
+	})
+}
+
+// UpdateInstallationID sets the "installation_id" field to the value that was provided on create.
+func (u *PlatformSlackConnectionUpsertOne) UpdateInstallationID() *PlatformSlackConnectionUpsertOne {
+	return u.Update(func(s *PlatformSlackConnectionUpsert) {
+		s.UpdateInstallationID()
+	})
+}
+
+// SetLegacySocialID sets the "legacy_social_id" field.
+func (u *PlatformSlackConnectionUpsertOne) SetLegacySocialID(v string) *PlatformSlackConnectionUpsertOne {
+	return u.Update(func(s *PlatformSlackConnectionUpsert) {
+		s.SetLegacySocialID(v)
+	})
+}
+
+// UpdateLegacySocialID sets the "legacy_social_id" field to the value that was provided on create.
+func (u *PlatformSlackConnectionUpsertOne) UpdateLegacySocialID() *PlatformSlackConnectionUpsertOne {
+	return u.Update(func(s *PlatformSlackConnectionUpsert) {
+		s.UpdateLegacySocialID()
+	})
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (u *PlatformSlackConnectionUpsertOne) SetCreatedAt(v time.Time) *PlatformSlackConnectionUpsertOne {
+	return u.Update(func(s *PlatformSlackConnectionUpsert) {
+		s.SetCreatedAt(v)
+	})
+}
+
+// UpdateCreatedAt sets the "created_at" field to the value that was provided on create.
+func (u *PlatformSlackConnectionUpsertOne) UpdateCreatedAt() *PlatformSlackConnectionUpsertOne {
+	return u.Update(func(s *PlatformSlackConnectionUpsert) {
+		s.UpdateCreatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *PlatformSlackConnectionUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for PlatformSlackConnectionCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *PlatformSlackConnectionUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *PlatformSlackConnectionUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: PlatformSlackConnectionUpsertOne.ID is not supported by MySQL driver. Use PlatformSlackConnectionUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *PlatformSlackConnectionUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // PlatformSlackConnectionCreateBulk is the builder for creating many PlatformSlackConnection entities in bulk.
 type PlatformSlackConnectionCreateBulk struct {
 	config
 	err      error
 	builders []*PlatformSlackConnectionCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the PlatformSlackConnection entities in the database.
@@ -213,6 +457,7 @@ func (_c *PlatformSlackConnectionCreateBulk) Save(ctx context.Context) ([]*Platf
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -259,6 +504,176 @@ func (_c *PlatformSlackConnectionCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *PlatformSlackConnectionCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.PlatformSlackConnection.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.PlatformSlackConnectionUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *PlatformSlackConnectionCreateBulk) OnConflict(opts ...sql.ConflictOption) *PlatformSlackConnectionUpsertBulk {
+	_c.conflict = opts
+	return &PlatformSlackConnectionUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.PlatformSlackConnection.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *PlatformSlackConnectionCreateBulk) OnConflictColumns(columns ...string) *PlatformSlackConnectionUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &PlatformSlackConnectionUpsertBulk{
+		create: _c,
+	}
+}
+
+// PlatformSlackConnectionUpsertBulk is the builder for "upsert"-ing
+// a bulk of PlatformSlackConnection nodes.
+type PlatformSlackConnectionUpsertBulk struct {
+	create *PlatformSlackConnectionCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.PlatformSlackConnection.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(platformslackconnection.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *PlatformSlackConnectionUpsertBulk) UpdateNewValues() *PlatformSlackConnectionUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(platformslackconnection.FieldID)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.PlatformSlackConnection.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *PlatformSlackConnectionUpsertBulk) Ignore() *PlatformSlackConnectionUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *PlatformSlackConnectionUpsertBulk) DoNothing() *PlatformSlackConnectionUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the PlatformSlackConnectionCreateBulk.OnConflict
+// documentation for more info.
+func (u *PlatformSlackConnectionUpsertBulk) Update(set func(*PlatformSlackConnectionUpsert)) *PlatformSlackConnectionUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&PlatformSlackConnectionUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetOrganizationID sets the "organization_id" field.
+func (u *PlatformSlackConnectionUpsertBulk) SetOrganizationID(v string) *PlatformSlackConnectionUpsertBulk {
+	return u.Update(func(s *PlatformSlackConnectionUpsert) {
+		s.SetOrganizationID(v)
+	})
+}
+
+// UpdateOrganizationID sets the "organization_id" field to the value that was provided on create.
+func (u *PlatformSlackConnectionUpsertBulk) UpdateOrganizationID() *PlatformSlackConnectionUpsertBulk {
+	return u.Update(func(s *PlatformSlackConnectionUpsert) {
+		s.UpdateOrganizationID()
+	})
+}
+
+// SetInstallationID sets the "installation_id" field.
+func (u *PlatformSlackConnectionUpsertBulk) SetInstallationID(v string) *PlatformSlackConnectionUpsertBulk {
+	return u.Update(func(s *PlatformSlackConnectionUpsert) {
+		s.SetInstallationID(v)
+	})
+}
+
+// UpdateInstallationID sets the "installation_id" field to the value that was provided on create.
+func (u *PlatformSlackConnectionUpsertBulk) UpdateInstallationID() *PlatformSlackConnectionUpsertBulk {
+	return u.Update(func(s *PlatformSlackConnectionUpsert) {
+		s.UpdateInstallationID()
+	})
+}
+
+// SetLegacySocialID sets the "legacy_social_id" field.
+func (u *PlatformSlackConnectionUpsertBulk) SetLegacySocialID(v string) *PlatformSlackConnectionUpsertBulk {
+	return u.Update(func(s *PlatformSlackConnectionUpsert) {
+		s.SetLegacySocialID(v)
+	})
+}
+
+// UpdateLegacySocialID sets the "legacy_social_id" field to the value that was provided on create.
+func (u *PlatformSlackConnectionUpsertBulk) UpdateLegacySocialID() *PlatformSlackConnectionUpsertBulk {
+	return u.Update(func(s *PlatformSlackConnectionUpsert) {
+		s.UpdateLegacySocialID()
+	})
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (u *PlatformSlackConnectionUpsertBulk) SetCreatedAt(v time.Time) *PlatformSlackConnectionUpsertBulk {
+	return u.Update(func(s *PlatformSlackConnectionUpsert) {
+		s.SetCreatedAt(v)
+	})
+}
+
+// UpdateCreatedAt sets the "created_at" field to the value that was provided on create.
+func (u *PlatformSlackConnectionUpsertBulk) UpdateCreatedAt() *PlatformSlackConnectionUpsertBulk {
+	return u.Update(func(s *PlatformSlackConnectionUpsert) {
+		s.UpdateCreatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *PlatformSlackConnectionUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the PlatformSlackConnectionCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for PlatformSlackConnectionCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *PlatformSlackConnectionUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

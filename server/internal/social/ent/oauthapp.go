@@ -63,7 +63,9 @@ type OAuthAppEdges struct {
 	SelfHostedAuthorizations []*OAuthSelfHostedAuthorization `json:"selfHostedAuthorizations,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [4]bool
+	loadedTypes                   [4]bool
+	namedAuthorizations           map[string][]*OAuthAuthorization
+	namedSelfHostedAuthorizations map[string][]*OAuthSelfHostedAuthorization
 }
 
 // OrganizationOrErr returns the Organization value or an error if the edge
@@ -363,6 +365,54 @@ func (_m *OAuthApp) MarshalJSON() ([]byte, error) {
 		w.field("selfHostedAuthorizations", prismaList(_m.Edges.SelfHostedAuthorizations))
 	}
 	return w.bytes()
+}
+
+// NamedAuthorizations returns the Authorizations named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *OAuthApp) NamedAuthorizations(name string) ([]*OAuthAuthorization, error) {
+	if _m.Edges.namedAuthorizations == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedAuthorizations[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *OAuthApp) appendNamedAuthorizations(name string, edges ...*OAuthAuthorization) {
+	if _m.Edges.namedAuthorizations == nil {
+		_m.Edges.namedAuthorizations = make(map[string][]*OAuthAuthorization)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedAuthorizations[name] = []*OAuthAuthorization{}
+	} else {
+		_m.Edges.namedAuthorizations[name] = append(_m.Edges.namedAuthorizations[name], edges...)
+	}
+}
+
+// NamedSelfHostedAuthorizations returns the SelfHostedAuthorizations named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *OAuthApp) NamedSelfHostedAuthorizations(name string) ([]*OAuthSelfHostedAuthorization, error) {
+	if _m.Edges.namedSelfHostedAuthorizations == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedSelfHostedAuthorizations[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *OAuthApp) appendNamedSelfHostedAuthorizations(name string, edges ...*OAuthSelfHostedAuthorization) {
+	if _m.Edges.namedSelfHostedAuthorizations == nil {
+		_m.Edges.namedSelfHostedAuthorizations = make(map[string][]*OAuthSelfHostedAuthorization)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedSelfHostedAuthorizations[name] = []*OAuthSelfHostedAuthorization{}
+	} else {
+		_m.Edges.namedSelfHostedAuthorizations[name] = append(_m.Edges.namedSelfHostedAuthorizations[name], edges...)
+	}
 }
 
 // OAuthApps is a parsable slice of OAuthApp.

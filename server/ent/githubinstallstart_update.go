@@ -18,8 +18,9 @@ import (
 // GitHubInstallStartUpdate is the builder for updating GitHubInstallStart entities.
 type GitHubInstallStartUpdate struct {
 	config
-	hooks    []Hook
-	mutation *GitHubInstallStartMutation
+	hooks     []Hook
+	mutation  *GitHubInstallStartMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the GitHubInstallStartUpdate builder.
@@ -78,6 +79,12 @@ func (_u *GitHubInstallStartUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *GitHubInstallStartUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *GitHubInstallStartUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *GitHubInstallStartUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(githubinstallstart.Table, githubinstallstart.Columns, sqlgraph.NewFieldSpec(githubinstallstart.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -98,6 +105,7 @@ func (_u *GitHubInstallStartUpdate) sqlSave(ctx context.Context) (_node int, err
 	if _u.mutation.InstallationIdsCleared() {
 		_spec.ClearField(githubinstallstart.FieldInstallationIds, field.TypeJSON)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{githubinstallstart.Label}
@@ -113,9 +121,10 @@ func (_u *GitHubInstallStartUpdate) sqlSave(ctx context.Context) (_node int, err
 // GitHubInstallStartUpdateOne is the builder for updating a single GitHubInstallStart entity.
 type GitHubInstallStartUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *GitHubInstallStartMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *GitHubInstallStartMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetInstallationIds sets the "installation_ids" field.
@@ -181,6 +190,12 @@ func (_u *GitHubInstallStartUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *GitHubInstallStartUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *GitHubInstallStartUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *GitHubInstallStartUpdateOne) sqlSave(ctx context.Context) (_node *GitHubInstallStart, err error) {
 	_spec := sqlgraph.NewUpdateSpec(githubinstallstart.Table, githubinstallstart.Columns, sqlgraph.NewFieldSpec(githubinstallstart.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -218,6 +233,7 @@ func (_u *GitHubInstallStartUpdateOne) sqlSave(ctx context.Context) (_node *GitH
 	if _u.mutation.InstallationIdsCleared() {
 		_spec.ClearField(githubinstallstart.FieldInstallationIds, field.TypeJSON)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &GitHubInstallStart{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

@@ -18,8 +18,9 @@ import (
 // ContentAngleUpdate is the builder for updating ContentAngle entities.
 type ContentAngleUpdate struct {
 	config
-	hooks    []Hook
-	mutation *ContentAngleMutation
+	hooks     []Hook
+	mutation  *ContentAngleMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the ContentAngleUpdate builder.
@@ -124,6 +125,12 @@ func (_u *ContentAngleUpdate) defaults() {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *ContentAngleUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ContentAngleUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *ContentAngleUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(contentangle.Table, contentangle.Columns, sqlgraph.NewFieldSpec(contentangle.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -148,6 +155,7 @@ func (_u *ContentAngleUpdate) sqlSave(ctx context.Context) (_node int, err error
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(contentangle.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{contentangle.Label}
@@ -163,9 +171,10 @@ func (_u *ContentAngleUpdate) sqlSave(ctx context.Context) (_node int, err error
 // ContentAngleUpdateOne is the builder for updating a single ContentAngle entity.
 type ContentAngleUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *ContentAngleMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *ContentAngleMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetTitle sets the "title" field.
@@ -277,6 +286,12 @@ func (_u *ContentAngleUpdateOne) defaults() {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *ContentAngleUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ContentAngleUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *ContentAngleUpdateOne) sqlSave(ctx context.Context) (_node *ContentAngle, err error) {
 	_spec := sqlgraph.NewUpdateSpec(contentangle.Table, contentangle.Columns, sqlgraph.NewFieldSpec(contentangle.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -318,6 +333,7 @@ func (_u *ContentAngleUpdateOne) sqlSave(ctx context.Context) (_node *ContentAng
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(contentangle.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &ContentAngle{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

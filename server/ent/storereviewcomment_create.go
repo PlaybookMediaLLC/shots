@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/storereviewcomment"
@@ -18,6 +20,7 @@ type StoreReviewCommentCreate struct {
 	config
 	mutation *StoreReviewCommentMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -241,6 +244,7 @@ func (_c *StoreReviewCommentCreate) createSpec() (*StoreReviewComment, *sqlgraph
 		_node = &StoreReviewComment{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(storereviewcomment.Table, sqlgraph.NewFieldSpec(storereviewcomment.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -296,11 +300,458 @@ func (_c *StoreReviewCommentCreate) createSpec() (*StoreReviewComment, *sqlgraph
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.StoreReviewComment.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.StoreReviewCommentUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *StoreReviewCommentCreate) OnConflict(opts ...sql.ConflictOption) *StoreReviewCommentUpsertOne {
+	_c.conflict = opts
+	return &StoreReviewCommentUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.StoreReviewComment.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *StoreReviewCommentCreate) OnConflictColumns(columns ...string) *StoreReviewCommentUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &StoreReviewCommentUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// StoreReviewCommentUpsertOne is the builder for "upsert"-ing
+	//  one StoreReviewComment node.
+	StoreReviewCommentUpsertOne struct {
+		create *StoreReviewCommentCreate
+	}
+
+	// StoreReviewCommentUpsert is the "OnConflict" setter.
+	StoreReviewCommentUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetX sets the "x" field.
+func (u *StoreReviewCommentUpsert) SetX(v float64) *StoreReviewCommentUpsert {
+	u.Set(storereviewcomment.FieldX, v)
+	return u
+}
+
+// UpdateX sets the "x" field to the value that was provided on create.
+func (u *StoreReviewCommentUpsert) UpdateX() *StoreReviewCommentUpsert {
+	u.SetExcluded(storereviewcomment.FieldX)
+	return u
+}
+
+// AddX adds v to the "x" field.
+func (u *StoreReviewCommentUpsert) AddX(v float64) *StoreReviewCommentUpsert {
+	u.Add(storereviewcomment.FieldX, v)
+	return u
+}
+
+// ClearX clears the value of the "x" field.
+func (u *StoreReviewCommentUpsert) ClearX() *StoreReviewCommentUpsert {
+	u.SetNull(storereviewcomment.FieldX)
+	return u
+}
+
+// SetY sets the "y" field.
+func (u *StoreReviewCommentUpsert) SetY(v float64) *StoreReviewCommentUpsert {
+	u.Set(storereviewcomment.FieldY, v)
+	return u
+}
+
+// UpdateY sets the "y" field to the value that was provided on create.
+func (u *StoreReviewCommentUpsert) UpdateY() *StoreReviewCommentUpsert {
+	u.SetExcluded(storereviewcomment.FieldY)
+	return u
+}
+
+// AddY adds v to the "y" field.
+func (u *StoreReviewCommentUpsert) AddY(v float64) *StoreReviewCommentUpsert {
+	u.Add(storereviewcomment.FieldY, v)
+	return u
+}
+
+// ClearY clears the value of the "y" field.
+func (u *StoreReviewCommentUpsert) ClearY() *StoreReviewCommentUpsert {
+	u.SetNull(storereviewcomment.FieldY)
+	return u
+}
+
+// SetAuthorName sets the "author_name" field.
+func (u *StoreReviewCommentUpsert) SetAuthorName(v string) *StoreReviewCommentUpsert {
+	u.Set(storereviewcomment.FieldAuthorName, v)
+	return u
+}
+
+// UpdateAuthorName sets the "author_name" field to the value that was provided on create.
+func (u *StoreReviewCommentUpsert) UpdateAuthorName() *StoreReviewCommentUpsert {
+	u.SetExcluded(storereviewcomment.FieldAuthorName)
+	return u
+}
+
+// SetPlatformAuthorUserID sets the "platform_author_user_id" field.
+func (u *StoreReviewCommentUpsert) SetPlatformAuthorUserID(v string) *StoreReviewCommentUpsert {
+	u.Set(storereviewcomment.FieldPlatformAuthorUserID, v)
+	return u
+}
+
+// UpdatePlatformAuthorUserID sets the "platform_author_user_id" field to the value that was provided on create.
+func (u *StoreReviewCommentUpsert) UpdatePlatformAuthorUserID() *StoreReviewCommentUpsert {
+	u.SetExcluded(storereviewcomment.FieldPlatformAuthorUserID)
+	return u
+}
+
+// ClearPlatformAuthorUserID clears the value of the "platform_author_user_id" field.
+func (u *StoreReviewCommentUpsert) ClearPlatformAuthorUserID() *StoreReviewCommentUpsert {
+	u.SetNull(storereviewcomment.FieldPlatformAuthorUserID)
+	return u
+}
+
+// SetBody sets the "body" field.
+func (u *StoreReviewCommentUpsert) SetBody(v string) *StoreReviewCommentUpsert {
+	u.Set(storereviewcomment.FieldBody, v)
+	return u
+}
+
+// UpdateBody sets the "body" field to the value that was provided on create.
+func (u *StoreReviewCommentUpsert) UpdateBody() *StoreReviewCommentUpsert {
+	u.SetExcluded(storereviewcomment.FieldBody)
+	return u
+}
+
+// SetFromLink sets the "from_link" field.
+func (u *StoreReviewCommentUpsert) SetFromLink(v bool) *StoreReviewCommentUpsert {
+	u.Set(storereviewcomment.FieldFromLink, v)
+	return u
+}
+
+// UpdateFromLink sets the "from_link" field to the value that was provided on create.
+func (u *StoreReviewCommentUpsert) UpdateFromLink() *StoreReviewCommentUpsert {
+	u.SetExcluded(storereviewcomment.FieldFromLink)
+	return u
+}
+
+// SetResolvedAt sets the "resolved_at" field.
+func (u *StoreReviewCommentUpsert) SetResolvedAt(v time.Time) *StoreReviewCommentUpsert {
+	u.Set(storereviewcomment.FieldResolvedAt, v)
+	return u
+}
+
+// UpdateResolvedAt sets the "resolved_at" field to the value that was provided on create.
+func (u *StoreReviewCommentUpsert) UpdateResolvedAt() *StoreReviewCommentUpsert {
+	u.SetExcluded(storereviewcomment.FieldResolvedAt)
+	return u
+}
+
+// ClearResolvedAt clears the value of the "resolved_at" field.
+func (u *StoreReviewCommentUpsert) ClearResolvedAt() *StoreReviewCommentUpsert {
+	u.SetNull(storereviewcomment.FieldResolvedAt)
+	return u
+}
+
+// SetResolvedByUserID sets the "resolved_by_user_id" field.
+func (u *StoreReviewCommentUpsert) SetResolvedByUserID(v string) *StoreReviewCommentUpsert {
+	u.Set(storereviewcomment.FieldResolvedByUserID, v)
+	return u
+}
+
+// UpdateResolvedByUserID sets the "resolved_by_user_id" field to the value that was provided on create.
+func (u *StoreReviewCommentUpsert) UpdateResolvedByUserID() *StoreReviewCommentUpsert {
+	u.SetExcluded(storereviewcomment.FieldResolvedByUserID)
+	return u
+}
+
+// ClearResolvedByUserID clears the value of the "resolved_by_user_id" field.
+func (u *StoreReviewCommentUpsert) ClearResolvedByUserID() *StoreReviewCommentUpsert {
+	u.SetNull(storereviewcomment.FieldResolvedByUserID)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.StoreReviewComment.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(storereviewcomment.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *StoreReviewCommentUpsertOne) UpdateNewValues() *StoreReviewCommentUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(storereviewcomment.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(storereviewcomment.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.ReviewID(); exists {
+			s.SetIgnore(storereviewcomment.FieldReviewID)
+		}
+		if _, exists := u.create.mutation.SlideID(); exists {
+			s.SetIgnore(storereviewcomment.FieldSlideID)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(storereviewcomment.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.StoreReviewComment.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *StoreReviewCommentUpsertOne) Ignore() *StoreReviewCommentUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *StoreReviewCommentUpsertOne) DoNothing() *StoreReviewCommentUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the StoreReviewCommentCreate.OnConflict
+// documentation for more info.
+func (u *StoreReviewCommentUpsertOne) Update(set func(*StoreReviewCommentUpsert)) *StoreReviewCommentUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&StoreReviewCommentUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetX sets the "x" field.
+func (u *StoreReviewCommentUpsertOne) SetX(v float64) *StoreReviewCommentUpsertOne {
+	return u.Update(func(s *StoreReviewCommentUpsert) {
+		s.SetX(v)
+	})
+}
+
+// AddX adds v to the "x" field.
+func (u *StoreReviewCommentUpsertOne) AddX(v float64) *StoreReviewCommentUpsertOne {
+	return u.Update(func(s *StoreReviewCommentUpsert) {
+		s.AddX(v)
+	})
+}
+
+// UpdateX sets the "x" field to the value that was provided on create.
+func (u *StoreReviewCommentUpsertOne) UpdateX() *StoreReviewCommentUpsertOne {
+	return u.Update(func(s *StoreReviewCommentUpsert) {
+		s.UpdateX()
+	})
+}
+
+// ClearX clears the value of the "x" field.
+func (u *StoreReviewCommentUpsertOne) ClearX() *StoreReviewCommentUpsertOne {
+	return u.Update(func(s *StoreReviewCommentUpsert) {
+		s.ClearX()
+	})
+}
+
+// SetY sets the "y" field.
+func (u *StoreReviewCommentUpsertOne) SetY(v float64) *StoreReviewCommentUpsertOne {
+	return u.Update(func(s *StoreReviewCommentUpsert) {
+		s.SetY(v)
+	})
+}
+
+// AddY adds v to the "y" field.
+func (u *StoreReviewCommentUpsertOne) AddY(v float64) *StoreReviewCommentUpsertOne {
+	return u.Update(func(s *StoreReviewCommentUpsert) {
+		s.AddY(v)
+	})
+}
+
+// UpdateY sets the "y" field to the value that was provided on create.
+func (u *StoreReviewCommentUpsertOne) UpdateY() *StoreReviewCommentUpsertOne {
+	return u.Update(func(s *StoreReviewCommentUpsert) {
+		s.UpdateY()
+	})
+}
+
+// ClearY clears the value of the "y" field.
+func (u *StoreReviewCommentUpsertOne) ClearY() *StoreReviewCommentUpsertOne {
+	return u.Update(func(s *StoreReviewCommentUpsert) {
+		s.ClearY()
+	})
+}
+
+// SetAuthorName sets the "author_name" field.
+func (u *StoreReviewCommentUpsertOne) SetAuthorName(v string) *StoreReviewCommentUpsertOne {
+	return u.Update(func(s *StoreReviewCommentUpsert) {
+		s.SetAuthorName(v)
+	})
+}
+
+// UpdateAuthorName sets the "author_name" field to the value that was provided on create.
+func (u *StoreReviewCommentUpsertOne) UpdateAuthorName() *StoreReviewCommentUpsertOne {
+	return u.Update(func(s *StoreReviewCommentUpsert) {
+		s.UpdateAuthorName()
+	})
+}
+
+// SetPlatformAuthorUserID sets the "platform_author_user_id" field.
+func (u *StoreReviewCommentUpsertOne) SetPlatformAuthorUserID(v string) *StoreReviewCommentUpsertOne {
+	return u.Update(func(s *StoreReviewCommentUpsert) {
+		s.SetPlatformAuthorUserID(v)
+	})
+}
+
+// UpdatePlatformAuthorUserID sets the "platform_author_user_id" field to the value that was provided on create.
+func (u *StoreReviewCommentUpsertOne) UpdatePlatformAuthorUserID() *StoreReviewCommentUpsertOne {
+	return u.Update(func(s *StoreReviewCommentUpsert) {
+		s.UpdatePlatformAuthorUserID()
+	})
+}
+
+// ClearPlatformAuthorUserID clears the value of the "platform_author_user_id" field.
+func (u *StoreReviewCommentUpsertOne) ClearPlatformAuthorUserID() *StoreReviewCommentUpsertOne {
+	return u.Update(func(s *StoreReviewCommentUpsert) {
+		s.ClearPlatformAuthorUserID()
+	})
+}
+
+// SetBody sets the "body" field.
+func (u *StoreReviewCommentUpsertOne) SetBody(v string) *StoreReviewCommentUpsertOne {
+	return u.Update(func(s *StoreReviewCommentUpsert) {
+		s.SetBody(v)
+	})
+}
+
+// UpdateBody sets the "body" field to the value that was provided on create.
+func (u *StoreReviewCommentUpsertOne) UpdateBody() *StoreReviewCommentUpsertOne {
+	return u.Update(func(s *StoreReviewCommentUpsert) {
+		s.UpdateBody()
+	})
+}
+
+// SetFromLink sets the "from_link" field.
+func (u *StoreReviewCommentUpsertOne) SetFromLink(v bool) *StoreReviewCommentUpsertOne {
+	return u.Update(func(s *StoreReviewCommentUpsert) {
+		s.SetFromLink(v)
+	})
+}
+
+// UpdateFromLink sets the "from_link" field to the value that was provided on create.
+func (u *StoreReviewCommentUpsertOne) UpdateFromLink() *StoreReviewCommentUpsertOne {
+	return u.Update(func(s *StoreReviewCommentUpsert) {
+		s.UpdateFromLink()
+	})
+}
+
+// SetResolvedAt sets the "resolved_at" field.
+func (u *StoreReviewCommentUpsertOne) SetResolvedAt(v time.Time) *StoreReviewCommentUpsertOne {
+	return u.Update(func(s *StoreReviewCommentUpsert) {
+		s.SetResolvedAt(v)
+	})
+}
+
+// UpdateResolvedAt sets the "resolved_at" field to the value that was provided on create.
+func (u *StoreReviewCommentUpsertOne) UpdateResolvedAt() *StoreReviewCommentUpsertOne {
+	return u.Update(func(s *StoreReviewCommentUpsert) {
+		s.UpdateResolvedAt()
+	})
+}
+
+// ClearResolvedAt clears the value of the "resolved_at" field.
+func (u *StoreReviewCommentUpsertOne) ClearResolvedAt() *StoreReviewCommentUpsertOne {
+	return u.Update(func(s *StoreReviewCommentUpsert) {
+		s.ClearResolvedAt()
+	})
+}
+
+// SetResolvedByUserID sets the "resolved_by_user_id" field.
+func (u *StoreReviewCommentUpsertOne) SetResolvedByUserID(v string) *StoreReviewCommentUpsertOne {
+	return u.Update(func(s *StoreReviewCommentUpsert) {
+		s.SetResolvedByUserID(v)
+	})
+}
+
+// UpdateResolvedByUserID sets the "resolved_by_user_id" field to the value that was provided on create.
+func (u *StoreReviewCommentUpsertOne) UpdateResolvedByUserID() *StoreReviewCommentUpsertOne {
+	return u.Update(func(s *StoreReviewCommentUpsert) {
+		s.UpdateResolvedByUserID()
+	})
+}
+
+// ClearResolvedByUserID clears the value of the "resolved_by_user_id" field.
+func (u *StoreReviewCommentUpsertOne) ClearResolvedByUserID() *StoreReviewCommentUpsertOne {
+	return u.Update(func(s *StoreReviewCommentUpsert) {
+		s.ClearResolvedByUserID()
+	})
+}
+
+// Exec executes the query.
+func (u *StoreReviewCommentUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for StoreReviewCommentCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *StoreReviewCommentUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *StoreReviewCommentUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: StoreReviewCommentUpsertOne.ID is not supported by MySQL driver. Use StoreReviewCommentUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *StoreReviewCommentUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // StoreReviewCommentCreateBulk is the builder for creating many StoreReviewComment entities in bulk.
 type StoreReviewCommentCreateBulk struct {
 	config
 	err      error
 	builders []*StoreReviewCommentCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the StoreReviewComment entities in the database.
@@ -330,6 +781,7 @@ func (_c *StoreReviewCommentCreateBulk) Save(ctx context.Context) ([]*StoreRevie
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -376,6 +828,293 @@ func (_c *StoreReviewCommentCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *StoreReviewCommentCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.StoreReviewComment.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.StoreReviewCommentUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *StoreReviewCommentCreateBulk) OnConflict(opts ...sql.ConflictOption) *StoreReviewCommentUpsertBulk {
+	_c.conflict = opts
+	return &StoreReviewCommentUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.StoreReviewComment.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *StoreReviewCommentCreateBulk) OnConflictColumns(columns ...string) *StoreReviewCommentUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &StoreReviewCommentUpsertBulk{
+		create: _c,
+	}
+}
+
+// StoreReviewCommentUpsertBulk is the builder for "upsert"-ing
+// a bulk of StoreReviewComment nodes.
+type StoreReviewCommentUpsertBulk struct {
+	create *StoreReviewCommentCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.StoreReviewComment.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(storereviewcomment.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *StoreReviewCommentUpsertBulk) UpdateNewValues() *StoreReviewCommentUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(storereviewcomment.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(storereviewcomment.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.ReviewID(); exists {
+				s.SetIgnore(storereviewcomment.FieldReviewID)
+			}
+			if _, exists := b.mutation.SlideID(); exists {
+				s.SetIgnore(storereviewcomment.FieldSlideID)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(storereviewcomment.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.StoreReviewComment.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *StoreReviewCommentUpsertBulk) Ignore() *StoreReviewCommentUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *StoreReviewCommentUpsertBulk) DoNothing() *StoreReviewCommentUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the StoreReviewCommentCreateBulk.OnConflict
+// documentation for more info.
+func (u *StoreReviewCommentUpsertBulk) Update(set func(*StoreReviewCommentUpsert)) *StoreReviewCommentUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&StoreReviewCommentUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetX sets the "x" field.
+func (u *StoreReviewCommentUpsertBulk) SetX(v float64) *StoreReviewCommentUpsertBulk {
+	return u.Update(func(s *StoreReviewCommentUpsert) {
+		s.SetX(v)
+	})
+}
+
+// AddX adds v to the "x" field.
+func (u *StoreReviewCommentUpsertBulk) AddX(v float64) *StoreReviewCommentUpsertBulk {
+	return u.Update(func(s *StoreReviewCommentUpsert) {
+		s.AddX(v)
+	})
+}
+
+// UpdateX sets the "x" field to the value that was provided on create.
+func (u *StoreReviewCommentUpsertBulk) UpdateX() *StoreReviewCommentUpsertBulk {
+	return u.Update(func(s *StoreReviewCommentUpsert) {
+		s.UpdateX()
+	})
+}
+
+// ClearX clears the value of the "x" field.
+func (u *StoreReviewCommentUpsertBulk) ClearX() *StoreReviewCommentUpsertBulk {
+	return u.Update(func(s *StoreReviewCommentUpsert) {
+		s.ClearX()
+	})
+}
+
+// SetY sets the "y" field.
+func (u *StoreReviewCommentUpsertBulk) SetY(v float64) *StoreReviewCommentUpsertBulk {
+	return u.Update(func(s *StoreReviewCommentUpsert) {
+		s.SetY(v)
+	})
+}
+
+// AddY adds v to the "y" field.
+func (u *StoreReviewCommentUpsertBulk) AddY(v float64) *StoreReviewCommentUpsertBulk {
+	return u.Update(func(s *StoreReviewCommentUpsert) {
+		s.AddY(v)
+	})
+}
+
+// UpdateY sets the "y" field to the value that was provided on create.
+func (u *StoreReviewCommentUpsertBulk) UpdateY() *StoreReviewCommentUpsertBulk {
+	return u.Update(func(s *StoreReviewCommentUpsert) {
+		s.UpdateY()
+	})
+}
+
+// ClearY clears the value of the "y" field.
+func (u *StoreReviewCommentUpsertBulk) ClearY() *StoreReviewCommentUpsertBulk {
+	return u.Update(func(s *StoreReviewCommentUpsert) {
+		s.ClearY()
+	})
+}
+
+// SetAuthorName sets the "author_name" field.
+func (u *StoreReviewCommentUpsertBulk) SetAuthorName(v string) *StoreReviewCommentUpsertBulk {
+	return u.Update(func(s *StoreReviewCommentUpsert) {
+		s.SetAuthorName(v)
+	})
+}
+
+// UpdateAuthorName sets the "author_name" field to the value that was provided on create.
+func (u *StoreReviewCommentUpsertBulk) UpdateAuthorName() *StoreReviewCommentUpsertBulk {
+	return u.Update(func(s *StoreReviewCommentUpsert) {
+		s.UpdateAuthorName()
+	})
+}
+
+// SetPlatformAuthorUserID sets the "platform_author_user_id" field.
+func (u *StoreReviewCommentUpsertBulk) SetPlatformAuthorUserID(v string) *StoreReviewCommentUpsertBulk {
+	return u.Update(func(s *StoreReviewCommentUpsert) {
+		s.SetPlatformAuthorUserID(v)
+	})
+}
+
+// UpdatePlatformAuthorUserID sets the "platform_author_user_id" field to the value that was provided on create.
+func (u *StoreReviewCommentUpsertBulk) UpdatePlatformAuthorUserID() *StoreReviewCommentUpsertBulk {
+	return u.Update(func(s *StoreReviewCommentUpsert) {
+		s.UpdatePlatformAuthorUserID()
+	})
+}
+
+// ClearPlatformAuthorUserID clears the value of the "platform_author_user_id" field.
+func (u *StoreReviewCommentUpsertBulk) ClearPlatformAuthorUserID() *StoreReviewCommentUpsertBulk {
+	return u.Update(func(s *StoreReviewCommentUpsert) {
+		s.ClearPlatformAuthorUserID()
+	})
+}
+
+// SetBody sets the "body" field.
+func (u *StoreReviewCommentUpsertBulk) SetBody(v string) *StoreReviewCommentUpsertBulk {
+	return u.Update(func(s *StoreReviewCommentUpsert) {
+		s.SetBody(v)
+	})
+}
+
+// UpdateBody sets the "body" field to the value that was provided on create.
+func (u *StoreReviewCommentUpsertBulk) UpdateBody() *StoreReviewCommentUpsertBulk {
+	return u.Update(func(s *StoreReviewCommentUpsert) {
+		s.UpdateBody()
+	})
+}
+
+// SetFromLink sets the "from_link" field.
+func (u *StoreReviewCommentUpsertBulk) SetFromLink(v bool) *StoreReviewCommentUpsertBulk {
+	return u.Update(func(s *StoreReviewCommentUpsert) {
+		s.SetFromLink(v)
+	})
+}
+
+// UpdateFromLink sets the "from_link" field to the value that was provided on create.
+func (u *StoreReviewCommentUpsertBulk) UpdateFromLink() *StoreReviewCommentUpsertBulk {
+	return u.Update(func(s *StoreReviewCommentUpsert) {
+		s.UpdateFromLink()
+	})
+}
+
+// SetResolvedAt sets the "resolved_at" field.
+func (u *StoreReviewCommentUpsertBulk) SetResolvedAt(v time.Time) *StoreReviewCommentUpsertBulk {
+	return u.Update(func(s *StoreReviewCommentUpsert) {
+		s.SetResolvedAt(v)
+	})
+}
+
+// UpdateResolvedAt sets the "resolved_at" field to the value that was provided on create.
+func (u *StoreReviewCommentUpsertBulk) UpdateResolvedAt() *StoreReviewCommentUpsertBulk {
+	return u.Update(func(s *StoreReviewCommentUpsert) {
+		s.UpdateResolvedAt()
+	})
+}
+
+// ClearResolvedAt clears the value of the "resolved_at" field.
+func (u *StoreReviewCommentUpsertBulk) ClearResolvedAt() *StoreReviewCommentUpsertBulk {
+	return u.Update(func(s *StoreReviewCommentUpsert) {
+		s.ClearResolvedAt()
+	})
+}
+
+// SetResolvedByUserID sets the "resolved_by_user_id" field.
+func (u *StoreReviewCommentUpsertBulk) SetResolvedByUserID(v string) *StoreReviewCommentUpsertBulk {
+	return u.Update(func(s *StoreReviewCommentUpsert) {
+		s.SetResolvedByUserID(v)
+	})
+}
+
+// UpdateResolvedByUserID sets the "resolved_by_user_id" field to the value that was provided on create.
+func (u *StoreReviewCommentUpsertBulk) UpdateResolvedByUserID() *StoreReviewCommentUpsertBulk {
+	return u.Update(func(s *StoreReviewCommentUpsert) {
+		s.UpdateResolvedByUserID()
+	})
+}
+
+// ClearResolvedByUserID clears the value of the "resolved_by_user_id" field.
+func (u *StoreReviewCommentUpsertBulk) ClearResolvedByUserID() *StoreReviewCommentUpsertBulk {
+	return u.Update(func(s *StoreReviewCommentUpsert) {
+		s.ClearResolvedByUserID()
+	})
+}
+
+// Exec executes the query.
+func (u *StoreReviewCommentUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the StoreReviewCommentCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for StoreReviewCommentCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *StoreReviewCommentUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/onboardingrun"
@@ -18,6 +20,7 @@ type OnboardingRunCreate struct {
 	config
 	mutation *OnboardingRunMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -543,6 +546,7 @@ func (_c *OnboardingRunCreate) createSpec() (*OnboardingRun, *sqlgraph.CreateSpe
 		_node = &OnboardingRun{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(onboardingrun.Table, sqlgraph.NewFieldSpec(onboardingrun.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -654,11 +658,831 @@ func (_c *OnboardingRunCreate) createSpec() (*OnboardingRun, *sqlgraph.CreateSpe
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.OnboardingRun.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.OnboardingRunUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *OnboardingRunCreate) OnConflict(opts ...sql.ConflictOption) *OnboardingRunUpsertOne {
+	_c.conflict = opts
+	return &OnboardingRunUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.OnboardingRun.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *OnboardingRunCreate) OnConflictColumns(columns ...string) *OnboardingRunUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &OnboardingRunUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// OnboardingRunUpsertOne is the builder for "upsert"-ing
+	//  one OnboardingRun node.
+	OnboardingRunUpsertOne struct {
+		create *OnboardingRunCreate
+	}
+
+	// OnboardingRunUpsert is the "OnConflict" setter.
+	OnboardingRunUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetStatus sets the "status" field.
+func (u *OnboardingRunUpsert) SetStatus(v onboardingrun.Status) *OnboardingRunUpsert {
+	u.Set(onboardingrun.FieldStatus, v)
+	return u
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *OnboardingRunUpsert) UpdateStatus() *OnboardingRunUpsert {
+	u.SetExcluded(onboardingrun.FieldStatus)
+	return u
+}
+
+// SetStage sets the "stage" field.
+func (u *OnboardingRunUpsert) SetStage(v string) *OnboardingRunUpsert {
+	u.Set(onboardingrun.FieldStage, v)
+	return u
+}
+
+// UpdateStage sets the "stage" field to the value that was provided on create.
+func (u *OnboardingRunUpsert) UpdateStage() *OnboardingRunUpsert {
+	u.SetExcluded(onboardingrun.FieldStage)
+	return u
+}
+
+// SetCompletedStages sets the "completed_stages" field.
+func (u *OnboardingRunUpsert) SetCompletedStages(v []string) *OnboardingRunUpsert {
+	u.Set(onboardingrun.FieldCompletedStages, v)
+	return u
+}
+
+// UpdateCompletedStages sets the "completed_stages" field to the value that was provided on create.
+func (u *OnboardingRunUpsert) UpdateCompletedStages() *OnboardingRunUpsert {
+	u.SetExcluded(onboardingrun.FieldCompletedStages)
+	return u
+}
+
+// SetProgress sets the "progress" field.
+func (u *OnboardingRunUpsert) SetProgress(v int) *OnboardingRunUpsert {
+	u.Set(onboardingrun.FieldProgress, v)
+	return u
+}
+
+// UpdateProgress sets the "progress" field to the value that was provided on create.
+func (u *OnboardingRunUpsert) UpdateProgress() *OnboardingRunUpsert {
+	u.SetExcluded(onboardingrun.FieldProgress)
+	return u
+}
+
+// AddProgress adds v to the "progress" field.
+func (u *OnboardingRunUpsert) AddProgress(v int) *OnboardingRunUpsert {
+	u.Add(onboardingrun.FieldProgress, v)
+	return u
+}
+
+// SetDiscoveredUrls sets the "discovered_urls" field.
+func (u *OnboardingRunUpsert) SetDiscoveredUrls(v []string) *OnboardingRunUpsert {
+	u.Set(onboardingrun.FieldDiscoveredUrls, v)
+	return u
+}
+
+// UpdateDiscoveredUrls sets the "discovered_urls" field to the value that was provided on create.
+func (u *OnboardingRunUpsert) UpdateDiscoveredUrls() *OnboardingRunUpsert {
+	u.SetExcluded(onboardingrun.FieldDiscoveredUrls)
+	return u
+}
+
+// SetPagesDiscovered sets the "pages_discovered" field.
+func (u *OnboardingRunUpsert) SetPagesDiscovered(v int) *OnboardingRunUpsert {
+	u.Set(onboardingrun.FieldPagesDiscovered, v)
+	return u
+}
+
+// UpdatePagesDiscovered sets the "pages_discovered" field to the value that was provided on create.
+func (u *OnboardingRunUpsert) UpdatePagesDiscovered() *OnboardingRunUpsert {
+	u.SetExcluded(onboardingrun.FieldPagesDiscovered)
+	return u
+}
+
+// AddPagesDiscovered adds v to the "pages_discovered" field.
+func (u *OnboardingRunUpsert) AddPagesDiscovered(v int) *OnboardingRunUpsert {
+	u.Add(onboardingrun.FieldPagesDiscovered, v)
+	return u
+}
+
+// SetPagesProcessed sets the "pages_processed" field.
+func (u *OnboardingRunUpsert) SetPagesProcessed(v int) *OnboardingRunUpsert {
+	u.Set(onboardingrun.FieldPagesProcessed, v)
+	return u
+}
+
+// UpdatePagesProcessed sets the "pages_processed" field to the value that was provided on create.
+func (u *OnboardingRunUpsert) UpdatePagesProcessed() *OnboardingRunUpsert {
+	u.SetExcluded(onboardingrun.FieldPagesProcessed)
+	return u
+}
+
+// AddPagesProcessed adds v to the "pages_processed" field.
+func (u *OnboardingRunUpsert) AddPagesProcessed(v int) *OnboardingRunUpsert {
+	u.Add(onboardingrun.FieldPagesProcessed, v)
+	return u
+}
+
+// SetPagesSkipped sets the "pages_skipped" field.
+func (u *OnboardingRunUpsert) SetPagesSkipped(v int) *OnboardingRunUpsert {
+	u.Set(onboardingrun.FieldPagesSkipped, v)
+	return u
+}
+
+// UpdatePagesSkipped sets the "pages_skipped" field to the value that was provided on create.
+func (u *OnboardingRunUpsert) UpdatePagesSkipped() *OnboardingRunUpsert {
+	u.SetExcluded(onboardingrun.FieldPagesSkipped)
+	return u
+}
+
+// AddPagesSkipped adds v to the "pages_skipped" field.
+func (u *OnboardingRunUpsert) AddPagesSkipped(v int) *OnboardingRunUpsert {
+	u.Add(onboardingrun.FieldPagesSkipped, v)
+	return u
+}
+
+// SetPageLimit sets the "page_limit" field.
+func (u *OnboardingRunUpsert) SetPageLimit(v int) *OnboardingRunUpsert {
+	u.Set(onboardingrun.FieldPageLimit, v)
+	return u
+}
+
+// UpdatePageLimit sets the "page_limit" field to the value that was provided on create.
+func (u *OnboardingRunUpsert) UpdatePageLimit() *OnboardingRunUpsert {
+	u.SetExcluded(onboardingrun.FieldPageLimit)
+	return u
+}
+
+// AddPageLimit adds v to the "page_limit" field.
+func (u *OnboardingRunUpsert) AddPageLimit(v int) *OnboardingRunUpsert {
+	u.Add(onboardingrun.FieldPageLimit, v)
+	return u
+}
+
+// SetTokensUsed sets the "tokens_used" field.
+func (u *OnboardingRunUpsert) SetTokensUsed(v int) *OnboardingRunUpsert {
+	u.Set(onboardingrun.FieldTokensUsed, v)
+	return u
+}
+
+// UpdateTokensUsed sets the "tokens_used" field to the value that was provided on create.
+func (u *OnboardingRunUpsert) UpdateTokensUsed() *OnboardingRunUpsert {
+	u.SetExcluded(onboardingrun.FieldTokensUsed)
+	return u
+}
+
+// AddTokensUsed adds v to the "tokens_used" field.
+func (u *OnboardingRunUpsert) AddTokensUsed(v int) *OnboardingRunUpsert {
+	u.Add(onboardingrun.FieldTokensUsed, v)
+	return u
+}
+
+// SetTokenBudget sets the "token_budget" field.
+func (u *OnboardingRunUpsert) SetTokenBudget(v int) *OnboardingRunUpsert {
+	u.Set(onboardingrun.FieldTokenBudget, v)
+	return u
+}
+
+// UpdateTokenBudget sets the "token_budget" field to the value that was provided on create.
+func (u *OnboardingRunUpsert) UpdateTokenBudget() *OnboardingRunUpsert {
+	u.SetExcluded(onboardingrun.FieldTokenBudget)
+	return u
+}
+
+// AddTokenBudget adds v to the "token_budget" field.
+func (u *OnboardingRunUpsert) AddTokenBudget(v int) *OnboardingRunUpsert {
+	u.Add(onboardingrun.FieldTokenBudget, v)
+	return u
+}
+
+// SetEnrichmentCostMicros sets the "enrichment_cost_micros" field.
+func (u *OnboardingRunUpsert) SetEnrichmentCostMicros(v int64) *OnboardingRunUpsert {
+	u.Set(onboardingrun.FieldEnrichmentCostMicros, v)
+	return u
+}
+
+// UpdateEnrichmentCostMicros sets the "enrichment_cost_micros" field to the value that was provided on create.
+func (u *OnboardingRunUpsert) UpdateEnrichmentCostMicros() *OnboardingRunUpsert {
+	u.SetExcluded(onboardingrun.FieldEnrichmentCostMicros)
+	return u
+}
+
+// AddEnrichmentCostMicros adds v to the "enrichment_cost_micros" field.
+func (u *OnboardingRunUpsert) AddEnrichmentCostMicros(v int64) *OnboardingRunUpsert {
+	u.Add(onboardingrun.FieldEnrichmentCostMicros, v)
+	return u
+}
+
+// SetModelCostMicros sets the "model_cost_micros" field.
+func (u *OnboardingRunUpsert) SetModelCostMicros(v int64) *OnboardingRunUpsert {
+	u.Set(onboardingrun.FieldModelCostMicros, v)
+	return u
+}
+
+// UpdateModelCostMicros sets the "model_cost_micros" field to the value that was provided on create.
+func (u *OnboardingRunUpsert) UpdateModelCostMicros() *OnboardingRunUpsert {
+	u.SetExcluded(onboardingrun.FieldModelCostMicros)
+	return u
+}
+
+// AddModelCostMicros adds v to the "model_cost_micros" field.
+func (u *OnboardingRunUpsert) AddModelCostMicros(v int64) *OnboardingRunUpsert {
+	u.Add(onboardingrun.FieldModelCostMicros, v)
+	return u
+}
+
+// SetFastPathMs sets the "fast_path_ms" field.
+func (u *OnboardingRunUpsert) SetFastPathMs(v int) *OnboardingRunUpsert {
+	u.Set(onboardingrun.FieldFastPathMs, v)
+	return u
+}
+
+// UpdateFastPathMs sets the "fast_path_ms" field to the value that was provided on create.
+func (u *OnboardingRunUpsert) UpdateFastPathMs() *OnboardingRunUpsert {
+	u.SetExcluded(onboardingrun.FieldFastPathMs)
+	return u
+}
+
+// AddFastPathMs adds v to the "fast_path_ms" field.
+func (u *OnboardingRunUpsert) AddFastPathMs(v int) *OnboardingRunUpsert {
+	u.Add(onboardingrun.FieldFastPathMs, v)
+	return u
+}
+
+// SetErrorCode sets the "error_code" field.
+func (u *OnboardingRunUpsert) SetErrorCode(v string) *OnboardingRunUpsert {
+	u.Set(onboardingrun.FieldErrorCode, v)
+	return u
+}
+
+// UpdateErrorCode sets the "error_code" field to the value that was provided on create.
+func (u *OnboardingRunUpsert) UpdateErrorCode() *OnboardingRunUpsert {
+	u.SetExcluded(onboardingrun.FieldErrorCode)
+	return u
+}
+
+// ClearErrorCode clears the value of the "error_code" field.
+func (u *OnboardingRunUpsert) ClearErrorCode() *OnboardingRunUpsert {
+	u.SetNull(onboardingrun.FieldErrorCode)
+	return u
+}
+
+// SetErrorMessage sets the "error_message" field.
+func (u *OnboardingRunUpsert) SetErrorMessage(v string) *OnboardingRunUpsert {
+	u.Set(onboardingrun.FieldErrorMessage, v)
+	return u
+}
+
+// UpdateErrorMessage sets the "error_message" field to the value that was provided on create.
+func (u *OnboardingRunUpsert) UpdateErrorMessage() *OnboardingRunUpsert {
+	u.SetExcluded(onboardingrun.FieldErrorMessage)
+	return u
+}
+
+// ClearErrorMessage clears the value of the "error_message" field.
+func (u *OnboardingRunUpsert) ClearErrorMessage() *OnboardingRunUpsert {
+	u.SetNull(onboardingrun.FieldErrorMessage)
+	return u
+}
+
+// SetCompletedAt sets the "completed_at" field.
+func (u *OnboardingRunUpsert) SetCompletedAt(v time.Time) *OnboardingRunUpsert {
+	u.Set(onboardingrun.FieldCompletedAt, v)
+	return u
+}
+
+// UpdateCompletedAt sets the "completed_at" field to the value that was provided on create.
+func (u *OnboardingRunUpsert) UpdateCompletedAt() *OnboardingRunUpsert {
+	u.SetExcluded(onboardingrun.FieldCompletedAt)
+	return u
+}
+
+// ClearCompletedAt clears the value of the "completed_at" field.
+func (u *OnboardingRunUpsert) ClearCompletedAt() *OnboardingRunUpsert {
+	u.SetNull(onboardingrun.FieldCompletedAt)
+	return u
+}
+
+// SetDeadlineAt sets the "deadline_at" field.
+func (u *OnboardingRunUpsert) SetDeadlineAt(v time.Time) *OnboardingRunUpsert {
+	u.Set(onboardingrun.FieldDeadlineAt, v)
+	return u
+}
+
+// UpdateDeadlineAt sets the "deadline_at" field to the value that was provided on create.
+func (u *OnboardingRunUpsert) UpdateDeadlineAt() *OnboardingRunUpsert {
+	u.SetExcluded(onboardingrun.FieldDeadlineAt)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *OnboardingRunUpsert) SetUpdatedAt(v time.Time) *OnboardingRunUpsert {
+	u.Set(onboardingrun.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *OnboardingRunUpsert) UpdateUpdatedAt() *OnboardingRunUpsert {
+	u.SetExcluded(onboardingrun.FieldUpdatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.OnboardingRun.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(onboardingrun.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *OnboardingRunUpsertOne) UpdateNewValues() *OnboardingRunUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(onboardingrun.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(onboardingrun.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.URL(); exists {
+			s.SetIgnore(onboardingrun.FieldURL)
+		}
+		if _, exists := u.create.mutation.IdempotencyKey(); exists {
+			s.SetIgnore(onboardingrun.FieldIdempotencyKey)
+		}
+		if _, exists := u.create.mutation.WorkflowID(); exists {
+			s.SetIgnore(onboardingrun.FieldWorkflowID)
+		}
+		if _, exists := u.create.mutation.CreatedByUserID(); exists {
+			s.SetIgnore(onboardingrun.FieldCreatedByUserID)
+		}
+		if _, exists := u.create.mutation.StartedAt(); exists {
+			s.SetIgnore(onboardingrun.FieldStartedAt)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(onboardingrun.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.OnboardingRun.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *OnboardingRunUpsertOne) Ignore() *OnboardingRunUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *OnboardingRunUpsertOne) DoNothing() *OnboardingRunUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the OnboardingRunCreate.OnConflict
+// documentation for more info.
+func (u *OnboardingRunUpsertOne) Update(set func(*OnboardingRunUpsert)) *OnboardingRunUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&OnboardingRunUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetStatus sets the "status" field.
+func (u *OnboardingRunUpsertOne) SetStatus(v onboardingrun.Status) *OnboardingRunUpsertOne {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *OnboardingRunUpsertOne) UpdateStatus() *OnboardingRunUpsertOne {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetStage sets the "stage" field.
+func (u *OnboardingRunUpsertOne) SetStage(v string) *OnboardingRunUpsertOne {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.SetStage(v)
+	})
+}
+
+// UpdateStage sets the "stage" field to the value that was provided on create.
+func (u *OnboardingRunUpsertOne) UpdateStage() *OnboardingRunUpsertOne {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.UpdateStage()
+	})
+}
+
+// SetCompletedStages sets the "completed_stages" field.
+func (u *OnboardingRunUpsertOne) SetCompletedStages(v []string) *OnboardingRunUpsertOne {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.SetCompletedStages(v)
+	})
+}
+
+// UpdateCompletedStages sets the "completed_stages" field to the value that was provided on create.
+func (u *OnboardingRunUpsertOne) UpdateCompletedStages() *OnboardingRunUpsertOne {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.UpdateCompletedStages()
+	})
+}
+
+// SetProgress sets the "progress" field.
+func (u *OnboardingRunUpsertOne) SetProgress(v int) *OnboardingRunUpsertOne {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.SetProgress(v)
+	})
+}
+
+// AddProgress adds v to the "progress" field.
+func (u *OnboardingRunUpsertOne) AddProgress(v int) *OnboardingRunUpsertOne {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.AddProgress(v)
+	})
+}
+
+// UpdateProgress sets the "progress" field to the value that was provided on create.
+func (u *OnboardingRunUpsertOne) UpdateProgress() *OnboardingRunUpsertOne {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.UpdateProgress()
+	})
+}
+
+// SetDiscoveredUrls sets the "discovered_urls" field.
+func (u *OnboardingRunUpsertOne) SetDiscoveredUrls(v []string) *OnboardingRunUpsertOne {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.SetDiscoveredUrls(v)
+	})
+}
+
+// UpdateDiscoveredUrls sets the "discovered_urls" field to the value that was provided on create.
+func (u *OnboardingRunUpsertOne) UpdateDiscoveredUrls() *OnboardingRunUpsertOne {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.UpdateDiscoveredUrls()
+	})
+}
+
+// SetPagesDiscovered sets the "pages_discovered" field.
+func (u *OnboardingRunUpsertOne) SetPagesDiscovered(v int) *OnboardingRunUpsertOne {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.SetPagesDiscovered(v)
+	})
+}
+
+// AddPagesDiscovered adds v to the "pages_discovered" field.
+func (u *OnboardingRunUpsertOne) AddPagesDiscovered(v int) *OnboardingRunUpsertOne {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.AddPagesDiscovered(v)
+	})
+}
+
+// UpdatePagesDiscovered sets the "pages_discovered" field to the value that was provided on create.
+func (u *OnboardingRunUpsertOne) UpdatePagesDiscovered() *OnboardingRunUpsertOne {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.UpdatePagesDiscovered()
+	})
+}
+
+// SetPagesProcessed sets the "pages_processed" field.
+func (u *OnboardingRunUpsertOne) SetPagesProcessed(v int) *OnboardingRunUpsertOne {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.SetPagesProcessed(v)
+	})
+}
+
+// AddPagesProcessed adds v to the "pages_processed" field.
+func (u *OnboardingRunUpsertOne) AddPagesProcessed(v int) *OnboardingRunUpsertOne {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.AddPagesProcessed(v)
+	})
+}
+
+// UpdatePagesProcessed sets the "pages_processed" field to the value that was provided on create.
+func (u *OnboardingRunUpsertOne) UpdatePagesProcessed() *OnboardingRunUpsertOne {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.UpdatePagesProcessed()
+	})
+}
+
+// SetPagesSkipped sets the "pages_skipped" field.
+func (u *OnboardingRunUpsertOne) SetPagesSkipped(v int) *OnboardingRunUpsertOne {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.SetPagesSkipped(v)
+	})
+}
+
+// AddPagesSkipped adds v to the "pages_skipped" field.
+func (u *OnboardingRunUpsertOne) AddPagesSkipped(v int) *OnboardingRunUpsertOne {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.AddPagesSkipped(v)
+	})
+}
+
+// UpdatePagesSkipped sets the "pages_skipped" field to the value that was provided on create.
+func (u *OnboardingRunUpsertOne) UpdatePagesSkipped() *OnboardingRunUpsertOne {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.UpdatePagesSkipped()
+	})
+}
+
+// SetPageLimit sets the "page_limit" field.
+func (u *OnboardingRunUpsertOne) SetPageLimit(v int) *OnboardingRunUpsertOne {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.SetPageLimit(v)
+	})
+}
+
+// AddPageLimit adds v to the "page_limit" field.
+func (u *OnboardingRunUpsertOne) AddPageLimit(v int) *OnboardingRunUpsertOne {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.AddPageLimit(v)
+	})
+}
+
+// UpdatePageLimit sets the "page_limit" field to the value that was provided on create.
+func (u *OnboardingRunUpsertOne) UpdatePageLimit() *OnboardingRunUpsertOne {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.UpdatePageLimit()
+	})
+}
+
+// SetTokensUsed sets the "tokens_used" field.
+func (u *OnboardingRunUpsertOne) SetTokensUsed(v int) *OnboardingRunUpsertOne {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.SetTokensUsed(v)
+	})
+}
+
+// AddTokensUsed adds v to the "tokens_used" field.
+func (u *OnboardingRunUpsertOne) AddTokensUsed(v int) *OnboardingRunUpsertOne {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.AddTokensUsed(v)
+	})
+}
+
+// UpdateTokensUsed sets the "tokens_used" field to the value that was provided on create.
+func (u *OnboardingRunUpsertOne) UpdateTokensUsed() *OnboardingRunUpsertOne {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.UpdateTokensUsed()
+	})
+}
+
+// SetTokenBudget sets the "token_budget" field.
+func (u *OnboardingRunUpsertOne) SetTokenBudget(v int) *OnboardingRunUpsertOne {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.SetTokenBudget(v)
+	})
+}
+
+// AddTokenBudget adds v to the "token_budget" field.
+func (u *OnboardingRunUpsertOne) AddTokenBudget(v int) *OnboardingRunUpsertOne {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.AddTokenBudget(v)
+	})
+}
+
+// UpdateTokenBudget sets the "token_budget" field to the value that was provided on create.
+func (u *OnboardingRunUpsertOne) UpdateTokenBudget() *OnboardingRunUpsertOne {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.UpdateTokenBudget()
+	})
+}
+
+// SetEnrichmentCostMicros sets the "enrichment_cost_micros" field.
+func (u *OnboardingRunUpsertOne) SetEnrichmentCostMicros(v int64) *OnboardingRunUpsertOne {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.SetEnrichmentCostMicros(v)
+	})
+}
+
+// AddEnrichmentCostMicros adds v to the "enrichment_cost_micros" field.
+func (u *OnboardingRunUpsertOne) AddEnrichmentCostMicros(v int64) *OnboardingRunUpsertOne {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.AddEnrichmentCostMicros(v)
+	})
+}
+
+// UpdateEnrichmentCostMicros sets the "enrichment_cost_micros" field to the value that was provided on create.
+func (u *OnboardingRunUpsertOne) UpdateEnrichmentCostMicros() *OnboardingRunUpsertOne {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.UpdateEnrichmentCostMicros()
+	})
+}
+
+// SetModelCostMicros sets the "model_cost_micros" field.
+func (u *OnboardingRunUpsertOne) SetModelCostMicros(v int64) *OnboardingRunUpsertOne {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.SetModelCostMicros(v)
+	})
+}
+
+// AddModelCostMicros adds v to the "model_cost_micros" field.
+func (u *OnboardingRunUpsertOne) AddModelCostMicros(v int64) *OnboardingRunUpsertOne {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.AddModelCostMicros(v)
+	})
+}
+
+// UpdateModelCostMicros sets the "model_cost_micros" field to the value that was provided on create.
+func (u *OnboardingRunUpsertOne) UpdateModelCostMicros() *OnboardingRunUpsertOne {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.UpdateModelCostMicros()
+	})
+}
+
+// SetFastPathMs sets the "fast_path_ms" field.
+func (u *OnboardingRunUpsertOne) SetFastPathMs(v int) *OnboardingRunUpsertOne {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.SetFastPathMs(v)
+	})
+}
+
+// AddFastPathMs adds v to the "fast_path_ms" field.
+func (u *OnboardingRunUpsertOne) AddFastPathMs(v int) *OnboardingRunUpsertOne {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.AddFastPathMs(v)
+	})
+}
+
+// UpdateFastPathMs sets the "fast_path_ms" field to the value that was provided on create.
+func (u *OnboardingRunUpsertOne) UpdateFastPathMs() *OnboardingRunUpsertOne {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.UpdateFastPathMs()
+	})
+}
+
+// SetErrorCode sets the "error_code" field.
+func (u *OnboardingRunUpsertOne) SetErrorCode(v string) *OnboardingRunUpsertOne {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.SetErrorCode(v)
+	})
+}
+
+// UpdateErrorCode sets the "error_code" field to the value that was provided on create.
+func (u *OnboardingRunUpsertOne) UpdateErrorCode() *OnboardingRunUpsertOne {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.UpdateErrorCode()
+	})
+}
+
+// ClearErrorCode clears the value of the "error_code" field.
+func (u *OnboardingRunUpsertOne) ClearErrorCode() *OnboardingRunUpsertOne {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.ClearErrorCode()
+	})
+}
+
+// SetErrorMessage sets the "error_message" field.
+func (u *OnboardingRunUpsertOne) SetErrorMessage(v string) *OnboardingRunUpsertOne {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.SetErrorMessage(v)
+	})
+}
+
+// UpdateErrorMessage sets the "error_message" field to the value that was provided on create.
+func (u *OnboardingRunUpsertOne) UpdateErrorMessage() *OnboardingRunUpsertOne {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.UpdateErrorMessage()
+	})
+}
+
+// ClearErrorMessage clears the value of the "error_message" field.
+func (u *OnboardingRunUpsertOne) ClearErrorMessage() *OnboardingRunUpsertOne {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.ClearErrorMessage()
+	})
+}
+
+// SetCompletedAt sets the "completed_at" field.
+func (u *OnboardingRunUpsertOne) SetCompletedAt(v time.Time) *OnboardingRunUpsertOne {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.SetCompletedAt(v)
+	})
+}
+
+// UpdateCompletedAt sets the "completed_at" field to the value that was provided on create.
+func (u *OnboardingRunUpsertOne) UpdateCompletedAt() *OnboardingRunUpsertOne {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.UpdateCompletedAt()
+	})
+}
+
+// ClearCompletedAt clears the value of the "completed_at" field.
+func (u *OnboardingRunUpsertOne) ClearCompletedAt() *OnboardingRunUpsertOne {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.ClearCompletedAt()
+	})
+}
+
+// SetDeadlineAt sets the "deadline_at" field.
+func (u *OnboardingRunUpsertOne) SetDeadlineAt(v time.Time) *OnboardingRunUpsertOne {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.SetDeadlineAt(v)
+	})
+}
+
+// UpdateDeadlineAt sets the "deadline_at" field to the value that was provided on create.
+func (u *OnboardingRunUpsertOne) UpdateDeadlineAt() *OnboardingRunUpsertOne {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.UpdateDeadlineAt()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *OnboardingRunUpsertOne) SetUpdatedAt(v time.Time) *OnboardingRunUpsertOne {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *OnboardingRunUpsertOne) UpdateUpdatedAt() *OnboardingRunUpsertOne {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *OnboardingRunUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for OnboardingRunCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *OnboardingRunUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *OnboardingRunUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: OnboardingRunUpsertOne.ID is not supported by MySQL driver. Use OnboardingRunUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *OnboardingRunUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // OnboardingRunCreateBulk is the builder for creating many OnboardingRun entities in bulk.
 type OnboardingRunCreateBulk struct {
 	config
 	err      error
 	builders []*OnboardingRunCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the OnboardingRun entities in the database.
@@ -688,6 +1512,7 @@ func (_c *OnboardingRunCreateBulk) Save(ctx context.Context) ([]*OnboardingRun, 
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -734,6 +1559,498 @@ func (_c *OnboardingRunCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *OnboardingRunCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.OnboardingRun.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.OnboardingRunUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *OnboardingRunCreateBulk) OnConflict(opts ...sql.ConflictOption) *OnboardingRunUpsertBulk {
+	_c.conflict = opts
+	return &OnboardingRunUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.OnboardingRun.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *OnboardingRunCreateBulk) OnConflictColumns(columns ...string) *OnboardingRunUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &OnboardingRunUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnboardingRunUpsertBulk is the builder for "upsert"-ing
+// a bulk of OnboardingRun nodes.
+type OnboardingRunUpsertBulk struct {
+	create *OnboardingRunCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.OnboardingRun.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(onboardingrun.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *OnboardingRunUpsertBulk) UpdateNewValues() *OnboardingRunUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(onboardingrun.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(onboardingrun.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.URL(); exists {
+				s.SetIgnore(onboardingrun.FieldURL)
+			}
+			if _, exists := b.mutation.IdempotencyKey(); exists {
+				s.SetIgnore(onboardingrun.FieldIdempotencyKey)
+			}
+			if _, exists := b.mutation.WorkflowID(); exists {
+				s.SetIgnore(onboardingrun.FieldWorkflowID)
+			}
+			if _, exists := b.mutation.CreatedByUserID(); exists {
+				s.SetIgnore(onboardingrun.FieldCreatedByUserID)
+			}
+			if _, exists := b.mutation.StartedAt(); exists {
+				s.SetIgnore(onboardingrun.FieldStartedAt)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(onboardingrun.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.OnboardingRun.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *OnboardingRunUpsertBulk) Ignore() *OnboardingRunUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *OnboardingRunUpsertBulk) DoNothing() *OnboardingRunUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the OnboardingRunCreateBulk.OnConflict
+// documentation for more info.
+func (u *OnboardingRunUpsertBulk) Update(set func(*OnboardingRunUpsert)) *OnboardingRunUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&OnboardingRunUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetStatus sets the "status" field.
+func (u *OnboardingRunUpsertBulk) SetStatus(v onboardingrun.Status) *OnboardingRunUpsertBulk {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *OnboardingRunUpsertBulk) UpdateStatus() *OnboardingRunUpsertBulk {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetStage sets the "stage" field.
+func (u *OnboardingRunUpsertBulk) SetStage(v string) *OnboardingRunUpsertBulk {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.SetStage(v)
+	})
+}
+
+// UpdateStage sets the "stage" field to the value that was provided on create.
+func (u *OnboardingRunUpsertBulk) UpdateStage() *OnboardingRunUpsertBulk {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.UpdateStage()
+	})
+}
+
+// SetCompletedStages sets the "completed_stages" field.
+func (u *OnboardingRunUpsertBulk) SetCompletedStages(v []string) *OnboardingRunUpsertBulk {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.SetCompletedStages(v)
+	})
+}
+
+// UpdateCompletedStages sets the "completed_stages" field to the value that was provided on create.
+func (u *OnboardingRunUpsertBulk) UpdateCompletedStages() *OnboardingRunUpsertBulk {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.UpdateCompletedStages()
+	})
+}
+
+// SetProgress sets the "progress" field.
+func (u *OnboardingRunUpsertBulk) SetProgress(v int) *OnboardingRunUpsertBulk {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.SetProgress(v)
+	})
+}
+
+// AddProgress adds v to the "progress" field.
+func (u *OnboardingRunUpsertBulk) AddProgress(v int) *OnboardingRunUpsertBulk {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.AddProgress(v)
+	})
+}
+
+// UpdateProgress sets the "progress" field to the value that was provided on create.
+func (u *OnboardingRunUpsertBulk) UpdateProgress() *OnboardingRunUpsertBulk {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.UpdateProgress()
+	})
+}
+
+// SetDiscoveredUrls sets the "discovered_urls" field.
+func (u *OnboardingRunUpsertBulk) SetDiscoveredUrls(v []string) *OnboardingRunUpsertBulk {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.SetDiscoveredUrls(v)
+	})
+}
+
+// UpdateDiscoveredUrls sets the "discovered_urls" field to the value that was provided on create.
+func (u *OnboardingRunUpsertBulk) UpdateDiscoveredUrls() *OnboardingRunUpsertBulk {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.UpdateDiscoveredUrls()
+	})
+}
+
+// SetPagesDiscovered sets the "pages_discovered" field.
+func (u *OnboardingRunUpsertBulk) SetPagesDiscovered(v int) *OnboardingRunUpsertBulk {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.SetPagesDiscovered(v)
+	})
+}
+
+// AddPagesDiscovered adds v to the "pages_discovered" field.
+func (u *OnboardingRunUpsertBulk) AddPagesDiscovered(v int) *OnboardingRunUpsertBulk {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.AddPagesDiscovered(v)
+	})
+}
+
+// UpdatePagesDiscovered sets the "pages_discovered" field to the value that was provided on create.
+func (u *OnboardingRunUpsertBulk) UpdatePagesDiscovered() *OnboardingRunUpsertBulk {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.UpdatePagesDiscovered()
+	})
+}
+
+// SetPagesProcessed sets the "pages_processed" field.
+func (u *OnboardingRunUpsertBulk) SetPagesProcessed(v int) *OnboardingRunUpsertBulk {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.SetPagesProcessed(v)
+	})
+}
+
+// AddPagesProcessed adds v to the "pages_processed" field.
+func (u *OnboardingRunUpsertBulk) AddPagesProcessed(v int) *OnboardingRunUpsertBulk {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.AddPagesProcessed(v)
+	})
+}
+
+// UpdatePagesProcessed sets the "pages_processed" field to the value that was provided on create.
+func (u *OnboardingRunUpsertBulk) UpdatePagesProcessed() *OnboardingRunUpsertBulk {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.UpdatePagesProcessed()
+	})
+}
+
+// SetPagesSkipped sets the "pages_skipped" field.
+func (u *OnboardingRunUpsertBulk) SetPagesSkipped(v int) *OnboardingRunUpsertBulk {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.SetPagesSkipped(v)
+	})
+}
+
+// AddPagesSkipped adds v to the "pages_skipped" field.
+func (u *OnboardingRunUpsertBulk) AddPagesSkipped(v int) *OnboardingRunUpsertBulk {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.AddPagesSkipped(v)
+	})
+}
+
+// UpdatePagesSkipped sets the "pages_skipped" field to the value that was provided on create.
+func (u *OnboardingRunUpsertBulk) UpdatePagesSkipped() *OnboardingRunUpsertBulk {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.UpdatePagesSkipped()
+	})
+}
+
+// SetPageLimit sets the "page_limit" field.
+func (u *OnboardingRunUpsertBulk) SetPageLimit(v int) *OnboardingRunUpsertBulk {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.SetPageLimit(v)
+	})
+}
+
+// AddPageLimit adds v to the "page_limit" field.
+func (u *OnboardingRunUpsertBulk) AddPageLimit(v int) *OnboardingRunUpsertBulk {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.AddPageLimit(v)
+	})
+}
+
+// UpdatePageLimit sets the "page_limit" field to the value that was provided on create.
+func (u *OnboardingRunUpsertBulk) UpdatePageLimit() *OnboardingRunUpsertBulk {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.UpdatePageLimit()
+	})
+}
+
+// SetTokensUsed sets the "tokens_used" field.
+func (u *OnboardingRunUpsertBulk) SetTokensUsed(v int) *OnboardingRunUpsertBulk {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.SetTokensUsed(v)
+	})
+}
+
+// AddTokensUsed adds v to the "tokens_used" field.
+func (u *OnboardingRunUpsertBulk) AddTokensUsed(v int) *OnboardingRunUpsertBulk {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.AddTokensUsed(v)
+	})
+}
+
+// UpdateTokensUsed sets the "tokens_used" field to the value that was provided on create.
+func (u *OnboardingRunUpsertBulk) UpdateTokensUsed() *OnboardingRunUpsertBulk {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.UpdateTokensUsed()
+	})
+}
+
+// SetTokenBudget sets the "token_budget" field.
+func (u *OnboardingRunUpsertBulk) SetTokenBudget(v int) *OnboardingRunUpsertBulk {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.SetTokenBudget(v)
+	})
+}
+
+// AddTokenBudget adds v to the "token_budget" field.
+func (u *OnboardingRunUpsertBulk) AddTokenBudget(v int) *OnboardingRunUpsertBulk {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.AddTokenBudget(v)
+	})
+}
+
+// UpdateTokenBudget sets the "token_budget" field to the value that was provided on create.
+func (u *OnboardingRunUpsertBulk) UpdateTokenBudget() *OnboardingRunUpsertBulk {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.UpdateTokenBudget()
+	})
+}
+
+// SetEnrichmentCostMicros sets the "enrichment_cost_micros" field.
+func (u *OnboardingRunUpsertBulk) SetEnrichmentCostMicros(v int64) *OnboardingRunUpsertBulk {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.SetEnrichmentCostMicros(v)
+	})
+}
+
+// AddEnrichmentCostMicros adds v to the "enrichment_cost_micros" field.
+func (u *OnboardingRunUpsertBulk) AddEnrichmentCostMicros(v int64) *OnboardingRunUpsertBulk {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.AddEnrichmentCostMicros(v)
+	})
+}
+
+// UpdateEnrichmentCostMicros sets the "enrichment_cost_micros" field to the value that was provided on create.
+func (u *OnboardingRunUpsertBulk) UpdateEnrichmentCostMicros() *OnboardingRunUpsertBulk {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.UpdateEnrichmentCostMicros()
+	})
+}
+
+// SetModelCostMicros sets the "model_cost_micros" field.
+func (u *OnboardingRunUpsertBulk) SetModelCostMicros(v int64) *OnboardingRunUpsertBulk {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.SetModelCostMicros(v)
+	})
+}
+
+// AddModelCostMicros adds v to the "model_cost_micros" field.
+func (u *OnboardingRunUpsertBulk) AddModelCostMicros(v int64) *OnboardingRunUpsertBulk {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.AddModelCostMicros(v)
+	})
+}
+
+// UpdateModelCostMicros sets the "model_cost_micros" field to the value that was provided on create.
+func (u *OnboardingRunUpsertBulk) UpdateModelCostMicros() *OnboardingRunUpsertBulk {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.UpdateModelCostMicros()
+	})
+}
+
+// SetFastPathMs sets the "fast_path_ms" field.
+func (u *OnboardingRunUpsertBulk) SetFastPathMs(v int) *OnboardingRunUpsertBulk {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.SetFastPathMs(v)
+	})
+}
+
+// AddFastPathMs adds v to the "fast_path_ms" field.
+func (u *OnboardingRunUpsertBulk) AddFastPathMs(v int) *OnboardingRunUpsertBulk {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.AddFastPathMs(v)
+	})
+}
+
+// UpdateFastPathMs sets the "fast_path_ms" field to the value that was provided on create.
+func (u *OnboardingRunUpsertBulk) UpdateFastPathMs() *OnboardingRunUpsertBulk {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.UpdateFastPathMs()
+	})
+}
+
+// SetErrorCode sets the "error_code" field.
+func (u *OnboardingRunUpsertBulk) SetErrorCode(v string) *OnboardingRunUpsertBulk {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.SetErrorCode(v)
+	})
+}
+
+// UpdateErrorCode sets the "error_code" field to the value that was provided on create.
+func (u *OnboardingRunUpsertBulk) UpdateErrorCode() *OnboardingRunUpsertBulk {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.UpdateErrorCode()
+	})
+}
+
+// ClearErrorCode clears the value of the "error_code" field.
+func (u *OnboardingRunUpsertBulk) ClearErrorCode() *OnboardingRunUpsertBulk {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.ClearErrorCode()
+	})
+}
+
+// SetErrorMessage sets the "error_message" field.
+func (u *OnboardingRunUpsertBulk) SetErrorMessage(v string) *OnboardingRunUpsertBulk {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.SetErrorMessage(v)
+	})
+}
+
+// UpdateErrorMessage sets the "error_message" field to the value that was provided on create.
+func (u *OnboardingRunUpsertBulk) UpdateErrorMessage() *OnboardingRunUpsertBulk {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.UpdateErrorMessage()
+	})
+}
+
+// ClearErrorMessage clears the value of the "error_message" field.
+func (u *OnboardingRunUpsertBulk) ClearErrorMessage() *OnboardingRunUpsertBulk {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.ClearErrorMessage()
+	})
+}
+
+// SetCompletedAt sets the "completed_at" field.
+func (u *OnboardingRunUpsertBulk) SetCompletedAt(v time.Time) *OnboardingRunUpsertBulk {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.SetCompletedAt(v)
+	})
+}
+
+// UpdateCompletedAt sets the "completed_at" field to the value that was provided on create.
+func (u *OnboardingRunUpsertBulk) UpdateCompletedAt() *OnboardingRunUpsertBulk {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.UpdateCompletedAt()
+	})
+}
+
+// ClearCompletedAt clears the value of the "completed_at" field.
+func (u *OnboardingRunUpsertBulk) ClearCompletedAt() *OnboardingRunUpsertBulk {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.ClearCompletedAt()
+	})
+}
+
+// SetDeadlineAt sets the "deadline_at" field.
+func (u *OnboardingRunUpsertBulk) SetDeadlineAt(v time.Time) *OnboardingRunUpsertBulk {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.SetDeadlineAt(v)
+	})
+}
+
+// UpdateDeadlineAt sets the "deadline_at" field to the value that was provided on create.
+func (u *OnboardingRunUpsertBulk) UpdateDeadlineAt() *OnboardingRunUpsertBulk {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.UpdateDeadlineAt()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *OnboardingRunUpsertBulk) SetUpdatedAt(v time.Time) *OnboardingRunUpsertBulk {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *OnboardingRunUpsertBulk) UpdateUpdatedAt() *OnboardingRunUpsertBulk {
+	return u.Update(func(s *OnboardingRunUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *OnboardingRunUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the OnboardingRunCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for OnboardingRunCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *OnboardingRunUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

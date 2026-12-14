@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/weeklydigestrun"
@@ -18,6 +20,7 @@ type WeeklyDigestRunCreate struct {
 	config
 	mutation *WeeklyDigestRunMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -282,6 +285,7 @@ func (_c *WeeklyDigestRunCreate) createSpec() (*WeeklyDigestRun, *sqlgraph.Creat
 		_node = &WeeklyDigestRun{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(weeklydigestrun.Table, sqlgraph.NewFieldSpec(weeklydigestrun.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -337,11 +341,370 @@ func (_c *WeeklyDigestRunCreate) createSpec() (*WeeklyDigestRun, *sqlgraph.Creat
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.WeeklyDigestRun.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.WeeklyDigestRunUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *WeeklyDigestRunCreate) OnConflict(opts ...sql.ConflictOption) *WeeklyDigestRunUpsertOne {
+	_c.conflict = opts
+	return &WeeklyDigestRunUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.WeeklyDigestRun.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *WeeklyDigestRunCreate) OnConflictColumns(columns ...string) *WeeklyDigestRunUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &WeeklyDigestRunUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// WeeklyDigestRunUpsertOne is the builder for "upsert"-ing
+	//  one WeeklyDigestRun node.
+	WeeklyDigestRunUpsertOne struct {
+		create *WeeklyDigestRunCreate
+	}
+
+	// WeeklyDigestRunUpsert is the "OnConflict" setter.
+	WeeklyDigestRunUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetStatus sets the "status" field.
+func (u *WeeklyDigestRunUpsert) SetStatus(v weeklydigestrun.Status) *WeeklyDigestRunUpsert {
+	u.Set(weeklydigestrun.FieldStatus, v)
+	return u
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *WeeklyDigestRunUpsert) UpdateStatus() *WeeklyDigestRunUpsert {
+	u.SetExcluded(weeklydigestrun.FieldStatus)
+	return u
+}
+
+// SetSignalCount sets the "signal_count" field.
+func (u *WeeklyDigestRunUpsert) SetSignalCount(v int) *WeeklyDigestRunUpsert {
+	u.Set(weeklydigestrun.FieldSignalCount, v)
+	return u
+}
+
+// UpdateSignalCount sets the "signal_count" field to the value that was provided on create.
+func (u *WeeklyDigestRunUpsert) UpdateSignalCount() *WeeklyDigestRunUpsert {
+	u.SetExcluded(weeklydigestrun.FieldSignalCount)
+	return u
+}
+
+// AddSignalCount adds v to the "signal_count" field.
+func (u *WeeklyDigestRunUpsert) AddSignalCount(v int) *WeeklyDigestRunUpsert {
+	u.Add(weeklydigestrun.FieldSignalCount, v)
+	return u
+}
+
+// SetDraftIds sets the "draft_ids" field.
+func (u *WeeklyDigestRunUpsert) SetDraftIds(v []string) *WeeklyDigestRunUpsert {
+	u.Set(weeklydigestrun.FieldDraftIds, v)
+	return u
+}
+
+// UpdateDraftIds sets the "draft_ids" field to the value that was provided on create.
+func (u *WeeklyDigestRunUpsert) UpdateDraftIds() *WeeklyDigestRunUpsert {
+	u.SetExcluded(weeklydigestrun.FieldDraftIds)
+	return u
+}
+
+// SetPillarBreakdown sets the "pillar_breakdown" field.
+func (u *WeeklyDigestRunUpsert) SetPillarBreakdown(v map[string]int) *WeeklyDigestRunUpsert {
+	u.Set(weeklydigestrun.FieldPillarBreakdown, v)
+	return u
+}
+
+// UpdatePillarBreakdown sets the "pillar_breakdown" field to the value that was provided on create.
+func (u *WeeklyDigestRunUpsert) UpdatePillarBreakdown() *WeeklyDigestRunUpsert {
+	u.SetExcluded(weeklydigestrun.FieldPillarBreakdown)
+	return u
+}
+
+// SetSummary sets the "summary" field.
+func (u *WeeklyDigestRunUpsert) SetSummary(v string) *WeeklyDigestRunUpsert {
+	u.Set(weeklydigestrun.FieldSummary, v)
+	return u
+}
+
+// UpdateSummary sets the "summary" field to the value that was provided on create.
+func (u *WeeklyDigestRunUpsert) UpdateSummary() *WeeklyDigestRunUpsert {
+	u.SetExcluded(weeklydigestrun.FieldSummary)
+	return u
+}
+
+// SetErrorMessage sets the "error_message" field.
+func (u *WeeklyDigestRunUpsert) SetErrorMessage(v string) *WeeklyDigestRunUpsert {
+	u.Set(weeklydigestrun.FieldErrorMessage, v)
+	return u
+}
+
+// UpdateErrorMessage sets the "error_message" field to the value that was provided on create.
+func (u *WeeklyDigestRunUpsert) UpdateErrorMessage() *WeeklyDigestRunUpsert {
+	u.SetExcluded(weeklydigestrun.FieldErrorMessage)
+	return u
+}
+
+// ClearErrorMessage clears the value of the "error_message" field.
+func (u *WeeklyDigestRunUpsert) ClearErrorMessage() *WeeklyDigestRunUpsert {
+	u.SetNull(weeklydigestrun.FieldErrorMessage)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *WeeklyDigestRunUpsert) SetUpdatedAt(v time.Time) *WeeklyDigestRunUpsert {
+	u.Set(weeklydigestrun.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *WeeklyDigestRunUpsert) UpdateUpdatedAt() *WeeklyDigestRunUpsert {
+	u.SetExcluded(weeklydigestrun.FieldUpdatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.WeeklyDigestRun.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(weeklydigestrun.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *WeeklyDigestRunUpsertOne) UpdateNewValues() *WeeklyDigestRunUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(weeklydigestrun.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(weeklydigestrun.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.SocialSetID(); exists {
+			s.SetIgnore(weeklydigestrun.FieldSocialSetID)
+		}
+		if _, exists := u.create.mutation.IsoYear(); exists {
+			s.SetIgnore(weeklydigestrun.FieldIsoYear)
+		}
+		if _, exists := u.create.mutation.IsoWeek(); exists {
+			s.SetIgnore(weeklydigestrun.FieldIsoWeek)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(weeklydigestrun.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.WeeklyDigestRun.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *WeeklyDigestRunUpsertOne) Ignore() *WeeklyDigestRunUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *WeeklyDigestRunUpsertOne) DoNothing() *WeeklyDigestRunUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the WeeklyDigestRunCreate.OnConflict
+// documentation for more info.
+func (u *WeeklyDigestRunUpsertOne) Update(set func(*WeeklyDigestRunUpsert)) *WeeklyDigestRunUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&WeeklyDigestRunUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetStatus sets the "status" field.
+func (u *WeeklyDigestRunUpsertOne) SetStatus(v weeklydigestrun.Status) *WeeklyDigestRunUpsertOne {
+	return u.Update(func(s *WeeklyDigestRunUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *WeeklyDigestRunUpsertOne) UpdateStatus() *WeeklyDigestRunUpsertOne {
+	return u.Update(func(s *WeeklyDigestRunUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetSignalCount sets the "signal_count" field.
+func (u *WeeklyDigestRunUpsertOne) SetSignalCount(v int) *WeeklyDigestRunUpsertOne {
+	return u.Update(func(s *WeeklyDigestRunUpsert) {
+		s.SetSignalCount(v)
+	})
+}
+
+// AddSignalCount adds v to the "signal_count" field.
+func (u *WeeklyDigestRunUpsertOne) AddSignalCount(v int) *WeeklyDigestRunUpsertOne {
+	return u.Update(func(s *WeeklyDigestRunUpsert) {
+		s.AddSignalCount(v)
+	})
+}
+
+// UpdateSignalCount sets the "signal_count" field to the value that was provided on create.
+func (u *WeeklyDigestRunUpsertOne) UpdateSignalCount() *WeeklyDigestRunUpsertOne {
+	return u.Update(func(s *WeeklyDigestRunUpsert) {
+		s.UpdateSignalCount()
+	})
+}
+
+// SetDraftIds sets the "draft_ids" field.
+func (u *WeeklyDigestRunUpsertOne) SetDraftIds(v []string) *WeeklyDigestRunUpsertOne {
+	return u.Update(func(s *WeeklyDigestRunUpsert) {
+		s.SetDraftIds(v)
+	})
+}
+
+// UpdateDraftIds sets the "draft_ids" field to the value that was provided on create.
+func (u *WeeklyDigestRunUpsertOne) UpdateDraftIds() *WeeklyDigestRunUpsertOne {
+	return u.Update(func(s *WeeklyDigestRunUpsert) {
+		s.UpdateDraftIds()
+	})
+}
+
+// SetPillarBreakdown sets the "pillar_breakdown" field.
+func (u *WeeklyDigestRunUpsertOne) SetPillarBreakdown(v map[string]int) *WeeklyDigestRunUpsertOne {
+	return u.Update(func(s *WeeklyDigestRunUpsert) {
+		s.SetPillarBreakdown(v)
+	})
+}
+
+// UpdatePillarBreakdown sets the "pillar_breakdown" field to the value that was provided on create.
+func (u *WeeklyDigestRunUpsertOne) UpdatePillarBreakdown() *WeeklyDigestRunUpsertOne {
+	return u.Update(func(s *WeeklyDigestRunUpsert) {
+		s.UpdatePillarBreakdown()
+	})
+}
+
+// SetSummary sets the "summary" field.
+func (u *WeeklyDigestRunUpsertOne) SetSummary(v string) *WeeklyDigestRunUpsertOne {
+	return u.Update(func(s *WeeklyDigestRunUpsert) {
+		s.SetSummary(v)
+	})
+}
+
+// UpdateSummary sets the "summary" field to the value that was provided on create.
+func (u *WeeklyDigestRunUpsertOne) UpdateSummary() *WeeklyDigestRunUpsertOne {
+	return u.Update(func(s *WeeklyDigestRunUpsert) {
+		s.UpdateSummary()
+	})
+}
+
+// SetErrorMessage sets the "error_message" field.
+func (u *WeeklyDigestRunUpsertOne) SetErrorMessage(v string) *WeeklyDigestRunUpsertOne {
+	return u.Update(func(s *WeeklyDigestRunUpsert) {
+		s.SetErrorMessage(v)
+	})
+}
+
+// UpdateErrorMessage sets the "error_message" field to the value that was provided on create.
+func (u *WeeklyDigestRunUpsertOne) UpdateErrorMessage() *WeeklyDigestRunUpsertOne {
+	return u.Update(func(s *WeeklyDigestRunUpsert) {
+		s.UpdateErrorMessage()
+	})
+}
+
+// ClearErrorMessage clears the value of the "error_message" field.
+func (u *WeeklyDigestRunUpsertOne) ClearErrorMessage() *WeeklyDigestRunUpsertOne {
+	return u.Update(func(s *WeeklyDigestRunUpsert) {
+		s.ClearErrorMessage()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *WeeklyDigestRunUpsertOne) SetUpdatedAt(v time.Time) *WeeklyDigestRunUpsertOne {
+	return u.Update(func(s *WeeklyDigestRunUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *WeeklyDigestRunUpsertOne) UpdateUpdatedAt() *WeeklyDigestRunUpsertOne {
+	return u.Update(func(s *WeeklyDigestRunUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *WeeklyDigestRunUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for WeeklyDigestRunCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *WeeklyDigestRunUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *WeeklyDigestRunUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: WeeklyDigestRunUpsertOne.ID is not supported by MySQL driver. Use WeeklyDigestRunUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *WeeklyDigestRunUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // WeeklyDigestRunCreateBulk is the builder for creating many WeeklyDigestRun entities in bulk.
 type WeeklyDigestRunCreateBulk struct {
 	config
 	err      error
 	builders []*WeeklyDigestRunCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the WeeklyDigestRun entities in the database.
@@ -371,6 +734,7 @@ func (_c *WeeklyDigestRunCreateBulk) Save(ctx context.Context) ([]*WeeklyDigestR
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -417,6 +781,247 @@ func (_c *WeeklyDigestRunCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *WeeklyDigestRunCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.WeeklyDigestRun.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.WeeklyDigestRunUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *WeeklyDigestRunCreateBulk) OnConflict(opts ...sql.ConflictOption) *WeeklyDigestRunUpsertBulk {
+	_c.conflict = opts
+	return &WeeklyDigestRunUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.WeeklyDigestRun.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *WeeklyDigestRunCreateBulk) OnConflictColumns(columns ...string) *WeeklyDigestRunUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &WeeklyDigestRunUpsertBulk{
+		create: _c,
+	}
+}
+
+// WeeklyDigestRunUpsertBulk is the builder for "upsert"-ing
+// a bulk of WeeklyDigestRun nodes.
+type WeeklyDigestRunUpsertBulk struct {
+	create *WeeklyDigestRunCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.WeeklyDigestRun.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(weeklydigestrun.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *WeeklyDigestRunUpsertBulk) UpdateNewValues() *WeeklyDigestRunUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(weeklydigestrun.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(weeklydigestrun.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.SocialSetID(); exists {
+				s.SetIgnore(weeklydigestrun.FieldSocialSetID)
+			}
+			if _, exists := b.mutation.IsoYear(); exists {
+				s.SetIgnore(weeklydigestrun.FieldIsoYear)
+			}
+			if _, exists := b.mutation.IsoWeek(); exists {
+				s.SetIgnore(weeklydigestrun.FieldIsoWeek)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(weeklydigestrun.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.WeeklyDigestRun.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *WeeklyDigestRunUpsertBulk) Ignore() *WeeklyDigestRunUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *WeeklyDigestRunUpsertBulk) DoNothing() *WeeklyDigestRunUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the WeeklyDigestRunCreateBulk.OnConflict
+// documentation for more info.
+func (u *WeeklyDigestRunUpsertBulk) Update(set func(*WeeklyDigestRunUpsert)) *WeeklyDigestRunUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&WeeklyDigestRunUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetStatus sets the "status" field.
+func (u *WeeklyDigestRunUpsertBulk) SetStatus(v weeklydigestrun.Status) *WeeklyDigestRunUpsertBulk {
+	return u.Update(func(s *WeeklyDigestRunUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *WeeklyDigestRunUpsertBulk) UpdateStatus() *WeeklyDigestRunUpsertBulk {
+	return u.Update(func(s *WeeklyDigestRunUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetSignalCount sets the "signal_count" field.
+func (u *WeeklyDigestRunUpsertBulk) SetSignalCount(v int) *WeeklyDigestRunUpsertBulk {
+	return u.Update(func(s *WeeklyDigestRunUpsert) {
+		s.SetSignalCount(v)
+	})
+}
+
+// AddSignalCount adds v to the "signal_count" field.
+func (u *WeeklyDigestRunUpsertBulk) AddSignalCount(v int) *WeeklyDigestRunUpsertBulk {
+	return u.Update(func(s *WeeklyDigestRunUpsert) {
+		s.AddSignalCount(v)
+	})
+}
+
+// UpdateSignalCount sets the "signal_count" field to the value that was provided on create.
+func (u *WeeklyDigestRunUpsertBulk) UpdateSignalCount() *WeeklyDigestRunUpsertBulk {
+	return u.Update(func(s *WeeklyDigestRunUpsert) {
+		s.UpdateSignalCount()
+	})
+}
+
+// SetDraftIds sets the "draft_ids" field.
+func (u *WeeklyDigestRunUpsertBulk) SetDraftIds(v []string) *WeeklyDigestRunUpsertBulk {
+	return u.Update(func(s *WeeklyDigestRunUpsert) {
+		s.SetDraftIds(v)
+	})
+}
+
+// UpdateDraftIds sets the "draft_ids" field to the value that was provided on create.
+func (u *WeeklyDigestRunUpsertBulk) UpdateDraftIds() *WeeklyDigestRunUpsertBulk {
+	return u.Update(func(s *WeeklyDigestRunUpsert) {
+		s.UpdateDraftIds()
+	})
+}
+
+// SetPillarBreakdown sets the "pillar_breakdown" field.
+func (u *WeeklyDigestRunUpsertBulk) SetPillarBreakdown(v map[string]int) *WeeklyDigestRunUpsertBulk {
+	return u.Update(func(s *WeeklyDigestRunUpsert) {
+		s.SetPillarBreakdown(v)
+	})
+}
+
+// UpdatePillarBreakdown sets the "pillar_breakdown" field to the value that was provided on create.
+func (u *WeeklyDigestRunUpsertBulk) UpdatePillarBreakdown() *WeeklyDigestRunUpsertBulk {
+	return u.Update(func(s *WeeklyDigestRunUpsert) {
+		s.UpdatePillarBreakdown()
+	})
+}
+
+// SetSummary sets the "summary" field.
+func (u *WeeklyDigestRunUpsertBulk) SetSummary(v string) *WeeklyDigestRunUpsertBulk {
+	return u.Update(func(s *WeeklyDigestRunUpsert) {
+		s.SetSummary(v)
+	})
+}
+
+// UpdateSummary sets the "summary" field to the value that was provided on create.
+func (u *WeeklyDigestRunUpsertBulk) UpdateSummary() *WeeklyDigestRunUpsertBulk {
+	return u.Update(func(s *WeeklyDigestRunUpsert) {
+		s.UpdateSummary()
+	})
+}
+
+// SetErrorMessage sets the "error_message" field.
+func (u *WeeklyDigestRunUpsertBulk) SetErrorMessage(v string) *WeeklyDigestRunUpsertBulk {
+	return u.Update(func(s *WeeklyDigestRunUpsert) {
+		s.SetErrorMessage(v)
+	})
+}
+
+// UpdateErrorMessage sets the "error_message" field to the value that was provided on create.
+func (u *WeeklyDigestRunUpsertBulk) UpdateErrorMessage() *WeeklyDigestRunUpsertBulk {
+	return u.Update(func(s *WeeklyDigestRunUpsert) {
+		s.UpdateErrorMessage()
+	})
+}
+
+// ClearErrorMessage clears the value of the "error_message" field.
+func (u *WeeklyDigestRunUpsertBulk) ClearErrorMessage() *WeeklyDigestRunUpsertBulk {
+	return u.Update(func(s *WeeklyDigestRunUpsert) {
+		s.ClearErrorMessage()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *WeeklyDigestRunUpsertBulk) SetUpdatedAt(v time.Time) *WeeklyDigestRunUpsertBulk {
+	return u.Update(func(s *WeeklyDigestRunUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *WeeklyDigestRunUpsertBulk) UpdateUpdatedAt() *WeeklyDigestRunUpsertBulk {
+	return u.Update(func(s *WeeklyDigestRunUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *WeeklyDigestRunUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the WeeklyDigestRunCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for WeeklyDigestRunCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *WeeklyDigestRunUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

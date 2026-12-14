@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformslackpacing"
@@ -18,6 +20,7 @@ type PlatformSlackPacingCreate struct {
 	config
 	mutation *PlatformSlackPacingMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetInstallationID sets the "installation_id" field.
@@ -118,6 +121,7 @@ func (_c *PlatformSlackPacingCreate) createSpec() (*PlatformSlackPacing, *sqlgra
 		_node = &PlatformSlackPacing{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(platformslackpacing.Table, sqlgraph.NewFieldSpec(platformslackpacing.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -137,11 +141,225 @@ func (_c *PlatformSlackPacingCreate) createSpec() (*PlatformSlackPacing, *sqlgra
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.PlatformSlackPacing.Create().
+//		SetInstallationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.PlatformSlackPacingUpsert) {
+//			SetInstallationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *PlatformSlackPacingCreate) OnConflict(opts ...sql.ConflictOption) *PlatformSlackPacingUpsertOne {
+	_c.conflict = opts
+	return &PlatformSlackPacingUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.PlatformSlackPacing.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *PlatformSlackPacingCreate) OnConflictColumns(columns ...string) *PlatformSlackPacingUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &PlatformSlackPacingUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// PlatformSlackPacingUpsertOne is the builder for "upsert"-ing
+	//  one PlatformSlackPacing node.
+	PlatformSlackPacingUpsertOne struct {
+		create *PlatformSlackPacingCreate
+	}
+
+	// PlatformSlackPacingUpsert is the "OnConflict" setter.
+	PlatformSlackPacingUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetInstallationID sets the "installation_id" field.
+func (u *PlatformSlackPacingUpsert) SetInstallationID(v string) *PlatformSlackPacingUpsert {
+	u.Set(platformslackpacing.FieldInstallationID, v)
+	return u
+}
+
+// UpdateInstallationID sets the "installation_id" field to the value that was provided on create.
+func (u *PlatformSlackPacingUpsert) UpdateInstallationID() *PlatformSlackPacingUpsert {
+	u.SetExcluded(platformslackpacing.FieldInstallationID)
+	return u
+}
+
+// SetChannelID sets the "channel_id" field.
+func (u *PlatformSlackPacingUpsert) SetChannelID(v string) *PlatformSlackPacingUpsert {
+	u.Set(platformslackpacing.FieldChannelID, v)
+	return u
+}
+
+// UpdateChannelID sets the "channel_id" field to the value that was provided on create.
+func (u *PlatformSlackPacingUpsert) UpdateChannelID() *PlatformSlackPacingUpsert {
+	u.SetExcluded(platformslackpacing.FieldChannelID)
+	return u
+}
+
+// SetNextAt sets the "next_at" field.
+func (u *PlatformSlackPacingUpsert) SetNextAt(v time.Time) *PlatformSlackPacingUpsert {
+	u.Set(platformslackpacing.FieldNextAt, v)
+	return u
+}
+
+// UpdateNextAt sets the "next_at" field to the value that was provided on create.
+func (u *PlatformSlackPacingUpsert) UpdateNextAt() *PlatformSlackPacingUpsert {
+	u.SetExcluded(platformslackpacing.FieldNextAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.PlatformSlackPacing.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(platformslackpacing.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *PlatformSlackPacingUpsertOne) UpdateNewValues() *PlatformSlackPacingUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(platformslackpacing.FieldID)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.PlatformSlackPacing.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *PlatformSlackPacingUpsertOne) Ignore() *PlatformSlackPacingUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *PlatformSlackPacingUpsertOne) DoNothing() *PlatformSlackPacingUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the PlatformSlackPacingCreate.OnConflict
+// documentation for more info.
+func (u *PlatformSlackPacingUpsertOne) Update(set func(*PlatformSlackPacingUpsert)) *PlatformSlackPacingUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&PlatformSlackPacingUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetInstallationID sets the "installation_id" field.
+func (u *PlatformSlackPacingUpsertOne) SetInstallationID(v string) *PlatformSlackPacingUpsertOne {
+	return u.Update(func(s *PlatformSlackPacingUpsert) {
+		s.SetInstallationID(v)
+	})
+}
+
+// UpdateInstallationID sets the "installation_id" field to the value that was provided on create.
+func (u *PlatformSlackPacingUpsertOne) UpdateInstallationID() *PlatformSlackPacingUpsertOne {
+	return u.Update(func(s *PlatformSlackPacingUpsert) {
+		s.UpdateInstallationID()
+	})
+}
+
+// SetChannelID sets the "channel_id" field.
+func (u *PlatformSlackPacingUpsertOne) SetChannelID(v string) *PlatformSlackPacingUpsertOne {
+	return u.Update(func(s *PlatformSlackPacingUpsert) {
+		s.SetChannelID(v)
+	})
+}
+
+// UpdateChannelID sets the "channel_id" field to the value that was provided on create.
+func (u *PlatformSlackPacingUpsertOne) UpdateChannelID() *PlatformSlackPacingUpsertOne {
+	return u.Update(func(s *PlatformSlackPacingUpsert) {
+		s.UpdateChannelID()
+	})
+}
+
+// SetNextAt sets the "next_at" field.
+func (u *PlatformSlackPacingUpsertOne) SetNextAt(v time.Time) *PlatformSlackPacingUpsertOne {
+	return u.Update(func(s *PlatformSlackPacingUpsert) {
+		s.SetNextAt(v)
+	})
+}
+
+// UpdateNextAt sets the "next_at" field to the value that was provided on create.
+func (u *PlatformSlackPacingUpsertOne) UpdateNextAt() *PlatformSlackPacingUpsertOne {
+	return u.Update(func(s *PlatformSlackPacingUpsert) {
+		s.UpdateNextAt()
+	})
+}
+
+// Exec executes the query.
+func (u *PlatformSlackPacingUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for PlatformSlackPacingCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *PlatformSlackPacingUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *PlatformSlackPacingUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: PlatformSlackPacingUpsertOne.ID is not supported by MySQL driver. Use PlatformSlackPacingUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *PlatformSlackPacingUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // PlatformSlackPacingCreateBulk is the builder for creating many PlatformSlackPacing entities in bulk.
 type PlatformSlackPacingCreateBulk struct {
 	config
 	err      error
 	builders []*PlatformSlackPacingCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the PlatformSlackPacing entities in the database.
@@ -170,6 +388,7 @@ func (_c *PlatformSlackPacingCreateBulk) Save(ctx context.Context) ([]*PlatformS
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -216,6 +435,162 @@ func (_c *PlatformSlackPacingCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *PlatformSlackPacingCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.PlatformSlackPacing.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.PlatformSlackPacingUpsert) {
+//			SetInstallationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *PlatformSlackPacingCreateBulk) OnConflict(opts ...sql.ConflictOption) *PlatformSlackPacingUpsertBulk {
+	_c.conflict = opts
+	return &PlatformSlackPacingUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.PlatformSlackPacing.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *PlatformSlackPacingCreateBulk) OnConflictColumns(columns ...string) *PlatformSlackPacingUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &PlatformSlackPacingUpsertBulk{
+		create: _c,
+	}
+}
+
+// PlatformSlackPacingUpsertBulk is the builder for "upsert"-ing
+// a bulk of PlatformSlackPacing nodes.
+type PlatformSlackPacingUpsertBulk struct {
+	create *PlatformSlackPacingCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.PlatformSlackPacing.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(platformslackpacing.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *PlatformSlackPacingUpsertBulk) UpdateNewValues() *PlatformSlackPacingUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(platformslackpacing.FieldID)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.PlatformSlackPacing.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *PlatformSlackPacingUpsertBulk) Ignore() *PlatformSlackPacingUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *PlatformSlackPacingUpsertBulk) DoNothing() *PlatformSlackPacingUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the PlatformSlackPacingCreateBulk.OnConflict
+// documentation for more info.
+func (u *PlatformSlackPacingUpsertBulk) Update(set func(*PlatformSlackPacingUpsert)) *PlatformSlackPacingUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&PlatformSlackPacingUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetInstallationID sets the "installation_id" field.
+func (u *PlatformSlackPacingUpsertBulk) SetInstallationID(v string) *PlatformSlackPacingUpsertBulk {
+	return u.Update(func(s *PlatformSlackPacingUpsert) {
+		s.SetInstallationID(v)
+	})
+}
+
+// UpdateInstallationID sets the "installation_id" field to the value that was provided on create.
+func (u *PlatformSlackPacingUpsertBulk) UpdateInstallationID() *PlatformSlackPacingUpsertBulk {
+	return u.Update(func(s *PlatformSlackPacingUpsert) {
+		s.UpdateInstallationID()
+	})
+}
+
+// SetChannelID sets the "channel_id" field.
+func (u *PlatformSlackPacingUpsertBulk) SetChannelID(v string) *PlatformSlackPacingUpsertBulk {
+	return u.Update(func(s *PlatformSlackPacingUpsert) {
+		s.SetChannelID(v)
+	})
+}
+
+// UpdateChannelID sets the "channel_id" field to the value that was provided on create.
+func (u *PlatformSlackPacingUpsertBulk) UpdateChannelID() *PlatformSlackPacingUpsertBulk {
+	return u.Update(func(s *PlatformSlackPacingUpsert) {
+		s.UpdateChannelID()
+	})
+}
+
+// SetNextAt sets the "next_at" field.
+func (u *PlatformSlackPacingUpsertBulk) SetNextAt(v time.Time) *PlatformSlackPacingUpsertBulk {
+	return u.Update(func(s *PlatformSlackPacingUpsert) {
+		s.SetNextAt(v)
+	})
+}
+
+// UpdateNextAt sets the "next_at" field to the value that was provided on create.
+func (u *PlatformSlackPacingUpsertBulk) UpdateNextAt() *PlatformSlackPacingUpsertBulk {
+	return u.Update(func(s *PlatformSlackPacingUpsert) {
+		s.UpdateNextAt()
+	})
+}
+
+// Exec executes the query.
+func (u *PlatformSlackPacingUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the PlatformSlackPacingCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for PlatformSlackPacingCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *PlatformSlackPacingUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

@@ -18,8 +18,9 @@ import (
 // PlatformOAuthAccessTokenUpdate is the builder for updating PlatformOAuthAccessToken entities.
 type PlatformOAuthAccessTokenUpdate struct {
 	config
-	hooks    []Hook
-	mutation *PlatformOAuthAccessTokenMutation
+	hooks     []Hook
+	mutation  *PlatformOAuthAccessTokenMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the PlatformOAuthAccessTokenUpdate builder.
@@ -198,6 +199,12 @@ func (_u *PlatformOAuthAccessTokenUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *PlatformOAuthAccessTokenUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *PlatformOAuthAccessTokenUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *PlatformOAuthAccessTokenUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(platformoauthaccesstoken.Table, platformoauthaccesstoken.Columns, sqlgraph.NewFieldSpec(platformoauthaccesstoken.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -240,6 +247,7 @@ func (_u *PlatformOAuthAccessTokenUpdate) sqlSave(ctx context.Context) (_node in
 	if value, ok := _u.mutation.Scopes(); ok {
 		_spec.SetField(platformoauthaccesstoken.FieldScopes, field.TypeString, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{platformoauthaccesstoken.Label}
@@ -255,9 +263,10 @@ func (_u *PlatformOAuthAccessTokenUpdate) sqlSave(ctx context.Context) (_node in
 // PlatformOAuthAccessTokenUpdateOne is the builder for updating a single PlatformOAuthAccessToken entity.
 type PlatformOAuthAccessTokenUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *PlatformOAuthAccessTokenMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *PlatformOAuthAccessTokenMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetToken sets the "token" field.
@@ -443,6 +452,12 @@ func (_u *PlatformOAuthAccessTokenUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *PlatformOAuthAccessTokenUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *PlatformOAuthAccessTokenUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *PlatformOAuthAccessTokenUpdateOne) sqlSave(ctx context.Context) (_node *PlatformOAuthAccessToken, err error) {
 	_spec := sqlgraph.NewUpdateSpec(platformoauthaccesstoken.Table, platformoauthaccesstoken.Columns, sqlgraph.NewFieldSpec(platformoauthaccesstoken.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -502,6 +517,7 @@ func (_u *PlatformOAuthAccessTokenUpdateOne) sqlSave(ctx context.Context) (_node
 	if value, ok := _u.mutation.Scopes(); ok {
 		_spec.SetField(platformoauthaccesstoken.FieldScopes, field.TypeString, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &PlatformOAuthAccessToken{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

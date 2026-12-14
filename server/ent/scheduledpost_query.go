@@ -9,6 +9,7 @@ import (
 	"math"
 
 	"entgo.io/ent"
+	"entgo.io/ent/dialect"
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
@@ -27,6 +28,8 @@ type ScheduledPostQuery struct {
 	predicates            []predicate.ScheduledPost
 	withChannelConnection *ChannelConnectionQuery
 	withAttempts          *PublicationAttemptQuery
+	modifiers             []func(*sql.Selector)
+	withNamedAttempts     map[string]*PublicationAttemptQuery
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -302,8 +305,9 @@ func (_q *ScheduledPostQuery) Clone() *ScheduledPostQuery {
 		withChannelConnection: _q.withChannelConnection.Clone(),
 		withAttempts:          _q.withAttempts.Clone(),
 		// clone intermediate query.
-		sql:  _q.sql.Clone(),
-		path: _q.path,
+		sql:       _q.sql.Clone(),
+		path:      _q.path,
+		modifiers: append([]func(*sql.Selector){}, _q.modifiers...),
 	}
 }
 
@@ -421,6 +425,9 @@ func (_q *ScheduledPostQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([
 		node.Edges.loadedTypes = loadedTypes
 		return node.assignValues(columns, values)
 	}
+	if len(_q.modifiers) > 0 {
+		_spec.Modifiers = _q.modifiers
+	}
 	for i := range hooks {
 		hooks[i](ctx, _spec)
 	}
@@ -440,6 +447,13 @@ func (_q *ScheduledPostQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([
 		if err := _q.loadAttempts(ctx, query, nodes,
 			func(n *ScheduledPost) { n.Edges.Attempts = []*PublicationAttempt{} },
 			func(n *ScheduledPost, e *PublicationAttempt) { n.Edges.Attempts = append(n.Edges.Attempts, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedAttempts {
+		if err := _q.loadAttempts(ctx, query, nodes,
+			func(n *ScheduledPost) { n.appendNamedAttempts(name) },
+			func(n *ScheduledPost, e *PublicationAttempt) { n.appendNamedAttempts(name, e) }); err != nil {
 			return nil, err
 		}
 	}
@@ -508,6 +522,9 @@ func (_q *ScheduledPostQuery) loadAttempts(ctx context.Context, query *Publicati
 
 func (_q *ScheduledPostQuery) sqlCount(ctx context.Context) (int, error) {
 	_spec := _q.querySpec()
+	if len(_q.modifiers) > 0 {
+		_spec.Modifiers = _q.modifiers
+	}
 	_spec.Node.Columns = _q.ctx.Fields
 	if len(_q.ctx.Fields) > 0 {
 		_spec.Unique = _q.ctx.Unique != nil && *_q.ctx.Unique
@@ -573,6 +590,9 @@ func (_q *ScheduledPostQuery) sqlQuery(ctx context.Context) *sql.Selector {
 	if _q.ctx.Unique != nil && *_q.ctx.Unique {
 		selector.Distinct()
 	}
+	for _, m := range _q.modifiers {
+		m(selector)
+	}
 	for _, p := range _q.predicates {
 		p(selector)
 	}
@@ -588,6 +608,52 @@ func (_q *ScheduledPostQuery) sqlQuery(ctx context.Context) *sql.Selector {
 		selector.Limit(*limit)
 	}
 	return selector
+}
+
+// ForUpdate locks the selected rows against concurrent updates, and prevent them from being
+// updated, deleted or "selected ... for update" by other sessions, until the transaction is
+// either committed or rolled-back.
+func (_q *ScheduledPostQuery) ForUpdate(opts ...sql.LockOption) *ScheduledPostQuery {
+	if _q.driver.Dialect() == dialect.Postgres {
+		_q.Unique(false)
+	}
+	_q.modifiers = append(_q.modifiers, func(s *sql.Selector) {
+		s.ForUpdate(opts...)
+	})
+	return _q
+}
+
+// ForShare behaves similarly to ForUpdate, except that it acquires a shared mode lock
+// on any rows that are read. Other sessions can read the rows, but cannot modify them
+// until your transaction commits.
+func (_q *ScheduledPostQuery) ForShare(opts ...sql.LockOption) *ScheduledPostQuery {
+	if _q.driver.Dialect() == dialect.Postgres {
+		_q.Unique(false)
+	}
+	_q.modifiers = append(_q.modifiers, func(s *sql.Selector) {
+		s.ForShare(opts...)
+	})
+	return _q
+}
+
+// Modify adds a query modifier for attaching custom logic to queries.
+func (_q *ScheduledPostQuery) Modify(modifiers ...func(s *sql.Selector)) *ScheduledPostSelect {
+	_q.modifiers = append(_q.modifiers, modifiers...)
+	return _q.Select()
+}
+
+// WithNamedAttempts tells the query-builder to eager-load the nodes that are connected to the "attempts"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *ScheduledPostQuery) WithNamedAttempts(name string, opts ...func(*PublicationAttemptQuery)) *ScheduledPostQuery {
+	query := (&PublicationAttemptClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedAttempts == nil {
+		_q.withNamedAttempts = make(map[string]*PublicationAttemptQuery)
+	}
+	_q.withNamedAttempts[name] = query
+	return _q
 }
 
 // ScheduledPostGroupBy is the group-by builder for ScheduledPost entities.
@@ -678,4 +744,10 @@ func (_s *ScheduledPostSelect) sqlScan(ctx context.Context, root *ScheduledPostQ
 	}
 	defer rows.Close()
 	return sql.ScanSlice(rows, v)
+}
+
+// Modify adds a query modifier for attaching custom logic to queries.
+func (_s *ScheduledPostSelect) Modify(modifiers ...func(s *sql.Selector)) *ScheduledPostSelect {
+	_s.modifiers = append(_s.modifiers, modifiers...)
+	return _s
 }

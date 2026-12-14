@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/pageknowledge"
@@ -18,6 +20,7 @@ type PageKnowledgeCreate struct {
 	config
 	mutation *PageKnowledgeMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -300,6 +303,7 @@ func (_c *PageKnowledgeCreate) createSpec() (*PageKnowledge, *sqlgraph.CreateSpe
 		_node = &PageKnowledge{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(pageknowledge.Table, sqlgraph.NewFieldSpec(pageknowledge.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -359,11 +363,455 @@ func (_c *PageKnowledgeCreate) createSpec() (*PageKnowledge, *sqlgraph.CreateSpe
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.PageKnowledge.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.PageKnowledgeUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *PageKnowledgeCreate) OnConflict(opts ...sql.ConflictOption) *PageKnowledgeUpsertOne {
+	_c.conflict = opts
+	return &PageKnowledgeUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.PageKnowledge.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *PageKnowledgeCreate) OnConflictColumns(columns ...string) *PageKnowledgeUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &PageKnowledgeUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// PageKnowledgeUpsertOne is the builder for "upsert"-ing
+	//  one PageKnowledge node.
+	PageKnowledgeUpsertOne struct {
+		create *PageKnowledgeCreate
+	}
+
+	// PageKnowledgeUpsert is the "OnConflict" setter.
+	PageKnowledgeUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetRunID sets the "run_id" field.
+func (u *PageKnowledgeUpsert) SetRunID(v string) *PageKnowledgeUpsert {
+	u.Set(pageknowledge.FieldRunID, v)
+	return u
+}
+
+// UpdateRunID sets the "run_id" field to the value that was provided on create.
+func (u *PageKnowledgeUpsert) UpdateRunID() *PageKnowledgeUpsert {
+	u.SetExcluded(pageknowledge.FieldRunID)
+	return u
+}
+
+// SetTitle sets the "title" field.
+func (u *PageKnowledgeUpsert) SetTitle(v string) *PageKnowledgeUpsert {
+	u.Set(pageknowledge.FieldTitle, v)
+	return u
+}
+
+// UpdateTitle sets the "title" field to the value that was provided on create.
+func (u *PageKnowledgeUpsert) UpdateTitle() *PageKnowledgeUpsert {
+	u.SetExcluded(pageknowledge.FieldTitle)
+	return u
+}
+
+// SetContentHash sets the "content_hash" field.
+func (u *PageKnowledgeUpsert) SetContentHash(v string) *PageKnowledgeUpsert {
+	u.Set(pageknowledge.FieldContentHash, v)
+	return u
+}
+
+// UpdateContentHash sets the "content_hash" field to the value that was provided on create.
+func (u *PageKnowledgeUpsert) UpdateContentHash() *PageKnowledgeUpsert {
+	u.SetExcluded(pageknowledge.FieldContentHash)
+	return u
+}
+
+// SetPageType sets the "page_type" field.
+func (u *PageKnowledgeUpsert) SetPageType(v pageknowledge.PageType) *PageKnowledgeUpsert {
+	u.Set(pageknowledge.FieldPageType, v)
+	return u
+}
+
+// UpdatePageType sets the "page_type" field to the value that was provided on create.
+func (u *PageKnowledgeUpsert) UpdatePageType() *PageKnowledgeUpsert {
+	u.SetExcluded(pageknowledge.FieldPageType)
+	return u
+}
+
+// SetText sets the "text" field.
+func (u *PageKnowledgeUpsert) SetText(v string) *PageKnowledgeUpsert {
+	u.Set(pageknowledge.FieldText, v)
+	return u
+}
+
+// UpdateText sets the "text" field to the value that was provided on create.
+func (u *PageKnowledgeUpsert) UpdateText() *PageKnowledgeUpsert {
+	u.SetExcluded(pageknowledge.FieldText)
+	return u
+}
+
+// SetHTTPStatus sets the "http_status" field.
+func (u *PageKnowledgeUpsert) SetHTTPStatus(v int) *PageKnowledgeUpsert {
+	u.Set(pageknowledge.FieldHTTPStatus, v)
+	return u
+}
+
+// UpdateHTTPStatus sets the "http_status" field to the value that was provided on create.
+func (u *PageKnowledgeUpsert) UpdateHTTPStatus() *PageKnowledgeUpsert {
+	u.SetExcluded(pageknowledge.FieldHTTPStatus)
+	return u
+}
+
+// AddHTTPStatus adds v to the "http_status" field.
+func (u *PageKnowledgeUpsert) AddHTTPStatus(v int) *PageKnowledgeUpsert {
+	u.Add(pageknowledge.FieldHTTPStatus, v)
+	return u
+}
+
+// SetEtag sets the "etag" field.
+func (u *PageKnowledgeUpsert) SetEtag(v string) *PageKnowledgeUpsert {
+	u.Set(pageknowledge.FieldEtag, v)
+	return u
+}
+
+// UpdateEtag sets the "etag" field to the value that was provided on create.
+func (u *PageKnowledgeUpsert) UpdateEtag() *PageKnowledgeUpsert {
+	u.SetExcluded(pageknowledge.FieldEtag)
+	return u
+}
+
+// ClearEtag clears the value of the "etag" field.
+func (u *PageKnowledgeUpsert) ClearEtag() *PageKnowledgeUpsert {
+	u.SetNull(pageknowledge.FieldEtag)
+	return u
+}
+
+// SetLastModified sets the "last_modified" field.
+func (u *PageKnowledgeUpsert) SetLastModified(v string) *PageKnowledgeUpsert {
+	u.Set(pageknowledge.FieldLastModified, v)
+	return u
+}
+
+// UpdateLastModified sets the "last_modified" field to the value that was provided on create.
+func (u *PageKnowledgeUpsert) UpdateLastModified() *PageKnowledgeUpsert {
+	u.SetExcluded(pageknowledge.FieldLastModified)
+	return u
+}
+
+// ClearLastModified clears the value of the "last_modified" field.
+func (u *PageKnowledgeUpsert) ClearLastModified() *PageKnowledgeUpsert {
+	u.SetNull(pageknowledge.FieldLastModified)
+	return u
+}
+
+// SetFetchedAt sets the "fetched_at" field.
+func (u *PageKnowledgeUpsert) SetFetchedAt(v time.Time) *PageKnowledgeUpsert {
+	u.Set(pageknowledge.FieldFetchedAt, v)
+	return u
+}
+
+// UpdateFetchedAt sets the "fetched_at" field to the value that was provided on create.
+func (u *PageKnowledgeUpsert) UpdateFetchedAt() *PageKnowledgeUpsert {
+	u.SetExcluded(pageknowledge.FieldFetchedAt)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *PageKnowledgeUpsert) SetUpdatedAt(v time.Time) *PageKnowledgeUpsert {
+	u.Set(pageknowledge.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *PageKnowledgeUpsert) UpdateUpdatedAt() *PageKnowledgeUpsert {
+	u.SetExcluded(pageknowledge.FieldUpdatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.PageKnowledge.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(pageknowledge.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *PageKnowledgeUpsertOne) UpdateNewValues() *PageKnowledgeUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(pageknowledge.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(pageknowledge.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.URL(); exists {
+			s.SetIgnore(pageknowledge.FieldURL)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(pageknowledge.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.PageKnowledge.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *PageKnowledgeUpsertOne) Ignore() *PageKnowledgeUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *PageKnowledgeUpsertOne) DoNothing() *PageKnowledgeUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the PageKnowledgeCreate.OnConflict
+// documentation for more info.
+func (u *PageKnowledgeUpsertOne) Update(set func(*PageKnowledgeUpsert)) *PageKnowledgeUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&PageKnowledgeUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetRunID sets the "run_id" field.
+func (u *PageKnowledgeUpsertOne) SetRunID(v string) *PageKnowledgeUpsertOne {
+	return u.Update(func(s *PageKnowledgeUpsert) {
+		s.SetRunID(v)
+	})
+}
+
+// UpdateRunID sets the "run_id" field to the value that was provided on create.
+func (u *PageKnowledgeUpsertOne) UpdateRunID() *PageKnowledgeUpsertOne {
+	return u.Update(func(s *PageKnowledgeUpsert) {
+		s.UpdateRunID()
+	})
+}
+
+// SetTitle sets the "title" field.
+func (u *PageKnowledgeUpsertOne) SetTitle(v string) *PageKnowledgeUpsertOne {
+	return u.Update(func(s *PageKnowledgeUpsert) {
+		s.SetTitle(v)
+	})
+}
+
+// UpdateTitle sets the "title" field to the value that was provided on create.
+func (u *PageKnowledgeUpsertOne) UpdateTitle() *PageKnowledgeUpsertOne {
+	return u.Update(func(s *PageKnowledgeUpsert) {
+		s.UpdateTitle()
+	})
+}
+
+// SetContentHash sets the "content_hash" field.
+func (u *PageKnowledgeUpsertOne) SetContentHash(v string) *PageKnowledgeUpsertOne {
+	return u.Update(func(s *PageKnowledgeUpsert) {
+		s.SetContentHash(v)
+	})
+}
+
+// UpdateContentHash sets the "content_hash" field to the value that was provided on create.
+func (u *PageKnowledgeUpsertOne) UpdateContentHash() *PageKnowledgeUpsertOne {
+	return u.Update(func(s *PageKnowledgeUpsert) {
+		s.UpdateContentHash()
+	})
+}
+
+// SetPageType sets the "page_type" field.
+func (u *PageKnowledgeUpsertOne) SetPageType(v pageknowledge.PageType) *PageKnowledgeUpsertOne {
+	return u.Update(func(s *PageKnowledgeUpsert) {
+		s.SetPageType(v)
+	})
+}
+
+// UpdatePageType sets the "page_type" field to the value that was provided on create.
+func (u *PageKnowledgeUpsertOne) UpdatePageType() *PageKnowledgeUpsertOne {
+	return u.Update(func(s *PageKnowledgeUpsert) {
+		s.UpdatePageType()
+	})
+}
+
+// SetText sets the "text" field.
+func (u *PageKnowledgeUpsertOne) SetText(v string) *PageKnowledgeUpsertOne {
+	return u.Update(func(s *PageKnowledgeUpsert) {
+		s.SetText(v)
+	})
+}
+
+// UpdateText sets the "text" field to the value that was provided on create.
+func (u *PageKnowledgeUpsertOne) UpdateText() *PageKnowledgeUpsertOne {
+	return u.Update(func(s *PageKnowledgeUpsert) {
+		s.UpdateText()
+	})
+}
+
+// SetHTTPStatus sets the "http_status" field.
+func (u *PageKnowledgeUpsertOne) SetHTTPStatus(v int) *PageKnowledgeUpsertOne {
+	return u.Update(func(s *PageKnowledgeUpsert) {
+		s.SetHTTPStatus(v)
+	})
+}
+
+// AddHTTPStatus adds v to the "http_status" field.
+func (u *PageKnowledgeUpsertOne) AddHTTPStatus(v int) *PageKnowledgeUpsertOne {
+	return u.Update(func(s *PageKnowledgeUpsert) {
+		s.AddHTTPStatus(v)
+	})
+}
+
+// UpdateHTTPStatus sets the "http_status" field to the value that was provided on create.
+func (u *PageKnowledgeUpsertOne) UpdateHTTPStatus() *PageKnowledgeUpsertOne {
+	return u.Update(func(s *PageKnowledgeUpsert) {
+		s.UpdateHTTPStatus()
+	})
+}
+
+// SetEtag sets the "etag" field.
+func (u *PageKnowledgeUpsertOne) SetEtag(v string) *PageKnowledgeUpsertOne {
+	return u.Update(func(s *PageKnowledgeUpsert) {
+		s.SetEtag(v)
+	})
+}
+
+// UpdateEtag sets the "etag" field to the value that was provided on create.
+func (u *PageKnowledgeUpsertOne) UpdateEtag() *PageKnowledgeUpsertOne {
+	return u.Update(func(s *PageKnowledgeUpsert) {
+		s.UpdateEtag()
+	})
+}
+
+// ClearEtag clears the value of the "etag" field.
+func (u *PageKnowledgeUpsertOne) ClearEtag() *PageKnowledgeUpsertOne {
+	return u.Update(func(s *PageKnowledgeUpsert) {
+		s.ClearEtag()
+	})
+}
+
+// SetLastModified sets the "last_modified" field.
+func (u *PageKnowledgeUpsertOne) SetLastModified(v string) *PageKnowledgeUpsertOne {
+	return u.Update(func(s *PageKnowledgeUpsert) {
+		s.SetLastModified(v)
+	})
+}
+
+// UpdateLastModified sets the "last_modified" field to the value that was provided on create.
+func (u *PageKnowledgeUpsertOne) UpdateLastModified() *PageKnowledgeUpsertOne {
+	return u.Update(func(s *PageKnowledgeUpsert) {
+		s.UpdateLastModified()
+	})
+}
+
+// ClearLastModified clears the value of the "last_modified" field.
+func (u *PageKnowledgeUpsertOne) ClearLastModified() *PageKnowledgeUpsertOne {
+	return u.Update(func(s *PageKnowledgeUpsert) {
+		s.ClearLastModified()
+	})
+}
+
+// SetFetchedAt sets the "fetched_at" field.
+func (u *PageKnowledgeUpsertOne) SetFetchedAt(v time.Time) *PageKnowledgeUpsertOne {
+	return u.Update(func(s *PageKnowledgeUpsert) {
+		s.SetFetchedAt(v)
+	})
+}
+
+// UpdateFetchedAt sets the "fetched_at" field to the value that was provided on create.
+func (u *PageKnowledgeUpsertOne) UpdateFetchedAt() *PageKnowledgeUpsertOne {
+	return u.Update(func(s *PageKnowledgeUpsert) {
+		s.UpdateFetchedAt()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *PageKnowledgeUpsertOne) SetUpdatedAt(v time.Time) *PageKnowledgeUpsertOne {
+	return u.Update(func(s *PageKnowledgeUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *PageKnowledgeUpsertOne) UpdateUpdatedAt() *PageKnowledgeUpsertOne {
+	return u.Update(func(s *PageKnowledgeUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *PageKnowledgeUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for PageKnowledgeCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *PageKnowledgeUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *PageKnowledgeUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: PageKnowledgeUpsertOne.ID is not supported by MySQL driver. Use PageKnowledgeUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *PageKnowledgeUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // PageKnowledgeCreateBulk is the builder for creating many PageKnowledge entities in bulk.
 type PageKnowledgeCreateBulk struct {
 	config
 	err      error
 	builders []*PageKnowledgeCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the PageKnowledge entities in the database.
@@ -393,6 +841,7 @@ func (_c *PageKnowledgeCreateBulk) Save(ctx context.Context) ([]*PageKnowledge, 
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -439,6 +888,290 @@ func (_c *PageKnowledgeCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *PageKnowledgeCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.PageKnowledge.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.PageKnowledgeUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *PageKnowledgeCreateBulk) OnConflict(opts ...sql.ConflictOption) *PageKnowledgeUpsertBulk {
+	_c.conflict = opts
+	return &PageKnowledgeUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.PageKnowledge.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *PageKnowledgeCreateBulk) OnConflictColumns(columns ...string) *PageKnowledgeUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &PageKnowledgeUpsertBulk{
+		create: _c,
+	}
+}
+
+// PageKnowledgeUpsertBulk is the builder for "upsert"-ing
+// a bulk of PageKnowledge nodes.
+type PageKnowledgeUpsertBulk struct {
+	create *PageKnowledgeCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.PageKnowledge.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(pageknowledge.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *PageKnowledgeUpsertBulk) UpdateNewValues() *PageKnowledgeUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(pageknowledge.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(pageknowledge.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.URL(); exists {
+				s.SetIgnore(pageknowledge.FieldURL)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(pageknowledge.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.PageKnowledge.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *PageKnowledgeUpsertBulk) Ignore() *PageKnowledgeUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *PageKnowledgeUpsertBulk) DoNothing() *PageKnowledgeUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the PageKnowledgeCreateBulk.OnConflict
+// documentation for more info.
+func (u *PageKnowledgeUpsertBulk) Update(set func(*PageKnowledgeUpsert)) *PageKnowledgeUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&PageKnowledgeUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetRunID sets the "run_id" field.
+func (u *PageKnowledgeUpsertBulk) SetRunID(v string) *PageKnowledgeUpsertBulk {
+	return u.Update(func(s *PageKnowledgeUpsert) {
+		s.SetRunID(v)
+	})
+}
+
+// UpdateRunID sets the "run_id" field to the value that was provided on create.
+func (u *PageKnowledgeUpsertBulk) UpdateRunID() *PageKnowledgeUpsertBulk {
+	return u.Update(func(s *PageKnowledgeUpsert) {
+		s.UpdateRunID()
+	})
+}
+
+// SetTitle sets the "title" field.
+func (u *PageKnowledgeUpsertBulk) SetTitle(v string) *PageKnowledgeUpsertBulk {
+	return u.Update(func(s *PageKnowledgeUpsert) {
+		s.SetTitle(v)
+	})
+}
+
+// UpdateTitle sets the "title" field to the value that was provided on create.
+func (u *PageKnowledgeUpsertBulk) UpdateTitle() *PageKnowledgeUpsertBulk {
+	return u.Update(func(s *PageKnowledgeUpsert) {
+		s.UpdateTitle()
+	})
+}
+
+// SetContentHash sets the "content_hash" field.
+func (u *PageKnowledgeUpsertBulk) SetContentHash(v string) *PageKnowledgeUpsertBulk {
+	return u.Update(func(s *PageKnowledgeUpsert) {
+		s.SetContentHash(v)
+	})
+}
+
+// UpdateContentHash sets the "content_hash" field to the value that was provided on create.
+func (u *PageKnowledgeUpsertBulk) UpdateContentHash() *PageKnowledgeUpsertBulk {
+	return u.Update(func(s *PageKnowledgeUpsert) {
+		s.UpdateContentHash()
+	})
+}
+
+// SetPageType sets the "page_type" field.
+func (u *PageKnowledgeUpsertBulk) SetPageType(v pageknowledge.PageType) *PageKnowledgeUpsertBulk {
+	return u.Update(func(s *PageKnowledgeUpsert) {
+		s.SetPageType(v)
+	})
+}
+
+// UpdatePageType sets the "page_type" field to the value that was provided on create.
+func (u *PageKnowledgeUpsertBulk) UpdatePageType() *PageKnowledgeUpsertBulk {
+	return u.Update(func(s *PageKnowledgeUpsert) {
+		s.UpdatePageType()
+	})
+}
+
+// SetText sets the "text" field.
+func (u *PageKnowledgeUpsertBulk) SetText(v string) *PageKnowledgeUpsertBulk {
+	return u.Update(func(s *PageKnowledgeUpsert) {
+		s.SetText(v)
+	})
+}
+
+// UpdateText sets the "text" field to the value that was provided on create.
+func (u *PageKnowledgeUpsertBulk) UpdateText() *PageKnowledgeUpsertBulk {
+	return u.Update(func(s *PageKnowledgeUpsert) {
+		s.UpdateText()
+	})
+}
+
+// SetHTTPStatus sets the "http_status" field.
+func (u *PageKnowledgeUpsertBulk) SetHTTPStatus(v int) *PageKnowledgeUpsertBulk {
+	return u.Update(func(s *PageKnowledgeUpsert) {
+		s.SetHTTPStatus(v)
+	})
+}
+
+// AddHTTPStatus adds v to the "http_status" field.
+func (u *PageKnowledgeUpsertBulk) AddHTTPStatus(v int) *PageKnowledgeUpsertBulk {
+	return u.Update(func(s *PageKnowledgeUpsert) {
+		s.AddHTTPStatus(v)
+	})
+}
+
+// UpdateHTTPStatus sets the "http_status" field to the value that was provided on create.
+func (u *PageKnowledgeUpsertBulk) UpdateHTTPStatus() *PageKnowledgeUpsertBulk {
+	return u.Update(func(s *PageKnowledgeUpsert) {
+		s.UpdateHTTPStatus()
+	})
+}
+
+// SetEtag sets the "etag" field.
+func (u *PageKnowledgeUpsertBulk) SetEtag(v string) *PageKnowledgeUpsertBulk {
+	return u.Update(func(s *PageKnowledgeUpsert) {
+		s.SetEtag(v)
+	})
+}
+
+// UpdateEtag sets the "etag" field to the value that was provided on create.
+func (u *PageKnowledgeUpsertBulk) UpdateEtag() *PageKnowledgeUpsertBulk {
+	return u.Update(func(s *PageKnowledgeUpsert) {
+		s.UpdateEtag()
+	})
+}
+
+// ClearEtag clears the value of the "etag" field.
+func (u *PageKnowledgeUpsertBulk) ClearEtag() *PageKnowledgeUpsertBulk {
+	return u.Update(func(s *PageKnowledgeUpsert) {
+		s.ClearEtag()
+	})
+}
+
+// SetLastModified sets the "last_modified" field.
+func (u *PageKnowledgeUpsertBulk) SetLastModified(v string) *PageKnowledgeUpsertBulk {
+	return u.Update(func(s *PageKnowledgeUpsert) {
+		s.SetLastModified(v)
+	})
+}
+
+// UpdateLastModified sets the "last_modified" field to the value that was provided on create.
+func (u *PageKnowledgeUpsertBulk) UpdateLastModified() *PageKnowledgeUpsertBulk {
+	return u.Update(func(s *PageKnowledgeUpsert) {
+		s.UpdateLastModified()
+	})
+}
+
+// ClearLastModified clears the value of the "last_modified" field.
+func (u *PageKnowledgeUpsertBulk) ClearLastModified() *PageKnowledgeUpsertBulk {
+	return u.Update(func(s *PageKnowledgeUpsert) {
+		s.ClearLastModified()
+	})
+}
+
+// SetFetchedAt sets the "fetched_at" field.
+func (u *PageKnowledgeUpsertBulk) SetFetchedAt(v time.Time) *PageKnowledgeUpsertBulk {
+	return u.Update(func(s *PageKnowledgeUpsert) {
+		s.SetFetchedAt(v)
+	})
+}
+
+// UpdateFetchedAt sets the "fetched_at" field to the value that was provided on create.
+func (u *PageKnowledgeUpsertBulk) UpdateFetchedAt() *PageKnowledgeUpsertBulk {
+	return u.Update(func(s *PageKnowledgeUpsert) {
+		s.UpdateFetchedAt()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *PageKnowledgeUpsertBulk) SetUpdatedAt(v time.Time) *PageKnowledgeUpsertBulk {
+	return u.Update(func(s *PageKnowledgeUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *PageKnowledgeUpsertBulk) UpdateUpdatedAt() *PageKnowledgeUpsertBulk {
+	return u.Update(func(s *PageKnowledgeUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *PageKnowledgeUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the PageKnowledgeCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for PageKnowledgeCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *PageKnowledgeUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }
