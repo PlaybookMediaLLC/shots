@@ -211,6 +211,10 @@ func (r *Repository) ClaimOAuthExchange(ctx context.Context, actor Actor, sessio
 			return nil
 		case socialoauthstart.ExchangeStatusEXCHANGING:
 			return ErrOAuthExchangeUncertain
+		case socialoauthstart.ExchangeStatusPENDING:
+			// Transition PENDING -> EXCHANGING below.
+		default:
+			// Treat legacy/default state as claimable and transition to EXCHANGING below.
 		}
 		return tx.SocialOAuthStart.UpdateOneID(state).SetExchangeStatus(socialoauthstart.ExchangeStatusEXCHANGING).Exec(ctx)
 	})

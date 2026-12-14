@@ -212,14 +212,18 @@ func (c *Configuration) CreateCreativeSet(ctx context.Context, actor Actor, id, 
 			return err
 		}
 		// The starting point is in the history, and it holds off the first checkpoint.
-		created := "Story Set created"
+		var created string
 		switch kind {
+		case platformcreativeset.KindStorySet:
+			created = "Story Set created"
 		case platformcreativeset.KindCanvas:
 			created = "Canvas created"
 		case platformcreativeset.KindStore:
 			created = "Store screenshots created"
 		case platformcreativeset.KindCode:
 			created = "Code project created"
+		default:
+			created = "Story Set created"
 		}
 		if _, err := recordCreativeSetVersion(ctx, tx, actor, createdRow, platformcreativesetversion.KindAutosave, &created); err != nil {
 			return err

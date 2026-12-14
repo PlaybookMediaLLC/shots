@@ -126,7 +126,7 @@ func (c *Configuration) AcceptGitHubEvent(ctx context.Context, input AcceptGitHu
 }
 
 func (c *Configuration) acceptGitHubEvent(ctx context.Context, delivery string, event automation.Event, sources []*WebhookSource, evidence *automation.GitHubEvidence) (*GitHubEventAcceptance, error) {
-	ctx = ensureSystemViewer(ctx, "product:accept-github-event")
+	ctx = withSystemViewer(ctx, "product:accept-github-event")
 	origin, err := c.githubDeliveryOrigin(ctx, delivery)
 	if err != nil {
 		return nil, err

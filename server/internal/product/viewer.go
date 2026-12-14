@@ -67,15 +67,6 @@ func ensureOrgViewer(ctx context.Context, organizationID string) context.Context
 	})
 }
 
-// ensureSystemViewer attaches an audited SystemViewer when ctx does not already
-// carry a Viewer.
-func ensureSystemViewer(ctx context.Context, reason string) context.Context {
-	if _, ok := tenantctx.FromContext(ctx); ok {
-		return ctx
-	}
-	return withSystemViewer(ctx, reason)
-}
-
 // withSystemViewer explicitly elevates ctx to an audited SystemViewer for
 // internal auth verification, workspace bootstrap/listing, cross-workspace
 // membership queries, public share/analytics lookups, and background jobs.

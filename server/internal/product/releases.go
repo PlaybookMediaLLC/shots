@@ -413,7 +413,7 @@ func (c *Configuration) UpdateRelease(ctx context.Context, actor Actor, id strin
 		if !validReleaseBrief(title, benefit, audience, description, urls) {
 			return ErrInvalidInput
 		}
-		var surfaceID *string = current.ProductSurfaceID
+		surfaceID := current.ProductSurfaceID
 		if input.ProductSurfaceID.Set {
 			surfaceID = input.ProductSurfaceID.Value
 			fields = append(fields, "productSurfaceId")

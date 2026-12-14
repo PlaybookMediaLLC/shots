@@ -625,6 +625,8 @@ func compileFilterRule(entity FilterEntity, fields map[string]allowlistedField, 
 			return entql.FieldLT(spec.column, val), nil
 		case FilterOpLTE:
 			return entql.FieldLTE(spec.column, val), nil
+		default:
+			return nil, invalid(fmt.Sprintf("unsupported filter operator %q", rule.Op))
 		}
 	}
 	return nil, invalid(fmt.Sprintf("unsupported filter operator %q", rule.Op))

@@ -67,7 +67,7 @@ func SSRFValidationHook(opts ...SSRFOption) ent.Hook {
 			case ent.TypeWebhooks:
 				if rawURL, ok := readMutationString(m, webhooks.FieldURL); ok {
 					if err := ValidateOutboundURL(rawURL, cfg.allowLoopback); err != nil {
-						return nil, fmt.Errorf("%w: Webhooks.url (%v)", ErrBlockedURL, err)
+						return nil, fmt.Errorf("%w: Webhooks.url (%w)", ErrBlockedURL, err)
 					}
 				}
 
@@ -75,7 +75,7 @@ func SSRFValidationHook(opts ...SSRFOption) ent.Hook {
 				if rawDetails, ok := readMutationString(m, integration.FieldCustomInstanceDetails); ok {
 					if err := validateCustomInstanceDetails(rawDetails, cfg.allowLoopback); err != nil {
 						// Never echo raw custom_instance_details content (sensitive field).
-						return nil, fmt.Errorf("%w: Integration.custom_instance_details (%v)", ErrBlockedURL, err)
+						return nil, fmt.Errorf("%w: Integration.custom_instance_details (%w)", ErrBlockedURL, err)
 					}
 				}
 			}
@@ -160,11 +160,15 @@ func validateCustomInstanceDetails(raw string, allowLoopback bool) error {
 	}
 	// Encrypted/sealed envelopes (e.g. credentialcipher "scc1...." or FixedEncryption blobs)
 	// and opaque non-JSON test fixtures pass through without modification.
-	if !strings.HasPrefix(trimmed, "{") {
+	if !strings.HasPrefix(trimmed, "{") || !json.Valid([]byte(trimmed)) {
 		return nil
 	}
-	var payload map[string]any
-	if err := json.Unmarshal([]byte(trimmed), &payload); err != nil {
+	var rawVal any
+	if err := json.Unmarshal([]byte(trimmed), &rawVal); err != nil {
+		return fmt.Errorf("invalid JSON object: %w", err)
+	}
+	payload, ok := rawVal.(map[string]any)
+	if !ok {
 		return nil
 	}
 	for _, key := range customInstanceEndpointKeys {

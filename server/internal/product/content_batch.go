@@ -1135,7 +1135,7 @@ func (c *Configuration) UpdateContentBatchItems(ctx context.Context, actor Actor
 	}
 	var lockedBatchID string
 	if err := database.WithTx(ctx, c.client, func(tx *ent.Tx) error {
-		row, set, err := visibleBatch(ctx, tx.Client(), actor, batchID)
+		row, _, err := visibleBatch(ctx, tx.Client(), actor, batchID)
 		if err != nil {
 			return err
 		}
@@ -1145,7 +1145,7 @@ func (c *Configuration) UpdateContentBatchItems(ctx context.Context, actor Actor
 			IDs(ctx); err != nil {
 			return err
 		}
-		row, set, err = visibleBatch(ctx, tx.Client(), actor, row.ID)
+		row, set, err := visibleBatch(ctx, tx.Client(), actor, row.ID)
 		if err != nil {
 			return err
 		}
