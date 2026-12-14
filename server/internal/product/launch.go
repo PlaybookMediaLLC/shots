@@ -18,12 +18,15 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentangle"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/design"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/launchrun"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/organization"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/productsurface"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/release"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releasespec"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/scheduledpost"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/activity"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database/modifiers"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publishing"
 	"github.com/lucsky/cuid"
 )
@@ -266,61 +269,61 @@ func (c *Configuration) SaveLaunchSpec(ctx context.Context, actor Actor, release
 	if !validLaunchOrigin(input.Origin) || !launchObject(input.Content) || json.Unmarshal(input.Sources, &sources) != nil || sources == nil {
 		return nil, ErrInvalidInput
 	}
-	tx, err := c.client.Tx(ctx)
+	var result *LaunchSpec
+	err := database.WithTx(ctx, c.client, func(tx *ent.Tx) error {
+		if _, err := tx.Organization.Query().Where(organization.ID(actor.OrganizationID)).ForUpdate().IDs(ctx); err != nil {
+			return err
+		}
+		if err := requireCanonicalRelease(ctx, tx.Client(), actor.OrganizationID, releaseID); err != nil {
+			return err
+		}
+		if err := mutableReleaseCampaigns(ctx, tx, actor, releaseID); err != nil {
+			return err
+		}
+		exists, err := tx.Release.Query().Where(release.ID(releaseID), release.OrganizationID(actor.OrganizationID)).Exist(ctx)
+		if err != nil {
+			return err
+		}
+		if !exists {
+			return launchNotFound("Release")
+		}
+		version := 1
+		last, err := tx.ReleaseSpec.Query().Where(releasespec.ReleaseID(releaseID)).Order(ent.Desc(releasespec.FieldVersion)).First(ctx)
+		if err != nil && !ent.IsNotFound(err) {
+			return err
+		}
+		if last != nil {
+			version = last.Version + 1
+		}
+		row, err := tx.ReleaseSpec.Create().SetID(cuid.New()).SetOrganizationID(actor.OrganizationID).SetReleaseID(releaseID).
+			SetVersion(version).SetOrigin(input.Origin).SetContent(input.Content).SetSources(input.Sources).
+			SetChangeSummary(launchTruncate(input.ChangeSummary, 500)).SetNillableModelID(input.ModelID).
+			SetNillableCreatedByUserID(launchUserID(actor)).SetCreatedAt(time.Now().UTC()).Save(ctx)
+		if ent.IsConstraintError(err) {
+			return publishing.ErrConflict
+		}
+		if err != nil {
+			return err
+		}
+		if err := importNewReleaseSpec(ctx, tx, actor, row, last); err != nil {
+			return err
+		}
+		action := "product.release_spec_updated"
+		if input.Origin == "ai" {
+			action = "product.release_spec_generated"
+		}
+		if err := appendConfigurationAudit(ctx, tx, actor, action, "release_spec", row.ID, launchMetadata(map[string]any{
+			"origin": input.Origin, "releaseId": releaseID, "version": row.Version}, input.Metadata)); err != nil {
+			return err
+		}
+		spec := launchSpec(row)
+		result = &spec
+		return nil
+	})
 	if err != nil {
 		return nil, err
 	}
-	defer tx.Rollback()
-	if _, err := tx.PlatformExec(ctx, `SELECT id FROM organization WHERE id=$1 FOR UPDATE`, actor.OrganizationID); err != nil {
-		return nil, err
-	}
-	if err := requireCanonicalRelease(ctx, tx.Client(), actor.OrganizationID, releaseID); err != nil {
-		return nil, err
-	}
-	if err := mutableReleaseCampaigns(ctx, tx, actor, releaseID); err != nil {
-		return nil, err
-	}
-	exists, err := tx.Release.Query().Where(release.ID(releaseID), release.OrganizationID(actor.OrganizationID)).Exist(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if !exists {
-		return nil, launchNotFound("Release")
-	}
-	version := 1
-	last, err := tx.ReleaseSpec.Query().Where(releasespec.ReleaseID(releaseID)).Order(ent.Desc(releasespec.FieldVersion)).First(ctx)
-	if err != nil && !ent.IsNotFound(err) {
-		return nil, err
-	}
-	if last != nil {
-		version = last.Version + 1
-	}
-	row, err := tx.ReleaseSpec.Create().SetID(cuid.New()).SetOrganizationID(actor.OrganizationID).SetReleaseID(releaseID).
-		SetVersion(version).SetOrigin(input.Origin).SetContent(input.Content).SetSources(input.Sources).
-		SetChangeSummary(launchTruncate(input.ChangeSummary, 500)).SetNillableModelID(input.ModelID).
-		SetNillableCreatedByUserID(launchUserID(actor)).SetCreatedAt(time.Now().UTC()).Save(ctx)
-	if ent.IsConstraintError(err) {
-		return nil, publishing.ErrConflict
-	}
-	if err != nil {
-		return nil, err
-	}
-	if err := importNewReleaseSpec(ctx, tx, actor, row, last); err != nil {
-		return nil, err
-	}
-	action := "product.release_spec_updated"
-	if input.Origin == "ai" {
-		action = "product.release_spec_generated"
-	}
-	if err := appendConfigurationAudit(ctx, tx, actor, action, "release_spec", row.ID, launchMetadata(map[string]any{
-		"origin": input.Origin, "releaseId": releaseID, "version": row.Version}, input.Metadata)); err != nil {
-		return nil, err
-	}
-	if err := tx.Commit(); err != nil {
-		return nil, err
-	}
-	result := launchSpec(row)
-	return &result, nil
+	return result, nil
 }
 
 // ApproveLaunchSpec approves one version and supersedes the release's
@@ -330,57 +333,62 @@ func (c *Configuration) ApproveLaunchSpec(ctx context.Context, actor Actor, id s
 	if err := c.authorizeDecision(ctx, actor, launchApproveRoles...); err != nil {
 		return nil, err
 	}
-	tx, err := c.client.Tx(ctx)
+	var result *LaunchSpec
+	err := database.WithTx(ctx, c.client, func(tx *ent.Tx) error {
+		if _, err := tx.Organization.Query().
+			Where(organization.ID(actor.OrganizationID)).
+			Select(organization.FieldID).
+			Modify(modifiers.ForKeyShare()).
+			Strings(ctx); err != nil {
+			return err
+		}
+		spec, err := tx.ReleaseSpec.Query().
+			Where(releasespec.ID(id), releasespec.OrganizationID(actor.OrganizationID)).
+			ForUpdate().
+			Only(ctx)
+		if ent.IsNotFound(err) {
+			return launchNotFound("Spec")
+		}
+		if err != nil {
+			return err
+		}
+		if err := requireCanonicalRelease(ctx, tx.Client(), actor.OrganizationID, spec.ReleaseID); err != nil {
+			return err
+		}
+		if err := mutableReleaseCampaigns(ctx, tx, actor, spec.ReleaseID); err != nil {
+			return err
+		}
+		if spec.Status == releasespec.StatusAPPROVED {
+			approved := launchSpec(spec)
+			result = &approved
+			return nil
+		}
+		if _, err := tx.ReleaseSpec.Update().Where(releasespec.ReleaseID(spec.ReleaseID), releasespec.IDNEQ(spec.ID),
+			releasespec.StatusEQ(releasespec.StatusAPPROVED)).SetStatus(releasespec.StatusSUPERSEDED).Save(ctx); err != nil {
+			return err
+		}
+		update := tx.ReleaseSpec.UpdateOneID(spec.ID).SetStatus(releasespec.StatusAPPROVED).SetApprovedAt(time.Now().UTC())
+		if userID := launchUserID(actor); userID != nil {
+			update.SetApprovedByUserID(*userID)
+		} else {
+			update.ClearApprovedByUserID()
+		}
+		row, err := update.Save(ctx)
+		if err != nil {
+			return err
+		}
+		if err := recordProductActivity(ctx, tx, actor, "brief.approved", "product.release_spec_approved", "release_spec", spec.ID,
+			map[string]any{"version": spec.Version}); err != nil {
+			return err
+		}
+		approved := launchSpec(row)
+		result = &approved
+		return nil
+	})
 	if err != nil {
 		return nil, err
 	}
-	defer tx.Rollback()
-	if _, err := tx.PlatformExec(ctx, `SELECT id FROM organization WHERE id=$1 FOR KEY SHARE`, actor.OrganizationID); err != nil {
-		return nil, err
-	}
-	if _, err = tx.PlatformExec(ctx, `SELECT id FROM release_spec WHERE id=$1 AND "organizationId"=$2 FOR UPDATE`, id, actor.OrganizationID); err != nil {
-		return nil, err
-	}
-	spec, err := tx.ReleaseSpec.Query().Where(releasespec.ID(id), releasespec.OrganizationID(actor.OrganizationID)).Only(ctx)
-	if ent.IsNotFound(err) {
-		return nil, launchNotFound("Spec")
-	}
-	if err != nil {
-		return nil, err
-	}
-	if err := requireCanonicalRelease(ctx, tx.Client(), actor.OrganizationID, spec.ReleaseID); err != nil {
-		return nil, err
-	}
-	if err := mutableReleaseCampaigns(ctx, tx, actor, spec.ReleaseID); err != nil {
-		return nil, err
-	}
-	if spec.Status == releasespec.StatusAPPROVED {
-		result := launchSpec(spec)
-		return &result, nil
-	}
-	if _, err := tx.ReleaseSpec.Update().Where(releasespec.ReleaseID(spec.ReleaseID), releasespec.IDNEQ(spec.ID),
-		releasespec.StatusEQ(releasespec.StatusAPPROVED)).SetStatus(releasespec.StatusSUPERSEDED).Save(ctx); err != nil {
-		return nil, err
-	}
-	update := tx.ReleaseSpec.UpdateOneID(spec.ID).SetStatus(releasespec.StatusAPPROVED).SetApprovedAt(time.Now().UTC())
-	if userID := launchUserID(actor); userID != nil {
-		update.SetApprovedByUserID(*userID)
-	} else {
-		update.ClearApprovedByUserID()
-	}
-	row, err := update.Save(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if err := recordProductActivity(ctx, tx, actor, "brief.approved", "product.release_spec_approved", "release_spec", spec.ID,
-		map[string]any{"version": spec.Version}); err != nil {
-		return nil, err
-	}
-	if err := tx.Commit(); err != nil {
-		return nil, err
-	}
-	result := launchSpec(row)
-	return &result, nil
+	return result, nil
 }
 
 // --------------------------------------------------------------- plans --
@@ -458,61 +466,61 @@ func (c *Configuration) SaveLaunchPlan(ctx context.Context, actor Actor, campaig
 	if !validLaunchOrigin(input.Origin) || !launchObject(input.Content) {
 		return nil, ErrInvalidInput
 	}
-	tx, err := c.client.Tx(ctx)
-	if err != nil {
-		return nil, err
-	}
-	defer tx.Rollback()
-	if err := mutableCampaign(ctx, tx, actor, campaignID); err != nil {
-		return nil, err
-	}
-	exists, err := tx.Campaign.Query().Where(campaign.ID(campaignID), campaign.OrganizationID(actor.OrganizationID)).Exist(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if !exists {
-		return nil, launchNotFound("Campaign")
-	}
-	if input.SpecID != nil {
-		owned, err := tx.ReleaseSpec.Query().Where(releasespec.ID(*input.SpecID), releasespec.OrganizationID(actor.OrganizationID)).Exist(ctx)
+	var result *LaunchPlan
+	err := database.WithTx(ctx, c.client, func(tx *ent.Tx) error {
+		if err := mutableCampaign(ctx, tx, actor, campaignID); err != nil {
+			return err
+		}
+		exists, err := tx.Campaign.Query().Where(campaign.ID(campaignID), campaign.OrganizationID(actor.OrganizationID)).Exist(ctx)
 		if err != nil {
-			return nil, err
+			return err
 		}
-		if !owned {
-			return nil, launchNotFound("Spec")
+		if !exists {
+			return launchNotFound("Campaign")
 		}
-	}
-	version := 1
-	last, err := tx.CampaignPlan.Query().Where(campaignplan.CampaignID(campaignID)).Order(ent.Desc(campaignplan.FieldVersion)).First(ctx)
-	if err != nil && !ent.IsNotFound(err) {
-		return nil, err
-	}
-	if last != nil {
-		version = last.Version + 1
-	}
-	row, err := tx.CampaignPlan.Create().SetID(cuid.New()).SetOrganizationID(actor.OrganizationID).SetCampaignID(campaignID).
-		SetVersion(version).SetOrigin(input.Origin).SetContent(input.Content).SetNillableSpecID(input.SpecID).
-		SetChangeSummary(launchTruncate(input.ChangeSummary, 500)).SetNillableModelID(input.ModelID).
-		SetNillableCreatedByUserID(launchUserID(actor)).SetCreatedAt(time.Now().UTC()).Save(ctx)
-	if ent.IsConstraintError(err) {
-		return nil, publishing.ErrConflict
-	}
+		if input.SpecID != nil {
+			owned, err := tx.ReleaseSpec.Query().Where(releasespec.ID(*input.SpecID), releasespec.OrganizationID(actor.OrganizationID)).Exist(ctx)
+			if err != nil {
+				return err
+			}
+			if !owned {
+				return launchNotFound("Spec")
+			}
+		}
+		version := 1
+		last, err := tx.CampaignPlan.Query().Where(campaignplan.CampaignID(campaignID)).Order(ent.Desc(campaignplan.FieldVersion)).First(ctx)
+		if err != nil && !ent.IsNotFound(err) {
+			return err
+		}
+		if last != nil {
+			version = last.Version + 1
+		}
+		row, err := tx.CampaignPlan.Create().SetID(cuid.New()).SetOrganizationID(actor.OrganizationID).SetCampaignID(campaignID).
+			SetVersion(version).SetOrigin(input.Origin).SetContent(input.Content).SetNillableSpecID(input.SpecID).
+			SetChangeSummary(launchTruncate(input.ChangeSummary, 500)).SetNillableModelID(input.ModelID).
+			SetNillableCreatedByUserID(launchUserID(actor)).SetCreatedAt(time.Now().UTC()).Save(ctx)
+		if ent.IsConstraintError(err) {
+			return publishing.ErrConflict
+		}
+		if err != nil {
+			return err
+		}
+		action := "product.campaign_plan_updated"
+		if input.Origin == "ai" {
+			action = "product.campaign_plan_generated"
+		}
+		if err := appendConfigurationAudit(ctx, tx, actor, action, "campaign_plan", row.ID, launchMetadata(map[string]any{
+			"campaignId": campaignID, "origin": input.Origin, "version": row.Version}, input.Metadata)); err != nil {
+			return err
+		}
+		plan := launchPlan(row)
+		result = &plan
+		return nil
+	})
 	if err != nil {
 		return nil, err
 	}
-	action := "product.campaign_plan_updated"
-	if input.Origin == "ai" {
-		action = "product.campaign_plan_generated"
-	}
-	if err := appendConfigurationAudit(ctx, tx, actor, action, "campaign_plan", row.ID, launchMetadata(map[string]any{
-		"campaignId": campaignID, "origin": input.Origin, "version": row.Version}, input.Metadata)); err != nil {
-		return nil, err
-	}
-	if err := tx.Commit(); err != nil {
-		return nil, err
-	}
-	result := launchPlan(row)
-	return &result, nil
+	return result, nil
 }
 
 // ApproveLaunchPlan approves one version and supersedes the campaign's
@@ -522,51 +530,52 @@ func (c *Configuration) ApproveLaunchPlan(ctx context.Context, actor Actor, id s
 	if err := c.authorizeDecision(ctx, actor, launchApproveRoles...); err != nil {
 		return nil, err
 	}
-	tx, err := c.client.Tx(ctx)
+	var result *LaunchPlan
+	err := database.WithTx(ctx, c.client, func(tx *ent.Tx) error {
+		plan, err := tx.CampaignPlan.Query().
+			Where(campaignplan.ID(id), campaignplan.OrganizationID(actor.OrganizationID)).
+			ForUpdate().
+			Only(ctx)
+		if ent.IsNotFound(err) {
+			return launchNotFound("Plan")
+		}
+		if err != nil {
+			return err
+		}
+		if err := mutableCampaign(ctx, tx, actor, plan.CampaignID); err != nil {
+			return err
+		}
+		if plan.Status == campaignplan.StatusAPPROVED {
+			approved := launchPlan(plan)
+			result = &approved
+			return nil
+		}
+		if _, err := tx.CampaignPlan.Update().Where(campaignplan.CampaignID(plan.CampaignID), campaignplan.IDNEQ(plan.ID),
+			campaignplan.StatusEQ(campaignplan.StatusAPPROVED)).SetStatus(campaignplan.StatusSUPERSEDED).Save(ctx); err != nil {
+			return err
+		}
+		update := tx.CampaignPlan.UpdateOneID(plan.ID).SetStatus(campaignplan.StatusAPPROVED).SetApprovedAt(time.Now().UTC())
+		if userID := launchUserID(actor); userID != nil {
+			update.SetApprovedByUserID(*userID)
+		} else {
+			update.ClearApprovedByUserID()
+		}
+		row, err := update.Save(ctx)
+		if err != nil {
+			return err
+		}
+		if err := recordProductActivity(ctx, tx, actor, "plan.approved", "product.campaign_plan_approved", "campaign_plan", plan.ID,
+			map[string]any{"campaignId": plan.CampaignID, "version": plan.Version}); err != nil {
+			return err
+		}
+		approved := launchPlan(row)
+		result = &approved
+		return nil
+	})
 	if err != nil {
 		return nil, err
 	}
-	defer tx.Rollback()
-	if _, err = tx.PlatformExec(ctx, `SELECT id FROM campaign_plan WHERE id=$1 AND "organizationId"=$2 FOR UPDATE`, id, actor.OrganizationID); err != nil {
-		return nil, err
-	}
-	plan, err := tx.CampaignPlan.Query().Where(campaignplan.ID(id), campaignplan.OrganizationID(actor.OrganizationID)).Only(ctx)
-	if ent.IsNotFound(err) {
-		return nil, launchNotFound("Plan")
-	}
-	if err != nil {
-		return nil, err
-	}
-	if err := mutableCampaign(ctx, tx, actor, plan.CampaignID); err != nil {
-		return nil, err
-	}
-	if plan.Status == campaignplan.StatusAPPROVED {
-		result := launchPlan(plan)
-		return &result, nil
-	}
-	if _, err := tx.CampaignPlan.Update().Where(campaignplan.CampaignID(plan.CampaignID), campaignplan.IDNEQ(plan.ID),
-		campaignplan.StatusEQ(campaignplan.StatusAPPROVED)).SetStatus(campaignplan.StatusSUPERSEDED).Save(ctx); err != nil {
-		return nil, err
-	}
-	update := tx.CampaignPlan.UpdateOneID(plan.ID).SetStatus(campaignplan.StatusAPPROVED).SetApprovedAt(time.Now().UTC())
-	if userID := launchUserID(actor); userID != nil {
-		update.SetApprovedByUserID(*userID)
-	} else {
-		update.ClearApprovedByUserID()
-	}
-	row, err := update.Save(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if err := recordProductActivity(ctx, tx, actor, "plan.approved", "product.campaign_plan_approved", "campaign_plan", plan.ID,
-		map[string]any{"campaignId": plan.CampaignID, "version": plan.Version}); err != nil {
-		return nil, err
-	}
-	if err := tx.Commit(); err != nil {
-		return nil, err
-	}
-	result := launchPlan(row)
-	return &result, nil
+	return result, nil
 }
 
 // --------------------------------------------------------------- posts --
@@ -616,81 +625,81 @@ func (c *Configuration) SaveLaunchPosts(ctx context.Context, actor Actor, campai
 			return nil, ErrInvalidInput
 		}
 	}
-	tx, err := c.client.Tx(ctx)
+	var result *LaunchPostsResult
+	err := database.WithTx(ctx, c.client, func(tx *ent.Tx) error {
+		if err := mutableCampaign(ctx, tx, actor, campaignID); err != nil {
+			return err
+		}
+		texts := make([]string, 0, 3*len(input.Posts))
+		for _, post := range input.Posts {
+			texts = append(texts, post.Title, post.Copy, post.CallToAction)
+		}
+		if err := requireAllowedCopy(ctx, tx.Client(), actor.OrganizationID, nil, texts...); err != nil {
+			return err
+		}
+		position := 0
+		last, err := tx.ContentAngle.Query().Where(contentangle.CampaignID(campaignID)).Order(ent.Desc(contentangle.FieldPosition)).First(ctx)
+		if err != nil && !ent.IsNotFound(err) {
+			return err
+		}
+		if last != nil {
+			position = last.Position + 1
+		}
+		angleIDs := map[string]string{}
+		for _, angle := range input.Angles {
+			if !slices.ContainsFunc(input.Posts, func(post LaunchPostInput) bool { return post.AngleKey == angle.Key }) {
+				continue
+			}
+			id := cuid.New()
+			if _, err := tx.ContentAngle.Create().SetID(id).SetOrganizationID(actor.OrganizationID).SetCampaignID(campaignID).
+				SetHook(angle.Hook).SetPosition(position).SetTitle(angle.Key + " · " + angle.Title).Save(ctx); err != nil {
+				if ent.IsConstraintError(err) {
+					return publishing.ErrConflict
+				}
+				return err
+			}
+			position++
+			angleIDs[angle.Key] = id
+		}
+		channels := []string{}
+		builders := make([]*ent.CampaignPostCreate, 0, len(input.Posts))
+		for _, post := range input.Posts {
+			claims := post.Claims
+			if claims == nil {
+				claims = []map[string]any{}
+			}
+			create := tx.CampaignPost.Create().SetID(cuid.New()).SetOrganizationID(actor.OrganizationID).SetCampaignID(campaignID).
+				SetChannel(post.Channel).SetClaims(claims).SetCopy(post.Copy).SetPhase(post.Phase).SetPlanItemKey(post.AngleKey).
+				SetPlanVersion(input.PlanVersion).SetSpecVersion(input.SpecVersion).SetStatus(campaignpost.StatusDRAFT)
+			if id, ok := angleIDs[post.AngleKey]; ok {
+				create.SetAngleID(id)
+			}
+			if post.CallToAction != "" {
+				create.SetCallToAction(post.CallToAction)
+			}
+			if post.Title != "" {
+				create.SetTitle(post.Title)
+			}
+			builders = append(builders, create)
+			if !slices.Contains(channels, post.Channel) {
+				channels = append(channels, post.Channel)
+			}
+		}
+		if _, err := tx.CampaignPost.CreateBulk(builders...).Save(ctx); err != nil {
+			return err
+		}
+		if err := appendConfigurationAudit(ctx, tx, actor, "product.campaign_copy_generated", "campaign", campaignID,
+			launchMetadata(map[string]any{"angleCount": len(angleIDs), "channels": strings.Join(channels, ","),
+				"postCount": len(input.Posts), "specVersion": input.SpecVersion}, input.Metadata)); err != nil {
+			return err
+		}
+		result = &LaunchPostsResult{AngleCount: len(angleIDs), PostCount: len(input.Posts)}
+		return nil
+	})
 	if err != nil {
 		return nil, err
 	}
-	defer tx.Rollback()
-	if err := mutableCampaign(ctx, tx, actor, campaignID); err != nil {
-		return nil, err
-	}
-	texts := make([]string, 0, 3*len(input.Posts))
-	for _, post := range input.Posts {
-		texts = append(texts, post.Title, post.Copy, post.CallToAction)
-	}
-	if err := requireAllowedCopy(ctx, tx.Client(), actor.OrganizationID, nil, texts...); err != nil {
-		return nil, err
-	}
-	position := 0
-	last, err := tx.ContentAngle.Query().Where(contentangle.CampaignID(campaignID)).Order(ent.Desc(contentangle.FieldPosition)).First(ctx)
-	if err != nil && !ent.IsNotFound(err) {
-		return nil, err
-	}
-	if last != nil {
-		position = last.Position + 1
-	}
-	angleIDs := map[string]string{}
-	for _, angle := range input.Angles {
-		if !slices.ContainsFunc(input.Posts, func(post LaunchPostInput) bool { return post.AngleKey == angle.Key }) {
-			continue
-		}
-		id := cuid.New()
-		if _, err := tx.ContentAngle.Create().SetID(id).SetOrganizationID(actor.OrganizationID).SetCampaignID(campaignID).
-			SetHook(angle.Hook).SetPosition(position).SetTitle(angle.Key + " · " + angle.Title).Save(ctx); err != nil {
-			if ent.IsConstraintError(err) {
-				return nil, publishing.ErrConflict
-			}
-			return nil, err
-		}
-		position++
-		angleIDs[angle.Key] = id
-	}
-	channels := []string{}
-	builders := make([]*ent.CampaignPostCreate, 0, len(input.Posts))
-	for _, post := range input.Posts {
-		claims := post.Claims
-		if claims == nil {
-			claims = []map[string]any{}
-		}
-		create := tx.CampaignPost.Create().SetID(cuid.New()).SetOrganizationID(actor.OrganizationID).SetCampaignID(campaignID).
-			SetChannel(post.Channel).SetClaims(claims).SetCopy(post.Copy).SetPhase(post.Phase).SetPlanItemKey(post.AngleKey).
-			SetPlanVersion(input.PlanVersion).SetSpecVersion(input.SpecVersion).SetStatus(campaignpost.StatusDRAFT)
-		if id, ok := angleIDs[post.AngleKey]; ok {
-			create.SetAngleID(id)
-		}
-		if post.CallToAction != "" {
-			create.SetCallToAction(post.CallToAction)
-		}
-		if post.Title != "" {
-			create.SetTitle(post.Title)
-		}
-		builders = append(builders, create)
-		if !slices.Contains(channels, post.Channel) {
-			channels = append(channels, post.Channel)
-		}
-	}
-	if _, err := tx.CampaignPost.CreateBulk(builders...).Save(ctx); err != nil {
-		return nil, err
-	}
-	if err := appendConfigurationAudit(ctx, tx, actor, "product.campaign_copy_generated", "campaign", campaignID,
-		launchMetadata(map[string]any{"angleCount": len(angleIDs), "channels": strings.Join(channels, ","),
-			"postCount": len(input.Posts), "specVersion": input.SpecVersion}, input.Metadata)); err != nil {
-		return nil, err
-	}
-	if err := tx.Commit(); err != nil {
-		return nil, err
-	}
-	return &LaunchPostsResult{AngleCount: len(angleIDs), PostCount: len(input.Posts)}, nil
+	return result, nil
 }
 
 // ----------------------------------------------------------- revisions --
@@ -760,32 +769,32 @@ func (c *Configuration) CreateLaunchRevision(ctx context.Context, actor Actor, c
 		proposal.Primary.TargetID == "" {
 		return nil, ErrInvalidInput
 	}
-	tx, err := c.client.Tx(ctx)
+	var result *LaunchRevision
+	err := database.WithTx(ctx, c.client, func(tx *ent.Tx) error {
+		if err := mutableCampaign(ctx, tx, actor, campaignID); err != nil {
+			return err
+		}
+		now := time.Now().UTC()
+		row, err := tx.CampaignRevision.Create().SetID(cuid.New()).SetOrganizationID(actor.OrganizationID).SetCampaignID(campaignID).
+			SetComment(input.Comment).SetNillableModelID(input.ModelID).SetProposal(input.Proposal).
+			SetTargetID(proposal.Primary.TargetID).SetNillableTargetKey(proposal.Primary.TargetKey).
+			SetTargetType(proposal.Primary.TargetType).SetNillableCreatedByUserID(launchUserID(actor)).
+			SetCreatedAt(now).SetUpdatedAt(now).Save(ctx)
+		if err != nil {
+			return err
+		}
+		if err := appendConfigurationAudit(ctx, tx, actor, "product.campaign_revision_proposed", "campaign_revision", row.ID,
+			map[string]any{"campaignId": campaignID, "related": len(proposal.Related), "targetType": proposal.Primary.TargetType}); err != nil {
+			return err
+		}
+		rev := launchRevision(row)
+		result = &rev
+		return nil
+	})
 	if err != nil {
 		return nil, err
 	}
-	defer tx.Rollback()
-	if err := mutableCampaign(ctx, tx, actor, campaignID); err != nil {
-		return nil, err
-	}
-	now := time.Now().UTC()
-	row, err := tx.CampaignRevision.Create().SetID(cuid.New()).SetOrganizationID(actor.OrganizationID).SetCampaignID(campaignID).
-		SetComment(input.Comment).SetNillableModelID(input.ModelID).SetProposal(input.Proposal).
-		SetTargetID(proposal.Primary.TargetID).SetNillableTargetKey(proposal.Primary.TargetKey).
-		SetTargetType(proposal.Primary.TargetType).SetNillableCreatedByUserID(launchUserID(actor)).
-		SetCreatedAt(now).SetUpdatedAt(now).Save(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if err := appendConfigurationAudit(ctx, tx, actor, "product.campaign_revision_proposed", "campaign_revision", row.ID,
-		map[string]any{"campaignId": campaignID, "related": len(proposal.Related), "targetType": proposal.Primary.TargetType}); err != nil {
-		return nil, err
-	}
-	if err := tx.Commit(); err != nil {
-		return nil, err
-	}
-	result := launchRevision(row)
-	return &result, nil
+	return result, nil
 }
 
 // ListLaunchRevisions returns a campaign's 50 newest proposals.
@@ -855,56 +864,56 @@ func (c *Configuration) ApplyLaunchRevision(ctx context.Context, actor Actor, id
 	if err := c.authorizeRoles(ctx, actor, launchEditRoles...); err != nil {
 		return nil, err
 	}
-	tx, err := c.client.Tx(ctx)
-	if err != nil {
-		return nil, err
-	}
-	defer tx.Rollback()
-	if _, err := tx.PlatformExec(ctx, `SELECT id FROM organization WHERE id=$1 FOR UPDATE`, actor.OrganizationID); err != nil {
-		return nil, err
-	}
-	revision, err := decideLaunchRevision(ctx, tx, actor, id, campaignrevision.StatusAPPLIED)
-	if err != nil {
-		return nil, err
-	}
-	var proposal revisionProposal
-	if err := json.Unmarshal(revision.Proposal, &proposal); err != nil {
-		return nil, err
-	}
-	chosen := make([]revisionChange, 0, len(input.Related))
-	for _, index := range input.Related {
-		if index < 0 || index >= len(proposal.Related) {
-			return nil, errLaunchRelated
+	var result *LaunchRevisionApplied
+	err := database.WithTx(ctx, c.client, func(tx *ent.Tx) error {
+		if _, err := tx.Organization.Query().Where(organization.ID(actor.OrganizationID)).ForUpdate().IDs(ctx); err != nil {
+			return err
 		}
-		chosen = append(chosen, proposal.Related[index])
-	}
-	designIDs := []string{}
-	var specVersions *[2]int
-	for _, change := range append([]revisionChange{proposal.Primary}, chosen...) {
-		designID, versions, err := applyLaunchChange(ctx, tx, actor, revision, change, input.DesignDocuments)
+		revision, err := decideLaunchRevision(ctx, tx, actor, id, campaignrevision.StatusAPPLIED)
 		if err != nil {
-			return nil, err
+			return err
 		}
-		if designID != "" {
-			designIDs = append(designIDs, designID)
+		var proposal revisionProposal
+		if err := json.Unmarshal(revision.Proposal, &proposal); err != nil {
+			return err
 		}
-		if versions != nil {
-			specVersions = versions
+		chosen := make([]revisionChange, 0, len(input.Related))
+		for _, index := range input.Related {
+			if index < 0 || index >= len(proposal.Related) {
+				return errLaunchRelated
+			}
+			chosen = append(chosen, proposal.Related[index])
 		}
-	}
-	if specVersions != nil && revision.TargetKey != nil {
-		if err := moveLaunchPosts(ctx, tx, revision, *specVersions, chosen); err != nil {
-			return nil, err
+		designIDs := []string{}
+		var specVersions *[2]int
+		for _, change := range append([]revisionChange{proposal.Primary}, chosen...) {
+			designID, versions, err := applyLaunchChange(ctx, tx, actor, revision, change, input.DesignDocuments)
+			if err != nil {
+				return err
+			}
+			if designID != "" {
+				designIDs = append(designIDs, designID)
+			}
+			if versions != nil {
+				specVersions = versions
+			}
 		}
-	}
-	if err := appendConfigurationAudit(ctx, tx, actor, "product.campaign_revision_applied", "campaign_revision", revision.ID,
-		map[string]any{"campaignId": revision.CampaignID, "relatedApplied": len(chosen), "targetType": revision.TargetType}); err != nil {
+		if specVersions != nil && revision.TargetKey != nil {
+			if err := moveLaunchPosts(ctx, tx, revision, *specVersions, chosen); err != nil {
+				return err
+			}
+		}
+		if err := appendConfigurationAudit(ctx, tx, actor, "product.campaign_revision_applied", "campaign_revision", revision.ID,
+			map[string]any{"campaignId": revision.CampaignID, "relatedApplied": len(chosen), "targetType": revision.TargetType}); err != nil {
+			return err
+		}
+		result = &LaunchRevisionApplied{DesignIDs: designIDs, Revision: launchRevision(revision)}
+		return nil
+	})
+	if err != nil {
 		return nil, err
 	}
-	if err := tx.Commit(); err != nil {
-		return nil, err
-	}
-	return &LaunchRevisionApplied{DesignIDs: designIDs, Revision: launchRevision(revision)}, nil
+	return result, nil
 }
 
 // applyLaunchChange applies one change of a proposal. Each target is
@@ -1180,23 +1189,23 @@ func (c *Configuration) DiscardLaunchRevision(ctx context.Context, actor Actor, 
 	if err := c.authorizeRoles(ctx, actor, launchEditRoles...); err != nil {
 		return nil, err
 	}
-	tx, err := c.client.Tx(ctx)
+	var result *LaunchRevision
+	err := database.WithTx(ctx, c.client, func(tx *ent.Tx) error {
+		revision, err := decideLaunchRevision(ctx, tx, actor, id, campaignrevision.StatusDISCARDED)
+		if err != nil {
+			return err
+		}
+		if err := appendConfigurationAudit(ctx, tx, actor, "product.campaign_revision_discarded", "campaign_revision", revision.ID); err != nil {
+			return err
+		}
+		rev := launchRevision(revision)
+		result = &rev
+		return nil
+	})
 	if err != nil {
 		return nil, err
 	}
-	defer tx.Rollback()
-	revision, err := decideLaunchRevision(ctx, tx, actor, id, campaignrevision.StatusDISCARDED)
-	if err != nil {
-		return nil, err
-	}
-	if err := appendConfigurationAudit(ctx, tx, actor, "product.campaign_revision_discarded", "campaign_revision", revision.ID); err != nil {
-		return nil, err
-	}
-	if err := tx.Commit(); err != nil {
-		return nil, err
-	}
-	result := launchRevision(revision)
-	return &result, nil
+	return result, nil
 }
 
 // SetLaunchDesignCritique stores the review of a design's latest render.
@@ -1343,61 +1352,61 @@ func (c *Configuration) StartLaunchRun(ctx context.Context, actor Actor, campaig
 // startLaunchRun records a run once the caller authorized it. A run without
 // a campaign holds no slot.
 func (c *Configuration) startLaunchRun(ctx context.Context, actor Actor, campaignID *string, kind string) (*LaunchRunRecord, error) {
-	tx, err := c.client.Tx(ctx)
-	if err != nil {
-		return nil, err
-	}
-	defer tx.Rollback()
-	if campaignID != nil && kind != "conversation" {
-		if err := mutableCampaign(ctx, tx, actor, *campaignID); err != nil {
-			return nil, err
-		}
-	}
-	now := time.Now().UTC()
-	if campaignID != nil && kind == "conversation" {
-		exists, err := tx.Campaign.Query().Where(campaign.ID(*campaignID), campaign.OrganizationID(actor.OrganizationID)).Exist(ctx)
-		if err != nil {
-			return nil, err
-		}
-		if !exists {
-			return nil, launchNotFound("Campaign")
-		}
-	}
-	if campaignID != nil && kind != "revision" {
-		// A dead run gives up its slot here; the partial unique index on
-		// running runs then admits exactly one of concurrent starts.
-		expired, err := tx.LaunchRun.Query().Where(launchrun.CampaignID(*campaignID), launchrun.Kind(kind),
-			launchrun.OrganizationID(actor.OrganizationID), launchrun.StatusEQ(launchrun.StatusRUNNING),
-			launchrun.Or(launchrun.HeartbeatAtLT(now.Add(-launchRunHeartbeatStaleAfter)),
-				launchrun.And(launchrun.HeartbeatAtIsNil(), launchrun.StartedAtLT(now.Add(-launchRunStaleAfter))))).All(ctx)
-		if err != nil {
-			return nil, err
-		}
-		for _, run := range expired {
-			changed, err := tx.LaunchRun.Update().Where(launchrun.ID(run.ID), launchrun.StatusEQ(launchrun.StatusRUNNING), launchrun.Or(launchrun.HeartbeatAtLT(now.Add(-launchRunHeartbeatStaleAfter)), launchrun.And(launchrun.HeartbeatAtIsNil(), launchrun.StartedAtLT(now.Add(-launchRunStaleAfter))))).SetStatus(launchrun.StatusFAILED).SetFinishedAt(now).SetError("The run stopped responding.").Save(ctx)
-			if err != nil {
-				return nil, err
+	var result *LaunchRunRecord
+	err := database.WithTx(ctx, c.client, func(tx *ent.Tx) error {
+		if campaignID != nil && kind != "conversation" {
+			if err := mutableCampaign(ctx, tx, actor, *campaignID); err != nil {
+				return err
 			}
-			if changed > 0 {
-				if err = activity.Emit(ctx, tx, actor.OrganizationID, "generation.failed", "launch_run", run.ID, "", run.ID, map[string]any{"background": true}); err != nil {
-					return nil, err
+		}
+		now := time.Now().UTC()
+		if campaignID != nil && kind == "conversation" {
+			exists, err := tx.Campaign.Query().Where(campaign.ID(*campaignID), campaign.OrganizationID(actor.OrganizationID)).Exist(ctx)
+			if err != nil {
+				return err
+			}
+			if !exists {
+				return launchNotFound("Campaign")
+			}
+		}
+		if campaignID != nil && kind != "revision" {
+			// A dead run gives up its slot here; the partial unique index on
+			// running runs then admits exactly one of concurrent starts.
+			expired, err := tx.LaunchRun.Query().Where(launchrun.CampaignID(*campaignID), launchrun.Kind(kind),
+				launchrun.OrganizationID(actor.OrganizationID), launchrun.StatusEQ(launchrun.StatusRUNNING),
+				launchrun.Or(launchrun.HeartbeatAtLT(now.Add(-launchRunHeartbeatStaleAfter)),
+					launchrun.And(launchrun.HeartbeatAtIsNil(), launchrun.StartedAtLT(now.Add(-launchRunStaleAfter))))).All(ctx)
+			if err != nil {
+				return err
+			}
+			for _, run := range expired {
+				changed, err := tx.LaunchRun.Update().Where(launchrun.ID(run.ID), launchrun.StatusEQ(launchrun.StatusRUNNING), launchrun.Or(launchrun.HeartbeatAtLT(now.Add(-launchRunHeartbeatStaleAfter)), launchrun.And(launchrun.HeartbeatAtIsNil(), launchrun.StartedAtLT(now.Add(-launchRunStaleAfter))))).SetStatus(launchrun.StatusFAILED).SetFinishedAt(now).SetError("The run stopped responding.").Save(ctx)
+				if err != nil {
+					return err
+				}
+				if changed > 0 {
+					if err = activity.Emit(ctx, tx, actor.OrganizationID, "generation.failed", "launch_run", run.ID, "", run.ID, map[string]any{"background": true}); err != nil {
+						return err
+					}
 				}
 			}
 		}
-	}
-	row, err := tx.LaunchRun.Create().SetID(cuid.New()).SetOrganizationID(actor.OrganizationID).SetNillableCampaignID(campaignID).
-		SetKind(kind).SetNillableCreatedByUserID(launchUserID(actor)).SetStartedAt(now).Save(ctx)
-	if ent.IsConstraintError(err) {
-		return nil, errLaunchRunActive
-	}
+		row, err := tx.LaunchRun.Create().SetID(cuid.New()).SetOrganizationID(actor.OrganizationID).SetNillableCampaignID(campaignID).
+			SetKind(kind).SetNillableCreatedByUserID(launchUserID(actor)).SetStartedAt(now).Save(ctx)
+		if ent.IsConstraintError(err) {
+			return errLaunchRunActive
+		}
+		if err != nil {
+			return err
+		}
+		record := launchRunRecord(row)
+		result = &record
+		return nil
+	})
 	if err != nil {
 		return nil, err
 	}
-	if err := tx.Commit(); err != nil {
-		return nil, err
-	}
-	result := launchRunRecord(row)
-	return &result, nil
+	return result, nil
 }
 
 func (c *Configuration) FinishLaunchRun(ctx context.Context, actor Actor, id string, input FinishLaunchRunInput) error {
@@ -1415,29 +1424,23 @@ func (c *Configuration) FinishLaunchRun(ctx context.Context, actor Actor, id str
 			return ErrInvalidInput
 		}
 	}
-	tx, err := c.client.Tx(ctx)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	// Only a running run finishes; a cancelled or expired one stays as it is.
-	count, err := tx.LaunchRun.Update().Where(launchrun.ID(id), launchrun.OrganizationID(actor.OrganizationID),
-		launchrun.StatusEQ(launchrun.StatusRUNNING)).
-		SetStatus(status).SetFinishedAt(time.Now().UTC()).SetNillableResultID(input.ResultID).
-		SetNillableSummary(input.Summary).SetNillableError(input.Error).
-		SetNillableCostCents(input.CostCents).SetNillableStepCount(input.StepCount).
-		SetNillableTokensIn(input.TokensIn).SetNillableTokensOut(input.TokensOut).Save(ctx)
-	if err != nil {
-		return err
-	}
-	if count == 0 {
-		return c.launchRunExists(ctx, actor, id)
-	}
-	kind := map[launchrun.Status]string{launchrun.StatusSUCCEEDED: "generation.completed", launchrun.StatusFAILED: "generation.failed", launchrun.StatusBUDGET_EXHAUSTED: "generation.budget_exhausted"}[status]
-	if err = activity.Emit(ctx, tx, actor.OrganizationID, kind, "launch_run", id, "", id, map[string]any{"background": true}); err != nil {
-		return err
-	}
-	return tx.Commit()
+	return database.WithTx(ctx, c.client, func(tx *ent.Tx) error {
+		// Only a running run finishes; a cancelled or expired one stays as it is.
+		count, err := tx.LaunchRun.Update().Where(launchrun.ID(id), launchrun.OrganizationID(actor.OrganizationID),
+			launchrun.StatusEQ(launchrun.StatusRUNNING)).
+			SetStatus(status).SetFinishedAt(time.Now().UTC()).SetNillableResultID(input.ResultID).
+			SetNillableSummary(input.Summary).SetNillableError(input.Error).
+			SetNillableCostCents(input.CostCents).SetNillableStepCount(input.StepCount).
+			SetNillableTokensIn(input.TokensIn).SetNillableTokensOut(input.TokensOut).Save(ctx)
+		if err != nil {
+			return err
+		}
+		if count == 0 {
+			return c.withClient(tx.Client()).launchRunExists(ctx, actor, id)
+		}
+		kind := map[launchrun.Status]string{launchrun.StatusSUCCEEDED: "generation.completed", launchrun.StatusFAILED: "generation.failed", launchrun.StatusBUDGET_EXHAUSTED: "generation.budget_exhausted"}[status]
+		return activity.Emit(ctx, tx, actor.OrganizationID, kind, "launch_run", id, "", id, map[string]any{"background": true})
+	})
 }
 
 // HeartbeatLaunchRun records that a run's worker is alive and reports whether
@@ -1467,32 +1470,32 @@ func (c *Configuration) CancelLaunchRun(ctx context.Context, actor Actor, id str
 	if _, err := c.authorizeLaunchRun(ctx, actor, id); err != nil {
 		return false, err
 	}
-	tx, err := c.client.Tx(ctx)
+	cancelled := false
+	err := database.WithTx(ctx, c.client, func(tx *ent.Tx) error {
+		now := time.Now().UTC()
+		running := []predicate.LaunchRun{launchrun.ID(id), launchrun.OrganizationID(actor.OrganizationID), launchrun.StatusEQ(launchrun.StatusRUNNING)}
+		count, err := tx.LaunchRun.Update().Where(append(running, launchrun.KindIn(agentRunKinds...))...).
+			SetStatus(launchrun.StatusCANCELLED).SetFinishedAt(now).SetError("Cancelled.").Save(ctx)
+		if err == nil && count == 0 {
+			count, err = tx.LaunchRun.Update().Where(append(running, launchrun.KindNotIn(agentRunKinds...))...).
+				SetStatus(launchrun.StatusFAILED).SetFinishedAt(now).SetError("Cancelled.").Save(ctx)
+		}
+		if err != nil {
+			return err
+		}
+		if count == 0 {
+			return c.withClient(tx.Client()).launchRunExists(ctx, actor, id)
+		}
+		if err := activity.Emit(ctx, tx, actor.OrganizationID, "generation.cancelled", "launch_run", id, actor.UserID, id, nil); err != nil {
+			return err
+		}
+		cancelled = true
+		return nil
+	})
 	if err != nil {
 		return false, err
 	}
-	defer tx.Rollback()
-	now := time.Now().UTC()
-	running := []predicate.LaunchRun{launchrun.ID(id), launchrun.OrganizationID(actor.OrganizationID), launchrun.StatusEQ(launchrun.StatusRUNNING)}
-	count, err := tx.LaunchRun.Update().Where(append(running, launchrun.KindIn(agentRunKinds...))...).
-		SetStatus(launchrun.StatusCANCELLED).SetFinishedAt(now).SetError("Cancelled.").Save(ctx)
-	if err == nil && count == 0 {
-		count, err = tx.LaunchRun.Update().Where(append(running, launchrun.KindNotIn(agentRunKinds...))...).
-			SetStatus(launchrun.StatusFAILED).SetFinishedAt(now).SetError("Cancelled.").Save(ctx)
-	}
-	if err != nil {
-		return false, err
-	}
-	if count == 0 {
-		return false, c.launchRunExists(ctx, actor, id)
-	}
-	if err = activity.Emit(ctx, tx, actor.OrganizationID, "generation.cancelled", "launch_run", id, actor.UserID, id, nil); err != nil {
-		return false, err
-	}
-	if err = tx.Commit(); err != nil {
-		return false, err
-	}
-	return true, nil
+	return cancelled, nil
 }
 
 // launchRunExists answers nil for a run of this workspace, else not found.

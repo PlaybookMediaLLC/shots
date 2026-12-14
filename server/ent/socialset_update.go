@@ -12,9 +12,15 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/dialect/sql/sqljson"
 	"entgo.io/ent/schema/field"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/channelconnection"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentdraft"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentdraftfinisher"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentdrafttag"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/scheduledpost"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/schema"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/socialset"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/socialsetwritingsample"
 )
 
 // SocialSetUpdate is the builder for updating SocialSet entities.
@@ -363,9 +369,225 @@ func (_u *SocialSetUpdate) ClearDeletedAt() *SocialSetUpdate {
 	return _u
 }
 
+// AddChannelConnectionIDs adds the "channel_connections" edge to the ChannelConnection entity by IDs.
+func (_u *SocialSetUpdate) AddChannelConnectionIDs(ids ...string) *SocialSetUpdate {
+	_u.mutation.AddChannelConnectionIDs(ids...)
+	return _u
+}
+
+// AddChannelConnections adds the "channel_connections" edges to the ChannelConnection entity.
+func (_u *SocialSetUpdate) AddChannelConnections(v ...*ChannelConnection) *SocialSetUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddChannelConnectionIDs(ids...)
+}
+
+// AddScheduledPostIDs adds the "scheduled_posts" edge to the ScheduledPost entity by IDs.
+func (_u *SocialSetUpdate) AddScheduledPostIDs(ids ...string) *SocialSetUpdate {
+	_u.mutation.AddScheduledPostIDs(ids...)
+	return _u
+}
+
+// AddScheduledPosts adds the "scheduled_posts" edges to the ScheduledPost entity.
+func (_u *SocialSetUpdate) AddScheduledPosts(v ...*ScheduledPost) *SocialSetUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddScheduledPostIDs(ids...)
+}
+
+// AddContentDraftIDs adds the "content_drafts" edge to the ContentDraft entity by IDs.
+func (_u *SocialSetUpdate) AddContentDraftIDs(ids ...string) *SocialSetUpdate {
+	_u.mutation.AddContentDraftIDs(ids...)
+	return _u
+}
+
+// AddContentDrafts adds the "content_drafts" edges to the ContentDraft entity.
+func (_u *SocialSetUpdate) AddContentDrafts(v ...*ContentDraft) *SocialSetUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddContentDraftIDs(ids...)
+}
+
+// AddDraftTagIDs adds the "draft_tags" edge to the ContentDraftTag entity by IDs.
+func (_u *SocialSetUpdate) AddDraftTagIDs(ids ...string) *SocialSetUpdate {
+	_u.mutation.AddDraftTagIDs(ids...)
+	return _u
+}
+
+// AddDraftTags adds the "draft_tags" edges to the ContentDraftTag entity.
+func (_u *SocialSetUpdate) AddDraftTags(v ...*ContentDraftTag) *SocialSetUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddDraftTagIDs(ids...)
+}
+
+// AddDraftFinisherIDs adds the "draft_finishers" edge to the ContentDraftFinisher entity by IDs.
+func (_u *SocialSetUpdate) AddDraftFinisherIDs(ids ...string) *SocialSetUpdate {
+	_u.mutation.AddDraftFinisherIDs(ids...)
+	return _u
+}
+
+// AddDraftFinishers adds the "draft_finishers" edges to the ContentDraftFinisher entity.
+func (_u *SocialSetUpdate) AddDraftFinishers(v ...*ContentDraftFinisher) *SocialSetUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddDraftFinisherIDs(ids...)
+}
+
+// AddWritingSampleIDs adds the "writing_samples" edge to the SocialSetWritingSample entity by IDs.
+func (_u *SocialSetUpdate) AddWritingSampleIDs(ids ...string) *SocialSetUpdate {
+	_u.mutation.AddWritingSampleIDs(ids...)
+	return _u
+}
+
+// AddWritingSamples adds the "writing_samples" edges to the SocialSetWritingSample entity.
+func (_u *SocialSetUpdate) AddWritingSamples(v ...*SocialSetWritingSample) *SocialSetUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddWritingSampleIDs(ids...)
+}
+
 // Mutation returns the SocialSetMutation object of the builder.
 func (_u *SocialSetUpdate) Mutation() *SocialSetMutation {
 	return _u.mutation
+}
+
+// ClearChannelConnections clears all "channel_connections" edges to the ChannelConnection entity.
+func (_u *SocialSetUpdate) ClearChannelConnections() *SocialSetUpdate {
+	_u.mutation.ClearChannelConnections()
+	return _u
+}
+
+// RemoveChannelConnectionIDs removes the "channel_connections" edge to ChannelConnection entities by IDs.
+func (_u *SocialSetUpdate) RemoveChannelConnectionIDs(ids ...string) *SocialSetUpdate {
+	_u.mutation.RemoveChannelConnectionIDs(ids...)
+	return _u
+}
+
+// RemoveChannelConnections removes "channel_connections" edges to ChannelConnection entities.
+func (_u *SocialSetUpdate) RemoveChannelConnections(v ...*ChannelConnection) *SocialSetUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveChannelConnectionIDs(ids...)
+}
+
+// ClearScheduledPosts clears all "scheduled_posts" edges to the ScheduledPost entity.
+func (_u *SocialSetUpdate) ClearScheduledPosts() *SocialSetUpdate {
+	_u.mutation.ClearScheduledPosts()
+	return _u
+}
+
+// RemoveScheduledPostIDs removes the "scheduled_posts" edge to ScheduledPost entities by IDs.
+func (_u *SocialSetUpdate) RemoveScheduledPostIDs(ids ...string) *SocialSetUpdate {
+	_u.mutation.RemoveScheduledPostIDs(ids...)
+	return _u
+}
+
+// RemoveScheduledPosts removes "scheduled_posts" edges to ScheduledPost entities.
+func (_u *SocialSetUpdate) RemoveScheduledPosts(v ...*ScheduledPost) *SocialSetUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveScheduledPostIDs(ids...)
+}
+
+// ClearContentDrafts clears all "content_drafts" edges to the ContentDraft entity.
+func (_u *SocialSetUpdate) ClearContentDrafts() *SocialSetUpdate {
+	_u.mutation.ClearContentDrafts()
+	return _u
+}
+
+// RemoveContentDraftIDs removes the "content_drafts" edge to ContentDraft entities by IDs.
+func (_u *SocialSetUpdate) RemoveContentDraftIDs(ids ...string) *SocialSetUpdate {
+	_u.mutation.RemoveContentDraftIDs(ids...)
+	return _u
+}
+
+// RemoveContentDrafts removes "content_drafts" edges to ContentDraft entities.
+func (_u *SocialSetUpdate) RemoveContentDrafts(v ...*ContentDraft) *SocialSetUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveContentDraftIDs(ids...)
+}
+
+// ClearDraftTags clears all "draft_tags" edges to the ContentDraftTag entity.
+func (_u *SocialSetUpdate) ClearDraftTags() *SocialSetUpdate {
+	_u.mutation.ClearDraftTags()
+	return _u
+}
+
+// RemoveDraftTagIDs removes the "draft_tags" edge to ContentDraftTag entities by IDs.
+func (_u *SocialSetUpdate) RemoveDraftTagIDs(ids ...string) *SocialSetUpdate {
+	_u.mutation.RemoveDraftTagIDs(ids...)
+	return _u
+}
+
+// RemoveDraftTags removes "draft_tags" edges to ContentDraftTag entities.
+func (_u *SocialSetUpdate) RemoveDraftTags(v ...*ContentDraftTag) *SocialSetUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveDraftTagIDs(ids...)
+}
+
+// ClearDraftFinishers clears all "draft_finishers" edges to the ContentDraftFinisher entity.
+func (_u *SocialSetUpdate) ClearDraftFinishers() *SocialSetUpdate {
+	_u.mutation.ClearDraftFinishers()
+	return _u
+}
+
+// RemoveDraftFinisherIDs removes the "draft_finishers" edge to ContentDraftFinisher entities by IDs.
+func (_u *SocialSetUpdate) RemoveDraftFinisherIDs(ids ...string) *SocialSetUpdate {
+	_u.mutation.RemoveDraftFinisherIDs(ids...)
+	return _u
+}
+
+// RemoveDraftFinishers removes "draft_finishers" edges to ContentDraftFinisher entities.
+func (_u *SocialSetUpdate) RemoveDraftFinishers(v ...*ContentDraftFinisher) *SocialSetUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveDraftFinisherIDs(ids...)
+}
+
+// ClearWritingSamples clears all "writing_samples" edges to the SocialSetWritingSample entity.
+func (_u *SocialSetUpdate) ClearWritingSamples() *SocialSetUpdate {
+	_u.mutation.ClearWritingSamples()
+	return _u
+}
+
+// RemoveWritingSampleIDs removes the "writing_samples" edge to SocialSetWritingSample entities by IDs.
+func (_u *SocialSetUpdate) RemoveWritingSampleIDs(ids ...string) *SocialSetUpdate {
+	_u.mutation.RemoveWritingSampleIDs(ids...)
+	return _u
+}
+
+// RemoveWritingSamples removes "writing_samples" edges to SocialSetWritingSample entities.
+func (_u *SocialSetUpdate) RemoveWritingSamples(v ...*SocialSetWritingSample) *SocialSetUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveWritingSampleIDs(ids...)
 }
 
 // Save executes the query and returns the number of nodes affected by the update operation.
@@ -539,6 +761,276 @@ func (_u *SocialSetUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if _u.mutation.DeletedAtCleared() {
 		_spec.ClearField(socialset.FieldDeletedAt, field.TypeTime)
+	}
+	if _u.mutation.ChannelConnectionsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   socialset.ChannelConnectionsTable,
+			Columns: []string{socialset.ChannelConnectionsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(channelconnection.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedChannelConnectionsIDs(); len(nodes) > 0 && !_u.mutation.ChannelConnectionsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   socialset.ChannelConnectionsTable,
+			Columns: []string{socialset.ChannelConnectionsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(channelconnection.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ChannelConnectionsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   socialset.ChannelConnectionsTable,
+			Columns: []string{socialset.ChannelConnectionsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(channelconnection.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.ScheduledPostsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   socialset.ScheduledPostsTable,
+			Columns: []string{socialset.ScheduledPostsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(scheduledpost.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedScheduledPostsIDs(); len(nodes) > 0 && !_u.mutation.ScheduledPostsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   socialset.ScheduledPostsTable,
+			Columns: []string{socialset.ScheduledPostsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(scheduledpost.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ScheduledPostsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   socialset.ScheduledPostsTable,
+			Columns: []string{socialset.ScheduledPostsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(scheduledpost.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.ContentDraftsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   socialset.ContentDraftsTable,
+			Columns: []string{socialset.ContentDraftsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(contentdraft.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedContentDraftsIDs(); len(nodes) > 0 && !_u.mutation.ContentDraftsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   socialset.ContentDraftsTable,
+			Columns: []string{socialset.ContentDraftsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(contentdraft.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ContentDraftsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   socialset.ContentDraftsTable,
+			Columns: []string{socialset.ContentDraftsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(contentdraft.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.DraftTagsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   socialset.DraftTagsTable,
+			Columns: []string{socialset.DraftTagsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(contentdrafttag.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedDraftTagsIDs(); len(nodes) > 0 && !_u.mutation.DraftTagsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   socialset.DraftTagsTable,
+			Columns: []string{socialset.DraftTagsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(contentdrafttag.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.DraftTagsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   socialset.DraftTagsTable,
+			Columns: []string{socialset.DraftTagsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(contentdrafttag.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.DraftFinishersCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   socialset.DraftFinishersTable,
+			Columns: []string{socialset.DraftFinishersColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(contentdraftfinisher.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedDraftFinishersIDs(); len(nodes) > 0 && !_u.mutation.DraftFinishersCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   socialset.DraftFinishersTable,
+			Columns: []string{socialset.DraftFinishersColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(contentdraftfinisher.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.DraftFinishersIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   socialset.DraftFinishersTable,
+			Columns: []string{socialset.DraftFinishersColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(contentdraftfinisher.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.WritingSamplesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   socialset.WritingSamplesTable,
+			Columns: []string{socialset.WritingSamplesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(socialsetwritingsample.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedWritingSamplesIDs(); len(nodes) > 0 && !_u.mutation.WritingSamplesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   socialset.WritingSamplesTable,
+			Columns: []string{socialset.WritingSamplesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(socialsetwritingsample.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.WritingSamplesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   socialset.WritingSamplesTable,
+			Columns: []string{socialset.WritingSamplesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(socialsetwritingsample.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
@@ -894,9 +1386,225 @@ func (_u *SocialSetUpdateOne) ClearDeletedAt() *SocialSetUpdateOne {
 	return _u
 }
 
+// AddChannelConnectionIDs adds the "channel_connections" edge to the ChannelConnection entity by IDs.
+func (_u *SocialSetUpdateOne) AddChannelConnectionIDs(ids ...string) *SocialSetUpdateOne {
+	_u.mutation.AddChannelConnectionIDs(ids...)
+	return _u
+}
+
+// AddChannelConnections adds the "channel_connections" edges to the ChannelConnection entity.
+func (_u *SocialSetUpdateOne) AddChannelConnections(v ...*ChannelConnection) *SocialSetUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddChannelConnectionIDs(ids...)
+}
+
+// AddScheduledPostIDs adds the "scheduled_posts" edge to the ScheduledPost entity by IDs.
+func (_u *SocialSetUpdateOne) AddScheduledPostIDs(ids ...string) *SocialSetUpdateOne {
+	_u.mutation.AddScheduledPostIDs(ids...)
+	return _u
+}
+
+// AddScheduledPosts adds the "scheduled_posts" edges to the ScheduledPost entity.
+func (_u *SocialSetUpdateOne) AddScheduledPosts(v ...*ScheduledPost) *SocialSetUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddScheduledPostIDs(ids...)
+}
+
+// AddContentDraftIDs adds the "content_drafts" edge to the ContentDraft entity by IDs.
+func (_u *SocialSetUpdateOne) AddContentDraftIDs(ids ...string) *SocialSetUpdateOne {
+	_u.mutation.AddContentDraftIDs(ids...)
+	return _u
+}
+
+// AddContentDrafts adds the "content_drafts" edges to the ContentDraft entity.
+func (_u *SocialSetUpdateOne) AddContentDrafts(v ...*ContentDraft) *SocialSetUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddContentDraftIDs(ids...)
+}
+
+// AddDraftTagIDs adds the "draft_tags" edge to the ContentDraftTag entity by IDs.
+func (_u *SocialSetUpdateOne) AddDraftTagIDs(ids ...string) *SocialSetUpdateOne {
+	_u.mutation.AddDraftTagIDs(ids...)
+	return _u
+}
+
+// AddDraftTags adds the "draft_tags" edges to the ContentDraftTag entity.
+func (_u *SocialSetUpdateOne) AddDraftTags(v ...*ContentDraftTag) *SocialSetUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddDraftTagIDs(ids...)
+}
+
+// AddDraftFinisherIDs adds the "draft_finishers" edge to the ContentDraftFinisher entity by IDs.
+func (_u *SocialSetUpdateOne) AddDraftFinisherIDs(ids ...string) *SocialSetUpdateOne {
+	_u.mutation.AddDraftFinisherIDs(ids...)
+	return _u
+}
+
+// AddDraftFinishers adds the "draft_finishers" edges to the ContentDraftFinisher entity.
+func (_u *SocialSetUpdateOne) AddDraftFinishers(v ...*ContentDraftFinisher) *SocialSetUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddDraftFinisherIDs(ids...)
+}
+
+// AddWritingSampleIDs adds the "writing_samples" edge to the SocialSetWritingSample entity by IDs.
+func (_u *SocialSetUpdateOne) AddWritingSampleIDs(ids ...string) *SocialSetUpdateOne {
+	_u.mutation.AddWritingSampleIDs(ids...)
+	return _u
+}
+
+// AddWritingSamples adds the "writing_samples" edges to the SocialSetWritingSample entity.
+func (_u *SocialSetUpdateOne) AddWritingSamples(v ...*SocialSetWritingSample) *SocialSetUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddWritingSampleIDs(ids...)
+}
+
 // Mutation returns the SocialSetMutation object of the builder.
 func (_u *SocialSetUpdateOne) Mutation() *SocialSetMutation {
 	return _u.mutation
+}
+
+// ClearChannelConnections clears all "channel_connections" edges to the ChannelConnection entity.
+func (_u *SocialSetUpdateOne) ClearChannelConnections() *SocialSetUpdateOne {
+	_u.mutation.ClearChannelConnections()
+	return _u
+}
+
+// RemoveChannelConnectionIDs removes the "channel_connections" edge to ChannelConnection entities by IDs.
+func (_u *SocialSetUpdateOne) RemoveChannelConnectionIDs(ids ...string) *SocialSetUpdateOne {
+	_u.mutation.RemoveChannelConnectionIDs(ids...)
+	return _u
+}
+
+// RemoveChannelConnections removes "channel_connections" edges to ChannelConnection entities.
+func (_u *SocialSetUpdateOne) RemoveChannelConnections(v ...*ChannelConnection) *SocialSetUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveChannelConnectionIDs(ids...)
+}
+
+// ClearScheduledPosts clears all "scheduled_posts" edges to the ScheduledPost entity.
+func (_u *SocialSetUpdateOne) ClearScheduledPosts() *SocialSetUpdateOne {
+	_u.mutation.ClearScheduledPosts()
+	return _u
+}
+
+// RemoveScheduledPostIDs removes the "scheduled_posts" edge to ScheduledPost entities by IDs.
+func (_u *SocialSetUpdateOne) RemoveScheduledPostIDs(ids ...string) *SocialSetUpdateOne {
+	_u.mutation.RemoveScheduledPostIDs(ids...)
+	return _u
+}
+
+// RemoveScheduledPosts removes "scheduled_posts" edges to ScheduledPost entities.
+func (_u *SocialSetUpdateOne) RemoveScheduledPosts(v ...*ScheduledPost) *SocialSetUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveScheduledPostIDs(ids...)
+}
+
+// ClearContentDrafts clears all "content_drafts" edges to the ContentDraft entity.
+func (_u *SocialSetUpdateOne) ClearContentDrafts() *SocialSetUpdateOne {
+	_u.mutation.ClearContentDrafts()
+	return _u
+}
+
+// RemoveContentDraftIDs removes the "content_drafts" edge to ContentDraft entities by IDs.
+func (_u *SocialSetUpdateOne) RemoveContentDraftIDs(ids ...string) *SocialSetUpdateOne {
+	_u.mutation.RemoveContentDraftIDs(ids...)
+	return _u
+}
+
+// RemoveContentDrafts removes "content_drafts" edges to ContentDraft entities.
+func (_u *SocialSetUpdateOne) RemoveContentDrafts(v ...*ContentDraft) *SocialSetUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveContentDraftIDs(ids...)
+}
+
+// ClearDraftTags clears all "draft_tags" edges to the ContentDraftTag entity.
+func (_u *SocialSetUpdateOne) ClearDraftTags() *SocialSetUpdateOne {
+	_u.mutation.ClearDraftTags()
+	return _u
+}
+
+// RemoveDraftTagIDs removes the "draft_tags" edge to ContentDraftTag entities by IDs.
+func (_u *SocialSetUpdateOne) RemoveDraftTagIDs(ids ...string) *SocialSetUpdateOne {
+	_u.mutation.RemoveDraftTagIDs(ids...)
+	return _u
+}
+
+// RemoveDraftTags removes "draft_tags" edges to ContentDraftTag entities.
+func (_u *SocialSetUpdateOne) RemoveDraftTags(v ...*ContentDraftTag) *SocialSetUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveDraftTagIDs(ids...)
+}
+
+// ClearDraftFinishers clears all "draft_finishers" edges to the ContentDraftFinisher entity.
+func (_u *SocialSetUpdateOne) ClearDraftFinishers() *SocialSetUpdateOne {
+	_u.mutation.ClearDraftFinishers()
+	return _u
+}
+
+// RemoveDraftFinisherIDs removes the "draft_finishers" edge to ContentDraftFinisher entities by IDs.
+func (_u *SocialSetUpdateOne) RemoveDraftFinisherIDs(ids ...string) *SocialSetUpdateOne {
+	_u.mutation.RemoveDraftFinisherIDs(ids...)
+	return _u
+}
+
+// RemoveDraftFinishers removes "draft_finishers" edges to ContentDraftFinisher entities.
+func (_u *SocialSetUpdateOne) RemoveDraftFinishers(v ...*ContentDraftFinisher) *SocialSetUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveDraftFinisherIDs(ids...)
+}
+
+// ClearWritingSamples clears all "writing_samples" edges to the SocialSetWritingSample entity.
+func (_u *SocialSetUpdateOne) ClearWritingSamples() *SocialSetUpdateOne {
+	_u.mutation.ClearWritingSamples()
+	return _u
+}
+
+// RemoveWritingSampleIDs removes the "writing_samples" edge to SocialSetWritingSample entities by IDs.
+func (_u *SocialSetUpdateOne) RemoveWritingSampleIDs(ids ...string) *SocialSetUpdateOne {
+	_u.mutation.RemoveWritingSampleIDs(ids...)
+	return _u
+}
+
+// RemoveWritingSamples removes "writing_samples" edges to SocialSetWritingSample entities.
+func (_u *SocialSetUpdateOne) RemoveWritingSamples(v ...*SocialSetWritingSample) *SocialSetUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveWritingSampleIDs(ids...)
 }
 
 // Where appends a list predicates to the SocialSetUpdate builder.
@@ -1100,6 +1808,276 @@ func (_u *SocialSetUpdateOne) sqlSave(ctx context.Context) (_node *SocialSet, er
 	}
 	if _u.mutation.DeletedAtCleared() {
 		_spec.ClearField(socialset.FieldDeletedAt, field.TypeTime)
+	}
+	if _u.mutation.ChannelConnectionsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   socialset.ChannelConnectionsTable,
+			Columns: []string{socialset.ChannelConnectionsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(channelconnection.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedChannelConnectionsIDs(); len(nodes) > 0 && !_u.mutation.ChannelConnectionsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   socialset.ChannelConnectionsTable,
+			Columns: []string{socialset.ChannelConnectionsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(channelconnection.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ChannelConnectionsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   socialset.ChannelConnectionsTable,
+			Columns: []string{socialset.ChannelConnectionsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(channelconnection.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.ScheduledPostsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   socialset.ScheduledPostsTable,
+			Columns: []string{socialset.ScheduledPostsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(scheduledpost.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedScheduledPostsIDs(); len(nodes) > 0 && !_u.mutation.ScheduledPostsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   socialset.ScheduledPostsTable,
+			Columns: []string{socialset.ScheduledPostsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(scheduledpost.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ScheduledPostsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   socialset.ScheduledPostsTable,
+			Columns: []string{socialset.ScheduledPostsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(scheduledpost.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.ContentDraftsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   socialset.ContentDraftsTable,
+			Columns: []string{socialset.ContentDraftsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(contentdraft.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedContentDraftsIDs(); len(nodes) > 0 && !_u.mutation.ContentDraftsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   socialset.ContentDraftsTable,
+			Columns: []string{socialset.ContentDraftsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(contentdraft.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ContentDraftsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   socialset.ContentDraftsTable,
+			Columns: []string{socialset.ContentDraftsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(contentdraft.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.DraftTagsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   socialset.DraftTagsTable,
+			Columns: []string{socialset.DraftTagsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(contentdrafttag.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedDraftTagsIDs(); len(nodes) > 0 && !_u.mutation.DraftTagsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   socialset.DraftTagsTable,
+			Columns: []string{socialset.DraftTagsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(contentdrafttag.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.DraftTagsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   socialset.DraftTagsTable,
+			Columns: []string{socialset.DraftTagsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(contentdrafttag.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.DraftFinishersCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   socialset.DraftFinishersTable,
+			Columns: []string{socialset.DraftFinishersColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(contentdraftfinisher.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedDraftFinishersIDs(); len(nodes) > 0 && !_u.mutation.DraftFinishersCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   socialset.DraftFinishersTable,
+			Columns: []string{socialset.DraftFinishersColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(contentdraftfinisher.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.DraftFinishersIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   socialset.DraftFinishersTable,
+			Columns: []string{socialset.DraftFinishersColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(contentdraftfinisher.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.WritingSamplesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   socialset.WritingSamplesTable,
+			Columns: []string{socialset.WritingSamplesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(socialsetwritingsample.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedWritingSamplesIDs(); len(nodes) > 0 && !_u.mutation.WritingSamplesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   socialset.WritingSamplesTable,
+			Columns: []string{socialset.WritingSamplesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(socialsetwritingsample.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.WritingSamplesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   socialset.WritingSamplesTable,
+			Columns: []string{socialset.WritingSamplesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(socialsetwritingsample.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	_node = &SocialSet{config: _u.config}

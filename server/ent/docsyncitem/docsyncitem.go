@@ -8,6 +8,7 @@ import (
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
+	"entgo.io/ent/dialect/sql/sqlgraph"
 )
 
 const (
@@ -77,8 +78,35 @@ const (
 	FieldCreatedAt = "created_at"
 	// FieldUpdatedAt holds the string denoting the updated_at field in the database.
 	FieldUpdatedAt = "updated_at"
+	// EdgeBinding holds the string denoting the binding edge name in mutations.
+	EdgeBinding = "binding"
+	// EdgeConnection holds the string denoting the connection edge name in mutations.
+	EdgeConnection = "connection"
+	// EdgeConflicts holds the string denoting the conflicts edge name in mutations.
+	EdgeConflicts = "conflicts"
 	// Table holds the table name of the docsyncitem in the database.
 	Table = "doc_sync_item"
+	// BindingTable is the table that holds the binding relation/edge.
+	BindingTable = "doc_sync_item"
+	// BindingInverseTable is the table name for the DocSyncBinding entity.
+	// It exists in this package in order to avoid circular dependency with the "docsyncbinding" package.
+	BindingInverseTable = "doc_sync_binding"
+	// BindingColumn is the table column denoting the binding relation/edge.
+	BindingColumn = "binding_id"
+	// ConnectionTable is the table that holds the connection relation/edge.
+	ConnectionTable = "doc_sync_item"
+	// ConnectionInverseTable is the table name for the DocSourceConnection entity.
+	// It exists in this package in order to avoid circular dependency with the "docsourceconnection" package.
+	ConnectionInverseTable = "doc_source_connection"
+	// ConnectionColumn is the table column denoting the connection relation/edge.
+	ConnectionColumn = "connection_id"
+	// ConflictsTable is the table that holds the conflicts relation/edge.
+	ConflictsTable = "doc_sync_conflict"
+	// ConflictsInverseTable is the table name for the DocSyncConflict entity.
+	// It exists in this package in order to avoid circular dependency with the "docsyncconflict" package.
+	ConflictsInverseTable = "doc_sync_conflict"
+	// ConflictsColumn is the table column denoting the conflicts relation/edge.
+	ConflictsColumn = "item_id"
 )
 
 // Columns holds all SQL columns for docsyncitem fields.
@@ -378,4 +406,53 @@ func ByCreatedAt(opts ...sql.OrderTermOption) OrderOption {
 // ByUpdatedAt orders the results by the updated_at field.
 func ByUpdatedAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldUpdatedAt, opts...).ToFunc()
+}
+
+// ByBindingField orders the results by binding field.
+func ByBindingField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newBindingStep(), sql.OrderByField(field, opts...))
+	}
+}
+
+// ByConnectionField orders the results by connection field.
+func ByConnectionField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newConnectionStep(), sql.OrderByField(field, opts...))
+	}
+}
+
+// ByConflictsCount orders the results by conflicts count.
+func ByConflictsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newConflictsStep(), opts...)
+	}
+}
+
+// ByConflicts orders the results by conflicts terms.
+func ByConflicts(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newConflictsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+func newBindingStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(BindingInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.M2O, true, BindingTable, BindingColumn),
+	)
+}
+func newConnectionStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(ConnectionInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.M2O, true, ConnectionTable, ConnectionColumn),
+	)
+}
+func newConflictsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(ConflictsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, ConflictsTable, ConflictsColumn),
+	)
 }

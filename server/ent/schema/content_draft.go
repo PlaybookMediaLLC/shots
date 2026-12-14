@@ -4,6 +4,7 @@ import (
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/entsql"
 	"entgo.io/ent/schema"
+	"entgo.io/ent/schema/edge"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/schema/mixin"
@@ -102,6 +103,17 @@ func (ContentDraft) Fields() []ent.Field {
 		field.Bytes("collab_state").StorageKey("collabState").Optional().Nillable(),
 		field.String("created_by_user_id").StorageKey("createdByUserId").Optional().Nillable(),
 		field.String("updated_by_user_id").StorageKey("updatedByUserId").Optional().Nillable(),
+	}
+}
+
+func (ContentDraft) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.From("social_set", SocialSet.Type).Ref("content_drafts").Field("social_set_id").Unique(),
+		edge.From("campaign", Campaign.Type).Ref("content_drafts").Field("campaign_id").Unique().Immutable(),
+		edge.From("release", Release.Type).Ref("content_drafts").Field("release_id").Unique().Immutable(),
+		edge.From("campaign_post", CampaignPost.Type).Ref("content_drafts").Field("campaign_post_id").Unique().Immutable(),
+		edge.To("revisions", ContentDraftRevision.Type),
+		edge.To("scheduled_posts", ScheduledPost.Type),
 	}
 }
 

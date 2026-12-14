@@ -8,6 +8,7 @@ import (
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
+	"entgo.io/ent/dialect/sql/sqlgraph"
 )
 
 const (
@@ -37,8 +38,26 @@ const (
 	FieldExclusionReason = "exclusionReason"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
 	FieldCreatedAt = "createdAt"
+	// EdgeSupportSet holds the string denoting the support_set edge name in mutations.
+	EdgeSupportSet = "support_set"
+	// EdgeEvidenceVersion holds the string denoting the evidence_version edge name in mutations.
+	EdgeEvidenceVersion = "evidence_version"
 	// Table holds the table name of the claimsupport in the database.
 	Table = "platform_claim_support"
+	// SupportSetTable is the table that holds the support_set relation/edge.
+	SupportSetTable = "platform_claim_support"
+	// SupportSetInverseTable is the table name for the ClaimSupportSet entity.
+	// It exists in this package in order to avoid circular dependency with the "claimsupportset" package.
+	SupportSetInverseTable = "platform_claim_support_set"
+	// SupportSetColumn is the table column denoting the support_set relation/edge.
+	SupportSetColumn = "supportSetId"
+	// EvidenceVersionTable is the table that holds the evidence_version relation/edge.
+	EvidenceVersionTable = "platform_claim_support"
+	// EvidenceVersionInverseTable is the table name for the EvidenceVersion entity.
+	// It exists in this package in order to avoid circular dependency with the "evidenceversion" package.
+	EvidenceVersionInverseTable = "platform_evidence_version"
+	// EvidenceVersionColumn is the table column denoting the evidence_version relation/edge.
+	EvidenceVersionColumn = "evidenceVersionId"
 )
 
 // Columns holds all SQL columns for claimsupport fields.
@@ -161,4 +180,32 @@ func ByExclusionReason(opts ...sql.OrderTermOption) OrderOption {
 // ByCreatedAt orders the results by the created_at field.
 func ByCreatedAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldCreatedAt, opts...).ToFunc()
+}
+
+// BySupportSetField orders the results by support_set field.
+func BySupportSetField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newSupportSetStep(), sql.OrderByField(field, opts...))
+	}
+}
+
+// ByEvidenceVersionField orders the results by evidence_version field.
+func ByEvidenceVersionField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newEvidenceVersionStep(), sql.OrderByField(field, opts...))
+	}
+}
+func newSupportSetStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(SupportSetInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.M2O, true, SupportSetTable, SupportSetColumn),
+	)
+}
+func newEvidenceVersionStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(EvidenceVersionInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.M2O, true, EvidenceVersionTable, EvidenceVersionColumn),
+	)
 }

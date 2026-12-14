@@ -4,6 +4,7 @@ package ent
 
 import (
 	"context"
+	"database/sql/driver"
 	"errors"
 	"fmt"
 	"math"
@@ -13,18 +14,29 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/claimsupport"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/evidenceclearance"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/evidencesource"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/evidenceversion"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releaseevidence"
 )
 
 // EvidenceVersionQuery is the builder for querying EvidenceVersion entities.
 type EvidenceVersionQuery struct {
 	config
-	ctx        *QueryContext
-	order      []evidenceversion.OrderOption
-	inters     []Interceptor
-	predicates []predicate.EvidenceVersion
-	modifiers  []func(*sql.Selector)
+	ctx                    *QueryContext
+	order                  []evidenceversion.OrderOption
+	inters                 []Interceptor
+	predicates             []predicate.EvidenceVersion
+	withSource             *EvidenceSourceQuery
+	withReleaseLinks       *ReleaseEvidenceQuery
+	withClearances         *EvidenceClearanceQuery
+	withClaimSupports      *ClaimSupportQuery
+	modifiers              []func(*sql.Selector)
+	withNamedReleaseLinks  map[string]*ReleaseEvidenceQuery
+	withNamedClearances    map[string]*EvidenceClearanceQuery
+	withNamedClaimSupports map[string]*ClaimSupportQuery
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -59,6 +71,94 @@ func (_q *EvidenceVersionQuery) Unique(unique bool) *EvidenceVersionQuery {
 func (_q *EvidenceVersionQuery) Order(o ...evidenceversion.OrderOption) *EvidenceVersionQuery {
 	_q.order = append(_q.order, o...)
 	return _q
+}
+
+// QuerySource chains the current query on the "source" edge.
+func (_q *EvidenceVersionQuery) QuerySource() *EvidenceSourceQuery {
+	query := (&EvidenceSourceClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(evidenceversion.Table, evidenceversion.FieldID, selector),
+			sqlgraph.To(evidencesource.Table, evidencesource.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, evidenceversion.SourceTable, evidenceversion.SourceColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryReleaseLinks chains the current query on the "release_links" edge.
+func (_q *EvidenceVersionQuery) QueryReleaseLinks() *ReleaseEvidenceQuery {
+	query := (&ReleaseEvidenceClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(evidenceversion.Table, evidenceversion.FieldID, selector),
+			sqlgraph.To(releaseevidence.Table, releaseevidence.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, evidenceversion.ReleaseLinksTable, evidenceversion.ReleaseLinksColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryClearances chains the current query on the "clearances" edge.
+func (_q *EvidenceVersionQuery) QueryClearances() *EvidenceClearanceQuery {
+	query := (&EvidenceClearanceClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(evidenceversion.Table, evidenceversion.FieldID, selector),
+			sqlgraph.To(evidenceclearance.Table, evidenceclearance.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, evidenceversion.ClearancesTable, evidenceversion.ClearancesColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryClaimSupports chains the current query on the "claim_supports" edge.
+func (_q *EvidenceVersionQuery) QueryClaimSupports() *ClaimSupportQuery {
+	query := (&ClaimSupportClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(evidenceversion.Table, evidenceversion.FieldID, selector),
+			sqlgraph.To(claimsupport.Table, claimsupport.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, evidenceversion.ClaimSupportsTable, evidenceversion.ClaimSupportsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
 }
 
 // First returns the first EvidenceVersion entity from the query.
@@ -248,16 +348,64 @@ func (_q *EvidenceVersionQuery) Clone() *EvidenceVersionQuery {
 		return nil
 	}
 	return &EvidenceVersionQuery{
-		config:     _q.config,
-		ctx:        _q.ctx.Clone(),
-		order:      append([]evidenceversion.OrderOption{}, _q.order...),
-		inters:     append([]Interceptor{}, _q.inters...),
-		predicates: append([]predicate.EvidenceVersion{}, _q.predicates...),
+		config:            _q.config,
+		ctx:               _q.ctx.Clone(),
+		order:             append([]evidenceversion.OrderOption{}, _q.order...),
+		inters:            append([]Interceptor{}, _q.inters...),
+		predicates:        append([]predicate.EvidenceVersion{}, _q.predicates...),
+		withSource:        _q.withSource.Clone(),
+		withReleaseLinks:  _q.withReleaseLinks.Clone(),
+		withClearances:    _q.withClearances.Clone(),
+		withClaimSupports: _q.withClaimSupports.Clone(),
 		// clone intermediate query.
 		sql:       _q.sql.Clone(),
 		path:      _q.path,
 		modifiers: append([]func(*sql.Selector){}, _q.modifiers...),
 	}
+}
+
+// WithSource tells the query-builder to eager-load the nodes that are connected to
+// the "source" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *EvidenceVersionQuery) WithSource(opts ...func(*EvidenceSourceQuery)) *EvidenceVersionQuery {
+	query := (&EvidenceSourceClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withSource = query
+	return _q
+}
+
+// WithReleaseLinks tells the query-builder to eager-load the nodes that are connected to
+// the "release_links" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *EvidenceVersionQuery) WithReleaseLinks(opts ...func(*ReleaseEvidenceQuery)) *EvidenceVersionQuery {
+	query := (&ReleaseEvidenceClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withReleaseLinks = query
+	return _q
+}
+
+// WithClearances tells the query-builder to eager-load the nodes that are connected to
+// the "clearances" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *EvidenceVersionQuery) WithClearances(opts ...func(*EvidenceClearanceQuery)) *EvidenceVersionQuery {
+	query := (&EvidenceClearanceClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withClearances = query
+	return _q
+}
+
+// WithClaimSupports tells the query-builder to eager-load the nodes that are connected to
+// the "claim_supports" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *EvidenceVersionQuery) WithClaimSupports(opts ...func(*ClaimSupportQuery)) *EvidenceVersionQuery {
+	query := (&ClaimSupportClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withClaimSupports = query
+	return _q
 }
 
 // GroupBy is used to group vertices by one or more fields/columns.
@@ -342,8 +490,14 @@ func (_q *EvidenceVersionQuery) prepareQuery(ctx context.Context) error {
 
 func (_q *EvidenceVersionQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*EvidenceVersion, error) {
 	var (
-		nodes = []*EvidenceVersion{}
-		_spec = _q.querySpec()
+		nodes       = []*EvidenceVersion{}
+		_spec       = _q.querySpec()
+		loadedTypes = [4]bool{
+			_q.withSource != nil,
+			_q.withReleaseLinks != nil,
+			_q.withClearances != nil,
+			_q.withClaimSupports != nil,
+		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
 		return (*EvidenceVersion).scanValues(nil, columns)
@@ -351,6 +505,7 @@ func (_q *EvidenceVersionQuery) sqlAll(ctx context.Context, hooks ...queryHook) 
 	_spec.Assign = func(columns []string, values []any) error {
 		node := &EvidenceVersion{config: _q.config}
 		nodes = append(nodes, node)
+		node.Edges.loadedTypes = loadedTypes
 		return node.assignValues(columns, values)
 	}
 	if len(_q.modifiers) > 0 {
@@ -365,7 +520,175 @@ func (_q *EvidenceVersionQuery) sqlAll(ctx context.Context, hooks ...queryHook) 
 	if len(nodes) == 0 {
 		return nodes, nil
 	}
+	if query := _q.withSource; query != nil {
+		if err := _q.loadSource(ctx, query, nodes, nil,
+			func(n *EvidenceVersion, e *EvidenceSource) { n.Edges.Source = e }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withReleaseLinks; query != nil {
+		if err := _q.loadReleaseLinks(ctx, query, nodes,
+			func(n *EvidenceVersion) { n.Edges.ReleaseLinks = []*ReleaseEvidence{} },
+			func(n *EvidenceVersion, e *ReleaseEvidence) { n.Edges.ReleaseLinks = append(n.Edges.ReleaseLinks, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withClearances; query != nil {
+		if err := _q.loadClearances(ctx, query, nodes,
+			func(n *EvidenceVersion) { n.Edges.Clearances = []*EvidenceClearance{} },
+			func(n *EvidenceVersion, e *EvidenceClearance) { n.Edges.Clearances = append(n.Edges.Clearances, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withClaimSupports; query != nil {
+		if err := _q.loadClaimSupports(ctx, query, nodes,
+			func(n *EvidenceVersion) { n.Edges.ClaimSupports = []*ClaimSupport{} },
+			func(n *EvidenceVersion, e *ClaimSupport) { n.Edges.ClaimSupports = append(n.Edges.ClaimSupports, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedReleaseLinks {
+		if err := _q.loadReleaseLinks(ctx, query, nodes,
+			func(n *EvidenceVersion) { n.appendNamedReleaseLinks(name) },
+			func(n *EvidenceVersion, e *ReleaseEvidence) { n.appendNamedReleaseLinks(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedClearances {
+		if err := _q.loadClearances(ctx, query, nodes,
+			func(n *EvidenceVersion) { n.appendNamedClearances(name) },
+			func(n *EvidenceVersion, e *EvidenceClearance) { n.appendNamedClearances(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedClaimSupports {
+		if err := _q.loadClaimSupports(ctx, query, nodes,
+			func(n *EvidenceVersion) { n.appendNamedClaimSupports(name) },
+			func(n *EvidenceVersion, e *ClaimSupport) { n.appendNamedClaimSupports(name, e) }); err != nil {
+			return nil, err
+		}
+	}
 	return nodes, nil
+}
+
+func (_q *EvidenceVersionQuery) loadSource(ctx context.Context, query *EvidenceSourceQuery, nodes []*EvidenceVersion, init func(*EvidenceVersion), assign func(*EvidenceVersion, *EvidenceSource)) error {
+	ids := make([]string, 0, len(nodes))
+	nodeids := make(map[string][]*EvidenceVersion)
+	for i := range nodes {
+		fk := nodes[i].SourceID
+		if _, ok := nodeids[fk]; !ok {
+			ids = append(ids, fk)
+		}
+		nodeids[fk] = append(nodeids[fk], nodes[i])
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	query.Where(evidencesource.IDIn(ids...))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		nodes, ok := nodeids[n.ID]
+		if !ok {
+			return fmt.Errorf(`unexpected foreign-key "source_id" returned %v`, n.ID)
+		}
+		for i := range nodes {
+			assign(nodes[i], n)
+		}
+	}
+	return nil
+}
+func (_q *EvidenceVersionQuery) loadReleaseLinks(ctx context.Context, query *ReleaseEvidenceQuery, nodes []*EvidenceVersion, init func(*EvidenceVersion), assign func(*EvidenceVersion, *ReleaseEvidence)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*EvidenceVersion)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(releaseevidence.FieldEvidenceVersionID)
+	}
+	query.Where(predicate.ReleaseEvidence(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(evidenceversion.ReleaseLinksColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.EvidenceVersionID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "evidence_version_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *EvidenceVersionQuery) loadClearances(ctx context.Context, query *EvidenceClearanceQuery, nodes []*EvidenceVersion, init func(*EvidenceVersion), assign func(*EvidenceVersion, *EvidenceClearance)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*EvidenceVersion)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(evidenceclearance.FieldEvidenceVersionID)
+	}
+	query.Where(predicate.EvidenceClearance(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(evidenceversion.ClearancesColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.EvidenceVersionID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "evidence_version_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *EvidenceVersionQuery) loadClaimSupports(ctx context.Context, query *ClaimSupportQuery, nodes []*EvidenceVersion, init func(*EvidenceVersion), assign func(*EvidenceVersion, *ClaimSupport)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*EvidenceVersion)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(claimsupport.FieldEvidenceVersionID)
+	}
+	query.Where(predicate.ClaimSupport(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(evidenceversion.ClaimSupportsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.EvidenceVersionID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "evidence_version_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
 }
 
 func (_q *EvidenceVersionQuery) sqlCount(ctx context.Context) (int, error) {
@@ -395,6 +718,9 @@ func (_q *EvidenceVersionQuery) querySpec() *sqlgraph.QuerySpec {
 			if fields[i] != evidenceversion.FieldID {
 				_spec.Node.Columns = append(_spec.Node.Columns, fields[i])
 			}
+		}
+		if _q.withSource != nil {
+			_spec.Node.AddColumnOnce(evidenceversion.FieldSourceID)
 		}
 	}
 	if ps := _q.predicates; len(ps) > 0 {
@@ -485,6 +811,48 @@ func (_q *EvidenceVersionQuery) ForShare(opts ...sql.LockOption) *EvidenceVersio
 func (_q *EvidenceVersionQuery) Modify(modifiers ...func(s *sql.Selector)) *EvidenceVersionSelect {
 	_q.modifiers = append(_q.modifiers, modifiers...)
 	return _q.Select()
+}
+
+// WithNamedReleaseLinks tells the query-builder to eager-load the nodes that are connected to the "release_links"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *EvidenceVersionQuery) WithNamedReleaseLinks(name string, opts ...func(*ReleaseEvidenceQuery)) *EvidenceVersionQuery {
+	query := (&ReleaseEvidenceClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedReleaseLinks == nil {
+		_q.withNamedReleaseLinks = make(map[string]*ReleaseEvidenceQuery)
+	}
+	_q.withNamedReleaseLinks[name] = query
+	return _q
+}
+
+// WithNamedClearances tells the query-builder to eager-load the nodes that are connected to the "clearances"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *EvidenceVersionQuery) WithNamedClearances(name string, opts ...func(*EvidenceClearanceQuery)) *EvidenceVersionQuery {
+	query := (&EvidenceClearanceClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedClearances == nil {
+		_q.withNamedClearances = make(map[string]*EvidenceClearanceQuery)
+	}
+	_q.withNamedClearances[name] = query
+	return _q
+}
+
+// WithNamedClaimSupports tells the query-builder to eager-load the nodes that are connected to the "claim_supports"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *EvidenceVersionQuery) WithNamedClaimSupports(name string, opts ...func(*ClaimSupportQuery)) *EvidenceVersionQuery {
+	query := (&ClaimSupportClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedClaimSupports == nil {
+		_q.withNamedClaimSupports = make(map[string]*ClaimSupportQuery)
+	}
+	_q.withNamedClaimSupports[name] = query
+	return _q
 }
 
 // EvidenceVersionGroupBy is the group-by builder for EvidenceVersion entities.

@@ -46,6 +46,8 @@ const (
 	FieldUpdatedAt = "updatedAt"
 	// EdgeScheduledPosts holds the string denoting the scheduled_posts edge name in mutations.
 	EdgeScheduledPosts = "scheduled_posts"
+	// EdgeSocialSet holds the string denoting the social_set edge name in mutations.
+	EdgeSocialSet = "social_set"
 	// Table holds the table name of the channelconnection in the database.
 	Table = "channel_connection"
 	// ScheduledPostsTable is the table that holds the scheduled_posts relation/edge.
@@ -55,6 +57,13 @@ const (
 	ScheduledPostsInverseTable = "scheduled_post"
 	// ScheduledPostsColumn is the table column denoting the scheduled_posts relation/edge.
 	ScheduledPostsColumn = "channelConnectionId"
+	// SocialSetTable is the table that holds the social_set relation/edge.
+	SocialSetTable = "channel_connection"
+	// SocialSetInverseTable is the table name for the SocialSet entity.
+	// It exists in this package in order to avoid circular dependency with the "socialset" package.
+	SocialSetInverseTable = "social_set"
+	// SocialSetColumn is the table column denoting the social_set relation/edge.
+	SocialSetColumn = "socialSetId"
 )
 
 // Columns holds all SQL columns for channelconnection fields.
@@ -225,10 +234,24 @@ func ByScheduledPosts(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 		sqlgraph.OrderByNeighborTerms(s, newScheduledPostsStep(), append([]sql.OrderTerm{term}, terms...)...)
 	}
 }
+
+// BySocialSetField orders the results by social_set field.
+func BySocialSetField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newSocialSetStep(), sql.OrderByField(field, opts...))
+	}
+}
 func newScheduledPostsStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(ScheduledPostsInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2M, false, ScheduledPostsTable, ScheduledPostsColumn),
+	)
+}
+func newSocialSetStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(SocialSetInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.M2O, true, SocialSetTable, SocialSetColumn),
 	)
 }

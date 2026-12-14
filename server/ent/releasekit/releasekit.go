@@ -7,6 +7,7 @@ import (
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
+	"entgo.io/ent/dialect/sql/sqlgraph"
 )
 
 const (
@@ -26,8 +27,44 @@ const (
 	FieldLastVersion = "lastVersion"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
 	FieldCreatedAt = "createdAt"
+	// EdgeRelease holds the string denoting the release edge name in mutations.
+	EdgeRelease = "release"
+	// EdgeRevisions holds the string denoting the revisions edge name in mutations.
+	EdgeRevisions = "revisions"
+	// EdgeCurrentRevision holds the string denoting the current_revision edge name in mutations.
+	EdgeCurrentRevision = "current_revision"
+	// EdgeApprovedRevision holds the string denoting the approved_revision edge name in mutations.
+	EdgeApprovedRevision = "approved_revision"
 	// Table holds the table name of the releasekit in the database.
 	Table = "platform_release_kit"
+	// ReleaseTable is the table that holds the release relation/edge.
+	ReleaseTable = "platform_release_kit"
+	// ReleaseInverseTable is the table name for the Release entity.
+	// It exists in this package in order to avoid circular dependency with the "release" package.
+	ReleaseInverseTable = "release"
+	// ReleaseColumn is the table column denoting the release relation/edge.
+	ReleaseColumn = "releaseId"
+	// RevisionsTable is the table that holds the revisions relation/edge.
+	RevisionsTable = "platform_release_kit_revision"
+	// RevisionsInverseTable is the table name for the KitRevision entity.
+	// It exists in this package in order to avoid circular dependency with the "kitrevision" package.
+	RevisionsInverseTable = "platform_release_kit_revision"
+	// RevisionsColumn is the table column denoting the revisions relation/edge.
+	RevisionsColumn = "kitId"
+	// CurrentRevisionTable is the table that holds the current_revision relation/edge.
+	CurrentRevisionTable = "platform_release_kit"
+	// CurrentRevisionInverseTable is the table name for the KitRevision entity.
+	// It exists in this package in order to avoid circular dependency with the "kitrevision" package.
+	CurrentRevisionInverseTable = "platform_release_kit_revision"
+	// CurrentRevisionColumn is the table column denoting the current_revision relation/edge.
+	CurrentRevisionColumn = "currentRevisionId"
+	// ApprovedRevisionTable is the table that holds the approved_revision relation/edge.
+	ApprovedRevisionTable = "platform_release_kit"
+	// ApprovedRevisionInverseTable is the table name for the KitRevision entity.
+	// It exists in this package in order to avoid circular dependency with the "kitrevision" package.
+	ApprovedRevisionInverseTable = "platform_release_kit_revision"
+	// ApprovedRevisionColumn is the table column denoting the approved_revision relation/edge.
+	ApprovedRevisionColumn = "approvedRevisionId"
 )
 
 // Columns holds all SQL columns for releasekit fields.
@@ -103,4 +140,67 @@ func ByLastVersion(opts ...sql.OrderTermOption) OrderOption {
 // ByCreatedAt orders the results by the created_at field.
 func ByCreatedAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldCreatedAt, opts...).ToFunc()
+}
+
+// ByReleaseField orders the results by release field.
+func ByReleaseField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newReleaseStep(), sql.OrderByField(field, opts...))
+	}
+}
+
+// ByRevisionsCount orders the results by revisions count.
+func ByRevisionsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newRevisionsStep(), opts...)
+	}
+}
+
+// ByRevisions orders the results by revisions terms.
+func ByRevisions(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newRevisionsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByCurrentRevisionField orders the results by current_revision field.
+func ByCurrentRevisionField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newCurrentRevisionStep(), sql.OrderByField(field, opts...))
+	}
+}
+
+// ByApprovedRevisionField orders the results by approved_revision field.
+func ByApprovedRevisionField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newApprovedRevisionStep(), sql.OrderByField(field, opts...))
+	}
+}
+func newReleaseStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(ReleaseInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2O, true, ReleaseTable, ReleaseColumn),
+	)
+}
+func newRevisionsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(RevisionsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, RevisionsTable, RevisionsColumn),
+	)
+}
+func newCurrentRevisionStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(CurrentRevisionInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.M2O, false, CurrentRevisionTable, CurrentRevisionColumn),
+	)
+}
+func newApprovedRevisionStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(ApprovedRevisionInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.M2O, false, ApprovedRevisionTable, ApprovedRevisionColumn),
+	)
 }

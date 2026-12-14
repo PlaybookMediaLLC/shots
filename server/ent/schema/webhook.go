@@ -11,6 +11,7 @@ import (
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/entsql"
 	"entgo.io/ent/schema"
+	"entgo.io/ent/schema/edge"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/schema/mixin"
@@ -77,6 +78,12 @@ func (WebhookSubscription) Fields() []ent.Field {
 	}
 }
 
+func (WebhookSubscription) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.To("deliveries", WebhookDelivery.Type),
+	}
+}
+
 func (WebhookSubscription) Indexes() []ent.Index {
 	return []ent.Index{index.Fields("organization_id", "created_at")}
 }
@@ -137,6 +144,13 @@ func (WebhookDelivery) Fields() []ent.Field {
 	}
 }
 
+func (WebhookDelivery) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.From("subscription", WebhookSubscription.Type).Ref("deliveries").Field("subscription_id").Unique().Required().Immutable(),
+		edge.To("delivery_attempts", WebhookDeliveryAttempt.Type),
+	}
+}
+
 func (WebhookDelivery) Indexes() []ent.Index {
 	return []ent.Index{
 		index.Fields("subscription_id", "event_id").Unique(),
@@ -170,6 +184,12 @@ func (WebhookDeliveryAttempt) Fields() []ent.Field {
 		field.Enum("outcome").StorageKey("outcome").Values("SUCCEEDED", "FAILED").Immutable(),
 		field.Int("response_status").StorageKey("responseStatus").Optional().Nillable().Immutable(),
 		field.String("error_class").StorageKey("errorClass").Optional().Nillable().Immutable(),
+	}
+}
+
+func (WebhookDeliveryAttempt) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.From("delivery", WebhookDelivery.Type).Ref("delivery_attempts").Field("delivery_id").Unique().Required().Immutable(),
 	}
 }
 

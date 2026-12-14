@@ -12,7 +12,10 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaign"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/productsurface"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/release"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/surfacecapture"
 )
 
 // ProductSurfaceCreate is the builder for creating a ProductSurface entity.
@@ -181,6 +184,51 @@ func (_c *ProductSurfaceCreate) SetNillableUpdatedAt(v *time.Time) *ProductSurfa
 func (_c *ProductSurfaceCreate) SetID(v string) *ProductSurfaceCreate {
 	_c.mutation.SetID(v)
 	return _c
+}
+
+// AddReleaseIDs adds the "releases" edge to the Release entity by IDs.
+func (_c *ProductSurfaceCreate) AddReleaseIDs(ids ...string) *ProductSurfaceCreate {
+	_c.mutation.AddReleaseIDs(ids...)
+	return _c
+}
+
+// AddReleases adds the "releases" edges to the Release entity.
+func (_c *ProductSurfaceCreate) AddReleases(v ...*Release) *ProductSurfaceCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddReleaseIDs(ids...)
+}
+
+// AddCampaignIDs adds the "campaigns" edge to the Campaign entity by IDs.
+func (_c *ProductSurfaceCreate) AddCampaignIDs(ids ...string) *ProductSurfaceCreate {
+	_c.mutation.AddCampaignIDs(ids...)
+	return _c
+}
+
+// AddCampaigns adds the "campaigns" edges to the Campaign entity.
+func (_c *ProductSurfaceCreate) AddCampaigns(v ...*Campaign) *ProductSurfaceCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddCampaignIDs(ids...)
+}
+
+// AddCaptureIDs adds the "captures" edge to the SurfaceCapture entity by IDs.
+func (_c *ProductSurfaceCreate) AddCaptureIDs(ids ...string) *ProductSurfaceCreate {
+	_c.mutation.AddCaptureIDs(ids...)
+	return _c
+}
+
+// AddCaptures adds the "captures" edges to the SurfaceCapture entity.
+func (_c *ProductSurfaceCreate) AddCaptures(v ...*SurfaceCapture) *ProductSurfaceCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddCaptureIDs(ids...)
 }
 
 // Mutation returns the ProductSurfaceMutation object of the builder.
@@ -365,6 +413,54 @@ func (_c *ProductSurfaceCreate) createSpec() (*ProductSurface, *sqlgraph.CreateS
 	if value, ok := _c.mutation.UpdatedAt(); ok {
 		_spec.SetField(productsurface.FieldUpdatedAt, field.TypeTime, value)
 		_node.UpdatedAt = value
+	}
+	if nodes := _c.mutation.ReleasesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   productsurface.ReleasesTable,
+			Columns: []string{productsurface.ReleasesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(release.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.CampaignsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   productsurface.CampaignsTable,
+			Columns: []string{productsurface.CampaignsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(campaign.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.CapturesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   productsurface.CapturesTable,
+			Columns: []string{productsurface.CapturesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(surfacecapture.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
 	}
 	return _node, _spec
 }

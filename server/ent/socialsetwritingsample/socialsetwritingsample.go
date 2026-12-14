@@ -8,6 +8,7 @@ import (
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
+	"entgo.io/ent/dialect/sql/sqlgraph"
 )
 
 const (
@@ -29,8 +30,17 @@ const (
 	FieldCreatedByUserID = "createdByUserId"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
 	FieldCreatedAt = "createdAt"
+	// EdgeSocialSet holds the string denoting the social_set edge name in mutations.
+	EdgeSocialSet = "social_set"
 	// Table holds the table name of the socialsetwritingsample in the database.
 	Table = "social_set_writing_sample"
+	// SocialSetTable is the table that holds the social_set relation/edge.
+	SocialSetTable = "social_set_writing_sample"
+	// SocialSetInverseTable is the table name for the SocialSet entity.
+	// It exists in this package in order to avoid circular dependency with the "socialset" package.
+	SocialSetInverseTable = "social_set"
+	// SocialSetColumn is the table column denoting the social_set relation/edge.
+	SocialSetColumn = "socialSetId"
 )
 
 // Columns holds all SQL columns for socialsetwritingsample fields.
@@ -131,4 +141,18 @@ func ByCreatedByUserID(opts ...sql.OrderTermOption) OrderOption {
 // ByCreatedAt orders the results by the created_at field.
 func ByCreatedAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldCreatedAt, opts...).ToFunc()
+}
+
+// BySocialSetField orders the results by social_set field.
+func BySocialSetField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newSocialSetStep(), sql.OrderByField(field, opts...))
+	}
+}
+func newSocialSetStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(SocialSetInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.M2O, true, SocialSetTable, SocialSetColumn),
+	)
 }

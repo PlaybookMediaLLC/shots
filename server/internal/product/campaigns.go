@@ -2,6 +2,7 @@ package product
 
 import (
 	"context"
+	"errors"
 	"regexp"
 	"slices"
 	"strings"
@@ -14,9 +15,13 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaignasset"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaignpost"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentangle"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/organization"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/productsurface"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/release"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/scheduledpost"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database/modifiers"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database/paging"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publishing"
 	"github.com/lucsky/cuid"
 )
@@ -211,7 +216,11 @@ func (c *Configuration) listCampaigns(ctx context.Context, actor Actor, filters 
 	}
 	query := c.client.Campaign.Query().Where(campaign.OrganizationID(actor.OrganizationID))
 	order := campaign.FieldCreatedAt
-	pageLimit := 0
+	var (
+		codec   *paging.Codec
+		pageReq paging.PageRequest
+		paged   bool
+	)
 	if len(filters) > 0 {
 		filter := filters[0]
 		if filter.Limit < 1 || filter.Limit > 100 {
@@ -233,60 +242,69 @@ func (c *Configuration) listCampaigns(ctx context.Context, actor Actor, filters 
 		if filter.ReleaseID != "" {
 			query.Where(campaign.ReleaseID(filter.ReleaseID))
 		}
+		codec = paging.DefaultCodecFromEnv()
 		if filter.Cursor != "" {
-			cursor, err := query.Clone().Where(campaign.ID(filter.Cursor)).Only(ctx)
-			if ent.IsNotFound(err) {
-				return nil, publishing.ErrNotFound
-			}
+			decoded, err := codec.DecodeOrResolve(filter.Cursor, order, paging.Desc, func(legacyID string) (paging.CursorKey, error) {
+				cursor, err := query.Clone().Where(campaign.ID(legacyID)).Select(campaign.FieldID, order).Only(ctx)
+				if ent.IsNotFound(err) {
+					return paging.CursorKey{}, publishing.ErrNotFound
+				}
+				if err != nil {
+					return paging.CursorKey{}, err
+				}
+				if order == campaign.FieldUpdatedAt {
+					return paging.NewTimeKey(cursor.UpdatedAt, cursor.ID), nil
+				}
+				return paging.NewTimeKey(cursor.CreatedAt, cursor.ID), nil
+			})
 			if err != nil {
+				if errors.Is(err, paging.ErrInvalidCursor) {
+					return nil, ErrInvalidInput
+				}
 				return nil, err
 			}
-			if filter.Sort == "updated" {
-				query.Where(campaign.Or(campaign.UpdatedAtLT(cursor.UpdatedAt),
-					campaign.And(campaign.UpdatedAtEQ(cursor.UpdatedAt), campaign.IDLT(cursor.ID))))
-			} else {
-				query.Where(campaign.Or(campaign.CreatedAtLT(cursor.CreatedAt),
-					campaign.And(campaign.CreatedAtEQ(cursor.CreatedAt), campaign.IDLT(cursor.ID))))
-			}
+			query.Where(paging.KeysetPredicate(order, campaign.FieldID, paging.Desc, decoded.Key, false))
 		}
-		pageLimit = filter.Limit
-		query.Limit(filter.Limit + 1)
+		pageReq = paging.PageRequest{
+			Limit:     filter.Limit,
+			MaxLimit:  100,
+			After:     filter.Cursor,
+			SortField: order,
+			SortDir:   paging.Desc,
+		}
+		paged = true
+		query.Limit(pageReq.FetchLimit())
 	}
-	rows, err := query.Order(ent.Desc(order), ent.Desc(campaign.FieldID)).All(ctx)
+	rows, err := query.
+		WithRelease(func(q *ent.ReleaseQuery) {
+			q.Where(release.OrganizationID(actor.OrganizationID)).
+				Select(release.FieldID, release.FieldTitle)
+		}).
+		Order(paging.OrderBy(order, campaign.FieldID, paging.Desc, false)).
+		All(ctx)
 	if err != nil {
 		return nil, err
 	}
 	var nextCursor *string
-	if pageLimit > 0 && len(rows) > pageLimit {
-		rows = rows[:pageLimit]
-		lastID := rows[len(rows)-1].ID
-		nextCursor = &lastID
-	}
-	releaseIDs := []string{}
-	for _, row := range rows {
-		if row.ReleaseID != nil {
-			releaseIDs = append(releaseIDs, *row.ReleaseID)
+	if paged {
+		keyFn := func(row *ent.Campaign) paging.CursorKey {
+			if order == campaign.FieldUpdatedAt {
+				return paging.NewTimeKey(row.UpdatedAt, row.ID)
+			}
+			return paging.NewTimeKey(row.CreatedAt, row.ID)
 		}
-	}
-	var releases []*ent.Release
-	if len(releaseIDs) > 0 {
-		releases, err = c.client.Release.Query().Where(release.IDIn(releaseIDs...), release.OrganizationID(actor.OrganizationID)).
-			Select(release.FieldID, release.FieldTitle).All(ctx)
+		page, err := paging.BuildPage(codec, pageReq, rows, keyFn, nil)
 		if err != nil {
 			return nil, err
 		}
-	}
-	linked := make(map[string]*ent.Release, len(releases))
-	for _, row := range releases {
-		linked[row.ID] = row
+		rows = page.Items
+		nextCursor = page.NextCursor
 	}
 	items := make([]CampaignItem, 0, len(rows))
 	for _, row := range rows {
 		item := campaignItem(row)
-		if row.ReleaseID != nil {
-			if release := linked[*row.ReleaseID]; release != nil {
-				item.Release = &CampaignReleaseLink{ID: release.ID, Title: release.Title}
-			}
+		if linked := row.Edges.Release; linked != nil {
+			item.Release = &CampaignReleaseLink{ID: linked.ID, Title: linked.Title}
 		}
 		items = append(items, item)
 	}
@@ -298,97 +316,99 @@ func (c *Configuration) GetCampaign(ctx context.Context, actor Actor, id string)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}
-	row, err := c.client.Campaign.Query().Where(campaign.ID(id), campaign.OrganizationID(actor.OrganizationID)).Only(ctx)
+	row, err := c.client.Campaign.Query().
+		Where(campaign.ID(id), campaign.OrganizationID(actor.OrganizationID)).
+		WithRelease(func(q *ent.ReleaseQuery) {
+			q.Where(release.OrganizationID(actor.OrganizationID)).
+				Select(
+					release.FieldID,
+					release.FieldAudience,
+					release.FieldBenefitStatement,
+					release.FieldDescription,
+					release.FieldSourceUrls,
+					release.FieldStatus,
+					release.FieldTitle,
+					release.FieldUpdatedAt,
+				)
+		}).
+		WithProductSurface(func(q *ent.ProductSurfaceQuery) {
+			q.Where(productsurface.OrganizationID(actor.OrganizationID)).
+				Select(
+					productsurface.FieldID,
+					productsurface.FieldEnvironment,
+					productsurface.FieldName,
+					productsurface.FieldURL,
+				)
+		}).
+		WithAngles(func(q *ent.ContentAngleQuery) {
+			q.Where(contentangle.OrganizationID(actor.OrganizationID)).
+				Order(ent.Asc(contentangle.FieldPosition))
+		}).
+		WithPosts(func(q *ent.CampaignPostQuery) {
+			q.Where(campaignpost.OrganizationID(actor.OrganizationID)).
+				Order(ent.Asc(campaignpost.FieldCreatedAt), ent.Asc(campaignpost.FieldID)).
+				WithScheduledPost(func(sq *ent.ScheduledPostQuery) {
+					sq.Where(scheduledpost.OrganizationID(actor.OrganizationID)).
+						Select(scheduledpost.FieldID, scheduledpost.FieldStatus)
+				})
+		}).
+		WithAssets(func(q *ent.CampaignAssetQuery) {
+			q.Where(campaignasset.OrganizationID(actor.OrganizationID)).
+				Order(ent.Asc(campaignasset.FieldCreatedAt), ent.Asc(campaignasset.FieldID)).
+				WithAsset(func(aq *ent.AssetQuery) {
+					aq.Where(asset.OrganizationID(actor.OrganizationID)).
+						Select(asset.FieldID, asset.FieldObjectKey, asset.FieldMediaType, asset.FieldWidth, asset.FieldHeight)
+				})
+		}).
+		Only(ctx)
 	if ent.IsNotFound(err) {
 		return nil, publishing.ErrNotFound
 	}
 	if err != nil {
 		return nil, err
 	}
-	detail := &CampaignDetail{CampaignItem: campaignItem(row), Angles: []CampaignAngle{}, Assets: []CampaignAssetItem{}, Posts: []CampaignPostItem{}}
-	if row.ReleaseID != nil {
-		linked, err := c.client.Release.Query().Where(release.ID(*row.ReleaseID), release.OrganizationID(actor.OrganizationID)).Only(ctx)
-		if err != nil && !ent.IsNotFound(err) {
-			return nil, err
-		}
-		if linked != nil {
-			detail.Release = &CampaignReleaseDetail{Audience: linked.Audience, BenefitStatement: linked.BenefitStatement,
-				Description: linked.Description, ID: linked.ID, SourceURLs: linked.SourceUrls, Status: string(linked.Status),
-				Title: linked.Title, UpdatedAt: linked.UpdatedAt}
+	detail := &CampaignDetail{
+		CampaignItem: campaignItem(row),
+		Angles:       make([]CampaignAngle, 0, len(row.Edges.Angles)),
+		Assets:       make([]CampaignAssetItem, 0, len(row.Edges.Assets)),
+		Posts:        make([]CampaignPostItem, 0, len(row.Edges.Posts)),
+	}
+	if linked := row.Edges.Release; linked != nil {
+		detail.Release = &CampaignReleaseDetail{
+			Audience: linked.Audience, BenefitStatement: linked.BenefitStatement,
+			Description: linked.Description, ID: linked.ID, SourceURLs: linked.SourceUrls,
+			Status: string(linked.Status), Title: linked.Title, UpdatedAt: linked.UpdatedAt,
 		}
 	}
-	if row.ProductSurfaceID != nil {
-		surface, err := c.client.ProductSurface.Query().Where(productsurface.ID(*row.ProductSurfaceID),
-			productsurface.OrganizationID(actor.OrganizationID)).Only(ctx)
-		if err != nil && !ent.IsNotFound(err) {
-			return nil, err
-		}
-		if surface != nil {
-			detail.ProductSurface = &ReleaseSurface{Environment: surface.Environment, ID: surface.ID, Name: surface.Name, URL: surface.URL}
+	if surface := row.Edges.ProductSurface; surface != nil {
+		detail.ProductSurface = &ReleaseSurface{
+			Environment: surface.Environment, ID: surface.ID, Name: surface.Name, URL: surface.URL,
 		}
 	}
-	angles, err := c.client.ContentAngle.Query().Where(contentangle.CampaignID(id), contentangle.OrganizationID(actor.OrganizationID)).
-		Order(ent.Asc(contentangle.FieldPosition)).All(ctx)
-	if err != nil {
-		return nil, err
-	}
-	for _, angle := range angles {
-		detail.Angles = append(detail.Angles, CampaignAngle{CampaignID: id, CreatedAt: angle.CreatedAt,
+	for _, angle := range row.Edges.Angles {
+		detail.Angles = append(detail.Angles, CampaignAngle{
+			CampaignID: id, CreatedAt: angle.CreatedAt,
 			Hook: angle.Hook, ID: angle.ID, OrganizationID: actor.OrganizationID,
-			Position: angle.Position, Title: angle.Title, UpdatedAt: angle.UpdatedAt})
+			Position: angle.Position, Title: angle.Title, UpdatedAt: angle.UpdatedAt,
+		})
 	}
-	posts, err := c.client.CampaignPost.Query().Where(campaignpost.CampaignID(id), campaignpost.OrganizationID(actor.OrganizationID)).
-		Order(ent.Asc(campaignpost.FieldCreatedAt), ent.Asc(campaignpost.FieldID)).All(ctx)
-	if err != nil {
-		return nil, err
-	}
-	scheduledIDs := []string{}
-	for _, post := range posts {
-		if post.ScheduledPostID != nil {
-			scheduledIDs = append(scheduledIDs, *post.ScheduledPostID)
-		}
-	}
-	scheduled, err := c.client.ScheduledPost.Query().Where(scheduledpost.IDIn(scheduledIDs...),
-		scheduledpost.OrganizationID(actor.OrganizationID)).All(ctx)
-	if err != nil {
-		return nil, err
-	}
-	delivery := make(map[string]*ent.ScheduledPost, len(scheduled))
-	for _, row := range scheduled {
-		delivery[row.ID] = row
-	}
-	for _, post := range posts {
+	for _, post := range row.Edges.Posts {
 		item := campaignPostItem(post)
-		if post.ScheduledPostID != nil && delivery[*post.ScheduledPostID] != nil {
-			item = scheduledCampaignPostItem(post, delivery[*post.ScheduledPostID])
+		if scheduled := post.Edges.ScheduledPost; scheduled != nil {
+			item = scheduledCampaignPostItem(post, scheduled)
 		}
 		detail.Posts = append(detail.Posts, item)
 	}
-	links, err := c.client.CampaignAsset.Query().Where(campaignasset.CampaignID(id), campaignasset.OrganizationID(actor.OrganizationID)).
-		Order(ent.Asc(campaignasset.FieldCreatedAt), ent.Asc(campaignasset.FieldID)).All(ctx)
-	if err != nil {
-		return nil, err
-	}
-	assetIDs := make([]string, 0, len(links))
-	for _, link := range links {
-		assetIDs = append(assetIDs, link.AssetID)
-	}
-	assets, err := c.client.Asset.Query().Where(asset.IDIn(assetIDs...), asset.OrganizationID(actor.OrganizationID)).All(ctx)
-	if err != nil {
-		return nil, err
-	}
-	mediaByID := make(map[string]*ent.Asset, len(assets))
-	for _, row := range assets {
-		mediaByID[row.ID] = row
-	}
-	for _, link := range links {
-		media := mediaByID[link.AssetID]
+	for _, link := range row.Edges.Assets {
+		media := link.Edges.Asset
 		if media == nil {
 			continue
 		}
-		item := CampaignAssetItem{AssetID: link.AssetID, CampaignID: id, Caption: link.Caption,
+		item := CampaignAssetItem{
+			AssetID: link.AssetID, CampaignID: id, Caption: link.Caption,
 			CreatedAt: link.CreatedAt, ID: link.ID, Kind: link.Kind, OrganizationID: actor.OrganizationID,
-			PlanAssetKey: link.PlanAssetKey, PlanVersion: link.PlanVersion, VariantLabel: link.VariantLabel}
+			PlanAssetKey: link.PlanAssetKey, PlanVersion: link.PlanVersion, VariantLabel: link.VariantLabel,
+		}
 		item.Asset.Height, item.Asset.ID, item.Asset.MediaType = media.Height, media.ID, media.MediaType
 		item.Asset.ObjectKey, item.Asset.Width = media.ObjectKey, media.Width
 		detail.Assets = append(detail.Assets, item)
@@ -458,122 +478,127 @@ func (c *Configuration) CreateCampaign(ctx context.Context, actor Actor, input C
 	if replayed, err := c.replayCampaign(ctx, actor, input.IdempotencyKey); replayed != nil || err != nil {
 		return replayed, err
 	}
-	tx, err := c.client.Tx(ctx)
-	if err != nil {
-		return nil, err
-	}
-	defer tx.Rollback()
-	var linkedRelease *ent.Release
-	if input.ReleaseID != nil {
-		if _, err := tx.PlatformExec(ctx, `SELECT id FROM organization WHERE id=$1 FOR KEY SHARE`, actor.OrganizationID); err != nil {
-			return nil, err
-		}
-		if err := requireCanonicalRelease(ctx, tx.Client(), actor.OrganizationID, *input.ReleaseID); err != nil {
-			return nil, err
-		}
-		// Lock before reading so source edits and archival cannot race this snapshot.
-		if _, err := tx.PlatformExec(ctx, `SELECT id FROM release WHERE id=$1 AND "organizationId"=$2 FOR UPDATE`, *input.ReleaseID, actor.OrganizationID); err != nil {
-			return nil, err
-		}
-		linkedRelease, err = tx.Release.Query().Where(release.ID(*input.ReleaseID), release.OrganizationID(actor.OrganizationID)).Only(ctx)
-		if ent.IsNotFound(err) {
-			return nil, publishing.ErrNotFound
-		}
-		if err != nil {
-			return nil, err
-		}
-		if linkedRelease.Status == release.StatusARCHIVED || linkedRelease.Status == release.StatusCANCELLED {
-			return nil, conflict("Restore this archived or cancelled release before creating a campaign.")
-		}
-	}
-	surfaceID := input.ProductSurfaceID
-	if surfaceID == nil && linkedRelease != nil {
-		surfaceID = linkedRelease.ProductSurfaceID
-	}
-	if surfaceID != nil {
-		owned, err := tx.ProductSurface.Query().Where(productsurface.ID(*surfaceID),
-			productsurface.OrganizationID(actor.OrganizationID)).Exist(ctx)
-		if err != nil {
-			return nil, err
-		}
-		if !owned {
-			return nil, publishing.ErrNotFound
-		}
-	}
-	if err := requireAllowedCopy(ctx, tx.Client(), actor.OrganizationID, nil, campaignPostTexts(input.Posts)...); err != nil {
-		return nil, err
-	}
-	organization, err := tx.Organization.Get(ctx, actor.OrganizationID)
-	if err != nil {
-		return nil, err
-	}
-	id := cuid.New()
-	create := tx.Campaign.Create().SetID(id).SetOrganizationID(actor.OrganizationID).SetName(input.Name).
-		SetObjective(input.Objective)
-	if input.Audience != nil && *input.Audience != "" {
-		create.SetAudience(*input.Audience)
-	}
-	if input.Feature != nil && *input.Feature != "" {
-		create.SetFeature(*input.Feature)
-	}
-	if input.Messaging != nil && *input.Messaging != "" {
-		create.SetMessaging(*input.Messaging)
-	}
-	if linkedRelease != nil {
-		create.SetReleaseID(linkedRelease.ID)
-	}
-	if surfaceID != nil {
-		create.SetProductSurfaceID(*surfaceID)
-	}
-	if actor.UserID != "" {
-		create.SetCreatedByUserID(actor.UserID)
-	}
-	create.SetNillableIdempotencyKey(input.IdempotencyKey)
-	if _, err := create.Save(ctx); err != nil {
-		// A concurrent create with the same key won; return its campaign.
-		if ent.IsConstraintError(err) && input.IdempotencyKey != nil {
-			_ = tx.Rollback()
-			return c.replayCampaign(ctx, actor, input.IdempotencyKey)
-		}
-		return nil, err
-	}
-	angleIDs := make([]string, 0, len(input.Angles))
-	if len(input.Angles) > 0 {
-		angleCreates := make([]*ent.ContentAngleCreate, 0, len(input.Angles))
-		for position, angle := range input.Angles {
-			angleID := cuid.New()
-			angleCreates = append(angleCreates, tx.ContentAngle.Create().SetID(angleID).SetOrganizationID(actor.OrganizationID).
-				SetCampaignID(id).SetTitle(angle.Title).SetHook(angle.Hook).SetPosition(position))
-			angleIDs = append(angleIDs, angleID)
-		}
-		if err := tx.ContentAngle.CreateBulk(angleCreates...).Exec(ctx); err != nil {
-			return nil, err
-		}
-	}
-	if len(input.Posts) > 0 {
-		postCreates := make([]*ent.CampaignPostCreate, 0, len(input.Posts))
-		for _, post := range input.Posts {
-			createPost := tx.CampaignPost.Create().SetID(cuid.New()).SetOrganizationID(actor.OrganizationID).
-				SetCampaignID(id).SetChannel(post.Channel).SetCopy(post.Copy).SetStatus(campaignpost.StatusDRAFT)
-			if post.AngleIndex != nil {
-				createPost.SetAngleID(angleIDs[*post.AngleIndex])
+	var (
+		id              string
+		errReplayCreate = errors.New("campaign idempotency replay")
+	)
+	err := database.WithTx(ctx, c.client, func(tx *ent.Tx) error {
+		var linkedRelease *ent.Release
+		if input.ReleaseID != nil {
+			if _, err := tx.Organization.Query().
+				Where(organization.ID(actor.OrganizationID)).
+				Modify(modifiers.ForKeyShare()).
+				IDs(ctx); err != nil {
+				return err
 			}
-			if post.CallToAction != nil && *post.CallToAction != "" {
-				createPost.SetCallToAction(*post.CallToAction)
+			if err := requireCanonicalRelease(ctx, tx.Client(), actor.OrganizationID, *input.ReleaseID); err != nil {
+				return err
 			}
-			postCreates = append(postCreates, createPost)
+			// Lock before reading so source edits and archival cannot race this snapshot.
+			var err error
+			linkedRelease, err = tx.Release.Query().
+				Where(release.ID(*input.ReleaseID), release.OrganizationID(actor.OrganizationID)).
+				ForUpdate().
+				Only(ctx)
+			if ent.IsNotFound(err) {
+				return publishing.ErrNotFound
+			}
+			if err != nil {
+				return err
+			}
+			if linkedRelease.Status == release.StatusARCHIVED || linkedRelease.Status == release.StatusCANCELLED {
+				return conflict("Restore this archived or cancelled release before creating a campaign.")
+			}
 		}
-		if err := tx.CampaignPost.CreateBulk(postCreates...).Exec(ctx); err != nil {
-			return nil, err
+		surfaceID := input.ProductSurfaceID
+		if surfaceID == nil && linkedRelease != nil {
+			surfaceID = linkedRelease.ProductSurfaceID
 		}
+		if surfaceID != nil {
+			owned, err := tx.ProductSurface.Query().Where(productsurface.ID(*surfaceID),
+				productsurface.OrganizationID(actor.OrganizationID)).Exist(ctx)
+			if err != nil {
+				return err
+			}
+			if !owned {
+				return publishing.ErrNotFound
+			}
+		}
+		if err := requireAllowedCopy(ctx, tx.Client(), actor.OrganizationID, nil, campaignPostTexts(input.Posts)...); err != nil {
+			return err
+		}
+		org, err := tx.Organization.Get(ctx, actor.OrganizationID)
+		if err != nil {
+			return err
+		}
+		id = cuid.New()
+		create := tx.Campaign.Create().SetID(id).SetOrganizationID(actor.OrganizationID).SetName(input.Name).
+			SetObjective(input.Objective)
+		if input.Audience != nil && *input.Audience != "" {
+			create.SetAudience(*input.Audience)
+		}
+		if input.Feature != nil && *input.Feature != "" {
+			create.SetFeature(*input.Feature)
+		}
+		if input.Messaging != nil && *input.Messaging != "" {
+			create.SetMessaging(*input.Messaging)
+		}
+		if linkedRelease != nil {
+			create.SetReleaseID(linkedRelease.ID)
+		}
+		if surfaceID != nil {
+			create.SetProductSurfaceID(*surfaceID)
+		}
+		if actor.UserID != "" {
+			create.SetCreatedByUserID(actor.UserID)
+		}
+		create.SetNillableIdempotencyKey(input.IdempotencyKey)
+		if _, err := create.Save(ctx); err != nil {
+			// A concurrent create with the same key won; roll back and return its campaign.
+			if ent.IsConstraintError(err) && input.IdempotencyKey != nil {
+				return errReplayCreate
+			}
+			return err
+		}
+		angleIDs := make([]string, 0, len(input.Angles))
+		if len(input.Angles) > 0 {
+			angleCreates := make([]*ent.ContentAngleCreate, 0, len(input.Angles))
+			for position, angle := range input.Angles {
+				angleID := cuid.New()
+				angleCreates = append(angleCreates, tx.ContentAngle.Create().SetID(angleID).SetOrganizationID(actor.OrganizationID).
+					SetCampaignID(id).SetTitle(angle.Title).SetHook(angle.Hook).SetPosition(position))
+				angleIDs = append(angleIDs, angleID)
+			}
+			if err := tx.ContentAngle.CreateBulk(angleCreates...).Exec(ctx); err != nil {
+				return err
+			}
+		}
+		if len(input.Posts) > 0 {
+			postCreates := make([]*ent.CampaignPostCreate, 0, len(input.Posts))
+			for _, post := range input.Posts {
+				createPost := tx.CampaignPost.Create().SetID(cuid.New()).SetOrganizationID(actor.OrganizationID).
+					SetCampaignID(id).SetChannel(post.Channel).SetCopy(post.Copy).SetStatus(campaignpost.StatusDRAFT)
+				if post.AngleIndex != nil {
+					createPost.SetAngleID(angleIDs[*post.AngleIndex])
+				}
+				if post.CallToAction != nil && *post.CallToAction != "" {
+					createPost.SetCallToAction(*post.CallToAction)
+				}
+				postCreates = append(postCreates, createPost)
+			}
+			if err := tx.CampaignPost.CreateBulk(postCreates...).Exec(ctx); err != nil {
+				return err
+			}
+		}
+		return appendConfigurationAudit(ctx, tx, actor, "product.campaign_created", "campaign", id,
+			map[string]any{"angleCount": len(input.Angles), "postCount": len(input.Posts),
+				"productSurfaceId": surfaceID, "releaseId": input.ReleaseID,
+				"workspaceAgeSeconds": int(time.Since(org.CreatedAt).Seconds() + 0.5)})
+	})
+	if errors.Is(err, errReplayCreate) {
+		return c.replayCampaign(ctx, actor, input.IdempotencyKey)
 	}
-	if err := appendConfigurationAudit(ctx, tx, actor, "product.campaign_created", "campaign", id,
-		map[string]any{"angleCount": len(input.Angles), "postCount": len(input.Posts),
-			"productSurfaceId": surfaceID, "releaseId": input.ReleaseID,
-			"workspaceAgeSeconds": int(time.Since(organization.CreatedAt).Seconds() + 0.5)}); err != nil {
-		return nil, err
-	}
-	if err := tx.Commit(); err != nil {
+	if err != nil {
 		return nil, err
 	}
 	detail, err := c.GetCampaign(ctx, actor, id)
@@ -634,47 +659,42 @@ func (c *Configuration) UpdateCampaignPost(ctx context.Context, actor Actor, cam
 		studioTooLong(input.CallToAction, 300) || studioTooLong(input.Title, 200) {
 		return nil, ErrInvalidInput
 	}
-	tx, err := c.client.Tx(ctx)
-	if err != nil {
-		return nil, err
-	}
-	defer tx.Rollback()
-	if err := mutableCampaign(ctx, tx, actor, campaignID); err != nil {
-		return nil, err
-	}
-	post, err := tx.CampaignPost.Query().Where(campaignpost.ID(postID), campaignpost.CampaignID(campaignID),
-		campaignpost.OrganizationID(actor.OrganizationID)).Only(ctx)
-	if ent.IsNotFound(err) {
-		return nil, publishing.ErrNotFound
-	}
-	if err != nil {
-		return nil, err
-	}
-	stale := conflict("This post changed since you opened it. Reload it to see the latest copy.")
-	if input.unchangedDraftAt != nil && (post.Status != campaignpost.StatusDRAFT || !post.UpdatedAt.Equal(*input.unchangedDraftAt)) {
-		return nil, stale
-	}
-	if err := revisePost(ctx, tx, post, *input.ExpectedCopy, stale,
-		postRevision{CallToAction: input.CallToAction, Copy: input.Copy, Title: input.Title}); err != nil {
-		return nil, err
-	}
-	updated, err := tx.CampaignPost.Get(ctx, post.ID)
-	if err != nil {
-		return nil, err
-	}
-	fields := []string{}
-	for name, value := range map[string]*string{"callToAction": input.CallToAction, "copy": input.Copy, "title": input.Title} {
-		if value != nil {
-			fields = append(fields, name)
+	var updated *ent.CampaignPost
+	if err := database.WithTx(ctx, c.client, func(tx *ent.Tx) error {
+		if err := mutableCampaign(ctx, tx, actor, campaignID); err != nil {
+			return err
 		}
-	}
-	slices.Sort(fields)
-	if err := appendConfigurationAudit(ctx, tx, actor, "product.campaign_post_edited", "campaign_post", post.ID,
-		map[string]any{"campaignId": campaignID, "fields": strings.Join(fields, ","), "from": string(post.Status),
-			"to": string(updated.Status)}); err != nil {
-		return nil, err
-	}
-	if err := tx.Commit(); err != nil {
+		post, err := tx.CampaignPost.Query().Where(campaignpost.ID(postID), campaignpost.CampaignID(campaignID),
+			campaignpost.OrganizationID(actor.OrganizationID)).Only(ctx)
+		if ent.IsNotFound(err) {
+			return publishing.ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		stale := conflict("This post changed since you opened it. Reload it to see the latest copy.")
+		if input.unchangedDraftAt != nil && (post.Status != campaignpost.StatusDRAFT || !post.UpdatedAt.Equal(*input.unchangedDraftAt)) {
+			return stale
+		}
+		if err := revisePost(ctx, tx, post, *input.ExpectedCopy, stale,
+			postRevision{CallToAction: input.CallToAction, Copy: input.Copy, Title: input.Title}); err != nil {
+			return err
+		}
+		updated, err = tx.CampaignPost.Get(ctx, post.ID)
+		if err != nil {
+			return err
+		}
+		fields := []string{}
+		for name, value := range map[string]*string{"callToAction": input.CallToAction, "copy": input.Copy, "title": input.Title} {
+			if value != nil {
+				fields = append(fields, name)
+			}
+		}
+		slices.Sort(fields)
+		return appendConfigurationAudit(ctx, tx, actor, "product.campaign_post_edited", "campaign_post", post.ID,
+			map[string]any{"campaignId": campaignID, "fields": strings.Join(fields, ","), "from": string(post.Status),
+				"to": string(updated.Status)})
+	}); err != nil {
 		return nil, err
 	}
 	item := campaignPostItem(updated)

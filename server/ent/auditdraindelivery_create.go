@@ -12,7 +12,9 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/auditdrain"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/auditdraindelivery"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/auditoutbox"
 )
 
 // AuditDrainDeliveryCreate is the builder for creating a AuditDrainDelivery entity.
@@ -109,6 +111,16 @@ func (_c *AuditDrainDeliveryCreate) SetNillableUpdatedAt(v *time.Time) *AuditDra
 func (_c *AuditDrainDeliveryCreate) SetID(v string) *AuditDrainDeliveryCreate {
 	_c.mutation.SetID(v)
 	return _c
+}
+
+// SetDrain sets the "drain" edge to the AuditDrain entity.
+func (_c *AuditDrainDeliveryCreate) SetDrain(v *AuditDrain) *AuditDrainDeliveryCreate {
+	return _c.SetDrainID(v.ID)
+}
+
+// SetOutbox sets the "outbox" edge to the AuditOutbox entity.
+func (_c *AuditDrainDeliveryCreate) SetOutbox(v *AuditOutbox) *AuditDrainDeliveryCreate {
+	return _c.SetOutboxID(v.ID)
 }
 
 // Mutation returns the AuditDrainDeliveryMutation object of the builder.
@@ -208,6 +220,12 @@ func (_c *AuditDrainDeliveryCreate) check() error {
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
 		return &ValidationError{Name: "updated_at", err: errors.New(`ent: missing required field "AuditDrainDelivery.updated_at"`)}
 	}
+	if len(_c.mutation.DrainIDs()) == 0 {
+		return &ValidationError{Name: "drain", err: errors.New(`ent: missing required edge "AuditDrainDelivery.drain"`)}
+	}
+	if len(_c.mutation.OutboxIDs()) == 0 {
+		return &ValidationError{Name: "outbox", err: errors.New(`ent: missing required edge "AuditDrainDelivery.outbox"`)}
+	}
 	return nil
 }
 
@@ -244,14 +262,6 @@ func (_c *AuditDrainDeliveryCreate) createSpec() (*AuditDrainDelivery, *sqlgraph
 		_node.ID = id
 		_spec.ID.Value = id
 	}
-	if value, ok := _c.mutation.DrainID(); ok {
-		_spec.SetField(auditdraindelivery.FieldDrainID, field.TypeString, value)
-		_node.DrainID = value
-	}
-	if value, ok := _c.mutation.OutboxID(); ok {
-		_spec.SetField(auditdraindelivery.FieldOutboxID, field.TypeString, value)
-		_node.OutboxID = value
-	}
 	if value, ok := _c.mutation.Status(); ok {
 		_spec.SetField(auditdraindelivery.FieldStatus, field.TypeEnum, value)
 		_node.Status = value
@@ -271,6 +281,40 @@ func (_c *AuditDrainDeliveryCreate) createSpec() (*AuditDrainDelivery, *sqlgraph
 	if value, ok := _c.mutation.UpdatedAt(); ok {
 		_spec.SetField(auditdraindelivery.FieldUpdatedAt, field.TypeTime, value)
 		_node.UpdatedAt = value
+	}
+	if nodes := _c.mutation.DrainIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   auditdraindelivery.DrainTable,
+			Columns: []string{auditdraindelivery.DrainColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(auditdrain.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.DrainID = nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.OutboxIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   auditdraindelivery.OutboxTable,
+			Columns: []string{auditdraindelivery.OutboxColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(auditoutbox.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.OutboxID = nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
 	}
 	return _node, _spec
 }

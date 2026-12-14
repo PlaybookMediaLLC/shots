@@ -13,7 +13,10 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/asset"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaignasset"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/creativevariant"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/scheduledpost"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/surfacecapture"
 )
 
 // AssetCreate is the builder for creating a Asset entity.
@@ -237,6 +240,51 @@ func (_c *AssetCreate) AddVariants(v ...*CreativeVariant) *AssetCreate {
 	return _c.AddVariantIDs(ids...)
 }
 
+// AddCampaignAssetIDs adds the "campaign_assets" edge to the CampaignAsset entity by IDs.
+func (_c *AssetCreate) AddCampaignAssetIDs(ids ...string) *AssetCreate {
+	_c.mutation.AddCampaignAssetIDs(ids...)
+	return _c
+}
+
+// AddCampaignAssets adds the "campaign_assets" edges to the CampaignAsset entity.
+func (_c *AssetCreate) AddCampaignAssets(v ...*CampaignAsset) *AssetCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddCampaignAssetIDs(ids...)
+}
+
+// AddSurfaceCaptureIDs adds the "surface_captures" edge to the SurfaceCapture entity by IDs.
+func (_c *AssetCreate) AddSurfaceCaptureIDs(ids ...string) *AssetCreate {
+	_c.mutation.AddSurfaceCaptureIDs(ids...)
+	return _c
+}
+
+// AddSurfaceCaptures adds the "surface_captures" edges to the SurfaceCapture entity.
+func (_c *AssetCreate) AddSurfaceCaptures(v ...*SurfaceCapture) *AssetCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddSurfaceCaptureIDs(ids...)
+}
+
+// AddScheduledPostIDs adds the "scheduled_posts" edge to the ScheduledPost entity by IDs.
+func (_c *AssetCreate) AddScheduledPostIDs(ids ...string) *AssetCreate {
+	_c.mutation.AddScheduledPostIDs(ids...)
+	return _c
+}
+
+// AddScheduledPosts adds the "scheduled_posts" edges to the ScheduledPost entity.
+func (_c *AssetCreate) AddScheduledPosts(v ...*ScheduledPost) *AssetCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddScheduledPostIDs(ids...)
+}
+
 // Mutation returns the AssetMutation object of the builder.
 func (_c *AssetCreate) Mutation() *AssetMutation {
 	return _c.mutation
@@ -432,6 +480,54 @@ func (_c *AssetCreate) createSpec() (*Asset, *sqlgraph.CreateSpec) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(creativevariant.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.CampaignAssetsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   asset.CampaignAssetsTable,
+			Columns: []string{asset.CampaignAssetsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(campaignasset.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.SurfaceCapturesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   asset.SurfaceCapturesTable,
+			Columns: []string{asset.SurfaceCapturesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(surfacecapture.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.ScheduledPostsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   asset.ScheduledPostsTable,
+			Columns: []string{asset.ScheduledPostsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(scheduledpost.FieldID, field.TypeString),
 			},
 		}
 		for _, k := range nodes {

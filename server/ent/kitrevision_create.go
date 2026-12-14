@@ -12,7 +12,13 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitexport"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitmember"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitreviewdecision"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitrevision"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitsourcepin"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/release"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releasekit"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/releasekits"
 )
 
@@ -176,6 +182,76 @@ func (_c *KitRevisionCreate) SetID(v string) *KitRevisionCreate {
 	return _c
 }
 
+// SetKit sets the "kit" edge to the ReleaseKit entity.
+func (_c *KitRevisionCreate) SetKit(v *ReleaseKit) *KitRevisionCreate {
+	return _c.SetKitID(v.ID)
+}
+
+// SetRelease sets the "release" edge to the Release entity.
+func (_c *KitRevisionCreate) SetRelease(v *Release) *KitRevisionCreate {
+	return _c.SetReleaseID(v.ID)
+}
+
+// AddMemberIDs adds the "members" edge to the KitMember entity by IDs.
+func (_c *KitRevisionCreate) AddMemberIDs(ids ...string) *KitRevisionCreate {
+	_c.mutation.AddMemberIDs(ids...)
+	return _c
+}
+
+// AddMembers adds the "members" edges to the KitMember entity.
+func (_c *KitRevisionCreate) AddMembers(v ...*KitMember) *KitRevisionCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddMemberIDs(ids...)
+}
+
+// AddSourcePinIDs adds the "source_pins" edge to the KitSourcePin entity by IDs.
+func (_c *KitRevisionCreate) AddSourcePinIDs(ids ...string) *KitRevisionCreate {
+	_c.mutation.AddSourcePinIDs(ids...)
+	return _c
+}
+
+// AddSourcePins adds the "source_pins" edges to the KitSourcePin entity.
+func (_c *KitRevisionCreate) AddSourcePins(v ...*KitSourcePin) *KitRevisionCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddSourcePinIDs(ids...)
+}
+
+// AddReviewDecisionIDs adds the "review_decisions" edge to the KitReviewDecision entity by IDs.
+func (_c *KitRevisionCreate) AddReviewDecisionIDs(ids ...string) *KitRevisionCreate {
+	_c.mutation.AddReviewDecisionIDs(ids...)
+	return _c
+}
+
+// AddReviewDecisions adds the "review_decisions" edges to the KitReviewDecision entity.
+func (_c *KitRevisionCreate) AddReviewDecisions(v ...*KitReviewDecision) *KitRevisionCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddReviewDecisionIDs(ids...)
+}
+
+// AddExportIDs adds the "exports" edge to the KitExport entity by IDs.
+func (_c *KitRevisionCreate) AddExportIDs(ids ...string) *KitRevisionCreate {
+	_c.mutation.AddExportIDs(ids...)
+	return _c
+}
+
+// AddExports adds the "exports" edges to the KitExport entity.
+func (_c *KitRevisionCreate) AddExports(v ...*KitExport) *KitRevisionCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddExportIDs(ids...)
+}
+
 // Mutation returns the KitRevisionMutation object of the builder.
 func (_c *KitRevisionCreate) Mutation() *KitRevisionMutation {
 	return _c.mutation
@@ -290,6 +366,12 @@ func (_c *KitRevisionCreate) check() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
 		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "KitRevision.created_at"`)}
 	}
+	if len(_c.mutation.KitIDs()) == 0 {
+		return &ValidationError{Name: "kit", err: errors.New(`ent: missing required edge "KitRevision.kit"`)}
+	}
+	if len(_c.mutation.ReleaseIDs()) == 0 {
+		return &ValidationError{Name: "release", err: errors.New(`ent: missing required edge "KitRevision.release"`)}
+	}
 	return nil
 }
 
@@ -329,14 +411,6 @@ func (_c *KitRevisionCreate) createSpec() (*KitRevision, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.OrganizationID(); ok {
 		_spec.SetField(kitrevision.FieldOrganizationID, field.TypeString, value)
 		_node.OrganizationID = value
-	}
-	if value, ok := _c.mutation.ReleaseID(); ok {
-		_spec.SetField(kitrevision.FieldReleaseID, field.TypeString, value)
-		_node.ReleaseID = value
-	}
-	if value, ok := _c.mutation.KitID(); ok {
-		_spec.SetField(kitrevision.FieldKitID, field.TypeString, value)
-		_node.KitID = value
 	}
 	if value, ok := _c.mutation.Version(); ok {
 		_spec.SetField(kitrevision.FieldVersion, field.TypeInt64, value)
@@ -385,6 +459,104 @@ func (_c *KitRevisionCreate) createSpec() (*KitRevision, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.CreatedAt(); ok {
 		_spec.SetField(kitrevision.FieldCreatedAt, field.TypeTime, value)
 		_node.CreatedAt = value
+	}
+	if nodes := _c.mutation.KitIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   kitrevision.KitTable,
+			Columns: []string{kitrevision.KitColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(releasekit.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.KitID = nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.ReleaseIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   kitrevision.ReleaseTable,
+			Columns: []string{kitrevision.ReleaseColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(release.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.ReleaseID = nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.MembersIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   kitrevision.MembersTable,
+			Columns: []string{kitrevision.MembersColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(kitmember.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.SourcePinsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   kitrevision.SourcePinsTable,
+			Columns: []string{kitrevision.SourcePinsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(kitsourcepin.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.ReviewDecisionsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   kitrevision.ReviewDecisionsTable,
+			Columns: []string{kitrevision.ReviewDecisionsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(kitreviewdecision.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.ExportsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   kitrevision.ExportsTable,
+			Columns: []string{kitrevision.ExportsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(kitexport.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
 	}
 	return _node, _spec
 }

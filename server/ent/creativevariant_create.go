@@ -14,7 +14,10 @@ import (
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/approval"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/asset"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaignpost"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/creativevariant"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/release"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/scheduledpost"
 )
 
 // CreativeVariantCreate is the builder for creating a CreativeVariant entity.
@@ -195,6 +198,41 @@ func (_c *CreativeVariantCreate) SetApproval(v *Approval) *CreativeVariantCreate
 	return _c.SetApprovalID(v.ID)
 }
 
+// SetRelease sets the "release" edge to the Release entity.
+func (_c *CreativeVariantCreate) SetRelease(v *Release) *CreativeVariantCreate {
+	return _c.SetReleaseID(v.ID)
+}
+
+// AddCampaignPostIDs adds the "campaign_posts" edge to the CampaignPost entity by IDs.
+func (_c *CreativeVariantCreate) AddCampaignPostIDs(ids ...string) *CreativeVariantCreate {
+	_c.mutation.AddCampaignPostIDs(ids...)
+	return _c
+}
+
+// AddCampaignPosts adds the "campaign_posts" edges to the CampaignPost entity.
+func (_c *CreativeVariantCreate) AddCampaignPosts(v ...*CampaignPost) *CreativeVariantCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddCampaignPostIDs(ids...)
+}
+
+// AddScheduledPostIDs adds the "scheduled_posts" edge to the ScheduledPost entity by IDs.
+func (_c *CreativeVariantCreate) AddScheduledPostIDs(ids ...string) *CreativeVariantCreate {
+	_c.mutation.AddScheduledPostIDs(ids...)
+	return _c
+}
+
+// AddScheduledPosts adds the "scheduled_posts" edges to the ScheduledPost entity.
+func (_c *CreativeVariantCreate) AddScheduledPosts(v ...*ScheduledPost) *CreativeVariantCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddScheduledPostIDs(ids...)
+}
+
 // Mutation returns the CreativeVariantMutation object of the builder.
 func (_c *CreativeVariantCreate) Mutation() *CreativeVariantMutation {
 	return _c.mutation
@@ -286,6 +324,9 @@ func (_c *CreativeVariantCreate) check() error {
 	if len(_c.mutation.SourceAssetIDs()) == 0 {
 		return &ValidationError{Name: "source_asset", err: errors.New(`ent: missing required edge "CreativeVariant.source_asset"`)}
 	}
+	if len(_c.mutation.ReleaseIDs()) == 0 {
+		return &ValidationError{Name: "release", err: errors.New(`ent: missing required edge "CreativeVariant.release"`)}
+	}
 	return nil
 }
 
@@ -325,10 +366,6 @@ func (_c *CreativeVariantCreate) createSpec() (*CreativeVariant, *sqlgraph.Creat
 	if value, ok := _c.mutation.OrganizationID(); ok {
 		_spec.SetField(creativevariant.FieldOrganizationID, field.TypeString, value)
 		_node.OrganizationID = value
-	}
-	if value, ok := _c.mutation.ReleaseID(); ok {
-		_spec.SetField(creativevariant.FieldReleaseID, field.TypeString, value)
-		_node.ReleaseID = value
 	}
 	if value, ok := _c.mutation.BrandKitID(); ok {
 		_spec.SetField(creativevariant.FieldBrandKitID, field.TypeString, value)
@@ -400,6 +437,55 @@ func (_c *CreativeVariantCreate) createSpec() (*CreativeVariant, *sqlgraph.Creat
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(approval.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.ReleaseIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   creativevariant.ReleaseTable,
+			Columns: []string{creativevariant.ReleaseColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(release.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.ReleaseID = nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.CampaignPostsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   creativevariant.CampaignPostsTable,
+			Columns: []string{creativevariant.CampaignPostsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(campaignpost.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.ScheduledPostsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   creativevariant.ScheduledPostsTable,
+			Columns: []string{creativevariant.ScheduledPostsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(scheduledpost.FieldID, field.TypeString),
 			},
 		}
 		for _, k := range nodes {

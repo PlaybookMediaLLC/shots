@@ -13,6 +13,7 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/schema"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/voicenote"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/voicetranscriptrevision"
 )
 
@@ -142,6 +143,11 @@ func (_c *VoiceTranscriptRevisionCreate) SetID(v string) *VoiceTranscriptRevisio
 	return _c
 }
 
+// SetNote sets the "note" edge to the VoiceNote entity.
+func (_c *VoiceTranscriptRevisionCreate) SetNote(v *VoiceNote) *VoiceTranscriptRevisionCreate {
+	return _c.SetNoteID(v.ID)
+}
+
 // Mutation returns the VoiceTranscriptRevisionMutation object of the builder.
 func (_c *VoiceTranscriptRevisionCreate) Mutation() *VoiceTranscriptRevisionMutation {
 	return _c.mutation
@@ -224,6 +230,9 @@ func (_c *VoiceTranscriptRevisionCreate) check() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
 		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "VoiceTranscriptRevision.created_at"`)}
 	}
+	if len(_c.mutation.NoteIDs()) == 0 {
+		return &ValidationError{Name: "note", err: errors.New(`ent: missing required edge "VoiceTranscriptRevision.note"`)}
+	}
 	return nil
 }
 
@@ -264,10 +273,6 @@ func (_c *VoiceTranscriptRevisionCreate) createSpec() (*VoiceTranscriptRevision,
 		_spec.SetField(voicetranscriptrevision.FieldOrganizationID, field.TypeString, value)
 		_node.OrganizationID = value
 	}
-	if value, ok := _c.mutation.NoteID(); ok {
-		_spec.SetField(voicetranscriptrevision.FieldNoteID, field.TypeString, value)
-		_node.NoteID = value
-	}
 	if value, ok := _c.mutation.ClientRevisionID(); ok {
 		_spec.SetField(voicetranscriptrevision.FieldClientRevisionID, field.TypeString, value)
 		_node.ClientRevisionID = value
@@ -307,6 +312,23 @@ func (_c *VoiceTranscriptRevisionCreate) createSpec() (*VoiceTranscriptRevision,
 	if value, ok := _c.mutation.CreatedAt(); ok {
 		_spec.SetField(voicetranscriptrevision.FieldCreatedAt, field.TypeTime, value)
 		_node.CreatedAt = value
+	}
+	if nodes := _c.mutation.NoteIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   voicetranscriptrevision.NoteTable,
+			Columns: []string{voicetranscriptrevision.NoteColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(voicenote.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.NoteID = nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
 	}
 	return _node, _spec
 }

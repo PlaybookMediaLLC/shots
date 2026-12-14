@@ -9,6 +9,8 @@ import (
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/asset"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaign"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaignasset"
 )
 
@@ -34,8 +36,44 @@ type CampaignAsset struct {
 	// PlanVersion holds the value of the "plan_version" field.
 	PlanVersion *int `json:"plan_version,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
-	CreatedAt    time.Time `json:"created_at,omitempty"`
+	CreatedAt time.Time `json:"created_at,omitempty"`
+	// Edges holds the relations/edges for other nodes in the graph.
+	// The values are being populated by the CampaignAssetQuery when eager-loading is set.
+	Edges        CampaignAssetEdges `json:"edges"`
 	selectValues sql.SelectValues
+}
+
+// CampaignAssetEdges holds the relations/edges for other nodes in the graph.
+type CampaignAssetEdges struct {
+	// Campaign holds the value of the campaign edge.
+	Campaign *Campaign `json:"campaign,omitempty"`
+	// Asset holds the value of the asset edge.
+	Asset *Asset `json:"asset,omitempty"`
+	// loadedTypes holds the information for reporting if a
+	// type was loaded (or requested) in eager-loading or not.
+	loadedTypes [2]bool
+}
+
+// CampaignOrErr returns the Campaign value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e CampaignAssetEdges) CampaignOrErr() (*Campaign, error) {
+	if e.Campaign != nil {
+		return e.Campaign, nil
+	} else if e.loadedTypes[0] {
+		return nil, &NotFoundError{label: campaign.Label}
+	}
+	return nil, &NotLoadedError{edge: "campaign"}
+}
+
+// AssetOrErr returns the Asset value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e CampaignAssetEdges) AssetOrErr() (*Asset, error) {
+	if e.Asset != nil {
+		return e.Asset, nil
+	} else if e.loadedTypes[1] {
+		return nil, &NotFoundError{label: asset.Label}
+	}
+	return nil, &NotLoadedError{edge: "asset"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -139,6 +177,16 @@ func (_m *CampaignAsset) assignValues(columns []string, values []any) error {
 // This includes values selected through modifiers, order, etc.
 func (_m *CampaignAsset) Value(name string) (ent.Value, error) {
 	return _m.selectValues.Get(name)
+}
+
+// QueryCampaign queries the "campaign" edge of the CampaignAsset entity.
+func (_m *CampaignAsset) QueryCampaign() *CampaignQuery {
+	return NewCampaignAssetClient(_m.config).QueryCampaign(_m)
+}
+
+// QueryAsset queries the "asset" edge of the CampaignAsset entity.
+func (_m *CampaignAsset) QueryAsset() *AssetQuery {
+	return NewCampaignAssetClient(_m.config).QueryAsset(_m)
 }
 
 // Update returns a builder for updating this CampaignAsset.

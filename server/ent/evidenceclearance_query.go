@@ -14,17 +14,19 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/evidenceclearance"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/evidenceversion"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
 )
 
 // EvidenceClearanceQuery is the builder for querying EvidenceClearance entities.
 type EvidenceClearanceQuery struct {
 	config
-	ctx        *QueryContext
-	order      []evidenceclearance.OrderOption
-	inters     []Interceptor
-	predicates []predicate.EvidenceClearance
-	modifiers  []func(*sql.Selector)
+	ctx                 *QueryContext
+	order               []evidenceclearance.OrderOption
+	inters              []Interceptor
+	predicates          []predicate.EvidenceClearance
+	withEvidenceVersion *EvidenceVersionQuery
+	modifiers           []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -59,6 +61,28 @@ func (_q *EvidenceClearanceQuery) Unique(unique bool) *EvidenceClearanceQuery {
 func (_q *EvidenceClearanceQuery) Order(o ...evidenceclearance.OrderOption) *EvidenceClearanceQuery {
 	_q.order = append(_q.order, o...)
 	return _q
+}
+
+// QueryEvidenceVersion chains the current query on the "evidence_version" edge.
+func (_q *EvidenceClearanceQuery) QueryEvidenceVersion() *EvidenceVersionQuery {
+	query := (&EvidenceVersionClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(evidenceclearance.Table, evidenceclearance.FieldID, selector),
+			sqlgraph.To(evidenceversion.Table, evidenceversion.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, evidenceclearance.EvidenceVersionTable, evidenceclearance.EvidenceVersionColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
 }
 
 // First returns the first EvidenceClearance entity from the query.
@@ -248,16 +272,28 @@ func (_q *EvidenceClearanceQuery) Clone() *EvidenceClearanceQuery {
 		return nil
 	}
 	return &EvidenceClearanceQuery{
-		config:     _q.config,
-		ctx:        _q.ctx.Clone(),
-		order:      append([]evidenceclearance.OrderOption{}, _q.order...),
-		inters:     append([]Interceptor{}, _q.inters...),
-		predicates: append([]predicate.EvidenceClearance{}, _q.predicates...),
+		config:              _q.config,
+		ctx:                 _q.ctx.Clone(),
+		order:               append([]evidenceclearance.OrderOption{}, _q.order...),
+		inters:              append([]Interceptor{}, _q.inters...),
+		predicates:          append([]predicate.EvidenceClearance{}, _q.predicates...),
+		withEvidenceVersion: _q.withEvidenceVersion.Clone(),
 		// clone intermediate query.
 		sql:       _q.sql.Clone(),
 		path:      _q.path,
 		modifiers: append([]func(*sql.Selector){}, _q.modifiers...),
 	}
+}
+
+// WithEvidenceVersion tells the query-builder to eager-load the nodes that are connected to
+// the "evidence_version" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *EvidenceClearanceQuery) WithEvidenceVersion(opts ...func(*EvidenceVersionQuery)) *EvidenceClearanceQuery {
+	query := (&EvidenceVersionClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withEvidenceVersion = query
+	return _q
 }
 
 // GroupBy is used to group vertices by one or more fields/columns.
@@ -342,8 +378,11 @@ func (_q *EvidenceClearanceQuery) prepareQuery(ctx context.Context) error {
 
 func (_q *EvidenceClearanceQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*EvidenceClearance, error) {
 	var (
-		nodes = []*EvidenceClearance{}
-		_spec = _q.querySpec()
+		nodes       = []*EvidenceClearance{}
+		_spec       = _q.querySpec()
+		loadedTypes = [1]bool{
+			_q.withEvidenceVersion != nil,
+		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
 		return (*EvidenceClearance).scanValues(nil, columns)
@@ -351,6 +390,7 @@ func (_q *EvidenceClearanceQuery) sqlAll(ctx context.Context, hooks ...queryHook
 	_spec.Assign = func(columns []string, values []any) error {
 		node := &EvidenceClearance{config: _q.config}
 		nodes = append(nodes, node)
+		node.Edges.loadedTypes = loadedTypes
 		return node.assignValues(columns, values)
 	}
 	if len(_q.modifiers) > 0 {
@@ -365,7 +405,43 @@ func (_q *EvidenceClearanceQuery) sqlAll(ctx context.Context, hooks ...queryHook
 	if len(nodes) == 0 {
 		return nodes, nil
 	}
+	if query := _q.withEvidenceVersion; query != nil {
+		if err := _q.loadEvidenceVersion(ctx, query, nodes, nil,
+			func(n *EvidenceClearance, e *EvidenceVersion) { n.Edges.EvidenceVersion = e }); err != nil {
+			return nil, err
+		}
+	}
 	return nodes, nil
+}
+
+func (_q *EvidenceClearanceQuery) loadEvidenceVersion(ctx context.Context, query *EvidenceVersionQuery, nodes []*EvidenceClearance, init func(*EvidenceClearance), assign func(*EvidenceClearance, *EvidenceVersion)) error {
+	ids := make([]string, 0, len(nodes))
+	nodeids := make(map[string][]*EvidenceClearance)
+	for i := range nodes {
+		fk := nodes[i].EvidenceVersionID
+		if _, ok := nodeids[fk]; !ok {
+			ids = append(ids, fk)
+		}
+		nodeids[fk] = append(nodeids[fk], nodes[i])
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	query.Where(evidenceversion.IDIn(ids...))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		nodes, ok := nodeids[n.ID]
+		if !ok {
+			return fmt.Errorf(`unexpected foreign-key "evidence_version_id" returned %v`, n.ID)
+		}
+		for i := range nodes {
+			assign(nodes[i], n)
+		}
+	}
+	return nil
 }
 
 func (_q *EvidenceClearanceQuery) sqlCount(ctx context.Context) (int, error) {
@@ -395,6 +471,9 @@ func (_q *EvidenceClearanceQuery) querySpec() *sqlgraph.QuerySpec {
 			if fields[i] != evidenceclearance.FieldID {
 				_spec.Node.Columns = append(_spec.Node.Columns, fields[i])
 			}
+		}
+		if _q.withEvidenceVersion != nil {
+			_spec.Node.AddColumnOnce(evidenceclearance.FieldEvidenceVersionID)
 		}
 	}
 	if ps := _q.predicates; len(ps) > 0 {

@@ -60,6 +60,17 @@ func (_u *KitMemberUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// check runs all checks and user-defined validators on the builder.
+func (_u *KitMemberUpdate) check() error {
+	if _u.mutation.KitRevisionCleared() && len(_u.mutation.KitRevisionIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "KitMember.kit_revision"`)
+	}
+	if _u.mutation.ArtifactRevisionCleared() && len(_u.mutation.ArtifactRevisionIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "KitMember.artifact_revision"`)
+	}
+	return nil
+}
+
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
 func (_u *KitMemberUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *KitMemberUpdate {
 	_u.modifiers = append(_u.modifiers, modifiers...)
@@ -67,6 +78,9 @@ func (_u *KitMemberUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *KitM
 }
 
 func (_u *KitMemberUpdate) sqlSave(ctx context.Context) (_node int, err error) {
+	if err := _u.check(); err != nil {
+		return _node, err
+	}
 	_spec := sqlgraph.NewUpdateSpec(kitmember.Table, kitmember.Columns, sqlgraph.NewFieldSpec(kitmember.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
 		_spec.Predicate = func(selector *sql.Selector) {
@@ -142,6 +156,17 @@ func (_u *KitMemberUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// check runs all checks and user-defined validators on the builder.
+func (_u *KitMemberUpdateOne) check() error {
+	if _u.mutation.KitRevisionCleared() && len(_u.mutation.KitRevisionIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "KitMember.kit_revision"`)
+	}
+	if _u.mutation.ArtifactRevisionCleared() && len(_u.mutation.ArtifactRevisionIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "KitMember.artifact_revision"`)
+	}
+	return nil
+}
+
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
 func (_u *KitMemberUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *KitMemberUpdateOne {
 	_u.modifiers = append(_u.modifiers, modifiers...)
@@ -149,6 +174,9 @@ func (_u *KitMemberUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *K
 }
 
 func (_u *KitMemberUpdateOne) sqlSave(ctx context.Context) (_node *KitMember, err error) {
+	if err := _u.check(); err != nil {
+		return _node, err
+	}
 	_spec := sqlgraph.NewUpdateSpec(kitmember.Table, kitmember.Columns, sqlgraph.NewFieldSpec(kitmember.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
 	if !ok {

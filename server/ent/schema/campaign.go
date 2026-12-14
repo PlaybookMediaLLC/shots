@@ -6,6 +6,7 @@ import (
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/entsql"
 	"entgo.io/ent/schema"
+	"entgo.io/ent/schema/edge"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/schema/mixin"
@@ -42,6 +43,17 @@ func (Campaign) Fields() []ent.Field {
 	}
 }
 
+func (Campaign) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.From("release", Release.Type).Ref("campaigns").Field("release_id").Unique(),
+		edge.From("product_surface", ProductSurface.Type).Ref("campaigns").Field("product_surface_id").Unique(),
+		edge.To("angles", ContentAngle.Type),
+		edge.To("posts", CampaignPost.Type),
+		edge.To("assets", CampaignAsset.Type),
+		edge.To("content_drafts", ContentDraft.Type),
+	}
+}
+
 func (Campaign) Indexes() []ent.Index {
 	return []ent.Index{
 		index.Fields("organization_id", "idempotency_key").Unique(),
@@ -70,6 +82,13 @@ func (ContentAngle) Fields() []ent.Field {
 	}
 }
 
+func (ContentAngle) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.From("campaign", Campaign.Type).Ref("angles").Field("campaign_id").Unique().Required().Immutable(),
+		edge.To("posts", CampaignPost.Type),
+	}
+}
+
 func (ContentAngle) Indexes() []ent.Index {
 	return []ent.Index{
 		index.Fields("campaign_id", "position").Unique(),
@@ -95,6 +114,13 @@ func (CampaignAsset) Fields() []ent.Field {
 		field.String("variant_label").StorageKey("variantLabel").Optional().Nillable(),
 		field.Int("plan_version").StorageKey("planVersion").Optional().Nillable(),
 		field.Time("created_at").StorageKey("createdAt").Default(time.Now).Immutable(),
+	}
+}
+
+func (CampaignAsset) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.From("campaign", Campaign.Type).Ref("assets").Field("campaign_id").Unique().Required().Immutable(),
+		edge.From("asset", Asset.Type).Ref("campaign_assets").Field("asset_id").Unique().Required().Immutable(),
 	}
 }
 

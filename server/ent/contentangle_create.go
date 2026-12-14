@@ -12,6 +12,8 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaign"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaignpost"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentangle"
 )
 
@@ -85,6 +87,26 @@ func (_c *ContentAngleCreate) SetNillableUpdatedAt(v *time.Time) *ContentAngleCr
 func (_c *ContentAngleCreate) SetID(v string) *ContentAngleCreate {
 	_c.mutation.SetID(v)
 	return _c
+}
+
+// SetCampaign sets the "campaign" edge to the Campaign entity.
+func (_c *ContentAngleCreate) SetCampaign(v *Campaign) *ContentAngleCreate {
+	return _c.SetCampaignID(v.ID)
+}
+
+// AddPostIDs adds the "posts" edge to the CampaignPost entity by IDs.
+func (_c *ContentAngleCreate) AddPostIDs(ids ...string) *ContentAngleCreate {
+	_c.mutation.AddPostIDs(ids...)
+	return _c
+}
+
+// AddPosts adds the "posts" edges to the CampaignPost entity.
+func (_c *ContentAngleCreate) AddPosts(v ...*CampaignPost) *ContentAngleCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddPostIDs(ids...)
 }
 
 // Mutation returns the ContentAngleMutation object of the builder.
@@ -164,6 +186,9 @@ func (_c *ContentAngleCreate) check() error {
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
 		return &ValidationError{Name: "updated_at", err: errors.New(`ent: missing required field "ContentAngle.updated_at"`)}
 	}
+	if len(_c.mutation.CampaignIDs()) == 0 {
+		return &ValidationError{Name: "campaign", err: errors.New(`ent: missing required edge "ContentAngle.campaign"`)}
+	}
 	return nil
 }
 
@@ -204,10 +229,6 @@ func (_c *ContentAngleCreate) createSpec() (*ContentAngle, *sqlgraph.CreateSpec)
 		_spec.SetField(contentangle.FieldOrganizationID, field.TypeString, value)
 		_node.OrganizationID = value
 	}
-	if value, ok := _c.mutation.CampaignID(); ok {
-		_spec.SetField(contentangle.FieldCampaignID, field.TypeString, value)
-		_node.CampaignID = value
-	}
 	if value, ok := _c.mutation.Title(); ok {
 		_spec.SetField(contentangle.FieldTitle, field.TypeString, value)
 		_node.Title = value
@@ -227,6 +248,39 @@ func (_c *ContentAngleCreate) createSpec() (*ContentAngle, *sqlgraph.CreateSpec)
 	if value, ok := _c.mutation.UpdatedAt(); ok {
 		_spec.SetField(contentangle.FieldUpdatedAt, field.TypeTime, value)
 		_node.UpdatedAt = value
+	}
+	if nodes := _c.mutation.CampaignIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   contentangle.CampaignTable,
+			Columns: []string{contentangle.CampaignColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(campaign.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.CampaignID = nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.PostsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   contentangle.PostsTable,
+			Columns: []string{contentangle.PostsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(campaignpost.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
 	}
 	return _node, _spec
 }

@@ -124,6 +124,14 @@ func (_u *ContentDraftFinisherUpdate) defaults() error {
 	return nil
 }
 
+// check runs all checks and user-defined validators on the builder.
+func (_u *ContentDraftFinisherUpdate) check() error {
+	if _u.mutation.SocialSetCleared() && len(_u.mutation.SocialSetIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "ContentDraftFinisher.social_set"`)
+	}
+	return nil
+}
+
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
 func (_u *ContentDraftFinisherUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ContentDraftFinisherUpdate {
 	_u.modifiers = append(_u.modifiers, modifiers...)
@@ -131,6 +139,9 @@ func (_u *ContentDraftFinisherUpdate) Modify(modifiers ...func(u *sql.UpdateBuil
 }
 
 func (_u *ContentDraftFinisherUpdate) sqlSave(ctx context.Context) (_node int, err error) {
+	if err := _u.check(); err != nil {
+		return _node, err
+	}
 	_spec := sqlgraph.NewUpdateSpec(contentdraftfinisher.Table, contentdraftfinisher.Columns, sqlgraph.NewFieldSpec(contentdraftfinisher.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
 		_spec.Predicate = func(selector *sql.Selector) {
@@ -281,6 +292,14 @@ func (_u *ContentDraftFinisherUpdateOne) defaults() error {
 	return nil
 }
 
+// check runs all checks and user-defined validators on the builder.
+func (_u *ContentDraftFinisherUpdateOne) check() error {
+	if _u.mutation.SocialSetCleared() && len(_u.mutation.SocialSetIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "ContentDraftFinisher.social_set"`)
+	}
+	return nil
+}
+
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
 func (_u *ContentDraftFinisherUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ContentDraftFinisherUpdateOne {
 	_u.modifiers = append(_u.modifiers, modifiers...)
@@ -288,6 +307,9 @@ func (_u *ContentDraftFinisherUpdateOne) Modify(modifiers ...func(u *sql.UpdateB
 }
 
 func (_u *ContentDraftFinisherUpdateOne) sqlSave(ctx context.Context) (_node *ContentDraftFinisher, err error) {
+	if err := _u.check(); err != nil {
+		return _node, err
+	}
 	_spec := sqlgraph.NewUpdateSpec(contentdraftfinisher.Table, contentdraftfinisher.Columns, sqlgraph.NewFieldSpec(contentdraftfinisher.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
 	if !ok {

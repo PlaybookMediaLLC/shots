@@ -6,6 +6,7 @@ import (
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/entsql"
 	"entgo.io/ent/schema"
+	"entgo.io/ent/schema/edge"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/schema/mixin"
@@ -26,6 +27,14 @@ func (ReleaseKit) Fields() []ent.Field {
 		field.String("approved_revision_id").StorageKey("approvedRevisionId").Optional().Nillable(),
 		field.Int64("last_version").StorageKey("lastVersion").Default(0).NonNegative(),
 		field.Time("created_at").StorageKey("createdAt").Default(time.Now).Immutable(),
+	}
+}
+func (ReleaseKit) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.From("release", Release.Type).Ref("release_kit").Field("release_id").Unique().Required().Immutable(),
+		edge.To("revisions", KitRevision.Type),
+		edge.To("current_revision", KitRevision.Type).Field("current_revision_id").Unique(),
+		edge.To("approved_revision", KitRevision.Type).Field("approved_revision_id").Unique(),
 	}
 }
 func (ReleaseKit) Indexes() []ent.Index {
@@ -55,6 +64,16 @@ func (KitRevision) Fields() []ent.Field {
 		field.String("failure_code").StorageKey("failureCode").Default(""),
 		field.Time("prepared_at").StorageKey("preparedAt").Optional().Nillable(),
 		field.Time("created_at").StorageKey("createdAt").Default(time.Now).Immutable(),
+	}
+}
+func (KitRevision) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.From("kit", ReleaseKit.Type).Ref("revisions").Field("kit_id").Unique().Required().Immutable(),
+		edge.From("release", Release.Type).Ref("kit_revisions").Field("release_id").Unique().Required().Immutable(),
+		edge.To("members", KitMember.Type),
+		edge.To("source_pins", KitSourcePin.Type),
+		edge.To("review_decisions", KitReviewDecision.Type),
+		edge.To("exports", KitExport.Type),
 	}
 }
 func (KitRevision) Indexes() []ent.Index {
@@ -87,6 +106,12 @@ func (KitArtifactRevision) Fields() []ent.Field {
 		field.Time("created_at").StorageKey("createdAt").Default(time.Now).Immutable(),
 	}
 }
+func (KitArtifactRevision) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.To("kit_members", KitMember.Type),
+		edge.To("artifact_claims", KitArtifactClaim.Type),
+	}
+}
 func (KitArtifactRevision) Indexes() []ent.Index {
 	return []ent.Index{index.Fields("organization_id", "id").Unique(), index.Fields("organization_id", "release_id", "id").Unique()}
 }
@@ -111,6 +136,15 @@ func (KitArtifactClaim) Fields() []ent.Field {
 		field.String("support_set_id").StorageKey("supportSetId").Optional().Nillable().Immutable(),
 		field.String("verification_id").StorageKey("verificationId").Optional().Nillable().Immutable(),
 		field.Time("created_at").StorageKey("createdAt").Default(time.Now).Immutable(),
+	}
+}
+func (KitArtifactClaim) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.From("artifact_revision", KitArtifactRevision.Type).Ref("artifact_claims").Field("artifact_revision_id").Unique().Required().Immutable(),
+		edge.From("claim", ReleaseClaim.Type).Ref("kit_artifact_claims").Field("claim_id").Unique().Required().Immutable(),
+		edge.From("claim_version", ReleaseClaimVersion.Type).Ref("kit_artifact_claims").Field("claim_version_id").Unique().Required().Immutable(),
+		edge.From("support_set", ClaimSupportSet.Type).Ref("kit_artifact_claims").Field("support_set_id").Unique().Immutable(),
+		edge.From("verification", ClaimVerification.Type).Ref("kit_artifact_claims").Field("verification_id").Unique().Immutable(),
 	}
 }
 func (KitArtifactClaim) Indexes() []ent.Index {
@@ -138,6 +172,12 @@ func (KitMember) Fields() []ent.Field {
 		field.Time("created_at").StorageKey("createdAt").Default(time.Now).Immutable(),
 	}
 }
+func (KitMember) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.From("kit_revision", KitRevision.Type).Ref("members").Field("kit_revision_id").Unique().Required().Immutable(),
+		edge.From("artifact_revision", KitArtifactRevision.Type).Ref("kit_members").Field("artifact_revision_id").Unique().Required().Immutable(),
+	}
+}
 func (KitMember) Indexes() []ent.Index {
 	return []ent.Index{index.Fields("organization_id", "kit_revision_id", "artifact_revision_id").Unique(), index.Fields("organization_id", "artifact_revision_id", "kit_revision_id")}
 }
@@ -160,6 +200,12 @@ func (KitSourcePin) Fields() []ent.Field {
 		field.Int64("acknowledged_sequence").StorageKey("acknowledgedSequence").NonNegative().Immutable(),
 		field.JSON("evidence_version_ids", []string{}).StorageKey("evidenceVersionIds").Immutable(),
 		field.Time("created_at").StorageKey("createdAt").Default(time.Now).Immutable(),
+	}
+}
+func (KitSourcePin) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.From("kit_revision", KitRevision.Type).Ref("source_pins").Field("kit_revision_id").Unique().Required().Immutable(),
+		edge.From("source", EvidenceSource.Type).Ref("kit_source_pins").Field("source_id").Unique().Required().Immutable(),
 	}
 }
 func (KitSourcePin) Indexes() []ent.Index {
@@ -194,6 +240,11 @@ func (KitReviewDecision) Fields() []ent.Field {
 		field.Time("created_at").StorageKey("createdAt").Default(time.Now).Immutable(),
 	}
 }
+func (KitReviewDecision) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.From("kit_revision", KitRevision.Type).Ref("review_decisions").Field("kit_revision_id").Unique().Required().Immutable(),
+	}
+}
 func (KitReviewDecision) Indexes() []ent.Index {
 	return []ent.Index{index.Fields("organization_id", "id").Unique(), index.Fields("organization_id", "release_id", "id").Unique(), index.Fields("organization_id", "kit_revision_id", "review_type", "created_at", "id")}
 }
@@ -220,6 +271,11 @@ func (KitExport) Fields() []ent.Field {
 		field.JSON("file_index", releasekits.PublicIndex{}).StorageKey("fileIndex"),
 		field.String("failure_code").StorageKey("failureCode").Default(""),
 		field.Time("created_at").StorageKey("createdAt").Default(time.Now).Immutable(),
+	}
+}
+func (KitExport) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.From("kit_revision", KitRevision.Type).Ref("exports").Field("kit_revision_id").Unique().Required().Immutable(),
 	}
 }
 func (KitExport) Indexes() []ent.Index {

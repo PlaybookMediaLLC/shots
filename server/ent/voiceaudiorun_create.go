@@ -13,6 +13,7 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/voiceaudiorun"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/voicenote"
 )
 
 // VoiceAudioRunCreate is the builder for creating a VoiceAudioRun entity.
@@ -189,6 +190,11 @@ func (_c *VoiceAudioRunCreate) SetID(v string) *VoiceAudioRunCreate {
 	return _c
 }
 
+// SetNote sets the "note" edge to the VoiceNote entity.
+func (_c *VoiceAudioRunCreate) SetNote(v *VoiceNote) *VoiceAudioRunCreate {
+	return _c.SetNoteID(v.ID)
+}
+
 // Mutation returns the VoiceAudioRunMutation object of the builder.
 func (_c *VoiceAudioRunCreate) Mutation() *VoiceAudioRunMutation {
 	return _c.mutation
@@ -302,6 +308,9 @@ func (_c *VoiceAudioRunCreate) check() error {
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
 		return &ValidationError{Name: "updated_at", err: errors.New(`ent: missing required field "VoiceAudioRun.updated_at"`)}
 	}
+	if len(_c.mutation.NoteIDs()) == 0 {
+		return &ValidationError{Name: "note", err: errors.New(`ent: missing required edge "VoiceAudioRun.note"`)}
+	}
 	return nil
 }
 
@@ -341,10 +350,6 @@ func (_c *VoiceAudioRunCreate) createSpec() (*VoiceAudioRun, *sqlgraph.CreateSpe
 	if value, ok := _c.mutation.OrganizationID(); ok {
 		_spec.SetField(voiceaudiorun.FieldOrganizationID, field.TypeString, value)
 		_node.OrganizationID = value
-	}
-	if value, ok := _c.mutation.NoteID(); ok {
-		_spec.SetField(voiceaudiorun.FieldNoteID, field.TypeString, value)
-		_node.NoteID = value
 	}
 	if value, ok := _c.mutation.RunIndex(); ok {
 		_spec.SetField(voiceaudiorun.FieldRunIndex, field.TypeInt, value)
@@ -401,6 +406,23 @@ func (_c *VoiceAudioRunCreate) createSpec() (*VoiceAudioRun, *sqlgraph.CreateSpe
 	if value, ok := _c.mutation.UpdatedAt(); ok {
 		_spec.SetField(voiceaudiorun.FieldUpdatedAt, field.TypeTime, value)
 		_node.UpdatedAt = value
+	}
+	if nodes := _c.mutation.NoteIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   voiceaudiorun.NoteTable,
+			Columns: []string{voiceaudiorun.NoteColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(voicenote.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.NoteID = nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
 	}
 	return _node, _spec
 }

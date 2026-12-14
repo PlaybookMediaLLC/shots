@@ -13,6 +13,8 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/claimsupport"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/claimsupportset"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/evidenceversion"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/releasefacts"
 )
 
@@ -112,6 +114,16 @@ func (_c *ClaimSupportCreate) SetID(v string) *ClaimSupportCreate {
 	return _c
 }
 
+// SetSupportSet sets the "support_set" edge to the ClaimSupportSet entity.
+func (_c *ClaimSupportCreate) SetSupportSet(v *ClaimSupportSet) *ClaimSupportCreate {
+	return _c.SetSupportSetID(v.ID)
+}
+
+// SetEvidenceVersion sets the "evidence_version" edge to the EvidenceVersion entity.
+func (_c *ClaimSupportCreate) SetEvidenceVersion(v *EvidenceVersion) *ClaimSupportCreate {
+	return _c.SetEvidenceVersionID(v.ID)
+}
+
 // Mutation returns the ClaimSupportMutation object of the builder.
 func (_c *ClaimSupportCreate) Mutation() *ClaimSupportMutation {
 	return _c.mutation
@@ -203,6 +215,12 @@ func (_c *ClaimSupportCreate) check() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
 		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "ClaimSupport.created_at"`)}
 	}
+	if len(_c.mutation.SupportSetIDs()) == 0 {
+		return &ValidationError{Name: "support_set", err: errors.New(`ent: missing required edge "ClaimSupport.support_set"`)}
+	}
+	if len(_c.mutation.EvidenceVersionIDs()) == 0 {
+		return &ValidationError{Name: "evidence_version", err: errors.New(`ent: missing required edge "ClaimSupport.evidence_version"`)}
+	}
 	return nil
 }
 
@@ -255,14 +273,6 @@ func (_c *ClaimSupportCreate) createSpec() (*ClaimSupport, *sqlgraph.CreateSpec)
 		_spec.SetField(claimsupport.FieldClaimVersionID, field.TypeString, value)
 		_node.ClaimVersionID = value
 	}
-	if value, ok := _c.mutation.SupportSetID(); ok {
-		_spec.SetField(claimsupport.FieldSupportSetID, field.TypeString, value)
-		_node.SupportSetID = value
-	}
-	if value, ok := _c.mutation.EvidenceVersionID(); ok {
-		_spec.SetField(claimsupport.FieldEvidenceVersionID, field.TypeString, value)
-		_node.EvidenceVersionID = value
-	}
 	if value, ok := _c.mutation.Relation(); ok {
 		_spec.SetField(claimsupport.FieldRelation, field.TypeEnum, value)
 		_node.Relation = value
@@ -282,6 +292,40 @@ func (_c *ClaimSupportCreate) createSpec() (*ClaimSupport, *sqlgraph.CreateSpec)
 	if value, ok := _c.mutation.CreatedAt(); ok {
 		_spec.SetField(claimsupport.FieldCreatedAt, field.TypeTime, value)
 		_node.CreatedAt = value
+	}
+	if nodes := _c.mutation.SupportSetIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   claimsupport.SupportSetTable,
+			Columns: []string{claimsupport.SupportSetColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(claimsupportset.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.SupportSetID = nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.EvidenceVersionIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   claimsupport.EvidenceVersionTable,
+			Columns: []string{claimsupport.EvidenceVersionColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(evidenceversion.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.EvidenceVersionID = nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
 	}
 	return _node, _spec
 }

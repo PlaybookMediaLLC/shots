@@ -9,6 +9,7 @@ import (
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/release"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releaseclaim"
 )
 
@@ -28,8 +29,55 @@ type ReleaseClaim struct {
 	// CurrentDecisionID holds the value of the "current_decision_id" field.
 	CurrentDecisionID *string `json:"current_decision_id,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
-	CreatedAt    time.Time `json:"created_at,omitempty"`
+	CreatedAt time.Time `json:"created_at,omitempty"`
+	// Edges holds the relations/edges for other nodes in the graph.
+	// The values are being populated by the ReleaseClaimQuery when eager-loading is set.
+	Edges        ReleaseClaimEdges `json:"edges"`
 	selectValues sql.SelectValues
+}
+
+// ReleaseClaimEdges holds the relations/edges for other nodes in the graph.
+type ReleaseClaimEdges struct {
+	// Release holds the value of the release edge.
+	Release *Release `json:"release,omitempty"`
+	// Versions holds the value of the versions edge.
+	Versions []*ReleaseClaimVersion `json:"versions,omitempty"`
+	// KitArtifactClaims holds the value of the kit_artifact_claims edge.
+	KitArtifactClaims []*KitArtifactClaim `json:"kit_artifact_claims,omitempty"`
+	// loadedTypes holds the information for reporting if a
+	// type was loaded (or requested) in eager-loading or not.
+	loadedTypes            [3]bool
+	namedVersions          map[string][]*ReleaseClaimVersion
+	namedKitArtifactClaims map[string][]*KitArtifactClaim
+}
+
+// ReleaseOrErr returns the Release value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e ReleaseClaimEdges) ReleaseOrErr() (*Release, error) {
+	if e.Release != nil {
+		return e.Release, nil
+	} else if e.loadedTypes[0] {
+		return nil, &NotFoundError{label: release.Label}
+	}
+	return nil, &NotLoadedError{edge: "release"}
+}
+
+// VersionsOrErr returns the Versions value or an error if the edge
+// was not loaded in eager-loading.
+func (e ReleaseClaimEdges) VersionsOrErr() ([]*ReleaseClaimVersion, error) {
+	if e.loadedTypes[1] {
+		return e.Versions, nil
+	}
+	return nil, &NotLoadedError{edge: "versions"}
+}
+
+// KitArtifactClaimsOrErr returns the KitArtifactClaims value or an error if the edge
+// was not loaded in eager-loading.
+func (e ReleaseClaimEdges) KitArtifactClaimsOrErr() ([]*KitArtifactClaim, error) {
+	if e.loadedTypes[2] {
+		return e.KitArtifactClaims, nil
+	}
+	return nil, &NotLoadedError{edge: "kit_artifact_claims"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -114,6 +162,21 @@ func (_m *ReleaseClaim) Value(name string) (ent.Value, error) {
 	return _m.selectValues.Get(name)
 }
 
+// QueryRelease queries the "release" edge of the ReleaseClaim entity.
+func (_m *ReleaseClaim) QueryRelease() *ReleaseQuery {
+	return NewReleaseClaimClient(_m.config).QueryRelease(_m)
+}
+
+// QueryVersions queries the "versions" edge of the ReleaseClaim entity.
+func (_m *ReleaseClaim) QueryVersions() *ReleaseClaimVersionQuery {
+	return NewReleaseClaimClient(_m.config).QueryVersions(_m)
+}
+
+// QueryKitArtifactClaims queries the "kit_artifact_claims" edge of the ReleaseClaim entity.
+func (_m *ReleaseClaim) QueryKitArtifactClaims() *KitArtifactClaimQuery {
+	return NewReleaseClaimClient(_m.config).QueryKitArtifactClaims(_m)
+}
+
 // Update returns a builder for updating this ReleaseClaim.
 // Note that you need to call ReleaseClaim.Unwrap() before calling this method if this ReleaseClaim
 // was returned from a transaction, and the transaction was committed or rolled back.
@@ -162,6 +225,54 @@ func (_m *ReleaseClaim) String() string {
 	builder.WriteString(_m.CreatedAt.Format(time.ANSIC))
 	builder.WriteByte(')')
 	return builder.String()
+}
+
+// NamedVersions returns the Versions named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *ReleaseClaim) NamedVersions(name string) ([]*ReleaseClaimVersion, error) {
+	if _m.Edges.namedVersions == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedVersions[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *ReleaseClaim) appendNamedVersions(name string, edges ...*ReleaseClaimVersion) {
+	if _m.Edges.namedVersions == nil {
+		_m.Edges.namedVersions = make(map[string][]*ReleaseClaimVersion)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedVersions[name] = []*ReleaseClaimVersion{}
+	} else {
+		_m.Edges.namedVersions[name] = append(_m.Edges.namedVersions[name], edges...)
+	}
+}
+
+// NamedKitArtifactClaims returns the KitArtifactClaims named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *ReleaseClaim) NamedKitArtifactClaims(name string) ([]*KitArtifactClaim, error) {
+	if _m.Edges.namedKitArtifactClaims == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedKitArtifactClaims[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *ReleaseClaim) appendNamedKitArtifactClaims(name string, edges ...*KitArtifactClaim) {
+	if _m.Edges.namedKitArtifactClaims == nil {
+		_m.Edges.namedKitArtifactClaims = make(map[string][]*KitArtifactClaim)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedKitArtifactClaims[name] = []*KitArtifactClaim{}
+	} else {
+		_m.Edges.namedKitArtifactClaims[name] = append(_m.Edges.namedKitArtifactClaims[name], edges...)
+	}
 }
 
 // ReleaseClaims is a parsable slice of ReleaseClaim.

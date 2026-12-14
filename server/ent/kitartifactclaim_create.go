@@ -12,7 +12,12 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/claimsupportset"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/claimverification"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitartifactclaim"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitartifactrevision"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releaseclaim"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releaseclaimversion"
 )
 
 // KitArtifactClaimCreate is the builder for creating a KitArtifactClaim entity.
@@ -107,6 +112,31 @@ func (_c *KitArtifactClaimCreate) SetID(v string) *KitArtifactClaimCreate {
 	return _c
 }
 
+// SetArtifactRevision sets the "artifact_revision" edge to the KitArtifactRevision entity.
+func (_c *KitArtifactClaimCreate) SetArtifactRevision(v *KitArtifactRevision) *KitArtifactClaimCreate {
+	return _c.SetArtifactRevisionID(v.ID)
+}
+
+// SetClaim sets the "claim" edge to the ReleaseClaim entity.
+func (_c *KitArtifactClaimCreate) SetClaim(v *ReleaseClaim) *KitArtifactClaimCreate {
+	return _c.SetClaimID(v.ID)
+}
+
+// SetClaimVersion sets the "claim_version" edge to the ReleaseClaimVersion entity.
+func (_c *KitArtifactClaimCreate) SetClaimVersion(v *ReleaseClaimVersion) *KitArtifactClaimCreate {
+	return _c.SetClaimVersionID(v.ID)
+}
+
+// SetSupportSet sets the "support_set" edge to the ClaimSupportSet entity.
+func (_c *KitArtifactClaimCreate) SetSupportSet(v *ClaimSupportSet) *KitArtifactClaimCreate {
+	return _c.SetSupportSetID(v.ID)
+}
+
+// SetVerification sets the "verification" edge to the ClaimVerification entity.
+func (_c *KitArtifactClaimCreate) SetVerification(v *ClaimVerification) *KitArtifactClaimCreate {
+	return _c.SetVerificationID(v.ID)
+}
+
 // Mutation returns the KitArtifactClaimMutation object of the builder.
 func (_c *KitArtifactClaimCreate) Mutation() *KitArtifactClaimMutation {
 	return _c.mutation
@@ -177,6 +207,15 @@ func (_c *KitArtifactClaimCreate) check() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
 		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "KitArtifactClaim.created_at"`)}
 	}
+	if len(_c.mutation.ArtifactRevisionIDs()) == 0 {
+		return &ValidationError{Name: "artifact_revision", err: errors.New(`ent: missing required edge "KitArtifactClaim.artifact_revision"`)}
+	}
+	if len(_c.mutation.ClaimIDs()) == 0 {
+		return &ValidationError{Name: "claim", err: errors.New(`ent: missing required edge "KitArtifactClaim.claim"`)}
+	}
+	if len(_c.mutation.ClaimVersionIDs()) == 0 {
+		return &ValidationError{Name: "claim_version", err: errors.New(`ent: missing required edge "KitArtifactClaim.claim_version"`)}
+	}
 	return nil
 }
 
@@ -221,33 +260,98 @@ func (_c *KitArtifactClaimCreate) createSpec() (*KitArtifactClaim, *sqlgraph.Cre
 		_spec.SetField(kitartifactclaim.FieldReleaseID, field.TypeString, value)
 		_node.ReleaseID = value
 	}
-	if value, ok := _c.mutation.ArtifactRevisionID(); ok {
-		_spec.SetField(kitartifactclaim.FieldArtifactRevisionID, field.TypeString, value)
-		_node.ArtifactRevisionID = value
-	}
 	if value, ok := _c.mutation.NodeID(); ok {
 		_spec.SetField(kitartifactclaim.FieldNodeID, field.TypeString, value)
 		_node.NodeID = value
 	}
-	if value, ok := _c.mutation.ClaimID(); ok {
-		_spec.SetField(kitartifactclaim.FieldClaimID, field.TypeString, value)
-		_node.ClaimID = value
-	}
-	if value, ok := _c.mutation.ClaimVersionID(); ok {
-		_spec.SetField(kitartifactclaim.FieldClaimVersionID, field.TypeString, value)
-		_node.ClaimVersionID = value
-	}
-	if value, ok := _c.mutation.SupportSetID(); ok {
-		_spec.SetField(kitartifactclaim.FieldSupportSetID, field.TypeString, value)
-		_node.SupportSetID = &value
-	}
-	if value, ok := _c.mutation.VerificationID(); ok {
-		_spec.SetField(kitartifactclaim.FieldVerificationID, field.TypeString, value)
-		_node.VerificationID = &value
-	}
 	if value, ok := _c.mutation.CreatedAt(); ok {
 		_spec.SetField(kitartifactclaim.FieldCreatedAt, field.TypeTime, value)
 		_node.CreatedAt = value
+	}
+	if nodes := _c.mutation.ArtifactRevisionIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   kitartifactclaim.ArtifactRevisionTable,
+			Columns: []string{kitartifactclaim.ArtifactRevisionColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(kitartifactrevision.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.ArtifactRevisionID = nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.ClaimIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   kitartifactclaim.ClaimTable,
+			Columns: []string{kitartifactclaim.ClaimColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(releaseclaim.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.ClaimID = nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.ClaimVersionIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   kitartifactclaim.ClaimVersionTable,
+			Columns: []string{kitartifactclaim.ClaimVersionColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(releaseclaimversion.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.ClaimVersionID = nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.SupportSetIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   kitartifactclaim.SupportSetTable,
+			Columns: []string{kitartifactclaim.SupportSetColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(claimsupportset.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.SupportSetID = &nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.VerificationIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   kitartifactclaim.VerificationTable,
+			Columns: []string{kitartifactclaim.VerificationColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(claimverification.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.VerificationID = &nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
 	}
 	return _node, _spec
 }

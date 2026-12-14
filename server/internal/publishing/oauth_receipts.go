@@ -13,6 +13,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/schema"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/socialoauthstart"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/socialset"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/socialplatform"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/tenantctx"
 )
@@ -142,23 +143,19 @@ func lockOAuthStart(ctx context.Context, tx *ent.Tx, actor Actor, sessionID, sta
 	if err := lockOAuthAuthority(ctx, tx, actor, sessionID); err != nil {
 		return nil, err
 	}
-	var found bool
-	err := tx.PlatformQuery(ctx, `SELECT state FROM social_oauth_start WHERE state=$1 AND "organizationId"=$2 AND "userId"=$3 AND "sessionId"=$4 AND provider=$5 FOR UPDATE`,
-		[]any{state, actor.Organization, actor.UserID, sessionID, provider}, func(row entsql.ColumnScanner) error {
-			var id string
-			if err := row.Scan(&id); err != nil {
-				return err
-			}
-			found = true
-			return nil
-		})
-	if err != nil {
-		return nil, err
-	}
-	if !found {
+	start, err := tx.SocialOAuthStart.Query().
+		Where(
+			socialoauthstart.ID(state),
+			socialoauthstart.OrganizationID(actor.Organization),
+			socialoauthstart.UserID(actor.UserID),
+			socialoauthstart.SessionID(sessionID),
+			socialoauthstart.Provider(provider),
+		).
+		ForUpdate().
+		Only(ctx)
+	if ent.IsNotFound(err) {
 		return nil, ErrNotFound
 	}
-	start, err := tx.SocialOAuthStart.Get(ctx, state)
 	if err != nil {
 		return nil, err
 	}
@@ -168,7 +165,10 @@ func lockOAuthStart(ctx context.Context, tx *ent.Tx, actor Actor, sessionID, sta
 	setID := oauthTargetSet(start)
 	if setID != nil {
 		// Settings edits and ownership changes take the same row lock.
-		if err := tx.PlatformQuery(ctx, `SELECT id FROM social_set WHERE id=$1 AND "organizationId"=$2 FOR UPDATE`, []any{*setID, actor.Organization}, func(row entsql.ColumnScanner) error { var id string; return row.Scan(&id) }); err != nil {
+		if _, err := tx.SocialSet.Query().
+			Where(socialset.ID(*setID), socialset.OrganizationID(actor.Organization)).
+			ForUpdate().
+			IDs(ctx); err != nil {
 			return nil, err
 		}
 	}
@@ -194,30 +194,30 @@ func oauthAttemptCurrent(start *ent.SocialOAuthStart) bool {
 // ambiguous provider error leaves EXCHANGING, which must never be auto-retried.
 func (r *Repository) ClaimOAuthExchange(ctx context.Context, actor Actor, sessionID, state, provider string) (*schema.SocialOAuthExchange, error) {
 	ctx = ensureTenantViewer(ctx, actor.Organization, &actor, sessionID)
-	tx, err := r.client.Tx(ctx)
-	if err != nil {
-		return nil, err
-	}
-	defer tx.Rollback()
-	start, err := lockOAuthStart(ctx, tx, actor, sessionID, state, provider)
-	if err != nil {
-		return nil, err
-	}
-	switch start.ExchangeStatus {
-	case socialoauthstart.ExchangeStatusEXCHANGED, socialoauthstart.ExchangeStatusCOMPLETED:
-		if start.ExchangeReceipt.ID == "" {
-			return nil, ErrConflict
+	var existing *schema.SocialOAuthExchange
+	err := database.WithTx(ctx, r.client, func(tx *ent.Tx) error {
+		start, err := lockOAuthStart(ctx, tx, actor, sessionID, state, provider)
+		if err != nil {
+			return err
 		}
-		receipt := start.ExchangeReceipt
-		receipt.Completed = start.ExchangeStatus == socialoauthstart.ExchangeStatusCOMPLETED
-		return &receipt, tx.Commit()
-	case socialoauthstart.ExchangeStatusEXCHANGING:
-		return nil, ErrOAuthExchangeUncertain
-	}
-	if err := tx.SocialOAuthStart.UpdateOneID(state).SetExchangeStatus(socialoauthstart.ExchangeStatusEXCHANGING).Exec(ctx); err != nil {
+		switch start.ExchangeStatus {
+		case socialoauthstart.ExchangeStatusEXCHANGED, socialoauthstart.ExchangeStatusCOMPLETED:
+			if start.ExchangeReceipt.ID == "" {
+				return ErrConflict
+			}
+			receipt := start.ExchangeReceipt
+			receipt.Completed = start.ExchangeStatus == socialoauthstart.ExchangeStatusCOMPLETED
+			existing = &receipt
+			return nil
+		case socialoauthstart.ExchangeStatusEXCHANGING:
+			return ErrOAuthExchangeUncertain
+		}
+		return tx.SocialOAuthStart.UpdateOneID(state).SetExchangeStatus(socialoauthstart.ExchangeStatusEXCHANGING).Exec(ctx)
+	})
+	if err != nil {
 		return nil, err
 	}
-	return nil, tx.Commit()
+	return existing, nil
 }
 
 // SaveOAuthExchange stores safe identity evidence before the product connection
@@ -236,29 +236,23 @@ func (r *Repository) SaveOAuthExchange(ctx context.Context, actor Actor, session
 			return ErrConflict
 		}
 	}
-	tx, err := r.client.Tx(ctx)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	start, err := lockOAuthStart(ctx, tx, actor, sessionID, state, provider)
-	if err != nil {
-		return err
-	}
-	if start.ExchangeStatus != socialoauthstart.ExchangeStatusEXCHANGING {
-		return ErrConflict
-	}
-	if start.ExpectedConnectionID != nil {
-		expected, err := tx.ChannelConnection.Query().Where(channelconnection.ID(*start.ExpectedConnectionID), channelconnection.OrganizationID(actor.Organization)).Only(ctx)
+	return database.WithTx(ctx, r.client, func(tx *ent.Tx) error {
+		start, err := lockOAuthStart(ctx, tx, actor, sessionID, state, provider)
 		if err != nil {
 			return err
 		}
-		if expected.ExternalAccountID != result.ID || socialplatform.Adapter(expected.Platform) != provider {
-			return ErrOAuthIdentityMismatch
+		if start.ExchangeStatus != socialoauthstart.ExchangeStatusEXCHANGING {
+			return ErrConflict
 		}
-	}
-	if err := tx.SocialOAuthStart.UpdateOneID(state).SetExchangeReceipt(result).SetExchangeStatus(socialoauthstart.ExchangeStatusEXCHANGED).Exec(ctx); err != nil {
-		return err
-	}
-	return tx.Commit()
+		if start.ExpectedConnectionID != nil {
+			expected, err := tx.ChannelConnection.Query().Where(channelconnection.ID(*start.ExpectedConnectionID), channelconnection.OrganizationID(actor.Organization)).Only(ctx)
+			if err != nil {
+				return err
+			}
+			if expected.ExternalAccountID != result.ID || socialplatform.Adapter(expected.Platform) != provider {
+				return ErrOAuthIdentityMismatch
+			}
+		}
+		return tx.SocialOAuthStart.UpdateOneID(state).SetExchangeReceipt(result).SetExchangeStatus(socialoauthstart.ExchangeStatusEXCHANGED).Exec(ctx)
+	})
 }

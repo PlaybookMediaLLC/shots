@@ -10,6 +10,7 @@ import (
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/webhookdelivery"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/webhooksubscription"
 )
 
 // WebhookDelivery is the model entity for the WebhookDelivery schema.
@@ -46,8 +47,43 @@ type WebhookDelivery struct {
 	// CreatedAt holds the value of the "created_at" field.
 	CreatedAt time.Time `json:"created_at,omitempty"`
 	// UpdatedAt holds the value of the "updated_at" field.
-	UpdatedAt    time.Time `json:"updated_at,omitempty"`
+	UpdatedAt time.Time `json:"updated_at,omitempty"`
+	// Edges holds the relations/edges for other nodes in the graph.
+	// The values are being populated by the WebhookDeliveryQuery when eager-loading is set.
+	Edges        WebhookDeliveryEdges `json:"edges"`
 	selectValues sql.SelectValues
+}
+
+// WebhookDeliveryEdges holds the relations/edges for other nodes in the graph.
+type WebhookDeliveryEdges struct {
+	// Subscription holds the value of the subscription edge.
+	Subscription *WebhookSubscription `json:"subscription,omitempty"`
+	// DeliveryAttempts holds the value of the delivery_attempts edge.
+	DeliveryAttempts []*WebhookDeliveryAttempt `json:"delivery_attempts,omitempty"`
+	// loadedTypes holds the information for reporting if a
+	// type was loaded (or requested) in eager-loading or not.
+	loadedTypes           [2]bool
+	namedDeliveryAttempts map[string][]*WebhookDeliveryAttempt
+}
+
+// SubscriptionOrErr returns the Subscription value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e WebhookDeliveryEdges) SubscriptionOrErr() (*WebhookSubscription, error) {
+	if e.Subscription != nil {
+		return e.Subscription, nil
+	} else if e.loadedTypes[0] {
+		return nil, &NotFoundError{label: webhooksubscription.Label}
+	}
+	return nil, &NotLoadedError{edge: "subscription"}
+}
+
+// DeliveryAttemptsOrErr returns the DeliveryAttempts value or an error if the edge
+// was not loaded in eager-loading.
+func (e WebhookDeliveryEdges) DeliveryAttemptsOrErr() ([]*WebhookDeliveryAttempt, error) {
+	if e.loadedTypes[1] {
+		return e.DeliveryAttempts, nil
+	}
+	return nil, &NotLoadedError{edge: "delivery_attempts"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -191,6 +227,16 @@ func (_m *WebhookDelivery) Value(name string) (ent.Value, error) {
 	return _m.selectValues.Get(name)
 }
 
+// QuerySubscription queries the "subscription" edge of the WebhookDelivery entity.
+func (_m *WebhookDelivery) QuerySubscription() *WebhookSubscriptionQuery {
+	return NewWebhookDeliveryClient(_m.config).QuerySubscription(_m)
+}
+
+// QueryDeliveryAttempts queries the "delivery_attempts" edge of the WebhookDelivery entity.
+func (_m *WebhookDelivery) QueryDeliveryAttempts() *WebhookDeliveryAttemptQuery {
+	return NewWebhookDeliveryClient(_m.config).QueryDeliveryAttempts(_m)
+}
+
 // Update returns a builder for updating this WebhookDelivery.
 // Note that you need to call WebhookDelivery.Unwrap() before calling this method if this WebhookDelivery
 // was returned from a transaction, and the transaction was committed or rolled back.
@@ -268,6 +314,30 @@ func (_m *WebhookDelivery) String() string {
 	builder.WriteString(_m.UpdatedAt.Format(time.ANSIC))
 	builder.WriteByte(')')
 	return builder.String()
+}
+
+// NamedDeliveryAttempts returns the DeliveryAttempts named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *WebhookDelivery) NamedDeliveryAttempts(name string) ([]*WebhookDeliveryAttempt, error) {
+	if _m.Edges.namedDeliveryAttempts == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedDeliveryAttempts[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *WebhookDelivery) appendNamedDeliveryAttempts(name string, edges ...*WebhookDeliveryAttempt) {
+	if _m.Edges.namedDeliveryAttempts == nil {
+		_m.Edges.namedDeliveryAttempts = make(map[string][]*WebhookDeliveryAttempt)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedDeliveryAttempts[name] = []*WebhookDeliveryAttempt{}
+	} else {
+		_m.Edges.namedDeliveryAttempts[name] = append(_m.Edges.namedDeliveryAttempts[name], edges...)
+	}
 }
 
 // WebhookDeliveries is a parsable slice of WebhookDelivery.

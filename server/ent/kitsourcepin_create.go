@@ -12,6 +12,8 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/evidencesource"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitrevision"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitsourcepin"
 )
 
@@ -77,6 +79,16 @@ func (_c *KitSourcePinCreate) SetNillableCreatedAt(v *time.Time) *KitSourcePinCr
 func (_c *KitSourcePinCreate) SetID(v string) *KitSourcePinCreate {
 	_c.mutation.SetID(v)
 	return _c
+}
+
+// SetKitRevision sets the "kit_revision" edge to the KitRevision entity.
+func (_c *KitSourcePinCreate) SetKitRevision(v *KitRevision) *KitSourcePinCreate {
+	return _c.SetKitRevisionID(v.ID)
+}
+
+// SetSource sets the "source" edge to the EvidenceSource entity.
+func (_c *KitSourcePinCreate) SetSource(v *EvidenceSource) *KitSourcePinCreate {
+	return _c.SetSourceID(v.ID)
 }
 
 // Mutation returns the KitSourcePinMutation object of the builder.
@@ -154,6 +166,12 @@ func (_c *KitSourcePinCreate) check() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
 		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "KitSourcePin.created_at"`)}
 	}
+	if len(_c.mutation.KitRevisionIDs()) == 0 {
+		return &ValidationError{Name: "kit_revision", err: errors.New(`ent: missing required edge "KitSourcePin.kit_revision"`)}
+	}
+	if len(_c.mutation.SourceIDs()) == 0 {
+		return &ValidationError{Name: "source", err: errors.New(`ent: missing required edge "KitSourcePin.source"`)}
+	}
 	return nil
 }
 
@@ -198,14 +216,6 @@ func (_c *KitSourcePinCreate) createSpec() (*KitSourcePin, *sqlgraph.CreateSpec)
 		_spec.SetField(kitsourcepin.FieldReleaseID, field.TypeString, value)
 		_node.ReleaseID = value
 	}
-	if value, ok := _c.mutation.KitRevisionID(); ok {
-		_spec.SetField(kitsourcepin.FieldKitRevisionID, field.TypeString, value)
-		_node.KitRevisionID = value
-	}
-	if value, ok := _c.mutation.SourceID(); ok {
-		_spec.SetField(kitsourcepin.FieldSourceID, field.TypeString, value)
-		_node.SourceID = value
-	}
 	if value, ok := _c.mutation.AcknowledgedSequence(); ok {
 		_spec.SetField(kitsourcepin.FieldAcknowledgedSequence, field.TypeInt64, value)
 		_node.AcknowledgedSequence = value
@@ -217,6 +227,40 @@ func (_c *KitSourcePinCreate) createSpec() (*KitSourcePin, *sqlgraph.CreateSpec)
 	if value, ok := _c.mutation.CreatedAt(); ok {
 		_spec.SetField(kitsourcepin.FieldCreatedAt, field.TypeTime, value)
 		_node.CreatedAt = value
+	}
+	if nodes := _c.mutation.KitRevisionIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   kitsourcepin.KitRevisionTable,
+			Columns: []string{kitsourcepin.KitRevisionColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(kitrevision.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.KitRevisionID = nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.SourceIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   kitsourcepin.SourceTable,
+			Columns: []string{kitsourcepin.SourceColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(evidencesource.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.SourceID = nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
 	}
 	return _node, _spec
 }

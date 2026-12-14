@@ -13,6 +13,7 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitexport"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitrevision"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/releasekits"
 )
 
@@ -170,6 +171,11 @@ func (_c *KitExportCreate) SetID(v string) *KitExportCreate {
 	return _c
 }
 
+// SetKitRevision sets the "kit_revision" edge to the KitRevision entity.
+func (_c *KitExportCreate) SetKitRevision(v *KitRevision) *KitExportCreate {
+	return _c.SetKitRevisionID(v.ID)
+}
+
 // Mutation returns the KitExportMutation object of the builder.
 func (_c *KitExportCreate) Mutation() *KitExportMutation {
 	return _c.mutation
@@ -286,6 +292,9 @@ func (_c *KitExportCreate) check() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
 		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "KitExport.created_at"`)}
 	}
+	if len(_c.mutation.KitRevisionIDs()) == 0 {
+		return &ValidationError{Name: "kit_revision", err: errors.New(`ent: missing required edge "KitExport.kit_revision"`)}
+	}
 	return nil
 }
 
@@ -330,10 +339,6 @@ func (_c *KitExportCreate) createSpec() (*KitExport, *sqlgraph.CreateSpec) {
 		_spec.SetField(kitexport.FieldReleaseID, field.TypeString, value)
 		_node.ReleaseID = value
 	}
-	if value, ok := _c.mutation.KitRevisionID(); ok {
-		_spec.SetField(kitexport.FieldKitRevisionID, field.TypeString, value)
-		_node.KitRevisionID = value
-	}
 	if value, ok := _c.mutation.AudienceIds(); ok {
 		_spec.SetField(kitexport.FieldAudienceIds, field.TypeJSON, value)
 		_node.AudienceIds = value
@@ -377,6 +382,23 @@ func (_c *KitExportCreate) createSpec() (*KitExport, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.CreatedAt(); ok {
 		_spec.SetField(kitexport.FieldCreatedAt, field.TypeTime, value)
 		_node.CreatedAt = value
+	}
+	if nodes := _c.mutation.KitRevisionIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   kitexport.KitRevisionTable,
+			Columns: []string{kitexport.KitRevisionColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(kitrevision.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.KitRevisionID = nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
 	}
 	return _node, _spec
 }

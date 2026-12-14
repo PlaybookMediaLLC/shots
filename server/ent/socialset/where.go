@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"entgo.io/ent/dialect/sql"
+	"entgo.io/ent/dialect/sql/sqlgraph"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
 )
 
@@ -1127,6 +1128,144 @@ func DeletedAtIsNil() predicate.SocialSet {
 // DeletedAtNotNil applies the NotNil predicate on the "deleted_at" field.
 func DeletedAtNotNil() predicate.SocialSet {
 	return predicate.SocialSet(sql.FieldNotNull(FieldDeletedAt))
+}
+
+// HasChannelConnections applies the HasEdge predicate on the "channel_connections" edge.
+func HasChannelConnections() predicate.SocialSet {
+	return predicate.SocialSet(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, ChannelConnectionsTable, ChannelConnectionsColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasChannelConnectionsWith applies the HasEdge predicate on the "channel_connections" edge with a given conditions (other predicates).
+func HasChannelConnectionsWith(preds ...predicate.ChannelConnection) predicate.SocialSet {
+	return predicate.SocialSet(func(s *sql.Selector) {
+		step := newChannelConnectionsStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasScheduledPosts applies the HasEdge predicate on the "scheduled_posts" edge.
+func HasScheduledPosts() predicate.SocialSet {
+	return predicate.SocialSet(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, ScheduledPostsTable, ScheduledPostsColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasScheduledPostsWith applies the HasEdge predicate on the "scheduled_posts" edge with a given conditions (other predicates).
+func HasScheduledPostsWith(preds ...predicate.ScheduledPost) predicate.SocialSet {
+	return predicate.SocialSet(func(s *sql.Selector) {
+		step := newScheduledPostsStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasContentDrafts applies the HasEdge predicate on the "content_drafts" edge.
+func HasContentDrafts() predicate.SocialSet {
+	return predicate.SocialSet(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, ContentDraftsTable, ContentDraftsColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasContentDraftsWith applies the HasEdge predicate on the "content_drafts" edge with a given conditions (other predicates).
+func HasContentDraftsWith(preds ...predicate.ContentDraft) predicate.SocialSet {
+	return predicate.SocialSet(func(s *sql.Selector) {
+		step := newContentDraftsStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasDraftTags applies the HasEdge predicate on the "draft_tags" edge.
+func HasDraftTags() predicate.SocialSet {
+	return predicate.SocialSet(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, DraftTagsTable, DraftTagsColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasDraftTagsWith applies the HasEdge predicate on the "draft_tags" edge with a given conditions (other predicates).
+func HasDraftTagsWith(preds ...predicate.ContentDraftTag) predicate.SocialSet {
+	return predicate.SocialSet(func(s *sql.Selector) {
+		step := newDraftTagsStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasDraftFinishers applies the HasEdge predicate on the "draft_finishers" edge.
+func HasDraftFinishers() predicate.SocialSet {
+	return predicate.SocialSet(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, DraftFinishersTable, DraftFinishersColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasDraftFinishersWith applies the HasEdge predicate on the "draft_finishers" edge with a given conditions (other predicates).
+func HasDraftFinishersWith(preds ...predicate.ContentDraftFinisher) predicate.SocialSet {
+	return predicate.SocialSet(func(s *sql.Selector) {
+		step := newDraftFinishersStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasWritingSamples applies the HasEdge predicate on the "writing_samples" edge.
+func HasWritingSamples() predicate.SocialSet {
+	return predicate.SocialSet(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, WritingSamplesTable, WritingSamplesColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasWritingSamplesWith applies the HasEdge predicate on the "writing_samples" edge with a given conditions (other predicates).
+func HasWritingSamplesWith(preds ...predicate.SocialSetWritingSample) predicate.SocialSet {
+	return predicate.SocialSet(func(s *sql.Selector) {
+		step := newWritingSamplesStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
 }
 
 // And groups predicates with the AND operator between them.

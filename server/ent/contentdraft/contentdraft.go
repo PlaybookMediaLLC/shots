@@ -8,6 +8,7 @@ import (
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
+	"entgo.io/ent/dialect/sql/sqlgraph"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/schema"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/draftdoc"
 )
@@ -103,8 +104,62 @@ const (
 	FieldCreatedByUserID = "createdByUserId"
 	// FieldUpdatedByUserID holds the string denoting the updated_by_user_id field in the database.
 	FieldUpdatedByUserID = "updatedByUserId"
+	// EdgeSocialSet holds the string denoting the social_set edge name in mutations.
+	EdgeSocialSet = "social_set"
+	// EdgeCampaign holds the string denoting the campaign edge name in mutations.
+	EdgeCampaign = "campaign"
+	// EdgeRelease holds the string denoting the release edge name in mutations.
+	EdgeRelease = "release"
+	// EdgeCampaignPost holds the string denoting the campaign_post edge name in mutations.
+	EdgeCampaignPost = "campaign_post"
+	// EdgeRevisions holds the string denoting the revisions edge name in mutations.
+	EdgeRevisions = "revisions"
+	// EdgeScheduledPosts holds the string denoting the scheduled_posts edge name in mutations.
+	EdgeScheduledPosts = "scheduled_posts"
 	// Table holds the table name of the contentdraft in the database.
 	Table = "content_draft"
+	// SocialSetTable is the table that holds the social_set relation/edge.
+	SocialSetTable = "content_draft"
+	// SocialSetInverseTable is the table name for the SocialSet entity.
+	// It exists in this package in order to avoid circular dependency with the "socialset" package.
+	SocialSetInverseTable = "social_set"
+	// SocialSetColumn is the table column denoting the social_set relation/edge.
+	SocialSetColumn = "socialSetId"
+	// CampaignTable is the table that holds the campaign relation/edge.
+	CampaignTable = "content_draft"
+	// CampaignInverseTable is the table name for the Campaign entity.
+	// It exists in this package in order to avoid circular dependency with the "campaign" package.
+	CampaignInverseTable = "campaign"
+	// CampaignColumn is the table column denoting the campaign relation/edge.
+	CampaignColumn = "campaignId"
+	// ReleaseTable is the table that holds the release relation/edge.
+	ReleaseTable = "content_draft"
+	// ReleaseInverseTable is the table name for the Release entity.
+	// It exists in this package in order to avoid circular dependency with the "release" package.
+	ReleaseInverseTable = "release"
+	// ReleaseColumn is the table column denoting the release relation/edge.
+	ReleaseColumn = "releaseId"
+	// CampaignPostTable is the table that holds the campaign_post relation/edge.
+	CampaignPostTable = "content_draft"
+	// CampaignPostInverseTable is the table name for the CampaignPost entity.
+	// It exists in this package in order to avoid circular dependency with the "campaignpost" package.
+	CampaignPostInverseTable = "campaign_post"
+	// CampaignPostColumn is the table column denoting the campaign_post relation/edge.
+	CampaignPostColumn = "campaignPostId"
+	// RevisionsTable is the table that holds the revisions relation/edge.
+	RevisionsTable = "content_draft_revision"
+	// RevisionsInverseTable is the table name for the ContentDraftRevision entity.
+	// It exists in this package in order to avoid circular dependency with the "contentdraftrevision" package.
+	RevisionsInverseTable = "content_draft_revision"
+	// RevisionsColumn is the table column denoting the revisions relation/edge.
+	RevisionsColumn = "contentDraftId"
+	// ScheduledPostsTable is the table that holds the scheduled_posts relation/edge.
+	ScheduledPostsTable = "scheduled_post"
+	// ScheduledPostsInverseTable is the table name for the ScheduledPost entity.
+	// It exists in this package in order to avoid circular dependency with the "scheduledpost" package.
+	ScheduledPostsInverseTable = "scheduled_post"
+	// ScheduledPostsColumn is the table column denoting the scheduled_posts relation/edge.
+	ScheduledPostsColumn = "contentDraftId"
 )
 
 // Columns holds all SQL columns for contentdraft fields.
@@ -452,4 +507,102 @@ func ByCreatedByUserID(opts ...sql.OrderTermOption) OrderOption {
 // ByUpdatedByUserID orders the results by the updated_by_user_id field.
 func ByUpdatedByUserID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldUpdatedByUserID, opts...).ToFunc()
+}
+
+// BySocialSetField orders the results by social_set field.
+func BySocialSetField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newSocialSetStep(), sql.OrderByField(field, opts...))
+	}
+}
+
+// ByCampaignField orders the results by campaign field.
+func ByCampaignField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newCampaignStep(), sql.OrderByField(field, opts...))
+	}
+}
+
+// ByReleaseField orders the results by release field.
+func ByReleaseField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newReleaseStep(), sql.OrderByField(field, opts...))
+	}
+}
+
+// ByCampaignPostField orders the results by campaign_post field.
+func ByCampaignPostField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newCampaignPostStep(), sql.OrderByField(field, opts...))
+	}
+}
+
+// ByRevisionsCount orders the results by revisions count.
+func ByRevisionsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newRevisionsStep(), opts...)
+	}
+}
+
+// ByRevisions orders the results by revisions terms.
+func ByRevisions(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newRevisionsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByScheduledPostsCount orders the results by scheduled_posts count.
+func ByScheduledPostsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newScheduledPostsStep(), opts...)
+	}
+}
+
+// ByScheduledPosts orders the results by scheduled_posts terms.
+func ByScheduledPosts(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newScheduledPostsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+func newSocialSetStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(SocialSetInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.M2O, true, SocialSetTable, SocialSetColumn),
+	)
+}
+func newCampaignStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(CampaignInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.M2O, true, CampaignTable, CampaignColumn),
+	)
+}
+func newReleaseStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(ReleaseInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.M2O, true, ReleaseTable, ReleaseColumn),
+	)
+}
+func newCampaignPostStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(CampaignPostInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.M2O, true, CampaignPostTable, CampaignPostColumn),
+	)
+}
+func newRevisionsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(RevisionsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, RevisionsTable, RevisionsColumn),
+	)
+}
+func newScheduledPostsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(ScheduledPostsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, ScheduledPostsTable, ScheduledPostsColumn),
+	)
 }

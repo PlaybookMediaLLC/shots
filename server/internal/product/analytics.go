@@ -6,18 +6,21 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
-	"entgo.io/ent/dialect/sql"
 	"fmt"
 	"math"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
+	"entgo.io/ent/dialect/sql"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/analyticsaccount"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/analyticspost"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/analyticssnapshot"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/channelconnection"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database/paging"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publishing"
 	"github.com/lucsky/cuid"
 )
@@ -271,52 +274,51 @@ func (c *Configuration) UpdateAnalyticsSettings(ctx context.Context, actor Actor
 	if input.Version != row.Version {
 		return nil, publishing.ErrConflict
 	}
-	tx, err := c.client.Tx(ctx)
-	if err != nil {
-		return nil, err
-	}
-	defer tx.Rollback()
-	update := tx.AnalyticsAccount.Update().Where(analyticsaccount.ID(id), analyticsaccount.OrganizationID(actor.OrganizationID), analyticsaccount.Version(input.Version)).AddVersion(1)
-	switch input.Action {
-	case "enable":
-		token := make([]byte, 24)
-		if _, err = rand.Read(token); err != nil {
-			return nil, err
+	var saved *ent.AnalyticsAccount
+	if err := database.WithTx(ctx, c.client, func(tx *ent.Tx) error {
+		update := tx.AnalyticsAccount.Update().Where(analyticsaccount.ID(id), analyticsaccount.OrganizationID(actor.OrganizationID), analyticsaccount.Version(input.Version)).AddVersion(1)
+		switch input.Action {
+		case "enable":
+			token := make([]byte, 24)
+			if _, err = rand.Read(token); err != nil {
+				return err
+			}
+			update.SetPublicToken(base64.RawURLEncoding.EncodeToString(token))
+		case "revoke":
+			update.ClearPublicToken()
+		case "goal":
+			if input.Goal == nil || !oneOf(input.Goal.Cadence, "daily", "weekly") {
+				return invalid("Choose a daily or weekly goal.")
+			}
+			zone, e := time.LoadLocation(input.Goal.TimeZone)
+			if input.Goal.TimeZone == "" || e != nil {
+				return invalid("Choose the goal's IANA timezone.")
+			}
+			input.Goal.EffectiveDate = time.Now().In(zone).Format("2006-01-02")
+			data := map[string]any{}
+			b, _ := json.Marshal(input.Goal)
+			_ = json.Unmarshal(b, &data)
+			update.SetGoal(data)
+		default:
+			return invalid("Choose goal, enable or revoke.")
 		}
-		update.SetPublicToken(base64.RawURLEncoding.EncodeToString(token))
-	case "revoke":
-		update.ClearPublicToken()
-	case "goal":
-		if input.Goal == nil || !oneOf(input.Goal.Cadence, "daily", "weekly") {
-			return nil, invalid("Choose a daily or weekly goal.")
+		count, err := update.Save(ctx)
+		if err != nil {
+			return err
 		}
-		zone, e := time.LoadLocation(input.Goal.TimeZone)
-		if input.Goal.TimeZone == "" || e != nil {
-			return nil, invalid("Choose the goal's IANA timezone.")
+		if count != 1 {
+			return publishing.ErrConflict
 		}
-		input.Goal.EffectiveDate = time.Now().In(zone).Format("2006-01-02")
-		data := map[string]any{}
-		b, _ := json.Marshal(input.Goal)
-		_ = json.Unmarshal(b, &data)
-		update.SetGoal(data)
-	default:
-		return nil, invalid("Choose goal, enable or revoke.")
-	}
-	count, err := update.Save(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if count != 1 {
-		return nil, publishing.ErrConflict
-	}
-	if err = appendConfigurationAudit(ctx, tx, actor, "product.analytics_"+input.Action, "channel_connection", id, map[string]any{"version": input.Version + 1}); err != nil {
-		return nil, err
-	}
-	saved, err := tx.AnalyticsAccount.Get(ctx, id)
-	if err != nil {
-		return nil, err
-	}
-	if err = tx.Commit(); err != nil {
+		if err = appendConfigurationAudit(ctx, tx, actor, "product.analytics_"+input.Action, "channel_connection", id, map[string]any{"version": input.Version + 1}); err != nil {
+			return err
+		}
+		updated, err := tx.AnalyticsAccount.Get(ctx, id)
+		if err != nil {
+			return err
+		}
+		saved = updated.Unwrap()
+		return nil
+	}); err != nil {
 		return nil, err
 	}
 	result := analyticsSettings(saved)
@@ -485,9 +487,38 @@ func (c *Configuration) GetAnalytics(ctx context.Context, actor Actor, id string
 			return nil, err
 		}
 	}
-	return c.analyticsReport(ctx, connection, q)
+	return c.analyticsReport(ctx, connection, q, false)
 }
-func (c *Configuration) analyticsReport(ctx context.Context, connection *ent.ChannelConnection, q AnalyticsQuery) (*AnalyticsReport, error) {
+
+func analyticsSortDirection(dir string) paging.Direction {
+	if dir == "asc" {
+		return paging.Asc
+	}
+	return paging.Desc
+}
+
+func analyticsCursorSortField(sortName string, public bool) string {
+	if public {
+		return "public_analytics:" + sortName
+	}
+	return "analytics:" + sortName
+}
+
+func analyticsCursorKey(row AnalyticsRow, sortName string, public bool) paging.CursorKey {
+	rowID := row.ID
+	if public {
+		rowID = row.RemoteID
+	}
+	if sortName == "latest" {
+		return paging.NewTimeKey(row.PublishedAt, rowID)
+	}
+	if val, ok := row.Metrics[sortName]; ok {
+		return paging.NewStringKey("1:"+strconv.FormatFloat(val, 'g', -1, 64), rowID)
+	}
+	return paging.NewStringKey("0:", rowID)
+}
+
+func (c *Configuration) analyticsReport(ctx context.Context, connection *ent.ChannelConnection, q AnalyticsQuery, public bool) (*AnalyticsReport, error) {
 	from, to, zone, err := analyticsBounds(&q)
 	if err != nil {
 		return nil, err
@@ -684,11 +715,48 @@ func (c *Configuration) analyticsReport(ctx context.Context, connection *ent.Cha
 		return a.ID < b.ID
 	})
 	result.TotalPosts = len(selected)
+	sortField := analyticsCursorSortField(q.Sort, public)
+	sortDir := analyticsSortDirection(q.Direction)
+	req, err := (paging.PageRequest{
+		Limit:        q.Limit,
+		DefaultLimit: 25,
+		MaxLimit:     10000,
+		After:        q.Cursor,
+		SortField:    sortField,
+		SortDir:      sortDir,
+		IncludeTotal: true,
+	}).Normalize()
+	if err != nil {
+		return nil, ErrInvalidInput
+	}
+	codec := paging.DefaultCodecFromEnv()
 	start := 0
 	if q.Cursor != "" {
+		var cursorRowID string
+		if isVersionedCursorToken(q.Cursor) {
+			decoded, err := codec.Decode(q.Cursor, sortField, sortDir)
+			if err != nil {
+				return nil, ErrInvalidInput
+			}
+			cursorRowID = decoded.Key.ID
+		} else {
+			// ADR-0009: backward compatibility for legacy raw-ID cursors.
+			decoded, err := codec.DecodeOrResolve(q.Cursor, sortField, sortDir, func(id string) (paging.CursorKey, error) {
+				return paging.NewStringKey(id, id), nil
+			})
+			if err == nil {
+				cursorRowID = decoded.Key.ID
+			} else {
+				cursorRowID = q.Cursor
+			}
+		}
 		found := false
 		for i, row := range selected {
-			if row.ID == q.Cursor {
+			matchID := row.ID
+			if public {
+				matchID = row.RemoteID
+			}
+			if matchID == cursorRowID {
 				start = i + 1
 				found = true
 				break
@@ -698,12 +766,16 @@ func (c *Configuration) analyticsReport(ctx context.Context, connection *ent.Cha
 			return nil, conflict("The result changed. Reload the first page.")
 		}
 	}
-	end := min(len(selected), start+q.Limit)
-	result.Posts = selected[start:end]
-	if end < len(selected) {
-		cursor := selected[end-1].ID
-		result.NextCursor = &cursor
+	fetched := selected[start:min(len(selected), start+req.FetchLimit())]
+	total := len(selected)
+	paged, err := paging.BuildPage(codec, req, fetched, func(row AnalyticsRow) paging.CursorKey {
+		return analyticsCursorKey(row, q.Sort, public)
+	}, &total)
+	if err != nil {
+		return nil, err
 	}
+	result.Posts = paged.Items
+	result.NextCursor = paged.NextCursor
 	return result, nil
 }
 
@@ -808,15 +880,20 @@ func (c *Configuration) GetPublicAnalytics(ctx context.Context, token string, q 
 	if connection.Status != channelconnection.StatusACTIVE {
 		return nil, publishing.ErrNotFound
 	}
-	// Public cursors use provider IDs; only this service maps them to internal IDs.
-	if q.Cursor != "" {
-		p, e := c.client.AnalyticsPost.Query().Where(analyticspost.ConnectionID(connection.ID), analyticspost.OrganizationID(connection.OrganizationID), analyticspost.RemoteID(q.Cursor)).Only(ctx)
+	// Public cursors carry only provider remote IDs, never internal IDs.
+	// Signed v1. tokens decode statelessly inside analyticsReport (saving an
+	// extra DB lookup); legacy raw remote-ID cursors still verify ownership.
+	if q.Cursor != "" && !isVersionedCursorToken(q.Cursor) {
+		p, e := c.client.AnalyticsPost.Query().
+			Where(analyticspost.ConnectionID(connection.ID), analyticspost.OrganizationID(connection.OrganizationID), analyticspost.RemoteID(q.Cursor)).
+			Select(analyticspost.FieldID, analyticspost.FieldRemoteID).
+			Only(ctx)
 		if e != nil {
 			return nil, publishing.ErrNotFound
 		}
-		q.Cursor = p.ID
+		q.Cursor = p.RemoteID
 	}
-	report, err := c.analyticsReport(ctx, connection, q)
+	report, err := c.analyticsReport(ctx, connection, q, true)
 	if err != nil {
 		return nil, err
 	}
@@ -826,10 +903,6 @@ func (c *Configuration) GetPublicAnalytics(ctx context.Context, token string, q 
 	report.Progress = GoalProgress{}
 	for i := range report.Posts {
 		report.Posts[i].ID = report.Posts[i].RemoteID
-	}
-	if report.NextCursor != nil && len(report.Posts) > 0 {
-		cursor := report.Posts[len(report.Posts)-1].RemoteID
-		report.NextCursor = &cursor
 	}
 	report.Query.Cursor = ""
 	return report, nil

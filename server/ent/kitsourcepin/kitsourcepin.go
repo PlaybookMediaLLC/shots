@@ -7,6 +7,7 @@ import (
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
+	"entgo.io/ent/dialect/sql/sqlgraph"
 )
 
 const (
@@ -28,8 +29,26 @@ const (
 	FieldEvidenceVersionIds = "evidenceVersionIds"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
 	FieldCreatedAt = "createdAt"
+	// EdgeKitRevision holds the string denoting the kit_revision edge name in mutations.
+	EdgeKitRevision = "kit_revision"
+	// EdgeSource holds the string denoting the source edge name in mutations.
+	EdgeSource = "source"
 	// Table holds the table name of the kitsourcepin in the database.
 	Table = "platform_kit_source_pin"
+	// KitRevisionTable is the table that holds the kit_revision relation/edge.
+	KitRevisionTable = "platform_kit_source_pin"
+	// KitRevisionInverseTable is the table name for the KitRevision entity.
+	// It exists in this package in order to avoid circular dependency with the "kitrevision" package.
+	KitRevisionInverseTable = "platform_release_kit_revision"
+	// KitRevisionColumn is the table column denoting the kit_revision relation/edge.
+	KitRevisionColumn = "kitRevisionId"
+	// SourceTable is the table that holds the source relation/edge.
+	SourceTable = "platform_kit_source_pin"
+	// SourceInverseTable is the table name for the EvidenceSource entity.
+	// It exists in this package in order to avoid circular dependency with the "evidencesource" package.
+	SourceInverseTable = "platform_evidence_source"
+	// SourceColumn is the table column denoting the source relation/edge.
+	SourceColumn = "sourceId"
 )
 
 // Columns holds all SQL columns for kitsourcepin fields.
@@ -104,4 +123,32 @@ func ByAcknowledgedSequence(opts ...sql.OrderTermOption) OrderOption {
 // ByCreatedAt orders the results by the created_at field.
 func ByCreatedAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldCreatedAt, opts...).ToFunc()
+}
+
+// ByKitRevisionField orders the results by kit_revision field.
+func ByKitRevisionField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newKitRevisionStep(), sql.OrderByField(field, opts...))
+	}
+}
+
+// BySourceField orders the results by source field.
+func BySourceField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newSourceStep(), sql.OrderByField(field, opts...))
+	}
+}
+func newKitRevisionStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(KitRevisionInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.M2O, true, KitRevisionTable, KitRevisionColumn),
+	)
+}
+func newSourceStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(SourceInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.M2O, true, SourceTable, SourceColumn),
+	)
 }

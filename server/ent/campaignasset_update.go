@@ -161,6 +161,17 @@ func (_u *CampaignAssetUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// check runs all checks and user-defined validators on the builder.
+func (_u *CampaignAssetUpdate) check() error {
+	if _u.mutation.CampaignCleared() && len(_u.mutation.CampaignIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "CampaignAsset.campaign"`)
+	}
+	if _u.mutation.AssetCleared() && len(_u.mutation.AssetIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "CampaignAsset.asset"`)
+	}
+	return nil
+}
+
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
 func (_u *CampaignAssetUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *CampaignAssetUpdate {
 	_u.modifiers = append(_u.modifiers, modifiers...)
@@ -168,6 +179,9 @@ func (_u *CampaignAssetUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *
 }
 
 func (_u *CampaignAssetUpdate) sqlSave(ctx context.Context) (_node int, err error) {
+	if err := _u.check(); err != nil {
+		return _node, err
+	}
 	_spec := sqlgraph.NewUpdateSpec(campaignasset.Table, campaignasset.Columns, sqlgraph.NewFieldSpec(campaignasset.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
 		_spec.Predicate = func(selector *sql.Selector) {
@@ -374,6 +388,17 @@ func (_u *CampaignAssetUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// check runs all checks and user-defined validators on the builder.
+func (_u *CampaignAssetUpdateOne) check() error {
+	if _u.mutation.CampaignCleared() && len(_u.mutation.CampaignIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "CampaignAsset.campaign"`)
+	}
+	if _u.mutation.AssetCleared() && len(_u.mutation.AssetIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "CampaignAsset.asset"`)
+	}
+	return nil
+}
+
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
 func (_u *CampaignAssetUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *CampaignAssetUpdateOne {
 	_u.modifiers = append(_u.modifiers, modifiers...)
@@ -381,6 +406,9 @@ func (_u *CampaignAssetUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)
 }
 
 func (_u *CampaignAssetUpdateOne) sqlSave(ctx context.Context) (_node *CampaignAsset, err error) {
+	if err := _u.check(); err != nil {
+		return _node, err
+	}
 	_spec := sqlgraph.NewUpdateSpec(campaignasset.Table, campaignasset.Columns, sqlgraph.NewFieldSpec(campaignasset.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
 	if !ok {

@@ -9,6 +9,8 @@ import (
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitrevision"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/release"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releasekit"
 )
 
@@ -28,8 +30,69 @@ type ReleaseKit struct {
 	// LastVersion holds the value of the "last_version" field.
 	LastVersion int64 `json:"last_version,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
-	CreatedAt    time.Time `json:"created_at,omitempty"`
+	CreatedAt time.Time `json:"created_at,omitempty"`
+	// Edges holds the relations/edges for other nodes in the graph.
+	// The values are being populated by the ReleaseKitQuery when eager-loading is set.
+	Edges        ReleaseKitEdges `json:"edges"`
 	selectValues sql.SelectValues
+}
+
+// ReleaseKitEdges holds the relations/edges for other nodes in the graph.
+type ReleaseKitEdges struct {
+	// Release holds the value of the release edge.
+	Release *Release `json:"release,omitempty"`
+	// Revisions holds the value of the revisions edge.
+	Revisions []*KitRevision `json:"revisions,omitempty"`
+	// CurrentRevision holds the value of the current_revision edge.
+	CurrentRevision *KitRevision `json:"current_revision,omitempty"`
+	// ApprovedRevision holds the value of the approved_revision edge.
+	ApprovedRevision *KitRevision `json:"approved_revision,omitempty"`
+	// loadedTypes holds the information for reporting if a
+	// type was loaded (or requested) in eager-loading or not.
+	loadedTypes    [4]bool
+	namedRevisions map[string][]*KitRevision
+}
+
+// ReleaseOrErr returns the Release value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e ReleaseKitEdges) ReleaseOrErr() (*Release, error) {
+	if e.Release != nil {
+		return e.Release, nil
+	} else if e.loadedTypes[0] {
+		return nil, &NotFoundError{label: release.Label}
+	}
+	return nil, &NotLoadedError{edge: "release"}
+}
+
+// RevisionsOrErr returns the Revisions value or an error if the edge
+// was not loaded in eager-loading.
+func (e ReleaseKitEdges) RevisionsOrErr() ([]*KitRevision, error) {
+	if e.loadedTypes[1] {
+		return e.Revisions, nil
+	}
+	return nil, &NotLoadedError{edge: "revisions"}
+}
+
+// CurrentRevisionOrErr returns the CurrentRevision value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e ReleaseKitEdges) CurrentRevisionOrErr() (*KitRevision, error) {
+	if e.CurrentRevision != nil {
+		return e.CurrentRevision, nil
+	} else if e.loadedTypes[2] {
+		return nil, &NotFoundError{label: kitrevision.Label}
+	}
+	return nil, &NotLoadedError{edge: "current_revision"}
+}
+
+// ApprovedRevisionOrErr returns the ApprovedRevision value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e ReleaseKitEdges) ApprovedRevisionOrErr() (*KitRevision, error) {
+	if e.ApprovedRevision != nil {
+		return e.ApprovedRevision, nil
+	} else if e.loadedTypes[3] {
+		return nil, &NotFoundError{label: kitrevision.Label}
+	}
+	return nil, &NotLoadedError{edge: "approved_revision"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -115,6 +178,26 @@ func (_m *ReleaseKit) Value(name string) (ent.Value, error) {
 	return _m.selectValues.Get(name)
 }
 
+// QueryRelease queries the "release" edge of the ReleaseKit entity.
+func (_m *ReleaseKit) QueryRelease() *ReleaseQuery {
+	return NewReleaseKitClient(_m.config).QueryRelease(_m)
+}
+
+// QueryRevisions queries the "revisions" edge of the ReleaseKit entity.
+func (_m *ReleaseKit) QueryRevisions() *KitRevisionQuery {
+	return NewReleaseKitClient(_m.config).QueryRevisions(_m)
+}
+
+// QueryCurrentRevision queries the "current_revision" edge of the ReleaseKit entity.
+func (_m *ReleaseKit) QueryCurrentRevision() *KitRevisionQuery {
+	return NewReleaseKitClient(_m.config).QueryCurrentRevision(_m)
+}
+
+// QueryApprovedRevision queries the "approved_revision" edge of the ReleaseKit entity.
+func (_m *ReleaseKit) QueryApprovedRevision() *KitRevisionQuery {
+	return NewReleaseKitClient(_m.config).QueryApprovedRevision(_m)
+}
+
 // Update returns a builder for updating this ReleaseKit.
 // Note that you need to call ReleaseKit.Unwrap() before calling this method if this ReleaseKit
 // was returned from a transaction, and the transaction was committed or rolled back.
@@ -161,6 +244,30 @@ func (_m *ReleaseKit) String() string {
 	builder.WriteString(_m.CreatedAt.Format(time.ANSIC))
 	builder.WriteByte(')')
 	return builder.String()
+}
+
+// NamedRevisions returns the Revisions named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *ReleaseKit) NamedRevisions(name string) ([]*KitRevision, error) {
+	if _m.Edges.namedRevisions == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedRevisions[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *ReleaseKit) appendNamedRevisions(name string, edges ...*KitRevision) {
+	if _m.Edges.namedRevisions == nil {
+		_m.Edges.namedRevisions = make(map[string][]*KitRevision)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedRevisions[name] = []*KitRevision{}
+	} else {
+		_m.Edges.namedRevisions[name] = append(_m.Edges.namedRevisions[name], edges...)
+	}
 }
 
 // ReleaseKits is a parsable slice of ReleaseKit.

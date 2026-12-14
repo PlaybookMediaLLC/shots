@@ -6,6 +6,7 @@ import (
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/entsql"
 	"entgo.io/ent/schema"
+	"entgo.io/ent/schema/edge"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
 )
@@ -25,6 +26,12 @@ func (ContentDraftTag) Fields() []ent.Field {
 		field.String("name").StorageKey("name"),
 		field.String("color").StorageKey("color").Default("gray"),
 		field.Time("created_at").StorageKey("createdAt").Default(time.Now).Immutable(),
+	}
+}
+
+func (ContentDraftTag) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.From("social_set", SocialSet.Type).Ref("draft_tags").Field("social_set_id").Unique().Required().Immutable(),
 	}
 }
 
@@ -50,6 +57,12 @@ func (ContentDraftFinisher) Fields() []ent.Field {
 		field.Bool("quote_first_post").StorageKey("quoteFirstPost").Default(false),
 		field.Time("created_at").StorageKey("createdAt").Default(time.Now).Immutable(),
 		field.Time("updated_at").StorageKey("updatedAt").Default(time.Now).UpdateDefault(time.Now),
+	}
+}
+
+func (ContentDraftFinisher) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.From("social_set", SocialSet.Type).Ref("draft_finishers").Field("social_set_id").Unique().Required().Immutable(),
 	}
 }
 

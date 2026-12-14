@@ -60,6 +60,17 @@ func (_u *ReleaseEvidenceUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// check runs all checks and user-defined validators on the builder.
+func (_u *ReleaseEvidenceUpdate) check() error {
+	if _u.mutation.ReleaseCleared() && len(_u.mutation.ReleaseIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "ReleaseEvidence.release"`)
+	}
+	if _u.mutation.EvidenceVersionCleared() && len(_u.mutation.EvidenceVersionIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "ReleaseEvidence.evidence_version"`)
+	}
+	return nil
+}
+
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
 func (_u *ReleaseEvidenceUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ReleaseEvidenceUpdate {
 	_u.modifiers = append(_u.modifiers, modifiers...)
@@ -67,6 +78,9 @@ func (_u *ReleaseEvidenceUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder))
 }
 
 func (_u *ReleaseEvidenceUpdate) sqlSave(ctx context.Context) (_node int, err error) {
+	if err := _u.check(); err != nil {
+		return _node, err
+	}
 	_spec := sqlgraph.NewUpdateSpec(releaseevidence.Table, releaseevidence.Columns, sqlgraph.NewFieldSpec(releaseevidence.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
 		_spec.Predicate = func(selector *sql.Selector) {
@@ -142,6 +156,17 @@ func (_u *ReleaseEvidenceUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// check runs all checks and user-defined validators on the builder.
+func (_u *ReleaseEvidenceUpdateOne) check() error {
+	if _u.mutation.ReleaseCleared() && len(_u.mutation.ReleaseIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "ReleaseEvidence.release"`)
+	}
+	if _u.mutation.EvidenceVersionCleared() && len(_u.mutation.EvidenceVersionIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "ReleaseEvidence.evidence_version"`)
+	}
+	return nil
+}
+
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
 func (_u *ReleaseEvidenceUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ReleaseEvidenceUpdateOne {
 	_u.modifiers = append(_u.modifiers, modifiers...)
@@ -149,6 +174,9 @@ func (_u *ReleaseEvidenceUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilde
 }
 
 func (_u *ReleaseEvidenceUpdateOne) sqlSave(ctx context.Context) (_node *ReleaseEvidence, err error) {
+	if err := _u.check(); err != nil {
+		return _node, err
+	}
 	_spec := sqlgraph.NewUpdateSpec(releaseevidence.Table, releaseevidence.Columns, sqlgraph.NewFieldSpec(releaseevidence.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
 	if !ok {

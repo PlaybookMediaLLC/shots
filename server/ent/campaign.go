@@ -10,6 +10,8 @@ import (
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaign"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/productsurface"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/release"
 )
 
 // Campaign is the model entity for the Campaign schema.
@@ -43,7 +45,91 @@ type Campaign struct {
 	CreatedByUserID *string `json:"created_by_user_id,omitempty"`
 	// IdempotencyKey holds the value of the "idempotency_key" field.
 	IdempotencyKey *string `json:"idempotency_key,omitempty"`
-	selectValues   sql.SelectValues
+	// Edges holds the relations/edges for other nodes in the graph.
+	// The values are being populated by the CampaignQuery when eager-loading is set.
+	Edges        CampaignEdges `json:"edges"`
+	selectValues sql.SelectValues
+}
+
+// CampaignEdges holds the relations/edges for other nodes in the graph.
+type CampaignEdges struct {
+	// Release holds the value of the release edge.
+	Release *Release `json:"release,omitempty"`
+	// ProductSurface holds the value of the product_surface edge.
+	ProductSurface *ProductSurface `json:"product_surface,omitempty"`
+	// Angles holds the value of the angles edge.
+	Angles []*ContentAngle `json:"angles,omitempty"`
+	// Posts holds the value of the posts edge.
+	Posts []*CampaignPost `json:"posts,omitempty"`
+	// Assets holds the value of the assets edge.
+	Assets []*CampaignAsset `json:"assets,omitempty"`
+	// ContentDrafts holds the value of the content_drafts edge.
+	ContentDrafts []*ContentDraft `json:"content_drafts,omitempty"`
+	// loadedTypes holds the information for reporting if a
+	// type was loaded (or requested) in eager-loading or not.
+	loadedTypes        [6]bool
+	namedAngles        map[string][]*ContentAngle
+	namedPosts         map[string][]*CampaignPost
+	namedAssets        map[string][]*CampaignAsset
+	namedContentDrafts map[string][]*ContentDraft
+}
+
+// ReleaseOrErr returns the Release value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e CampaignEdges) ReleaseOrErr() (*Release, error) {
+	if e.Release != nil {
+		return e.Release, nil
+	} else if e.loadedTypes[0] {
+		return nil, &NotFoundError{label: release.Label}
+	}
+	return nil, &NotLoadedError{edge: "release"}
+}
+
+// ProductSurfaceOrErr returns the ProductSurface value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e CampaignEdges) ProductSurfaceOrErr() (*ProductSurface, error) {
+	if e.ProductSurface != nil {
+		return e.ProductSurface, nil
+	} else if e.loadedTypes[1] {
+		return nil, &NotFoundError{label: productsurface.Label}
+	}
+	return nil, &NotLoadedError{edge: "product_surface"}
+}
+
+// AnglesOrErr returns the Angles value or an error if the edge
+// was not loaded in eager-loading.
+func (e CampaignEdges) AnglesOrErr() ([]*ContentAngle, error) {
+	if e.loadedTypes[2] {
+		return e.Angles, nil
+	}
+	return nil, &NotLoadedError{edge: "angles"}
+}
+
+// PostsOrErr returns the Posts value or an error if the edge
+// was not loaded in eager-loading.
+func (e CampaignEdges) PostsOrErr() ([]*CampaignPost, error) {
+	if e.loadedTypes[3] {
+		return e.Posts, nil
+	}
+	return nil, &NotLoadedError{edge: "posts"}
+}
+
+// AssetsOrErr returns the Assets value or an error if the edge
+// was not loaded in eager-loading.
+func (e CampaignEdges) AssetsOrErr() ([]*CampaignAsset, error) {
+	if e.loadedTypes[4] {
+		return e.Assets, nil
+	}
+	return nil, &NotLoadedError{edge: "assets"}
+}
+
+// ContentDraftsOrErr returns the ContentDrafts value or an error if the edge
+// was not loaded in eager-loading.
+func (e CampaignEdges) ContentDraftsOrErr() ([]*ContentDraft, error) {
+	if e.loadedTypes[5] {
+		return e.ContentDrafts, nil
+	}
+	return nil, &NotLoadedError{edge: "content_drafts"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -174,6 +260,36 @@ func (_m *Campaign) Value(name string) (ent.Value, error) {
 	return _m.selectValues.Get(name)
 }
 
+// QueryRelease queries the "release" edge of the Campaign entity.
+func (_m *Campaign) QueryRelease() *ReleaseQuery {
+	return NewCampaignClient(_m.config).QueryRelease(_m)
+}
+
+// QueryProductSurface queries the "product_surface" edge of the Campaign entity.
+func (_m *Campaign) QueryProductSurface() *ProductSurfaceQuery {
+	return NewCampaignClient(_m.config).QueryProductSurface(_m)
+}
+
+// QueryAngles queries the "angles" edge of the Campaign entity.
+func (_m *Campaign) QueryAngles() *ContentAngleQuery {
+	return NewCampaignClient(_m.config).QueryAngles(_m)
+}
+
+// QueryPosts queries the "posts" edge of the Campaign entity.
+func (_m *Campaign) QueryPosts() *CampaignPostQuery {
+	return NewCampaignClient(_m.config).QueryPosts(_m)
+}
+
+// QueryAssets queries the "assets" edge of the Campaign entity.
+func (_m *Campaign) QueryAssets() *CampaignAssetQuery {
+	return NewCampaignClient(_m.config).QueryAssets(_m)
+}
+
+// QueryContentDrafts queries the "content_drafts" edge of the Campaign entity.
+func (_m *Campaign) QueryContentDrafts() *ContentDraftQuery {
+	return NewCampaignClient(_m.config).QueryContentDrafts(_m)
+}
+
 // Update returns a builder for updating this Campaign.
 // Note that you need to call Campaign.Unwrap() before calling this method if this Campaign
 // was returned from a transaction, and the transaction was committed or rolled back.
@@ -251,6 +367,102 @@ func (_m *Campaign) String() string {
 	}
 	builder.WriteByte(')')
 	return builder.String()
+}
+
+// NamedAngles returns the Angles named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *Campaign) NamedAngles(name string) ([]*ContentAngle, error) {
+	if _m.Edges.namedAngles == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedAngles[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *Campaign) appendNamedAngles(name string, edges ...*ContentAngle) {
+	if _m.Edges.namedAngles == nil {
+		_m.Edges.namedAngles = make(map[string][]*ContentAngle)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedAngles[name] = []*ContentAngle{}
+	} else {
+		_m.Edges.namedAngles[name] = append(_m.Edges.namedAngles[name], edges...)
+	}
+}
+
+// NamedPosts returns the Posts named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *Campaign) NamedPosts(name string) ([]*CampaignPost, error) {
+	if _m.Edges.namedPosts == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedPosts[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *Campaign) appendNamedPosts(name string, edges ...*CampaignPost) {
+	if _m.Edges.namedPosts == nil {
+		_m.Edges.namedPosts = make(map[string][]*CampaignPost)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedPosts[name] = []*CampaignPost{}
+	} else {
+		_m.Edges.namedPosts[name] = append(_m.Edges.namedPosts[name], edges...)
+	}
+}
+
+// NamedAssets returns the Assets named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *Campaign) NamedAssets(name string) ([]*CampaignAsset, error) {
+	if _m.Edges.namedAssets == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedAssets[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *Campaign) appendNamedAssets(name string, edges ...*CampaignAsset) {
+	if _m.Edges.namedAssets == nil {
+		_m.Edges.namedAssets = make(map[string][]*CampaignAsset)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedAssets[name] = []*CampaignAsset{}
+	} else {
+		_m.Edges.namedAssets[name] = append(_m.Edges.namedAssets[name], edges...)
+	}
+}
+
+// NamedContentDrafts returns the ContentDrafts named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *Campaign) NamedContentDrafts(name string) ([]*ContentDraft, error) {
+	if _m.Edges.namedContentDrafts == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedContentDrafts[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *Campaign) appendNamedContentDrafts(name string, edges ...*ContentDraft) {
+	if _m.Edges.namedContentDrafts == nil {
+		_m.Edges.namedContentDrafts = make(map[string][]*ContentDraft)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedContentDrafts[name] = []*ContentDraft{}
+	} else {
+		_m.Edges.namedContentDrafts[name] = append(_m.Edges.namedContentDrafts[name], edges...)
+	}
 }
 
 // Campaigns is a parsable slice of Campaign.

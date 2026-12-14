@@ -13,6 +13,7 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitreviewdecision"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitrevision"
 )
 
 // KitReviewDecisionCreate is the builder for creating a KitReviewDecision entity.
@@ -151,6 +152,11 @@ func (_c *KitReviewDecisionCreate) SetID(v string) *KitReviewDecisionCreate {
 	return _c
 }
 
+// SetKitRevision sets the "kit_revision" edge to the KitRevision entity.
+func (_c *KitReviewDecisionCreate) SetKitRevision(v *KitRevision) *KitReviewDecisionCreate {
+	return _c.SetKitRevisionID(v.ID)
+}
+
 // Mutation returns the KitReviewDecisionMutation object of the builder.
 func (_c *KitReviewDecisionCreate) Mutation() *KitReviewDecisionMutation {
 	return _c.mutation
@@ -272,6 +278,9 @@ func (_c *KitReviewDecisionCreate) check() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
 		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "KitReviewDecision.created_at"`)}
 	}
+	if len(_c.mutation.KitRevisionIDs()) == 0 {
+		return &ValidationError{Name: "kit_revision", err: errors.New(`ent: missing required edge "KitReviewDecision.kit_revision"`)}
+	}
 	return nil
 }
 
@@ -315,10 +324,6 @@ func (_c *KitReviewDecisionCreate) createSpec() (*KitReviewDecision, *sqlgraph.C
 	if value, ok := _c.mutation.ReleaseID(); ok {
 		_spec.SetField(kitreviewdecision.FieldReleaseID, field.TypeString, value)
 		_node.ReleaseID = value
-	}
-	if value, ok := _c.mutation.KitRevisionID(); ok {
-		_spec.SetField(kitreviewdecision.FieldKitRevisionID, field.TypeString, value)
-		_node.KitRevisionID = value
 	}
 	if value, ok := _c.mutation.ReviewType(); ok {
 		_spec.SetField(kitreviewdecision.FieldReviewType, field.TypeEnum, value)
@@ -367,6 +372,23 @@ func (_c *KitReviewDecisionCreate) createSpec() (*KitReviewDecision, *sqlgraph.C
 	if value, ok := _c.mutation.CreatedAt(); ok {
 		_spec.SetField(kitreviewdecision.FieldCreatedAt, field.TypeTime, value)
 		_node.CreatedAt = value
+	}
+	if nodes := _c.mutation.KitRevisionIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   kitreviewdecision.KitRevisionTable,
+			Columns: []string{kitreviewdecision.KitRevisionColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(kitrevision.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.KitRevisionID = nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
 	}
 	return _node, _spec
 }

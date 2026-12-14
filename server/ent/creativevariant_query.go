@@ -16,20 +16,28 @@ import (
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/approval"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/asset"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaignpost"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/creativevariant"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/release"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/scheduledpost"
 )
 
 // CreativeVariantQuery is the builder for querying CreativeVariant entities.
 type CreativeVariantQuery struct {
 	config
-	ctx             *QueryContext
-	order           []creativevariant.OrderOption
-	inters          []Interceptor
-	predicates      []predicate.CreativeVariant
-	withSourceAsset *AssetQuery
-	withApproval    *ApprovalQuery
-	modifiers       []func(*sql.Selector)
+	ctx                     *QueryContext
+	order                   []creativevariant.OrderOption
+	inters                  []Interceptor
+	predicates              []predicate.CreativeVariant
+	withSourceAsset         *AssetQuery
+	withApproval            *ApprovalQuery
+	withRelease             *ReleaseQuery
+	withCampaignPosts       *CampaignPostQuery
+	withScheduledPosts      *ScheduledPostQuery
+	modifiers               []func(*sql.Selector)
+	withNamedCampaignPosts  map[string]*CampaignPostQuery
+	withNamedScheduledPosts map[string]*ScheduledPostQuery
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -103,6 +111,72 @@ func (_q *CreativeVariantQuery) QueryApproval() *ApprovalQuery {
 			sqlgraph.From(creativevariant.Table, creativevariant.FieldID, selector),
 			sqlgraph.To(approval.Table, approval.FieldID),
 			sqlgraph.Edge(sqlgraph.O2O, false, creativevariant.ApprovalTable, creativevariant.ApprovalColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryRelease chains the current query on the "release" edge.
+func (_q *CreativeVariantQuery) QueryRelease() *ReleaseQuery {
+	query := (&ReleaseClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(creativevariant.Table, creativevariant.FieldID, selector),
+			sqlgraph.To(release.Table, release.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, creativevariant.ReleaseTable, creativevariant.ReleaseColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryCampaignPosts chains the current query on the "campaign_posts" edge.
+func (_q *CreativeVariantQuery) QueryCampaignPosts() *CampaignPostQuery {
+	query := (&CampaignPostClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(creativevariant.Table, creativevariant.FieldID, selector),
+			sqlgraph.To(campaignpost.Table, campaignpost.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, creativevariant.CampaignPostsTable, creativevariant.CampaignPostsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryScheduledPosts chains the current query on the "scheduled_posts" edge.
+func (_q *CreativeVariantQuery) QueryScheduledPosts() *ScheduledPostQuery {
+	query := (&ScheduledPostClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(creativevariant.Table, creativevariant.FieldID, selector),
+			sqlgraph.To(scheduledpost.Table, scheduledpost.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, creativevariant.ScheduledPostsTable, creativevariant.ScheduledPostsColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -297,13 +371,16 @@ func (_q *CreativeVariantQuery) Clone() *CreativeVariantQuery {
 		return nil
 	}
 	return &CreativeVariantQuery{
-		config:          _q.config,
-		ctx:             _q.ctx.Clone(),
-		order:           append([]creativevariant.OrderOption{}, _q.order...),
-		inters:          append([]Interceptor{}, _q.inters...),
-		predicates:      append([]predicate.CreativeVariant{}, _q.predicates...),
-		withSourceAsset: _q.withSourceAsset.Clone(),
-		withApproval:    _q.withApproval.Clone(),
+		config:             _q.config,
+		ctx:                _q.ctx.Clone(),
+		order:              append([]creativevariant.OrderOption{}, _q.order...),
+		inters:             append([]Interceptor{}, _q.inters...),
+		predicates:         append([]predicate.CreativeVariant{}, _q.predicates...),
+		withSourceAsset:    _q.withSourceAsset.Clone(),
+		withApproval:       _q.withApproval.Clone(),
+		withRelease:        _q.withRelease.Clone(),
+		withCampaignPosts:  _q.withCampaignPosts.Clone(),
+		withScheduledPosts: _q.withScheduledPosts.Clone(),
 		// clone intermediate query.
 		sql:       _q.sql.Clone(),
 		path:      _q.path,
@@ -330,6 +407,39 @@ func (_q *CreativeVariantQuery) WithApproval(opts ...func(*ApprovalQuery)) *Crea
 		opt(query)
 	}
 	_q.withApproval = query
+	return _q
+}
+
+// WithRelease tells the query-builder to eager-load the nodes that are connected to
+// the "release" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *CreativeVariantQuery) WithRelease(opts ...func(*ReleaseQuery)) *CreativeVariantQuery {
+	query := (&ReleaseClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withRelease = query
+	return _q
+}
+
+// WithCampaignPosts tells the query-builder to eager-load the nodes that are connected to
+// the "campaign_posts" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *CreativeVariantQuery) WithCampaignPosts(opts ...func(*CampaignPostQuery)) *CreativeVariantQuery {
+	query := (&CampaignPostClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withCampaignPosts = query
+	return _q
+}
+
+// WithScheduledPosts tells the query-builder to eager-load the nodes that are connected to
+// the "scheduled_posts" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *CreativeVariantQuery) WithScheduledPosts(opts ...func(*ScheduledPostQuery)) *CreativeVariantQuery {
+	query := (&ScheduledPostClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withScheduledPosts = query
 	return _q
 }
 
@@ -417,9 +527,12 @@ func (_q *CreativeVariantQuery) sqlAll(ctx context.Context, hooks ...queryHook) 
 	var (
 		nodes       = []*CreativeVariant{}
 		_spec       = _q.querySpec()
-		loadedTypes = [2]bool{
+		loadedTypes = [5]bool{
 			_q.withSourceAsset != nil,
 			_q.withApproval != nil,
+			_q.withRelease != nil,
+			_q.withCampaignPosts != nil,
+			_q.withScheduledPosts != nil,
 		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
@@ -452,6 +565,40 @@ func (_q *CreativeVariantQuery) sqlAll(ctx context.Context, hooks ...queryHook) 
 	if query := _q.withApproval; query != nil {
 		if err := _q.loadApproval(ctx, query, nodes, nil,
 			func(n *CreativeVariant, e *Approval) { n.Edges.Approval = e }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withRelease; query != nil {
+		if err := _q.loadRelease(ctx, query, nodes, nil,
+			func(n *CreativeVariant, e *Release) { n.Edges.Release = e }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withCampaignPosts; query != nil {
+		if err := _q.loadCampaignPosts(ctx, query, nodes,
+			func(n *CreativeVariant) { n.Edges.CampaignPosts = []*CampaignPost{} },
+			func(n *CreativeVariant, e *CampaignPost) { n.Edges.CampaignPosts = append(n.Edges.CampaignPosts, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withScheduledPosts; query != nil {
+		if err := _q.loadScheduledPosts(ctx, query, nodes,
+			func(n *CreativeVariant) { n.Edges.ScheduledPosts = []*ScheduledPost{} },
+			func(n *CreativeVariant, e *ScheduledPost) { n.Edges.ScheduledPosts = append(n.Edges.ScheduledPosts, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedCampaignPosts {
+		if err := _q.loadCampaignPosts(ctx, query, nodes,
+			func(n *CreativeVariant) { n.appendNamedCampaignPosts(name) },
+			func(n *CreativeVariant, e *CampaignPost) { n.appendNamedCampaignPosts(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedScheduledPosts {
+		if err := _q.loadScheduledPosts(ctx, query, nodes,
+			func(n *CreativeVariant) { n.appendNamedScheduledPosts(name) },
+			func(n *CreativeVariant, e *ScheduledPost) { n.appendNamedScheduledPosts(name, e) }); err != nil {
 			return nil, err
 		}
 	}
@@ -514,6 +661,101 @@ func (_q *CreativeVariantQuery) loadApproval(ctx context.Context, query *Approva
 	}
 	return nil
 }
+func (_q *CreativeVariantQuery) loadRelease(ctx context.Context, query *ReleaseQuery, nodes []*CreativeVariant, init func(*CreativeVariant), assign func(*CreativeVariant, *Release)) error {
+	ids := make([]string, 0, len(nodes))
+	nodeids := make(map[string][]*CreativeVariant)
+	for i := range nodes {
+		fk := nodes[i].ReleaseID
+		if _, ok := nodeids[fk]; !ok {
+			ids = append(ids, fk)
+		}
+		nodeids[fk] = append(nodeids[fk], nodes[i])
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	query.Where(release.IDIn(ids...))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		nodes, ok := nodeids[n.ID]
+		if !ok {
+			return fmt.Errorf(`unexpected foreign-key "release_id" returned %v`, n.ID)
+		}
+		for i := range nodes {
+			assign(nodes[i], n)
+		}
+	}
+	return nil
+}
+func (_q *CreativeVariantQuery) loadCampaignPosts(ctx context.Context, query *CampaignPostQuery, nodes []*CreativeVariant, init func(*CreativeVariant), assign func(*CreativeVariant, *CampaignPost)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*CreativeVariant)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(campaignpost.FieldCreativeVariantID)
+	}
+	query.Where(predicate.CampaignPost(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(creativevariant.CampaignPostsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.CreativeVariantID
+		if fk == nil {
+			return fmt.Errorf(`foreign-key "creative_variant_id" is nil for node %v`, n.ID)
+		}
+		node, ok := nodeids[*fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "creative_variant_id" returned %v for node %v`, *fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *CreativeVariantQuery) loadScheduledPosts(ctx context.Context, query *ScheduledPostQuery, nodes []*CreativeVariant, init func(*CreativeVariant), assign func(*CreativeVariant, *ScheduledPost)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*CreativeVariant)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(scheduledpost.FieldVariantID)
+	}
+	query.Where(predicate.ScheduledPost(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(creativevariant.ScheduledPostsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.VariantID
+		if fk == nil {
+			return fmt.Errorf(`foreign-key "variant_id" is nil for node %v`, n.ID)
+		}
+		node, ok := nodeids[*fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "variant_id" returned %v for node %v`, *fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
 
 func (_q *CreativeVariantQuery) sqlCount(ctx context.Context) (int, error) {
 	_spec := _q.querySpec()
@@ -545,6 +787,9 @@ func (_q *CreativeVariantQuery) querySpec() *sqlgraph.QuerySpec {
 		}
 		if _q.withSourceAsset != nil {
 			_spec.Node.AddColumnOnce(creativevariant.FieldSourceAssetID)
+		}
+		if _q.withRelease != nil {
+			_spec.Node.AddColumnOnce(creativevariant.FieldReleaseID)
 		}
 	}
 	if ps := _q.predicates; len(ps) > 0 {
@@ -635,6 +880,34 @@ func (_q *CreativeVariantQuery) ForShare(opts ...sql.LockOption) *CreativeVarian
 func (_q *CreativeVariantQuery) Modify(modifiers ...func(s *sql.Selector)) *CreativeVariantSelect {
 	_q.modifiers = append(_q.modifiers, modifiers...)
 	return _q.Select()
+}
+
+// WithNamedCampaignPosts tells the query-builder to eager-load the nodes that are connected to the "campaign_posts"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *CreativeVariantQuery) WithNamedCampaignPosts(name string, opts ...func(*CampaignPostQuery)) *CreativeVariantQuery {
+	query := (&CampaignPostClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedCampaignPosts == nil {
+		_q.withNamedCampaignPosts = make(map[string]*CampaignPostQuery)
+	}
+	_q.withNamedCampaignPosts[name] = query
+	return _q
+}
+
+// WithNamedScheduledPosts tells the query-builder to eager-load the nodes that are connected to the "scheduled_posts"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *CreativeVariantQuery) WithNamedScheduledPosts(name string, opts ...func(*ScheduledPostQuery)) *CreativeVariantQuery {
+	query := (&ScheduledPostClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedScheduledPosts == nil {
+		_q.withNamedScheduledPosts = make(map[string]*ScheduledPostQuery)
+	}
+	_q.withNamedScheduledPosts[name] = query
+	return _q
 }
 
 // CreativeVariantGroupBy is the group-by builder for CreativeVariant entities.

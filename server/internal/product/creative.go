@@ -13,7 +13,10 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/brandkit"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/creativetemplate"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/creativevariant"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/organization"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/release"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database/modifiers"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publishing"
 	"github.com/google/uuid"
 	"github.com/lucsky/cuid"
@@ -126,40 +129,40 @@ func (c *Configuration) CreateCreativeTemplate(ctx context.Context, actor Actor,
 	if input.Name == "" || utf8.RuneCountInString(input.Name) > 100 || input.Definition == nil {
 		return nil, ErrInvalidInput
 	}
-	tx, err := c.client.Tx(ctx)
+	var result *CreativeTemplateRecord
+	err := database.WithTx(ctx, c.client, func(tx *ent.Tx) error {
+		if err := requireStoryReusableAssets(ctx, tx, actor.OrganizationID, input.Definition); err != nil {
+			return err
+		}
+		current, err := tx.CreativeTemplate.Query().Where(creativetemplate.OrganizationID(actor.OrganizationID),
+			creativetemplate.Name(input.Name)).Order(ent.Desc(creativetemplate.FieldVersion)).First(ctx)
+		if err != nil && !ent.IsNotFound(err) {
+			return err
+		}
+		version := 1
+		if current != nil {
+			version = current.Version + 1
+		}
+		row, err := tx.CreativeTemplate.Create().SetID(cuid.New()).SetOrganizationID(actor.OrganizationID).
+			SetName(input.Name).SetVersion(version).SetDefinition(input.Definition).
+			SetStatus(creativetemplate.StatusACTIVE).Save(ctx)
+		if ent.IsConstraintError(err) {
+			return publishing.ErrConflict
+		}
+		if err != nil {
+			return err
+		}
+		if err := appendConfigurationAudit(ctx, tx, actor, "product.creative_template_created", "creative_template", row.ID); err != nil {
+			return err
+		}
+		record := creativeTemplateRecord(row.Unwrap())
+		result = &record
+		return nil
+	})
 	if err != nil {
 		return nil, err
 	}
-	defer tx.Rollback()
-	if err := requireStoryReusableAssets(ctx, tx, actor.OrganizationID, input.Definition); err != nil {
-		return nil, err
-	}
-	current, err := tx.CreativeTemplate.Query().Where(creativetemplate.OrganizationID(actor.OrganizationID),
-		creativetemplate.Name(input.Name)).Order(ent.Desc(creativetemplate.FieldVersion)).First(ctx)
-	if err != nil && !ent.IsNotFound(err) {
-		return nil, err
-	}
-	version := 1
-	if current != nil {
-		version = current.Version + 1
-	}
-	row, err := tx.CreativeTemplate.Create().SetID(cuid.New()).SetOrganizationID(actor.OrganizationID).
-		SetName(input.Name).SetVersion(version).SetDefinition(input.Definition).
-		SetStatus(creativetemplate.StatusACTIVE).Save(ctx)
-	if ent.IsConstraintError(err) {
-		return nil, publishing.ErrConflict
-	}
-	if err != nil {
-		return nil, err
-	}
-	if err := appendConfigurationAudit(ctx, tx, actor, "product.creative_template_created", "creative_template", row.ID); err != nil {
-		return nil, err
-	}
-	if err := tx.Commit(); err != nil {
-		return nil, err
-	}
-	result := creativeTemplateRecord(row.Unwrap())
-	return &result, nil
+	return result, nil
 }
 
 func (c *Configuration) CreateCreativeVariant(ctx context.Context, actor Actor, input CreateCreativeVariantInput) (*CreativeVariantRecord, error) {
@@ -175,69 +178,73 @@ func (c *Configuration) CreateCreativeVariant(ctx context.Context, actor Actor, 
 	if _, err := uuid.Parse(input.SourceAssetID); err != nil {
 		return nil, ErrInvalidInput
 	}
-	tx, err := c.client.Tx(ctx)
-	if err != nil {
-		return nil, err
-	}
-	defer tx.Rollback()
-	if _, err := tx.PlatformExec(ctx, `SELECT id FROM organization WHERE id=$1 FOR KEY SHARE`, actor.OrganizationID); err != nil {
-		return nil, err
-	}
-	if err := requireCanonicalRelease(ctx, tx.Client(), actor.OrganizationID, input.ReleaseID); err != nil {
-		return nil, err
-	}
-	assetOwned, err := tx.Asset.Query().Where(asset.ID(input.SourceAssetID), asset.OrganizationID(actor.OrganizationID),
-		asset.StatusEQ(asset.StatusUPLOADED)).Exist(ctx)
-	if err != nil {
-		return nil, err
-	}
-	brand, brandErr := tx.BrandKit.Query().Where(brandkit.ID(input.BrandKitID),
-		brandkit.OrganizationID(actor.OrganizationID), brandkit.StatusEQ(brandkit.StatusACTIVE)).Only(ctx)
-	linkedRelease, releaseErr := tx.Release.Query().Where(release.ID(input.ReleaseID),
-		release.OrganizationID(actor.OrganizationID)).Only(ctx)
-	template, templateErr := tx.CreativeTemplate.Query().Where(creativetemplate.ID(input.TemplateID),
-		creativetemplate.OrganizationID(actor.OrganizationID), creativetemplate.StatusEQ(creativetemplate.StatusACTIVE)).Only(ctx)
-	for _, queryErr := range []error{brandErr, releaseErr, templateErr} {
-		if queryErr != nil && !ent.IsNotFound(queryErr) {
-			return nil, queryErr
+	var result *CreativeVariantRecord
+	err := database.WithTx(ctx, c.client, func(tx *ent.Tx) error {
+		if _, err := tx.Organization.Query().
+			Where(organization.ID(actor.OrganizationID)).
+			Select(organization.FieldID).
+			Modify(modifiers.ForKeyShare()).
+			Strings(ctx); err != nil {
+			return err
 		}
-	}
-	if !assetOwned || brand == nil || linkedRelease == nil || template == nil {
-		return nil, publishing.ErrNotFound
-	}
-	current, err := tx.CreativeVariant.Query().Where(creativevariant.ReleaseID(input.ReleaseID),
-		creativevariant.AspectRatio(input.AspectRatio)).Order(ent.Desc(creativevariant.FieldRevision)).First(ctx)
-	if err != nil && !ent.IsNotFound(err) {
-		return nil, err
-	}
-	revision := 1
-	if current != nil {
-		revision = current.Revision + 1
-	}
-	row, err := tx.CreativeVariant.Create().SetID(cuid.New()).SetOrganizationID(actor.OrganizationID).
-		SetReleaseID(input.ReleaseID).SetSourceAssetID(input.SourceAssetID).
-		SetBrandKitID(brand.ID).SetBrandKitVersion(brand.Version).
-		SetTemplateID(template.ID).SetTemplateVersion(template.Version).
-		SetRevision(revision).SetAspectRatio(input.AspectRatio).SetStatus(creativevariant.StatusDRAFT).
-		SetCreatedByUserID(actor.UserID).Save(ctx)
-	if ent.IsConstraintError(err) {
-		return nil, publishing.ErrConflict
-	}
+		if err := requireCanonicalRelease(ctx, tx.Client(), actor.OrganizationID, input.ReleaseID); err != nil {
+			return err
+		}
+		assetOwned, err := tx.Asset.Query().Where(asset.ID(input.SourceAssetID), asset.OrganizationID(actor.OrganizationID),
+			asset.StatusEQ(asset.StatusUPLOADED)).Exist(ctx)
+		if err != nil {
+			return err
+		}
+		brand, brandErr := tx.BrandKit.Query().Where(brandkit.ID(input.BrandKitID),
+			brandkit.OrganizationID(actor.OrganizationID), brandkit.StatusEQ(brandkit.StatusACTIVE)).Only(ctx)
+		linkedRelease, releaseErr := tx.Release.Query().Where(release.ID(input.ReleaseID),
+			release.OrganizationID(actor.OrganizationID)).Only(ctx)
+		template, templateErr := tx.CreativeTemplate.Query().Where(creativetemplate.ID(input.TemplateID),
+			creativetemplate.OrganizationID(actor.OrganizationID), creativetemplate.StatusEQ(creativetemplate.StatusACTIVE)).Only(ctx)
+		for _, queryErr := range []error{brandErr, releaseErr, templateErr} {
+			if queryErr != nil && !ent.IsNotFound(queryErr) {
+				return queryErr
+			}
+		}
+		if !assetOwned || brand == nil || linkedRelease == nil || template == nil {
+			return publishing.ErrNotFound
+		}
+		current, err := tx.CreativeVariant.Query().Where(creativevariant.ReleaseID(input.ReleaseID),
+			creativevariant.AspectRatio(input.AspectRatio)).Order(ent.Desc(creativevariant.FieldRevision)).First(ctx)
+		if err != nil && !ent.IsNotFound(err) {
+			return err
+		}
+		revision := 1
+		if current != nil {
+			revision = current.Revision + 1
+		}
+		row, err := tx.CreativeVariant.Create().SetID(cuid.New()).SetOrganizationID(actor.OrganizationID).
+			SetReleaseID(input.ReleaseID).SetSourceAssetID(input.SourceAssetID).
+			SetBrandKitID(brand.ID).SetBrandKitVersion(brand.Version).
+			SetTemplateID(template.ID).SetTemplateVersion(template.Version).
+			SetRevision(revision).SetAspectRatio(input.AspectRatio).SetStatus(creativevariant.StatusDRAFT).
+			SetCreatedByUserID(actor.UserID).Save(ctx)
+		if ent.IsConstraintError(err) {
+			return publishing.ErrConflict
+		}
+		if err != nil {
+			return err
+		}
+		if _, err := tx.Approval.Create().SetID(cuid.New()).SetOrganizationID(actor.OrganizationID).
+			SetVariantID(row.ID).SetStatus(approval.StatusPENDING).Save(ctx); err != nil {
+			return err
+		}
+		if err := recordProductActivity(ctx, tx, actor, "variant.ready", "product.creative_variant_created", "creative_variant", row.ID); err != nil {
+			return err
+		}
+		record := creativeVariantRecord(row.Unwrap())
+		result = &record
+		return nil
+	})
 	if err != nil {
 		return nil, err
 	}
-	if _, err := tx.Approval.Create().SetID(cuid.New()).SetOrganizationID(actor.OrganizationID).
-		SetVariantID(row.ID).SetStatus(approval.StatusPENDING).Save(ctx); err != nil {
-		return nil, err
-	}
-	if err := recordProductActivity(ctx, tx, actor, "variant.ready", "product.creative_variant_created", "creative_variant", row.ID); err != nil {
-		return nil, err
-	}
-	if err := tx.Commit(); err != nil {
-		return nil, err
-	}
-	result := creativeVariantRecord(row.Unwrap())
-	return &result, nil
+	return result, nil
 }
 
 func (c *Configuration) DecideCreativeVariant(ctx context.Context, actor Actor, id string, input CreativeApprovalInput) (*CreativeApprovalDecision, error) {
@@ -249,16 +256,16 @@ func (c *Configuration) DecideCreativeVariant(ctx context.Context, actor Actor, 
 		(input.Reason != nil && utf8.RuneCountInString(*input.Reason) > 500) {
 		return nil, ErrInvalidInput
 	}
-	tx, err := c.client.Tx(ctx)
+	var decision *variantDecision
+	err := database.WithTx(ctx, c.client, func(tx *ent.Tx) error {
+		d, err := decideVariantTx(ctx, tx, actor, id, input)
+		if err != nil {
+			return err
+		}
+		decision = d
+		return nil
+	})
 	if err != nil {
-		return nil, err
-	}
-	defer tx.Rollback()
-	decision, err := decideVariantTx(ctx, tx, actor, id, input)
-	if err != nil {
-		return nil, err
-	}
-	if err := tx.Commit(); err != nil {
 		return nil, err
 	}
 	return &CreativeApprovalDecision{Approval: creativeApprovalRecord(decision.approval.Unwrap()),
@@ -277,16 +284,18 @@ type variantDecision struct {
 // audit event inside the caller's transaction. The caller has authorized the
 // actor and validated the input.
 func decideVariantTx(ctx context.Context, tx *ent.Tx, actor Actor, id string, input CreativeApprovalInput) (*variantDecision, error) {
-	if _, err := tx.PlatformExec(ctx, `SELECT id FROM creative_variant WHERE id=$1 AND "organizationId"=$2 FOR UPDATE`, id, actor.OrganizationID); err != nil {
-		return nil, err
-	}
-	variant, err := tx.CreativeVariant.Query().Where(creativevariant.ID(id),
-		creativevariant.OrganizationID(actor.OrganizationID), creativevariant.StatusNEQ(creativevariant.StatusARCHIVED)).Only(ctx)
+	variant, err := tx.CreativeVariant.Query().
+		Where(creativevariant.ID(id), creativevariant.OrganizationID(actor.OrganizationID)).
+		ForUpdate().
+		Only(ctx)
 	if ent.IsNotFound(err) {
 		return nil, publishing.ErrNotFound
 	}
 	if err != nil {
 		return nil, err
+	}
+	if variant.Status == creativevariant.StatusARCHIVED {
+		return nil, publishing.ErrNotFound
 	}
 	decision, err := tx.Approval.Query().Where(approval.VariantID(id), approval.OrganizationID(actor.OrganizationID)).Only(ctx)
 	if err != nil && !ent.IsNotFound(err) {

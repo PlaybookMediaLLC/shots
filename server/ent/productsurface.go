@@ -47,8 +47,54 @@ type ProductSurface struct {
 	// CreatedAt holds the value of the "created_at" field.
 	CreatedAt time.Time `json:"created_at,omitempty"`
 	// UpdatedAt holds the value of the "updated_at" field.
-	UpdatedAt    time.Time `json:"updated_at,omitempty"`
+	UpdatedAt time.Time `json:"updated_at,omitempty"`
+	// Edges holds the relations/edges for other nodes in the graph.
+	// The values are being populated by the ProductSurfaceQuery when eager-loading is set.
+	Edges        ProductSurfaceEdges `json:"edges"`
 	selectValues sql.SelectValues
+}
+
+// ProductSurfaceEdges holds the relations/edges for other nodes in the graph.
+type ProductSurfaceEdges struct {
+	// Releases holds the value of the releases edge.
+	Releases []*Release `json:"releases,omitempty"`
+	// Campaigns holds the value of the campaigns edge.
+	Campaigns []*Campaign `json:"campaigns,omitempty"`
+	// Captures holds the value of the captures edge.
+	Captures []*SurfaceCapture `json:"captures,omitempty"`
+	// loadedTypes holds the information for reporting if a
+	// type was loaded (or requested) in eager-loading or not.
+	loadedTypes    [3]bool
+	namedReleases  map[string][]*Release
+	namedCampaigns map[string][]*Campaign
+	namedCaptures  map[string][]*SurfaceCapture
+}
+
+// ReleasesOrErr returns the Releases value or an error if the edge
+// was not loaded in eager-loading.
+func (e ProductSurfaceEdges) ReleasesOrErr() ([]*Release, error) {
+	if e.loadedTypes[0] {
+		return e.Releases, nil
+	}
+	return nil, &NotLoadedError{edge: "releases"}
+}
+
+// CampaignsOrErr returns the Campaigns value or an error if the edge
+// was not loaded in eager-loading.
+func (e ProductSurfaceEdges) CampaignsOrErr() ([]*Campaign, error) {
+	if e.loadedTypes[1] {
+		return e.Campaigns, nil
+	}
+	return nil, &NotLoadedError{edge: "campaigns"}
+}
+
+// CapturesOrErr returns the Captures value or an error if the edge
+// was not loaded in eager-loading.
+func (e ProductSurfaceEdges) CapturesOrErr() ([]*SurfaceCapture, error) {
+	if e.loadedTypes[2] {
+		return e.Captures, nil
+	}
+	return nil, &NotLoadedError{edge: "captures"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -197,6 +243,21 @@ func (_m *ProductSurface) Value(name string) (ent.Value, error) {
 	return _m.selectValues.Get(name)
 }
 
+// QueryReleases queries the "releases" edge of the ProductSurface entity.
+func (_m *ProductSurface) QueryReleases() *ReleaseQuery {
+	return NewProductSurfaceClient(_m.config).QueryReleases(_m)
+}
+
+// QueryCampaigns queries the "campaigns" edge of the ProductSurface entity.
+func (_m *ProductSurface) QueryCampaigns() *CampaignQuery {
+	return NewProductSurfaceClient(_m.config).QueryCampaigns(_m)
+}
+
+// QueryCaptures queries the "captures" edge of the ProductSurface entity.
+func (_m *ProductSurface) QueryCaptures() *SurfaceCaptureQuery {
+	return NewProductSurfaceClient(_m.config).QueryCaptures(_m)
+}
+
 // Update returns a builder for updating this ProductSurface.
 // Note that you need to call ProductSurface.Unwrap() before calling this method if this ProductSurface
 // was returned from a transaction, and the transaction was committed or rolled back.
@@ -276,6 +337,78 @@ func (_m *ProductSurface) String() string {
 	builder.WriteString(_m.UpdatedAt.Format(time.ANSIC))
 	builder.WriteByte(')')
 	return builder.String()
+}
+
+// NamedReleases returns the Releases named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *ProductSurface) NamedReleases(name string) ([]*Release, error) {
+	if _m.Edges.namedReleases == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedReleases[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *ProductSurface) appendNamedReleases(name string, edges ...*Release) {
+	if _m.Edges.namedReleases == nil {
+		_m.Edges.namedReleases = make(map[string][]*Release)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedReleases[name] = []*Release{}
+	} else {
+		_m.Edges.namedReleases[name] = append(_m.Edges.namedReleases[name], edges...)
+	}
+}
+
+// NamedCampaigns returns the Campaigns named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *ProductSurface) NamedCampaigns(name string) ([]*Campaign, error) {
+	if _m.Edges.namedCampaigns == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedCampaigns[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *ProductSurface) appendNamedCampaigns(name string, edges ...*Campaign) {
+	if _m.Edges.namedCampaigns == nil {
+		_m.Edges.namedCampaigns = make(map[string][]*Campaign)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedCampaigns[name] = []*Campaign{}
+	} else {
+		_m.Edges.namedCampaigns[name] = append(_m.Edges.namedCampaigns[name], edges...)
+	}
+}
+
+// NamedCaptures returns the Captures named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *ProductSurface) NamedCaptures(name string) ([]*SurfaceCapture, error) {
+	if _m.Edges.namedCaptures == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedCaptures[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *ProductSurface) appendNamedCaptures(name string, edges ...*SurfaceCapture) {
+	if _m.Edges.namedCaptures == nil {
+		_m.Edges.namedCaptures = make(map[string][]*SurfaceCapture)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedCaptures[name] = []*SurfaceCapture{}
+	} else {
+		_m.Edges.namedCaptures[name] = append(_m.Edges.namedCaptures[name], edges...)
+	}
 }
 
 // ProductSurfaces is a parsable slice of ProductSurface.

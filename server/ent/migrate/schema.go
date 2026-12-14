@@ -386,24 +386,38 @@ var (
 	// AuditDrainDeliveryColumns holds the columns for the "audit_drain_delivery" table.
 	AuditDrainDeliveryColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
-		{Name: "drainId", Type: field.TypeString},
-		{Name: "outboxId", Type: field.TypeString},
 		{Name: "status", Type: field.TypeEnum, Enums: []string{"PENDING", "PROCESSING", "DELIVERED", "FAILED"}, Default: "PENDING"},
 		{Name: "attemptCount", Type: field.TypeInt, Default: 0},
 		{Name: "nextAttemptAt", Type: field.TypeTime},
 		{Name: "createdAt", Type: field.TypeTime},
 		{Name: "updatedAt", Type: field.TypeTime},
+		{Name: "drainId", Type: field.TypeString},
+		{Name: "outboxId", Type: field.TypeString},
 	}
 	// AuditDrainDeliveryTable holds the schema information for the "audit_drain_delivery" table.
 	AuditDrainDeliveryTable = &schema.Table{
 		Name:       "audit_drain_delivery",
 		Columns:    AuditDrainDeliveryColumns,
 		PrimaryKey: []*schema.Column{AuditDrainDeliveryColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "audit_drain_delivery_audit_drain_deliveries",
+				Columns:    []*schema.Column{AuditDrainDeliveryColumns[6]},
+				RefColumns: []*schema.Column{AuditDrainColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+			{
+				Symbol:     "audit_drain_delivery_audit_outbox_deliveries",
+				Columns:    []*schema.Column{AuditDrainDeliveryColumns[7]},
+				RefColumns: []*schema.Column{AuditOutboxColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+		},
 		Indexes: []*schema.Index{
 			{
 				Name:    "auditdraindelivery_drainId_outboxId",
 				Unique:  true,
-				Columns: []*schema.Column{AuditDrainDeliveryColumns[1], AuditDrainDeliveryColumns[2]},
+				Columns: []*schema.Column{AuditDrainDeliveryColumns[6], AuditDrainDeliveryColumns[7]},
 			},
 		},
 	}
@@ -451,19 +465,27 @@ var (
 	// AuditOutboxColumns holds the columns for the "audit_outbox" table.
 	AuditOutboxColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
-		{Name: "auditLogId", Type: field.TypeString},
 		{Name: "createdAt", Type: field.TypeTime},
+		{Name: "auditLogId", Type: field.TypeString, Unique: true},
 	}
 	// AuditOutboxTable holds the schema information for the "audit_outbox" table.
 	AuditOutboxTable = &schema.Table{
 		Name:       "audit_outbox",
 		Columns:    AuditOutboxColumns,
 		PrimaryKey: []*schema.Column{AuditOutboxColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "audit_outbox_audit_log_outbox",
+				Columns:    []*schema.Column{AuditOutboxColumns[2]},
+				RefColumns: []*schema.Column{AuditLogColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+		},
 		Indexes: []*schema.Index{
 			{
 				Name:    "auditoutbox_auditLogId",
 				Unique:  true,
-				Columns: []*schema.Column{AuditOutboxColumns[1]},
+				Columns: []*schema.Column{AuditOutboxColumns[2]},
 			},
 		},
 	}
@@ -624,21 +646,35 @@ var (
 		{Name: "feature", Type: field.TypeString, Nullable: true},
 		{Name: "messaging", Type: field.TypeString, Nullable: true},
 		{Name: "status", Type: field.TypeEnum, Enums: []string{"DRAFT", "READY_FOR_REVIEW", "APPROVED", "ARCHIVED"}, Default: "DRAFT"},
-		{Name: "releaseId", Type: field.TypeString, Nullable: true},
-		{Name: "productSurfaceId", Type: field.TypeString, Nullable: true},
 		{Name: "createdByUserId", Type: field.TypeString, Nullable: true},
 		{Name: "idempotencyKey", Type: field.TypeString, Nullable: true},
+		{Name: "productSurfaceId", Type: field.TypeString, Nullable: true},
+		{Name: "releaseId", Type: field.TypeString, Nullable: true},
 	}
 	// CampaignTable holds the schema information for the "campaign" table.
 	CampaignTable = &schema.Table{
 		Name:       "campaign",
 		Columns:    CampaignColumns,
 		PrimaryKey: []*schema.Column{CampaignColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "campaign_product_surface_campaigns",
+				Columns:    []*schema.Column{CampaignColumns[12]},
+				RefColumns: []*schema.Column{ProductSurfaceColumns[0]},
+				OnDelete:   schema.SetNull,
+			},
+			{
+				Symbol:     "campaign_release_campaigns",
+				Columns:    []*schema.Column{CampaignColumns[13]},
+				RefColumns: []*schema.Column{ReleaseColumns[0]},
+				OnDelete:   schema.SetNull,
+			},
+		},
 		Indexes: []*schema.Index{
 			{
 				Name:    "campaign_organizationId_idempotencyKey",
 				Unique:  true,
-				Columns: []*schema.Column{CampaignColumns[1], CampaignColumns[13]},
+				Columns: []*schema.Column{CampaignColumns[1], CampaignColumns[11]},
 			},
 			{
 				Name:    "campaign_organizationId_createdAt",
@@ -648,12 +684,12 @@ var (
 			{
 				Name:    "campaign_organizationId_releaseId",
 				Unique:  false,
-				Columns: []*schema.Column{CampaignColumns[1], CampaignColumns[10]},
+				Columns: []*schema.Column{CampaignColumns[1], CampaignColumns[13]},
 			},
 			{
 				Name:    "campaign_organizationId_productSurfaceId",
 				Unique:  false,
-				Columns: []*schema.Column{CampaignColumns[1], CampaignColumns[11]},
+				Columns: []*schema.Column{CampaignColumns[1], CampaignColumns[12]},
 			},
 		},
 	}
@@ -661,30 +697,44 @@ var (
 	CampaignAssetColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
 		{Name: "organizationId", Type: field.TypeString},
-		{Name: "campaignId", Type: field.TypeString},
-		{Name: "assetId", Type: field.TypeString},
 		{Name: "kind", Type: field.TypeString},
 		{Name: "caption", Type: field.TypeString, Nullable: true},
 		{Name: "planAssetKey", Type: field.TypeString, Nullable: true},
 		{Name: "variantLabel", Type: field.TypeString, Nullable: true},
 		{Name: "planVersion", Type: field.TypeInt, Nullable: true},
 		{Name: "createdAt", Type: field.TypeTime},
+		{Name: "assetId", Type: field.TypeString},
+		{Name: "campaignId", Type: field.TypeString},
 	}
 	// CampaignAssetTable holds the schema information for the "campaign_asset" table.
 	CampaignAssetTable = &schema.Table{
 		Name:       "campaign_asset",
 		Columns:    CampaignAssetColumns,
 		PrimaryKey: []*schema.Column{CampaignAssetColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "campaign_asset_asset_campaign_assets",
+				Columns:    []*schema.Column{CampaignAssetColumns[8]},
+				RefColumns: []*schema.Column{AssetColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+			{
+				Symbol:     "campaign_asset_campaign_assets",
+				Columns:    []*schema.Column{CampaignAssetColumns[9]},
+				RefColumns: []*schema.Column{CampaignColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+		},
 		Indexes: []*schema.Index{
 			{
 				Name:    "campaignasset_campaignId_assetId",
 				Unique:  true,
-				Columns: []*schema.Column{CampaignAssetColumns[2], CampaignAssetColumns[3]},
+				Columns: []*schema.Column{CampaignAssetColumns[9], CampaignAssetColumns[8]},
 			},
 			{
 				Name:    "campaignasset_organizationId_campaignId_createdAt",
 				Unique:  false,
-				Columns: []*schema.Column{CampaignAssetColumns[1], CampaignAssetColumns[2], CampaignAssetColumns[9]},
+				Columns: []*schema.Column{CampaignAssetColumns[1], CampaignAssetColumns[9], CampaignAssetColumns[7]},
 			},
 		},
 	}
@@ -727,8 +777,6 @@ var (
 	CampaignPostColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
 		{Name: "organizationId", Type: field.TypeString},
-		{Name: "campaignId", Type: field.TypeString},
-		{Name: "angleId", Type: field.TypeString, Nullable: true},
 		{Name: "channel", Type: field.TypeString},
 		{Name: "copy", Type: field.TypeString},
 		{Name: "callToAction", Type: field.TypeString, Nullable: true},
@@ -743,31 +791,59 @@ var (
 		{Name: "approvedAt", Type: field.TypeTime, Nullable: true},
 		{Name: "status", Type: field.TypeEnum, Enums: []string{"DRAFT", "READY_FOR_REVIEW", "APPROVED", "REJECTED", "NEEDS_CHANGES", "SCHEDULED", "PUBLISHED"}},
 		{Name: "scheduledAt", Type: field.TypeTime, Nullable: true},
-		{Name: "creativeVariantId", Type: field.TypeString, Nullable: true},
-		{Name: "scheduledPostId", Type: field.TypeString, Nullable: true},
 		{Name: "createdAt", Type: field.TypeTime},
 		{Name: "updatedAt", Type: field.TypeTime},
+		{Name: "campaignId", Type: field.TypeString},
+		{Name: "angleId", Type: field.TypeString, Nullable: true},
+		{Name: "creativeVariantId", Type: field.TypeString, Nullable: true},
+		{Name: "scheduledPostId", Type: field.TypeString, Unique: true, Nullable: true},
 	}
 	// CampaignPostTable holds the schema information for the "campaign_post" table.
 	CampaignPostTable = &schema.Table{
 		Name:       "campaign_post",
 		Columns:    CampaignPostColumns,
 		PrimaryKey: []*schema.Column{CampaignPostColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "campaign_post_campaign_posts",
+				Columns:    []*schema.Column{CampaignPostColumns[18]},
+				RefColumns: []*schema.Column{CampaignColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+			{
+				Symbol:     "campaign_post_content_angle_posts",
+				Columns:    []*schema.Column{CampaignPostColumns[19]},
+				RefColumns: []*schema.Column{ContentAngleColumns[0]},
+				OnDelete:   schema.SetNull,
+			},
+			{
+				Symbol:     "campaign_post_creative_variant_campaign_posts",
+				Columns:    []*schema.Column{CampaignPostColumns[20]},
+				RefColumns: []*schema.Column{CreativeVariantColumns[0]},
+				OnDelete:   schema.SetNull,
+			},
+			{
+				Symbol:     "campaign_post_scheduled_post_campaign_post",
+				Columns:    []*schema.Column{CampaignPostColumns[21]},
+				RefColumns: []*schema.Column{ScheduledPostColumns[0]},
+				OnDelete:   schema.SetNull,
+			},
+		},
 		Indexes: []*schema.Index{
 			{
 				Name:    "campaignpost_organizationId_status",
 				Unique:  false,
-				Columns: []*schema.Column{CampaignPostColumns[1], CampaignPostColumns[16]},
+				Columns: []*schema.Column{CampaignPostColumns[1], CampaignPostColumns[14]},
 			},
 			{
 				Name:    "campaignpost_campaignId",
 				Unique:  false,
-				Columns: []*schema.Column{CampaignPostColumns[2]},
+				Columns: []*schema.Column{CampaignPostColumns[18]},
 			},
 			{
 				Name:    "campaignpost_scheduledPostId",
 				Unique:  true,
-				Columns: []*schema.Column{CampaignPostColumns[19]},
+				Columns: []*schema.Column{CampaignPostColumns[21]},
 			},
 		},
 	}
@@ -1218,16 +1294,24 @@ var (
 		{Name: "displayName", Type: field.TypeString, Nullable: true},
 		{Name: "handle", Type: field.TypeString, Nullable: true},
 		{Name: "avatarUrl", Type: field.TypeString, Nullable: true},
-		{Name: "socialSetId", Type: field.TypeString, Nullable: true},
 		{Name: "createdByUserId", Type: field.TypeString},
 		{Name: "createdAt", Type: field.TypeTime},
 		{Name: "updatedAt", Type: field.TypeTime},
+		{Name: "socialSetId", Type: field.TypeString, Nullable: true},
 	}
 	// ChannelConnectionTable holds the schema information for the "channel_connection" table.
 	ChannelConnectionTable = &schema.Table{
 		Name:       "channel_connection",
 		Columns:    ChannelConnectionColumns,
 		PrimaryKey: []*schema.Column{ChannelConnectionColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "channel_connection_social_set_channel_connections",
+				Columns:    []*schema.Column{ChannelConnectionColumns[14]},
+				RefColumns: []*schema.Column{SocialSetColumns[0]},
+				OnDelete:   schema.SetNull,
+			},
+		},
 		Indexes: []*schema.Index{
 			{
 				Name:    "channelconnection_organizationId_provider_externalAccountId",
@@ -1237,7 +1321,7 @@ var (
 			{
 				Name:    "channelconnection_organizationId_createdAt",
 				Unique:  false,
-				Columns: []*schema.Column{ChannelConnectionColumns[1], ChannelConnectionColumns[13]},
+				Columns: []*schema.Column{ChannelConnectionColumns[1], ChannelConnectionColumns[12]},
 			},
 		},
 	}
@@ -1282,19 +1366,33 @@ var (
 		{Name: "releaseId", Type: field.TypeString},
 		{Name: "claimId", Type: field.TypeString},
 		{Name: "claimVersionId", Type: field.TypeString},
-		{Name: "supportSetId", Type: field.TypeString},
-		{Name: "evidenceVersionId", Type: field.TypeString},
 		{Name: "relation", Type: field.TypeEnum, Enums: []string{"SUPPORTS", "CONTRADICTS", "CONTEXT"}},
 		{Name: "selector", Type: field.TypeJSON},
 		{Name: "selectorSha256", Type: field.TypeString},
 		{Name: "exclusionReason", Type: field.TypeString, Default: ""},
 		{Name: "createdAt", Type: field.TypeTime},
+		{Name: "supportSetId", Type: field.TypeString},
+		{Name: "evidenceVersionId", Type: field.TypeString},
 	}
 	// PlatformClaimSupportTable holds the schema information for the "platform_claim_support" table.
 	PlatformClaimSupportTable = &schema.Table{
 		Name:       "platform_claim_support",
 		Columns:    PlatformClaimSupportColumns,
 		PrimaryKey: []*schema.Column{PlatformClaimSupportColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "platform_claim_support_platform_claim_support_set_supports",
+				Columns:    []*schema.Column{PlatformClaimSupportColumns[10]},
+				RefColumns: []*schema.Column{PlatformClaimSupportSetColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+			{
+				Symbol:     "platform_claim_support_platform_evidence_version_claim_supports",
+				Columns:    []*schema.Column{PlatformClaimSupportColumns[11]},
+				RefColumns: []*schema.Column{PlatformEvidenceVersionColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+		},
 		Indexes: []*schema.Index{
 			{
 				Name:    "claimsupport_organizationId_id",
@@ -1309,12 +1407,12 @@ var (
 			{
 				Name:    "claimsupport_organizationId_supportSetId_evidenceVersionId_relation_selectorSha256",
 				Unique:  true,
-				Columns: []*schema.Column{PlatformClaimSupportColumns[1], PlatformClaimSupportColumns[5], PlatformClaimSupportColumns[6], PlatformClaimSupportColumns[7], PlatformClaimSupportColumns[9]},
+				Columns: []*schema.Column{PlatformClaimSupportColumns[1], PlatformClaimSupportColumns[10], PlatformClaimSupportColumns[11], PlatformClaimSupportColumns[5], PlatformClaimSupportColumns[7]},
 			},
 			{
 				Name:    "claimsupport_organizationId_evidenceVersionId_claimVersionId",
 				Unique:  false,
-				Columns: []*schema.Column{PlatformClaimSupportColumns[1], PlatformClaimSupportColumns[6], PlatformClaimSupportColumns[4]},
+				Columns: []*schema.Column{PlatformClaimSupportColumns[1], PlatformClaimSupportColumns[11], PlatformClaimSupportColumns[4]},
 			},
 		},
 	}
@@ -1324,18 +1422,26 @@ var (
 		{Name: "organizationId", Type: field.TypeString},
 		{Name: "releaseId", Type: field.TypeString},
 		{Name: "claimId", Type: field.TypeString},
-		{Name: "claimVersionId", Type: field.TypeString},
 		{Name: "version", Type: field.TypeInt64, Default: 1},
 		{Name: "supportSha256", Type: field.TypeString},
 		{Name: "sourcePins", Type: field.TypeJSON},
 		{Name: "authorId", Type: field.TypeString},
 		{Name: "createdAt", Type: field.TypeTime},
+		{Name: "claimVersionId", Type: field.TypeString},
 	}
 	// PlatformClaimSupportSetTable holds the schema information for the "platform_claim_support_set" table.
 	PlatformClaimSupportSetTable = &schema.Table{
 		Name:       "platform_claim_support_set",
 		Columns:    PlatformClaimSupportSetColumns,
 		PrimaryKey: []*schema.Column{PlatformClaimSupportSetColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "platform_claim_support_set_platform_release_claim_version_support_sets",
+				Columns:    []*schema.Column{PlatformClaimSupportSetColumns[9]},
+				RefColumns: []*schema.Column{PlatformReleaseClaimVersionColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+		},
 		Indexes: []*schema.Index{
 			{
 				Name:    "claimsupportset_organizationId_id",
@@ -1350,12 +1456,12 @@ var (
 			{
 				Name:    "claimsupportset_organizationId_releaseId_claimId_claimVersionId_id",
 				Unique:  true,
-				Columns: []*schema.Column{PlatformClaimSupportSetColumns[1], PlatformClaimSupportSetColumns[2], PlatformClaimSupportSetColumns[3], PlatformClaimSupportSetColumns[4], PlatformClaimSupportSetColumns[0]},
+				Columns: []*schema.Column{PlatformClaimSupportSetColumns[1], PlatformClaimSupportSetColumns[2], PlatformClaimSupportSetColumns[3], PlatformClaimSupportSetColumns[9], PlatformClaimSupportSetColumns[0]},
 			},
 			{
 				Name:    "claimsupportset_organizationId_claimVersionId_version",
 				Unique:  true,
-				Columns: []*schema.Column{PlatformClaimSupportSetColumns[1], PlatformClaimSupportSetColumns[4], PlatformClaimSupportSetColumns[5]},
+				Columns: []*schema.Column{PlatformClaimSupportSetColumns[1], PlatformClaimSupportSetColumns[9], PlatformClaimSupportSetColumns[4]},
 			},
 		},
 	}
@@ -1365,8 +1471,6 @@ var (
 		{Name: "organizationId", Type: field.TypeString},
 		{Name: "releaseId", Type: field.TypeString},
 		{Name: "claimId", Type: field.TypeString},
-		{Name: "claimVersionId", Type: field.TypeString},
-		{Name: "supportSetId", Type: field.TypeString},
 		{Name: "supportSha256", Type: field.TypeString},
 		{Name: "claimSha256", Type: field.TypeString},
 		{Name: "decision", Type: field.TypeEnum, Enums: []string{"SUPPORTED", "CONTRADICTED", "UNRESOLVED", "WITHDRAWN"}},
@@ -1375,12 +1479,28 @@ var (
 		{Name: "reason", Type: field.TypeString},
 		{Name: "supersedesId", Type: field.TypeString, Nullable: true},
 		{Name: "createdAt", Type: field.TypeTime},
+		{Name: "supportSetId", Type: field.TypeString},
+		{Name: "claimVersionId", Type: field.TypeString},
 	}
 	// PlatformClaimVerificationTable holds the schema information for the "platform_claim_verification" table.
 	PlatformClaimVerificationTable = &schema.Table{
 		Name:       "platform_claim_verification",
 		Columns:    PlatformClaimVerificationColumns,
 		PrimaryKey: []*schema.Column{PlatformClaimVerificationColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "platform_claim_verification_platform_claim_support_set_verifications",
+				Columns:    []*schema.Column{PlatformClaimVerificationColumns[12]},
+				RefColumns: []*schema.Column{PlatformClaimSupportSetColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+			{
+				Symbol:     "platform_claim_verification_platform_release_claim_version_verifications",
+				Columns:    []*schema.Column{PlatformClaimVerificationColumns[13]},
+				RefColumns: []*schema.Column{PlatformReleaseClaimVersionColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+		},
 		Indexes: []*schema.Index{
 			{
 				Name:    "claimverification_organizationId_id",
@@ -1395,12 +1515,12 @@ var (
 			{
 				Name:    "claimverification_organizationId_releaseId_claimId_claimVersionId_id",
 				Unique:  true,
-				Columns: []*schema.Column{PlatformClaimVerificationColumns[1], PlatformClaimVerificationColumns[2], PlatformClaimVerificationColumns[3], PlatformClaimVerificationColumns[4], PlatformClaimVerificationColumns[0]},
+				Columns: []*schema.Column{PlatformClaimVerificationColumns[1], PlatformClaimVerificationColumns[2], PlatformClaimVerificationColumns[3], PlatformClaimVerificationColumns[13], PlatformClaimVerificationColumns[0]},
 			},
 			{
 				Name:    "claimverification_organizationId_claimVersionId_createdAt_id",
 				Unique:  false,
-				Columns: []*schema.Column{PlatformClaimVerificationColumns[1], PlatformClaimVerificationColumns[4], PlatformClaimVerificationColumns[13], PlatformClaimVerificationColumns[0]},
+				Columns: []*schema.Column{PlatformClaimVerificationColumns[1], PlatformClaimVerificationColumns[13], PlatformClaimVerificationColumns[11], PlatformClaimVerificationColumns[0]},
 			},
 		},
 	}
@@ -1468,28 +1588,36 @@ var (
 	ContentAngleColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
 		{Name: "organizationId", Type: field.TypeString},
-		{Name: "campaignId", Type: field.TypeString},
 		{Name: "title", Type: field.TypeString},
 		{Name: "hook", Type: field.TypeString},
 		{Name: "position", Type: field.TypeInt},
 		{Name: "createdAt", Type: field.TypeTime},
 		{Name: "updatedAt", Type: field.TypeTime},
+		{Name: "campaignId", Type: field.TypeString},
 	}
 	// ContentAngleTable holds the schema information for the "content_angle" table.
 	ContentAngleTable = &schema.Table{
 		Name:       "content_angle",
 		Columns:    ContentAngleColumns,
 		PrimaryKey: []*schema.Column{ContentAngleColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "content_angle_campaign_angles",
+				Columns:    []*schema.Column{ContentAngleColumns[7]},
+				RefColumns: []*schema.Column{CampaignColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+		},
 		Indexes: []*schema.Index{
 			{
 				Name:    "contentangle_campaignId_position",
 				Unique:  true,
-				Columns: []*schema.Column{ContentAngleColumns[2], ContentAngleColumns[5]},
+				Columns: []*schema.Column{ContentAngleColumns[7], ContentAngleColumns[4]},
 			},
 			{
 				Name:    "contentangle_organizationId_createdAt",
 				Unique:  false,
-				Columns: []*schema.Column{ContentAngleColumns[1], ContentAngleColumns[6]},
+				Columns: []*schema.Column{ContentAngleColumns[1], ContentAngleColumns[5]},
 			},
 		},
 	}
@@ -1613,7 +1741,6 @@ var (
 		{Name: "guestComments", Type: field.TypeJSON},
 		{Name: "calendarVersion", Type: field.TypeInt, Default: 1},
 		{Name: "version", Type: field.TypeInt, Default: 1},
-		{Name: "socialSetId", Type: field.TypeString, Nullable: true},
 		{Name: "primaryPlatform", Type: field.TypeString, Nullable: true},
 		{Name: "naturalPostingTime", Type: field.TypeBool, Default: false},
 		{Name: "processVideosOnServer", Type: field.TypeBool, Nullable: true},
@@ -1630,19 +1757,46 @@ var (
 		{Name: "planTimeZone", Type: field.TypeString, Nullable: true},
 		{Name: "sourceDraftId", Type: field.TypeString, Nullable: true},
 		{Name: "sourceVoiceRevisionId", Type: field.TypeString, Nullable: true},
-		{Name: "campaignId", Type: field.TypeString, Nullable: true},
-		{Name: "releaseId", Type: field.TypeString, Nullable: true},
-		{Name: "campaignPostId", Type: field.TypeString, Nullable: true},
 		{Name: "collabGeneration", Type: field.TypeInt, Default: 0},
 		{Name: "collabState", Type: field.TypeBytes, Nullable: true},
 		{Name: "createdByUserId", Type: field.TypeString, Nullable: true},
 		{Name: "updatedByUserId", Type: field.TypeString, Nullable: true},
+		{Name: "campaignId", Type: field.TypeString, Nullable: true},
+		{Name: "campaignPostId", Type: field.TypeString, Nullable: true},
+		{Name: "releaseId", Type: field.TypeString, Nullable: true},
+		{Name: "socialSetId", Type: field.TypeString, Nullable: true},
 	}
 	// ContentDraftTable holds the schema information for the "content_draft" table.
 	ContentDraftTable = &schema.Table{
 		Name:       "content_draft",
 		Columns:    ContentDraftColumns,
 		PrimaryKey: []*schema.Column{ContentDraftColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "content_draft_campaign_content_drafts",
+				Columns:    []*schema.Column{ContentDraftColumns[40]},
+				RefColumns: []*schema.Column{CampaignColumns[0]},
+				OnDelete:   schema.SetNull,
+			},
+			{
+				Symbol:     "content_draft_campaign_post_content_drafts",
+				Columns:    []*schema.Column{ContentDraftColumns[41]},
+				RefColumns: []*schema.Column{CampaignPostColumns[0]},
+				OnDelete:   schema.SetNull,
+			},
+			{
+				Symbol:     "content_draft_release_content_drafts",
+				Columns:    []*schema.Column{ContentDraftColumns[42]},
+				RefColumns: []*schema.Column{ReleaseColumns[0]},
+				OnDelete:   schema.SetNull,
+			},
+			{
+				Symbol:     "content_draft_social_set_content_drafts",
+				Columns:    []*schema.Column{ContentDraftColumns[43]},
+				RefColumns: []*schema.Column{SocialSetColumns[0]},
+				OnDelete:   schema.SetNull,
+			},
+		},
 		Indexes: []*schema.Index{
 			{
 				Name:    "contentdraft_organizationId_updatedAt",
@@ -1652,12 +1806,12 @@ var (
 			{
 				Name:    "contentdraft_socialSetId_updatedAt",
 				Unique:  false,
-				Columns: []*schema.Column{ContentDraftColumns[20], ContentDraftColumns[3]},
+				Columns: []*schema.Column{ContentDraftColumns[43], ContentDraftColumns[3]},
 			},
 			{
 				Name:    "contentdraft_organizationId_campaignId",
 				Unique:  false,
-				Columns: []*schema.Column{ContentDraftColumns[1], ContentDraftColumns[37]},
+				Columns: []*schema.Column{ContentDraftColumns[1], ContentDraftColumns[40]},
 			},
 		},
 	}
@@ -1665,23 +1819,31 @@ var (
 	ContentDraftFinisherColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
 		{Name: "organizationId", Type: field.TypeString},
-		{Name: "socialSetId", Type: field.TypeString},
 		{Name: "name", Type: field.TypeString},
 		{Name: "text", Type: field.TypeString},
 		{Name: "quoteFirstPost", Type: field.TypeBool, Default: false},
 		{Name: "createdAt", Type: field.TypeTime},
 		{Name: "updatedAt", Type: field.TypeTime},
+		{Name: "socialSetId", Type: field.TypeString},
 	}
 	// ContentDraftFinisherTable holds the schema information for the "content_draft_finisher" table.
 	ContentDraftFinisherTable = &schema.Table{
 		Name:       "content_draft_finisher",
 		Columns:    ContentDraftFinisherColumns,
 		PrimaryKey: []*schema.Column{ContentDraftFinisherColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "content_draft_finisher_social_set_draft_finishers",
+				Columns:    []*schema.Column{ContentDraftFinisherColumns[7]},
+				RefColumns: []*schema.Column{SocialSetColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+		},
 		Indexes: []*schema.Index{
 			{
 				Name:    "contentdraftfinisher_socialSetId_createdAt",
 				Unique:  false,
-				Columns: []*schema.Column{ContentDraftFinisherColumns[2], ContentDraftFinisherColumns[6]},
+				Columns: []*schema.Column{ContentDraftFinisherColumns[7], ContentDraftFinisherColumns[5]},
 			},
 		},
 	}
@@ -1689,7 +1851,6 @@ var (
 	ContentDraftRevisionColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
 		{Name: "organizationId", Type: field.TypeString},
-		{Name: "contentDraftId", Type: field.TypeString},
 		{Name: "version", Type: field.TypeInt},
 		{Name: "title", Type: field.TypeString},
 		{Name: "body", Type: field.TypeJSON},
@@ -1699,17 +1860,26 @@ var (
 		{Name: "reason", Type: field.TypeString, Default: "edit"},
 		{Name: "createdByUserId", Type: field.TypeString, Nullable: true},
 		{Name: "createdAt", Type: field.TypeTime},
+		{Name: "contentDraftId", Type: field.TypeString},
 	}
 	// ContentDraftRevisionTable holds the schema information for the "content_draft_revision" table.
 	ContentDraftRevisionTable = &schema.Table{
 		Name:       "content_draft_revision",
 		Columns:    ContentDraftRevisionColumns,
 		PrimaryKey: []*schema.Column{ContentDraftRevisionColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "content_draft_revision_content_draft_revisions",
+				Columns:    []*schema.Column{ContentDraftRevisionColumns[11]},
+				RefColumns: []*schema.Column{ContentDraftColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+		},
 		Indexes: []*schema.Index{
 			{
 				Name:    "contentdraftrevision_contentDraftId_createdAt",
 				Unique:  false,
-				Columns: []*schema.Column{ContentDraftRevisionColumns[2], ContentDraftRevisionColumns[11]},
+				Columns: []*schema.Column{ContentDraftRevisionColumns[11], ContentDraftRevisionColumns[10]},
 			},
 		},
 	}
@@ -1731,21 +1901,29 @@ var (
 	ContentDraftTagColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
 		{Name: "organizationId", Type: field.TypeString},
-		{Name: "socialSetId", Type: field.TypeString},
 		{Name: "name", Type: field.TypeString},
 		{Name: "color", Type: field.TypeString, Default: "gray"},
 		{Name: "createdAt", Type: field.TypeTime},
+		{Name: "socialSetId", Type: field.TypeString},
 	}
 	// ContentDraftTagTable holds the schema information for the "content_draft_tag" table.
 	ContentDraftTagTable = &schema.Table{
 		Name:       "content_draft_tag",
 		Columns:    ContentDraftTagColumns,
 		PrimaryKey: []*schema.Column{ContentDraftTagColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "content_draft_tag_social_set_draft_tags",
+				Columns:    []*schema.Column{ContentDraftTagColumns[5]},
+				RefColumns: []*schema.Column{SocialSetColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+		},
 		Indexes: []*schema.Index{
 			{
 				Name:    "contentdrafttag_socialSetId_createdAt",
 				Unique:  false,
-				Columns: []*schema.Column{ContentDraftTagColumns[2], ContentDraftTagColumns[5]},
+				Columns: []*schema.Column{ContentDraftTagColumns[5], ContentDraftTagColumns[4]},
 			},
 		},
 	}
@@ -1865,7 +2043,6 @@ var (
 	CreativeVariantColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
 		{Name: "organizationId", Type: field.TypeString},
-		{Name: "releaseId", Type: field.TypeString},
 		{Name: "brandKitId", Type: field.TypeString, Nullable: true},
 		{Name: "brandKitVersion", Type: field.TypeInt, Nullable: true},
 		{Name: "templateId", Type: field.TypeString, Nullable: true},
@@ -1878,6 +2055,7 @@ var (
 		{Name: "createdAt", Type: field.TypeTime},
 		{Name: "updatedAt", Type: field.TypeTime},
 		{Name: "sourceAssetId", Type: field.TypeString},
+		{Name: "releaseId", Type: field.TypeString},
 	}
 	// CreativeVariantTable holds the schema information for the "creative_variant" table.
 	CreativeVariantTable = &schema.Table{
@@ -1887,8 +2065,14 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "creative_variant_asset_source_asset",
-				Columns:    []*schema.Column{CreativeVariantColumns[14]},
+				Columns:    []*schema.Column{CreativeVariantColumns[13]},
 				RefColumns: []*schema.Column{AssetColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+			{
+				Symbol:     "creative_variant_release_creative_variants",
+				Columns:    []*schema.Column{CreativeVariantColumns[14]},
+				RefColumns: []*schema.Column{ReleaseColumns[0]},
 				OnDelete:   schema.NoAction,
 			},
 		},
@@ -1896,17 +2080,17 @@ var (
 			{
 				Name:    "creativevariant_releaseId_aspectRatio_revision",
 				Unique:  true,
-				Columns: []*schema.Column{CreativeVariantColumns[2], CreativeVariantColumns[9], CreativeVariantColumns[8]},
+				Columns: []*schema.Column{CreativeVariantColumns[14], CreativeVariantColumns[8], CreativeVariantColumns[7]},
 			},
 			{
 				Name:    "creativevariant_designId_sourceAssetId",
 				Unique:  true,
-				Columns: []*schema.Column{CreativeVariantColumns[7], CreativeVariantColumns[14]},
+				Columns: []*schema.Column{CreativeVariantColumns[6], CreativeVariantColumns[13]},
 			},
 			{
 				Name:    "creativevariant_organizationId_createdAt",
 				Unique:  false,
-				Columns: []*schema.Column{CreativeVariantColumns[1], CreativeVariantColumns[12]},
+				Columns: []*schema.Column{CreativeVariantColumns[1], CreativeVariantColumns[11]},
 			},
 		},
 	}
@@ -2116,7 +2300,6 @@ var (
 		{Name: "id", Type: field.TypeString},
 		{Name: "organization_id", Type: field.TypeString},
 		{Name: "owner_user_id", Type: field.TypeString},
-		{Name: "connection_id", Type: field.TypeString},
 		{Name: "provider", Type: field.TypeEnum, Enums: []string{"NOTION", "GOOGLE_DRIVE"}},
 		{Name: "external_container_id", Type: field.TypeString},
 		{Name: "container_kind", Type: field.TypeEnum, Enums: []string{"GDRIVE_FOLDER", "GDRIVE_SHARED_DRIVE", "GDRIVE_FILE", "NOTION_DATABASE", "NOTION_PAGE"}},
@@ -2131,17 +2314,26 @@ var (
 		{Name: "last_error_code", Type: field.TypeString, Nullable: true},
 		{Name: "created_at", Type: field.TypeTime},
 		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "connection_id", Type: field.TypeString},
 	}
 	// DocSyncBindingTable holds the schema information for the "doc_sync_binding" table.
 	DocSyncBindingTable = &schema.Table{
 		Name:       "doc_sync_binding",
 		Columns:    DocSyncBindingColumns,
 		PrimaryKey: []*schema.Column{DocSyncBindingColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "doc_sync_binding_doc_source_connection_bindings",
+				Columns:    []*schema.Column{DocSyncBindingColumns[17]},
+				RefColumns: []*schema.Column{DocSourceConnectionColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+		},
 		Indexes: []*schema.Index{
 			{
 				Name:    "docsyncbinding_organization_id_owner_user_id_connection_id_external_container_id",
 				Unique:  true,
-				Columns: []*schema.Column{DocSyncBindingColumns[1], DocSyncBindingColumns[2], DocSyncBindingColumns[3], DocSyncBindingColumns[5]},
+				Columns: []*schema.Column{DocSyncBindingColumns[1], DocSyncBindingColumns[2], DocSyncBindingColumns[17], DocSyncBindingColumns[4]},
 			},
 			{
 				Name:    "docsyncbinding_organization_id_owner_user_id",
@@ -2151,12 +2343,12 @@ var (
 			{
 				Name:    "docsyncbinding_connection_id",
 				Unique:  false,
-				Columns: []*schema.Column{DocSyncBindingColumns[3]},
+				Columns: []*schema.Column{DocSyncBindingColumns[17]},
 			},
 			{
 				Name:    "docsyncbinding_provider_external_container_id",
 				Unique:  false,
-				Columns: []*schema.Column{DocSyncBindingColumns[4], DocSyncBindingColumns[5]},
+				Columns: []*schema.Column{DocSyncBindingColumns[3], DocSyncBindingColumns[4]},
 			},
 		},
 	}
@@ -2165,7 +2357,6 @@ var (
 		{Name: "id", Type: field.TypeString},
 		{Name: "organization_id", Type: field.TypeString},
 		{Name: "owner_user_id", Type: field.TypeString},
-		{Name: "item_id", Type: field.TypeString},
 		{Name: "base_markdown", Type: field.TypeString, Size: 2147483647, Default: ""},
 		{Name: "base_object_key", Type: field.TypeString, Nullable: true},
 		{Name: "base_sha256", Type: field.TypeString, Default: ""},
@@ -2183,17 +2374,26 @@ var (
 		{Name: "detected_at", Type: field.TypeTime},
 		{Name: "resolved_at", Type: field.TypeTime, Nullable: true},
 		{Name: "resolution_strategy", Type: field.TypeString, Nullable: true},
+		{Name: "item_id", Type: field.TypeString},
 	}
 	// DocSyncConflictTable holds the schema information for the "doc_sync_conflict" table.
 	DocSyncConflictTable = &schema.Table{
 		Name:       "doc_sync_conflict",
 		Columns:    DocSyncConflictColumns,
 		PrimaryKey: []*schema.Column{DocSyncConflictColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "doc_sync_conflict_doc_sync_item_conflicts",
+				Columns:    []*schema.Column{DocSyncConflictColumns[20]},
+				RefColumns: []*schema.Column{DocSyncItemColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+		},
 		Indexes: []*schema.Index{
 			{
 				Name:    "docsyncconflict_item_id",
 				Unique:  false,
-				Columns: []*schema.Column{DocSyncConflictColumns[3]},
+				Columns: []*schema.Column{DocSyncConflictColumns[20]},
 			},
 			{
 				Name:    "docsyncconflict_organization_id_owner_user_id",
@@ -2239,8 +2439,6 @@ var (
 		{Name: "id", Type: field.TypeString},
 		{Name: "organization_id", Type: field.TypeString},
 		{Name: "owner_user_id", Type: field.TypeString},
-		{Name: "binding_id", Type: field.TypeString},
-		{Name: "connection_id", Type: field.TypeString},
 		{Name: "provider", Type: field.TypeEnum, Enums: []string{"NOTION", "GOOGLE_DRIVE"}},
 		{Name: "external_item_id", Type: field.TypeString},
 		{Name: "external_parent_id", Type: field.TypeString, Nullable: true},
@@ -2268,32 +2466,48 @@ var (
 		{Name: "deleted_at", Type: field.TypeTime, Nullable: true},
 		{Name: "created_at", Type: field.TypeTime},
 		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "connection_id", Type: field.TypeString},
+		{Name: "binding_id", Type: field.TypeString},
 	}
 	// DocSyncItemTable holds the schema information for the "doc_sync_item" table.
 	DocSyncItemTable = &schema.Table{
 		Name:       "doc_sync_item",
 		Columns:    DocSyncItemColumns,
 		PrimaryKey: []*schema.Column{DocSyncItemColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "doc_sync_item_doc_source_connection_items",
+				Columns:    []*schema.Column{DocSyncItemColumns[30]},
+				RefColumns: []*schema.Column{DocSourceConnectionColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+			{
+				Symbol:     "doc_sync_item_doc_sync_binding_items",
+				Columns:    []*schema.Column{DocSyncItemColumns[31]},
+				RefColumns: []*schema.Column{DocSyncBindingColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+		},
 		Indexes: []*schema.Index{
 			{
 				Name:    "docsyncitem_binding_id_external_item_id",
 				Unique:  true,
-				Columns: []*schema.Column{DocSyncItemColumns[3], DocSyncItemColumns[6]},
+				Columns: []*schema.Column{DocSyncItemColumns[31], DocSyncItemColumns[4]},
 			},
 			{
 				Name:    "docsyncitem_organization_id_owner_user_id_revision",
 				Unique:  false,
-				Columns: []*schema.Column{DocSyncItemColumns[1], DocSyncItemColumns[2], DocSyncItemColumns[28]},
+				Columns: []*schema.Column{DocSyncItemColumns[1], DocSyncItemColumns[2], DocSyncItemColumns[26]},
 			},
 			{
 				Name:    "docsyncitem_connection_id_external_item_id",
 				Unique:  false,
-				Columns: []*schema.Column{DocSyncItemColumns[4], DocSyncItemColumns[6]},
+				Columns: []*schema.Column{DocSyncItemColumns[30], DocSyncItemColumns[4]},
 			},
 			{
 				Name:    "docsyncitem_provider_external_item_id",
 				Unique:  false,
-				Columns: []*schema.Column{DocSyncItemColumns[5], DocSyncItemColumns[6]},
+				Columns: []*schema.Column{DocSyncItemColumns[3], DocSyncItemColumns[4]},
 			},
 		},
 	}
@@ -2391,18 +2605,26 @@ var (
 	PlatformEvidenceClearanceColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
 		{Name: "organizationId", Type: field.TypeString},
-		{Name: "evidenceVersionId", Type: field.TypeString},
 		{Name: "audienceIds", Type: field.TypeJSON},
 		{Name: "humanUserId", Type: field.TypeString},
 		{Name: "sessionId", Type: field.TypeString},
 		{Name: "reason", Type: field.TypeString},
 		{Name: "createdAt", Type: field.TypeTime},
+		{Name: "evidenceVersionId", Type: field.TypeString},
 	}
 	// PlatformEvidenceClearanceTable holds the schema information for the "platform_evidence_clearance" table.
 	PlatformEvidenceClearanceTable = &schema.Table{
 		Name:       "platform_evidence_clearance",
 		Columns:    PlatformEvidenceClearanceColumns,
 		PrimaryKey: []*schema.Column{PlatformEvidenceClearanceColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "platform_evidence_clearance_platform_evidence_version_clearances",
+				Columns:    []*schema.Column{PlatformEvidenceClearanceColumns[7]},
+				RefColumns: []*schema.Column{PlatformEvidenceVersionColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+		},
 		Indexes: []*schema.Index{
 			{
 				Name:    "evidenceclearance_organizationId_id",
@@ -2412,7 +2634,7 @@ var (
 			{
 				Name:    "evidenceclearance_organizationId_evidenceVersionId_createdAt",
 				Unique:  false,
-				Columns: []*schema.Column{PlatformEvidenceClearanceColumns[1], PlatformEvidenceClearanceColumns[2], PlatformEvidenceClearanceColumns[7]},
+				Columns: []*schema.Column{PlatformEvidenceClearanceColumns[1], PlatformEvidenceClearanceColumns[7], PlatformEvidenceClearanceColumns[6]},
 			},
 		},
 	}
@@ -2425,17 +2647,25 @@ var (
 		{Name: "accessClass", Type: field.TypeEnum, Enums: []string{"PRIVATE_SOURCE", "INTERNAL_MATERIAL", "CUSTOMER_CLEARED"}, Default: "PRIVATE_SOURCE"},
 		{Name: "availability", Type: field.TypeEnum, Enums: []string{"AVAILABLE", "UNAVAILABLE", "WITHDRAWN"}, Default: "AVAILABLE"},
 		{Name: "changeSequence", Type: field.TypeInt64, Default: 1},
-		{Name: "currentVersionId", Type: field.TypeString, Nullable: true},
 		{Name: "sourceBindingId", Type: field.TypeString, Nullable: true},
 		{Name: "lastAttemptedAt", Type: field.TypeTime, Nullable: true},
 		{Name: "lastSuccessAt", Type: field.TypeTime, Nullable: true},
 		{Name: "createdAt", Type: field.TypeTime},
+		{Name: "currentVersionId", Type: field.TypeString, Nullable: true},
 	}
 	// PlatformEvidenceSourceTable holds the schema information for the "platform_evidence_source" table.
 	PlatformEvidenceSourceTable = &schema.Table{
 		Name:       "platform_evidence_source",
 		Columns:    PlatformEvidenceSourceColumns,
 		PrimaryKey: []*schema.Column{PlatformEvidenceSourceColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "platform_evidence_source_platform_evidence_version_current_version",
+				Columns:    []*schema.Column{PlatformEvidenceSourceColumns[11]},
+				RefColumns: []*schema.Column{PlatformEvidenceVersionColumns[0]},
+				OnDelete:   schema.SetNull,
+			},
+		},
 		Indexes: []*schema.Index{
 			{
 				Name:    "evidencesource_organizationId_id",
@@ -2450,7 +2680,7 @@ var (
 			{
 				Name:    "evidencesource_organizationId_sourceBindingId",
 				Unique:  false,
-				Columns: []*schema.Column{PlatformEvidenceSourceColumns[1], PlatformEvidenceSourceColumns[8]},
+				Columns: []*schema.Column{PlatformEvidenceSourceColumns[1], PlatformEvidenceSourceColumns[7]},
 			},
 		},
 	}
@@ -2458,7 +2688,6 @@ var (
 	PlatformEvidenceVersionColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
 		{Name: "organizationId", Type: field.TypeString},
-		{Name: "sourceId", Type: field.TypeString},
 		{Name: "version", Type: field.TypeInt64, Default: 1},
 		{Name: "format", Type: field.TypeEnum, Enums: []string{"TEXT", "IMAGE"}},
 		{Name: "origin", Type: field.TypeEnum, Enums: []string{"HUMAN", "PROVIDER", "AI"}},
@@ -2481,12 +2710,21 @@ var (
 		{Name: "limitations", Type: field.TypeString, Default: ""},
 		{Name: "tombstonedAt", Type: field.TypeTime, Nullable: true},
 		{Name: "createdAt", Type: field.TypeTime},
+		{Name: "sourceId", Type: field.TypeString},
 	}
 	// PlatformEvidenceVersionTable holds the schema information for the "platform_evidence_version" table.
 	PlatformEvidenceVersionTable = &schema.Table{
 		Name:       "platform_evidence_version",
 		Columns:    PlatformEvidenceVersionColumns,
 		PrimaryKey: []*schema.Column{PlatformEvidenceVersionColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "platform_evidence_version_platform_evidence_source_versions",
+				Columns:    []*schema.Column{PlatformEvidenceVersionColumns[24]},
+				RefColumns: []*schema.Column{PlatformEvidenceSourceColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+		},
 		Indexes: []*schema.Index{
 			{
 				Name:    "evidenceversion_organizationId_id",
@@ -2496,17 +2734,17 @@ var (
 			{
 				Name:    "evidenceversion_organizationId_sourceId_id",
 				Unique:  true,
-				Columns: []*schema.Column{PlatformEvidenceVersionColumns[1], PlatformEvidenceVersionColumns[2], PlatformEvidenceVersionColumns[0]},
+				Columns: []*schema.Column{PlatformEvidenceVersionColumns[1], PlatformEvidenceVersionColumns[24], PlatformEvidenceVersionColumns[0]},
 			},
 			{
 				Name:    "evidenceversion_organizationId_sourceId_version",
 				Unique:  true,
-				Columns: []*schema.Column{PlatformEvidenceVersionColumns[1], PlatformEvidenceVersionColumns[2], PlatformEvidenceVersionColumns[3]},
+				Columns: []*schema.Column{PlatformEvidenceVersionColumns[1], PlatformEvidenceVersionColumns[24], PlatformEvidenceVersionColumns[2]},
 			},
 			{
 				Name:    "evidenceversion_organizationId_assetId",
 				Unique:  false,
-				Columns: []*schema.Column{PlatformEvidenceVersionColumns[1], PlatformEvidenceVersionColumns[10]},
+				Columns: []*schema.Column{PlatformEvidenceVersionColumns[1], PlatformEvidenceVersionColumns[9]},
 			},
 		},
 	}
@@ -2917,12 +3155,12 @@ var (
 	// InvitationColumns holds the columns for the "invitation" table.
 	InvitationColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
-		{Name: "organizationId", Type: field.TypeString},
 		{Name: "email", Type: field.TypeString},
 		{Name: "role", Type: field.TypeString, Nullable: true},
 		{Name: "status", Type: field.TypeString, Default: "pending"},
 		{Name: "expiresAt", Type: field.TypeTime},
 		{Name: "createdAt", Type: field.TypeTime},
+		{Name: "organizationId", Type: field.TypeString},
 		{Name: "inviterId", Type: field.TypeString},
 	}
 	// InvitationTable holds the schema information for the "invitation" table.
@@ -2930,16 +3168,30 @@ var (
 		Name:       "invitation",
 		Columns:    InvitationColumns,
 		PrimaryKey: []*schema.Column{InvitationColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "invitation_organization_invitations",
+				Columns:    []*schema.Column{InvitationColumns[6]},
+				RefColumns: []*schema.Column{OrganizationColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+			{
+				Symbol:     "invitation_user_sent_invitations",
+				Columns:    []*schema.Column{InvitationColumns[7]},
+				RefColumns: []*schema.Column{UserColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+		},
 		Indexes: []*schema.Index{
 			{
 				Name:    "invitation_email",
 				Unique:  false,
-				Columns: []*schema.Column{InvitationColumns[2]},
+				Columns: []*schema.Column{InvitationColumns[1]},
 			},
 			{
 				Name:    "invitation_organizationId_status_createdAt",
 				Unique:  false,
-				Columns: []*schema.Column{InvitationColumns[1], InvitationColumns[4], InvitationColumns[6]},
+				Columns: []*schema.Column{InvitationColumns[6], InvitationColumns[3], InvitationColumns[5]},
 			},
 		},
 	}
@@ -2948,29 +3200,61 @@ var (
 		{Name: "id", Type: field.TypeString},
 		{Name: "organizationId", Type: field.TypeString},
 		{Name: "releaseId", Type: field.TypeString},
-		{Name: "artifactRevisionId", Type: field.TypeString},
 		{Name: "nodeId", Type: field.TypeString},
-		{Name: "claimId", Type: field.TypeString},
-		{Name: "claimVersionId", Type: field.TypeString},
+		{Name: "createdAt", Type: field.TypeTime},
 		{Name: "supportSetId", Type: field.TypeString, Nullable: true},
 		{Name: "verificationId", Type: field.TypeString, Nullable: true},
-		{Name: "createdAt", Type: field.TypeTime},
+		{Name: "artifactRevisionId", Type: field.TypeString},
+		{Name: "claimId", Type: field.TypeString},
+		{Name: "claimVersionId", Type: field.TypeString},
 	}
 	// PlatformKitArtifactClaimTable holds the schema information for the "platform_kit_artifact_claim" table.
 	PlatformKitArtifactClaimTable = &schema.Table{
 		Name:       "platform_kit_artifact_claim",
 		Columns:    PlatformKitArtifactClaimColumns,
 		PrimaryKey: []*schema.Column{PlatformKitArtifactClaimColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "platform_kit_artifact_claim_platform_claim_support_set_kit_artifact_claims",
+				Columns:    []*schema.Column{PlatformKitArtifactClaimColumns[5]},
+				RefColumns: []*schema.Column{PlatformClaimSupportSetColumns[0]},
+				OnDelete:   schema.SetNull,
+			},
+			{
+				Symbol:     "platform_kit_artifact_claim_platform_claim_verification_kit_artifact_claims",
+				Columns:    []*schema.Column{PlatformKitArtifactClaimColumns[6]},
+				RefColumns: []*schema.Column{PlatformClaimVerificationColumns[0]},
+				OnDelete:   schema.SetNull,
+			},
+			{
+				Symbol:     "platform_kit_artifact_claim_platform_kit_artifact_revision_artifact_claims",
+				Columns:    []*schema.Column{PlatformKitArtifactClaimColumns[7]},
+				RefColumns: []*schema.Column{PlatformKitArtifactRevisionColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+			{
+				Symbol:     "platform_kit_artifact_claim_platform_release_claim_kit_artifact_claims",
+				Columns:    []*schema.Column{PlatformKitArtifactClaimColumns[8]},
+				RefColumns: []*schema.Column{PlatformReleaseClaimColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+			{
+				Symbol:     "platform_kit_artifact_claim_platform_release_claim_version_kit_artifact_claims",
+				Columns:    []*schema.Column{PlatformKitArtifactClaimColumns[9]},
+				RefColumns: []*schema.Column{PlatformReleaseClaimVersionColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+		},
 		Indexes: []*schema.Index{
 			{
 				Name:    "kitartifactclaim_organizationId_artifactRevisionId_nodeId_claimVersionId",
 				Unique:  true,
-				Columns: []*schema.Column{PlatformKitArtifactClaimColumns[1], PlatformKitArtifactClaimColumns[3], PlatformKitArtifactClaimColumns[4], PlatformKitArtifactClaimColumns[6]},
+				Columns: []*schema.Column{PlatformKitArtifactClaimColumns[1], PlatformKitArtifactClaimColumns[7], PlatformKitArtifactClaimColumns[3], PlatformKitArtifactClaimColumns[9]},
 			},
 			{
 				Name:    "kitartifactclaim_organizationId_claimVersionId_artifactRevisionId",
 				Unique:  false,
-				Columns: []*schema.Column{PlatformKitArtifactClaimColumns[1], PlatformKitArtifactClaimColumns[6], PlatformKitArtifactClaimColumns[3]},
+				Columns: []*schema.Column{PlatformKitArtifactClaimColumns[1], PlatformKitArtifactClaimColumns[9], PlatformKitArtifactClaimColumns[7]},
 			},
 		},
 	}
@@ -3017,7 +3301,6 @@ var (
 		{Name: "id", Type: field.TypeString},
 		{Name: "organizationId", Type: field.TypeString},
 		{Name: "releaseId", Type: field.TypeString},
-		{Name: "kitRevisionId", Type: field.TypeString},
 		{Name: "audienceIds", Type: field.TypeJSON},
 		{Name: "audienceScope", Type: field.TypeString},
 		{Name: "exportVersion", Type: field.TypeInt, Default: 1},
@@ -3029,12 +3312,21 @@ var (
 		{Name: "fileIndex", Type: field.TypeJSON},
 		{Name: "failureCode", Type: field.TypeString, Default: ""},
 		{Name: "createdAt", Type: field.TypeTime},
+		{Name: "kitRevisionId", Type: field.TypeString},
 	}
 	// PlatformKitExportTable holds the schema information for the "platform_kit_export" table.
 	PlatformKitExportTable = &schema.Table{
 		Name:       "platform_kit_export",
 		Columns:    PlatformKitExportColumns,
 		PrimaryKey: []*schema.Column{PlatformKitExportColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "platform_kit_export_platform_release_kit_revision_exports",
+				Columns:    []*schema.Column{PlatformKitExportColumns[14]},
+				RefColumns: []*schema.Column{PlatformReleaseKitRevisionColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+		},
 		Indexes: []*schema.Index{
 			{
 				Name:    "kitexport_organizationId_id",
@@ -3049,7 +3341,7 @@ var (
 			{
 				Name:    "kitexport_organizationId_kitRevisionId_audienceScope_exportVersion",
 				Unique:  true,
-				Columns: []*schema.Column{PlatformKitExportColumns[1], PlatformKitExportColumns[3], PlatformKitExportColumns[5], PlatformKitExportColumns[6]},
+				Columns: []*schema.Column{PlatformKitExportColumns[1], PlatformKitExportColumns[14], PlatformKitExportColumns[4], PlatformKitExportColumns[5]},
 			},
 		},
 	}
@@ -3058,28 +3350,42 @@ var (
 		{Name: "id", Type: field.TypeString},
 		{Name: "organizationId", Type: field.TypeString},
 		{Name: "releaseId", Type: field.TypeString},
-		{Name: "kitRevisionId", Type: field.TypeString},
-		{Name: "artifactRevisionId", Type: field.TypeString},
 		{Name: "audienceId", Type: field.TypeString},
 		{Name: "requirementId", Type: field.TypeString},
 		{Name: "displayOrder", Type: field.TypeInt},
 		{Name: "createdAt", Type: field.TypeTime},
+		{Name: "artifactRevisionId", Type: field.TypeString},
+		{Name: "kitRevisionId", Type: field.TypeString},
 	}
 	// PlatformKitMemberTable holds the schema information for the "platform_kit_member" table.
 	PlatformKitMemberTable = &schema.Table{
 		Name:       "platform_kit_member",
 		Columns:    PlatformKitMemberColumns,
 		PrimaryKey: []*schema.Column{PlatformKitMemberColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "platform_kit_member_platform_kit_artifact_revision_kit_members",
+				Columns:    []*schema.Column{PlatformKitMemberColumns[7]},
+				RefColumns: []*schema.Column{PlatformKitArtifactRevisionColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+			{
+				Symbol:     "platform_kit_member_platform_release_kit_revision_members",
+				Columns:    []*schema.Column{PlatformKitMemberColumns[8]},
+				RefColumns: []*schema.Column{PlatformReleaseKitRevisionColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+		},
 		Indexes: []*schema.Index{
 			{
 				Name:    "kitmember_organizationId_kitRevisionId_artifactRevisionId",
 				Unique:  true,
-				Columns: []*schema.Column{PlatformKitMemberColumns[1], PlatformKitMemberColumns[3], PlatformKitMemberColumns[4]},
+				Columns: []*schema.Column{PlatformKitMemberColumns[1], PlatformKitMemberColumns[8], PlatformKitMemberColumns[7]},
 			},
 			{
 				Name:    "kitmember_organizationId_artifactRevisionId_kitRevisionId",
 				Unique:  false,
-				Columns: []*schema.Column{PlatformKitMemberColumns[1], PlatformKitMemberColumns[4], PlatformKitMemberColumns[3]},
+				Columns: []*schema.Column{PlatformKitMemberColumns[1], PlatformKitMemberColumns[7], PlatformKitMemberColumns[8]},
 			},
 		},
 	}
@@ -3088,7 +3394,6 @@ var (
 		{Name: "id", Type: field.TypeString},
 		{Name: "organizationId", Type: field.TypeString},
 		{Name: "releaseId", Type: field.TypeString},
-		{Name: "kitRevisionId", Type: field.TypeString},
 		{Name: "reviewType", Type: field.TypeEnum, Enums: []string{"CONTENT_COVERAGE", "FINAL_APPROVAL"}},
 		{Name: "decision", Type: field.TypeEnum, Enums: []string{"APPROVE", "REJECT", "WITHDRAW"}},
 		{Name: "manifestSha256", Type: field.TypeString},
@@ -3101,12 +3406,21 @@ var (
 		{Name: "screenshotsConfirmed", Type: field.TypeBool, Default: false},
 		{Name: "audienceConfirmed", Type: field.TypeBool, Default: false},
 		{Name: "createdAt", Type: field.TypeTime},
+		{Name: "kitRevisionId", Type: field.TypeString},
 	}
 	// PlatformKitReviewDecisionTable holds the schema information for the "platform_kit_review_decision" table.
 	PlatformKitReviewDecisionTable = &schema.Table{
 		Name:       "platform_kit_review_decision",
 		Columns:    PlatformKitReviewDecisionColumns,
 		PrimaryKey: []*schema.Column{PlatformKitReviewDecisionColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "platform_kit_review_decision_platform_release_kit_revision_review_decisions",
+				Columns:    []*schema.Column{PlatformKitReviewDecisionColumns[15]},
+				RefColumns: []*schema.Column{PlatformReleaseKitRevisionColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+		},
 		Indexes: []*schema.Index{
 			{
 				Name:    "kitreviewdecision_organizationId_id",
@@ -3121,7 +3435,7 @@ var (
 			{
 				Name:    "kitreviewdecision_organizationId_kitRevisionId_reviewType_createdAt_id",
 				Unique:  false,
-				Columns: []*schema.Column{PlatformKitReviewDecisionColumns[1], PlatformKitReviewDecisionColumns[3], PlatformKitReviewDecisionColumns[4], PlatformKitReviewDecisionColumns[15], PlatformKitReviewDecisionColumns[0]},
+				Columns: []*schema.Column{PlatformKitReviewDecisionColumns[1], PlatformKitReviewDecisionColumns[15], PlatformKitReviewDecisionColumns[3], PlatformKitReviewDecisionColumns[14], PlatformKitReviewDecisionColumns[0]},
 			},
 		},
 	}
@@ -3129,8 +3443,6 @@ var (
 	PlatformReleaseKitRevisionColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
 		{Name: "organizationId", Type: field.TypeString},
-		{Name: "releaseId", Type: field.TypeString},
-		{Name: "kitId", Type: field.TypeString},
 		{Name: "version", Type: field.TypeInt64},
 		{Name: "qualificationRevisionId", Type: field.TypeString},
 		{Name: "approverUserId", Type: field.TypeString},
@@ -3143,12 +3455,28 @@ var (
 		{Name: "failureCode", Type: field.TypeString, Default: ""},
 		{Name: "preparedAt", Type: field.TypeTime, Nullable: true},
 		{Name: "createdAt", Type: field.TypeTime},
+		{Name: "releaseId", Type: field.TypeString},
+		{Name: "kitId", Type: field.TypeString},
 	}
 	// PlatformReleaseKitRevisionTable holds the schema information for the "platform_release_kit_revision" table.
 	PlatformReleaseKitRevisionTable = &schema.Table{
 		Name:       "platform_release_kit_revision",
 		Columns:    PlatformReleaseKitRevisionColumns,
 		PrimaryKey: []*schema.Column{PlatformReleaseKitRevisionColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "platform_release_kit_revision_release_kit_revisions",
+				Columns:    []*schema.Column{PlatformReleaseKitRevisionColumns[14]},
+				RefColumns: []*schema.Column{ReleaseColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+			{
+				Symbol:     "platform_release_kit_revision_platform_release_kit_revisions",
+				Columns:    []*schema.Column{PlatformReleaseKitRevisionColumns[15]},
+				RefColumns: []*schema.Column{PlatformReleaseKitColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+		},
 		Indexes: []*schema.Index{
 			{
 				Name:    "kitrevision_organizationId_id",
@@ -3158,17 +3486,17 @@ var (
 			{
 				Name:    "kitrevision_organizationId_releaseId_id",
 				Unique:  true,
-				Columns: []*schema.Column{PlatformReleaseKitRevisionColumns[1], PlatformReleaseKitRevisionColumns[2], PlatformReleaseKitRevisionColumns[0]},
+				Columns: []*schema.Column{PlatformReleaseKitRevisionColumns[1], PlatformReleaseKitRevisionColumns[14], PlatformReleaseKitRevisionColumns[0]},
 			},
 			{
 				Name:    "kitrevision_organizationId_releaseId_kitId_id",
 				Unique:  true,
-				Columns: []*schema.Column{PlatformReleaseKitRevisionColumns[1], PlatformReleaseKitRevisionColumns[2], PlatformReleaseKitRevisionColumns[3], PlatformReleaseKitRevisionColumns[0]},
+				Columns: []*schema.Column{PlatformReleaseKitRevisionColumns[1], PlatformReleaseKitRevisionColumns[14], PlatformReleaseKitRevisionColumns[15], PlatformReleaseKitRevisionColumns[0]},
 			},
 			{
 				Name:    "kitrevision_organizationId_kitId_version",
 				Unique:  true,
-				Columns: []*schema.Column{PlatformReleaseKitRevisionColumns[1], PlatformReleaseKitRevisionColumns[3], PlatformReleaseKitRevisionColumns[4]},
+				Columns: []*schema.Column{PlatformReleaseKitRevisionColumns[1], PlatformReleaseKitRevisionColumns[15], PlatformReleaseKitRevisionColumns[2]},
 			},
 		},
 	}
@@ -3177,27 +3505,41 @@ var (
 		{Name: "id", Type: field.TypeString},
 		{Name: "organizationId", Type: field.TypeString},
 		{Name: "releaseId", Type: field.TypeString},
-		{Name: "kitRevisionId", Type: field.TypeString},
-		{Name: "sourceId", Type: field.TypeString},
 		{Name: "acknowledgedSequence", Type: field.TypeInt64},
 		{Name: "evidenceVersionIds", Type: field.TypeJSON},
 		{Name: "createdAt", Type: field.TypeTime},
+		{Name: "sourceId", Type: field.TypeString},
+		{Name: "kitRevisionId", Type: field.TypeString},
 	}
 	// PlatformKitSourcePinTable holds the schema information for the "platform_kit_source_pin" table.
 	PlatformKitSourcePinTable = &schema.Table{
 		Name:       "platform_kit_source_pin",
 		Columns:    PlatformKitSourcePinColumns,
 		PrimaryKey: []*schema.Column{PlatformKitSourcePinColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "platform_kit_source_pin_platform_evidence_source_kit_source_pins",
+				Columns:    []*schema.Column{PlatformKitSourcePinColumns[6]},
+				RefColumns: []*schema.Column{PlatformEvidenceSourceColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+			{
+				Symbol:     "platform_kit_source_pin_platform_release_kit_revision_source_pins",
+				Columns:    []*schema.Column{PlatformKitSourcePinColumns[7]},
+				RefColumns: []*schema.Column{PlatformReleaseKitRevisionColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+		},
 		Indexes: []*schema.Index{
 			{
 				Name:    "kitsourcepin_organizationId_kitRevisionId_sourceId",
 				Unique:  true,
-				Columns: []*schema.Column{PlatformKitSourcePinColumns[1], PlatformKitSourcePinColumns[3], PlatformKitSourcePinColumns[4]},
+				Columns: []*schema.Column{PlatformKitSourcePinColumns[1], PlatformKitSourcePinColumns[7], PlatformKitSourcePinColumns[6]},
 			},
 			{
 				Name:    "kitsourcepin_organizationId_sourceId_kitRevisionId",
 				Unique:  false,
-				Columns: []*schema.Column{PlatformKitSourcePinColumns[1], PlatformKitSourcePinColumns[4], PlatformKitSourcePinColumns[3]},
+				Columns: []*schema.Column{PlatformKitSourcePinColumns[1], PlatformKitSourcePinColumns[6], PlatformKitSourcePinColumns[7]},
 			},
 		},
 	}
@@ -3277,26 +3619,40 @@ var (
 	// MemberColumns holds the columns for the "member" table.
 	MemberColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
-		{Name: "organizationId", Type: field.TypeString},
-		{Name: "userId", Type: field.TypeString},
 		{Name: "role", Type: field.TypeString, Default: "member"},
 		{Name: "createdAt", Type: field.TypeTime},
+		{Name: "organizationId", Type: field.TypeString},
+		{Name: "userId", Type: field.TypeString},
 	}
 	// MemberTable holds the schema information for the "member" table.
 	MemberTable = &schema.Table{
 		Name:       "member",
 		Columns:    MemberColumns,
 		PrimaryKey: []*schema.Column{MemberColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "member_organization_members",
+				Columns:    []*schema.Column{MemberColumns[3]},
+				RefColumns: []*schema.Column{OrganizationColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+			{
+				Symbol:     "member_user_memberships",
+				Columns:    []*schema.Column{MemberColumns[4]},
+				RefColumns: []*schema.Column{UserColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+		},
 		Indexes: []*schema.Index{
 			{
 				Name:    "member_organizationId_userId",
 				Unique:  true,
-				Columns: []*schema.Column{MemberColumns[1], MemberColumns[2]},
+				Columns: []*schema.Column{MemberColumns[3], MemberColumns[4]},
 			},
 			{
 				Name:    "member_userId",
 				Unique:  false,
-				Columns: []*schema.Column{MemberColumns[2]},
+				Columns: []*schema.Column{MemberColumns[4]},
 			},
 		},
 	}
@@ -4704,17 +5060,25 @@ var (
 		{Name: "notes", Type: field.TypeString, Nullable: true},
 		{Name: "features", Type: field.TypeJSON},
 		{Name: "screenshotAssetIds", Type: field.TypeJSON},
-		{Name: "productSurfaceId", Type: field.TypeString, Nullable: true},
 		{Name: "status", Type: field.TypeEnum, Enums: []string{"DRAFT", "READY", "ARCHIVED", "CANCELLED"}, Default: "DRAFT"},
 		{Name: "createdByUserId", Type: field.TypeString, Nullable: true},
 		{Name: "createdAt", Type: field.TypeTime},
 		{Name: "updatedAt", Type: field.TypeTime},
+		{Name: "productSurfaceId", Type: field.TypeString, Nullable: true},
 	}
 	// ReleaseTable holds the schema information for the "release" table.
 	ReleaseTable = &schema.Table{
 		Name:       "release",
 		Columns:    ReleaseColumns,
 		PrimaryKey: []*schema.Column{ReleaseColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "release_product_surface_releases",
+				Columns:    []*schema.Column{ReleaseColumns[14]},
+				RefColumns: []*schema.Column{ProductSurfaceColumns[0]},
+				OnDelete:   schema.SetNull,
+			},
+		},
 		Indexes: []*schema.Index{
 			{
 				Name:    "release_organizationId_id",
@@ -4724,17 +5088,17 @@ var (
 			{
 				Name:    "release_organizationId_status_updatedAt",
 				Unique:  false,
-				Columns: []*schema.Column{ReleaseColumns[1], ReleaseColumns[11], ReleaseColumns[14]},
+				Columns: []*schema.Column{ReleaseColumns[1], ReleaseColumns[10], ReleaseColumns[13]},
 			},
 			{
 				Name:    "release_organizationId_createdAt",
 				Unique:  false,
-				Columns: []*schema.Column{ReleaseColumns[1], ReleaseColumns[13]},
+				Columns: []*schema.Column{ReleaseColumns[1], ReleaseColumns[12]},
 			},
 			{
 				Name:    "release_organizationId_productSurfaceId",
 				Unique:  false,
-				Columns: []*schema.Column{ReleaseColumns[1], ReleaseColumns[10]},
+				Columns: []*schema.Column{ReleaseColumns[1], ReleaseColumns[14]},
 			},
 		},
 	}
@@ -4895,17 +5259,25 @@ var (
 	PlatformReleaseClaimColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
 		{Name: "organizationId", Type: field.TypeString},
-		{Name: "releaseId", Type: field.TypeString},
 		{Name: "currentVersionId", Type: field.TypeString, Nullable: true},
 		{Name: "currentSupportSetId", Type: field.TypeString, Nullable: true},
 		{Name: "currentDecisionId", Type: field.TypeString, Nullable: true},
 		{Name: "createdAt", Type: field.TypeTime},
+		{Name: "releaseId", Type: field.TypeString},
 	}
 	// PlatformReleaseClaimTable holds the schema information for the "platform_release_claim" table.
 	PlatformReleaseClaimTable = &schema.Table{
 		Name:       "platform_release_claim",
 		Columns:    PlatformReleaseClaimColumns,
 		PrimaryKey: []*schema.Column{PlatformReleaseClaimColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "platform_release_claim_release_claims",
+				Columns:    []*schema.Column{PlatformReleaseClaimColumns[6]},
+				RefColumns: []*schema.Column{ReleaseColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+		},
 		Indexes: []*schema.Index{
 			{
 				Name:    "releaseclaim_organizationId_id",
@@ -4915,12 +5287,12 @@ var (
 			{
 				Name:    "releaseclaim_organizationId_releaseId_id",
 				Unique:  true,
-				Columns: []*schema.Column{PlatformReleaseClaimColumns[1], PlatformReleaseClaimColumns[2], PlatformReleaseClaimColumns[0]},
+				Columns: []*schema.Column{PlatformReleaseClaimColumns[1], PlatformReleaseClaimColumns[6], PlatformReleaseClaimColumns[0]},
 			},
 			{
 				Name:    "releaseclaim_organizationId_releaseId_createdAt_id",
 				Unique:  false,
-				Columns: []*schema.Column{PlatformReleaseClaimColumns[1], PlatformReleaseClaimColumns[2], PlatformReleaseClaimColumns[6], PlatformReleaseClaimColumns[0]},
+				Columns: []*schema.Column{PlatformReleaseClaimColumns[1], PlatformReleaseClaimColumns[6], PlatformReleaseClaimColumns[5], PlatformReleaseClaimColumns[0]},
 			},
 		},
 	}
@@ -4929,7 +5301,6 @@ var (
 		{Name: "id", Type: field.TypeString},
 		{Name: "organizationId", Type: field.TypeString},
 		{Name: "releaseId", Type: field.TypeString},
-		{Name: "claimId", Type: field.TypeString},
 		{Name: "version", Type: field.TypeInt64, Default: 1},
 		{Name: "specId", Type: field.TypeString, Nullable: true},
 		{Name: "text", Type: field.TypeString},
@@ -4938,12 +5309,21 @@ var (
 		{Name: "origin", Type: field.TypeEnum, Enums: []string{"HUMAN", "PROVIDER", "AI"}},
 		{Name: "authorId", Type: field.TypeString},
 		{Name: "createdAt", Type: field.TypeTime},
+		{Name: "claimId", Type: field.TypeString},
 	}
 	// PlatformReleaseClaimVersionTable holds the schema information for the "platform_release_claim_version" table.
 	PlatformReleaseClaimVersionTable = &schema.Table{
 		Name:       "platform_release_claim_version",
 		Columns:    PlatformReleaseClaimVersionColumns,
 		PrimaryKey: []*schema.Column{PlatformReleaseClaimVersionColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "platform_release_claim_version_platform_release_claim_versions",
+				Columns:    []*schema.Column{PlatformReleaseClaimVersionColumns[11]},
+				RefColumns: []*schema.Column{PlatformReleaseClaimColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+		},
 		Indexes: []*schema.Index{
 			{
 				Name:    "releaseclaimversion_organizationId_id",
@@ -4958,12 +5338,12 @@ var (
 			{
 				Name:    "releaseclaimversion_organizationId_releaseId_claimId_id",
 				Unique:  true,
-				Columns: []*schema.Column{PlatformReleaseClaimVersionColumns[1], PlatformReleaseClaimVersionColumns[2], PlatformReleaseClaimVersionColumns[3], PlatformReleaseClaimVersionColumns[0]},
+				Columns: []*schema.Column{PlatformReleaseClaimVersionColumns[1], PlatformReleaseClaimVersionColumns[2], PlatformReleaseClaimVersionColumns[11], PlatformReleaseClaimVersionColumns[0]},
 			},
 			{
 				Name:    "releaseclaimversion_organizationId_releaseId_claimId_version",
 				Unique:  true,
-				Columns: []*schema.Column{PlatformReleaseClaimVersionColumns[1], PlatformReleaseClaimVersionColumns[2], PlatformReleaseClaimVersionColumns[3], PlatformReleaseClaimVersionColumns[4]},
+				Columns: []*schema.Column{PlatformReleaseClaimVersionColumns[1], PlatformReleaseClaimVersionColumns[2], PlatformReleaseClaimVersionColumns[11], PlatformReleaseClaimVersionColumns[3]},
 			},
 		},
 	}
@@ -5003,17 +5383,31 @@ var (
 	PlatformReleaseEvidenceColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
 		{Name: "organizationId", Type: field.TypeString},
-		{Name: "releaseId", Type: field.TypeString},
-		{Name: "evidenceVersionId", Type: field.TypeString},
 		{Name: "purpose", Type: field.TypeString},
 		{Name: "attachedByUserId", Type: field.TypeString},
 		{Name: "createdAt", Type: field.TypeTime},
+		{Name: "evidenceVersionId", Type: field.TypeString},
+		{Name: "releaseId", Type: field.TypeString},
 	}
 	// PlatformReleaseEvidenceTable holds the schema information for the "platform_release_evidence" table.
 	PlatformReleaseEvidenceTable = &schema.Table{
 		Name:       "platform_release_evidence",
 		Columns:    PlatformReleaseEvidenceColumns,
 		PrimaryKey: []*schema.Column{PlatformReleaseEvidenceColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "platform_release_evidence_platform_evidence_version_release_links",
+				Columns:    []*schema.Column{PlatformReleaseEvidenceColumns[5]},
+				RefColumns: []*schema.Column{PlatformEvidenceVersionColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+			{
+				Symbol:     "platform_release_evidence_release_evidence",
+				Columns:    []*schema.Column{PlatformReleaseEvidenceColumns[6]},
+				RefColumns: []*schema.Column{ReleaseColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+		},
 		Indexes: []*schema.Index{
 			{
 				Name:    "releaseevidence_organizationId_id",
@@ -5023,17 +5417,17 @@ var (
 			{
 				Name:    "releaseevidence_organizationId_releaseId_id",
 				Unique:  true,
-				Columns: []*schema.Column{PlatformReleaseEvidenceColumns[1], PlatformReleaseEvidenceColumns[2], PlatformReleaseEvidenceColumns[0]},
+				Columns: []*schema.Column{PlatformReleaseEvidenceColumns[1], PlatformReleaseEvidenceColumns[6], PlatformReleaseEvidenceColumns[0]},
 			},
 			{
 				Name:    "releaseevidence_organizationId_releaseId_evidenceVersionId",
 				Unique:  true,
-				Columns: []*schema.Column{PlatformReleaseEvidenceColumns[1], PlatformReleaseEvidenceColumns[2], PlatformReleaseEvidenceColumns[3]},
+				Columns: []*schema.Column{PlatformReleaseEvidenceColumns[1], PlatformReleaseEvidenceColumns[6], PlatformReleaseEvidenceColumns[5]},
 			},
 			{
 				Name:    "releaseevidence_organizationId_evidenceVersionId",
 				Unique:  false,
-				Columns: []*schema.Column{PlatformReleaseEvidenceColumns[1], PlatformReleaseEvidenceColumns[3]},
+				Columns: []*schema.Column{PlatformReleaseEvidenceColumns[1], PlatformReleaseEvidenceColumns[5]},
 			},
 		},
 	}
@@ -5041,17 +5435,37 @@ var (
 	PlatformReleaseKitColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
 		{Name: "organizationId", Type: field.TypeString},
-		{Name: "releaseId", Type: field.TypeString},
-		{Name: "currentRevisionId", Type: field.TypeString, Nullable: true},
-		{Name: "approvedRevisionId", Type: field.TypeString, Nullable: true},
 		{Name: "lastVersion", Type: field.TypeInt64, Default: 0},
 		{Name: "createdAt", Type: field.TypeTime},
+		{Name: "releaseId", Type: field.TypeString, Unique: true},
+		{Name: "currentRevisionId", Type: field.TypeString, Nullable: true},
+		{Name: "approvedRevisionId", Type: field.TypeString, Nullable: true},
 	}
 	// PlatformReleaseKitTable holds the schema information for the "platform_release_kit" table.
 	PlatformReleaseKitTable = &schema.Table{
 		Name:       "platform_release_kit",
 		Columns:    PlatformReleaseKitColumns,
 		PrimaryKey: []*schema.Column{PlatformReleaseKitColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "platform_release_kit_release_release_kit",
+				Columns:    []*schema.Column{PlatformReleaseKitColumns[4]},
+				RefColumns: []*schema.Column{ReleaseColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+			{
+				Symbol:     "platform_release_kit_platform_release_kit_revision_current_revision",
+				Columns:    []*schema.Column{PlatformReleaseKitColumns[5]},
+				RefColumns: []*schema.Column{PlatformReleaseKitRevisionColumns[0]},
+				OnDelete:   schema.SetNull,
+			},
+			{
+				Symbol:     "platform_release_kit_platform_release_kit_revision_approved_revision",
+				Columns:    []*schema.Column{PlatformReleaseKitColumns[6]},
+				RefColumns: []*schema.Column{PlatformReleaseKitRevisionColumns[0]},
+				OnDelete:   schema.SetNull,
+			},
+		},
 		Indexes: []*schema.Index{
 			{
 				Name:    "releasekit_organizationId_id",
@@ -5061,12 +5475,12 @@ var (
 			{
 				Name:    "releasekit_organizationId_releaseId_id",
 				Unique:  true,
-				Columns: []*schema.Column{PlatformReleaseKitColumns[1], PlatformReleaseKitColumns[2], PlatformReleaseKitColumns[0]},
+				Columns: []*schema.Column{PlatformReleaseKitColumns[1], PlatformReleaseKitColumns[4], PlatformReleaseKitColumns[0]},
 			},
 			{
 				Name:    "releasekit_organizationId_releaseId",
 				Unique:  true,
-				Columns: []*schema.Column{PlatformReleaseKitColumns[1], PlatformReleaseKitColumns[2]},
+				Columns: []*schema.Column{PlatformReleaseKitColumns[1], PlatformReleaseKitColumns[4]},
 			},
 		},
 	}
@@ -5453,9 +5867,6 @@ var (
 		{Name: "organizationId", Type: field.TypeString},
 		{Name: "createdAt", Type: field.TypeTime},
 		{Name: "updatedAt", Type: field.TypeTime},
-		{Name: "variantId", Type: field.TypeString, Nullable: true},
-		{Name: "contentDraftId", Type: field.TypeString, Nullable: true},
-		{Name: "assetId", Type: field.TypeString, Nullable: true},
 		{Name: "assetIds", Type: field.TypeJSON, Nullable: true},
 		{Name: "replies", Type: field.TypeJSON, Nullable: true},
 		{Name: "replyTo", Type: field.TypeString, Nullable: true},
@@ -5473,7 +5884,6 @@ var (
 		{Name: "caption", Type: field.TypeString},
 		{Name: "idempotencyKey", Type: field.TypeString},
 		{Name: "triggerRunId", Type: field.TypeString, Nullable: true},
-		{Name: "socialSetId", Type: field.TypeString, Nullable: true},
 		{Name: "scheduleMode", Type: field.TypeEnum, Nullable: true, Enums: []string{"queue", "explicit"}},
 		{Name: "slotAt", Type: field.TypeTime, Nullable: true},
 		{Name: "naturalOffsetSeconds", Type: field.TypeInt, Nullable: true},
@@ -5485,7 +5895,11 @@ var (
 		{Name: "approvedByUserId", Type: field.TypeString, Nullable: true},
 		{Name: "approvedVersion", Type: field.TypeInt, Nullable: true},
 		{Name: "xLinksStrippedCount", Type: field.TypeInt, Default: 0},
+		{Name: "assetId", Type: field.TypeString, Nullable: true},
 		{Name: "channelConnectionId", Type: field.TypeString},
+		{Name: "contentDraftId", Type: field.TypeString, Nullable: true},
+		{Name: "variantId", Type: field.TypeString, Nullable: true},
+		{Name: "socialSetId", Type: field.TypeString, Nullable: true},
 	}
 	// ScheduledPostTable holds the schema information for the "scheduled_post" table.
 	ScheduledPostTable = &schema.Table{
@@ -5494,32 +5908,56 @@ var (
 		PrimaryKey: []*schema.Column{ScheduledPostColumns[0]},
 		ForeignKeys: []*schema.ForeignKey{
 			{
+				Symbol:     "scheduled_post_asset_scheduled_posts",
+				Columns:    []*schema.Column{ScheduledPostColumns[32]},
+				RefColumns: []*schema.Column{AssetColumns[0]},
+				OnDelete:   schema.SetNull,
+			},
+			{
 				Symbol:     "scheduled_post_channel_connection_scheduled_posts",
-				Columns:    []*schema.Column{ScheduledPostColumns[36]},
+				Columns:    []*schema.Column{ScheduledPostColumns[33]},
 				RefColumns: []*schema.Column{ChannelConnectionColumns[0]},
 				OnDelete:   schema.NoAction,
+			},
+			{
+				Symbol:     "scheduled_post_content_draft_scheduled_posts",
+				Columns:    []*schema.Column{ScheduledPostColumns[34]},
+				RefColumns: []*schema.Column{ContentDraftColumns[0]},
+				OnDelete:   schema.SetNull,
+			},
+			{
+				Symbol:     "scheduled_post_creative_variant_scheduled_posts",
+				Columns:    []*schema.Column{ScheduledPostColumns[35]},
+				RefColumns: []*schema.Column{CreativeVariantColumns[0]},
+				OnDelete:   schema.SetNull,
+			},
+			{
+				Symbol:     "scheduled_post_social_set_scheduled_posts",
+				Columns:    []*schema.Column{ScheduledPostColumns[36]},
+				RefColumns: []*schema.Column{SocialSetColumns[0]},
+				OnDelete:   schema.SetNull,
 			},
 		},
 		Indexes: []*schema.Index{
 			{
 				Name:    "scheduledpost_channelConnectionId_idempotencyKey",
 				Unique:  true,
-				Columns: []*schema.Column{ScheduledPostColumns[36], ScheduledPostColumns[22]},
+				Columns: []*schema.Column{ScheduledPostColumns[33], ScheduledPostColumns[19]},
 			},
 			{
 				Name:    "scheduledpost_organizationId_status_scheduledFor",
 				Unique:  false,
-				Columns: []*schema.Column{ScheduledPostColumns[1], ScheduledPostColumns[20], ScheduledPostColumns[19]},
+				Columns: []*schema.Column{ScheduledPostColumns[1], ScheduledPostColumns[17], ScheduledPostColumns[16]},
 			},
 			{
 				Name:    "scheduledpost_status_updatedAt",
 				Unique:  false,
-				Columns: []*schema.Column{ScheduledPostColumns[20], ScheduledPostColumns[3]},
+				Columns: []*schema.Column{ScheduledPostColumns[17], ScheduledPostColumns[3]},
 			},
 			{
 				Name:    "scheduledpost_contentDraftId",
 				Unique:  false,
-				Columns: []*schema.Column{ScheduledPostColumns[5]},
+				Columns: []*schema.Column{ScheduledPostColumns[34]},
 			},
 		},
 	}
@@ -5549,28 +5987,42 @@ var (
 	// SessionColumns holds the columns for the "session" table.
 	SessionColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
-		{Name: "userId", Type: field.TypeString},
 		{Name: "token", Type: field.TypeString},
 		{Name: "expiresAt", Type: field.TypeTime},
 		{Name: "createdAt", Type: field.TypeTime},
-		{Name: "activeOrganizationId", Type: field.TypeString, Nullable: true},
 		{Name: "updatedAt", Type: field.TypeTime},
+		{Name: "activeOrganizationId", Type: field.TypeString, Nullable: true},
+		{Name: "userId", Type: field.TypeString},
 	}
 	// SessionTable holds the schema information for the "session" table.
 	SessionTable = &schema.Table{
 		Name:       "session",
 		Columns:    SessionColumns,
 		PrimaryKey: []*schema.Column{SessionColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "session_organization_sessions",
+				Columns:    []*schema.Column{SessionColumns[5]},
+				RefColumns: []*schema.Column{OrganizationColumns[0]},
+				OnDelete:   schema.SetNull,
+			},
+			{
+				Symbol:     "session_user_sessions",
+				Columns:    []*schema.Column{SessionColumns[6]},
+				RefColumns: []*schema.Column{UserColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+		},
 		Indexes: []*schema.Index{
 			{
 				Name:    "session_userId",
 				Unique:  false,
-				Columns: []*schema.Column{SessionColumns[1]},
+				Columns: []*schema.Column{SessionColumns[6]},
 			},
 			{
 				Name:    "session_token",
 				Unique:  true,
-				Columns: []*schema.Column{SessionColumns[2]},
+				Columns: []*schema.Column{SessionColumns[1]},
 			},
 		},
 	}
@@ -5772,23 +6224,31 @@ var (
 	SocialSetWritingSampleColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
 		{Name: "organizationId", Type: field.TypeString},
-		{Name: "socialSetId", Type: field.TypeString},
 		{Name: "text", Type: field.TypeString},
 		{Name: "source", Type: field.TypeEnum, Enums: []string{"manual", "draft"}},
 		{Name: "sourceDraftId", Type: field.TypeString, Nullable: true},
 		{Name: "createdByUserId", Type: field.TypeString, Nullable: true},
 		{Name: "createdAt", Type: field.TypeTime},
+		{Name: "socialSetId", Type: field.TypeString},
 	}
 	// SocialSetWritingSampleTable holds the schema information for the "social_set_writing_sample" table.
 	SocialSetWritingSampleTable = &schema.Table{
 		Name:       "social_set_writing_sample",
 		Columns:    SocialSetWritingSampleColumns,
 		PrimaryKey: []*schema.Column{SocialSetWritingSampleColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "social_set_writing_sample_social_set_writing_samples",
+				Columns:    []*schema.Column{SocialSetWritingSampleColumns[7]},
+				RefColumns: []*schema.Column{SocialSetColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+		},
 		Indexes: []*schema.Index{
 			{
 				Name:    "socialsetwritingsample_socialSetId_createdAt",
 				Unique:  false,
-				Columns: []*schema.Column{SocialSetWritingSampleColumns[2], SocialSetWritingSampleColumns[7]},
+				Columns: []*schema.Column{SocialSetWritingSampleColumns[7], SocialSetWritingSampleColumns[6]},
 			},
 		},
 	}
@@ -6023,8 +6483,6 @@ var (
 	SurfaceCaptureColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
 		{Name: "organizationId", Type: field.TypeString},
-		{Name: "surfaceId", Type: field.TypeString},
-		{Name: "assetId", Type: field.TypeString},
 		{Name: "source", Type: field.TypeEnum, Enums: []string{"deployment", "agent", "release", "manual"}},
 		{Name: "sourceId", Type: field.TypeString, Nullable: true},
 		{Name: "capturedAt", Type: field.TypeTime},
@@ -6033,27 +6491,43 @@ var (
 		{Name: "phash", Type: field.TypeString, Nullable: true},
 		{Name: "baselineDiffRatio", Type: field.TypeFloat64, Nullable: true},
 		{Name: "baselineCaptureId", Type: field.TypeString, Nullable: true},
+		{Name: "assetId", Type: field.TypeString},
+		{Name: "surfaceId", Type: field.TypeString},
 	}
 	// SurfaceCaptureTable holds the schema information for the "surface_capture" table.
 	SurfaceCaptureTable = &schema.Table{
 		Name:       "surface_capture",
 		Columns:    SurfaceCaptureColumns,
 		PrimaryKey: []*schema.Column{SurfaceCaptureColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "surface_capture_asset_surface_captures",
+				Columns:    []*schema.Column{SurfaceCaptureColumns[10]},
+				RefColumns: []*schema.Column{AssetColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+			{
+				Symbol:     "surface_capture_product_surface_captures",
+				Columns:    []*schema.Column{SurfaceCaptureColumns[11]},
+				RefColumns: []*schema.Column{ProductSurfaceColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+		},
 		Indexes: []*schema.Index{
 			{
 				Name:    "surfacecapture_surfaceId_capturedAt",
 				Unique:  false,
-				Columns: []*schema.Column{SurfaceCaptureColumns[2], SurfaceCaptureColumns[6]},
+				Columns: []*schema.Column{SurfaceCaptureColumns[11], SurfaceCaptureColumns[4]},
 			},
 			{
 				Name:    "surfacecapture_organizationId_capturedAt",
 				Unique:  false,
-				Columns: []*schema.Column{SurfaceCaptureColumns[1], SurfaceCaptureColumns[6]},
+				Columns: []*schema.Column{SurfaceCaptureColumns[1], SurfaceCaptureColumns[4]},
 			},
 			{
 				Name:    "surfacecapture_sourceId",
 				Unique:  false,
-				Columns: []*schema.Column{SurfaceCaptureColumns[5]},
+				Columns: []*schema.Column{SurfaceCaptureColumns[3]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "\"sourceId\" IS NOT NULL",
 				},
@@ -6208,7 +6682,6 @@ var (
 	VoiceAudioRunColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
 		{Name: "organizationId", Type: field.TypeString},
-		{Name: "noteId", Type: field.TypeString},
 		{Name: "runIndex", Type: field.TypeInt},
 		{Name: "startOffsetMs", Type: field.TypeInt},
 		{Name: "clientDurationMs", Type: field.TypeInt, Nullable: true},
@@ -6223,17 +6696,26 @@ var (
 		{Name: "objectPurgedAt", Type: field.TypeTime, Nullable: true},
 		{Name: "createdAt", Type: field.TypeTime},
 		{Name: "updatedAt", Type: field.TypeTime},
+		{Name: "noteId", Type: field.TypeString},
 	}
 	// VoiceAudioRunTable holds the schema information for the "voice_audio_run" table.
 	VoiceAudioRunTable = &schema.Table{
 		Name:       "voice_audio_run",
 		Columns:    VoiceAudioRunColumns,
 		PrimaryKey: []*schema.Column{VoiceAudioRunColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "voice_audio_run_voice_note_audio_runs",
+				Columns:    []*schema.Column{VoiceAudioRunColumns[16]},
+				RefColumns: []*schema.Column{VoiceNoteColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+		},
 		Indexes: []*schema.Index{
 			{
 				Name:    "voiceaudiorun_noteId_runIndex",
 				Unique:  true,
-				Columns: []*schema.Column{VoiceAudioRunColumns[2], VoiceAudioRunColumns[3]},
+				Columns: []*schema.Column{VoiceAudioRunColumns[16], VoiceAudioRunColumns[2]},
 			},
 		},
 	}
@@ -6309,17 +6791,25 @@ var (
 		{Name: "durationMs", Type: field.TypeInt, Nullable: true},
 		{Name: "audioUploadConsent", Type: field.TypeBool, Default: false},
 		{Name: "revision", Type: field.TypeInt, Default: 1},
-		{Name: "currentTranscriptRevisionId", Type: field.TypeString, Nullable: true},
 		{Name: "deletedAt", Type: field.TypeTime, Nullable: true},
 		{Name: "ownerRemovedAt", Type: field.TypeTime, Nullable: true},
 		{Name: "createdAt", Type: field.TypeTime},
 		{Name: "updatedAt", Type: field.TypeTime},
+		{Name: "currentTranscriptRevisionId", Type: field.TypeString, Nullable: true},
 	}
 	// VoiceNoteTable holds the schema information for the "voice_note" table.
 	VoiceNoteTable = &schema.Table{
 		Name:       "voice_note",
 		Columns:    VoiceNoteColumns,
 		PrimaryKey: []*schema.Column{VoiceNoteColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "voice_note_voice_transcript_revision_current_transcript_revision",
+				Columns:    []*schema.Column{VoiceNoteColumns[17]},
+				RefColumns: []*schema.Column{VoiceTranscriptRevisionColumns[0]},
+				OnDelete:   schema.SetNull,
+			},
+		},
 		Indexes: []*schema.Index{
 			{
 				Name:    "voicenote_organizationId_ownerUserId_clientNoteId",
@@ -6353,7 +6843,6 @@ var (
 	VoiceTranscriptRevisionColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
 		{Name: "organizationId", Type: field.TypeString},
-		{Name: "noteId", Type: field.TypeString},
 		{Name: "clientRevisionId", Type: field.TypeString},
 		{Name: "parentId", Type: field.TypeString, Nullable: true},
 		{Name: "origin", Type: field.TypeEnum, Enums: []string{"on_device", "remote", "user_edit"}},
@@ -6364,22 +6853,31 @@ var (
 		{Name: "redactedAt", Type: field.TypeTime, Nullable: true},
 		{Name: "createdByUserId", Type: field.TypeString},
 		{Name: "createdAt", Type: field.TypeTime},
+		{Name: "noteId", Type: field.TypeString},
 	}
 	// VoiceTranscriptRevisionTable holds the schema information for the "voice_transcript_revision" table.
 	VoiceTranscriptRevisionTable = &schema.Table{
 		Name:       "voice_transcript_revision",
 		Columns:    VoiceTranscriptRevisionColumns,
 		PrimaryKey: []*schema.Column{VoiceTranscriptRevisionColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "voice_transcript_revision_voice_note_transcript_revisions",
+				Columns:    []*schema.Column{VoiceTranscriptRevisionColumns[12]},
+				RefColumns: []*schema.Column{VoiceNoteColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+		},
 		Indexes: []*schema.Index{
 			{
 				Name:    "voicetranscriptrevision_noteId_clientRevisionId",
 				Unique:  true,
-				Columns: []*schema.Column{VoiceTranscriptRevisionColumns[2], VoiceTranscriptRevisionColumns[3]},
+				Columns: []*schema.Column{VoiceTranscriptRevisionColumns[12], VoiceTranscriptRevisionColumns[2]},
 			},
 			{
 				Name:    "voicetranscriptrevision_noteId_createdAt",
 				Unique:  false,
-				Columns: []*schema.Column{VoiceTranscriptRevisionColumns[2], VoiceTranscriptRevisionColumns[12]},
+				Columns: []*schema.Column{VoiceTranscriptRevisionColumns[12], VoiceTranscriptRevisionColumns[11]},
 			},
 		},
 	}
@@ -6387,7 +6885,6 @@ var (
 	WebhookDeliveryColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
 		{Name: "organizationId", Type: field.TypeString},
-		{Name: "subscriptionId", Type: field.TypeString},
 		{Name: "eventId", Type: field.TypeString},
 		{Name: "eventType", Type: field.TypeString},
 		{Name: "body", Type: field.TypeString},
@@ -6401,27 +6898,36 @@ var (
 		{Name: "manual", Type: field.TypeBool, Default: false},
 		{Name: "createdAt", Type: field.TypeTime},
 		{Name: "updatedAt", Type: field.TypeTime},
+		{Name: "subscriptionId", Type: field.TypeString},
 	}
 	// WebhookDeliveryTable holds the schema information for the "webhook_delivery" table.
 	WebhookDeliveryTable = &schema.Table{
 		Name:       "webhook_delivery",
 		Columns:    WebhookDeliveryColumns,
 		PrimaryKey: []*schema.Column{WebhookDeliveryColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "webhook_delivery_webhook_subscription_deliveries",
+				Columns:    []*schema.Column{WebhookDeliveryColumns[15]},
+				RefColumns: []*schema.Column{WebhookSubscriptionColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+		},
 		Indexes: []*schema.Index{
 			{
 				Name:    "webhookdelivery_subscriptionId_eventId",
 				Unique:  true,
-				Columns: []*schema.Column{WebhookDeliveryColumns[2], WebhookDeliveryColumns[3]},
+				Columns: []*schema.Column{WebhookDeliveryColumns[15], WebhookDeliveryColumns[2]},
 			},
 			{
 				Name:    "webhookdelivery_status_nextAttemptAt",
 				Unique:  false,
-				Columns: []*schema.Column{WebhookDeliveryColumns[6], WebhookDeliveryColumns[8]},
+				Columns: []*schema.Column{WebhookDeliveryColumns[5], WebhookDeliveryColumns[7]},
 			},
 			{
 				Name:    "webhookdelivery_subscriptionId_createdAt",
 				Unique:  false,
-				Columns: []*schema.Column{WebhookDeliveryColumns[2], WebhookDeliveryColumns[14]},
+				Columns: []*schema.Column{WebhookDeliveryColumns[15], WebhookDeliveryColumns[13]},
 			},
 		},
 	}
@@ -6429,24 +6935,32 @@ var (
 	WebhookDeliveryAttemptColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
 		{Name: "organizationId", Type: field.TypeString},
-		{Name: "deliveryId", Type: field.TypeString},
 		{Name: "attemptNumber", Type: field.TypeInt},
 		{Name: "startedAt", Type: field.TypeTime},
 		{Name: "durationMs", Type: field.TypeInt},
 		{Name: "outcome", Type: field.TypeEnum, Enums: []string{"SUCCEEDED", "FAILED"}},
 		{Name: "responseStatus", Type: field.TypeInt, Nullable: true},
 		{Name: "errorClass", Type: field.TypeString, Nullable: true},
+		{Name: "deliveryId", Type: field.TypeString},
 	}
 	// WebhookDeliveryAttemptTable holds the schema information for the "webhook_delivery_attempt" table.
 	WebhookDeliveryAttemptTable = &schema.Table{
 		Name:       "webhook_delivery_attempt",
 		Columns:    WebhookDeliveryAttemptColumns,
 		PrimaryKey: []*schema.Column{WebhookDeliveryAttemptColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "webhook_delivery_attempt_webhook_delivery_delivery_attempts",
+				Columns:    []*schema.Column{WebhookDeliveryAttemptColumns[8]},
+				RefColumns: []*schema.Column{WebhookDeliveryColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+		},
 		Indexes: []*schema.Index{
 			{
 				Name:    "webhookdeliveryattempt_deliveryId_attemptNumber",
 				Unique:  true,
-				Columns: []*schema.Column{WebhookDeliveryAttemptColumns[2], WebhookDeliveryAttemptColumns[3]},
+				Columns: []*schema.Column{WebhookDeliveryAttemptColumns[8], WebhookDeliveryAttemptColumns[2]},
 			},
 		},
 	}
@@ -6994,12 +7508,15 @@ func init() {
 	AuditDrainTable.Annotation = &entsql.Annotation{
 		Table: "audit_drain",
 	}
+	AuditDrainDeliveryTable.ForeignKeys[0].RefTable = AuditDrainTable
+	AuditDrainDeliveryTable.ForeignKeys[1].RefTable = AuditOutboxTable
 	AuditDrainDeliveryTable.Annotation = &entsql.Annotation{
 		Table: "audit_drain_delivery",
 	}
 	AuditLogTable.Annotation = &entsql.Annotation{
 		Table: "audit_log",
 	}
+	AuditOutboxTable.ForeignKeys[0].RefTable = AuditLogTable
 	AuditOutboxTable.Annotation = &entsql.Annotation{
 		Table: "audit_outbox",
 	}
@@ -7021,15 +7538,23 @@ func init() {
 	CalendarNoteTable.Annotation = &entsql.Annotation{
 		Table: "calendar_note",
 	}
+	CampaignTable.ForeignKeys[0].RefTable = ProductSurfaceTable
+	CampaignTable.ForeignKeys[1].RefTable = ReleaseTable
 	CampaignTable.Annotation = &entsql.Annotation{
 		Table: "campaign",
 	}
+	CampaignAssetTable.ForeignKeys[0].RefTable = AssetTable
+	CampaignAssetTable.ForeignKeys[1].RefTable = CampaignTable
 	CampaignAssetTable.Annotation = &entsql.Annotation{
 		Table: "campaign_asset",
 	}
 	CampaignPlanTable.Annotation = &entsql.Annotation{
 		Table: "campaign_plan",
 	}
+	CampaignPostTable.ForeignKeys[0].RefTable = CampaignTable
+	CampaignPostTable.ForeignKeys[1].RefTable = ContentAngleTable
+	CampaignPostTable.ForeignKeys[2].RefTable = CreativeVariantTable
+	CampaignPostTable.ForeignKeys[3].RefTable = ScheduledPostTable
 	CampaignPostTable.Annotation = &entsql.Annotation{
 		Table: "campaign_post",
 	}
@@ -7063,18 +7588,24 @@ func init() {
 	CaptureRecipeTable.Annotation = &entsql.Annotation{
 		Table: "capture_recipe",
 	}
+	ChannelConnectionTable.ForeignKeys[0].RefTable = SocialSetTable
 	ChannelConnectionTable.Annotation = &entsql.Annotation{
 		Table: "channel_connection",
 	}
 	PlatformClaimPathBindingTable.Annotation = &entsql.Annotation{
 		Table: "platform_claim_path_binding",
 	}
+	PlatformClaimSupportTable.ForeignKeys[0].RefTable = PlatformClaimSupportSetTable
+	PlatformClaimSupportTable.ForeignKeys[1].RefTable = PlatformEvidenceVersionTable
 	PlatformClaimSupportTable.Annotation = &entsql.Annotation{
 		Table: "platform_claim_support",
 	}
+	PlatformClaimSupportSetTable.ForeignKeys[0].RefTable = PlatformReleaseClaimVersionTable
 	PlatformClaimSupportSetTable.Annotation = &entsql.Annotation{
 		Table: "platform_claim_support_set",
 	}
+	PlatformClaimVerificationTable.ForeignKeys[0].RefTable = PlatformClaimSupportSetTable
+	PlatformClaimVerificationTable.ForeignKeys[1].RefTable = PlatformReleaseClaimVersionTable
 	PlatformClaimVerificationTable.Annotation = &entsql.Annotation{
 		Table: "platform_claim_verification",
 	}
@@ -7084,6 +7615,7 @@ func init() {
 	CommunicationRecipientTable.Annotation = &entsql.Annotation{
 		Table: "communication_recipient",
 	}
+	ContentAngleTable.ForeignKeys[0].RefTable = CampaignTable
 	ContentAngleTable.Annotation = &entsql.Annotation{
 		Table: "content_angle",
 	}
@@ -7096,18 +7628,25 @@ func init() {
 	ContentBatchRunTable.Annotation = &entsql.Annotation{
 		Table: "content_batch_run",
 	}
+	ContentDraftTable.ForeignKeys[0].RefTable = CampaignTable
+	ContentDraftTable.ForeignKeys[1].RefTable = CampaignPostTable
+	ContentDraftTable.ForeignKeys[2].RefTable = ReleaseTable
+	ContentDraftTable.ForeignKeys[3].RefTable = SocialSetTable
 	ContentDraftTable.Annotation = &entsql.Annotation{
 		Table: "content_draft",
 	}
+	ContentDraftFinisherTable.ForeignKeys[0].RefTable = SocialSetTable
 	ContentDraftFinisherTable.Annotation = &entsql.Annotation{
 		Table: "content_draft_finisher",
 	}
+	ContentDraftRevisionTable.ForeignKeys[0].RefTable = ContentDraftTable
 	ContentDraftRevisionTable.Annotation = &entsql.Annotation{
 		Table: "content_draft_revision",
 	}
 	ContentDraftSettingsTable.Annotation = &entsql.Annotation{
 		Table: "content_draft_settings",
 	}
+	ContentDraftTagTable.ForeignKeys[0].RefTable = SocialSetTable
 	ContentDraftTagTable.Annotation = &entsql.Annotation{
 		Table: "content_draft_tag",
 	}
@@ -7124,6 +7663,7 @@ func init() {
 		Table: "creative_template",
 	}
 	CreativeVariantTable.ForeignKeys[0].RefTable = AssetTable
+	CreativeVariantTable.ForeignKeys[1].RefTable = ReleaseTable
 	CreativeVariantTable.Annotation = &entsql.Annotation{
 		Table: "creative_variant",
 	}
@@ -7142,15 +7682,19 @@ func init() {
 	DocSourceConnectionTable.Annotation = &entsql.Annotation{
 		Table: "doc_source_connection",
 	}
+	DocSyncBindingTable.ForeignKeys[0].RefTable = DocSourceConnectionTable
 	DocSyncBindingTable.Annotation = &entsql.Annotation{
 		Table: "doc_sync_binding",
 	}
+	DocSyncConflictTable.ForeignKeys[0].RefTable = DocSyncItemTable
 	DocSyncConflictTable.Annotation = &entsql.Annotation{
 		Table: "doc_sync_conflict",
 	}
 	DocSyncIdempotencyTable.Annotation = &entsql.Annotation{
 		Table: "doc_sync_idempotency",
 	}
+	DocSyncItemTable.ForeignKeys[0].RefTable = DocSourceConnectionTable
+	DocSyncItemTable.ForeignKeys[1].RefTable = DocSyncBindingTable
 	DocSyncItemTable.Annotation = &entsql.Annotation{
 		Table: "doc_sync_item",
 	}
@@ -7163,12 +7707,15 @@ func init() {
 	EnrichmentRecordTable.Annotation = &entsql.Annotation{
 		Table: "enrichment_record",
 	}
+	PlatformEvidenceClearanceTable.ForeignKeys[0].RefTable = PlatformEvidenceVersionTable
 	PlatformEvidenceClearanceTable.Annotation = &entsql.Annotation{
 		Table: "platform_evidence_clearance",
 	}
+	PlatformEvidenceSourceTable.ForeignKeys[0].RefTable = PlatformEvidenceVersionTable
 	PlatformEvidenceSourceTable.Annotation = &entsql.Annotation{
 		Table: "platform_evidence_source",
 	}
+	PlatformEvidenceVersionTable.ForeignKeys[0].RefTable = PlatformEvidenceSourceTable
 	PlatformEvidenceVersionTable.Annotation = &entsql.Annotation{
 		Table: "platform_evidence_version",
 	}
@@ -7211,27 +7758,42 @@ func init() {
 	IntegrationConnectionTable.Annotation = &entsql.Annotation{
 		Table: "integration_connection",
 	}
+	InvitationTable.ForeignKeys[0].RefTable = OrganizationTable
+	InvitationTable.ForeignKeys[1].RefTable = UserTable
 	InvitationTable.Annotation = &entsql.Annotation{
 		Table: "invitation",
 	}
+	PlatformKitArtifactClaimTable.ForeignKeys[0].RefTable = PlatformClaimSupportSetTable
+	PlatformKitArtifactClaimTable.ForeignKeys[1].RefTable = PlatformClaimVerificationTable
+	PlatformKitArtifactClaimTable.ForeignKeys[2].RefTable = PlatformKitArtifactRevisionTable
+	PlatformKitArtifactClaimTable.ForeignKeys[3].RefTable = PlatformReleaseClaimTable
+	PlatformKitArtifactClaimTable.ForeignKeys[4].RefTable = PlatformReleaseClaimVersionTable
 	PlatformKitArtifactClaimTable.Annotation = &entsql.Annotation{
 		Table: "platform_kit_artifact_claim",
 	}
 	PlatformKitArtifactRevisionTable.Annotation = &entsql.Annotation{
 		Table: "platform_kit_artifact_revision",
 	}
+	PlatformKitExportTable.ForeignKeys[0].RefTable = PlatformReleaseKitRevisionTable
 	PlatformKitExportTable.Annotation = &entsql.Annotation{
 		Table: "platform_kit_export",
 	}
+	PlatformKitMemberTable.ForeignKeys[0].RefTable = PlatformKitArtifactRevisionTable
+	PlatformKitMemberTable.ForeignKeys[1].RefTable = PlatformReleaseKitRevisionTable
 	PlatformKitMemberTable.Annotation = &entsql.Annotation{
 		Table: "platform_kit_member",
 	}
+	PlatformKitReviewDecisionTable.ForeignKeys[0].RefTable = PlatformReleaseKitRevisionTable
 	PlatformKitReviewDecisionTable.Annotation = &entsql.Annotation{
 		Table: "platform_kit_review_decision",
 	}
+	PlatformReleaseKitRevisionTable.ForeignKeys[0].RefTable = ReleaseTable
+	PlatformReleaseKitRevisionTable.ForeignKeys[1].RefTable = PlatformReleaseKitTable
 	PlatformReleaseKitRevisionTable.Annotation = &entsql.Annotation{
 		Table: "platform_release_kit_revision",
 	}
+	PlatformKitSourcePinTable.ForeignKeys[0].RefTable = PlatformEvidenceSourceTable
+	PlatformKitSourcePinTable.ForeignKeys[1].RefTable = PlatformReleaseKitRevisionTable
 	PlatformKitSourcePinTable.Annotation = &entsql.Annotation{
 		Table: "platform_kit_source_pin",
 	}
@@ -7241,6 +7803,8 @@ func init() {
 	LaunchRunStepTable.Annotation = &entsql.Annotation{
 		Table: "launch_run_step",
 	}
+	MemberTable.ForeignKeys[0].RefTable = OrganizationTable
+	MemberTable.ForeignKeys[1].RefTable = UserTable
 	MemberTable.Annotation = &entsql.Annotation{
 		Table: "member",
 	}
@@ -7398,6 +7962,7 @@ func init() {
 	PlatformReadinessCommandReceiptTable.Annotation = &entsql.Annotation{
 		Table: "platform_readiness_command_receipt",
 	}
+	ReleaseTable.ForeignKeys[0].RefTable = ProductSurfaceTable
 	ReleaseTable.Annotation = &entsql.Annotation{
 		Table: "release",
 	}
@@ -7416,18 +7981,25 @@ func init() {
 	ReleaseAutomationVersionTable.Annotation = &entsql.Annotation{
 		Table: "release_automation_version",
 	}
+	PlatformReleaseClaimTable.ForeignKeys[0].RefTable = ReleaseTable
 	PlatformReleaseClaimTable.Annotation = &entsql.Annotation{
 		Table: "platform_release_claim",
 	}
+	PlatformReleaseClaimVersionTable.ForeignKeys[0].RefTable = PlatformReleaseClaimTable
 	PlatformReleaseClaimVersionTable.Annotation = &entsql.Annotation{
 		Table: "platform_release_claim_version",
 	}
 	ReleaseDocumentTable.Annotation = &entsql.Annotation{
 		Table: "release_document",
 	}
+	PlatformReleaseEvidenceTable.ForeignKeys[0].RefTable = PlatformEvidenceVersionTable
+	PlatformReleaseEvidenceTable.ForeignKeys[1].RefTable = ReleaseTable
 	PlatformReleaseEvidenceTable.Annotation = &entsql.Annotation{
 		Table: "platform_release_evidence",
 	}
+	PlatformReleaseKitTable.ForeignKeys[0].RefTable = ReleaseTable
+	PlatformReleaseKitTable.ForeignKeys[1].RefTable = PlatformReleaseKitRevisionTable
+	PlatformReleaseKitTable.ForeignKeys[2].RefTable = PlatformReleaseKitRevisionTable
 	PlatformReleaseKitTable.Annotation = &entsql.Annotation{
 		Table: "platform_release_kit",
 	}
@@ -7464,13 +8036,19 @@ func init() {
 	ReleaseSpecTable.Annotation = &entsql.Annotation{
 		Table: "release_spec",
 	}
-	ScheduledPostTable.ForeignKeys[0].RefTable = ChannelConnectionTable
+	ScheduledPostTable.ForeignKeys[0].RefTable = AssetTable
+	ScheduledPostTable.ForeignKeys[1].RefTable = ChannelConnectionTable
+	ScheduledPostTable.ForeignKeys[2].RefTable = ContentDraftTable
+	ScheduledPostTable.ForeignKeys[3].RefTable = CreativeVariantTable
+	ScheduledPostTable.ForeignKeys[4].RefTable = SocialSetTable
 	ScheduledPostTable.Annotation = &entsql.Annotation{
 		Table: "scheduled_post",
 	}
 	ScreenshotCacheTable.Annotation = &entsql.Annotation{
 		Table: "screenshot_cache",
 	}
+	SessionTable.ForeignKeys[0].RefTable = OrganizationTable
+	SessionTable.ForeignKeys[1].RefTable = UserTable
 	SessionTable.Annotation = &entsql.Annotation{
 		Table: "session",
 	}
@@ -7489,6 +8067,7 @@ func init() {
 	SocialSetTable.Annotation = &entsql.Annotation{
 		Table: "social_set",
 	}
+	SocialSetWritingSampleTable.ForeignKeys[0].RefTable = SocialSetTable
 	SocialSetWritingSampleTable.Annotation = &entsql.Annotation{
 		Table: "social_set_writing_sample",
 	}
@@ -7513,6 +8092,8 @@ func init() {
 	SupportAccessGrantTable.Annotation = &entsql.Annotation{
 		Table: "support_access_grant",
 	}
+	SurfaceCaptureTable.ForeignKeys[0].RefTable = AssetTable
+	SurfaceCaptureTable.ForeignKeys[1].RefTable = ProductSurfaceTable
 	SurfaceCaptureTable.Annotation = &entsql.Annotation{
 		Table: "surface_capture",
 	}
@@ -7531,6 +8112,7 @@ func init() {
 	VideoTranscodeJobTable.Annotation = &entsql.Annotation{
 		Table: "video_transcode_job",
 	}
+	VoiceAudioRunTable.ForeignKeys[0].RefTable = VoiceNoteTable
 	VoiceAudioRunTable.Annotation = &entsql.Annotation{
 		Table: "voice_audio_run",
 	}
@@ -7540,18 +8122,22 @@ func init() {
 	VoiceMemberSettingsTable.Annotation = &entsql.Annotation{
 		Table: "voice_member_settings",
 	}
+	VoiceNoteTable.ForeignKeys[0].RefTable = VoiceTranscriptRevisionTable
 	VoiceNoteTable.Annotation = &entsql.Annotation{
 		Table: "voice_note",
 	}
 	VoiceSettingsTable.Annotation = &entsql.Annotation{
 		Table: "voice_settings",
 	}
+	VoiceTranscriptRevisionTable.ForeignKeys[0].RefTable = VoiceNoteTable
 	VoiceTranscriptRevisionTable.Annotation = &entsql.Annotation{
 		Table: "voice_transcript_revision",
 	}
+	WebhookDeliveryTable.ForeignKeys[0].RefTable = WebhookSubscriptionTable
 	WebhookDeliveryTable.Annotation = &entsql.Annotation{
 		Table: "webhook_delivery",
 	}
+	WebhookDeliveryAttemptTable.ForeignKeys[0].RefTable = WebhookDeliveryTable
 	WebhookDeliveryAttemptTable.Annotation = &entsql.Annotation{
 		Table: "webhook_delivery_attempt",
 	}

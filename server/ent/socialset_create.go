@@ -12,8 +12,14 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/channelconnection"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentdraft"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentdraftfinisher"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentdrafttag"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/scheduledpost"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/schema"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/socialset"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/socialsetwritingsample"
 )
 
 // SocialSetCreate is the builder for creating a SocialSet entity.
@@ -326,6 +332,96 @@ func (_c *SocialSetCreate) SetID(v string) *SocialSetCreate {
 	return _c
 }
 
+// AddChannelConnectionIDs adds the "channel_connections" edge to the ChannelConnection entity by IDs.
+func (_c *SocialSetCreate) AddChannelConnectionIDs(ids ...string) *SocialSetCreate {
+	_c.mutation.AddChannelConnectionIDs(ids...)
+	return _c
+}
+
+// AddChannelConnections adds the "channel_connections" edges to the ChannelConnection entity.
+func (_c *SocialSetCreate) AddChannelConnections(v ...*ChannelConnection) *SocialSetCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddChannelConnectionIDs(ids...)
+}
+
+// AddScheduledPostIDs adds the "scheduled_posts" edge to the ScheduledPost entity by IDs.
+func (_c *SocialSetCreate) AddScheduledPostIDs(ids ...string) *SocialSetCreate {
+	_c.mutation.AddScheduledPostIDs(ids...)
+	return _c
+}
+
+// AddScheduledPosts adds the "scheduled_posts" edges to the ScheduledPost entity.
+func (_c *SocialSetCreate) AddScheduledPosts(v ...*ScheduledPost) *SocialSetCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddScheduledPostIDs(ids...)
+}
+
+// AddContentDraftIDs adds the "content_drafts" edge to the ContentDraft entity by IDs.
+func (_c *SocialSetCreate) AddContentDraftIDs(ids ...string) *SocialSetCreate {
+	_c.mutation.AddContentDraftIDs(ids...)
+	return _c
+}
+
+// AddContentDrafts adds the "content_drafts" edges to the ContentDraft entity.
+func (_c *SocialSetCreate) AddContentDrafts(v ...*ContentDraft) *SocialSetCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddContentDraftIDs(ids...)
+}
+
+// AddDraftTagIDs adds the "draft_tags" edge to the ContentDraftTag entity by IDs.
+func (_c *SocialSetCreate) AddDraftTagIDs(ids ...string) *SocialSetCreate {
+	_c.mutation.AddDraftTagIDs(ids...)
+	return _c
+}
+
+// AddDraftTags adds the "draft_tags" edges to the ContentDraftTag entity.
+func (_c *SocialSetCreate) AddDraftTags(v ...*ContentDraftTag) *SocialSetCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddDraftTagIDs(ids...)
+}
+
+// AddDraftFinisherIDs adds the "draft_finishers" edge to the ContentDraftFinisher entity by IDs.
+func (_c *SocialSetCreate) AddDraftFinisherIDs(ids ...string) *SocialSetCreate {
+	_c.mutation.AddDraftFinisherIDs(ids...)
+	return _c
+}
+
+// AddDraftFinishers adds the "draft_finishers" edges to the ContentDraftFinisher entity.
+func (_c *SocialSetCreate) AddDraftFinishers(v ...*ContentDraftFinisher) *SocialSetCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddDraftFinisherIDs(ids...)
+}
+
+// AddWritingSampleIDs adds the "writing_samples" edge to the SocialSetWritingSample entity by IDs.
+func (_c *SocialSetCreate) AddWritingSampleIDs(ids ...string) *SocialSetCreate {
+	_c.mutation.AddWritingSampleIDs(ids...)
+	return _c
+}
+
+// AddWritingSamples adds the "writing_samples" edges to the SocialSetWritingSample entity.
+func (_c *SocialSetCreate) AddWritingSamples(v ...*SocialSetWritingSample) *SocialSetCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddWritingSampleIDs(ids...)
+}
+
 // Mutation returns the SocialSetMutation object of the builder.
 func (_c *SocialSetCreate) Mutation() *SocialSetMutation {
 	return _c.mutation
@@ -629,6 +725,102 @@ func (_c *SocialSetCreate) createSpec() (*SocialSet, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.DeletedAt(); ok {
 		_spec.SetField(socialset.FieldDeletedAt, field.TypeTime, value)
 		_node.DeletedAt = &value
+	}
+	if nodes := _c.mutation.ChannelConnectionsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   socialset.ChannelConnectionsTable,
+			Columns: []string{socialset.ChannelConnectionsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(channelconnection.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.ScheduledPostsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   socialset.ScheduledPostsTable,
+			Columns: []string{socialset.ScheduledPostsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(scheduledpost.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.ContentDraftsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   socialset.ContentDraftsTable,
+			Columns: []string{socialset.ContentDraftsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(contentdraft.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.DraftTagsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   socialset.DraftTagsTable,
+			Columns: []string{socialset.DraftTagsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(contentdrafttag.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.DraftFinishersIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   socialset.DraftFinishersTable,
+			Columns: []string{socialset.DraftFinishersColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(contentdraftfinisher.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.WritingSamplesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   socialset.WritingSamplesTable,
+			Columns: []string{socialset.WritingSamplesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(socialsetwritingsample.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
 	}
 	return _node, _spec
 }

@@ -60,6 +60,14 @@ func (_u *EvidenceClearanceUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// check runs all checks and user-defined validators on the builder.
+func (_u *EvidenceClearanceUpdate) check() error {
+	if _u.mutation.EvidenceVersionCleared() && len(_u.mutation.EvidenceVersionIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "EvidenceClearance.evidence_version"`)
+	}
+	return nil
+}
+
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
 func (_u *EvidenceClearanceUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *EvidenceClearanceUpdate {
 	_u.modifiers = append(_u.modifiers, modifiers...)
@@ -67,6 +75,9 @@ func (_u *EvidenceClearanceUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder
 }
 
 func (_u *EvidenceClearanceUpdate) sqlSave(ctx context.Context) (_node int, err error) {
+	if err := _u.check(); err != nil {
+		return _node, err
+	}
 	_spec := sqlgraph.NewUpdateSpec(evidenceclearance.Table, evidenceclearance.Columns, sqlgraph.NewFieldSpec(evidenceclearance.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
 		_spec.Predicate = func(selector *sql.Selector) {
@@ -142,6 +153,14 @@ func (_u *EvidenceClearanceUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// check runs all checks and user-defined validators on the builder.
+func (_u *EvidenceClearanceUpdateOne) check() error {
+	if _u.mutation.EvidenceVersionCleared() && len(_u.mutation.EvidenceVersionIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "EvidenceClearance.evidence_version"`)
+	}
+	return nil
+}
+
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
 func (_u *EvidenceClearanceUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *EvidenceClearanceUpdateOne {
 	_u.modifiers = append(_u.modifiers, modifiers...)
@@ -149,6 +168,9 @@ func (_u *EvidenceClearanceUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuil
 }
 
 func (_u *EvidenceClearanceUpdateOne) sqlSave(ctx context.Context) (_node *EvidenceClearance, err error) {
+	if err := _u.check(); err != nil {
+		return _node, err
+	}
 	_spec := sqlgraph.NewUpdateSpec(evidenceclearance.Table, evidenceclearance.Columns, sqlgraph.NewFieldSpec(evidenceclearance.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
 	if !ok {

@@ -10,7 +10,11 @@ import (
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaign"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaignpost"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentangle"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/creativevariant"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/scheduledpost"
 )
 
 // CampaignPost is the model entity for the CampaignPost schema.
@@ -59,8 +63,82 @@ type CampaignPost struct {
 	// CreatedAt holds the value of the "created_at" field.
 	CreatedAt time.Time `json:"created_at,omitempty"`
 	// UpdatedAt holds the value of the "updated_at" field.
-	UpdatedAt    time.Time `json:"updated_at,omitempty"`
+	UpdatedAt time.Time `json:"updated_at,omitempty"`
+	// Edges holds the relations/edges for other nodes in the graph.
+	// The values are being populated by the CampaignPostQuery when eager-loading is set.
+	Edges        CampaignPostEdges `json:"edges"`
 	selectValues sql.SelectValues
+}
+
+// CampaignPostEdges holds the relations/edges for other nodes in the graph.
+type CampaignPostEdges struct {
+	// Campaign holds the value of the campaign edge.
+	Campaign *Campaign `json:"campaign,omitempty"`
+	// Angle holds the value of the angle edge.
+	Angle *ContentAngle `json:"angle,omitempty"`
+	// CreativeVariant holds the value of the creative_variant edge.
+	CreativeVariant *CreativeVariant `json:"creative_variant,omitempty"`
+	// ScheduledPost holds the value of the scheduled_post edge.
+	ScheduledPost *ScheduledPost `json:"scheduled_post,omitempty"`
+	// ContentDrafts holds the value of the content_drafts edge.
+	ContentDrafts []*ContentDraft `json:"content_drafts,omitempty"`
+	// loadedTypes holds the information for reporting if a
+	// type was loaded (or requested) in eager-loading or not.
+	loadedTypes        [5]bool
+	namedContentDrafts map[string][]*ContentDraft
+}
+
+// CampaignOrErr returns the Campaign value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e CampaignPostEdges) CampaignOrErr() (*Campaign, error) {
+	if e.Campaign != nil {
+		return e.Campaign, nil
+	} else if e.loadedTypes[0] {
+		return nil, &NotFoundError{label: campaign.Label}
+	}
+	return nil, &NotLoadedError{edge: "campaign"}
+}
+
+// AngleOrErr returns the Angle value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e CampaignPostEdges) AngleOrErr() (*ContentAngle, error) {
+	if e.Angle != nil {
+		return e.Angle, nil
+	} else if e.loadedTypes[1] {
+		return nil, &NotFoundError{label: contentangle.Label}
+	}
+	return nil, &NotLoadedError{edge: "angle"}
+}
+
+// CreativeVariantOrErr returns the CreativeVariant value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e CampaignPostEdges) CreativeVariantOrErr() (*CreativeVariant, error) {
+	if e.CreativeVariant != nil {
+		return e.CreativeVariant, nil
+	} else if e.loadedTypes[2] {
+		return nil, &NotFoundError{label: creativevariant.Label}
+	}
+	return nil, &NotLoadedError{edge: "creative_variant"}
+}
+
+// ScheduledPostOrErr returns the ScheduledPost value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e CampaignPostEdges) ScheduledPostOrErr() (*ScheduledPost, error) {
+	if e.ScheduledPost != nil {
+		return e.ScheduledPost, nil
+	} else if e.loadedTypes[3] {
+		return nil, &NotFoundError{label: scheduledpost.Label}
+	}
+	return nil, &NotLoadedError{edge: "scheduled_post"}
+}
+
+// ContentDraftsOrErr returns the ContentDrafts value or an error if the edge
+// was not loaded in eager-loading.
+func (e CampaignPostEdges) ContentDraftsOrErr() ([]*ContentDraft, error) {
+	if e.loadedTypes[4] {
+		return e.ContentDrafts, nil
+	}
+	return nil, &NotLoadedError{edge: "content_drafts"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -251,6 +329,31 @@ func (_m *CampaignPost) Value(name string) (ent.Value, error) {
 	return _m.selectValues.Get(name)
 }
 
+// QueryCampaign queries the "campaign" edge of the CampaignPost entity.
+func (_m *CampaignPost) QueryCampaign() *CampaignQuery {
+	return NewCampaignPostClient(_m.config).QueryCampaign(_m)
+}
+
+// QueryAngle queries the "angle" edge of the CampaignPost entity.
+func (_m *CampaignPost) QueryAngle() *ContentAngleQuery {
+	return NewCampaignPostClient(_m.config).QueryAngle(_m)
+}
+
+// QueryCreativeVariant queries the "creative_variant" edge of the CampaignPost entity.
+func (_m *CampaignPost) QueryCreativeVariant() *CreativeVariantQuery {
+	return NewCampaignPostClient(_m.config).QueryCreativeVariant(_m)
+}
+
+// QueryScheduledPost queries the "scheduled_post" edge of the CampaignPost entity.
+func (_m *CampaignPost) QueryScheduledPost() *ScheduledPostQuery {
+	return NewCampaignPostClient(_m.config).QueryScheduledPost(_m)
+}
+
+// QueryContentDrafts queries the "content_drafts" edge of the CampaignPost entity.
+func (_m *CampaignPost) QueryContentDrafts() *ContentDraftQuery {
+	return NewCampaignPostClient(_m.config).QueryContentDrafts(_m)
+}
+
 // Update returns a builder for updating this CampaignPost.
 // Note that you need to call CampaignPost.Unwrap() before calling this method if this CampaignPost
 // was returned from a transaction, and the transaction was committed or rolled back.
@@ -364,6 +467,30 @@ func (_m *CampaignPost) String() string {
 	builder.WriteString(_m.UpdatedAt.Format(time.ANSIC))
 	builder.WriteByte(')')
 	return builder.String()
+}
+
+// NamedContentDrafts returns the ContentDrafts named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *CampaignPost) NamedContentDrafts(name string) ([]*ContentDraft, error) {
+	if _m.Edges.namedContentDrafts == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedContentDrafts[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *CampaignPost) appendNamedContentDrafts(name string, edges ...*ContentDraft) {
+	if _m.Edges.namedContentDrafts == nil {
+		_m.Edges.namedContentDrafts = make(map[string][]*ContentDraft)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedContentDrafts[name] = []*ContentDraft{}
+	} else {
+		_m.Edges.namedContentDrafts[name] = append(_m.Edges.namedContentDrafts[name], edges...)
+	}
 }
 
 // CampaignPosts is a parsable slice of CampaignPost.

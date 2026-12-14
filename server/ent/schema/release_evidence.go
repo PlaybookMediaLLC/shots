@@ -6,6 +6,7 @@ import (
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/entsql"
 	"entgo.io/ent/schema"
+	"entgo.io/ent/schema/edge"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/schema/mixin"
@@ -32,6 +33,14 @@ func (EvidenceSource) Fields() []ent.Field {
 		field.Time("last_attempted_at").StorageKey("lastAttemptedAt").Optional().Nillable(),
 		field.Time("last_success_at").StorageKey("lastSuccessAt").Optional().Nillable(),
 		field.Time("created_at").StorageKey("createdAt").Default(time.Now).Immutable(),
+	}
+}
+
+func (EvidenceSource) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.To("versions", EvidenceVersion.Type),
+		edge.To("current_version", EvidenceVersion.Type).Field("current_version_id").Unique(),
+		edge.To("kit_source_pins", KitSourcePin.Type),
 	}
 }
 
@@ -79,6 +88,15 @@ func (EvidenceVersion) Fields() []ent.Field {
 	}
 }
 
+func (EvidenceVersion) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.From("source", EvidenceSource.Type).Ref("versions").Field("source_id").Unique().Required(),
+		edge.To("release_links", ReleaseEvidence.Type),
+		edge.To("clearances", EvidenceClearance.Type),
+		edge.To("claim_supports", ClaimSupport.Type),
+	}
+}
+
 func (EvidenceVersion) Indexes() []ent.Index {
 	return []ent.Index{
 		index.Fields("organization_id", "id").Unique(),
@@ -107,6 +125,13 @@ func (ReleaseEvidence) Fields() []ent.Field {
 		field.String("purpose").StorageKey("purpose").Immutable(),
 		field.String("attached_by_user_id").StorageKey("attachedByUserId").Immutable(),
 		field.Time("created_at").StorageKey("createdAt").Default(time.Now).Immutable(),
+	}
+}
+
+func (ReleaseEvidence) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.From("release", Release.Type).Ref("evidence").Field("release_id").Unique().Required().Immutable(),
+		edge.From("evidence_version", EvidenceVersion.Type).Ref("release_links").Field("evidence_version_id").Unique().Required().Immutable(),
 	}
 }
 
@@ -142,6 +167,12 @@ func (EvidenceClearance) Fields() []ent.Field {
 	}
 }
 
+func (EvidenceClearance) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.From("evidence_version", EvidenceVersion.Type).Ref("clearances").Field("evidence_version_id").Unique().Required().Immutable(),
+	}
+}
+
 func (EvidenceClearance) Indexes() []ent.Index {
 	return []ent.Index{
 		index.Fields("organization_id", "id").Unique(),
@@ -164,6 +195,14 @@ func (ReleaseClaim) Fields() []ent.Field {
 		field.String("current_support_set_id").StorageKey("currentSupportSetId").Optional().Nillable(),
 		field.String("current_decision_id").StorageKey("currentDecisionId").Optional().Nillable(),
 		field.Time("created_at").StorageKey("createdAt").Default(time.Now).Immutable(),
+	}
+}
+
+func (ReleaseClaim) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.From("release", Release.Type).Ref("claims").Field("release_id").Unique().Required(),
+		edge.To("versions", ReleaseClaimVersion.Type),
+		edge.To("kit_artifact_claims", KitArtifactClaim.Type),
 	}
 }
 
@@ -202,6 +241,15 @@ func (ReleaseClaimVersion) Fields() []ent.Field {
 	}
 }
 
+func (ReleaseClaimVersion) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.From("claim", ReleaseClaim.Type).Ref("versions").Field("claim_id").Unique().Required().Immutable(),
+		edge.To("support_sets", ClaimSupportSet.Type),
+		edge.To("verifications", ClaimVerification.Type),
+		edge.To("kit_artifact_claims", KitArtifactClaim.Type),
+	}
+}
+
 func (ReleaseClaimVersion) Indexes() []ent.Index {
 	return []ent.Index{
 		index.Fields("organization_id", "id").Unique(),
@@ -233,6 +281,15 @@ func (ClaimSupportSet) Fields() []ent.Field {
 		field.JSON("source_pins", []releasefacts.SupportReference{}).StorageKey("sourcePins").Immutable(),
 		field.String("author_id").StorageKey("authorId").Immutable(),
 		field.Time("created_at").StorageKey("createdAt").Default(time.Now).Immutable(),
+	}
+}
+
+func (ClaimSupportSet) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.From("claim_version", ReleaseClaimVersion.Type).Ref("support_sets").Field("claim_version_id").Unique().Required().Immutable(),
+		edge.To("supports", ClaimSupport.Type),
+		edge.To("verifications", ClaimVerification.Type),
+		edge.To("kit_artifact_claims", KitArtifactClaim.Type),
 	}
 }
 
@@ -272,6 +329,13 @@ func (ClaimSupport) Fields() []ent.Field {
 	}
 }
 
+func (ClaimSupport) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.From("support_set", ClaimSupportSet.Type).Ref("supports").Field("support_set_id").Unique().Required().Immutable(),
+		edge.From("evidence_version", EvidenceVersion.Type).Ref("claim_supports").Field("evidence_version_id").Unique().Required().Immutable(),
+	}
+}
+
 func (ClaimSupport) Indexes() []ent.Index {
 	return []ent.Index{
 		index.Fields("organization_id", "id").Unique(),
@@ -307,6 +371,14 @@ func (ClaimVerification) Fields() []ent.Field {
 		field.String("reason").StorageKey("reason").Immutable(),
 		field.String("supersedes_id").StorageKey("supersedesId").Optional().Nillable().Immutable(),
 		field.Time("created_at").StorageKey("createdAt").Default(time.Now).Immutable(),
+	}
+}
+
+func (ClaimVerification) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.From("claim_version", ReleaseClaimVersion.Type).Ref("verifications").Field("claim_version_id").Unique().Required().Immutable(),
+		edge.From("support_set", ClaimSupportSet.Type).Ref("verifications").Field("support_set_id").Unique().Required().Immutable(),
+		edge.To("kit_artifact_claims", KitArtifactClaim.Type),
 	}
 }
 

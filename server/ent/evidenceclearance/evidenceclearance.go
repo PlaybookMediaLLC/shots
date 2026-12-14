@@ -7,6 +7,7 @@ import (
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
+	"entgo.io/ent/dialect/sql/sqlgraph"
 )
 
 const (
@@ -28,8 +29,17 @@ const (
 	FieldReason = "reason"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
 	FieldCreatedAt = "createdAt"
+	// EdgeEvidenceVersion holds the string denoting the evidence_version edge name in mutations.
+	EdgeEvidenceVersion = "evidence_version"
 	// Table holds the table name of the evidenceclearance in the database.
 	Table = "platform_evidence_clearance"
+	// EvidenceVersionTable is the table that holds the evidence_version relation/edge.
+	EvidenceVersionTable = "platform_evidence_clearance"
+	// EvidenceVersionInverseTable is the table name for the EvidenceVersion entity.
+	// It exists in this package in order to avoid circular dependency with the "evidenceversion" package.
+	EvidenceVersionInverseTable = "platform_evidence_version"
+	// EvidenceVersionColumn is the table column denoting the evidence_version relation/edge.
+	EvidenceVersionColumn = "evidenceVersionId"
 )
 
 // Columns holds all SQL columns for evidenceclearance fields.
@@ -102,4 +112,18 @@ func ByReason(opts ...sql.OrderTermOption) OrderOption {
 // ByCreatedAt orders the results by the created_at field.
 func ByCreatedAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldCreatedAt, opts...).ToFunc()
+}
+
+// ByEvidenceVersionField orders the results by evidence_version field.
+func ByEvidenceVersionField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newEvidenceVersionStep(), sql.OrderByField(field, opts...))
+	}
+}
+func newEvidenceVersionStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(EvidenceVersionInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.M2O, true, EvidenceVersionTable, EvidenceVersionColumn),
+	)
 }

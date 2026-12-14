@@ -13,6 +13,8 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/docsourceconnection"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/docsyncbinding"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/docsyncitem"
 )
 
 // DocSourceConnectionCreate is the builder for creating a DocSourceConnection entity.
@@ -261,6 +263,36 @@ func (_c *DocSourceConnectionCreate) SetID(v string) *DocSourceConnectionCreate 
 	return _c
 }
 
+// AddBindingIDs adds the "bindings" edge to the DocSyncBinding entity by IDs.
+func (_c *DocSourceConnectionCreate) AddBindingIDs(ids ...string) *DocSourceConnectionCreate {
+	_c.mutation.AddBindingIDs(ids...)
+	return _c
+}
+
+// AddBindings adds the "bindings" edges to the DocSyncBinding entity.
+func (_c *DocSourceConnectionCreate) AddBindings(v ...*DocSyncBinding) *DocSourceConnectionCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddBindingIDs(ids...)
+}
+
+// AddItemIDs adds the "items" edge to the DocSyncItem entity by IDs.
+func (_c *DocSourceConnectionCreate) AddItemIDs(ids ...string) *DocSourceConnectionCreate {
+	_c.mutation.AddItemIDs(ids...)
+	return _c
+}
+
+// AddItems adds the "items" edges to the DocSyncItem entity.
+func (_c *DocSourceConnectionCreate) AddItems(v ...*DocSyncItem) *DocSourceConnectionCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddItemIDs(ids...)
+}
+
 // Mutation returns the DocSourceConnectionMutation object of the builder.
 func (_c *DocSourceConnectionCreate) Mutation() *DocSourceConnectionMutation {
 	return _c.mutation
@@ -503,6 +535,38 @@ func (_c *DocSourceConnectionCreate) createSpec() (*DocSourceConnection, *sqlgra
 	if value, ok := _c.mutation.UpdatedAt(); ok {
 		_spec.SetField(docsourceconnection.FieldUpdatedAt, field.TypeTime, value)
 		_node.UpdatedAt = value
+	}
+	if nodes := _c.mutation.BindingsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   docsourceconnection.BindingsTable,
+			Columns: []string{docsourceconnection.BindingsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(docsyncbinding.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.ItemsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   docsourceconnection.ItemsTable,
+			Columns: []string{docsourceconnection.ItemsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(docsyncitem.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
 	}
 	return _node, _spec
 }

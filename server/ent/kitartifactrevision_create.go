@@ -12,7 +12,9 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitartifactclaim"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitartifactrevision"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitmember"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/releasekits"
 )
 
@@ -180,6 +182,36 @@ func (_c *KitArtifactRevisionCreate) SetNillableCreatedAt(v *time.Time) *KitArti
 func (_c *KitArtifactRevisionCreate) SetID(v string) *KitArtifactRevisionCreate {
 	_c.mutation.SetID(v)
 	return _c
+}
+
+// AddKitMemberIDs adds the "kit_members" edge to the KitMember entity by IDs.
+func (_c *KitArtifactRevisionCreate) AddKitMemberIDs(ids ...string) *KitArtifactRevisionCreate {
+	_c.mutation.AddKitMemberIDs(ids...)
+	return _c
+}
+
+// AddKitMembers adds the "kit_members" edges to the KitMember entity.
+func (_c *KitArtifactRevisionCreate) AddKitMembers(v ...*KitMember) *KitArtifactRevisionCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddKitMemberIDs(ids...)
+}
+
+// AddArtifactClaimIDs adds the "artifact_claims" edge to the KitArtifactClaim entity by IDs.
+func (_c *KitArtifactRevisionCreate) AddArtifactClaimIDs(ids ...string) *KitArtifactRevisionCreate {
+	_c.mutation.AddArtifactClaimIDs(ids...)
+	return _c
+}
+
+// AddArtifactClaims adds the "artifact_claims" edges to the KitArtifactClaim entity.
+func (_c *KitArtifactRevisionCreate) AddArtifactClaims(v ...*KitArtifactClaim) *KitArtifactRevisionCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddArtifactClaimIDs(ids...)
 }
 
 // Mutation returns the KitArtifactRevisionMutation object of the builder.
@@ -396,6 +428,38 @@ func (_c *KitArtifactRevisionCreate) createSpec() (*KitArtifactRevision, *sqlgra
 	if value, ok := _c.mutation.CreatedAt(); ok {
 		_spec.SetField(kitartifactrevision.FieldCreatedAt, field.TypeTime, value)
 		_node.CreatedAt = value
+	}
+	if nodes := _c.mutation.KitMembersIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   kitartifactrevision.KitMembersTable,
+			Columns: []string{kitartifactrevision.KitMembersColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(kitmember.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.ArtifactClaimsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   kitartifactrevision.ArtifactClaimsTable,
+			Columns: []string{kitartifactrevision.ArtifactClaimsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(kitartifactclaim.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
 	}
 	return _node, _spec
 }

@@ -12,7 +12,13 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaign"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaignasset"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaignpost"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentangle"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentdraft"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/productsurface"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/release"
 )
 
 // CampaignUpdate is the builder for updating Campaign entities.
@@ -197,9 +203,175 @@ func (_u *CampaignUpdate) ClearCreatedByUserID() *CampaignUpdate {
 	return _u
 }
 
+// SetRelease sets the "release" edge to the Release entity.
+func (_u *CampaignUpdate) SetRelease(v *Release) *CampaignUpdate {
+	return _u.SetReleaseID(v.ID)
+}
+
+// SetProductSurface sets the "product_surface" edge to the ProductSurface entity.
+func (_u *CampaignUpdate) SetProductSurface(v *ProductSurface) *CampaignUpdate {
+	return _u.SetProductSurfaceID(v.ID)
+}
+
+// AddAngleIDs adds the "angles" edge to the ContentAngle entity by IDs.
+func (_u *CampaignUpdate) AddAngleIDs(ids ...string) *CampaignUpdate {
+	_u.mutation.AddAngleIDs(ids...)
+	return _u
+}
+
+// AddAngles adds the "angles" edges to the ContentAngle entity.
+func (_u *CampaignUpdate) AddAngles(v ...*ContentAngle) *CampaignUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddAngleIDs(ids...)
+}
+
+// AddPostIDs adds the "posts" edge to the CampaignPost entity by IDs.
+func (_u *CampaignUpdate) AddPostIDs(ids ...string) *CampaignUpdate {
+	_u.mutation.AddPostIDs(ids...)
+	return _u
+}
+
+// AddPosts adds the "posts" edges to the CampaignPost entity.
+func (_u *CampaignUpdate) AddPosts(v ...*CampaignPost) *CampaignUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddPostIDs(ids...)
+}
+
+// AddAssetIDs adds the "assets" edge to the CampaignAsset entity by IDs.
+func (_u *CampaignUpdate) AddAssetIDs(ids ...string) *CampaignUpdate {
+	_u.mutation.AddAssetIDs(ids...)
+	return _u
+}
+
+// AddAssets adds the "assets" edges to the CampaignAsset entity.
+func (_u *CampaignUpdate) AddAssets(v ...*CampaignAsset) *CampaignUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddAssetIDs(ids...)
+}
+
+// AddContentDraftIDs adds the "content_drafts" edge to the ContentDraft entity by IDs.
+func (_u *CampaignUpdate) AddContentDraftIDs(ids ...string) *CampaignUpdate {
+	_u.mutation.AddContentDraftIDs(ids...)
+	return _u
+}
+
+// AddContentDrafts adds the "content_drafts" edges to the ContentDraft entity.
+func (_u *CampaignUpdate) AddContentDrafts(v ...*ContentDraft) *CampaignUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddContentDraftIDs(ids...)
+}
+
 // Mutation returns the CampaignMutation object of the builder.
 func (_u *CampaignUpdate) Mutation() *CampaignMutation {
 	return _u.mutation
+}
+
+// ClearRelease clears the "release" edge to the Release entity.
+func (_u *CampaignUpdate) ClearRelease() *CampaignUpdate {
+	_u.mutation.ClearRelease()
+	return _u
+}
+
+// ClearProductSurface clears the "product_surface" edge to the ProductSurface entity.
+func (_u *CampaignUpdate) ClearProductSurface() *CampaignUpdate {
+	_u.mutation.ClearProductSurface()
+	return _u
+}
+
+// ClearAngles clears all "angles" edges to the ContentAngle entity.
+func (_u *CampaignUpdate) ClearAngles() *CampaignUpdate {
+	_u.mutation.ClearAngles()
+	return _u
+}
+
+// RemoveAngleIDs removes the "angles" edge to ContentAngle entities by IDs.
+func (_u *CampaignUpdate) RemoveAngleIDs(ids ...string) *CampaignUpdate {
+	_u.mutation.RemoveAngleIDs(ids...)
+	return _u
+}
+
+// RemoveAngles removes "angles" edges to ContentAngle entities.
+func (_u *CampaignUpdate) RemoveAngles(v ...*ContentAngle) *CampaignUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveAngleIDs(ids...)
+}
+
+// ClearPosts clears all "posts" edges to the CampaignPost entity.
+func (_u *CampaignUpdate) ClearPosts() *CampaignUpdate {
+	_u.mutation.ClearPosts()
+	return _u
+}
+
+// RemovePostIDs removes the "posts" edge to CampaignPost entities by IDs.
+func (_u *CampaignUpdate) RemovePostIDs(ids ...string) *CampaignUpdate {
+	_u.mutation.RemovePostIDs(ids...)
+	return _u
+}
+
+// RemovePosts removes "posts" edges to CampaignPost entities.
+func (_u *CampaignUpdate) RemovePosts(v ...*CampaignPost) *CampaignUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemovePostIDs(ids...)
+}
+
+// ClearAssets clears all "assets" edges to the CampaignAsset entity.
+func (_u *CampaignUpdate) ClearAssets() *CampaignUpdate {
+	_u.mutation.ClearAssets()
+	return _u
+}
+
+// RemoveAssetIDs removes the "assets" edge to CampaignAsset entities by IDs.
+func (_u *CampaignUpdate) RemoveAssetIDs(ids ...string) *CampaignUpdate {
+	_u.mutation.RemoveAssetIDs(ids...)
+	return _u
+}
+
+// RemoveAssets removes "assets" edges to CampaignAsset entities.
+func (_u *CampaignUpdate) RemoveAssets(v ...*CampaignAsset) *CampaignUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveAssetIDs(ids...)
+}
+
+// ClearContentDrafts clears all "content_drafts" edges to the ContentDraft entity.
+func (_u *CampaignUpdate) ClearContentDrafts() *CampaignUpdate {
+	_u.mutation.ClearContentDrafts()
+	return _u
+}
+
+// RemoveContentDraftIDs removes the "content_drafts" edge to ContentDraft entities by IDs.
+func (_u *CampaignUpdate) RemoveContentDraftIDs(ids ...string) *CampaignUpdate {
+	_u.mutation.RemoveContentDraftIDs(ids...)
+	return _u
+}
+
+// RemoveContentDrafts removes "content_drafts" edges to ContentDraft entities.
+func (_u *CampaignUpdate) RemoveContentDrafts(v ...*ContentDraft) *CampaignUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveContentDraftIDs(ids...)
 }
 
 // Save executes the query and returns the number of nodes affected by the update operation.
@@ -302,18 +474,6 @@ func (_u *CampaignUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if value, ok := _u.mutation.Status(); ok {
 		_spec.SetField(campaign.FieldStatus, field.TypeEnum, value)
 	}
-	if value, ok := _u.mutation.ReleaseID(); ok {
-		_spec.SetField(campaign.FieldReleaseID, field.TypeString, value)
-	}
-	if _u.mutation.ReleaseIDCleared() {
-		_spec.ClearField(campaign.FieldReleaseID, field.TypeString)
-	}
-	if value, ok := _u.mutation.ProductSurfaceID(); ok {
-		_spec.SetField(campaign.FieldProductSurfaceID, field.TypeString, value)
-	}
-	if _u.mutation.ProductSurfaceIDCleared() {
-		_spec.ClearField(campaign.FieldProductSurfaceID, field.TypeString)
-	}
 	if value, ok := _u.mutation.CreatedByUserID(); ok {
 		_spec.SetField(campaign.FieldCreatedByUserID, field.TypeString, value)
 	}
@@ -322,6 +482,244 @@ func (_u *CampaignUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if _u.mutation.IdempotencyKeyCleared() {
 		_spec.ClearField(campaign.FieldIdempotencyKey, field.TypeString)
+	}
+	if _u.mutation.ReleaseCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   campaign.ReleaseTable,
+			Columns: []string{campaign.ReleaseColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(release.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ReleaseIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   campaign.ReleaseTable,
+			Columns: []string{campaign.ReleaseColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(release.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.ProductSurfaceCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   campaign.ProductSurfaceTable,
+			Columns: []string{campaign.ProductSurfaceColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(productsurface.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ProductSurfaceIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   campaign.ProductSurfaceTable,
+			Columns: []string{campaign.ProductSurfaceColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(productsurface.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.AnglesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   campaign.AnglesTable,
+			Columns: []string{campaign.AnglesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(contentangle.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedAnglesIDs(); len(nodes) > 0 && !_u.mutation.AnglesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   campaign.AnglesTable,
+			Columns: []string{campaign.AnglesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(contentangle.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.AnglesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   campaign.AnglesTable,
+			Columns: []string{campaign.AnglesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(contentangle.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.PostsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   campaign.PostsTable,
+			Columns: []string{campaign.PostsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(campaignpost.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedPostsIDs(); len(nodes) > 0 && !_u.mutation.PostsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   campaign.PostsTable,
+			Columns: []string{campaign.PostsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(campaignpost.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.PostsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   campaign.PostsTable,
+			Columns: []string{campaign.PostsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(campaignpost.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.AssetsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   campaign.AssetsTable,
+			Columns: []string{campaign.AssetsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(campaignasset.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedAssetsIDs(); len(nodes) > 0 && !_u.mutation.AssetsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   campaign.AssetsTable,
+			Columns: []string{campaign.AssetsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(campaignasset.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.AssetsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   campaign.AssetsTable,
+			Columns: []string{campaign.AssetsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(campaignasset.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.ContentDraftsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   campaign.ContentDraftsTable,
+			Columns: []string{campaign.ContentDraftsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(contentdraft.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedContentDraftsIDs(); len(nodes) > 0 && !_u.mutation.ContentDraftsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   campaign.ContentDraftsTable,
+			Columns: []string{campaign.ContentDraftsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(contentdraft.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ContentDraftsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   campaign.ContentDraftsTable,
+			Columns: []string{campaign.ContentDraftsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(contentdraft.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
@@ -513,9 +911,175 @@ func (_u *CampaignUpdateOne) ClearCreatedByUserID() *CampaignUpdateOne {
 	return _u
 }
 
+// SetRelease sets the "release" edge to the Release entity.
+func (_u *CampaignUpdateOne) SetRelease(v *Release) *CampaignUpdateOne {
+	return _u.SetReleaseID(v.ID)
+}
+
+// SetProductSurface sets the "product_surface" edge to the ProductSurface entity.
+func (_u *CampaignUpdateOne) SetProductSurface(v *ProductSurface) *CampaignUpdateOne {
+	return _u.SetProductSurfaceID(v.ID)
+}
+
+// AddAngleIDs adds the "angles" edge to the ContentAngle entity by IDs.
+func (_u *CampaignUpdateOne) AddAngleIDs(ids ...string) *CampaignUpdateOne {
+	_u.mutation.AddAngleIDs(ids...)
+	return _u
+}
+
+// AddAngles adds the "angles" edges to the ContentAngle entity.
+func (_u *CampaignUpdateOne) AddAngles(v ...*ContentAngle) *CampaignUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddAngleIDs(ids...)
+}
+
+// AddPostIDs adds the "posts" edge to the CampaignPost entity by IDs.
+func (_u *CampaignUpdateOne) AddPostIDs(ids ...string) *CampaignUpdateOne {
+	_u.mutation.AddPostIDs(ids...)
+	return _u
+}
+
+// AddPosts adds the "posts" edges to the CampaignPost entity.
+func (_u *CampaignUpdateOne) AddPosts(v ...*CampaignPost) *CampaignUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddPostIDs(ids...)
+}
+
+// AddAssetIDs adds the "assets" edge to the CampaignAsset entity by IDs.
+func (_u *CampaignUpdateOne) AddAssetIDs(ids ...string) *CampaignUpdateOne {
+	_u.mutation.AddAssetIDs(ids...)
+	return _u
+}
+
+// AddAssets adds the "assets" edges to the CampaignAsset entity.
+func (_u *CampaignUpdateOne) AddAssets(v ...*CampaignAsset) *CampaignUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddAssetIDs(ids...)
+}
+
+// AddContentDraftIDs adds the "content_drafts" edge to the ContentDraft entity by IDs.
+func (_u *CampaignUpdateOne) AddContentDraftIDs(ids ...string) *CampaignUpdateOne {
+	_u.mutation.AddContentDraftIDs(ids...)
+	return _u
+}
+
+// AddContentDrafts adds the "content_drafts" edges to the ContentDraft entity.
+func (_u *CampaignUpdateOne) AddContentDrafts(v ...*ContentDraft) *CampaignUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddContentDraftIDs(ids...)
+}
+
 // Mutation returns the CampaignMutation object of the builder.
 func (_u *CampaignUpdateOne) Mutation() *CampaignMutation {
 	return _u.mutation
+}
+
+// ClearRelease clears the "release" edge to the Release entity.
+func (_u *CampaignUpdateOne) ClearRelease() *CampaignUpdateOne {
+	_u.mutation.ClearRelease()
+	return _u
+}
+
+// ClearProductSurface clears the "product_surface" edge to the ProductSurface entity.
+func (_u *CampaignUpdateOne) ClearProductSurface() *CampaignUpdateOne {
+	_u.mutation.ClearProductSurface()
+	return _u
+}
+
+// ClearAngles clears all "angles" edges to the ContentAngle entity.
+func (_u *CampaignUpdateOne) ClearAngles() *CampaignUpdateOne {
+	_u.mutation.ClearAngles()
+	return _u
+}
+
+// RemoveAngleIDs removes the "angles" edge to ContentAngle entities by IDs.
+func (_u *CampaignUpdateOne) RemoveAngleIDs(ids ...string) *CampaignUpdateOne {
+	_u.mutation.RemoveAngleIDs(ids...)
+	return _u
+}
+
+// RemoveAngles removes "angles" edges to ContentAngle entities.
+func (_u *CampaignUpdateOne) RemoveAngles(v ...*ContentAngle) *CampaignUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveAngleIDs(ids...)
+}
+
+// ClearPosts clears all "posts" edges to the CampaignPost entity.
+func (_u *CampaignUpdateOne) ClearPosts() *CampaignUpdateOne {
+	_u.mutation.ClearPosts()
+	return _u
+}
+
+// RemovePostIDs removes the "posts" edge to CampaignPost entities by IDs.
+func (_u *CampaignUpdateOne) RemovePostIDs(ids ...string) *CampaignUpdateOne {
+	_u.mutation.RemovePostIDs(ids...)
+	return _u
+}
+
+// RemovePosts removes "posts" edges to CampaignPost entities.
+func (_u *CampaignUpdateOne) RemovePosts(v ...*CampaignPost) *CampaignUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemovePostIDs(ids...)
+}
+
+// ClearAssets clears all "assets" edges to the CampaignAsset entity.
+func (_u *CampaignUpdateOne) ClearAssets() *CampaignUpdateOne {
+	_u.mutation.ClearAssets()
+	return _u
+}
+
+// RemoveAssetIDs removes the "assets" edge to CampaignAsset entities by IDs.
+func (_u *CampaignUpdateOne) RemoveAssetIDs(ids ...string) *CampaignUpdateOne {
+	_u.mutation.RemoveAssetIDs(ids...)
+	return _u
+}
+
+// RemoveAssets removes "assets" edges to CampaignAsset entities.
+func (_u *CampaignUpdateOne) RemoveAssets(v ...*CampaignAsset) *CampaignUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveAssetIDs(ids...)
+}
+
+// ClearContentDrafts clears all "content_drafts" edges to the ContentDraft entity.
+func (_u *CampaignUpdateOne) ClearContentDrafts() *CampaignUpdateOne {
+	_u.mutation.ClearContentDrafts()
+	return _u
+}
+
+// RemoveContentDraftIDs removes the "content_drafts" edge to ContentDraft entities by IDs.
+func (_u *CampaignUpdateOne) RemoveContentDraftIDs(ids ...string) *CampaignUpdateOne {
+	_u.mutation.RemoveContentDraftIDs(ids...)
+	return _u
+}
+
+// RemoveContentDrafts removes "content_drafts" edges to ContentDraft entities.
+func (_u *CampaignUpdateOne) RemoveContentDrafts(v ...*ContentDraft) *CampaignUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveContentDraftIDs(ids...)
 }
 
 // Where appends a list predicates to the CampaignUpdate builder.
@@ -648,18 +1212,6 @@ func (_u *CampaignUpdateOne) sqlSave(ctx context.Context) (_node *Campaign, err 
 	if value, ok := _u.mutation.Status(); ok {
 		_spec.SetField(campaign.FieldStatus, field.TypeEnum, value)
 	}
-	if value, ok := _u.mutation.ReleaseID(); ok {
-		_spec.SetField(campaign.FieldReleaseID, field.TypeString, value)
-	}
-	if _u.mutation.ReleaseIDCleared() {
-		_spec.ClearField(campaign.FieldReleaseID, field.TypeString)
-	}
-	if value, ok := _u.mutation.ProductSurfaceID(); ok {
-		_spec.SetField(campaign.FieldProductSurfaceID, field.TypeString, value)
-	}
-	if _u.mutation.ProductSurfaceIDCleared() {
-		_spec.ClearField(campaign.FieldProductSurfaceID, field.TypeString)
-	}
 	if value, ok := _u.mutation.CreatedByUserID(); ok {
 		_spec.SetField(campaign.FieldCreatedByUserID, field.TypeString, value)
 	}
@@ -668,6 +1220,244 @@ func (_u *CampaignUpdateOne) sqlSave(ctx context.Context) (_node *Campaign, err 
 	}
 	if _u.mutation.IdempotencyKeyCleared() {
 		_spec.ClearField(campaign.FieldIdempotencyKey, field.TypeString)
+	}
+	if _u.mutation.ReleaseCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   campaign.ReleaseTable,
+			Columns: []string{campaign.ReleaseColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(release.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ReleaseIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   campaign.ReleaseTable,
+			Columns: []string{campaign.ReleaseColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(release.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.ProductSurfaceCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   campaign.ProductSurfaceTable,
+			Columns: []string{campaign.ProductSurfaceColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(productsurface.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ProductSurfaceIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   campaign.ProductSurfaceTable,
+			Columns: []string{campaign.ProductSurfaceColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(productsurface.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.AnglesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   campaign.AnglesTable,
+			Columns: []string{campaign.AnglesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(contentangle.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedAnglesIDs(); len(nodes) > 0 && !_u.mutation.AnglesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   campaign.AnglesTable,
+			Columns: []string{campaign.AnglesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(contentangle.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.AnglesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   campaign.AnglesTable,
+			Columns: []string{campaign.AnglesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(contentangle.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.PostsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   campaign.PostsTable,
+			Columns: []string{campaign.PostsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(campaignpost.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedPostsIDs(); len(nodes) > 0 && !_u.mutation.PostsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   campaign.PostsTable,
+			Columns: []string{campaign.PostsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(campaignpost.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.PostsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   campaign.PostsTable,
+			Columns: []string{campaign.PostsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(campaignpost.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.AssetsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   campaign.AssetsTable,
+			Columns: []string{campaign.AssetsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(campaignasset.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedAssetsIDs(); len(nodes) > 0 && !_u.mutation.AssetsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   campaign.AssetsTable,
+			Columns: []string{campaign.AssetsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(campaignasset.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.AssetsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   campaign.AssetsTable,
+			Columns: []string{campaign.AssetsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(campaignasset.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.ContentDraftsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   campaign.ContentDraftsTable,
+			Columns: []string{campaign.ContentDraftsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(contentdraft.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedContentDraftsIDs(); len(nodes) > 0 && !_u.mutation.ContentDraftsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   campaign.ContentDraftsTable,
+			Columns: []string{campaign.ContentDraftsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(contentdraft.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ContentDraftsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   campaign.ContentDraftsTable,
+			Columns: []string{campaign.ContentDraftsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(contentdraft.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	_node = &Campaign{config: _u.config}

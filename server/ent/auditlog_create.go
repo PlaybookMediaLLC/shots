@@ -13,6 +13,7 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/auditlog"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/auditoutbox"
 )
 
 // AuditLogCreate is the builder for creating a AuditLog entity.
@@ -175,6 +176,25 @@ func (_c *AuditLogCreate) SetNillableSearchText(v *string) *AuditLogCreate {
 func (_c *AuditLogCreate) SetID(v string) *AuditLogCreate {
 	_c.mutation.SetID(v)
 	return _c
+}
+
+// SetOutboxID sets the "outbox" edge to the AuditOutbox entity by ID.
+func (_c *AuditLogCreate) SetOutboxID(id string) *AuditLogCreate {
+	_c.mutation.SetOutboxID(id)
+	return _c
+}
+
+// SetNillableOutboxID sets the "outbox" edge to the AuditOutbox entity by ID if the given value is not nil.
+func (_c *AuditLogCreate) SetNillableOutboxID(id *string) *AuditLogCreate {
+	if id != nil {
+		_c = _c.SetOutboxID(*id)
+	}
+	return _c
+}
+
+// SetOutbox sets the "outbox" edge to the AuditOutbox entity.
+func (_c *AuditLogCreate) SetOutbox(v *AuditOutbox) *AuditLogCreate {
+	return _c.SetOutboxID(v.ID)
 }
 
 // Mutation returns the AuditLogMutation object of the builder.
@@ -359,6 +379,22 @@ func (_c *AuditLogCreate) createSpec() (*AuditLog, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.SearchText(); ok {
 		_spec.SetField(auditlog.FieldSearchText, field.TypeString, value)
 		_node.SearchText = value
+	}
+	if nodes := _c.mutation.OutboxIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   auditlog.OutboxTable,
+			Columns: []string{auditlog.OutboxColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(auditoutbox.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
 	}
 	return _node, _spec
 }

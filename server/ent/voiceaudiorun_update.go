@@ -318,6 +318,9 @@ func (_u *VoiceAudioRunUpdate) check() error {
 			return &ValidationError{Name: "status", err: fmt.Errorf(`ent: validator failed for field "VoiceAudioRun.status": %w`, err)}
 		}
 	}
+	if _u.mutation.NoteCleared() && len(_u.mutation.NoteIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "VoiceAudioRun.note"`)
+	}
 	return nil
 }
 
@@ -728,6 +731,9 @@ func (_u *VoiceAudioRunUpdateOne) check() error {
 		if err := voiceaudiorun.StatusValidator(v); err != nil {
 			return &ValidationError{Name: "status", err: fmt.Errorf(`ent: validator failed for field "VoiceAudioRun.status": %w`, err)}
 		}
+	}
+	if _u.mutation.NoteCleared() && len(_u.mutation.NoteIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "VoiceAudioRun.note"`)
 	}
 	return nil
 }

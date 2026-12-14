@@ -6,6 +6,7 @@ import (
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/entsql"
 	"entgo.io/ent/schema"
+	"entgo.io/ent/schema/edge"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
 )
@@ -44,6 +45,14 @@ func (VoiceNote) Fields() []ent.Field {
 		field.Time("owner_removed_at").StorageKey("ownerRemovedAt").Optional().Nillable(),
 		field.Time("created_at").StorageKey("createdAt").Default(time.Now).Immutable(),
 		field.Time("updated_at").StorageKey("updatedAt").Default(time.Now).UpdateDefault(time.Now),
+	}
+}
+
+func (VoiceNote) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.To("transcript_revisions", VoiceTranscriptRevision.Type),
+		edge.To("current_transcript_revision", VoiceTranscriptRevision.Type).Field("current_transcript_revision_id").Unique(),
+		edge.To("audio_runs", VoiceAudioRun.Type),
 	}
 }
 
@@ -89,6 +98,12 @@ func (VoiceTranscriptRevision) Fields() []ent.Field {
 	}
 }
 
+func (VoiceTranscriptRevision) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.From("note", VoiceNote.Type).Ref("transcript_revisions").Field("note_id").Unique().Required().Immutable(),
+	}
+}
+
 func (VoiceTranscriptRevision) Indexes() []ent.Index {
 	return []ent.Index{
 		index.Fields("note_id", "client_revision_id").Unique(),
@@ -127,6 +142,12 @@ func (VoiceAudioRun) Fields() []ent.Field {
 		field.Time("object_purged_at").StorageKey("objectPurgedAt").Optional().Nillable(),
 		field.Time("created_at").StorageKey("createdAt").Default(time.Now).Immutable(),
 		field.Time("updated_at").StorageKey("updatedAt").Default(time.Now).UpdateDefault(time.Now),
+	}
+}
+
+func (VoiceAudioRun) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.From("note", VoiceNote.Type).Ref("audio_runs").Field("note_id").Unique().Required().Immutable(),
 	}
 }
 

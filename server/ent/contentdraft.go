@@ -10,8 +10,12 @@ import (
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaign"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaignpost"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentdraft"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/release"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/schema"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/socialset"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/draftdoc"
 )
 
@@ -106,7 +110,93 @@ type ContentDraft struct {
 	CreatedByUserID *string `json:"created_by_user_id,omitempty"`
 	// UpdatedByUserID holds the value of the "updated_by_user_id" field.
 	UpdatedByUserID *string `json:"updated_by_user_id,omitempty"`
-	selectValues    sql.SelectValues
+	// Edges holds the relations/edges for other nodes in the graph.
+	// The values are being populated by the ContentDraftQuery when eager-loading is set.
+	Edges        ContentDraftEdges `json:"edges"`
+	selectValues sql.SelectValues
+}
+
+// ContentDraftEdges holds the relations/edges for other nodes in the graph.
+type ContentDraftEdges struct {
+	// SocialSet holds the value of the social_set edge.
+	SocialSet *SocialSet `json:"social_set,omitempty"`
+	// Campaign holds the value of the campaign edge.
+	Campaign *Campaign `json:"campaign,omitempty"`
+	// Release holds the value of the release edge.
+	Release *Release `json:"release,omitempty"`
+	// CampaignPost holds the value of the campaign_post edge.
+	CampaignPost *CampaignPost `json:"campaign_post,omitempty"`
+	// Revisions holds the value of the revisions edge.
+	Revisions []*ContentDraftRevision `json:"revisions,omitempty"`
+	// ScheduledPosts holds the value of the scheduled_posts edge.
+	ScheduledPosts []*ScheduledPost `json:"scheduled_posts,omitempty"`
+	// loadedTypes holds the information for reporting if a
+	// type was loaded (or requested) in eager-loading or not.
+	loadedTypes         [6]bool
+	namedRevisions      map[string][]*ContentDraftRevision
+	namedScheduledPosts map[string][]*ScheduledPost
+}
+
+// SocialSetOrErr returns the SocialSet value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e ContentDraftEdges) SocialSetOrErr() (*SocialSet, error) {
+	if e.SocialSet != nil {
+		return e.SocialSet, nil
+	} else if e.loadedTypes[0] {
+		return nil, &NotFoundError{label: socialset.Label}
+	}
+	return nil, &NotLoadedError{edge: "social_set"}
+}
+
+// CampaignOrErr returns the Campaign value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e ContentDraftEdges) CampaignOrErr() (*Campaign, error) {
+	if e.Campaign != nil {
+		return e.Campaign, nil
+	} else if e.loadedTypes[1] {
+		return nil, &NotFoundError{label: campaign.Label}
+	}
+	return nil, &NotLoadedError{edge: "campaign"}
+}
+
+// ReleaseOrErr returns the Release value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e ContentDraftEdges) ReleaseOrErr() (*Release, error) {
+	if e.Release != nil {
+		return e.Release, nil
+	} else if e.loadedTypes[2] {
+		return nil, &NotFoundError{label: release.Label}
+	}
+	return nil, &NotLoadedError{edge: "release"}
+}
+
+// CampaignPostOrErr returns the CampaignPost value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e ContentDraftEdges) CampaignPostOrErr() (*CampaignPost, error) {
+	if e.CampaignPost != nil {
+		return e.CampaignPost, nil
+	} else if e.loadedTypes[3] {
+		return nil, &NotFoundError{label: campaignpost.Label}
+	}
+	return nil, &NotLoadedError{edge: "campaign_post"}
+}
+
+// RevisionsOrErr returns the Revisions value or an error if the edge
+// was not loaded in eager-loading.
+func (e ContentDraftEdges) RevisionsOrErr() ([]*ContentDraftRevision, error) {
+	if e.loadedTypes[4] {
+		return e.Revisions, nil
+	}
+	return nil, &NotLoadedError{edge: "revisions"}
+}
+
+// ScheduledPostsOrErr returns the ScheduledPosts value or an error if the edge
+// was not loaded in eager-loading.
+func (e ContentDraftEdges) ScheduledPostsOrErr() ([]*ScheduledPost, error) {
+	if e.loadedTypes[5] {
+		return e.ScheduledPosts, nil
+	}
+	return nil, &NotLoadedError{edge: "scheduled_posts"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -455,6 +545,36 @@ func (_m *ContentDraft) Value(name string) (ent.Value, error) {
 	return _m.selectValues.Get(name)
 }
 
+// QuerySocialSet queries the "social_set" edge of the ContentDraft entity.
+func (_m *ContentDraft) QuerySocialSet() *SocialSetQuery {
+	return NewContentDraftClient(_m.config).QuerySocialSet(_m)
+}
+
+// QueryCampaign queries the "campaign" edge of the ContentDraft entity.
+func (_m *ContentDraft) QueryCampaign() *CampaignQuery {
+	return NewContentDraftClient(_m.config).QueryCampaign(_m)
+}
+
+// QueryRelease queries the "release" edge of the ContentDraft entity.
+func (_m *ContentDraft) QueryRelease() *ReleaseQuery {
+	return NewContentDraftClient(_m.config).QueryRelease(_m)
+}
+
+// QueryCampaignPost queries the "campaign_post" edge of the ContentDraft entity.
+func (_m *ContentDraft) QueryCampaignPost() *CampaignPostQuery {
+	return NewContentDraftClient(_m.config).QueryCampaignPost(_m)
+}
+
+// QueryRevisions queries the "revisions" edge of the ContentDraft entity.
+func (_m *ContentDraft) QueryRevisions() *ContentDraftRevisionQuery {
+	return NewContentDraftClient(_m.config).QueryRevisions(_m)
+}
+
+// QueryScheduledPosts queries the "scheduled_posts" edge of the ContentDraft entity.
+func (_m *ContentDraft) QueryScheduledPosts() *ScheduledPostQuery {
+	return NewContentDraftClient(_m.config).QueryScheduledPosts(_m)
+}
+
 // Update returns a builder for updating this ContentDraft.
 // Note that you need to call ContentDraft.Unwrap() before calling this method if this ContentDraft
 // was returned from a transaction, and the transaction was committed or rolled back.
@@ -644,6 +764,54 @@ func (_m *ContentDraft) String() string {
 	}
 	builder.WriteByte(')')
 	return builder.String()
+}
+
+// NamedRevisions returns the Revisions named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *ContentDraft) NamedRevisions(name string) ([]*ContentDraftRevision, error) {
+	if _m.Edges.namedRevisions == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedRevisions[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *ContentDraft) appendNamedRevisions(name string, edges ...*ContentDraftRevision) {
+	if _m.Edges.namedRevisions == nil {
+		_m.Edges.namedRevisions = make(map[string][]*ContentDraftRevision)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedRevisions[name] = []*ContentDraftRevision{}
+	} else {
+		_m.Edges.namedRevisions[name] = append(_m.Edges.namedRevisions[name], edges...)
+	}
+}
+
+// NamedScheduledPosts returns the ScheduledPosts named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *ContentDraft) NamedScheduledPosts(name string) ([]*ScheduledPost, error) {
+	if _m.Edges.namedScheduledPosts == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedScheduledPosts[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *ContentDraft) appendNamedScheduledPosts(name string, edges ...*ScheduledPost) {
+	if _m.Edges.namedScheduledPosts == nil {
+		_m.Edges.namedScheduledPosts = make(map[string][]*ScheduledPost)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedScheduledPosts[name] = []*ScheduledPost{}
+	} else {
+		_m.Edges.namedScheduledPosts[name] = append(_m.Edges.namedScheduledPosts[name], edges...)
+	}
 }
 
 // ContentDrafts is a parsable slice of ContentDraft.

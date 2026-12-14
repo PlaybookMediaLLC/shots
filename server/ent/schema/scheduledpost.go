@@ -101,7 +101,28 @@ func (ScheduledPost) Edges() []ent.Edge {
 			Unique().
 			Required().
 			Immutable(),
+		edge.From("social_set", SocialSet.Type).
+			Ref("scheduled_posts").
+			Field("social_set_id").
+			Unique().
+			Immutable(),
+		edge.From("content_draft", ContentDraft.Type).
+			Ref("scheduled_posts").
+			Field("content_draft_id").
+			Unique().
+			Immutable(),
+		edge.From("variant", CreativeVariant.Type).
+			Ref("scheduled_posts").
+			Field("variant_id").
+			Unique().
+			Immutable(),
+		edge.From("asset", Asset.Type).
+			Ref("scheduled_posts").
+			Field("asset_id").
+			Unique().
+			Immutable(),
 		edge.To("attempts", PublicationAttempt.Type),
+		edge.To("campaign_post", CampaignPost.Type).Unique(),
 	}
 }
 

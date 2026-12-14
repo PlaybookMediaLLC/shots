@@ -57,8 +57,42 @@ type DocSourceConnection struct {
 	// CreatedAt holds the value of the "created_at" field.
 	CreatedAt time.Time `json:"created_at,omitempty"`
 	// UpdatedAt holds the value of the "updated_at" field.
-	UpdatedAt    time.Time `json:"updated_at,omitempty"`
+	UpdatedAt time.Time `json:"updated_at,omitempty"`
+	// Edges holds the relations/edges for other nodes in the graph.
+	// The values are being populated by the DocSourceConnectionQuery when eager-loading is set.
+	Edges        DocSourceConnectionEdges `json:"edges"`
 	selectValues sql.SelectValues
+}
+
+// DocSourceConnectionEdges holds the relations/edges for other nodes in the graph.
+type DocSourceConnectionEdges struct {
+	// Bindings holds the value of the bindings edge.
+	Bindings []*DocSyncBinding `json:"bindings,omitempty"`
+	// Items holds the value of the items edge.
+	Items []*DocSyncItem `json:"items,omitempty"`
+	// loadedTypes holds the information for reporting if a
+	// type was loaded (or requested) in eager-loading or not.
+	loadedTypes   [2]bool
+	namedBindings map[string][]*DocSyncBinding
+	namedItems    map[string][]*DocSyncItem
+}
+
+// BindingsOrErr returns the Bindings value or an error if the edge
+// was not loaded in eager-loading.
+func (e DocSourceConnectionEdges) BindingsOrErr() ([]*DocSyncBinding, error) {
+	if e.loadedTypes[0] {
+		return e.Bindings, nil
+	}
+	return nil, &NotLoadedError{edge: "bindings"}
+}
+
+// ItemsOrErr returns the Items value or an error if the edge
+// was not loaded in eager-loading.
+func (e DocSourceConnectionEdges) ItemsOrErr() ([]*DocSyncItem, error) {
+	if e.loadedTypes[1] {
+		return e.Items, nil
+	}
+	return nil, &NotLoadedError{edge: "items"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -238,6 +272,16 @@ func (_m *DocSourceConnection) Value(name string) (ent.Value, error) {
 	return _m.selectValues.Get(name)
 }
 
+// QueryBindings queries the "bindings" edge of the DocSourceConnection entity.
+func (_m *DocSourceConnection) QueryBindings() *DocSyncBindingQuery {
+	return NewDocSourceConnectionClient(_m.config).QueryBindings(_m)
+}
+
+// QueryItems queries the "items" edge of the DocSourceConnection entity.
+func (_m *DocSourceConnection) QueryItems() *DocSyncItemQuery {
+	return NewDocSourceConnectionClient(_m.config).QueryItems(_m)
+}
+
 // Update returns a builder for updating this DocSourceConnection.
 // Note that you need to call DocSourceConnection.Unwrap() before calling this method if this DocSourceConnection
 // was returned from a transaction, and the transaction was committed or rolled back.
@@ -334,6 +378,54 @@ func (_m *DocSourceConnection) String() string {
 	builder.WriteString(_m.UpdatedAt.Format(time.ANSIC))
 	builder.WriteByte(')')
 	return builder.String()
+}
+
+// NamedBindings returns the Bindings named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *DocSourceConnection) NamedBindings(name string) ([]*DocSyncBinding, error) {
+	if _m.Edges.namedBindings == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedBindings[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *DocSourceConnection) appendNamedBindings(name string, edges ...*DocSyncBinding) {
+	if _m.Edges.namedBindings == nil {
+		_m.Edges.namedBindings = make(map[string][]*DocSyncBinding)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedBindings[name] = []*DocSyncBinding{}
+	} else {
+		_m.Edges.namedBindings[name] = append(_m.Edges.namedBindings[name], edges...)
+	}
+}
+
+// NamedItems returns the Items named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *DocSourceConnection) NamedItems(name string) ([]*DocSyncItem, error) {
+	if _m.Edges.namedItems == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedItems[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *DocSourceConnection) appendNamedItems(name string, edges ...*DocSyncItem) {
+	if _m.Edges.namedItems == nil {
+		_m.Edges.namedItems = make(map[string][]*DocSyncItem)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedItems[name] = []*DocSyncItem{}
+	} else {
+		_m.Edges.namedItems[name] = append(_m.Edges.namedItems[name], edges...)
+	}
 }
 
 // DocSourceConnections is a parsable slice of DocSourceConnection.

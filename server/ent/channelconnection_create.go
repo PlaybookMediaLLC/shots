@@ -14,6 +14,7 @@ import (
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/channelconnection"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/scheduledpost"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/socialset"
 )
 
 // ChannelConnectionCreate is the builder for creating a ChannelConnection entity.
@@ -199,6 +200,11 @@ func (_c *ChannelConnectionCreate) AddScheduledPosts(v ...*ScheduledPost) *Chann
 		ids[i] = v[i].ID
 	}
 	return _c.AddScheduledPostIDs(ids...)
+}
+
+// SetSocialSet sets the "social_set" edge to the SocialSet entity.
+func (_c *ChannelConnectionCreate) SetSocialSet(v *SocialSet) *ChannelConnectionCreate {
+	return _c.SetSocialSetID(v.ID)
 }
 
 // Mutation returns the ChannelConnectionMutation object of the builder.
@@ -394,10 +400,6 @@ func (_c *ChannelConnectionCreate) createSpec() (*ChannelConnection, *sqlgraph.C
 		_spec.SetField(channelconnection.FieldAvatarURL, field.TypeString, value)
 		_node.AvatarURL = &value
 	}
-	if value, ok := _c.mutation.SocialSetID(); ok {
-		_spec.SetField(channelconnection.FieldSocialSetID, field.TypeString, value)
-		_node.SocialSetID = &value
-	}
 	if value, ok := _c.mutation.CreatedByUserID(); ok {
 		_spec.SetField(channelconnection.FieldCreatedByUserID, field.TypeString, value)
 		_node.CreatedByUserID = value
@@ -424,6 +426,23 @@ func (_c *ChannelConnectionCreate) createSpec() (*ChannelConnection, *sqlgraph.C
 		for _, k := range nodes {
 			edge.Target.Nodes = append(edge.Target.Nodes, k)
 		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.SocialSetIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   channelconnection.SocialSetTable,
+			Columns: []string{channelconnection.SocialSetColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(socialset.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.SocialSetID = &nodes[0]
 		_spec.Edges = append(_spec.Edges, edge)
 	}
 	return _node, _spec

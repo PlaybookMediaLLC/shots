@@ -60,6 +60,14 @@ func (_u *SocialSetWritingSampleUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// check runs all checks and user-defined validators on the builder.
+func (_u *SocialSetWritingSampleUpdate) check() error {
+	if _u.mutation.SocialSetCleared() && len(_u.mutation.SocialSetIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "SocialSetWritingSample.social_set"`)
+	}
+	return nil
+}
+
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
 func (_u *SocialSetWritingSampleUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *SocialSetWritingSampleUpdate {
 	_u.modifiers = append(_u.modifiers, modifiers...)
@@ -67,6 +75,9 @@ func (_u *SocialSetWritingSampleUpdate) Modify(modifiers ...func(u *sql.UpdateBu
 }
 
 func (_u *SocialSetWritingSampleUpdate) sqlSave(ctx context.Context) (_node int, err error) {
+	if err := _u.check(); err != nil {
+		return _node, err
+	}
 	_spec := sqlgraph.NewUpdateSpec(socialsetwritingsample.Table, socialsetwritingsample.Columns, sqlgraph.NewFieldSpec(socialsetwritingsample.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
 		_spec.Predicate = func(selector *sql.Selector) {
@@ -148,6 +159,14 @@ func (_u *SocialSetWritingSampleUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// check runs all checks and user-defined validators on the builder.
+func (_u *SocialSetWritingSampleUpdateOne) check() error {
+	if _u.mutation.SocialSetCleared() && len(_u.mutation.SocialSetIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "SocialSetWritingSample.social_set"`)
+	}
+	return nil
+}
+
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
 func (_u *SocialSetWritingSampleUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *SocialSetWritingSampleUpdateOne {
 	_u.modifiers = append(_u.modifiers, modifiers...)
@@ -155,6 +174,9 @@ func (_u *SocialSetWritingSampleUpdateOne) Modify(modifiers ...func(u *sql.Updat
 }
 
 func (_u *SocialSetWritingSampleUpdateOne) sqlSave(ctx context.Context) (_node *SocialSetWritingSample, err error) {
+	if err := _u.check(); err != nil {
+		return _node, err
+	}
 	_spec := sqlgraph.NewUpdateSpec(socialsetwritingsample.Table, socialsetwritingsample.Columns, sqlgraph.NewFieldSpec(socialsetwritingsample.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
 	if !ok {

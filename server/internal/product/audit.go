@@ -2,13 +2,33 @@ package product
 
 import (
 	"context"
+	"errors"
+	"strings"
 	"time"
 
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/auditlog"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database/paging"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publishing"
 )
+
+func isVersionedCursorToken(raw string) bool {
+	if len(raw) < 3 || raw[0] != 'v' {
+		return false
+	}
+	dot := strings.IndexByte(raw, '.')
+	if dot <= 1 {
+		return false
+	}
+	for i := 1; i < dot; i++ {
+		if raw[i] < '0' || raw[i] > '9' {
+			return false
+		}
+	}
+	return true
+}
 
 type AuditLogQuery struct {
 	Action           string
@@ -55,6 +75,18 @@ func (c *Configuration) ListAuditLogs(ctx context.Context, actor Actor, input Au
 	if input.Limit < 1 || input.Limit > 100 {
 		return nil, ErrInvalidInput
 	}
+	req, err := (paging.PageRequest{
+		Limit:        input.Limit,
+		DefaultLimit: input.Limit,
+		MaxLimit:     100,
+		After:        input.Cursor,
+		SortField:    auditlog.FieldCreatedAt,
+		SortDir:      paging.Desc,
+	}).Normalize()
+	if err != nil {
+		return nil, ErrInvalidInput
+	}
+	codec := paging.DefaultCodecFromEnv()
 	conditions := []predicate.AuditLog{auditlog.OrganizationID(actor.OrganizationID)}
 	if input.Action != "" {
 		conditions = append(conditions, auditlog.Action(input.Action))
@@ -78,27 +110,44 @@ func (c *Configuration) ListAuditLogs(ctx context.Context, actor Actor, input Au
 		conditions = append(conditions, auditlog.CreatedAtGTE(*input.StartDate))
 	}
 	if input.Cursor != "" {
-		cursor, err := c.client.AuditLog.Query().Where(auditlog.ID(input.Cursor), auditlog.OrganizationID(actor.OrganizationID)).Only(ctx)
-		if ent.IsNotFound(err) {
-			return nil, publishing.ErrNotFound
-		}
+		cursor, err := codec.DecodeOrResolve(input.Cursor, auditlog.FieldCreatedAt, paging.Desc, func(id string) (paging.CursorKey, error) {
+			row, err := c.client.AuditLog.Query().
+				Where(auditlog.ID(id), auditlog.OrganizationID(actor.OrganizationID)).
+				Select(auditlog.FieldID, auditlog.FieldCreatedAt).
+				Only(ctx)
+			if ent.IsNotFound(err) {
+				return paging.CursorKey{}, publishing.ErrNotFound
+			}
+			if err != nil {
+				return paging.CursorKey{}, err
+			}
+			return paging.NewTimeKey(row.CreatedAt, row.ID), nil
+		})
 		if err != nil {
+			if errors.Is(err, paging.ErrInvalidCursor) {
+				return nil, ErrInvalidInput
+			}
 			return nil, err
 		}
-		conditions = append(conditions, auditlog.Or(auditlog.CreatedAtLT(cursor.CreatedAt),
-			auditlog.And(auditlog.CreatedAtEQ(cursor.CreatedAt), auditlog.IDLT(cursor.ID))))
+		conditions = append(conditions, paging.KeysetPredicate(auditlog.FieldCreatedAt, auditlog.FieldID, paging.Desc, cursor.Key, false))
 	}
 	rows, err := c.client.AuditLog.Query().Where(conditions...).
-		Order(ent.Desc(auditlog.FieldCreatedAt), ent.Desc(auditlog.FieldID)).Limit(input.Limit + 1).All(ctx)
+		Order(paging.OrderBy(auditlog.FieldCreatedAt, auditlog.FieldID, paging.Desc, false)).
+		Limit(req.FetchLimit()).All(ctx)
 	if err != nil {
 		return nil, err
 	}
-	page := &AuditLogPage{Items: make([]AuditLogItem, 0, input.Limit)}
-	hasMore := len(rows) > input.Limit
-	if hasMore {
-		rows = rows[:input.Limit]
+	paged, err := paging.BuildPage(codec, req, rows, func(row *ent.AuditLog) paging.CursorKey {
+		return paging.NewTimeKey(row.CreatedAt, row.ID)
+	}, nil)
+	if err != nil {
+		return nil, err
 	}
-	for _, row := range rows {
+	page := &AuditLogPage{
+		Items:      make([]AuditLogItem, 0, len(paged.Items)),
+		NextCursor: paged.NextCursor,
+	}
+	for _, row := range paged.Items {
 		page.Items = append(page.Items, AuditLogItem{
 			ID: row.ID, OrganizationID: row.OrganizationID, CreatedAt: row.CreatedAt,
 			RequestID: row.RequestID, ActorType: string(row.ActorType), ActorUserID: row.ActorUserID,
@@ -107,27 +156,17 @@ func (c *Configuration) ListAuditLogs(ctx context.Context, actor Actor, input Au
 			UserAgentSummary: row.UserAgentSummary, Metadata: row.Metadata, SearchText: row.SearchText,
 		})
 	}
-	if hasMore {
-		last := rows[len(rows)-1].ID
-		page.NextCursor = &last
-	}
 	person, err := c.client.User.Get(ctx, actor.UserID)
 	if err != nil {
 		return nil, err
 	}
-	tx, err := c.client.Tx(ctx)
-	if err != nil {
-		return nil, err
-	}
-	defer tx.Rollback()
-	if err := publishing.AppendAudit(ctx, tx, publishing.AuditInput{
-		Action: "audit.log_read", Actor: publishing.Actor{Display: person.Email, RequestID: actor.RequestID, Type: "USER", UserID: actor.UserID},
-		EntityType: "audit_log", IPHash: input.IPHash, Metadata: map[string]any{"resultCount": len(page.Items)},
-		Organization: actor.OrganizationID, Outcome: auditlog.OutcomeSUCCEEDED, UserAgentSummary: input.UserAgentSummary,
+	if err := database.WithTx(ctx, c.client, func(tx *ent.Tx) error {
+		return publishing.AppendAudit(ctx, tx, publishing.AuditInput{
+			Action: "audit.log_read", Actor: publishing.Actor{Display: person.Email, RequestID: actor.RequestID, Type: "USER", UserID: actor.UserID},
+			EntityType: "audit_log", IPHash: input.IPHash, Metadata: map[string]any{"resultCount": len(page.Items)},
+			Organization: actor.OrganizationID, Outcome: auditlog.OutcomeSUCCEEDED, UserAgentSummary: input.UserAgentSummary,
+		})
 	}); err != nil {
-		return nil, err
-	}
-	if err := tx.Commit(); err != nil {
 		return nil, err
 	}
 	return page, nil

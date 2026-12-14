@@ -123,6 +123,17 @@ func (_u *InvitationUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// check runs all checks and user-defined validators on the builder.
+func (_u *InvitationUpdate) check() error {
+	if _u.mutation.OrganizationCleared() && len(_u.mutation.OrganizationIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "Invitation.organization"`)
+	}
+	if _u.mutation.InviterCleared() && len(_u.mutation.InviterIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "Invitation.inviter"`)
+	}
+	return nil
+}
+
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
 func (_u *InvitationUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *InvitationUpdate {
 	_u.modifiers = append(_u.modifiers, modifiers...)
@@ -130,6 +141,9 @@ func (_u *InvitationUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *Inv
 }
 
 func (_u *InvitationUpdate) sqlSave(ctx context.Context) (_node int, err error) {
+	if err := _u.check(); err != nil {
+		return _node, err
+	}
 	_spec := sqlgraph.NewUpdateSpec(invitation.Table, invitation.Columns, sqlgraph.NewFieldSpec(invitation.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
 		_spec.Predicate = func(selector *sql.Selector) {
@@ -282,6 +296,17 @@ func (_u *InvitationUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// check runs all checks and user-defined validators on the builder.
+func (_u *InvitationUpdateOne) check() error {
+	if _u.mutation.OrganizationCleared() && len(_u.mutation.OrganizationIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "Invitation.organization"`)
+	}
+	if _u.mutation.InviterCleared() && len(_u.mutation.InviterIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "Invitation.inviter"`)
+	}
+	return nil
+}
+
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
 func (_u *InvitationUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *InvitationUpdateOne {
 	_u.modifiers = append(_u.modifiers, modifiers...)
@@ -289,6 +314,9 @@ func (_u *InvitationUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *
 }
 
 func (_u *InvitationUpdateOne) sqlSave(ctx context.Context) (_node *Invitation, err error) {
+	if err := _u.check(); err != nil {
+		return _node, err
+	}
 	_spec := sqlgraph.NewUpdateSpec(invitation.Table, invitation.Columns, sqlgraph.NewFieldSpec(invitation.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
 	if !ok {

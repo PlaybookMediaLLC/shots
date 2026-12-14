@@ -13,6 +13,7 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/auditdrain"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/auditdraindelivery"
 )
 
 // AuditDrainCreate is the builder for creating a AuditDrain entity.
@@ -107,6 +108,21 @@ func (_c *AuditDrainCreate) SetNillableUpdatedAt(v *time.Time) *AuditDrainCreate
 func (_c *AuditDrainCreate) SetID(v string) *AuditDrainCreate {
 	_c.mutation.SetID(v)
 	return _c
+}
+
+// AddDeliveryIDs adds the "deliveries" edge to the AuditDrainDelivery entity by IDs.
+func (_c *AuditDrainCreate) AddDeliveryIDs(ids ...string) *AuditDrainCreate {
+	_c.mutation.AddDeliveryIDs(ids...)
+	return _c
+}
+
+// AddDeliveries adds the "deliveries" edges to the AuditDrainDelivery entity.
+func (_c *AuditDrainCreate) AddDeliveries(v ...*AuditDrainDelivery) *AuditDrainCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddDeliveryIDs(ids...)
 }
 
 // Mutation returns the AuditDrainMutation object of the builder.
@@ -269,6 +285,22 @@ func (_c *AuditDrainCreate) createSpec() (*AuditDrain, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.UpdatedAt(); ok {
 		_spec.SetField(auditdrain.FieldUpdatedAt, field.TypeTime, value)
 		_node.UpdatedAt = value
+	}
+	if nodes := _c.mutation.DeliveriesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   auditdrain.DeliveriesTable,
+			Columns: []string{auditdrain.DeliveriesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(auditdraindelivery.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
 	}
 	return _node, _spec
 }

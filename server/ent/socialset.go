@@ -66,8 +66,90 @@ type SocialSet struct {
 	// UpdatedAt holds the value of the "updated_at" field.
 	UpdatedAt time.Time `json:"updated_at,omitempty"`
 	// DeletedAt holds the value of the "deleted_at" field.
-	DeletedAt    *time.Time `json:"deleted_at,omitempty"`
+	DeletedAt *time.Time `json:"deleted_at,omitempty"`
+	// Edges holds the relations/edges for other nodes in the graph.
+	// The values are being populated by the SocialSetQuery when eager-loading is set.
+	Edges        SocialSetEdges `json:"edges"`
 	selectValues sql.SelectValues
+}
+
+// SocialSetEdges holds the relations/edges for other nodes in the graph.
+type SocialSetEdges struct {
+	// ChannelConnections holds the value of the channel_connections edge.
+	ChannelConnections []*ChannelConnection `json:"channel_connections,omitempty"`
+	// ScheduledPosts holds the value of the scheduled_posts edge.
+	ScheduledPosts []*ScheduledPost `json:"scheduled_posts,omitempty"`
+	// ContentDrafts holds the value of the content_drafts edge.
+	ContentDrafts []*ContentDraft `json:"content_drafts,omitempty"`
+	// DraftTags holds the value of the draft_tags edge.
+	DraftTags []*ContentDraftTag `json:"draft_tags,omitempty"`
+	// DraftFinishers holds the value of the draft_finishers edge.
+	DraftFinishers []*ContentDraftFinisher `json:"draft_finishers,omitempty"`
+	// WritingSamples holds the value of the writing_samples edge.
+	WritingSamples []*SocialSetWritingSample `json:"writing_samples,omitempty"`
+	// loadedTypes holds the information for reporting if a
+	// type was loaded (or requested) in eager-loading or not.
+	loadedTypes             [6]bool
+	namedChannelConnections map[string][]*ChannelConnection
+	namedScheduledPosts     map[string][]*ScheduledPost
+	namedContentDrafts      map[string][]*ContentDraft
+	namedDraftTags          map[string][]*ContentDraftTag
+	namedDraftFinishers     map[string][]*ContentDraftFinisher
+	namedWritingSamples     map[string][]*SocialSetWritingSample
+}
+
+// ChannelConnectionsOrErr returns the ChannelConnections value or an error if the edge
+// was not loaded in eager-loading.
+func (e SocialSetEdges) ChannelConnectionsOrErr() ([]*ChannelConnection, error) {
+	if e.loadedTypes[0] {
+		return e.ChannelConnections, nil
+	}
+	return nil, &NotLoadedError{edge: "channel_connections"}
+}
+
+// ScheduledPostsOrErr returns the ScheduledPosts value or an error if the edge
+// was not loaded in eager-loading.
+func (e SocialSetEdges) ScheduledPostsOrErr() ([]*ScheduledPost, error) {
+	if e.loadedTypes[1] {
+		return e.ScheduledPosts, nil
+	}
+	return nil, &NotLoadedError{edge: "scheduled_posts"}
+}
+
+// ContentDraftsOrErr returns the ContentDrafts value or an error if the edge
+// was not loaded in eager-loading.
+func (e SocialSetEdges) ContentDraftsOrErr() ([]*ContentDraft, error) {
+	if e.loadedTypes[2] {
+		return e.ContentDrafts, nil
+	}
+	return nil, &NotLoadedError{edge: "content_drafts"}
+}
+
+// DraftTagsOrErr returns the DraftTags value or an error if the edge
+// was not loaded in eager-loading.
+func (e SocialSetEdges) DraftTagsOrErr() ([]*ContentDraftTag, error) {
+	if e.loadedTypes[3] {
+		return e.DraftTags, nil
+	}
+	return nil, &NotLoadedError{edge: "draft_tags"}
+}
+
+// DraftFinishersOrErr returns the DraftFinishers value or an error if the edge
+// was not loaded in eager-loading.
+func (e SocialSetEdges) DraftFinishersOrErr() ([]*ContentDraftFinisher, error) {
+	if e.loadedTypes[4] {
+		return e.DraftFinishers, nil
+	}
+	return nil, &NotLoadedError{edge: "draft_finishers"}
+}
+
+// WritingSamplesOrErr returns the WritingSamples value or an error if the edge
+// was not loaded in eager-loading.
+func (e SocialSetEdges) WritingSamplesOrErr() ([]*SocialSetWritingSample, error) {
+	if e.loadedTypes[5] {
+		return e.WritingSamples, nil
+	}
+	return nil, &NotLoadedError{edge: "writing_samples"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -277,6 +359,36 @@ func (_m *SocialSet) Value(name string) (ent.Value, error) {
 	return _m.selectValues.Get(name)
 }
 
+// QueryChannelConnections queries the "channel_connections" edge of the SocialSet entity.
+func (_m *SocialSet) QueryChannelConnections() *ChannelConnectionQuery {
+	return NewSocialSetClient(_m.config).QueryChannelConnections(_m)
+}
+
+// QueryScheduledPosts queries the "scheduled_posts" edge of the SocialSet entity.
+func (_m *SocialSet) QueryScheduledPosts() *ScheduledPostQuery {
+	return NewSocialSetClient(_m.config).QueryScheduledPosts(_m)
+}
+
+// QueryContentDrafts queries the "content_drafts" edge of the SocialSet entity.
+func (_m *SocialSet) QueryContentDrafts() *ContentDraftQuery {
+	return NewSocialSetClient(_m.config).QueryContentDrafts(_m)
+}
+
+// QueryDraftTags queries the "draft_tags" edge of the SocialSet entity.
+func (_m *SocialSet) QueryDraftTags() *ContentDraftTagQuery {
+	return NewSocialSetClient(_m.config).QueryDraftTags(_m)
+}
+
+// QueryDraftFinishers queries the "draft_finishers" edge of the SocialSet entity.
+func (_m *SocialSet) QueryDraftFinishers() *ContentDraftFinisherQuery {
+	return NewSocialSetClient(_m.config).QueryDraftFinishers(_m)
+}
+
+// QueryWritingSamples queries the "writing_samples" edge of the SocialSet entity.
+func (_m *SocialSet) QueryWritingSamples() *SocialSetWritingSampleQuery {
+	return NewSocialSetClient(_m.config).QueryWritingSamples(_m)
+}
+
 // Update returns a builder for updating this SocialSet.
 // Note that you need to call SocialSet.Unwrap() before calling this method if this SocialSet
 // was returned from a transaction, and the transaction was committed or rolled back.
@@ -385,6 +497,150 @@ func (_m *SocialSet) String() string {
 	}
 	builder.WriteByte(')')
 	return builder.String()
+}
+
+// NamedChannelConnections returns the ChannelConnections named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *SocialSet) NamedChannelConnections(name string) ([]*ChannelConnection, error) {
+	if _m.Edges.namedChannelConnections == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedChannelConnections[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *SocialSet) appendNamedChannelConnections(name string, edges ...*ChannelConnection) {
+	if _m.Edges.namedChannelConnections == nil {
+		_m.Edges.namedChannelConnections = make(map[string][]*ChannelConnection)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedChannelConnections[name] = []*ChannelConnection{}
+	} else {
+		_m.Edges.namedChannelConnections[name] = append(_m.Edges.namedChannelConnections[name], edges...)
+	}
+}
+
+// NamedScheduledPosts returns the ScheduledPosts named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *SocialSet) NamedScheduledPosts(name string) ([]*ScheduledPost, error) {
+	if _m.Edges.namedScheduledPosts == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedScheduledPosts[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *SocialSet) appendNamedScheduledPosts(name string, edges ...*ScheduledPost) {
+	if _m.Edges.namedScheduledPosts == nil {
+		_m.Edges.namedScheduledPosts = make(map[string][]*ScheduledPost)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedScheduledPosts[name] = []*ScheduledPost{}
+	} else {
+		_m.Edges.namedScheduledPosts[name] = append(_m.Edges.namedScheduledPosts[name], edges...)
+	}
+}
+
+// NamedContentDrafts returns the ContentDrafts named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *SocialSet) NamedContentDrafts(name string) ([]*ContentDraft, error) {
+	if _m.Edges.namedContentDrafts == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedContentDrafts[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *SocialSet) appendNamedContentDrafts(name string, edges ...*ContentDraft) {
+	if _m.Edges.namedContentDrafts == nil {
+		_m.Edges.namedContentDrafts = make(map[string][]*ContentDraft)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedContentDrafts[name] = []*ContentDraft{}
+	} else {
+		_m.Edges.namedContentDrafts[name] = append(_m.Edges.namedContentDrafts[name], edges...)
+	}
+}
+
+// NamedDraftTags returns the DraftTags named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *SocialSet) NamedDraftTags(name string) ([]*ContentDraftTag, error) {
+	if _m.Edges.namedDraftTags == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedDraftTags[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *SocialSet) appendNamedDraftTags(name string, edges ...*ContentDraftTag) {
+	if _m.Edges.namedDraftTags == nil {
+		_m.Edges.namedDraftTags = make(map[string][]*ContentDraftTag)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedDraftTags[name] = []*ContentDraftTag{}
+	} else {
+		_m.Edges.namedDraftTags[name] = append(_m.Edges.namedDraftTags[name], edges...)
+	}
+}
+
+// NamedDraftFinishers returns the DraftFinishers named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *SocialSet) NamedDraftFinishers(name string) ([]*ContentDraftFinisher, error) {
+	if _m.Edges.namedDraftFinishers == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedDraftFinishers[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *SocialSet) appendNamedDraftFinishers(name string, edges ...*ContentDraftFinisher) {
+	if _m.Edges.namedDraftFinishers == nil {
+		_m.Edges.namedDraftFinishers = make(map[string][]*ContentDraftFinisher)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedDraftFinishers[name] = []*ContentDraftFinisher{}
+	} else {
+		_m.Edges.namedDraftFinishers[name] = append(_m.Edges.namedDraftFinishers[name], edges...)
+	}
+}
+
+// NamedWritingSamples returns the WritingSamples named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *SocialSet) NamedWritingSamples(name string) ([]*SocialSetWritingSample, error) {
+	if _m.Edges.namedWritingSamples == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedWritingSamples[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *SocialSet) appendNamedWritingSamples(name string, edges ...*SocialSetWritingSample) {
+	if _m.Edges.namedWritingSamples == nil {
+		_m.Edges.namedWritingSamples = make(map[string][]*SocialSetWritingSample)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedWritingSamples[name] = []*SocialSetWritingSample{}
+	} else {
+		_m.Edges.namedWritingSamples[name] = append(_m.Edges.namedWritingSamples[name], edges...)
+	}
 }
 
 // SocialSets is a parsable slice of SocialSet.

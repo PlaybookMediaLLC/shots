@@ -90,8 +90,18 @@ const (
 	FieldXLinksStrippedCount = "xLinksStrippedCount"
 	// EdgeChannelConnection holds the string denoting the channel_connection edge name in mutations.
 	EdgeChannelConnection = "channel_connection"
+	// EdgeSocialSet holds the string denoting the social_set edge name in mutations.
+	EdgeSocialSet = "social_set"
+	// EdgeContentDraft holds the string denoting the content_draft edge name in mutations.
+	EdgeContentDraft = "content_draft"
+	// EdgeVariant holds the string denoting the variant edge name in mutations.
+	EdgeVariant = "variant"
+	// EdgeAsset holds the string denoting the asset edge name in mutations.
+	EdgeAsset = "asset"
 	// EdgeAttempts holds the string denoting the attempts edge name in mutations.
 	EdgeAttempts = "attempts"
+	// EdgeCampaignPost holds the string denoting the campaign_post edge name in mutations.
+	EdgeCampaignPost = "campaign_post"
 	// Table holds the table name of the scheduledpost in the database.
 	Table = "scheduled_post"
 	// ChannelConnectionTable is the table that holds the channel_connection relation/edge.
@@ -101,6 +111,34 @@ const (
 	ChannelConnectionInverseTable = "channel_connection"
 	// ChannelConnectionColumn is the table column denoting the channel_connection relation/edge.
 	ChannelConnectionColumn = "channelConnectionId"
+	// SocialSetTable is the table that holds the social_set relation/edge.
+	SocialSetTable = "scheduled_post"
+	// SocialSetInverseTable is the table name for the SocialSet entity.
+	// It exists in this package in order to avoid circular dependency with the "socialset" package.
+	SocialSetInverseTable = "social_set"
+	// SocialSetColumn is the table column denoting the social_set relation/edge.
+	SocialSetColumn = "socialSetId"
+	// ContentDraftTable is the table that holds the content_draft relation/edge.
+	ContentDraftTable = "scheduled_post"
+	// ContentDraftInverseTable is the table name for the ContentDraft entity.
+	// It exists in this package in order to avoid circular dependency with the "contentdraft" package.
+	ContentDraftInverseTable = "content_draft"
+	// ContentDraftColumn is the table column denoting the content_draft relation/edge.
+	ContentDraftColumn = "contentDraftId"
+	// VariantTable is the table that holds the variant relation/edge.
+	VariantTable = "scheduled_post"
+	// VariantInverseTable is the table name for the CreativeVariant entity.
+	// It exists in this package in order to avoid circular dependency with the "creativevariant" package.
+	VariantInverseTable = "creative_variant"
+	// VariantColumn is the table column denoting the variant relation/edge.
+	VariantColumn = "variantId"
+	// AssetTable is the table that holds the asset relation/edge.
+	AssetTable = "scheduled_post"
+	// AssetInverseTable is the table name for the Asset entity.
+	// It exists in this package in order to avoid circular dependency with the "asset" package.
+	AssetInverseTable = "asset"
+	// AssetColumn is the table column denoting the asset relation/edge.
+	AssetColumn = "assetId"
 	// AttemptsTable is the table that holds the attempts relation/edge.
 	AttemptsTable = "publication_attempt"
 	// AttemptsInverseTable is the table name for the PublicationAttempt entity.
@@ -108,6 +146,13 @@ const (
 	AttemptsInverseTable = "publication_attempt"
 	// AttemptsColumn is the table column denoting the attempts relation/edge.
 	AttemptsColumn = "scheduledPostId"
+	// CampaignPostTable is the table that holds the campaign_post relation/edge.
+	CampaignPostTable = "campaign_post"
+	// CampaignPostInverseTable is the table name for the CampaignPost entity.
+	// It exists in this package in order to avoid circular dependency with the "campaignpost" package.
+	CampaignPostInverseTable = "campaign_post"
+	// CampaignPostColumn is the table column denoting the campaign_post relation/edge.
+	CampaignPostColumn = "scheduledPostId"
 )
 
 // Columns holds all SQL columns for scheduledpost fields.
@@ -396,6 +441,34 @@ func ByChannelConnectionField(field string, opts ...sql.OrderTermOption) OrderOp
 	}
 }
 
+// BySocialSetField orders the results by social_set field.
+func BySocialSetField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newSocialSetStep(), sql.OrderByField(field, opts...))
+	}
+}
+
+// ByContentDraftField orders the results by content_draft field.
+func ByContentDraftField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newContentDraftStep(), sql.OrderByField(field, opts...))
+	}
+}
+
+// ByVariantField orders the results by variant field.
+func ByVariantField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newVariantStep(), sql.OrderByField(field, opts...))
+	}
+}
+
+// ByAssetField orders the results by asset field.
+func ByAssetField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newAssetStep(), sql.OrderByField(field, opts...))
+	}
+}
+
 // ByAttemptsCount orders the results by attempts count.
 func ByAttemptsCount(opts ...sql.OrderTermOption) OrderOption {
 	return func(s *sql.Selector) {
@@ -409,6 +482,13 @@ func ByAttempts(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 		sqlgraph.OrderByNeighborTerms(s, newAttemptsStep(), append([]sql.OrderTerm{term}, terms...)...)
 	}
 }
+
+// ByCampaignPostField orders the results by campaign_post field.
+func ByCampaignPostField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newCampaignPostStep(), sql.OrderByField(field, opts...))
+	}
+}
 func newChannelConnectionStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
@@ -416,10 +496,45 @@ func newChannelConnectionStep() *sqlgraph.Step {
 		sqlgraph.Edge(sqlgraph.M2O, true, ChannelConnectionTable, ChannelConnectionColumn),
 	)
 }
+func newSocialSetStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(SocialSetInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.M2O, true, SocialSetTable, SocialSetColumn),
+	)
+}
+func newContentDraftStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(ContentDraftInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.M2O, true, ContentDraftTable, ContentDraftColumn),
+	)
+}
+func newVariantStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(VariantInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.M2O, true, VariantTable, VariantColumn),
+	)
+}
+func newAssetStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(AssetInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.M2O, true, AssetTable, AssetColumn),
+	)
+}
 func newAttemptsStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(AttemptsInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2M, false, AttemptsTable, AttemptsColumn),
+	)
+}
+func newCampaignPostStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(CampaignPostInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2O, false, CampaignPostTable, CampaignPostColumn),
 	)
 }

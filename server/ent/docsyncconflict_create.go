@@ -13,6 +13,7 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/docsyncconflict"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/docsyncitem"
 )
 
 // DocSyncConflictCreate is the builder for creating a DocSyncConflict entity.
@@ -285,6 +286,11 @@ func (_c *DocSyncConflictCreate) SetID(v string) *DocSyncConflictCreate {
 	return _c
 }
 
+// SetItem sets the "item" edge to the DocSyncItem entity.
+func (_c *DocSyncConflictCreate) SetItem(v *DocSyncItem) *DocSyncConflictCreate {
+	return _c.SetItemID(v.ID)
+}
+
 // Mutation returns the DocSyncConflictMutation object of the builder.
 func (_c *DocSyncConflictCreate) Mutation() *DocSyncConflictMutation {
 	return _c.mutation
@@ -402,6 +408,9 @@ func (_c *DocSyncConflictCreate) check() error {
 	if _, ok := _c.mutation.DetectedAt(); !ok {
 		return &ValidationError{Name: "detected_at", err: errors.New(`ent: missing required field "DocSyncConflict.detected_at"`)}
 	}
+	if len(_c.mutation.ItemIDs()) == 0 {
+		return &ValidationError{Name: "item", err: errors.New(`ent: missing required edge "DocSyncConflict.item"`)}
+	}
 	return nil
 }
 
@@ -445,10 +454,6 @@ func (_c *DocSyncConflictCreate) createSpec() (*DocSyncConflict, *sqlgraph.Creat
 	if value, ok := _c.mutation.OwnerUserID(); ok {
 		_spec.SetField(docsyncconflict.FieldOwnerUserID, field.TypeString, value)
 		_node.OwnerUserID = value
-	}
-	if value, ok := _c.mutation.ItemID(); ok {
-		_spec.SetField(docsyncconflict.FieldItemID, field.TypeString, value)
-		_node.ItemID = value
 	}
 	if value, ok := _c.mutation.BaseMarkdown(); ok {
 		_spec.SetField(docsyncconflict.FieldBaseMarkdown, field.TypeString, value)
@@ -517,6 +522,23 @@ func (_c *DocSyncConflictCreate) createSpec() (*DocSyncConflict, *sqlgraph.Creat
 	if value, ok := _c.mutation.ResolutionStrategy(); ok {
 		_spec.SetField(docsyncconflict.FieldResolutionStrategy, field.TypeString, value)
 		_node.ResolutionStrategy = &value
+	}
+	if nodes := _c.mutation.ItemIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   docsyncconflict.ItemTable,
+			Columns: []string{docsyncconflict.ItemColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(docsyncitem.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.ItemID = nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
 	}
 	return _node, _spec
 }

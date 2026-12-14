@@ -11,6 +11,7 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaignpost"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentangle"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
 )
@@ -84,9 +85,45 @@ func (_u *ContentAngleUpdate) SetUpdatedAt(v time.Time) *ContentAngleUpdate {
 	return _u
 }
 
+// AddPostIDs adds the "posts" edge to the CampaignPost entity by IDs.
+func (_u *ContentAngleUpdate) AddPostIDs(ids ...string) *ContentAngleUpdate {
+	_u.mutation.AddPostIDs(ids...)
+	return _u
+}
+
+// AddPosts adds the "posts" edges to the CampaignPost entity.
+func (_u *ContentAngleUpdate) AddPosts(v ...*CampaignPost) *ContentAngleUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddPostIDs(ids...)
+}
+
 // Mutation returns the ContentAngleMutation object of the builder.
 func (_u *ContentAngleUpdate) Mutation() *ContentAngleMutation {
 	return _u.mutation
+}
+
+// ClearPosts clears all "posts" edges to the CampaignPost entity.
+func (_u *ContentAngleUpdate) ClearPosts() *ContentAngleUpdate {
+	_u.mutation.ClearPosts()
+	return _u
+}
+
+// RemovePostIDs removes the "posts" edge to CampaignPost entities by IDs.
+func (_u *ContentAngleUpdate) RemovePostIDs(ids ...string) *ContentAngleUpdate {
+	_u.mutation.RemovePostIDs(ids...)
+	return _u
+}
+
+// RemovePosts removes "posts" edges to CampaignPost entities.
+func (_u *ContentAngleUpdate) RemovePosts(v ...*CampaignPost) *ContentAngleUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemovePostIDs(ids...)
 }
 
 // Save executes the query and returns the number of nodes affected by the update operation.
@@ -131,6 +168,14 @@ func (_u *ContentAngleUpdate) defaults() error {
 	return nil
 }
 
+// check runs all checks and user-defined validators on the builder.
+func (_u *ContentAngleUpdate) check() error {
+	if _u.mutation.CampaignCleared() && len(_u.mutation.CampaignIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "ContentAngle.campaign"`)
+	}
+	return nil
+}
+
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
 func (_u *ContentAngleUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ContentAngleUpdate {
 	_u.modifiers = append(_u.modifiers, modifiers...)
@@ -138,6 +183,9 @@ func (_u *ContentAngleUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *C
 }
 
 func (_u *ContentAngleUpdate) sqlSave(ctx context.Context) (_node int, err error) {
+	if err := _u.check(); err != nil {
+		return _node, err
+	}
 	_spec := sqlgraph.NewUpdateSpec(contentangle.Table, contentangle.Columns, sqlgraph.NewFieldSpec(contentangle.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
 		_spec.Predicate = func(selector *sql.Selector) {
@@ -160,6 +208,51 @@ func (_u *ContentAngleUpdate) sqlSave(ctx context.Context) (_node int, err error
 	}
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(contentangle.FieldUpdatedAt, field.TypeTime, value)
+	}
+	if _u.mutation.PostsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   contentangle.PostsTable,
+			Columns: []string{contentangle.PostsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(campaignpost.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedPostsIDs(); len(nodes) > 0 && !_u.mutation.PostsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   contentangle.PostsTable,
+			Columns: []string{contentangle.PostsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(campaignpost.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.PostsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   contentangle.PostsTable,
+			Columns: []string{contentangle.PostsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(campaignpost.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
@@ -238,9 +331,45 @@ func (_u *ContentAngleUpdateOne) SetUpdatedAt(v time.Time) *ContentAngleUpdateOn
 	return _u
 }
 
+// AddPostIDs adds the "posts" edge to the CampaignPost entity by IDs.
+func (_u *ContentAngleUpdateOne) AddPostIDs(ids ...string) *ContentAngleUpdateOne {
+	_u.mutation.AddPostIDs(ids...)
+	return _u
+}
+
+// AddPosts adds the "posts" edges to the CampaignPost entity.
+func (_u *ContentAngleUpdateOne) AddPosts(v ...*CampaignPost) *ContentAngleUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddPostIDs(ids...)
+}
+
 // Mutation returns the ContentAngleMutation object of the builder.
 func (_u *ContentAngleUpdateOne) Mutation() *ContentAngleMutation {
 	return _u.mutation
+}
+
+// ClearPosts clears all "posts" edges to the CampaignPost entity.
+func (_u *ContentAngleUpdateOne) ClearPosts() *ContentAngleUpdateOne {
+	_u.mutation.ClearPosts()
+	return _u
+}
+
+// RemovePostIDs removes the "posts" edge to CampaignPost entities by IDs.
+func (_u *ContentAngleUpdateOne) RemovePostIDs(ids ...string) *ContentAngleUpdateOne {
+	_u.mutation.RemovePostIDs(ids...)
+	return _u
+}
+
+// RemovePosts removes "posts" edges to CampaignPost entities.
+func (_u *ContentAngleUpdateOne) RemovePosts(v ...*CampaignPost) *ContentAngleUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemovePostIDs(ids...)
 }
 
 // Where appends a list predicates to the ContentAngleUpdate builder.
@@ -298,6 +427,14 @@ func (_u *ContentAngleUpdateOne) defaults() error {
 	return nil
 }
 
+// check runs all checks and user-defined validators on the builder.
+func (_u *ContentAngleUpdateOne) check() error {
+	if _u.mutation.CampaignCleared() && len(_u.mutation.CampaignIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "ContentAngle.campaign"`)
+	}
+	return nil
+}
+
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
 func (_u *ContentAngleUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ContentAngleUpdateOne {
 	_u.modifiers = append(_u.modifiers, modifiers...)
@@ -305,6 +442,9 @@ func (_u *ContentAngleUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder))
 }
 
 func (_u *ContentAngleUpdateOne) sqlSave(ctx context.Context) (_node *ContentAngle, err error) {
+	if err := _u.check(); err != nil {
+		return _node, err
+	}
 	_spec := sqlgraph.NewUpdateSpec(contentangle.Table, contentangle.Columns, sqlgraph.NewFieldSpec(contentangle.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
 	if !ok {
@@ -344,6 +484,51 @@ func (_u *ContentAngleUpdateOne) sqlSave(ctx context.Context) (_node *ContentAng
 	}
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(contentangle.FieldUpdatedAt, field.TypeTime, value)
+	}
+	if _u.mutation.PostsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   contentangle.PostsTable,
+			Columns: []string{contentangle.PostsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(campaignpost.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedPostsIDs(); len(nodes) > 0 && !_u.mutation.PostsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   contentangle.PostsTable,
+			Columns: []string{contentangle.PostsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(campaignpost.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.PostsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   contentangle.PostsTable,
+			Columns: []string{contentangle.PostsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(campaignpost.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	_node = &ContentAngle{config: _u.config}

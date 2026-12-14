@@ -4,6 +4,7 @@ package ent
 
 import (
 	"context"
+	"database/sql/driver"
 	"errors"
 	"fmt"
 	"math"
@@ -13,6 +14,8 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaign"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaignpost"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentangle"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
 )
@@ -20,11 +23,14 @@ import (
 // ContentAngleQuery is the builder for querying ContentAngle entities.
 type ContentAngleQuery struct {
 	config
-	ctx        *QueryContext
-	order      []contentangle.OrderOption
-	inters     []Interceptor
-	predicates []predicate.ContentAngle
-	modifiers  []func(*sql.Selector)
+	ctx            *QueryContext
+	order          []contentangle.OrderOption
+	inters         []Interceptor
+	predicates     []predicate.ContentAngle
+	withCampaign   *CampaignQuery
+	withPosts      *CampaignPostQuery
+	modifiers      []func(*sql.Selector)
+	withNamedPosts map[string]*CampaignPostQuery
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -59,6 +65,50 @@ func (_q *ContentAngleQuery) Unique(unique bool) *ContentAngleQuery {
 func (_q *ContentAngleQuery) Order(o ...contentangle.OrderOption) *ContentAngleQuery {
 	_q.order = append(_q.order, o...)
 	return _q
+}
+
+// QueryCampaign chains the current query on the "campaign" edge.
+func (_q *ContentAngleQuery) QueryCampaign() *CampaignQuery {
+	query := (&CampaignClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(contentangle.Table, contentangle.FieldID, selector),
+			sqlgraph.To(campaign.Table, campaign.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, contentangle.CampaignTable, contentangle.CampaignColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryPosts chains the current query on the "posts" edge.
+func (_q *ContentAngleQuery) QueryPosts() *CampaignPostQuery {
+	query := (&CampaignPostClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(contentangle.Table, contentangle.FieldID, selector),
+			sqlgraph.To(campaignpost.Table, campaignpost.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, contentangle.PostsTable, contentangle.PostsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
 }
 
 // First returns the first ContentAngle entity from the query.
@@ -248,16 +298,40 @@ func (_q *ContentAngleQuery) Clone() *ContentAngleQuery {
 		return nil
 	}
 	return &ContentAngleQuery{
-		config:     _q.config,
-		ctx:        _q.ctx.Clone(),
-		order:      append([]contentangle.OrderOption{}, _q.order...),
-		inters:     append([]Interceptor{}, _q.inters...),
-		predicates: append([]predicate.ContentAngle{}, _q.predicates...),
+		config:       _q.config,
+		ctx:          _q.ctx.Clone(),
+		order:        append([]contentangle.OrderOption{}, _q.order...),
+		inters:       append([]Interceptor{}, _q.inters...),
+		predicates:   append([]predicate.ContentAngle{}, _q.predicates...),
+		withCampaign: _q.withCampaign.Clone(),
+		withPosts:    _q.withPosts.Clone(),
 		// clone intermediate query.
 		sql:       _q.sql.Clone(),
 		path:      _q.path,
 		modifiers: append([]func(*sql.Selector){}, _q.modifiers...),
 	}
+}
+
+// WithCampaign tells the query-builder to eager-load the nodes that are connected to
+// the "campaign" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *ContentAngleQuery) WithCampaign(opts ...func(*CampaignQuery)) *ContentAngleQuery {
+	query := (&CampaignClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withCampaign = query
+	return _q
+}
+
+// WithPosts tells the query-builder to eager-load the nodes that are connected to
+// the "posts" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *ContentAngleQuery) WithPosts(opts ...func(*CampaignPostQuery)) *ContentAngleQuery {
+	query := (&CampaignPostClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withPosts = query
+	return _q
 }
 
 // GroupBy is used to group vertices by one or more fields/columns.
@@ -342,8 +416,12 @@ func (_q *ContentAngleQuery) prepareQuery(ctx context.Context) error {
 
 func (_q *ContentAngleQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*ContentAngle, error) {
 	var (
-		nodes = []*ContentAngle{}
-		_spec = _q.querySpec()
+		nodes       = []*ContentAngle{}
+		_spec       = _q.querySpec()
+		loadedTypes = [2]bool{
+			_q.withCampaign != nil,
+			_q.withPosts != nil,
+		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
 		return (*ContentAngle).scanValues(nil, columns)
@@ -351,6 +429,7 @@ func (_q *ContentAngleQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]
 	_spec.Assign = func(columns []string, values []any) error {
 		node := &ContentAngle{config: _q.config}
 		nodes = append(nodes, node)
+		node.Edges.loadedTypes = loadedTypes
 		return node.assignValues(columns, values)
 	}
 	if len(_q.modifiers) > 0 {
@@ -365,7 +444,90 @@ func (_q *ContentAngleQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]
 	if len(nodes) == 0 {
 		return nodes, nil
 	}
+	if query := _q.withCampaign; query != nil {
+		if err := _q.loadCampaign(ctx, query, nodes, nil,
+			func(n *ContentAngle, e *Campaign) { n.Edges.Campaign = e }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withPosts; query != nil {
+		if err := _q.loadPosts(ctx, query, nodes,
+			func(n *ContentAngle) { n.Edges.Posts = []*CampaignPost{} },
+			func(n *ContentAngle, e *CampaignPost) { n.Edges.Posts = append(n.Edges.Posts, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedPosts {
+		if err := _q.loadPosts(ctx, query, nodes,
+			func(n *ContentAngle) { n.appendNamedPosts(name) },
+			func(n *ContentAngle, e *CampaignPost) { n.appendNamedPosts(name, e) }); err != nil {
+			return nil, err
+		}
+	}
 	return nodes, nil
+}
+
+func (_q *ContentAngleQuery) loadCampaign(ctx context.Context, query *CampaignQuery, nodes []*ContentAngle, init func(*ContentAngle), assign func(*ContentAngle, *Campaign)) error {
+	ids := make([]string, 0, len(nodes))
+	nodeids := make(map[string][]*ContentAngle)
+	for i := range nodes {
+		fk := nodes[i].CampaignID
+		if _, ok := nodeids[fk]; !ok {
+			ids = append(ids, fk)
+		}
+		nodeids[fk] = append(nodeids[fk], nodes[i])
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	query.Where(campaign.IDIn(ids...))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		nodes, ok := nodeids[n.ID]
+		if !ok {
+			return fmt.Errorf(`unexpected foreign-key "campaign_id" returned %v`, n.ID)
+		}
+		for i := range nodes {
+			assign(nodes[i], n)
+		}
+	}
+	return nil
+}
+func (_q *ContentAngleQuery) loadPosts(ctx context.Context, query *CampaignPostQuery, nodes []*ContentAngle, init func(*ContentAngle), assign func(*ContentAngle, *CampaignPost)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*ContentAngle)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(campaignpost.FieldAngleID)
+	}
+	query.Where(predicate.CampaignPost(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(contentangle.PostsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.AngleID
+		if fk == nil {
+			return fmt.Errorf(`foreign-key "angle_id" is nil for node %v`, n.ID)
+		}
+		node, ok := nodeids[*fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "angle_id" returned %v for node %v`, *fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
 }
 
 func (_q *ContentAngleQuery) sqlCount(ctx context.Context) (int, error) {
@@ -395,6 +557,9 @@ func (_q *ContentAngleQuery) querySpec() *sqlgraph.QuerySpec {
 			if fields[i] != contentangle.FieldID {
 				_spec.Node.Columns = append(_spec.Node.Columns, fields[i])
 			}
+		}
+		if _q.withCampaign != nil {
+			_spec.Node.AddColumnOnce(contentangle.FieldCampaignID)
 		}
 	}
 	if ps := _q.predicates; len(ps) > 0 {
@@ -485,6 +650,20 @@ func (_q *ContentAngleQuery) ForShare(opts ...sql.LockOption) *ContentAngleQuery
 func (_q *ContentAngleQuery) Modify(modifiers ...func(s *sql.Selector)) *ContentAngleSelect {
 	_q.modifiers = append(_q.modifiers, modifiers...)
 	return _q.Select()
+}
+
+// WithNamedPosts tells the query-builder to eager-load the nodes that are connected to the "posts"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *ContentAngleQuery) WithNamedPosts(name string, opts ...func(*CampaignPostQuery)) *ContentAngleQuery {
+	query := (&CampaignPostClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedPosts == nil {
+		_q.withNamedPosts = make(map[string]*CampaignPostQuery)
+	}
+	_q.withNamedPosts[name] = query
+	return _q
 }
 
 // ContentAngleGroupBy is the group-by builder for ContentAngle entities.

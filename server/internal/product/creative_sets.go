@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"regexp"
 	"strings"
@@ -15,8 +16,15 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformcreativeset"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformcreativesetversion"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/user"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database/paging"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publishing"
 	"github.com/lucsky/cuid"
+)
+
+var (
+	errCreativeSetCreateReplay  = errors.New("product: creative set create replay")
+	errCreativeSetVersionReplay = errors.New("product: creative set version replay")
 )
 
 // Autosave checkpoints: a write records one when the newest is older than
@@ -188,45 +196,47 @@ func (c *Configuration) CreateCreativeSet(ctx context.Context, actor Actor, id, 
 	} else if existing {
 		return replay()
 	}
-	tx, err := c.client.Tx(ctx)
-	if err != nil {
-		return nil, err
-	}
-	defer tx.Rollback()
-	documentVersion, err := creativeSetDocument(ctx, tx, actor.OrganizationID, document)
-	if err != nil {
-		return nil, err
-	}
-	row, err := tx.PlatformCreativeSet.Create().SetID(id).SetOrganizationID(actor.OrganizationID).SetName(name).SetKind(kind).
-		SetDocument(document).SetDocumentVersion(documentVersion).SetNillableCreatedByUserID(creativeSetActor(actor)).
-		SetNillableUpdatedByUserID(creativeSetActor(actor)).Save(ctx)
-	if err != nil {
-		if ent.IsConstraintError(err) {
-			_ = tx.Rollback()
-			return replay()
+	var row *ent.PlatformCreativeSet
+	err = database.WithTx(ctx, c.client, func(tx *ent.Tx) error {
+		documentVersion, err := creativeSetDocument(ctx, tx, actor.OrganizationID, document)
+		if err != nil {
+			return err
 		}
+		createdRow, err := tx.PlatformCreativeSet.Create().SetID(id).SetOrganizationID(actor.OrganizationID).SetName(name).SetKind(kind).
+			SetDocument(document).SetDocumentVersion(documentVersion).SetNillableCreatedByUserID(creativeSetActor(actor)).
+			SetNillableUpdatedByUserID(creativeSetActor(actor)).Save(ctx)
+		if err != nil {
+			if ent.IsConstraintError(err) {
+				return errCreativeSetCreateReplay
+			}
+			return err
+		}
+		// The starting point is in the history, and it holds off the first checkpoint.
+		created := "Story Set created"
+		switch kind {
+		case platformcreativeset.KindCanvas:
+			created = "Canvas created"
+		case platformcreativeset.KindStore:
+			created = "Store screenshots created"
+		case platformcreativeset.KindCode:
+			created = "Code project created"
+		}
+		if _, err := recordCreativeSetVersion(ctx, tx, actor, createdRow, platformcreativesetversion.KindAutosave, &created); err != nil {
+			return err
+		}
+		if err := appendConfigurationAudit(ctx, tx, actor, creativeSetAction(kind, "created"), "creativeSet", createdRow.ID, map[string]any{"name": createdRow.Name}); err != nil {
+			return err
+		}
+		row = createdRow.Unwrap()
+		return nil
+	})
+	if errors.Is(err, errCreativeSetCreateReplay) {
+		return replay()
+	}
+	if err != nil {
 		return nil, err
 	}
-	// The starting point is in the history, and it holds off the first checkpoint.
-	created := "Story Set created"
-	switch kind {
-	case platformcreativeset.KindCanvas:
-		created = "Canvas created"
-	case platformcreativeset.KindStore:
-		created = "Store screenshots created"
-	case platformcreativeset.KindCode:
-		created = "Code project created"
-	}
-	if _, err := recordCreativeSetVersion(ctx, tx, actor, row, platformcreativesetversion.KindAutosave, &created); err != nil {
-		return nil, err
-	}
-	if err := appendConfigurationAudit(ctx, tx, actor, creativeSetAction(kind, "created"), "creativeSet", row.ID, map[string]any{"name": row.Name}); err != nil {
-		return nil, err
-	}
-	if err := tx.Commit(); err != nil {
-		return nil, err
-	}
-	result := creativeSetRecord(row.Unwrap())
+	result := creativeSetRecord(row)
 	return &result, nil
 }
 
@@ -251,13 +261,20 @@ type creativeSetCursor struct {
 	Value string `json:"v"`
 }
 
-func encodeCreativeSetCursor(row *ent.PlatformCreativeSet, sort string) string {
-	value := row.UpdatedAt.UTC().Format(time.RFC3339Nano)
-	if sort == "name" {
-		value = row.Name
+func decodeLegacyCreativeSetCursor(raw, sort string) (paging.CursorKey, bool) {
+	var cursor creativeSetCursor
+	decoded, err := base64.RawURLEncoding.DecodeString(raw)
+	if err != nil || json.Unmarshal(decoded, &cursor) != nil || cursor.ID == "" {
+		return paging.CursorKey{}, false
 	}
-	encoded, _ := json.Marshal(creativeSetCursor{ID: row.ID, Value: value})
-	return base64.RawURLEncoding.EncodeToString(encoded)
+	if sort == "name" {
+		return paging.NewStringKey(cursor.Value, cursor.ID), true
+	}
+	at, err := time.Parse(time.RFC3339Nano, cursor.Value)
+	if err != nil {
+		return paging.CursorKey{}, false
+	}
+	return paging.NewTimeKey(at, cursor.ID), true
 }
 
 func (c *Configuration) ListCreativeSets(ctx context.Context, actor Actor, query CreativeSetListQuery) (*CreativeSetPage, error) {
@@ -281,42 +298,76 @@ func (c *Configuration) ListCreativeSets(ctx context.Context, actor Actor, query
 			return nil, invalid("List story-set, canvas, store or code documents.")
 		}
 	}
+	sortField := platformcreativeset.FieldUpdatedAt
+	sortDir := paging.Desc
+	keyFn := func(row *ent.PlatformCreativeSet) paging.CursorKey {
+		return paging.NewTimeKey(row.UpdatedAt, row.ID)
+	}
+	if query.Sort == "name" {
+		sortField = platformcreativeset.FieldName
+		sortDir = paging.Asc
+		keyFn = func(row *ent.PlatformCreativeSet) paging.CursorKey {
+			return paging.NewStringKey(row.Name, row.ID)
+		}
+	}
+	req, err := (paging.PageRequest{
+		Limit:        query.Limit,
+		DefaultLimit: 24,
+		MaxLimit:     100,
+		After:        query.Cursor,
+		SortField:    sortField,
+		SortDir:      sortDir,
+	}).Normalize()
+	if err != nil {
+		return nil, invalid("The page cursor is not valid.")
+	}
+	codec := paging.DefaultCodecFromEnv()
 	rows := c.client.PlatformCreativeSet.Query().Where(platformcreativeset.OrganizationID(actor.OrganizationID), platformcreativeset.Archived(query.Archived), platformcreativeset.KindEQ(kind))
 	if search := strings.TrimSpace(query.Search); search != "" {
 		rows.Where(platformcreativeset.NameContainsFold(search))
 	}
 	if query.Cursor != "" {
-		var cursor creativeSetCursor
-		raw, err := base64.RawURLEncoding.DecodeString(query.Cursor)
-		if err != nil || json.Unmarshal(raw, &cursor) != nil || cursor.ID == "" {
-			return nil, invalid("The page cursor is not valid.")
-		}
-		if query.Sort == "name" {
-			rows.Where(platformcreativeset.Or(platformcreativeset.NameGT(cursor.Value), platformcreativeset.And(platformcreativeset.Name(cursor.Value), platformcreativeset.IDGT(cursor.ID))))
-		} else {
-			at, err := time.Parse(time.RFC3339Nano, cursor.Value)
+		cursor, err := codec.DecodeOrResolve(query.Cursor, sortField, sortDir, func(id string) (paging.CursorKey, error) {
+			row, err := c.client.PlatformCreativeSet.Query().
+				Where(platformcreativeset.ID(id), platformcreativeset.OrganizationID(actor.OrganizationID)).
+				Select(platformcreativeset.FieldID, sortField).
+				Only(ctx)
+			if ent.IsNotFound(err) {
+				return paging.CursorKey{}, publishing.ErrNotFound
+			}
 			if err != nil {
+				return paging.CursorKey{}, err
+			}
+			return keyFn(row), nil
+		})
+		if err != nil && errors.Is(err, paging.ErrInvalidCursor) && !isVersionedCursorToken(query.Cursor) {
+			if legacyKey, ok := decodeLegacyCreativeSetCursor(query.Cursor, query.Sort); ok {
+				cursor = paging.Cursor{SortField: sortField, SortDir: sortDir, Key: legacyKey, Legacy: true}
+				err = nil
+			}
+		}
+		if err != nil {
+			if errors.Is(err, paging.ErrInvalidCursor) {
 				return nil, invalid("The page cursor is not valid.")
 			}
-			rows.Where(platformcreativeset.Or(platformcreativeset.UpdatedAtLT(at), platformcreativeset.And(platformcreativeset.UpdatedAt(at), platformcreativeset.IDLT(cursor.ID))))
+			return nil, err
 		}
+		rows.Where(paging.KeysetPredicate(sortField, platformcreativeset.FieldID, sortDir, cursor.Key, false))
 	}
-	if query.Sort == "name" {
-		rows.Order(ent.Asc(platformcreativeset.FieldName), ent.Asc(platformcreativeset.FieldID))
-	} else {
-		rows.Order(ent.Desc(platformcreativeset.FieldUpdatedAt), ent.Desc(platformcreativeset.FieldID))
-	}
-	found, err := rows.Limit(query.Limit + 1).All(ctx)
+	rows.Order(paging.OrderBy(sortField, platformcreativeset.FieldID, sortDir, false))
+	found, err := rows.Limit(req.FetchLimit()).All(ctx)
 	if err != nil {
 		return nil, err
 	}
-	page := &CreativeSetPage{Items: make([]CreativeSetRecord, 0, len(found))}
-	if len(found) > query.Limit {
-		found = found[:query.Limit]
-		next := encodeCreativeSetCursor(found[len(found)-1], query.Sort)
-		page.NextCursor = &next
+	paged, err := paging.BuildPage(codec, req, found, keyFn, nil)
+	if err != nil {
+		return nil, err
 	}
-	for _, row := range found {
+	page := &CreativeSetPage{
+		Items:      make([]CreativeSetRecord, 0, len(paged.Items)),
+		NextCursor: paged.NextCursor,
+	}
+	for _, row := range paged.Items {
 		page.Items = append(page.Items, creativeSetRecord(row))
 	}
 	return page, nil
@@ -331,30 +382,29 @@ func (c *Configuration) RenameCreativeSet(ctx context.Context, actor Actor, id, 
 	if err != nil {
 		return nil, err
 	}
-	tx, err := c.client.Tx(ctx)
-	if err != nil {
+	var row *ent.PlatformCreativeSet
+	if err := database.WithTx(ctx, c.client, func(tx *ent.Tx) error {
+		count, err := tx.PlatformCreativeSet.Update().Where(platformcreativeset.ID(id), platformcreativeset.OrganizationID(actor.OrganizationID)).
+			SetName(name).SetNillableUpdatedByUserID(creativeSetActor(actor)).Save(ctx)
+		if err != nil {
+			return err
+		}
+		if count == 0 {
+			return publishing.ErrNotFound
+		}
+		updated, err := tx.PlatformCreativeSet.Get(ctx, id)
+		if err != nil {
+			return err
+		}
+		if err := appendConfigurationAudit(ctx, tx, actor, creativeSetAction(updated.Kind, "renamed"), "creativeSet", id, map[string]any{"name": updated.Name}); err != nil {
+			return err
+		}
+		row = updated.Unwrap()
+		return nil
+	}); err != nil {
 		return nil, err
 	}
-	defer tx.Rollback()
-	count, err := tx.PlatformCreativeSet.Update().Where(platformcreativeset.ID(id), platformcreativeset.OrganizationID(actor.OrganizationID)).
-		SetName(name).SetNillableUpdatedByUserID(creativeSetActor(actor)).Save(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if count == 0 {
-		return nil, publishing.ErrNotFound
-	}
-	row, err := tx.PlatformCreativeSet.Get(ctx, id)
-	if err != nil {
-		return nil, err
-	}
-	if err := appendConfigurationAudit(ctx, tx, actor, creativeSetAction(row.Kind, "renamed"), "creativeSet", id, map[string]any{"name": row.Name}); err != nil {
-		return nil, err
-	}
-	if err := tx.Commit(); err != nil {
-		return nil, err
-	}
-	result := creativeSetRecord(row.Unwrap())
+	result := creativeSetRecord(row)
 	return &result, nil
 }
 
@@ -450,41 +500,40 @@ func (c *Configuration) UpdateCreativeSetDocument(ctx context.Context, actor Act
 	if input.BaseRevision < 1 {
 		return nil, invalid("baseRevision is required.")
 	}
-	tx, err := c.client.Tx(ctx)
-	if err != nil {
-		return nil, err
-	}
-	defer tx.Rollback()
-	// Another workspace's id is unknown here, whatever document it is sent with.
-	if exists, err := tx.PlatformCreativeSet.Query().Where(platformcreativeset.ID(id), platformcreativeset.OrganizationID(actor.OrganizationID)).Exist(ctx); err != nil {
-		return nil, err
-	} else if !exists {
-		return nil, publishing.ErrNotFound
-	}
-	documentVersion, err := creativeSetDocument(ctx, tx, actor.OrganizationID, input.Document)
-	if err != nil {
-		return nil, err
-	}
-	row, err := advanceCreativeSet(ctx, tx, actor, id, input.BaseRevision, input.Document, documentVersion)
-	if err != nil {
-		return nil, err
-	}
-	checkpointed, err := checkpointCreativeSet(ctx, tx, actor, row, time.Now())
-	if err != nil {
-		return nil, err
-	}
-	// Autosave writes every few seconds; the audit trail records the
-	// checkpoints rather than every keystroke-sized write.
-	if checkpointed {
-		if err := appendConfigurationAudit(ctx, tx, actor, creativeSetAction(row.Kind, "checkpointed"), "creativeSet", id,
-			map[string]any{"revision": row.Revision}); err != nil {
-			return nil, err
+	var result CreativeSetWriteResult
+	if err := database.WithTx(ctx, c.client, func(tx *ent.Tx) error {
+		// Another workspace's id is unknown here, whatever document it is sent with.
+		if exists, err := tx.PlatformCreativeSet.Query().Where(platformcreativeset.ID(id), platformcreativeset.OrganizationID(actor.OrganizationID)).Exist(ctx); err != nil {
+			return err
+		} else if !exists {
+			return publishing.ErrNotFound
 		}
-	}
-	if err := tx.Commit(); err != nil {
+		documentVersion, err := creativeSetDocument(ctx, tx, actor.OrganizationID, input.Document)
+		if err != nil {
+			return err
+		}
+		row, err := advanceCreativeSet(ctx, tx, actor, id, input.BaseRevision, input.Document, documentVersion)
+		if err != nil {
+			return err
+		}
+		checkpointed, err := checkpointCreativeSet(ctx, tx, actor, row, time.Now())
+		if err != nil {
+			return err
+		}
+		// Autosave writes every few seconds; the audit trail records the
+		// checkpoints rather than every keystroke-sized write.
+		if checkpointed {
+			if err := appendConfigurationAudit(ctx, tx, actor, creativeSetAction(row.Kind, "checkpointed"), "creativeSet", id,
+				map[string]any{"revision": row.Revision}); err != nil {
+				return err
+			}
+		}
+		result = CreativeSetWriteResult{Revision: row.Revision, UpdatedAt: row.UpdatedAt}
+		return nil
+	}); err != nil {
 		return nil, err
 	}
-	return &CreativeSetWriteResult{Revision: row.Revision, UpdatedAt: row.UpdatedAt}, nil
+	return &result, nil
 }
 
 func (c *Configuration) DuplicateCreativeSet(ctx context.Context, actor Actor, id string, name *string) (*CreativeSetRecord, error) {
@@ -492,53 +541,52 @@ func (c *Configuration) DuplicateCreativeSet(ctx context.Context, actor Actor, i
 	if err := c.authorizeRoles(ctx, actor, creativeSetEditRoles...); err != nil {
 		return nil, err
 	}
-	tx, err := c.client.Tx(ctx)
-	if err != nil {
-		return nil, err
-	}
-	defer tx.Rollback()
-	source, err := tx.PlatformCreativeSet.Query().Where(platformcreativeset.ID(id), platformcreativeset.OrganizationID(actor.OrganizationID)).Only(ctx)
-	if ent.IsNotFound(err) {
-		return nil, publishing.ErrNotFound
-	}
-	if err != nil {
-		return nil, err
-	}
-	bound := c.withClient(tx.Client())
-	if err := bound.requireCreativeCreation(ctx, actor, source.Kind); err != nil {
-		return nil, err
-	}
-	copyName := source.Name + " copy"
-	if utf8.RuneCountInString(copyName) > creativeSetNameLimit {
-		copyName = source.Name
-	}
-	if name != nil {
-		if copyName, err = creativeSetName(*name, creativeSetNameLimit); err != nil {
-			return nil, err
+	var row *ent.PlatformCreativeSet
+	if err := database.WithTx(ctx, c.client, func(tx *ent.Tx) error {
+		source, err := tx.PlatformCreativeSet.Query().Where(platformcreativeset.ID(id), platformcreativeset.OrganizationID(actor.OrganizationID)).Only(ctx)
+		if ent.IsNotFound(err) {
+			return publishing.ErrNotFound
 		}
-	}
-	row, err := tx.PlatformCreativeSet.Create().SetID(cuid.New()).SetOrganizationID(actor.OrganizationID).SetName(copyName).
-		SetKind(source.Kind).SetDocument(source.Document).SetDocumentVersion(source.DocumentVersion).
-		SetNillableCreatedByUserID(creativeSetActor(actor)).
-		SetNillableUpdatedByUserID(creativeSetActor(actor)).Save(ctx)
-	if err != nil {
+		if err != nil {
+			return err
+		}
+		bound := c.withClient(tx.Client())
+		if err := bound.requireCreativeCreation(ctx, actor, source.Kind); err != nil {
+			return err
+		}
+		copyName := source.Name + " copy"
+		if utf8.RuneCountInString(copyName) > creativeSetNameLimit {
+			copyName = source.Name
+		}
+		if name != nil {
+			if copyName, err = creativeSetName(*name, creativeSetNameLimit); err != nil {
+				return err
+			}
+		}
+		created, err := tx.PlatformCreativeSet.Create().SetID(cuid.New()).SetOrganizationID(actor.OrganizationID).SetName(copyName).
+			SetKind(source.Kind).SetDocument(source.Document).SetDocumentVersion(source.DocumentVersion).
+			SetNillableCreatedByUserID(creativeSetActor(actor)).
+			SetNillableUpdatedByUserID(creativeSetActor(actor)).Save(ctx)
+		if err != nil {
+			return err
+		}
+		origin := "Duplicated from " + source.Name
+		if utf8.RuneCountInString(origin) > creativeSetVersionNameLimit {
+			origin = string([]rune(origin)[:creativeSetVersionNameLimit])
+		}
+		if _, err := recordCreativeSetVersion(ctx, tx, actor, created, platformcreativesetversion.KindDuplicate, &origin); err != nil {
+			return err
+		}
+		if err := appendConfigurationAudit(ctx, tx, actor, creativeSetAction(created.Kind, "duplicated"), "creativeSet", created.ID,
+			map[string]any{"sourceCreativeSetId": source.ID}); err != nil {
+			return err
+		}
+		row = created.Unwrap()
+		return nil
+	}); err != nil {
 		return nil, err
 	}
-	origin := "Duplicated from " + source.Name
-	if utf8.RuneCountInString(origin) > creativeSetVersionNameLimit {
-		origin = string([]rune(origin)[:creativeSetVersionNameLimit])
-	}
-	if _, err := recordCreativeSetVersion(ctx, tx, actor, row, platformcreativesetversion.KindDuplicate, &origin); err != nil {
-		return nil, err
-	}
-	if err := appendConfigurationAudit(ctx, tx, actor, creativeSetAction(row.Kind, "duplicated"), "creativeSet", row.ID,
-		map[string]any{"sourceCreativeSetId": source.ID}); err != nil {
-		return nil, err
-	}
-	if err := tx.Commit(); err != nil {
-		return nil, err
-	}
-	result := creativeSetRecord(row.Unwrap())
+	result := creativeSetRecord(row)
 	return &result, nil
 }
 
@@ -548,33 +596,27 @@ func (c *Configuration) ArchiveCreativeSet(ctx context.Context, actor Actor, id 
 	if err := c.authorizeRoles(ctx, actor, creativeSetEditRoles...); err != nil {
 		return err
 	}
-	tx, err := c.client.Tx(ctx)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	// Archive keeps editable documents and delivered/version references readable.
-	current, err := tx.PlatformCreativeSet.Query().Where(platformcreativeset.ID(id), platformcreativeset.OrganizationID(actor.OrganizationID)).Only(ctx)
-	if ent.IsNotFound(err) {
-		return publishing.ErrNotFound
-	}
-	if err != nil {
-		return err
-	}
-	if current.Archived == archived {
-		return nil
-	}
-	if err := tx.PlatformCreativeSet.UpdateOne(current).SetArchived(archived).Exec(ctx); err != nil {
-		return err
-	}
-	action := "archived"
-	if !archived {
-		action = "unarchived"
-	}
-	if err := appendConfigurationAudit(ctx, tx, actor, creativeSetAction(current.Kind, action), "creativeSet", id); err != nil {
-		return err
-	}
-	return tx.Commit()
+	return database.WithTx(ctx, c.client, func(tx *ent.Tx) error {
+		// Archive keeps editable documents and delivered/version references readable.
+		current, err := tx.PlatformCreativeSet.Query().Where(platformcreativeset.ID(id), platformcreativeset.OrganizationID(actor.OrganizationID)).Only(ctx)
+		if ent.IsNotFound(err) {
+			return publishing.ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		if current.Archived == archived {
+			return nil
+		}
+		if err := tx.PlatformCreativeSet.UpdateOne(current).SetArchived(archived).Exec(ctx); err != nil {
+			return err
+		}
+		action := "archived"
+		if !archived {
+			action = "unarchived"
+		}
+		return appendConfigurationAudit(ctx, tx, actor, creativeSetAction(current.Kind, action), "creativeSet", id)
+	})
 }
 
 // requireCreativeSet finds a creativeSet of the actor's workspace, for reads of its versions.
@@ -674,47 +716,49 @@ func (c *Configuration) CreateCreativeSetVersion(ctx context.Context, actor Acto
 	if err != nil {
 		return nil, err
 	}
-	tx, err := c.client.Tx(ctx)
-	if err != nil {
-		return nil, err
-	}
-	defer tx.Rollback()
-	row, err := tx.PlatformCreativeSet.Query().Where(platformcreativeset.ID(creativeSetID), platformcreativeset.OrganizationID(actor.OrganizationID)).Only(ctx)
-	if ent.IsNotFound(err) {
-		return nil, publishing.ErrNotFound
-	}
-	if err != nil {
-		return nil, err
-	}
-	if len(baseRevision) > 0 && baseRevision[0] > 0 {
-		count, err := tx.PlatformCreativeSet.Update().Where(platformcreativeset.ID(creativeSetID), platformcreativeset.OrganizationID(actor.OrganizationID), platformcreativeset.Revision(baseRevision[0])).SetRevision(baseRevision[0]).Save(ctx)
+	var result CreativeSetVersionRecord
+	err = database.WithTx(ctx, c.client, func(tx *ent.Tx) error {
+		row, err := tx.PlatformCreativeSet.Query().Where(platformcreativeset.ID(creativeSetID), platformcreativeset.OrganizationID(actor.OrganizationID)).Only(ctx)
+		if ent.IsNotFound(err) {
+			return publishing.ErrNotFound
+		}
 		if err != nil {
-			return nil, err
+			return err
 		}
-		if count == 0 || row.Revision != baseRevision[0] {
-			return nil, &CreativeSetRevisionConflictError{Current: row.Revision}
+		if len(baseRevision) > 0 && baseRevision[0] > 0 {
+			count, err := tx.PlatformCreativeSet.Update().Where(platformcreativeset.ID(creativeSetID), platformcreativeset.OrganizationID(actor.OrganizationID), platformcreativeset.Revision(baseRevision[0])).SetRevision(baseRevision[0]).Save(ctx)
+			if err != nil {
+				return err
+			}
+			if count == 0 || row.Revision != baseRevision[0] {
+				return &CreativeSetRevisionConflictError{Current: row.Revision}
+			}
+			previous, err := tx.PlatformCreativeSetVersion.Query().Where(platformcreativesetversion.CreativeSetID(row.ID), platformcreativesetversion.Revision(row.Revision), platformcreativesetversion.Name(name), platformcreativesetversion.KindEQ(platformcreativesetversion.KindNamed)).First(ctx)
+			if err == nil {
+				result = creativeSetVersionRecord(previous, false)
+				return errCreativeSetVersionReplay
+			}
+			if !ent.IsNotFound(err) {
+				return err
+			}
 		}
-		previous, err := tx.PlatformCreativeSetVersion.Query().Where(platformcreativesetversion.CreativeSetID(row.ID), platformcreativesetversion.Revision(row.Revision), platformcreativesetversion.Name(name), platformcreativesetversion.KindEQ(platformcreativesetversion.KindNamed)).First(ctx)
-		if err == nil {
-			result := creativeSetVersionRecord(previous, false)
-			return &result, nil
+		version, err := recordCreativeSetVersion(ctx, tx, actor, row, platformcreativesetversion.KindNamed, &name)
+		if err != nil {
+			return err
 		}
-		if !ent.IsNotFound(err) {
-			return nil, err
+		if err := appendConfigurationAudit(ctx, tx, actor, creativeSetAction(row.Kind, "version_created"), "creativeSet", creativeSetID,
+			map[string]any{"revision": row.Revision, "versionId": version.ID}); err != nil {
+			return err
 		}
+		result = creativeSetVersionRecord(version.Unwrap(), false)
+		return nil
+	})
+	if errors.Is(err, errCreativeSetVersionReplay) {
+		return &result, nil
 	}
-	version, err := recordCreativeSetVersion(ctx, tx, actor, row, platformcreativesetversion.KindNamed, &name)
 	if err != nil {
 		return nil, err
 	}
-	if err := appendConfigurationAudit(ctx, tx, actor, creativeSetAction(row.Kind, "version_created"), "creativeSet", creativeSetID,
-		map[string]any{"revision": row.Revision, "versionId": version.ID}); err != nil {
-		return nil, err
-	}
-	if err := tx.Commit(); err != nil {
-		return nil, err
-	}
-	result := creativeSetVersionRecord(version.Unwrap(), false)
 	return &result, nil
 }
 
@@ -729,66 +773,65 @@ func (c *Configuration) RestoreCreativeSetVersion(ctx context.Context, actor Act
 	if baseRevision < 1 {
 		return nil, invalid("baseRevision is required.")
 	}
-	tx, err := c.client.Tx(ctx)
-	if err != nil {
-		return nil, err
-	}
-	defer tx.Rollback()
-	current, err := tx.PlatformCreativeSet.Query().Where(platformcreativeset.ID(creativeSetID), platformcreativeset.OrganizationID(actor.OrganizationID)).Only(ctx)
-	if ent.IsNotFound(err) {
-		return nil, publishing.ErrNotFound
-	}
-	if err != nil {
-		return nil, err
-	}
-	version, err := tx.PlatformCreativeSetVersion.Query().Where(platformcreativesetversion.ID(versionID), platformcreativesetversion.CreativeSetID(creativeSetID),
-		platformcreativesetversion.OrganizationID(actor.OrganizationID)).Only(ctx)
-	if ent.IsNotFound(err) {
-		return nil, publishing.ErrNotFound
-	}
-	if err != nil {
-		return nil, err
-	}
-	if current.Revision != baseRevision {
-		return nil, &CreativeSetRevisionConflictError{Current: current.Revision}
-	}
-	kept, err := tx.PlatformCreativeSetVersion.Query().Where(platformcreativesetversion.CreativeSetID(creativeSetID),
-		platformcreativesetversion.Revision(current.Revision)).Exist(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if !kept {
-		before := "Before restore"
-		if _, err := recordCreativeSetVersion(ctx, tx, actor, current, platformcreativesetversion.KindAutosave, &before); err != nil {
-			return nil, err
+	var row *ent.PlatformCreativeSet
+	if err := database.WithTx(ctx, c.client, func(tx *ent.Tx) error {
+		current, err := tx.PlatformCreativeSet.Query().Where(platformcreativeset.ID(creativeSetID), platformcreativeset.OrganizationID(actor.OrganizationID)).Only(ctx)
+		if ent.IsNotFound(err) {
+			return publishing.ErrNotFound
 		}
-	}
-	documentVersion, err := creativeSetDocument(ctx, tx, actor.OrganizationID, version.Document)
-	if err != nil {
+		if err != nil {
+			return err
+		}
+		version, err := tx.PlatformCreativeSetVersion.Query().Where(platformcreativesetversion.ID(versionID), platformcreativesetversion.CreativeSetID(creativeSetID),
+			platformcreativesetversion.OrganizationID(actor.OrganizationID)).Only(ctx)
+		if ent.IsNotFound(err) {
+			return publishing.ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		if current.Revision != baseRevision {
+			return &CreativeSetRevisionConflictError{Current: current.Revision}
+		}
+		kept, err := tx.PlatformCreativeSetVersion.Query().Where(platformcreativesetversion.CreativeSetID(creativeSetID),
+			platformcreativesetversion.Revision(current.Revision)).Exist(ctx)
+		if err != nil {
+			return err
+		}
+		if !kept {
+			before := "Before restore"
+			if _, err := recordCreativeSetVersion(ctx, tx, actor, current, platformcreativesetversion.KindAutosave, &before); err != nil {
+				return err
+			}
+		}
+		documentVersion, err := creativeSetDocument(ctx, tx, actor.OrganizationID, version.Document)
+		if err != nil {
+			return err
+		}
+		updated, err := advanceCreativeSet(ctx, tx, actor, creativeSetID, baseRevision, version.Document, documentVersion)
+		if err != nil {
+			return err
+		}
+		label := version.CreatedAt.UTC().Format("Jan 2, 2006 15:04 UTC")
+		if version.Name != nil {
+			label = *version.Name
+		}
+		restored := "Restored from " + label
+		if utf8.RuneCountInString(restored) > creativeSetVersionNameLimit {
+			restored = string([]rune(restored)[:creativeSetVersionNameLimit])
+		}
+		if _, err := recordCreativeSetVersion(ctx, tx, actor, updated, platformcreativesetversion.KindRestore, &restored); err != nil {
+			return err
+		}
+		if err := appendConfigurationAudit(ctx, tx, actor, creativeSetAction(updated.Kind, "version_restored"), "creativeSet", creativeSetID,
+			map[string]any{"revision": updated.Revision, "versionId": versionID}); err != nil {
+			return err
+		}
+		row = updated.Unwrap()
+		return nil
+	}); err != nil {
 		return nil, err
 	}
-	row, err := advanceCreativeSet(ctx, tx, actor, creativeSetID, baseRevision, version.Document, documentVersion)
-	if err != nil {
-		return nil, err
-	}
-	label := version.CreatedAt.UTC().Format("Jan 2, 2006 15:04 UTC")
-	if version.Name != nil {
-		label = *version.Name
-	}
-	restored := "Restored from " + label
-	if utf8.RuneCountInString(restored) > creativeSetVersionNameLimit {
-		restored = string([]rune(restored)[:creativeSetVersionNameLimit])
-	}
-	if _, err := recordCreativeSetVersion(ctx, tx, actor, row, platformcreativesetversion.KindRestore, &restored); err != nil {
-		return nil, err
-	}
-	if err := appendConfigurationAudit(ctx, tx, actor, creativeSetAction(row.Kind, "version_restored"), "creativeSet", creativeSetID,
-		map[string]any{"revision": row.Revision, "versionId": versionID}); err != nil {
-		return nil, err
-	}
-	if err := tx.Commit(); err != nil {
-		return nil, err
-	}
-	result := creativeSetRecord(row.Unwrap())
+	result := creativeSetRecord(row)
 	return &result, nil
 }

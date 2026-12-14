@@ -2,8 +2,7 @@ package product
 
 import (
 	"context"
-	"encoding/base64"
-	"encoding/json"
+	"errors"
 	"path"
 	"strings"
 	"time"
@@ -16,9 +15,14 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/outboxevent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/workspaceentitlement"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database/paging"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publishing"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/workspaceplan"
 	"github.com/lucsky/cuid"
 )
+
+var errAssetDeleteAbort = errors.New("product: asset delete aborted")
 
 // assetClassificationPoster marks a video's opening frame: a child asset the
 // library shows in place of downloading the video, and never lists by itself.
@@ -74,25 +78,44 @@ type assetCursor struct {
 	Sort           string    `json:"sort"`
 }
 
+func assetCursorScope(org, kind string) string {
+	return "asset:" + org + ":" + kind + ":" + asset.FieldCreatedAt
+}
+
+func assetSortDirection(sort string) paging.Direction {
+	if sort == "oldest" {
+		return paging.Asc
+	}
+	return paging.Desc
+}
+
 func encodeAssetCursor(cursor assetCursor) string {
-	body, _ := json.Marshal(cursor)
-	return "v1." + base64.RawURLEncoding.EncodeToString(body)
+	encoded, err := paging.DefaultCodecFromEnv().Encode(
+		assetCursorScope(cursor.OrganizationID, cursor.Type),
+		assetSortDirection(cursor.Sort),
+		paging.NewTimeKey(cursor.CreatedAt, cursor.ID),
+	)
+	if err != nil {
+		return ""
+	}
+	return encoded
 }
 
 func decodeAssetCursor(value, org, kind, sort string) (*assetCursor, error) {
-	if len(value) > 512 || !strings.HasPrefix(value, "v1.") {
+	if len(value) > 512 {
 		return nil, ErrInvalidInput
 	}
-	body, err := base64.RawURLEncoding.DecodeString(strings.TrimPrefix(value, "v1."))
-	if err != nil {
+	cur, err := paging.DefaultCodecFromEnv().Decode(value, assetCursorScope(org, kind), assetSortDirection(sort))
+	if err != nil || cur.Key.Kind != paging.KindTime || !validAssetSegment(cur.Key.ID) || cur.Key.Time.IsZero() {
 		return nil, ErrInvalidInput
 	}
-	var cursor assetCursor
-	if json.Unmarshal(body, &cursor) != nil || !validAssetSegment(cursor.ID) || cursor.CreatedAt.IsZero() ||
-		cursor.OrganizationID != org || cursor.Type != kind || cursor.Sort != sort {
-		return nil, ErrInvalidInput
-	}
-	return &cursor, nil
+	return &assetCursor{
+		ID:             cur.Key.ID,
+		CreatedAt:      cur.Key.Time,
+		OrganizationID: org,
+		Type:           kind,
+		Sort:           sort,
+	}, nil
 }
 
 func (c *Configuration) ListAssets(ctx context.Context, actor Actor, options AssetListOptions) (*AssetPage, error) {
@@ -117,6 +140,20 @@ func (c *Configuration) ListAssets(ctx context.Context, actor Actor, options Ass
 	if options.Classification != "" && options.Classification != "input" && options.Classification != "export" && options.Classification != "derived" && options.Classification != "capture" {
 		return nil, ErrInvalidInput
 	}
+	sortScope := assetCursorScope(actor.OrganizationID, options.Type)
+	sortDir := assetSortDirection(options.Sort)
+	req, err := (paging.PageRequest{
+		Limit:        options.Limit,
+		DefaultLimit: options.Limit,
+		MaxLimit:     100,
+		After:        options.Cursor,
+		SortField:    sortScope,
+		SortDir:      sortDir,
+	}).Normalize()
+	if err != nil {
+		return nil, ErrInvalidInput
+	}
+	codec := paging.DefaultCodecFromEnv()
 	conditions := []predicate.Asset{asset.OrganizationID(actor.OrganizationID), asset.StatusEQ(asset.StatusUPLOADED),
 		asset.Not(asset.ObjectKeyHasPrefix(videoPosterPrefix(actor.OrganizationID)))}
 	if search := strings.TrimSpace(options.Search); search != "" {
@@ -129,30 +166,51 @@ func (c *Configuration) ListAssets(ctx context.Context, actor Actor, options Ass
 		conditions = append(conditions, asset.MediaTypeHasPrefix(options.Type+"/"))
 	}
 	if options.Cursor != "" {
-		cursor, err := decodeAssetCursor(options.Cursor, actor.OrganizationID, options.Type, options.Sort)
+		if len(options.Cursor) > 512 {
+			return nil, ErrInvalidInput
+		}
+		cursor, err := codec.DecodeOrResolve(options.Cursor, sortScope, sortDir, func(id string) (paging.CursorKey, error) {
+			row, err := c.client.Asset.Query().
+				Where(asset.ID(id), asset.OrganizationID(actor.OrganizationID), asset.StatusEQ(asset.StatusUPLOADED)).
+				Select(asset.FieldID, asset.FieldCreatedAt).
+				Only(ctx)
+			if ent.IsNotFound(err) {
+				return paging.CursorKey{}, publishing.ErrNotFound
+			}
+			if err != nil {
+				return paging.CursorKey{}, err
+			}
+			return paging.NewTimeKey(row.CreatedAt, row.ID), nil
+		})
 		if err != nil {
+			if errors.Is(err, paging.ErrInvalidCursor) {
+				return nil, ErrInvalidInput
+			}
 			return nil, err
 		}
-		// The boundary is carried in the cursor, so deleting its row cannot break paging.
-		boundary := asset.Or(asset.CreatedAtLT(cursor.CreatedAt), asset.And(asset.CreatedAtEQ(cursor.CreatedAt), asset.IDLT(cursor.ID)))
-		if options.Sort == "oldest" {
-			boundary = asset.Or(asset.CreatedAtGT(cursor.CreatedAt), asset.And(asset.CreatedAtEQ(cursor.CreatedAt), asset.IDGT(cursor.ID)))
+		if cursor.Key.Kind != paging.KindTime || !validAssetSegment(cursor.Key.ID) || cursor.Key.Time.IsZero() {
+			return nil, ErrInvalidInput
 		}
-		conditions = append(conditions, boundary)
+		// The boundary is carried in the cursor, so deleting its row cannot break paging.
+		conditions = append(conditions, paging.KeysetPredicate(asset.FieldCreatedAt, asset.FieldID, sortDir, cursor.Key, false))
 	}
-	order := ent.Desc
-	if options.Sort == "oldest" {
-		order = ent.Asc
-	}
-	rows, err := c.client.Asset.Query().Where(conditions...).Order(order(asset.FieldCreatedAt), order(asset.FieldID)).Limit(options.Limit + 1).All(ctx)
+	rows, err := c.client.Asset.Query().Where(conditions...).
+		Order(paging.OrderBy(asset.FieldCreatedAt, asset.FieldID, sortDir, false)).
+		Limit(req.FetchLimit()).All(ctx)
 	if err != nil {
 		return nil, err
 	}
-	page := &AssetPage{Assets: make([]AssetListItem, 0, options.Limit)}
-	hasMore := len(rows) > options.Limit
-	if hasMore {
-		rows = rows[:options.Limit]
+	paged, err := paging.BuildPage(codec, req, rows, func(row *ent.Asset) paging.CursorKey {
+		return paging.NewTimeKey(row.CreatedAt, row.ID)
+	}, nil)
+	if err != nil {
+		return nil, err
 	}
+	page := &AssetPage{
+		Assets:     make([]AssetListItem, 0, len(paged.Items)),
+		NextCursor: paged.NextCursor,
+	}
+	rows = paged.Items
 	ids := make([]string, 0, len(rows))
 	for _, row := range rows {
 		ids = append(ids, row.ID)
@@ -195,11 +253,6 @@ func (c *Configuration) ListAssets(ctx context.Context, actor Actor, options Ass
 		}
 		page.Assets = append(page.Assets, item)
 	}
-	if hasMore {
-		last := rows[len(rows)-1]
-		cursor := encodeAssetCursor(assetCursor{ID: last.ID, CreatedAt: last.CreatedAt, OrganizationID: actor.OrganizationID, Type: options.Type, Sort: options.Sort})
-		page.NextCursor = &cursor
-	}
 	return page, nil
 }
 
@@ -234,106 +287,117 @@ func (c *Configuration) DeleteAsset(ctx context.Context, actor Actor, assetID st
 	if err := requireFeature(features, plan, "asset:delete"); err != nil {
 		return "", err
 	}
-	tx, err := c.client.Tx(ctx)
-	if err != nil {
-		return "", err
-	}
-	defer tx.Rollback()
-	if found, err := workspaceplan.LockWorkspace(ctx, tx, actor.OrganizationID); err != nil {
-		return "", err
-	} else if !found {
-		return AssetMissing, nil
-	}
-	current, err := tx.Asset.Query().Where(asset.ID(owned.ID), asset.OrganizationID(actor.OrganizationID)).Only(ctx)
-	if ent.IsNotFound(err) {
-		return AssetMissing, nil
-	}
-	if err != nil {
-		return "", err
-	}
-	if current.Status == asset.StatusDELETED {
-		return AssetMissing, nil
-	}
-	if current.Status != asset.StatusUPLOADED {
-		return AssetNotReady, nil
-	}
-	// Serialize against Story Set writes before testing their references.
-	locked, err := tx.Asset.Update().Where(asset.ID(current.ID), asset.OrganizationID(actor.OrganizationID), asset.StatusEQ(asset.StatusUPLOADED)).SetStatus(asset.StatusUPLOADED).Save(ctx)
-	if err != nil {
-		return "", err
-	}
-	if locked != 1 {
-		return AssetNotReady, nil
-	}
-	inSet, err := creativeSetUsesAsset(ctx, tx, actor.OrganizationID, current.ID)
-	if err != nil {
-		return "", err
-	}
-	if inSet {
-		return AssetInUse, nil
-	}
-	variantCount, err := tx.CreativeVariant.Query().Where(
-		creativevariant.OrganizationID(actor.OrganizationID), creativevariant.SourceAssetID(current.ID),
-	).Count(ctx)
-	if err != nil {
-		return "", err
-	}
-	if variantCount > 0 {
-		return AssetInUse, nil
-	}
-	// A draft, a post that has not finished, or a bulk batch still needs it.
-	var needed bool
-	if err := tx.Client().PlatformQuery(ctx, `SELECT platform_asset_in_use_v1($1, $2, false)`, []any{actor.OrganizationID, current.ID},
-		func(row entsql.ColumnScanner) error { return row.Scan(&needed) }); err != nil {
-		return "", err
-	}
-	if needed {
-		return AssetInUse, nil
-	}
-	if err := tombstoneAssetEvidence(ctx, tx, actor.OrganizationID, current.ID); err != nil {
-		return "", err
-	}
-	changed, err := tx.Asset.Update().Where(asset.ID(current.ID), asset.OrganizationID(actor.OrganizationID),
-		asset.StatusEQ(asset.StatusUPLOADED)).SetStatus(asset.StatusDELETED).Save(ctx)
-	if err != nil {
-		return "", err
-	}
-	if changed != 1 {
-		return AssetMissing, nil
-	}
-	if _, err := tx.OutboxEvent.Delete().Where(outboxevent.OrganizationID(actor.OrganizationID),
-		outboxevent.AggregateID(current.ID), outboxevent.AggregateType("asset"), outboxevent.DeliveredAtIsNil()).Exec(ctx); err != nil {
-		return "", err
-	}
-	if _, err := tx.OutboxEvent.Create().SetID(cuid.New()).SetOrganizationID(actor.OrganizationID).
-		SetType("asset.deleted").SetAggregateType("asset").SetAggregateID(current.ID).
-		SetPayload(map[string]any{"assetId": current.ID}).SetIdempotencyKey("asset.deleted:" + current.ID).Save(ctx); err != nil {
-		return "", err
-	}
-	if err := appendConfigurationAudit(ctx, tx, actor, "product.asset_deletion_requested", "asset", current.ID); err != nil {
-		return "", err
-	}
-	// A video's poster goes with it, through the same storage cleanup.
-	posters, err := tx.Asset.Query().Where(asset.OrganizationID(actor.OrganizationID), asset.ParentAssetID(current.ID),
-		asset.StatusEQ(asset.StatusUPLOADED), asset.ObjectKeyHasPrefix(videoPosterPrefix(actor.OrganizationID))).All(ctx)
-	if err != nil {
-		return "", err
-	}
-	for _, poster := range posters {
-		if err := tombstoneAssetEvidence(ctx, tx, actor.OrganizationID, poster.ID); err != nil {
-			return "", err
+	result := AssetDeleted
+	err = database.WithTx(ctx, c.client, func(tx *ent.Tx) error {
+		if found, err := workspaceplan.LockWorkspace(ctx, tx, actor.OrganizationID); err != nil {
+			return err
+		} else if !found {
+			result = AssetMissing
+			return errAssetDeleteAbort
 		}
-		if err := tx.Asset.UpdateOneID(poster.ID).SetStatus(asset.StatusDELETED).Exec(ctx); err != nil {
-			return "", err
+		current, err := tx.Asset.Query().Where(asset.ID(owned.ID), asset.OrganizationID(actor.OrganizationID)).Only(ctx)
+		if ent.IsNotFound(err) {
+			result = AssetMissing
+			return errAssetDeleteAbort
+		}
+		if err != nil {
+			return err
+		}
+		if current.Status == asset.StatusDELETED {
+			result = AssetMissing
+			return errAssetDeleteAbort
+		}
+		if current.Status != asset.StatusUPLOADED {
+			result = AssetNotReady
+			return errAssetDeleteAbort
+		}
+		// Serialize against Story Set writes before testing their references.
+		locked, err := tx.Asset.Update().Where(asset.ID(current.ID), asset.OrganizationID(actor.OrganizationID), asset.StatusEQ(asset.StatusUPLOADED)).SetStatus(asset.StatusUPLOADED).Save(ctx)
+		if err != nil {
+			return err
+		}
+		if locked != 1 {
+			result = AssetNotReady
+			return errAssetDeleteAbort
+		}
+		inSet, err := creativeSetUsesAsset(ctx, tx, actor.OrganizationID, current.ID)
+		if err != nil {
+			return err
+		}
+		if inSet {
+			result = AssetInUse
+			return errAssetDeleteAbort
+		}
+		variantCount, err := tx.CreativeVariant.Query().Where(
+			creativevariant.OrganizationID(actor.OrganizationID), creativevariant.SourceAssetID(current.ID),
+		).Count(ctx)
+		if err != nil {
+			return err
+		}
+		if variantCount > 0 {
+			result = AssetInUse
+			return errAssetDeleteAbort
+		}
+		// A draft, a post that has not finished, or a bulk batch still needs it.
+		var needed bool
+		if err := tx.Client().PlatformQuery(ctx, `SELECT platform_asset_in_use_v1($1, $2, false)`, []any{actor.OrganizationID, current.ID},
+			func(row entsql.ColumnScanner) error { return row.Scan(&needed) }); err != nil {
+			return err
+		}
+		if needed {
+			result = AssetInUse
+			return errAssetDeleteAbort
+		}
+		if err := tombstoneAssetEvidence(ctx, tx, actor.OrganizationID, current.ID); err != nil {
+			return err
+		}
+		changed, err := tx.Asset.Update().Where(asset.ID(current.ID), asset.OrganizationID(actor.OrganizationID),
+			asset.StatusEQ(asset.StatusUPLOADED)).SetStatus(asset.StatusDELETED).Save(ctx)
+		if err != nil {
+			return err
+		}
+		if changed != 1 {
+			result = AssetMissing
+			return errAssetDeleteAbort
+		}
+		if _, err := tx.OutboxEvent.Delete().Where(outboxevent.OrganizationID(actor.OrganizationID),
+			outboxevent.AggregateID(current.ID), outboxevent.AggregateType("asset"), outboxevent.DeliveredAtIsNil()).Exec(ctx); err != nil {
+			return err
 		}
 		if _, err := tx.OutboxEvent.Create().SetID(cuid.New()).SetOrganizationID(actor.OrganizationID).
-			SetType("asset.deleted").SetAggregateType("asset").SetAggregateID(poster.ID).
-			SetPayload(map[string]any{"assetId": poster.ID}).SetIdempotencyKey("asset.deleted:" + poster.ID).Save(ctx); err != nil {
-			return "", err
+			SetType("asset.deleted").SetAggregateType("asset").SetAggregateID(current.ID).
+			SetPayload(map[string]any{"assetId": current.ID}).SetIdempotencyKey("asset.deleted:" + current.ID).Save(ctx); err != nil {
+			return err
 		}
+		if err := appendConfigurationAudit(ctx, tx, actor, "product.asset_deletion_requested", "asset", current.ID); err != nil {
+			return err
+		}
+		// A video's poster goes with it, through the same storage cleanup.
+		posters, err := tx.Asset.Query().Where(asset.OrganizationID(actor.OrganizationID), asset.ParentAssetID(current.ID),
+			asset.StatusEQ(asset.StatusUPLOADED), asset.ObjectKeyHasPrefix(videoPosterPrefix(actor.OrganizationID))).All(ctx)
+		if err != nil {
+			return err
+		}
+		for _, poster := range posters {
+			if err := tombstoneAssetEvidence(ctx, tx, actor.OrganizationID, poster.ID); err != nil {
+				return err
+			}
+			if err := tx.Asset.UpdateOneID(poster.ID).SetStatus(asset.StatusDELETED).Exec(ctx); err != nil {
+				return err
+			}
+			if _, err := tx.OutboxEvent.Create().SetID(cuid.New()).SetOrganizationID(actor.OrganizationID).
+				SetType("asset.deleted").SetAggregateType("asset").SetAggregateID(poster.ID).
+				SetPayload(map[string]any{"assetId": poster.ID}).SetIdempotencyKey("asset.deleted:" + poster.ID).Save(ctx); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if errors.Is(err, errAssetDeleteAbort) {
+		return result, nil
 	}
-	if err := tx.Commit(); err != nil {
+	if err != nil {
 		return "", err
 	}
-	return AssetDeleted, nil
+	return result, nil
 }

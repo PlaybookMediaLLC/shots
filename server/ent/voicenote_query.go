@@ -4,6 +4,7 @@ package ent
 
 import (
 	"context"
+	"database/sql/driver"
 	"errors"
 	"fmt"
 	"math"
@@ -14,17 +15,24 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/voiceaudiorun"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/voicenote"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/voicetranscriptrevision"
 )
 
 // VoiceNoteQuery is the builder for querying VoiceNote entities.
 type VoiceNoteQuery struct {
 	config
-	ctx        *QueryContext
-	order      []voicenote.OrderOption
-	inters     []Interceptor
-	predicates []predicate.VoiceNote
-	modifiers  []func(*sql.Selector)
+	ctx                           *QueryContext
+	order                         []voicenote.OrderOption
+	inters                        []Interceptor
+	predicates                    []predicate.VoiceNote
+	withTranscriptRevisions       *VoiceTranscriptRevisionQuery
+	withCurrentTranscriptRevision *VoiceTranscriptRevisionQuery
+	withAudioRuns                 *VoiceAudioRunQuery
+	modifiers                     []func(*sql.Selector)
+	withNamedTranscriptRevisions  map[string]*VoiceTranscriptRevisionQuery
+	withNamedAudioRuns            map[string]*VoiceAudioRunQuery
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -59,6 +67,72 @@ func (_q *VoiceNoteQuery) Unique(unique bool) *VoiceNoteQuery {
 func (_q *VoiceNoteQuery) Order(o ...voicenote.OrderOption) *VoiceNoteQuery {
 	_q.order = append(_q.order, o...)
 	return _q
+}
+
+// QueryTranscriptRevisions chains the current query on the "transcript_revisions" edge.
+func (_q *VoiceNoteQuery) QueryTranscriptRevisions() *VoiceTranscriptRevisionQuery {
+	query := (&VoiceTranscriptRevisionClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(voicenote.Table, voicenote.FieldID, selector),
+			sqlgraph.To(voicetranscriptrevision.Table, voicetranscriptrevision.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, voicenote.TranscriptRevisionsTable, voicenote.TranscriptRevisionsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryCurrentTranscriptRevision chains the current query on the "current_transcript_revision" edge.
+func (_q *VoiceNoteQuery) QueryCurrentTranscriptRevision() *VoiceTranscriptRevisionQuery {
+	query := (&VoiceTranscriptRevisionClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(voicenote.Table, voicenote.FieldID, selector),
+			sqlgraph.To(voicetranscriptrevision.Table, voicetranscriptrevision.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, voicenote.CurrentTranscriptRevisionTable, voicenote.CurrentTranscriptRevisionColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryAudioRuns chains the current query on the "audio_runs" edge.
+func (_q *VoiceNoteQuery) QueryAudioRuns() *VoiceAudioRunQuery {
+	query := (&VoiceAudioRunClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(voicenote.Table, voicenote.FieldID, selector),
+			sqlgraph.To(voiceaudiorun.Table, voiceaudiorun.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, voicenote.AudioRunsTable, voicenote.AudioRunsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
 }
 
 // First returns the first VoiceNote entity from the query.
@@ -248,16 +322,52 @@ func (_q *VoiceNoteQuery) Clone() *VoiceNoteQuery {
 		return nil
 	}
 	return &VoiceNoteQuery{
-		config:     _q.config,
-		ctx:        _q.ctx.Clone(),
-		order:      append([]voicenote.OrderOption{}, _q.order...),
-		inters:     append([]Interceptor{}, _q.inters...),
-		predicates: append([]predicate.VoiceNote{}, _q.predicates...),
+		config:                        _q.config,
+		ctx:                           _q.ctx.Clone(),
+		order:                         append([]voicenote.OrderOption{}, _q.order...),
+		inters:                        append([]Interceptor{}, _q.inters...),
+		predicates:                    append([]predicate.VoiceNote{}, _q.predicates...),
+		withTranscriptRevisions:       _q.withTranscriptRevisions.Clone(),
+		withCurrentTranscriptRevision: _q.withCurrentTranscriptRevision.Clone(),
+		withAudioRuns:                 _q.withAudioRuns.Clone(),
 		// clone intermediate query.
 		sql:       _q.sql.Clone(),
 		path:      _q.path,
 		modifiers: append([]func(*sql.Selector){}, _q.modifiers...),
 	}
+}
+
+// WithTranscriptRevisions tells the query-builder to eager-load the nodes that are connected to
+// the "transcript_revisions" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *VoiceNoteQuery) WithTranscriptRevisions(opts ...func(*VoiceTranscriptRevisionQuery)) *VoiceNoteQuery {
+	query := (&VoiceTranscriptRevisionClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withTranscriptRevisions = query
+	return _q
+}
+
+// WithCurrentTranscriptRevision tells the query-builder to eager-load the nodes that are connected to
+// the "current_transcript_revision" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *VoiceNoteQuery) WithCurrentTranscriptRevision(opts ...func(*VoiceTranscriptRevisionQuery)) *VoiceNoteQuery {
+	query := (&VoiceTranscriptRevisionClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withCurrentTranscriptRevision = query
+	return _q
+}
+
+// WithAudioRuns tells the query-builder to eager-load the nodes that are connected to
+// the "audio_runs" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *VoiceNoteQuery) WithAudioRuns(opts ...func(*VoiceAudioRunQuery)) *VoiceNoteQuery {
+	query := (&VoiceAudioRunClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withAudioRuns = query
+	return _q
 }
 
 // GroupBy is used to group vertices by one or more fields/columns.
@@ -342,8 +452,13 @@ func (_q *VoiceNoteQuery) prepareQuery(ctx context.Context) error {
 
 func (_q *VoiceNoteQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*VoiceNote, error) {
 	var (
-		nodes = []*VoiceNote{}
-		_spec = _q.querySpec()
+		nodes       = []*VoiceNote{}
+		_spec       = _q.querySpec()
+		loadedTypes = [3]bool{
+			_q.withTranscriptRevisions != nil,
+			_q.withCurrentTranscriptRevision != nil,
+			_q.withAudioRuns != nil,
+		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
 		return (*VoiceNote).scanValues(nil, columns)
@@ -351,6 +466,7 @@ func (_q *VoiceNoteQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Vo
 	_spec.Assign = func(columns []string, values []any) error {
 		node := &VoiceNote{config: _q.config}
 		nodes = append(nodes, node)
+		node.Edges.loadedTypes = loadedTypes
 		return node.assignValues(columns, values)
 	}
 	if len(_q.modifiers) > 0 {
@@ -365,7 +481,136 @@ func (_q *VoiceNoteQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Vo
 	if len(nodes) == 0 {
 		return nodes, nil
 	}
+	if query := _q.withTranscriptRevisions; query != nil {
+		if err := _q.loadTranscriptRevisions(ctx, query, nodes,
+			func(n *VoiceNote) { n.Edges.TranscriptRevisions = []*VoiceTranscriptRevision{} },
+			func(n *VoiceNote, e *VoiceTranscriptRevision) {
+				n.Edges.TranscriptRevisions = append(n.Edges.TranscriptRevisions, e)
+			}); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withCurrentTranscriptRevision; query != nil {
+		if err := _q.loadCurrentTranscriptRevision(ctx, query, nodes, nil,
+			func(n *VoiceNote, e *VoiceTranscriptRevision) { n.Edges.CurrentTranscriptRevision = e }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withAudioRuns; query != nil {
+		if err := _q.loadAudioRuns(ctx, query, nodes,
+			func(n *VoiceNote) { n.Edges.AudioRuns = []*VoiceAudioRun{} },
+			func(n *VoiceNote, e *VoiceAudioRun) { n.Edges.AudioRuns = append(n.Edges.AudioRuns, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedTranscriptRevisions {
+		if err := _q.loadTranscriptRevisions(ctx, query, nodes,
+			func(n *VoiceNote) { n.appendNamedTranscriptRevisions(name) },
+			func(n *VoiceNote, e *VoiceTranscriptRevision) { n.appendNamedTranscriptRevisions(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedAudioRuns {
+		if err := _q.loadAudioRuns(ctx, query, nodes,
+			func(n *VoiceNote) { n.appendNamedAudioRuns(name) },
+			func(n *VoiceNote, e *VoiceAudioRun) { n.appendNamedAudioRuns(name, e) }); err != nil {
+			return nil, err
+		}
+	}
 	return nodes, nil
+}
+
+func (_q *VoiceNoteQuery) loadTranscriptRevisions(ctx context.Context, query *VoiceTranscriptRevisionQuery, nodes []*VoiceNote, init func(*VoiceNote), assign func(*VoiceNote, *VoiceTranscriptRevision)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*VoiceNote)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(voicetranscriptrevision.FieldNoteID)
+	}
+	query.Where(predicate.VoiceTranscriptRevision(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(voicenote.TranscriptRevisionsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.NoteID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "note_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *VoiceNoteQuery) loadCurrentTranscriptRevision(ctx context.Context, query *VoiceTranscriptRevisionQuery, nodes []*VoiceNote, init func(*VoiceNote), assign func(*VoiceNote, *VoiceTranscriptRevision)) error {
+	ids := make([]string, 0, len(nodes))
+	nodeids := make(map[string][]*VoiceNote)
+	for i := range nodes {
+		if nodes[i].CurrentTranscriptRevisionID == nil {
+			continue
+		}
+		fk := *nodes[i].CurrentTranscriptRevisionID
+		if _, ok := nodeids[fk]; !ok {
+			ids = append(ids, fk)
+		}
+		nodeids[fk] = append(nodeids[fk], nodes[i])
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	query.Where(voicetranscriptrevision.IDIn(ids...))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		nodes, ok := nodeids[n.ID]
+		if !ok {
+			return fmt.Errorf(`unexpected foreign-key "current_transcript_revision_id" returned %v`, n.ID)
+		}
+		for i := range nodes {
+			assign(nodes[i], n)
+		}
+	}
+	return nil
+}
+func (_q *VoiceNoteQuery) loadAudioRuns(ctx context.Context, query *VoiceAudioRunQuery, nodes []*VoiceNote, init func(*VoiceNote), assign func(*VoiceNote, *VoiceAudioRun)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*VoiceNote)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(voiceaudiorun.FieldNoteID)
+	}
+	query.Where(predicate.VoiceAudioRun(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(voicenote.AudioRunsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.NoteID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "note_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
 }
 
 func (_q *VoiceNoteQuery) sqlCount(ctx context.Context) (int, error) {
@@ -395,6 +640,9 @@ func (_q *VoiceNoteQuery) querySpec() *sqlgraph.QuerySpec {
 			if fields[i] != voicenote.FieldID {
 				_spec.Node.Columns = append(_spec.Node.Columns, fields[i])
 			}
+		}
+		if _q.withCurrentTranscriptRevision != nil {
+			_spec.Node.AddColumnOnce(voicenote.FieldCurrentTranscriptRevisionID)
 		}
 	}
 	if ps := _q.predicates; len(ps) > 0 {
@@ -485,6 +733,34 @@ func (_q *VoiceNoteQuery) ForShare(opts ...sql.LockOption) *VoiceNoteQuery {
 func (_q *VoiceNoteQuery) Modify(modifiers ...func(s *sql.Selector)) *VoiceNoteSelect {
 	_q.modifiers = append(_q.modifiers, modifiers...)
 	return _q.Select()
+}
+
+// WithNamedTranscriptRevisions tells the query-builder to eager-load the nodes that are connected to the "transcript_revisions"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *VoiceNoteQuery) WithNamedTranscriptRevisions(name string, opts ...func(*VoiceTranscriptRevisionQuery)) *VoiceNoteQuery {
+	query := (&VoiceTranscriptRevisionClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedTranscriptRevisions == nil {
+		_q.withNamedTranscriptRevisions = make(map[string]*VoiceTranscriptRevisionQuery)
+	}
+	_q.withNamedTranscriptRevisions[name] = query
+	return _q
+}
+
+// WithNamedAudioRuns tells the query-builder to eager-load the nodes that are connected to the "audio_runs"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *VoiceNoteQuery) WithNamedAudioRuns(name string, opts ...func(*VoiceAudioRunQuery)) *VoiceNoteQuery {
+	query := (&VoiceAudioRunClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedAudioRuns == nil {
+		_q.withNamedAudioRuns = make(map[string]*VoiceAudioRunQuery)
+	}
+	_q.withNamedAudioRuns[name] = query
+	return _q
 }
 
 // VoiceNoteGroupBy is the group-by builder for VoiceNote entities.

@@ -10,6 +10,7 @@ import (
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/evidencesource"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/evidenceversion"
 )
 
 // EvidenceSource is the model entity for the EvidenceSource schema.
@@ -38,8 +39,55 @@ type EvidenceSource struct {
 	// LastSuccessAt holds the value of the "last_success_at" field.
 	LastSuccessAt *time.Time `json:"last_success_at,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
-	CreatedAt    time.Time `json:"created_at,omitempty"`
+	CreatedAt time.Time `json:"created_at,omitempty"`
+	// Edges holds the relations/edges for other nodes in the graph.
+	// The values are being populated by the EvidenceSourceQuery when eager-loading is set.
+	Edges        EvidenceSourceEdges `json:"edges"`
 	selectValues sql.SelectValues
+}
+
+// EvidenceSourceEdges holds the relations/edges for other nodes in the graph.
+type EvidenceSourceEdges struct {
+	// Versions holds the value of the versions edge.
+	Versions []*EvidenceVersion `json:"versions,omitempty"`
+	// CurrentVersion holds the value of the current_version edge.
+	CurrentVersion *EvidenceVersion `json:"current_version,omitempty"`
+	// KitSourcePins holds the value of the kit_source_pins edge.
+	KitSourcePins []*KitSourcePin `json:"kit_source_pins,omitempty"`
+	// loadedTypes holds the information for reporting if a
+	// type was loaded (or requested) in eager-loading or not.
+	loadedTypes        [3]bool
+	namedVersions      map[string][]*EvidenceVersion
+	namedKitSourcePins map[string][]*KitSourcePin
+}
+
+// VersionsOrErr returns the Versions value or an error if the edge
+// was not loaded in eager-loading.
+func (e EvidenceSourceEdges) VersionsOrErr() ([]*EvidenceVersion, error) {
+	if e.loadedTypes[0] {
+		return e.Versions, nil
+	}
+	return nil, &NotLoadedError{edge: "versions"}
+}
+
+// CurrentVersionOrErr returns the CurrentVersion value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e EvidenceSourceEdges) CurrentVersionOrErr() (*EvidenceVersion, error) {
+	if e.CurrentVersion != nil {
+		return e.CurrentVersion, nil
+	} else if e.loadedTypes[1] {
+		return nil, &NotFoundError{label: evidenceversion.Label}
+	}
+	return nil, &NotLoadedError{edge: "current_version"}
+}
+
+// KitSourcePinsOrErr returns the KitSourcePins value or an error if the edge
+// was not loaded in eager-loading.
+func (e EvidenceSourceEdges) KitSourcePinsOrErr() ([]*KitSourcePin, error) {
+	if e.loadedTypes[2] {
+		return e.KitSourcePins, nil
+	}
+	return nil, &NotLoadedError{edge: "kit_source_pins"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -157,6 +205,21 @@ func (_m *EvidenceSource) Value(name string) (ent.Value, error) {
 	return _m.selectValues.Get(name)
 }
 
+// QueryVersions queries the "versions" edge of the EvidenceSource entity.
+func (_m *EvidenceSource) QueryVersions() *EvidenceVersionQuery {
+	return NewEvidenceSourceClient(_m.config).QueryVersions(_m)
+}
+
+// QueryCurrentVersion queries the "current_version" edge of the EvidenceSource entity.
+func (_m *EvidenceSource) QueryCurrentVersion() *EvidenceVersionQuery {
+	return NewEvidenceSourceClient(_m.config).QueryCurrentVersion(_m)
+}
+
+// QueryKitSourcePins queries the "kit_source_pins" edge of the EvidenceSource entity.
+func (_m *EvidenceSource) QueryKitSourcePins() *KitSourcePinQuery {
+	return NewEvidenceSourceClient(_m.config).QueryKitSourcePins(_m)
+}
+
 // Update returns a builder for updating this EvidenceSource.
 // Note that you need to call EvidenceSource.Unwrap() before calling this method if this EvidenceSource
 // was returned from a transaction, and the transaction was committed or rolled back.
@@ -222,6 +285,54 @@ func (_m *EvidenceSource) String() string {
 	builder.WriteString(_m.CreatedAt.Format(time.ANSIC))
 	builder.WriteByte(')')
 	return builder.String()
+}
+
+// NamedVersions returns the Versions named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *EvidenceSource) NamedVersions(name string) ([]*EvidenceVersion, error) {
+	if _m.Edges.namedVersions == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedVersions[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *EvidenceSource) appendNamedVersions(name string, edges ...*EvidenceVersion) {
+	if _m.Edges.namedVersions == nil {
+		_m.Edges.namedVersions = make(map[string][]*EvidenceVersion)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedVersions[name] = []*EvidenceVersion{}
+	} else {
+		_m.Edges.namedVersions[name] = append(_m.Edges.namedVersions[name], edges...)
+	}
+}
+
+// NamedKitSourcePins returns the KitSourcePins named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *EvidenceSource) NamedKitSourcePins(name string) ([]*KitSourcePin, error) {
+	if _m.Edges.namedKitSourcePins == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedKitSourcePins[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *EvidenceSource) appendNamedKitSourcePins(name string, edges ...*KitSourcePin) {
+	if _m.Edges.namedKitSourcePins == nil {
+		_m.Edges.namedKitSourcePins = make(map[string][]*KitSourcePin)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedKitSourcePins[name] = []*KitSourcePin{}
+	} else {
+		_m.Edges.namedKitSourcePins[name] = append(_m.Edges.namedKitSourcePins[name], edges...)
+	}
 }
 
 // EvidenceSources is a parsable slice of EvidenceSource.

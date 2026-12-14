@@ -2,10 +2,13 @@ package product
 
 import (
 	"context"
+	stdsql "database/sql"
+	"errors"
 	"time"
 
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/workspacesettings"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publishing"
 )
 
@@ -203,41 +206,41 @@ func (c *Configuration) SetWorkspaceExperiment(ctx context.Context, actor Actor,
 	if !ok || !experiment.UserEditable {
 		return nil, invalid("Only an experiment people can turn on can be turned off for the workspace.")
 	}
-	tx, err := c.client.Tx(ctx)
-	if err != nil {
-		return nil, err
-	}
-	defer tx.Rollback()
-	if _, err := tx.PlatformExec(ctx, `INSERT INTO workspace_settings ("organizationId","updatedAt") VALUES ($1, now()) ON CONFLICT ("organizationId") DO NOTHING`, actor.OrganizationID); err != nil {
-		return nil, err
-	}
-	if _, err := tx.PlatformExec(ctx, `SELECT 1 FROM workspace_settings WHERE "organizationId"=$1 FOR UPDATE`, actor.OrganizationID); err != nil {
-		return nil, err
-	}
-	settings, err := tx.WorkspaceSettings.Query().Where(workspacesettings.ID(actor.OrganizationID)).Only(ctx)
-	if err != nil {
-		return nil, err
-	}
-	next := make([]string, 0, len(settings.DisabledExperiments)+1)
-	for _, current := range settings.DisabledExperiments {
-		if current != id {
-			next = append(next, current)
+	err := database.WithTx(ctx, c.client, func(tx *ent.Tx) error {
+		if err := tx.WorkspaceSettings.Create().
+			SetID(actor.OrganizationID).
+			SetUpdatedAt(time.Now().UTC()).
+			OnConflictColumns(workspacesettings.FieldID).
+			DoNothing().
+			Exec(ctx); err != nil && !errors.Is(err, stdsql.ErrNoRows) {
+			return err
 		}
-	}
-	if disabled {
-		next = append(next, id)
-	}
-	if _, err := tx.WorkspaceSettings.UpdateOneID(actor.OrganizationID).SetDisabledExperiments(next).Save(ctx); err != nil {
-		return nil, err
-	}
-	action := "product.experiment_enabled"
-	if disabled {
-		action = "product.experiment_disabled"
-	}
-	if err := appendConfigurationAudit(ctx, tx, actor, action, "experiment", id, map[string]any{"scope": "workspace"}); err != nil {
-		return nil, err
-	}
-	if err := tx.Commit(); err != nil {
+		settings, err := tx.WorkspaceSettings.Query().
+			Where(workspacesettings.ID(actor.OrganizationID)).
+			ForUpdate().
+			Only(ctx)
+		if err != nil {
+			return err
+		}
+		next := make([]string, 0, len(settings.DisabledExperiments)+1)
+		for _, current := range settings.DisabledExperiments {
+			if current != id {
+				next = append(next, current)
+			}
+		}
+		if disabled {
+			next = append(next, id)
+		}
+		if _, err := tx.WorkspaceSettings.UpdateOneID(actor.OrganizationID).SetDisabledExperiments(next).Save(ctx); err != nil {
+			return err
+		}
+		action := "product.experiment_enabled"
+		if disabled {
+			action = "product.experiment_disabled"
+		}
+		return appendConfigurationAudit(ctx, tx, actor, action, "experiment", id, map[string]any{"scope": "workspace"})
+	})
+	if err != nil {
 		return nil, err
 	}
 	return c.ListExperiments(ctx, actor)
@@ -245,13 +248,7 @@ func (c *Configuration) SetWorkspaceExperiment(ctx context.Context, actor Actor,
 
 // auditNow records an audit entry in a transaction of its own.
 func (c *Configuration) auditNow(ctx context.Context, actor Actor, action, entityType, entityID string, metadata map[string]any) error {
-	tx, err := c.client.Tx(ctx)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	if err := appendConfigurationAudit(ctx, tx, actor, action, entityType, entityID, metadata); err != nil {
-		return err
-	}
-	return tx.Commit()
+	return database.WithTx(ctx, c.client, func(tx *ent.Tx) error {
+		return appendConfigurationAudit(ctx, tx, actor, action, entityType, entityID, metadata)
+	})
 }

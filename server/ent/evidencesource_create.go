@@ -13,6 +13,8 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/evidencesource"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/evidenceversion"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitsourcepin"
 )
 
 // EvidenceSourceCreate is the builder for creating a EvidenceSource entity.
@@ -157,6 +159,41 @@ func (_c *EvidenceSourceCreate) SetNillableCreatedAt(v *time.Time) *EvidenceSour
 func (_c *EvidenceSourceCreate) SetID(v string) *EvidenceSourceCreate {
 	_c.mutation.SetID(v)
 	return _c
+}
+
+// AddVersionIDs adds the "versions" edge to the EvidenceVersion entity by IDs.
+func (_c *EvidenceSourceCreate) AddVersionIDs(ids ...string) *EvidenceSourceCreate {
+	_c.mutation.AddVersionIDs(ids...)
+	return _c
+}
+
+// AddVersions adds the "versions" edges to the EvidenceVersion entity.
+func (_c *EvidenceSourceCreate) AddVersions(v ...*EvidenceVersion) *EvidenceSourceCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddVersionIDs(ids...)
+}
+
+// SetCurrentVersion sets the "current_version" edge to the EvidenceVersion entity.
+func (_c *EvidenceSourceCreate) SetCurrentVersion(v *EvidenceVersion) *EvidenceSourceCreate {
+	return _c.SetCurrentVersionID(v.ID)
+}
+
+// AddKitSourcePinIDs adds the "kit_source_pins" edge to the KitSourcePin entity by IDs.
+func (_c *EvidenceSourceCreate) AddKitSourcePinIDs(ids ...string) *EvidenceSourceCreate {
+	_c.mutation.AddKitSourcePinIDs(ids...)
+	return _c
+}
+
+// AddKitSourcePins adds the "kit_source_pins" edges to the KitSourcePin entity.
+func (_c *EvidenceSourceCreate) AddKitSourcePins(v ...*KitSourcePin) *EvidenceSourceCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddKitSourcePinIDs(ids...)
 }
 
 // Mutation returns the EvidenceSourceMutation object of the builder.
@@ -321,10 +358,6 @@ func (_c *EvidenceSourceCreate) createSpec() (*EvidenceSource, *sqlgraph.CreateS
 		_spec.SetField(evidencesource.FieldChangeSequence, field.TypeInt64, value)
 		_node.ChangeSequence = value
 	}
-	if value, ok := _c.mutation.CurrentVersionID(); ok {
-		_spec.SetField(evidencesource.FieldCurrentVersionID, field.TypeString, value)
-		_node.CurrentVersionID = &value
-	}
 	if value, ok := _c.mutation.SourceBindingID(); ok {
 		_spec.SetField(evidencesource.FieldSourceBindingID, field.TypeString, value)
 		_node.SourceBindingID = &value
@@ -340,6 +373,55 @@ func (_c *EvidenceSourceCreate) createSpec() (*EvidenceSource, *sqlgraph.CreateS
 	if value, ok := _c.mutation.CreatedAt(); ok {
 		_spec.SetField(evidencesource.FieldCreatedAt, field.TypeTime, value)
 		_node.CreatedAt = value
+	}
+	if nodes := _c.mutation.VersionsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   evidencesource.VersionsTable,
+			Columns: []string{evidencesource.VersionsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(evidenceversion.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.CurrentVersionIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: false,
+			Table:   evidencesource.CurrentVersionTable,
+			Columns: []string{evidencesource.CurrentVersionColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(evidenceversion.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.CurrentVersionID = &nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.KitSourcePinsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   evidencesource.KitSourcePinsTable,
+			Columns: []string{evidencesource.KitSourcePinsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(kitsourcepin.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
 	}
 	return _node, _spec
 }

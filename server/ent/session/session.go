@@ -7,6 +7,7 @@ import (
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
+	"entgo.io/ent/dialect/sql/sqlgraph"
 )
 
 const (
@@ -26,8 +27,26 @@ const (
 	FieldActiveOrganizationID = "activeOrganizationId"
 	// FieldUpdatedAt holds the string denoting the updated_at field in the database.
 	FieldUpdatedAt = "updatedAt"
+	// EdgeUser holds the string denoting the user edge name in mutations.
+	EdgeUser = "user"
+	// EdgeActiveOrganization holds the string denoting the active_organization edge name in mutations.
+	EdgeActiveOrganization = "active_organization"
 	// Table holds the table name of the session in the database.
 	Table = "session"
+	// UserTable is the table that holds the user relation/edge.
+	UserTable = "session"
+	// UserInverseTable is the table name for the User entity.
+	// It exists in this package in order to avoid circular dependency with the "user" package.
+	UserInverseTable = "user"
+	// UserColumn is the table column denoting the user relation/edge.
+	UserColumn = "userId"
+	// ActiveOrganizationTable is the table that holds the active_organization relation/edge.
+	ActiveOrganizationTable = "session"
+	// ActiveOrganizationInverseTable is the table name for the Organization entity.
+	// It exists in this package in order to avoid circular dependency with the "organization" package.
+	ActiveOrganizationInverseTable = "organization"
+	// ActiveOrganizationColumn is the table column denoting the active_organization relation/edge.
+	ActiveOrganizationColumn = "activeOrganizationId"
 )
 
 // Columns holds all SQL columns for session fields.
@@ -103,4 +122,32 @@ func ByActiveOrganizationID(opts ...sql.OrderTermOption) OrderOption {
 // ByUpdatedAt orders the results by the updated_at field.
 func ByUpdatedAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldUpdatedAt, opts...).ToFunc()
+}
+
+// ByUserField orders the results by user field.
+func ByUserField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newUserStep(), sql.OrderByField(field, opts...))
+	}
+}
+
+// ByActiveOrganizationField orders the results by active_organization field.
+func ByActiveOrganizationField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newActiveOrganizationStep(), sql.OrderByField(field, opts...))
+	}
+}
+func newUserStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(UserInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.M2O, true, UserTable, UserColumn),
+	)
+}
+func newActiveOrganizationStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(ActiveOrganizationInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.M2O, true, ActiveOrganizationTable, ActiveOrganizationColumn),
+	)
 }

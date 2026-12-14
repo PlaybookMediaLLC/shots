@@ -12,7 +12,9 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitartifactrevision"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitmember"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitrevision"
 )
 
 // KitMemberCreate is the builder for creating a KitMember entity.
@@ -83,6 +85,16 @@ func (_c *KitMemberCreate) SetNillableCreatedAt(v *time.Time) *KitMemberCreate {
 func (_c *KitMemberCreate) SetID(v string) *KitMemberCreate {
 	_c.mutation.SetID(v)
 	return _c
+}
+
+// SetKitRevision sets the "kit_revision" edge to the KitRevision entity.
+func (_c *KitMemberCreate) SetKitRevision(v *KitRevision) *KitMemberCreate {
+	return _c.SetKitRevisionID(v.ID)
+}
+
+// SetArtifactRevision sets the "artifact_revision" edge to the KitArtifactRevision entity.
+func (_c *KitMemberCreate) SetArtifactRevision(v *KitArtifactRevision) *KitMemberCreate {
+	return _c.SetArtifactRevisionID(v.ID)
 }
 
 // Mutation returns the KitMemberMutation object of the builder.
@@ -163,6 +175,12 @@ func (_c *KitMemberCreate) check() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
 		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "KitMember.created_at"`)}
 	}
+	if len(_c.mutation.KitRevisionIDs()) == 0 {
+		return &ValidationError{Name: "kit_revision", err: errors.New(`ent: missing required edge "KitMember.kit_revision"`)}
+	}
+	if len(_c.mutation.ArtifactRevisionIDs()) == 0 {
+		return &ValidationError{Name: "artifact_revision", err: errors.New(`ent: missing required edge "KitMember.artifact_revision"`)}
+	}
 	return nil
 }
 
@@ -207,14 +225,6 @@ func (_c *KitMemberCreate) createSpec() (*KitMember, *sqlgraph.CreateSpec) {
 		_spec.SetField(kitmember.FieldReleaseID, field.TypeString, value)
 		_node.ReleaseID = value
 	}
-	if value, ok := _c.mutation.KitRevisionID(); ok {
-		_spec.SetField(kitmember.FieldKitRevisionID, field.TypeString, value)
-		_node.KitRevisionID = value
-	}
-	if value, ok := _c.mutation.ArtifactRevisionID(); ok {
-		_spec.SetField(kitmember.FieldArtifactRevisionID, field.TypeString, value)
-		_node.ArtifactRevisionID = value
-	}
 	if value, ok := _c.mutation.AudienceID(); ok {
 		_spec.SetField(kitmember.FieldAudienceID, field.TypeString, value)
 		_node.AudienceID = value
@@ -230,6 +240,40 @@ func (_c *KitMemberCreate) createSpec() (*KitMember, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.CreatedAt(); ok {
 		_spec.SetField(kitmember.FieldCreatedAt, field.TypeTime, value)
 		_node.CreatedAt = value
+	}
+	if nodes := _c.mutation.KitRevisionIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   kitmember.KitRevisionTable,
+			Columns: []string{kitmember.KitRevisionColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(kitrevision.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.KitRevisionID = nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.ArtifactRevisionIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   kitmember.ArtifactRevisionTable,
+			Columns: []string{kitmember.ArtifactRevisionColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(kitartifactrevision.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.ArtifactRevisionID = nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
 	}
 	return _node, _spec
 }

@@ -8,6 +8,7 @@ import (
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
+	"entgo.io/ent/dialect/sql/sqlgraph"
 )
 
 const (
@@ -45,8 +46,62 @@ const (
 	FieldPreparedAt = "preparedAt"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
 	FieldCreatedAt = "createdAt"
+	// EdgeKit holds the string denoting the kit edge name in mutations.
+	EdgeKit = "kit"
+	// EdgeRelease holds the string denoting the release edge name in mutations.
+	EdgeRelease = "release"
+	// EdgeMembers holds the string denoting the members edge name in mutations.
+	EdgeMembers = "members"
+	// EdgeSourcePins holds the string denoting the source_pins edge name in mutations.
+	EdgeSourcePins = "source_pins"
+	// EdgeReviewDecisions holds the string denoting the review_decisions edge name in mutations.
+	EdgeReviewDecisions = "review_decisions"
+	// EdgeExports holds the string denoting the exports edge name in mutations.
+	EdgeExports = "exports"
 	// Table holds the table name of the kitrevision in the database.
 	Table = "platform_release_kit_revision"
+	// KitTable is the table that holds the kit relation/edge.
+	KitTable = "platform_release_kit_revision"
+	// KitInverseTable is the table name for the ReleaseKit entity.
+	// It exists in this package in order to avoid circular dependency with the "releasekit" package.
+	KitInverseTable = "platform_release_kit"
+	// KitColumn is the table column denoting the kit relation/edge.
+	KitColumn = "kitId"
+	// ReleaseTable is the table that holds the release relation/edge.
+	ReleaseTable = "platform_release_kit_revision"
+	// ReleaseInverseTable is the table name for the Release entity.
+	// It exists in this package in order to avoid circular dependency with the "release" package.
+	ReleaseInverseTable = "release"
+	// ReleaseColumn is the table column denoting the release relation/edge.
+	ReleaseColumn = "releaseId"
+	// MembersTable is the table that holds the members relation/edge.
+	MembersTable = "platform_kit_member"
+	// MembersInverseTable is the table name for the KitMember entity.
+	// It exists in this package in order to avoid circular dependency with the "kitmember" package.
+	MembersInverseTable = "platform_kit_member"
+	// MembersColumn is the table column denoting the members relation/edge.
+	MembersColumn = "kitRevisionId"
+	// SourcePinsTable is the table that holds the source_pins relation/edge.
+	SourcePinsTable = "platform_kit_source_pin"
+	// SourcePinsInverseTable is the table name for the KitSourcePin entity.
+	// It exists in this package in order to avoid circular dependency with the "kitsourcepin" package.
+	SourcePinsInverseTable = "platform_kit_source_pin"
+	// SourcePinsColumn is the table column denoting the source_pins relation/edge.
+	SourcePinsColumn = "kitRevisionId"
+	// ReviewDecisionsTable is the table that holds the review_decisions relation/edge.
+	ReviewDecisionsTable = "platform_kit_review_decision"
+	// ReviewDecisionsInverseTable is the table name for the KitReviewDecision entity.
+	// It exists in this package in order to avoid circular dependency with the "kitreviewdecision" package.
+	ReviewDecisionsInverseTable = "platform_kit_review_decision"
+	// ReviewDecisionsColumn is the table column denoting the review_decisions relation/edge.
+	ReviewDecisionsColumn = "kitRevisionId"
+	// ExportsTable is the table that holds the exports relation/edge.
+	ExportsTable = "platform_kit_export"
+	// ExportsInverseTable is the table name for the KitExport entity.
+	// It exists in this package in order to avoid circular dependency with the "kitexport" package.
+	ExportsInverseTable = "platform_kit_export"
+	// ExportsColumn is the table column denoting the exports relation/edge.
+	ExportsColumn = "kitRevisionId"
 )
 
 // Columns holds all SQL columns for kitrevision fields.
@@ -207,4 +262,116 @@ func ByPreparedAt(opts ...sql.OrderTermOption) OrderOption {
 // ByCreatedAt orders the results by the created_at field.
 func ByCreatedAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldCreatedAt, opts...).ToFunc()
+}
+
+// ByKitField orders the results by kit field.
+func ByKitField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newKitStep(), sql.OrderByField(field, opts...))
+	}
+}
+
+// ByReleaseField orders the results by release field.
+func ByReleaseField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newReleaseStep(), sql.OrderByField(field, opts...))
+	}
+}
+
+// ByMembersCount orders the results by members count.
+func ByMembersCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newMembersStep(), opts...)
+	}
+}
+
+// ByMembers orders the results by members terms.
+func ByMembers(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newMembersStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// BySourcePinsCount orders the results by source_pins count.
+func BySourcePinsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newSourcePinsStep(), opts...)
+	}
+}
+
+// BySourcePins orders the results by source_pins terms.
+func BySourcePins(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newSourcePinsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByReviewDecisionsCount orders the results by review_decisions count.
+func ByReviewDecisionsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newReviewDecisionsStep(), opts...)
+	}
+}
+
+// ByReviewDecisions orders the results by review_decisions terms.
+func ByReviewDecisions(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newReviewDecisionsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByExportsCount orders the results by exports count.
+func ByExportsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newExportsStep(), opts...)
+	}
+}
+
+// ByExports orders the results by exports terms.
+func ByExports(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newExportsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+func newKitStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(KitInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.M2O, true, KitTable, KitColumn),
+	)
+}
+func newReleaseStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(ReleaseInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.M2O, true, ReleaseTable, ReleaseColumn),
+	)
+}
+func newMembersStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(MembersInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, MembersTable, MembersColumn),
+	)
+}
+func newSourcePinsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(SourcePinsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, SourcePinsTable, SourcePinsColumn),
+	)
+}
+func newReviewDecisionsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(ReviewDecisionsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, ReviewDecisionsTable, ReviewDecisionsColumn),
+	)
+}
+func newExportsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(ExportsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, ExportsTable, ExportsColumn),
+	)
 }

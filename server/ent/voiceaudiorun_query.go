@@ -15,6 +15,7 @@ import (
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/voiceaudiorun"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/voicenote"
 )
 
 // VoiceAudioRunQuery is the builder for querying VoiceAudioRun entities.
@@ -24,6 +25,7 @@ type VoiceAudioRunQuery struct {
 	order      []voiceaudiorun.OrderOption
 	inters     []Interceptor
 	predicates []predicate.VoiceAudioRun
+	withNote   *VoiceNoteQuery
 	modifiers  []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
@@ -59,6 +61,28 @@ func (_q *VoiceAudioRunQuery) Unique(unique bool) *VoiceAudioRunQuery {
 func (_q *VoiceAudioRunQuery) Order(o ...voiceaudiorun.OrderOption) *VoiceAudioRunQuery {
 	_q.order = append(_q.order, o...)
 	return _q
+}
+
+// QueryNote chains the current query on the "note" edge.
+func (_q *VoiceAudioRunQuery) QueryNote() *VoiceNoteQuery {
+	query := (&VoiceNoteClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(voiceaudiorun.Table, voiceaudiorun.FieldID, selector),
+			sqlgraph.To(voicenote.Table, voicenote.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, voiceaudiorun.NoteTable, voiceaudiorun.NoteColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
 }
 
 // First returns the first VoiceAudioRun entity from the query.
@@ -253,11 +277,23 @@ func (_q *VoiceAudioRunQuery) Clone() *VoiceAudioRunQuery {
 		order:      append([]voiceaudiorun.OrderOption{}, _q.order...),
 		inters:     append([]Interceptor{}, _q.inters...),
 		predicates: append([]predicate.VoiceAudioRun{}, _q.predicates...),
+		withNote:   _q.withNote.Clone(),
 		// clone intermediate query.
 		sql:       _q.sql.Clone(),
 		path:      _q.path,
 		modifiers: append([]func(*sql.Selector){}, _q.modifiers...),
 	}
+}
+
+// WithNote tells the query-builder to eager-load the nodes that are connected to
+// the "note" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *VoiceAudioRunQuery) WithNote(opts ...func(*VoiceNoteQuery)) *VoiceAudioRunQuery {
+	query := (&VoiceNoteClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withNote = query
+	return _q
 }
 
 // GroupBy is used to group vertices by one or more fields/columns.
@@ -342,8 +378,11 @@ func (_q *VoiceAudioRunQuery) prepareQuery(ctx context.Context) error {
 
 func (_q *VoiceAudioRunQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*VoiceAudioRun, error) {
 	var (
-		nodes = []*VoiceAudioRun{}
-		_spec = _q.querySpec()
+		nodes       = []*VoiceAudioRun{}
+		_spec       = _q.querySpec()
+		loadedTypes = [1]bool{
+			_q.withNote != nil,
+		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
 		return (*VoiceAudioRun).scanValues(nil, columns)
@@ -351,6 +390,7 @@ func (_q *VoiceAudioRunQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([
 	_spec.Assign = func(columns []string, values []any) error {
 		node := &VoiceAudioRun{config: _q.config}
 		nodes = append(nodes, node)
+		node.Edges.loadedTypes = loadedTypes
 		return node.assignValues(columns, values)
 	}
 	if len(_q.modifiers) > 0 {
@@ -365,7 +405,43 @@ func (_q *VoiceAudioRunQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([
 	if len(nodes) == 0 {
 		return nodes, nil
 	}
+	if query := _q.withNote; query != nil {
+		if err := _q.loadNote(ctx, query, nodes, nil,
+			func(n *VoiceAudioRun, e *VoiceNote) { n.Edges.Note = e }); err != nil {
+			return nil, err
+		}
+	}
 	return nodes, nil
+}
+
+func (_q *VoiceAudioRunQuery) loadNote(ctx context.Context, query *VoiceNoteQuery, nodes []*VoiceAudioRun, init func(*VoiceAudioRun), assign func(*VoiceAudioRun, *VoiceNote)) error {
+	ids := make([]string, 0, len(nodes))
+	nodeids := make(map[string][]*VoiceAudioRun)
+	for i := range nodes {
+		fk := nodes[i].NoteID
+		if _, ok := nodeids[fk]; !ok {
+			ids = append(ids, fk)
+		}
+		nodeids[fk] = append(nodeids[fk], nodes[i])
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	query.Where(voicenote.IDIn(ids...))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		nodes, ok := nodeids[n.ID]
+		if !ok {
+			return fmt.Errorf(`unexpected foreign-key "note_id" returned %v`, n.ID)
+		}
+		for i := range nodes {
+			assign(nodes[i], n)
+		}
+	}
+	return nil
 }
 
 func (_q *VoiceAudioRunQuery) sqlCount(ctx context.Context) (int, error) {
@@ -395,6 +471,9 @@ func (_q *VoiceAudioRunQuery) querySpec() *sqlgraph.QuerySpec {
 			if fields[i] != voiceaudiorun.FieldID {
 				_spec.Node.Columns = append(_spec.Node.Columns, fields[i])
 			}
+		}
+		if _q.withNote != nil {
+			_spec.Node.AddColumnOnce(voiceaudiorun.FieldNoteID)
 		}
 	}
 	if ps := _q.predicates; len(ps) > 0 {

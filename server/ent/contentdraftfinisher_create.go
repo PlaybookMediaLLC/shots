@@ -13,6 +13,7 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentdraftfinisher"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/socialset"
 )
 
 // ContentDraftFinisherCreate is the builder for creating a ContentDraftFinisher entity.
@@ -93,6 +94,11 @@ func (_c *ContentDraftFinisherCreate) SetNillableUpdatedAt(v *time.Time) *Conten
 func (_c *ContentDraftFinisherCreate) SetID(v string) *ContentDraftFinisherCreate {
 	_c.mutation.SetID(v)
 	return _c
+}
+
+// SetSocialSet sets the "social_set" edge to the SocialSet entity.
+func (_c *ContentDraftFinisherCreate) SetSocialSet(v *SocialSet) *ContentDraftFinisherCreate {
+	return _c.SetSocialSetID(v.ID)
 }
 
 // Mutation returns the ContentDraftFinisherMutation object of the builder.
@@ -176,6 +182,9 @@ func (_c *ContentDraftFinisherCreate) check() error {
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
 		return &ValidationError{Name: "updated_at", err: errors.New(`ent: missing required field "ContentDraftFinisher.updated_at"`)}
 	}
+	if len(_c.mutation.SocialSetIDs()) == 0 {
+		return &ValidationError{Name: "social_set", err: errors.New(`ent: missing required edge "ContentDraftFinisher.social_set"`)}
+	}
 	return nil
 }
 
@@ -216,10 +225,6 @@ func (_c *ContentDraftFinisherCreate) createSpec() (*ContentDraftFinisher, *sqlg
 		_spec.SetField(contentdraftfinisher.FieldOrganizationID, field.TypeString, value)
 		_node.OrganizationID = value
 	}
-	if value, ok := _c.mutation.SocialSetID(); ok {
-		_spec.SetField(contentdraftfinisher.FieldSocialSetID, field.TypeString, value)
-		_node.SocialSetID = value
-	}
 	if value, ok := _c.mutation.Name(); ok {
 		_spec.SetField(contentdraftfinisher.FieldName, field.TypeString, value)
 		_node.Name = value
@@ -239,6 +244,23 @@ func (_c *ContentDraftFinisherCreate) createSpec() (*ContentDraftFinisher, *sqlg
 	if value, ok := _c.mutation.UpdatedAt(); ok {
 		_spec.SetField(contentdraftfinisher.FieldUpdatedAt, field.TypeTime, value)
 		_node.UpdatedAt = value
+	}
+	if nodes := _c.mutation.SocialSetIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   contentdraftfinisher.SocialSetTable,
+			Columns: []string{contentdraftfinisher.SocialSetColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(socialset.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.SocialSetID = nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
 	}
 	return _node, _spec
 }

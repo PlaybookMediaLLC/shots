@@ -8,6 +8,7 @@ import (
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
+	"entgo.io/ent/dialect/sql/sqlgraph"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/schema"
 )
 
@@ -40,8 +41,17 @@ const (
 	FieldCreatedByUserID = "createdByUserId"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
 	FieldCreatedAt = "createdAt"
+	// EdgeNote holds the string denoting the note edge name in mutations.
+	EdgeNote = "note"
 	// Table holds the table name of the voicetranscriptrevision in the database.
 	Table = "voice_transcript_revision"
+	// NoteTable is the table that holds the note relation/edge.
+	NoteTable = "voice_transcript_revision"
+	// NoteInverseTable is the table name for the VoiceNote entity.
+	// It exists in this package in order to avoid circular dependency with the "voicenote" package.
+	NoteInverseTable = "voice_note"
+	// NoteColumn is the table column denoting the note relation/edge.
+	NoteColumn = "noteId"
 )
 
 // Columns holds all SQL columns for voicetranscriptrevision fields.
@@ -170,4 +180,18 @@ func ByCreatedByUserID(opts ...sql.OrderTermOption) OrderOption {
 // ByCreatedAt orders the results by the created_at field.
 func ByCreatedAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldCreatedAt, opts...).ToFunc()
+}
+
+// ByNoteField orders the results by note field.
+func ByNoteField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newNoteStep(), sql.OrderByField(field, opts...))
+	}
+}
+func newNoteStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(NoteInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.M2O, true, NoteTable, NoteColumn),
+	)
 }

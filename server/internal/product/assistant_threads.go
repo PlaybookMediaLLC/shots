@@ -9,6 +9,7 @@ import (
 
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/assistantthread"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database/paging"
 )
 
 const (
@@ -55,7 +56,9 @@ func (c *Configuration) ListAssistantThreads(ctx context.Context, actor Actor) (
 		return nil, err
 	}
 	// The entries stay in the database: a list shows titles only.
-	rows, err := c.ownThreads(actor).Order(ent.Desc(assistantthread.FieldUpdatedAt)).Limit(assistantThreadsKept).
+	rows, err := c.ownThreads(actor).
+		Order(paging.OrderBy(assistantthread.FieldUpdatedAt, assistantthread.FieldID, paging.Desc, false)).
+		Limit(assistantThreadsKept).
 		Select(assistantthread.FieldID, assistantthread.FieldTitle, assistantthread.FieldUpdatedAt).
 		All(ctx)
 	if err != nil {
@@ -118,7 +121,14 @@ func (c *Configuration) SaveAssistantThread(ctx context.Context, actor Actor, id
 		if err != nil {
 			return nil, err
 		}
-		old, err := c.ownThreads(actor).Order(ent.Desc(assistantthread.FieldUpdatedAt)).Offset(assistantThreadsKept).IDs(ctx)
+		offset, err := paging.ValidateOffset(assistantThreadsKept, paging.MaxPageOffset)
+		if err != nil {
+			return nil, err
+		}
+		old, err := c.ownThreads(actor).
+			Order(paging.OrderBy(assistantthread.FieldUpdatedAt, assistantthread.FieldID, paging.Desc, false)).
+			Modify(paging.ApplyOffset(paging.MaxPageLimit, offset, paging.MaxPageOffset)).
+			IDs(ctx)
 		if err != nil {
 			return nil, err
 		}

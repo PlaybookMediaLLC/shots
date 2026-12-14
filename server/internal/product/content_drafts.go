@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"regexp"
 	"slices"
@@ -25,6 +26,9 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/schema"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/socialset"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/workspacesettings"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database/modifiers"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database/paging"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/draftdoc"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publishing"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/socialplatform"
@@ -668,21 +672,20 @@ func (c *Configuration) CreateContentDraft(ctx context.Context, actor Actor, inp
 	if err := c.authorizeContentDrafts(ctx, actor, true); err != nil {
 		return nil, err
 	}
-	tx, err := c.client.Tx(ctx)
-	if err != nil {
-		return nil, err
-	}
-	defer tx.Rollback()
-	if input.ReleaseID != "" {
-		if _, err := tx.PlatformExec(ctx, `SELECT id FROM organization WHERE id=$1 FOR KEY SHARE`, actor.OrganizationID); err != nil {
-			return nil, err
+	var result *ContentDraftRecord
+	if err := database.WithTx(ctx, c.client, func(tx *ent.Tx) error {
+		if input.ReleaseID != "" {
+			if _, err := tx.PlatformExec(ctx, `SELECT id FROM organization WHERE id=$1 FOR KEY SHARE`, actor.OrganizationID); err != nil {
+				return err
+			}
 		}
-	}
-	result, err := c.createContentDraft(ctx, tx, actor, input)
-	if err != nil {
+		var err error
+		result, err = c.createContentDraft(ctx, tx, actor, input)
+		return err
+	}); err != nil {
 		return nil, err
 	}
-	return result, tx.Commit()
+	return result, nil
 }
 
 // createContentDraft creates a draft in tx, so a caller can hold its own locks
@@ -1142,31 +1145,42 @@ func (c *Configuration) countContentDraftViews(ctx context.Context, orgID string
 			As("draft_post_flags")
 		s.LeftJoin(flags).On(s.C(contentdraft.FieldID), flags.C(scheduledpost.FieldContentDraftID))
 	})
+	joinedFlag := func(alias, col string, wantTrue bool) modifiers.FilterCondition {
+		return func(_ *sql.Selector) (string, error) {
+			if wantTrue {
+				return fmt.Sprintf("COALESCE(%s.%s, FALSE)", alias, col), nil
+			}
+			return fmt.Sprintf("NOT COALESCE(%s.%s, FALSE)", alias, col), nil
+		}
+	}
+	notArchived := modifiers.FilterNEQ(contentdraft.FieldStatus, string(contentdraft.StatusArchived))
 	var rows []countRow
 	err := c.client.ContentDraft.Query().
 		Where(contentdraft.OrganizationID(orgID), setFilter, joinFlags).
 		Aggregate(
-			func(s *sql.Selector) string {
-				return `COUNT(*) FILTER (WHERE ` + s.C(contentdraft.FieldStatus) + ` <> 'archived') AS all_count`
-			},
-			func(s *sql.Selector) string {
-				return `COUNT(*) FILTER (WHERE ` + s.C(contentdraft.FieldStatus) + ` <> 'archived' AND NOT COALESCE(draft_post_flags.has_posted, FALSE) AND NOT COALESCE(draft_post_flags.has_attention, FALSE)) AS drafts_count`
-			},
-			func(s *sql.Selector) string {
-				return `COUNT(*) FILTER (WHERE ` + s.C(contentdraft.FieldStatus) + ` <> 'archived' AND COALESCE(draft_post_flags.has_scheduled, FALSE)) AS scheduled_count`
-			},
-			func(s *sql.Selector) string {
-				return `COUNT(*) FILTER (WHERE ` + s.C(contentdraft.FieldStatus) + ` <> 'archived' AND ` + s.C(contentdraft.FieldReviewStatus) + ` = 'pending') AS in_review_count`
-			},
-			func(s *sql.Selector) string {
-				return `COUNT(*) FILTER (WHERE ` + s.C(contentdraft.FieldStatus) + ` <> 'archived' AND COALESCE(draft_post_flags.has_posted, FALSE)) AS posted_count`
-			},
-			func(s *sql.Selector) string {
-				return `COUNT(*) FILTER (WHERE ` + s.C(contentdraft.FieldStatus) + ` <> 'archived' AND COALESCE(draft_post_flags.has_attention, FALSE)) AS failed_count`
-			},
-			func(s *sql.Selector) string {
-				return `COUNT(*) FILTER (WHERE ` + s.C(contentdraft.FieldStatus) + ` = 'archived') AS archived_count`
-			},
+			ent.As(modifiers.ConditionalCountWhere(notArchived), "all_count"),
+			ent.As(modifiers.ConditionalCountWhere(modifiers.FilterAnd(
+				notArchived,
+				joinedFlag("draft_post_flags", "has_posted", false),
+				joinedFlag("draft_post_flags", "has_attention", false),
+			)), "drafts_count"),
+			ent.As(modifiers.ConditionalCountWhere(modifiers.FilterAnd(
+				notArchived,
+				joinedFlag("draft_post_flags", "has_scheduled", true),
+			)), "scheduled_count"),
+			ent.As(modifiers.ConditionalCountWhere(modifiers.FilterAnd(
+				notArchived,
+				modifiers.FilterEQ(contentdraft.FieldReviewStatus, string(contentdraft.ReviewStatusPending)),
+			)), "in_review_count"),
+			ent.As(modifiers.ConditionalCountWhere(modifiers.FilterAnd(
+				notArchived,
+				joinedFlag("draft_post_flags", "has_posted", true),
+			)), "posted_count"),
+			ent.As(modifiers.ConditionalCountWhere(modifiers.FilterAnd(
+				notArchived,
+				joinedFlag("draft_post_flags", "has_attention", true),
+			)), "failed_count"),
+			ent.As(modifiers.ConditionalCountEQ(contentdraft.FieldStatus, string(contentdraft.StatusArchived)), "archived_count"),
 		).
 		Scan(ctx, &rows)
 	if err != nil {
@@ -1305,6 +1319,25 @@ func (c *Configuration) ListContentDrafts(ctx context.Context, actor Actor, quer
 	if !ok {
 		return nil, invalid("Sort by updated_desc, updated_asc, created_desc, created_asc, or scheduled_asc.")
 	}
+	sortField := order.field
+	sortDir := paging.Asc
+	if order.scheduled {
+		sortField = "scheduled_asc"
+	} else if order.desc {
+		sortDir = paging.Desc
+	}
+	req, err := (paging.PageRequest{
+		Limit:        query.Limit,
+		DefaultLimit: 24,
+		MaxLimit:     100,
+		After:        query.Cursor,
+		SortField:    sortField,
+		SortDir:      sortDir,
+	}).Normalize()
+	if err != nil {
+		return nil, invalid("The page cursor is not valid.")
+	}
+	codec := paging.DefaultCodecFromEnv()
 	filters, setFilter, err := c.draftListFilters(ctx, actor, query)
 	if err != nil {
 		return nil, err
@@ -1317,13 +1350,77 @@ func (c *Configuration) ListContentDrafts(ctx context.Context, actor Actor, quer
 	)
 	var cursorPred func(*sql.Selector)
 	if query.Cursor != "" {
-		at, id, err := decodeTimeCursor(query.Cursor)
+		cursor, err := codec.DecodeOrResolve(query.Cursor, sortField, sortDir, func(id string) (paging.CursorKey, error) {
+			row, err := c.client.ContentDraft.Query().
+				Where(contentdraft.ID(id), contentdraft.OrganizationID(actor.OrganizationID)).
+				Select(
+					contentdraft.FieldID,
+					contentdraft.FieldOrganizationID,
+					contentdraft.FieldSocialSetID,
+					contentdraft.FieldCreatedAt,
+					contentdraft.FieldUpdatedAt,
+				).Only(ctx)
+			if ent.IsNotFound(err) {
+				return paging.CursorKey{}, publishing.ErrNotFound
+			}
+			if err != nil {
+				return paging.CursorKey{}, err
+			}
+			visible, err := contentDraftVisible(ctx, c.client, actor, row)
+			if err != nil {
+				return paging.CursorKey{}, err
+			}
+			if !visible {
+				return paging.CursorKey{}, publishing.ErrNotFound
+			}
+			if order.scheduled {
+				nextAt := unscheduledSentinelTime
+				earliest, err := c.client.ScheduledPost.Query().
+					Where(
+						scheduledpost.OrganizationID(actor.OrganizationID),
+						scheduledpost.ContentDraftID(row.ID),
+						scheduledpost.StatusIn(scheduledpost.StatusSCHEDULED, scheduledpost.StatusPROCESSING),
+					).
+					Select(scheduledpost.FieldScheduledFor).
+					Order(ent.Asc(scheduledpost.FieldScheduledFor)).
+					First(ctx)
+				if err != nil && !ent.IsNotFound(err) {
+					return paging.CursorKey{}, err
+				}
+				if earliest != nil {
+					nextAt = earliest.ScheduledFor
+				}
+				return paging.NewTimeKey(nextAt, row.ID), nil
+			}
+			if order.field == contentdraft.FieldCreatedAt {
+				return paging.NewTimeKey(row.CreatedAt, row.ID), nil
+			}
+			return paging.NewTimeKey(row.UpdatedAt, row.ID), nil
+		})
+		if err != nil && errors.Is(err, paging.ErrInvalidCursor) && !isVersionedCursorToken(query.Cursor) {
+			if at, id, legacyErr := decodeTimeCursor(query.Cursor); legacyErr == nil {
+				cursor = paging.Cursor{
+					SortField: sortField,
+					SortDir:   sortDir,
+					Key:       paging.NewTimeKey(at, id),
+					Legacy:    true,
+				}
+				err = nil
+			}
+		}
 		if err != nil {
+			if errors.Is(err, paging.ErrInvalidCursor) {
+				return nil, invalid("The page cursor is not valid.")
+			}
 			return nil, err
+		}
+		if cursor.Key.Kind != paging.KindTime {
+			return nil, invalid("The page cursor is not valid.")
 		}
 		if order.scheduled {
 			orgID := actor.OrganizationID
-			atUTC := at.UTC()
+			atUTC := cursor.Key.Time.UTC()
+			id := cursor.Key.ID
 			cursorPred = func(s *sql.Selector) {
 				s.Where(sql.P(func(b *sql.Builder) {
 					b.WriteString("(")
@@ -1337,19 +1434,9 @@ func (c *Configuration) ListContentDrafts(ctx context.Context, actor Actor, quer
 					b.WriteString(")")
 				}))
 			}
-		} else if order.desc {
-			cursorPred = func(s *sql.Selector) {
-				s.Where(sql.Or(sql.LT(s.C(order.field), at), sql.And(sql.EQ(s.C(order.field), at), sql.LT(s.C(contentdraft.FieldID), id))))
-			}
 		} else {
-			cursorPred = func(s *sql.Selector) {
-				s.Where(sql.Or(sql.GT(s.C(order.field), at), sql.And(sql.EQ(s.C(order.field), at), sql.GT(s.C(contentdraft.FieldID), id))))
-			}
+			cursorPred = paging.KeysetPredicate(order.field, contentdraft.FieldID, sortDir, cursor.Key, false)
 		}
-	}
-	direction := ent.Asc
-	if order.desc {
-		direction = ent.Desc
 	}
 	// Make independent copies of the shared filters prefix before concurrent appends.
 	pageFilters := append(append([]predicate.ContentDraft(nil), filters...), contentdraft.PinnedAtIsNil())
@@ -1370,9 +1457,9 @@ func (c *Configuration) ListContentDrafts(ctx context.Context, actor Actor, quer
 						}))
 					},
 					ent.Asc(contentdraft.FieldID),
-				).Limit(query.Limit + 1).All(ctx)
+				).Limit(req.FetchLimit()).All(ctx)
 			} else {
-				found, err = rows.Order(direction(order.field), direction(contentdraft.FieldID)).Limit(query.Limit + 1).All(ctx)
+				found, err = rows.Order(paging.OrderBy(order.field, contentdraft.FieldID, sortDir, false)).Limit(req.FetchLimit()).All(ctx)
 			}
 			return err
 		},
@@ -1383,7 +1470,7 @@ func (c *Configuration) ListContentDrafts(ctx context.Context, actor Actor, quer
 			var err error
 			pinned, err = c.client.ContentDraft.Query().Where(pinnedFilters...).
 				Select(contentDraftRecordFields...).
-				Order(ent.Desc(contentdraft.FieldPinnedAt), ent.Desc(contentdraft.FieldID)).Limit(50).All(ctx)
+				Order(paging.OrderBy(contentdraft.FieldPinnedAt, contentdraft.FieldID, paging.Desc, false)).Limit(50).All(ctx)
 			return err
 		})
 		tasks = append(tasks, func(ctx context.Context) error {
@@ -1399,38 +1486,41 @@ func (c *Configuration) ListContentDrafts(ctx context.Context, actor Actor, quer
 		page.Counts = &counts
 		page.FailedCount = counts.Failed
 	}
-	hasMore := len(found) > query.Limit
-	if hasMore {
-		found = found[:query.Limit]
+	fetched := found
+	pageRows := found
+	if len(pageRows) > req.Limit {
+		pageRows = pageRows[:req.Limit]
 	}
-	all := append(append([]*ent.ContentDraft{}, pinned...), found...)
+	all := append(append([]*ent.ContentDraft{}, pinned...), pageRows...)
 	summaries, nextActiveByDraft, err := c.draftPostSummaries(ctx, actor, all)
+	if err != nil {
+		return nil, err
+	}
+	paged, err := paging.BuildPage(codec, req, fetched, func(row *ent.ContentDraft) paging.CursorKey {
+		var value time.Time
+		if order.scheduled {
+			if nextAt, ok := nextActiveByDraft[row.ID]; ok {
+				value = nextAt
+			} else {
+				value = unscheduledSentinelTime
+			}
+		} else if order.field == contentdraft.FieldCreatedAt {
+			value = row.CreatedAt
+		} else {
+			value = row.UpdatedAt
+		}
+		return paging.NewTimeKey(value, row.ID)
+	}, nil)
 	if err != nil {
 		return nil, err
 	}
 	for _, row := range pinned {
 		page.Pinned = append(page.Pinned, summaries(row))
 	}
-	for _, row := range found {
+	for _, row := range paged.Items {
 		page.Items = append(page.Items, summaries(row))
 	}
-	if hasMore && len(found) > 0 {
-		last := found[len(found)-1]
-		var value time.Time
-		if order.scheduled {
-			if nextAt, ok := nextActiveByDraft[last.ID]; ok {
-				value = nextAt
-			} else {
-				value = unscheduledSentinelTime
-			}
-		} else if order.field == contentdraft.FieldCreatedAt {
-			value = last.CreatedAt
-		} else {
-			value = last.UpdatedAt
-		}
-		next := encodeTimeCursor(value, last.ID)
-		page.NextCursor = &next
-	}
+	page.NextCursor = paged.NextCursor
 	return page, nil
 }
 
@@ -1732,65 +1822,68 @@ func (c *Configuration) UpdateContentDraft(ctx context.Context, actor Actor, id 
 	if input.BaseVersion < 1 {
 		return nil, invalid("baseVersion is required.")
 	}
-	tx, err := c.client.Tx(ctx)
-	if err != nil {
-		return nil, err
-	}
-	defer tx.Rollback()
-	if _, err = tx.PlatformExec(ctx, `SELECT id FROM content_draft WHERE id=$1 AND "organizationId"=$2 FOR UPDATE`, id, actor.OrganizationID); err != nil {
-		return nil, err
-	}
-	previous, err := visibleContentDraft(ctx, tx.Client(), actor, id)
-	if err != nil {
-		return nil, err
-	}
-	if input.Discussions != nil {
-		if _, err := contentDraftDiscussions(*input.Discussions); err != nil {
-			return nil, err
+	var (
+		previous *ent.ContentDraft
+		row      *ent.ContentDraft
+	)
+	if err := database.WithTx(ctx, c.client, func(tx *ent.Tx) error {
+		if _, err := tx.PlatformExec(ctx, `SELECT id FROM content_draft WHERE id=$1 AND "organizationId"=$2 FOR UPDATE`, id, actor.OrganizationID); err != nil {
+			return err
 		}
-		kept, err := keepOthersComments(ctx, tx, actor, previous.Discussions, *input.Discussions)
+		var err error
+		previous, err = visibleContentDraft(ctx, tx.Client(), actor, id)
 		if err != nil {
-			return nil, err
+			return err
 		}
-		input.Discussions = &kept
-		if err = recordDiscussionActivity(ctx, tx, actor, previous, *input.Discussions); err != nil {
-			return nil, err
+		if input.Discussions != nil {
+			if _, err := contentDraftDiscussions(*input.Discussions); err != nil {
+				return err
+			}
+			kept, err := keepOthersComments(ctx, tx, actor, previous.Discussions, *input.Discussions)
+			if err != nil {
+				return err
+			}
+			input.Discussions = &kept
+			if err = recordDiscussionActivity(ctx, tx, actor, previous, *input.Discussions); err != nil {
+				return err
+			}
 		}
-	}
-	// The version check and the write are one statement, so two writers based
-	// on the same version can never both succeed.
-	update := tx.ContentDraft.Update().Where(contentdraft.ID(id), contentdraft.OrganizationID(actor.OrganizationID),
-		contentdraft.Version(input.BaseVersion)).AddVersion(1).SetNillableUpdatedByUserID(projectActor(actor))
-	if err := c.applyContentDraftUpdate(ctx, tx, actor, previous, update, input); err != nil {
-		return nil, err
-	}
-	count, err := update.Save(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if count == 0 {
-		return nil, contentDraftMiss(ctx, tx, actor, id)
-	}
-	row, err := tx.ContentDraft.Get(ctx, id)
-	if err != nil {
-		return nil, err
-	}
-	if input.Body != nil || input.PlatformVersions != nil {
-		if err := rememberDraftMentions(ctx, tx, row); err != nil {
-			return nil, err
+		// The version check and the write are one statement, so two writers based
+		// on the same version can never both succeed.
+		update := tx.ContentDraft.Update().Where(contentdraft.ID(id), contentdraft.OrganizationID(actor.OrganizationID),
+			contentdraft.Version(input.BaseVersion)).AddVersion(1).SetNillableUpdatedByUserID(projectActor(actor))
+		if err := c.applyContentDraftUpdate(ctx, tx, actor, previous, update, input); err != nil {
+			return err
 		}
-	}
-	if err := recordContentDraftRevision(ctx, tx, actor, row, false, "edit"); err != nil {
-		return nil, err
-	}
-	if err := appendConfigurationAudit(ctx, tx, actor, "product.content_draft_updated", "content_draft", id,
-		draftChangeMetadata(previous, row)); err != nil {
-		return nil, err
-	}
-	if err := emitDraftChanges(ctx, tx, previous, row); err != nil {
-		return nil, err
-	}
-	if err := tx.Commit(); err != nil {
+		count, err := update.Save(ctx)
+		if err != nil {
+			return err
+		}
+		if count == 0 {
+			return contentDraftMiss(ctx, tx, actor, id)
+		}
+		updated, err := tx.ContentDraft.Get(ctx, id)
+		if err != nil {
+			return err
+		}
+		if input.Body != nil || input.PlatformVersions != nil {
+			if err := rememberDraftMentions(ctx, tx, updated); err != nil {
+				return err
+			}
+		}
+		if err := recordContentDraftRevision(ctx, tx, actor, updated, false, "edit"); err != nil {
+			return err
+		}
+		if err := appendConfigurationAudit(ctx, tx, actor, "product.content_draft_updated", "content_draft", id,
+			draftChangeMetadata(previous, updated)); err != nil {
+			return err
+		}
+		if err := emitDraftChanges(ctx, tx, previous, updated); err != nil {
+			return err
+		}
+		row = updated.Unwrap()
+		return nil
+	}); err != nil {
 		return nil, err
 	}
 	if row.CollabGeneration != previous.CollabGeneration {
@@ -1866,39 +1959,33 @@ func (c *Configuration) DeleteContentDraftAtVersion(ctx context.Context, actor A
 	if _, err := c.loadDraft(ctx, actor, id); err != nil {
 		return err
 	}
-	tx, err := c.client.Tx(ctx)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	if _, err = tx.PlatformExec(ctx, `SELECT id FROM content_draft WHERE id=$1 AND "organizationId"=$2 FOR UPDATE`, id, actor.OrganizationID); err != nil {
-		return err
-	}
-	existing, err := visibleContentDraft(ctx, tx.Client(), actor, id)
-	if err != nil {
-		return err
-	}
-	if version > 0 && (existing.Version != version || existing.CalendarVersion != calendarVersion) {
-		return conflict("This draft changed. Reload before deleting.")
-	}
-	count, err := tx.ContentDraft.Delete().Where(contentdraft.ID(id), contentdraft.OrganizationID(actor.OrganizationID)).Exec(ctx)
-	if ent.IsConstraintError(err) {
-		// Its scheduled posts keep the draft they came from.
-		return conflict("This draft has scheduled posts. Archive it instead.")
-	}
-	if err != nil {
-		return err
-	}
-	if count == 0 {
-		return publishing.ErrNotFound
-	}
-	if err := appendConfigurationAudit(ctx, tx, actor, "product.content_draft_deleted", "content_draft", id); err != nil {
-		return err
-	}
-	if err := emitDraftEvent(ctx, tx, existing, webhooks.DraftDeleted, nil); err != nil {
-		return err
-	}
-	if err := tx.Commit(); err != nil {
+	if err := database.WithTx(ctx, c.client, func(tx *ent.Tx) error {
+		if _, err := tx.PlatformExec(ctx, `SELECT id FROM content_draft WHERE id=$1 AND "organizationId"=$2 FOR UPDATE`, id, actor.OrganizationID); err != nil {
+			return err
+		}
+		existing, err := visibleContentDraft(ctx, tx.Client(), actor, id)
+		if err != nil {
+			return err
+		}
+		if version > 0 && (existing.Version != version || existing.CalendarVersion != calendarVersion) {
+			return conflict("This draft changed. Reload before deleting.")
+		}
+		count, err := tx.ContentDraft.Delete().Where(contentdraft.ID(id), contentdraft.OrganizationID(actor.OrganizationID)).Exec(ctx)
+		if ent.IsConstraintError(err) {
+			// Its scheduled posts keep the draft they came from.
+			return conflict("This draft has scheduled posts. Archive it instead.")
+		}
+		if err != nil {
+			return err
+		}
+		if count == 0 {
+			return publishing.ErrNotFound
+		}
+		if err := appendConfigurationAudit(ctx, tx, actor, "product.content_draft_deleted", "content_draft", id); err != nil {
+			return err
+		}
+		return emitDraftEvent(ctx, tx, existing, webhooks.DraftDeleted, nil)
+	}); err != nil {
 		return err
 	}
 	c.collabAccessChanged(ctx, actor.OrganizationID)

@@ -13,6 +13,7 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentdrafttag"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/socialset"
 )
 
 // ContentDraftTagCreate is the builder for creating a ContentDraftTag entity.
@@ -73,6 +74,11 @@ func (_c *ContentDraftTagCreate) SetNillableCreatedAt(v *time.Time) *ContentDraf
 func (_c *ContentDraftTagCreate) SetID(v string) *ContentDraftTagCreate {
 	_c.mutation.SetID(v)
 	return _c
+}
+
+// SetSocialSet sets the "social_set" edge to the SocialSet entity.
+func (_c *ContentDraftTagCreate) SetSocialSet(v *SocialSet) *ContentDraftTagCreate {
+	return _c.SetSocialSetID(v.ID)
 }
 
 // Mutation returns the ContentDraftTagMutation object of the builder.
@@ -143,6 +149,9 @@ func (_c *ContentDraftTagCreate) check() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
 		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "ContentDraftTag.created_at"`)}
 	}
+	if len(_c.mutation.SocialSetIDs()) == 0 {
+		return &ValidationError{Name: "social_set", err: errors.New(`ent: missing required edge "ContentDraftTag.social_set"`)}
+	}
 	return nil
 }
 
@@ -183,10 +192,6 @@ func (_c *ContentDraftTagCreate) createSpec() (*ContentDraftTag, *sqlgraph.Creat
 		_spec.SetField(contentdrafttag.FieldOrganizationID, field.TypeString, value)
 		_node.OrganizationID = value
 	}
-	if value, ok := _c.mutation.SocialSetID(); ok {
-		_spec.SetField(contentdrafttag.FieldSocialSetID, field.TypeString, value)
-		_node.SocialSetID = value
-	}
 	if value, ok := _c.mutation.Name(); ok {
 		_spec.SetField(contentdrafttag.FieldName, field.TypeString, value)
 		_node.Name = value
@@ -198,6 +203,23 @@ func (_c *ContentDraftTagCreate) createSpec() (*ContentDraftTag, *sqlgraph.Creat
 	if value, ok := _c.mutation.CreatedAt(); ok {
 		_spec.SetField(contentdrafttag.FieldCreatedAt, field.TypeTime, value)
 		_node.CreatedAt = value
+	}
+	if nodes := _c.mutation.SocialSetIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   contentdrafttag.SocialSetTable,
+			Columns: []string{contentdrafttag.SocialSetColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(socialset.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.SocialSetID = nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
 	}
 	return _node, _spec
 }

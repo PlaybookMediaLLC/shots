@@ -4,6 +4,7 @@ package ent
 
 import (
 	"context"
+	"database/sql/driver"
 	"errors"
 	"fmt"
 	"math"
@@ -13,18 +14,23 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/docsourceconnection"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/docsyncbinding"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/docsyncitem"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
 )
 
 // DocSyncBindingQuery is the builder for querying DocSyncBinding entities.
 type DocSyncBindingQuery struct {
 	config
-	ctx        *QueryContext
-	order      []docsyncbinding.OrderOption
-	inters     []Interceptor
-	predicates []predicate.DocSyncBinding
-	modifiers  []func(*sql.Selector)
+	ctx            *QueryContext
+	order          []docsyncbinding.OrderOption
+	inters         []Interceptor
+	predicates     []predicate.DocSyncBinding
+	withConnection *DocSourceConnectionQuery
+	withItems      *DocSyncItemQuery
+	modifiers      []func(*sql.Selector)
+	withNamedItems map[string]*DocSyncItemQuery
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -59,6 +65,50 @@ func (_q *DocSyncBindingQuery) Unique(unique bool) *DocSyncBindingQuery {
 func (_q *DocSyncBindingQuery) Order(o ...docsyncbinding.OrderOption) *DocSyncBindingQuery {
 	_q.order = append(_q.order, o...)
 	return _q
+}
+
+// QueryConnection chains the current query on the "connection" edge.
+func (_q *DocSyncBindingQuery) QueryConnection() *DocSourceConnectionQuery {
+	query := (&DocSourceConnectionClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(docsyncbinding.Table, docsyncbinding.FieldID, selector),
+			sqlgraph.To(docsourceconnection.Table, docsourceconnection.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, docsyncbinding.ConnectionTable, docsyncbinding.ConnectionColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryItems chains the current query on the "items" edge.
+func (_q *DocSyncBindingQuery) QueryItems() *DocSyncItemQuery {
+	query := (&DocSyncItemClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(docsyncbinding.Table, docsyncbinding.FieldID, selector),
+			sqlgraph.To(docsyncitem.Table, docsyncitem.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, docsyncbinding.ItemsTable, docsyncbinding.ItemsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
 }
 
 // First returns the first DocSyncBinding entity from the query.
@@ -248,16 +298,40 @@ func (_q *DocSyncBindingQuery) Clone() *DocSyncBindingQuery {
 		return nil
 	}
 	return &DocSyncBindingQuery{
-		config:     _q.config,
-		ctx:        _q.ctx.Clone(),
-		order:      append([]docsyncbinding.OrderOption{}, _q.order...),
-		inters:     append([]Interceptor{}, _q.inters...),
-		predicates: append([]predicate.DocSyncBinding{}, _q.predicates...),
+		config:         _q.config,
+		ctx:            _q.ctx.Clone(),
+		order:          append([]docsyncbinding.OrderOption{}, _q.order...),
+		inters:         append([]Interceptor{}, _q.inters...),
+		predicates:     append([]predicate.DocSyncBinding{}, _q.predicates...),
+		withConnection: _q.withConnection.Clone(),
+		withItems:      _q.withItems.Clone(),
 		// clone intermediate query.
 		sql:       _q.sql.Clone(),
 		path:      _q.path,
 		modifiers: append([]func(*sql.Selector){}, _q.modifiers...),
 	}
+}
+
+// WithConnection tells the query-builder to eager-load the nodes that are connected to
+// the "connection" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *DocSyncBindingQuery) WithConnection(opts ...func(*DocSourceConnectionQuery)) *DocSyncBindingQuery {
+	query := (&DocSourceConnectionClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withConnection = query
+	return _q
+}
+
+// WithItems tells the query-builder to eager-load the nodes that are connected to
+// the "items" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *DocSyncBindingQuery) WithItems(opts ...func(*DocSyncItemQuery)) *DocSyncBindingQuery {
+	query := (&DocSyncItemClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withItems = query
+	return _q
 }
 
 // GroupBy is used to group vertices by one or more fields/columns.
@@ -342,8 +416,12 @@ func (_q *DocSyncBindingQuery) prepareQuery(ctx context.Context) error {
 
 func (_q *DocSyncBindingQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*DocSyncBinding, error) {
 	var (
-		nodes = []*DocSyncBinding{}
-		_spec = _q.querySpec()
+		nodes       = []*DocSyncBinding{}
+		_spec       = _q.querySpec()
+		loadedTypes = [2]bool{
+			_q.withConnection != nil,
+			_q.withItems != nil,
+		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
 		return (*DocSyncBinding).scanValues(nil, columns)
@@ -351,6 +429,7 @@ func (_q *DocSyncBindingQuery) sqlAll(ctx context.Context, hooks ...queryHook) (
 	_spec.Assign = func(columns []string, values []any) error {
 		node := &DocSyncBinding{config: _q.config}
 		nodes = append(nodes, node)
+		node.Edges.loadedTypes = loadedTypes
 		return node.assignValues(columns, values)
 	}
 	if len(_q.modifiers) > 0 {
@@ -365,7 +444,87 @@ func (_q *DocSyncBindingQuery) sqlAll(ctx context.Context, hooks ...queryHook) (
 	if len(nodes) == 0 {
 		return nodes, nil
 	}
+	if query := _q.withConnection; query != nil {
+		if err := _q.loadConnection(ctx, query, nodes, nil,
+			func(n *DocSyncBinding, e *DocSourceConnection) { n.Edges.Connection = e }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withItems; query != nil {
+		if err := _q.loadItems(ctx, query, nodes,
+			func(n *DocSyncBinding) { n.Edges.Items = []*DocSyncItem{} },
+			func(n *DocSyncBinding, e *DocSyncItem) { n.Edges.Items = append(n.Edges.Items, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedItems {
+		if err := _q.loadItems(ctx, query, nodes,
+			func(n *DocSyncBinding) { n.appendNamedItems(name) },
+			func(n *DocSyncBinding, e *DocSyncItem) { n.appendNamedItems(name, e) }); err != nil {
+			return nil, err
+		}
+	}
 	return nodes, nil
+}
+
+func (_q *DocSyncBindingQuery) loadConnection(ctx context.Context, query *DocSourceConnectionQuery, nodes []*DocSyncBinding, init func(*DocSyncBinding), assign func(*DocSyncBinding, *DocSourceConnection)) error {
+	ids := make([]string, 0, len(nodes))
+	nodeids := make(map[string][]*DocSyncBinding)
+	for i := range nodes {
+		fk := nodes[i].ConnectionID
+		if _, ok := nodeids[fk]; !ok {
+			ids = append(ids, fk)
+		}
+		nodeids[fk] = append(nodeids[fk], nodes[i])
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	query.Where(docsourceconnection.IDIn(ids...))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		nodes, ok := nodeids[n.ID]
+		if !ok {
+			return fmt.Errorf(`unexpected foreign-key "connection_id" returned %v`, n.ID)
+		}
+		for i := range nodes {
+			assign(nodes[i], n)
+		}
+	}
+	return nil
+}
+func (_q *DocSyncBindingQuery) loadItems(ctx context.Context, query *DocSyncItemQuery, nodes []*DocSyncBinding, init func(*DocSyncBinding), assign func(*DocSyncBinding, *DocSyncItem)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*DocSyncBinding)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(docsyncitem.FieldBindingID)
+	}
+	query.Where(predicate.DocSyncItem(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(docsyncbinding.ItemsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.BindingID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "binding_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
 }
 
 func (_q *DocSyncBindingQuery) sqlCount(ctx context.Context) (int, error) {
@@ -395,6 +554,9 @@ func (_q *DocSyncBindingQuery) querySpec() *sqlgraph.QuerySpec {
 			if fields[i] != docsyncbinding.FieldID {
 				_spec.Node.Columns = append(_spec.Node.Columns, fields[i])
 			}
+		}
+		if _q.withConnection != nil {
+			_spec.Node.AddColumnOnce(docsyncbinding.FieldConnectionID)
 		}
 	}
 	if ps := _q.predicates; len(ps) > 0 {
@@ -485,6 +647,20 @@ func (_q *DocSyncBindingQuery) ForShare(opts ...sql.LockOption) *DocSyncBindingQ
 func (_q *DocSyncBindingQuery) Modify(modifiers ...func(s *sql.Selector)) *DocSyncBindingSelect {
 	_q.modifiers = append(_q.modifiers, modifiers...)
 	return _q.Select()
+}
+
+// WithNamedItems tells the query-builder to eager-load the nodes that are connected to the "items"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *DocSyncBindingQuery) WithNamedItems(name string, opts ...func(*DocSyncItemQuery)) *DocSyncBindingQuery {
+	query := (&DocSyncItemClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedItems == nil {
+		_q.withNamedItems = make(map[string]*DocSyncItemQuery)
+	}
+	_q.withNamedItems[name] = query
+	return _q
 }
 
 // DocSyncBindingGroupBy is the group-by builder for DocSyncBinding entities.

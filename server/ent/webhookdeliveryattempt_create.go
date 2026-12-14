@@ -12,6 +12,7 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/webhookdelivery"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/webhookdeliveryattempt"
 )
 
@@ -93,6 +94,11 @@ func (_c *WebhookDeliveryAttemptCreate) SetID(v string) *WebhookDeliveryAttemptC
 	return _c
 }
 
+// SetDelivery sets the "delivery" edge to the WebhookDelivery entity.
+func (_c *WebhookDeliveryAttemptCreate) SetDelivery(v *WebhookDelivery) *WebhookDeliveryAttemptCreate {
+	return _c.SetDeliveryID(v.ID)
+}
+
 // Mutation returns the WebhookDeliveryAttemptMutation object of the builder.
 func (_c *WebhookDeliveryAttemptCreate) Mutation() *WebhookDeliveryAttemptMutation {
 	return _c.mutation
@@ -150,6 +156,9 @@ func (_c *WebhookDeliveryAttemptCreate) check() error {
 			return &ValidationError{Name: "outcome", err: fmt.Errorf(`ent: validator failed for field "WebhookDeliveryAttempt.outcome": %w`, err)}
 		}
 	}
+	if len(_c.mutation.DeliveryIDs()) == 0 {
+		return &ValidationError{Name: "delivery", err: errors.New(`ent: missing required edge "WebhookDeliveryAttempt.delivery"`)}
+	}
 	return nil
 }
 
@@ -190,10 +199,6 @@ func (_c *WebhookDeliveryAttemptCreate) createSpec() (*WebhookDeliveryAttempt, *
 		_spec.SetField(webhookdeliveryattempt.FieldOrganizationID, field.TypeString, value)
 		_node.OrganizationID = value
 	}
-	if value, ok := _c.mutation.DeliveryID(); ok {
-		_spec.SetField(webhookdeliveryattempt.FieldDeliveryID, field.TypeString, value)
-		_node.DeliveryID = value
-	}
 	if value, ok := _c.mutation.AttemptNumber(); ok {
 		_spec.SetField(webhookdeliveryattempt.FieldAttemptNumber, field.TypeInt, value)
 		_node.AttemptNumber = value
@@ -217,6 +222,23 @@ func (_c *WebhookDeliveryAttemptCreate) createSpec() (*WebhookDeliveryAttempt, *
 	if value, ok := _c.mutation.ErrorClass(); ok {
 		_spec.SetField(webhookdeliveryattempt.FieldErrorClass, field.TypeString, value)
 		_node.ErrorClass = &value
+	}
+	if nodes := _c.mutation.DeliveryIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   webhookdeliveryattempt.DeliveryTable,
+			Columns: []string{webhookdeliveryattempt.DeliveryColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(webhookdelivery.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.DeliveryID = nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
 	}
 	return _node, _spec
 }

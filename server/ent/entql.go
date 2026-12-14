@@ -5280,6 +5280,270 @@ var schemaGraph = func() *sqlgraph.Schema {
 		"CreativeVariant",
 	)
 	graph.MustAddE(
+		"campaign_assets",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   asset.CampaignAssetsTable,
+			Columns: []string{asset.CampaignAssetsColumn},
+			Bidi:    false,
+		},
+		"Asset",
+		"CampaignAsset",
+	)
+	graph.MustAddE(
+		"surface_captures",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   asset.SurfaceCapturesTable,
+			Columns: []string{asset.SurfaceCapturesColumn},
+			Bidi:    false,
+		},
+		"Asset",
+		"SurfaceCapture",
+	)
+	graph.MustAddE(
+		"scheduled_posts",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   asset.ScheduledPostsTable,
+			Columns: []string{asset.ScheduledPostsColumn},
+			Bidi:    false,
+		},
+		"Asset",
+		"ScheduledPost",
+	)
+	graph.MustAddE(
+		"deliveries",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   auditdrain.DeliveriesTable,
+			Columns: []string{auditdrain.DeliveriesColumn},
+			Bidi:    false,
+		},
+		"AuditDrain",
+		"AuditDrainDelivery",
+	)
+	graph.MustAddE(
+		"drain",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   auditdraindelivery.DrainTable,
+			Columns: []string{auditdraindelivery.DrainColumn},
+			Bidi:    false,
+		},
+		"AuditDrainDelivery",
+		"AuditDrain",
+	)
+	graph.MustAddE(
+		"outbox",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   auditdraindelivery.OutboxTable,
+			Columns: []string{auditdraindelivery.OutboxColumn},
+			Bidi:    false,
+		},
+		"AuditDrainDelivery",
+		"AuditOutbox",
+	)
+	graph.MustAddE(
+		"outbox",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   auditlog.OutboxTable,
+			Columns: []string{auditlog.OutboxColumn},
+			Bidi:    false,
+		},
+		"AuditLog",
+		"AuditOutbox",
+	)
+	graph.MustAddE(
+		"audit_log",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: true,
+			Table:   auditoutbox.AuditLogTable,
+			Columns: []string{auditoutbox.AuditLogColumn},
+			Bidi:    false,
+		},
+		"AuditOutbox",
+		"AuditLog",
+	)
+	graph.MustAddE(
+		"deliveries",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   auditoutbox.DeliveriesTable,
+			Columns: []string{auditoutbox.DeliveriesColumn},
+			Bidi:    false,
+		},
+		"AuditOutbox",
+		"AuditDrainDelivery",
+	)
+	graph.MustAddE(
+		"release",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   campaign.ReleaseTable,
+			Columns: []string{campaign.ReleaseColumn},
+			Bidi:    false,
+		},
+		"Campaign",
+		"Release",
+	)
+	graph.MustAddE(
+		"product_surface",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   campaign.ProductSurfaceTable,
+			Columns: []string{campaign.ProductSurfaceColumn},
+			Bidi:    false,
+		},
+		"Campaign",
+		"ProductSurface",
+	)
+	graph.MustAddE(
+		"angles",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   campaign.AnglesTable,
+			Columns: []string{campaign.AnglesColumn},
+			Bidi:    false,
+		},
+		"Campaign",
+		"ContentAngle",
+	)
+	graph.MustAddE(
+		"posts",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   campaign.PostsTable,
+			Columns: []string{campaign.PostsColumn},
+			Bidi:    false,
+		},
+		"Campaign",
+		"CampaignPost",
+	)
+	graph.MustAddE(
+		"assets",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   campaign.AssetsTable,
+			Columns: []string{campaign.AssetsColumn},
+			Bidi:    false,
+		},
+		"Campaign",
+		"CampaignAsset",
+	)
+	graph.MustAddE(
+		"content_drafts",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   campaign.ContentDraftsTable,
+			Columns: []string{campaign.ContentDraftsColumn},
+			Bidi:    false,
+		},
+		"Campaign",
+		"ContentDraft",
+	)
+	graph.MustAddE(
+		"campaign",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   campaignasset.CampaignTable,
+			Columns: []string{campaignasset.CampaignColumn},
+			Bidi:    false,
+		},
+		"CampaignAsset",
+		"Campaign",
+	)
+	graph.MustAddE(
+		"asset",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   campaignasset.AssetTable,
+			Columns: []string{campaignasset.AssetColumn},
+			Bidi:    false,
+		},
+		"CampaignAsset",
+		"Asset",
+	)
+	graph.MustAddE(
+		"campaign",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   campaignpost.CampaignTable,
+			Columns: []string{campaignpost.CampaignColumn},
+			Bidi:    false,
+		},
+		"CampaignPost",
+		"Campaign",
+	)
+	graph.MustAddE(
+		"angle",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   campaignpost.AngleTable,
+			Columns: []string{campaignpost.AngleColumn},
+			Bidi:    false,
+		},
+		"CampaignPost",
+		"ContentAngle",
+	)
+	graph.MustAddE(
+		"creative_variant",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   campaignpost.CreativeVariantTable,
+			Columns: []string{campaignpost.CreativeVariantColumn},
+			Bidi:    false,
+		},
+		"CampaignPost",
+		"CreativeVariant",
+	)
+	graph.MustAddE(
+		"scheduled_post",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: true,
+			Table:   campaignpost.ScheduledPostTable,
+			Columns: []string{campaignpost.ScheduledPostColumn},
+			Bidi:    false,
+		},
+		"CampaignPost",
+		"ScheduledPost",
+	)
+	graph.MustAddE(
+		"content_drafts",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   campaignpost.ContentDraftsTable,
+			Columns: []string{campaignpost.ContentDraftsColumn},
+			Bidi:    false,
+		},
+		"CampaignPost",
+		"ContentDraft",
+	)
+	graph.MustAddE(
 		"scheduled_posts",
 		&sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
@@ -5290,6 +5554,258 @@ var schemaGraph = func() *sqlgraph.Schema {
 		},
 		"ChannelConnection",
 		"ScheduledPost",
+	)
+	graph.MustAddE(
+		"social_set",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   channelconnection.SocialSetTable,
+			Columns: []string{channelconnection.SocialSetColumn},
+			Bidi:    false,
+		},
+		"ChannelConnection",
+		"SocialSet",
+	)
+	graph.MustAddE(
+		"support_set",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   claimsupport.SupportSetTable,
+			Columns: []string{claimsupport.SupportSetColumn},
+			Bidi:    false,
+		},
+		"ClaimSupport",
+		"ClaimSupportSet",
+	)
+	graph.MustAddE(
+		"evidence_version",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   claimsupport.EvidenceVersionTable,
+			Columns: []string{claimsupport.EvidenceVersionColumn},
+			Bidi:    false,
+		},
+		"ClaimSupport",
+		"EvidenceVersion",
+	)
+	graph.MustAddE(
+		"claim_version",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   claimsupportset.ClaimVersionTable,
+			Columns: []string{claimsupportset.ClaimVersionColumn},
+			Bidi:    false,
+		},
+		"ClaimSupportSet",
+		"ReleaseClaimVersion",
+	)
+	graph.MustAddE(
+		"supports",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   claimsupportset.SupportsTable,
+			Columns: []string{claimsupportset.SupportsColumn},
+			Bidi:    false,
+		},
+		"ClaimSupportSet",
+		"ClaimSupport",
+	)
+	graph.MustAddE(
+		"verifications",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   claimsupportset.VerificationsTable,
+			Columns: []string{claimsupportset.VerificationsColumn},
+			Bidi:    false,
+		},
+		"ClaimSupportSet",
+		"ClaimVerification",
+	)
+	graph.MustAddE(
+		"kit_artifact_claims",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   claimsupportset.KitArtifactClaimsTable,
+			Columns: []string{claimsupportset.KitArtifactClaimsColumn},
+			Bidi:    false,
+		},
+		"ClaimSupportSet",
+		"KitArtifactClaim",
+	)
+	graph.MustAddE(
+		"claim_version",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   claimverification.ClaimVersionTable,
+			Columns: []string{claimverification.ClaimVersionColumn},
+			Bidi:    false,
+		},
+		"ClaimVerification",
+		"ReleaseClaimVersion",
+	)
+	graph.MustAddE(
+		"support_set",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   claimverification.SupportSetTable,
+			Columns: []string{claimverification.SupportSetColumn},
+			Bidi:    false,
+		},
+		"ClaimVerification",
+		"ClaimSupportSet",
+	)
+	graph.MustAddE(
+		"kit_artifact_claims",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   claimverification.KitArtifactClaimsTable,
+			Columns: []string{claimverification.KitArtifactClaimsColumn},
+			Bidi:    false,
+		},
+		"ClaimVerification",
+		"KitArtifactClaim",
+	)
+	graph.MustAddE(
+		"campaign",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   contentangle.CampaignTable,
+			Columns: []string{contentangle.CampaignColumn},
+			Bidi:    false,
+		},
+		"ContentAngle",
+		"Campaign",
+	)
+	graph.MustAddE(
+		"posts",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   contentangle.PostsTable,
+			Columns: []string{contentangle.PostsColumn},
+			Bidi:    false,
+		},
+		"ContentAngle",
+		"CampaignPost",
+	)
+	graph.MustAddE(
+		"social_set",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   contentdraft.SocialSetTable,
+			Columns: []string{contentdraft.SocialSetColumn},
+			Bidi:    false,
+		},
+		"ContentDraft",
+		"SocialSet",
+	)
+	graph.MustAddE(
+		"campaign",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   contentdraft.CampaignTable,
+			Columns: []string{contentdraft.CampaignColumn},
+			Bidi:    false,
+		},
+		"ContentDraft",
+		"Campaign",
+	)
+	graph.MustAddE(
+		"release",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   contentdraft.ReleaseTable,
+			Columns: []string{contentdraft.ReleaseColumn},
+			Bidi:    false,
+		},
+		"ContentDraft",
+		"Release",
+	)
+	graph.MustAddE(
+		"campaign_post",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   contentdraft.CampaignPostTable,
+			Columns: []string{contentdraft.CampaignPostColumn},
+			Bidi:    false,
+		},
+		"ContentDraft",
+		"CampaignPost",
+	)
+	graph.MustAddE(
+		"revisions",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   contentdraft.RevisionsTable,
+			Columns: []string{contentdraft.RevisionsColumn},
+			Bidi:    false,
+		},
+		"ContentDraft",
+		"ContentDraftRevision",
+	)
+	graph.MustAddE(
+		"scheduled_posts",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   contentdraft.ScheduledPostsTable,
+			Columns: []string{contentdraft.ScheduledPostsColumn},
+			Bidi:    false,
+		},
+		"ContentDraft",
+		"ScheduledPost",
+	)
+	graph.MustAddE(
+		"social_set",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   contentdraftfinisher.SocialSetTable,
+			Columns: []string{contentdraftfinisher.SocialSetColumn},
+			Bidi:    false,
+		},
+		"ContentDraftFinisher",
+		"SocialSet",
+	)
+	graph.MustAddE(
+		"content_draft",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   contentdraftrevision.ContentDraftTable,
+			Columns: []string{contentdraftrevision.ContentDraftColumn},
+			Bidi:    false,
+		},
+		"ContentDraftRevision",
+		"ContentDraft",
+	)
+	graph.MustAddE(
+		"social_set",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   contentdrafttag.SocialSetTable,
+			Columns: []string{contentdrafttag.SocialSetColumn},
+			Bidi:    false,
+		},
+		"ContentDraftTag",
+		"SocialSet",
 	)
 	graph.MustAddE(
 		"source_asset",
@@ -5316,6 +5832,582 @@ var schemaGraph = func() *sqlgraph.Schema {
 		"Approval",
 	)
 	graph.MustAddE(
+		"release",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   creativevariant.ReleaseTable,
+			Columns: []string{creativevariant.ReleaseColumn},
+			Bidi:    false,
+		},
+		"CreativeVariant",
+		"Release",
+	)
+	graph.MustAddE(
+		"campaign_posts",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   creativevariant.CampaignPostsTable,
+			Columns: []string{creativevariant.CampaignPostsColumn},
+			Bidi:    false,
+		},
+		"CreativeVariant",
+		"CampaignPost",
+	)
+	graph.MustAddE(
+		"scheduled_posts",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   creativevariant.ScheduledPostsTable,
+			Columns: []string{creativevariant.ScheduledPostsColumn},
+			Bidi:    false,
+		},
+		"CreativeVariant",
+		"ScheduledPost",
+	)
+	graph.MustAddE(
+		"bindings",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   docsourceconnection.BindingsTable,
+			Columns: []string{docsourceconnection.BindingsColumn},
+			Bidi:    false,
+		},
+		"DocSourceConnection",
+		"DocSyncBinding",
+	)
+	graph.MustAddE(
+		"items",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   docsourceconnection.ItemsTable,
+			Columns: []string{docsourceconnection.ItemsColumn},
+			Bidi:    false,
+		},
+		"DocSourceConnection",
+		"DocSyncItem",
+	)
+	graph.MustAddE(
+		"connection",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   docsyncbinding.ConnectionTable,
+			Columns: []string{docsyncbinding.ConnectionColumn},
+			Bidi:    false,
+		},
+		"DocSyncBinding",
+		"DocSourceConnection",
+	)
+	graph.MustAddE(
+		"items",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   docsyncbinding.ItemsTable,
+			Columns: []string{docsyncbinding.ItemsColumn},
+			Bidi:    false,
+		},
+		"DocSyncBinding",
+		"DocSyncItem",
+	)
+	graph.MustAddE(
+		"item",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   docsyncconflict.ItemTable,
+			Columns: []string{docsyncconflict.ItemColumn},
+			Bidi:    false,
+		},
+		"DocSyncConflict",
+		"DocSyncItem",
+	)
+	graph.MustAddE(
+		"binding",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   docsyncitem.BindingTable,
+			Columns: []string{docsyncitem.BindingColumn},
+			Bidi:    false,
+		},
+		"DocSyncItem",
+		"DocSyncBinding",
+	)
+	graph.MustAddE(
+		"connection",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   docsyncitem.ConnectionTable,
+			Columns: []string{docsyncitem.ConnectionColumn},
+			Bidi:    false,
+		},
+		"DocSyncItem",
+		"DocSourceConnection",
+	)
+	graph.MustAddE(
+		"conflicts",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   docsyncitem.ConflictsTable,
+			Columns: []string{docsyncitem.ConflictsColumn},
+			Bidi:    false,
+		},
+		"DocSyncItem",
+		"DocSyncConflict",
+	)
+	graph.MustAddE(
+		"evidence_version",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   evidenceclearance.EvidenceVersionTable,
+			Columns: []string{evidenceclearance.EvidenceVersionColumn},
+			Bidi:    false,
+		},
+		"EvidenceClearance",
+		"EvidenceVersion",
+	)
+	graph.MustAddE(
+		"versions",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   evidencesource.VersionsTable,
+			Columns: []string{evidencesource.VersionsColumn},
+			Bidi:    false,
+		},
+		"EvidenceSource",
+		"EvidenceVersion",
+	)
+	graph.MustAddE(
+		"current_version",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: false,
+			Table:   evidencesource.CurrentVersionTable,
+			Columns: []string{evidencesource.CurrentVersionColumn},
+			Bidi:    false,
+		},
+		"EvidenceSource",
+		"EvidenceVersion",
+	)
+	graph.MustAddE(
+		"kit_source_pins",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   evidencesource.KitSourcePinsTable,
+			Columns: []string{evidencesource.KitSourcePinsColumn},
+			Bidi:    false,
+		},
+		"EvidenceSource",
+		"KitSourcePin",
+	)
+	graph.MustAddE(
+		"source",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   evidenceversion.SourceTable,
+			Columns: []string{evidenceversion.SourceColumn},
+			Bidi:    false,
+		},
+		"EvidenceVersion",
+		"EvidenceSource",
+	)
+	graph.MustAddE(
+		"release_links",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   evidenceversion.ReleaseLinksTable,
+			Columns: []string{evidenceversion.ReleaseLinksColumn},
+			Bidi:    false,
+		},
+		"EvidenceVersion",
+		"ReleaseEvidence",
+	)
+	graph.MustAddE(
+		"clearances",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   evidenceversion.ClearancesTable,
+			Columns: []string{evidenceversion.ClearancesColumn},
+			Bidi:    false,
+		},
+		"EvidenceVersion",
+		"EvidenceClearance",
+	)
+	graph.MustAddE(
+		"claim_supports",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   evidenceversion.ClaimSupportsTable,
+			Columns: []string{evidenceversion.ClaimSupportsColumn},
+			Bidi:    false,
+		},
+		"EvidenceVersion",
+		"ClaimSupport",
+	)
+	graph.MustAddE(
+		"organization",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   invitation.OrganizationTable,
+			Columns: []string{invitation.OrganizationColumn},
+			Bidi:    false,
+		},
+		"Invitation",
+		"Organization",
+	)
+	graph.MustAddE(
+		"inviter",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   invitation.InviterTable,
+			Columns: []string{invitation.InviterColumn},
+			Bidi:    false,
+		},
+		"Invitation",
+		"User",
+	)
+	graph.MustAddE(
+		"artifact_revision",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   kitartifactclaim.ArtifactRevisionTable,
+			Columns: []string{kitartifactclaim.ArtifactRevisionColumn},
+			Bidi:    false,
+		},
+		"KitArtifactClaim",
+		"KitArtifactRevision",
+	)
+	graph.MustAddE(
+		"claim",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   kitartifactclaim.ClaimTable,
+			Columns: []string{kitartifactclaim.ClaimColumn},
+			Bidi:    false,
+		},
+		"KitArtifactClaim",
+		"ReleaseClaim",
+	)
+	graph.MustAddE(
+		"claim_version",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   kitartifactclaim.ClaimVersionTable,
+			Columns: []string{kitartifactclaim.ClaimVersionColumn},
+			Bidi:    false,
+		},
+		"KitArtifactClaim",
+		"ReleaseClaimVersion",
+	)
+	graph.MustAddE(
+		"support_set",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   kitartifactclaim.SupportSetTable,
+			Columns: []string{kitartifactclaim.SupportSetColumn},
+			Bidi:    false,
+		},
+		"KitArtifactClaim",
+		"ClaimSupportSet",
+	)
+	graph.MustAddE(
+		"verification",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   kitartifactclaim.VerificationTable,
+			Columns: []string{kitartifactclaim.VerificationColumn},
+			Bidi:    false,
+		},
+		"KitArtifactClaim",
+		"ClaimVerification",
+	)
+	graph.MustAddE(
+		"kit_members",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   kitartifactrevision.KitMembersTable,
+			Columns: []string{kitartifactrevision.KitMembersColumn},
+			Bidi:    false,
+		},
+		"KitArtifactRevision",
+		"KitMember",
+	)
+	graph.MustAddE(
+		"artifact_claims",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   kitartifactrevision.ArtifactClaimsTable,
+			Columns: []string{kitartifactrevision.ArtifactClaimsColumn},
+			Bidi:    false,
+		},
+		"KitArtifactRevision",
+		"KitArtifactClaim",
+	)
+	graph.MustAddE(
+		"kit_revision",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   kitexport.KitRevisionTable,
+			Columns: []string{kitexport.KitRevisionColumn},
+			Bidi:    false,
+		},
+		"KitExport",
+		"KitRevision",
+	)
+	graph.MustAddE(
+		"kit_revision",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   kitmember.KitRevisionTable,
+			Columns: []string{kitmember.KitRevisionColumn},
+			Bidi:    false,
+		},
+		"KitMember",
+		"KitRevision",
+	)
+	graph.MustAddE(
+		"artifact_revision",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   kitmember.ArtifactRevisionTable,
+			Columns: []string{kitmember.ArtifactRevisionColumn},
+			Bidi:    false,
+		},
+		"KitMember",
+		"KitArtifactRevision",
+	)
+	graph.MustAddE(
+		"kit_revision",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   kitreviewdecision.KitRevisionTable,
+			Columns: []string{kitreviewdecision.KitRevisionColumn},
+			Bidi:    false,
+		},
+		"KitReviewDecision",
+		"KitRevision",
+	)
+	graph.MustAddE(
+		"kit",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   kitrevision.KitTable,
+			Columns: []string{kitrevision.KitColumn},
+			Bidi:    false,
+		},
+		"KitRevision",
+		"ReleaseKit",
+	)
+	graph.MustAddE(
+		"release",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   kitrevision.ReleaseTable,
+			Columns: []string{kitrevision.ReleaseColumn},
+			Bidi:    false,
+		},
+		"KitRevision",
+		"Release",
+	)
+	graph.MustAddE(
+		"members",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   kitrevision.MembersTable,
+			Columns: []string{kitrevision.MembersColumn},
+			Bidi:    false,
+		},
+		"KitRevision",
+		"KitMember",
+	)
+	graph.MustAddE(
+		"source_pins",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   kitrevision.SourcePinsTable,
+			Columns: []string{kitrevision.SourcePinsColumn},
+			Bidi:    false,
+		},
+		"KitRevision",
+		"KitSourcePin",
+	)
+	graph.MustAddE(
+		"review_decisions",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   kitrevision.ReviewDecisionsTable,
+			Columns: []string{kitrevision.ReviewDecisionsColumn},
+			Bidi:    false,
+		},
+		"KitRevision",
+		"KitReviewDecision",
+	)
+	graph.MustAddE(
+		"exports",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   kitrevision.ExportsTable,
+			Columns: []string{kitrevision.ExportsColumn},
+			Bidi:    false,
+		},
+		"KitRevision",
+		"KitExport",
+	)
+	graph.MustAddE(
+		"kit_revision",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   kitsourcepin.KitRevisionTable,
+			Columns: []string{kitsourcepin.KitRevisionColumn},
+			Bidi:    false,
+		},
+		"KitSourcePin",
+		"KitRevision",
+	)
+	graph.MustAddE(
+		"source",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   kitsourcepin.SourceTable,
+			Columns: []string{kitsourcepin.SourceColumn},
+			Bidi:    false,
+		},
+		"KitSourcePin",
+		"EvidenceSource",
+	)
+	graph.MustAddE(
+		"organization",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   member.OrganizationTable,
+			Columns: []string{member.OrganizationColumn},
+			Bidi:    false,
+		},
+		"Member",
+		"Organization",
+	)
+	graph.MustAddE(
+		"user",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   member.UserTable,
+			Columns: []string{member.UserColumn},
+			Bidi:    false,
+		},
+		"Member",
+		"User",
+	)
+	graph.MustAddE(
+		"members",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   organization.MembersTable,
+			Columns: []string{organization.MembersColumn},
+			Bidi:    false,
+		},
+		"Organization",
+		"Member",
+	)
+	graph.MustAddE(
+		"sessions",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   organization.SessionsTable,
+			Columns: []string{organization.SessionsColumn},
+			Bidi:    false,
+		},
+		"Organization",
+		"Session",
+	)
+	graph.MustAddE(
+		"invitations",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   organization.InvitationsTable,
+			Columns: []string{organization.InvitationsColumn},
+			Bidi:    false,
+		},
+		"Organization",
+		"Invitation",
+	)
+	graph.MustAddE(
+		"releases",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   productsurface.ReleasesTable,
+			Columns: []string{productsurface.ReleasesColumn},
+			Bidi:    false,
+		},
+		"ProductSurface",
+		"Release",
+	)
+	graph.MustAddE(
+		"campaigns",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   productsurface.CampaignsTable,
+			Columns: []string{productsurface.CampaignsColumn},
+			Bidi:    false,
+		},
+		"ProductSurface",
+		"Campaign",
+	)
+	graph.MustAddE(
+		"captures",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   productsurface.CapturesTable,
+			Columns: []string{productsurface.CapturesColumn},
+			Bidi:    false,
+		},
+		"ProductSurface",
+		"SurfaceCapture",
+	)
+	graph.MustAddE(
 		"scheduled_post",
 		&sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.M2O,
@@ -5326,6 +6418,258 @@ var schemaGraph = func() *sqlgraph.Schema {
 		},
 		"PublicationAttempt",
 		"ScheduledPost",
+	)
+	graph.MustAddE(
+		"product_surface",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   release.ProductSurfaceTable,
+			Columns: []string{release.ProductSurfaceColumn},
+			Bidi:    false,
+		},
+		"Release",
+		"ProductSurface",
+	)
+	graph.MustAddE(
+		"campaigns",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   release.CampaignsTable,
+			Columns: []string{release.CampaignsColumn},
+			Bidi:    false,
+		},
+		"Release",
+		"Campaign",
+	)
+	graph.MustAddE(
+		"creative_variants",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   release.CreativeVariantsTable,
+			Columns: []string{release.CreativeVariantsColumn},
+			Bidi:    false,
+		},
+		"Release",
+		"CreativeVariant",
+	)
+	graph.MustAddE(
+		"content_drafts",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   release.ContentDraftsTable,
+			Columns: []string{release.ContentDraftsColumn},
+			Bidi:    false,
+		},
+		"Release",
+		"ContentDraft",
+	)
+	graph.MustAddE(
+		"evidence",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   release.EvidenceTable,
+			Columns: []string{release.EvidenceColumn},
+			Bidi:    false,
+		},
+		"Release",
+		"ReleaseEvidence",
+	)
+	graph.MustAddE(
+		"claims",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   release.ClaimsTable,
+			Columns: []string{release.ClaimsColumn},
+			Bidi:    false,
+		},
+		"Release",
+		"ReleaseClaim",
+	)
+	graph.MustAddE(
+		"release_kit",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   release.ReleaseKitTable,
+			Columns: []string{release.ReleaseKitColumn},
+			Bidi:    false,
+		},
+		"Release",
+		"ReleaseKit",
+	)
+	graph.MustAddE(
+		"kit_revisions",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   release.KitRevisionsTable,
+			Columns: []string{release.KitRevisionsColumn},
+			Bidi:    false,
+		},
+		"Release",
+		"KitRevision",
+	)
+	graph.MustAddE(
+		"release",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   releaseclaim.ReleaseTable,
+			Columns: []string{releaseclaim.ReleaseColumn},
+			Bidi:    false,
+		},
+		"ReleaseClaim",
+		"Release",
+	)
+	graph.MustAddE(
+		"versions",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   releaseclaim.VersionsTable,
+			Columns: []string{releaseclaim.VersionsColumn},
+			Bidi:    false,
+		},
+		"ReleaseClaim",
+		"ReleaseClaimVersion",
+	)
+	graph.MustAddE(
+		"kit_artifact_claims",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   releaseclaim.KitArtifactClaimsTable,
+			Columns: []string{releaseclaim.KitArtifactClaimsColumn},
+			Bidi:    false,
+		},
+		"ReleaseClaim",
+		"KitArtifactClaim",
+	)
+	graph.MustAddE(
+		"claim",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   releaseclaimversion.ClaimTable,
+			Columns: []string{releaseclaimversion.ClaimColumn},
+			Bidi:    false,
+		},
+		"ReleaseClaimVersion",
+		"ReleaseClaim",
+	)
+	graph.MustAddE(
+		"support_sets",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   releaseclaimversion.SupportSetsTable,
+			Columns: []string{releaseclaimversion.SupportSetsColumn},
+			Bidi:    false,
+		},
+		"ReleaseClaimVersion",
+		"ClaimSupportSet",
+	)
+	graph.MustAddE(
+		"verifications",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   releaseclaimversion.VerificationsTable,
+			Columns: []string{releaseclaimversion.VerificationsColumn},
+			Bidi:    false,
+		},
+		"ReleaseClaimVersion",
+		"ClaimVerification",
+	)
+	graph.MustAddE(
+		"kit_artifact_claims",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   releaseclaimversion.KitArtifactClaimsTable,
+			Columns: []string{releaseclaimversion.KitArtifactClaimsColumn},
+			Bidi:    false,
+		},
+		"ReleaseClaimVersion",
+		"KitArtifactClaim",
+	)
+	graph.MustAddE(
+		"release",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   releaseevidence.ReleaseTable,
+			Columns: []string{releaseevidence.ReleaseColumn},
+			Bidi:    false,
+		},
+		"ReleaseEvidence",
+		"Release",
+	)
+	graph.MustAddE(
+		"evidence_version",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   releaseevidence.EvidenceVersionTable,
+			Columns: []string{releaseevidence.EvidenceVersionColumn},
+			Bidi:    false,
+		},
+		"ReleaseEvidence",
+		"EvidenceVersion",
+	)
+	graph.MustAddE(
+		"release",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: true,
+			Table:   releasekit.ReleaseTable,
+			Columns: []string{releasekit.ReleaseColumn},
+			Bidi:    false,
+		},
+		"ReleaseKit",
+		"Release",
+	)
+	graph.MustAddE(
+		"revisions",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   releasekit.RevisionsTable,
+			Columns: []string{releasekit.RevisionsColumn},
+			Bidi:    false,
+		},
+		"ReleaseKit",
+		"KitRevision",
+	)
+	graph.MustAddE(
+		"current_revision",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: false,
+			Table:   releasekit.CurrentRevisionTable,
+			Columns: []string{releasekit.CurrentRevisionColumn},
+			Bidi:    false,
+		},
+		"ReleaseKit",
+		"KitRevision",
+	)
+	graph.MustAddE(
+		"approved_revision",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: false,
+			Table:   releasekit.ApprovedRevisionTable,
+			Columns: []string{releasekit.ApprovedRevisionColumn},
+			Bidi:    false,
+		},
+		"ReleaseKit",
+		"KitRevision",
 	)
 	graph.MustAddE(
 		"channel_connection",
@@ -5340,6 +6684,54 @@ var schemaGraph = func() *sqlgraph.Schema {
 		"ChannelConnection",
 	)
 	graph.MustAddE(
+		"social_set",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   scheduledpost.SocialSetTable,
+			Columns: []string{scheduledpost.SocialSetColumn},
+			Bidi:    false,
+		},
+		"ScheduledPost",
+		"SocialSet",
+	)
+	graph.MustAddE(
+		"content_draft",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   scheduledpost.ContentDraftTable,
+			Columns: []string{scheduledpost.ContentDraftColumn},
+			Bidi:    false,
+		},
+		"ScheduledPost",
+		"ContentDraft",
+	)
+	graph.MustAddE(
+		"variant",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   scheduledpost.VariantTable,
+			Columns: []string{scheduledpost.VariantColumn},
+			Bidi:    false,
+		},
+		"ScheduledPost",
+		"CreativeVariant",
+	)
+	graph.MustAddE(
+		"asset",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   scheduledpost.AssetTable,
+			Columns: []string{scheduledpost.AssetColumn},
+			Bidi:    false,
+		},
+		"ScheduledPost",
+		"Asset",
+	)
+	graph.MustAddE(
 		"attempts",
 		&sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
@@ -5350,6 +6742,294 @@ var schemaGraph = func() *sqlgraph.Schema {
 		},
 		"ScheduledPost",
 		"PublicationAttempt",
+	)
+	graph.MustAddE(
+		"campaign_post",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   scheduledpost.CampaignPostTable,
+			Columns: []string{scheduledpost.CampaignPostColumn},
+			Bidi:    false,
+		},
+		"ScheduledPost",
+		"CampaignPost",
+	)
+	graph.MustAddE(
+		"user",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   session.UserTable,
+			Columns: []string{session.UserColumn},
+			Bidi:    false,
+		},
+		"Session",
+		"User",
+	)
+	graph.MustAddE(
+		"active_organization",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   session.ActiveOrganizationTable,
+			Columns: []string{session.ActiveOrganizationColumn},
+			Bidi:    false,
+		},
+		"Session",
+		"Organization",
+	)
+	graph.MustAddE(
+		"channel_connections",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   socialset.ChannelConnectionsTable,
+			Columns: []string{socialset.ChannelConnectionsColumn},
+			Bidi:    false,
+		},
+		"SocialSet",
+		"ChannelConnection",
+	)
+	graph.MustAddE(
+		"scheduled_posts",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   socialset.ScheduledPostsTable,
+			Columns: []string{socialset.ScheduledPostsColumn},
+			Bidi:    false,
+		},
+		"SocialSet",
+		"ScheduledPost",
+	)
+	graph.MustAddE(
+		"content_drafts",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   socialset.ContentDraftsTable,
+			Columns: []string{socialset.ContentDraftsColumn},
+			Bidi:    false,
+		},
+		"SocialSet",
+		"ContentDraft",
+	)
+	graph.MustAddE(
+		"draft_tags",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   socialset.DraftTagsTable,
+			Columns: []string{socialset.DraftTagsColumn},
+			Bidi:    false,
+		},
+		"SocialSet",
+		"ContentDraftTag",
+	)
+	graph.MustAddE(
+		"draft_finishers",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   socialset.DraftFinishersTable,
+			Columns: []string{socialset.DraftFinishersColumn},
+			Bidi:    false,
+		},
+		"SocialSet",
+		"ContentDraftFinisher",
+	)
+	graph.MustAddE(
+		"writing_samples",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   socialset.WritingSamplesTable,
+			Columns: []string{socialset.WritingSamplesColumn},
+			Bidi:    false,
+		},
+		"SocialSet",
+		"SocialSetWritingSample",
+	)
+	graph.MustAddE(
+		"social_set",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   socialsetwritingsample.SocialSetTable,
+			Columns: []string{socialsetwritingsample.SocialSetColumn},
+			Bidi:    false,
+		},
+		"SocialSetWritingSample",
+		"SocialSet",
+	)
+	graph.MustAddE(
+		"surface",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   surfacecapture.SurfaceTable,
+			Columns: []string{surfacecapture.SurfaceColumn},
+			Bidi:    false,
+		},
+		"SurfaceCapture",
+		"ProductSurface",
+	)
+	graph.MustAddE(
+		"asset",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   surfacecapture.AssetTable,
+			Columns: []string{surfacecapture.AssetColumn},
+			Bidi:    false,
+		},
+		"SurfaceCapture",
+		"Asset",
+	)
+	graph.MustAddE(
+		"memberships",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.MembershipsTable,
+			Columns: []string{user.MembershipsColumn},
+			Bidi:    false,
+		},
+		"User",
+		"Member",
+	)
+	graph.MustAddE(
+		"sessions",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.SessionsTable,
+			Columns: []string{user.SessionsColumn},
+			Bidi:    false,
+		},
+		"User",
+		"Session",
+	)
+	graph.MustAddE(
+		"sent_invitations",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.SentInvitationsTable,
+			Columns: []string{user.SentInvitationsColumn},
+			Bidi:    false,
+		},
+		"User",
+		"Invitation",
+	)
+	graph.MustAddE(
+		"note",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   voiceaudiorun.NoteTable,
+			Columns: []string{voiceaudiorun.NoteColumn},
+			Bidi:    false,
+		},
+		"VoiceAudioRun",
+		"VoiceNote",
+	)
+	graph.MustAddE(
+		"transcript_revisions",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   voicenote.TranscriptRevisionsTable,
+			Columns: []string{voicenote.TranscriptRevisionsColumn},
+			Bidi:    false,
+		},
+		"VoiceNote",
+		"VoiceTranscriptRevision",
+	)
+	graph.MustAddE(
+		"current_transcript_revision",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: false,
+			Table:   voicenote.CurrentTranscriptRevisionTable,
+			Columns: []string{voicenote.CurrentTranscriptRevisionColumn},
+			Bidi:    false,
+		},
+		"VoiceNote",
+		"VoiceTranscriptRevision",
+	)
+	graph.MustAddE(
+		"audio_runs",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   voicenote.AudioRunsTable,
+			Columns: []string{voicenote.AudioRunsColumn},
+			Bidi:    false,
+		},
+		"VoiceNote",
+		"VoiceAudioRun",
+	)
+	graph.MustAddE(
+		"note",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   voicetranscriptrevision.NoteTable,
+			Columns: []string{voicetranscriptrevision.NoteColumn},
+			Bidi:    false,
+		},
+		"VoiceTranscriptRevision",
+		"VoiceNote",
+	)
+	graph.MustAddE(
+		"subscription",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   webhookdelivery.SubscriptionTable,
+			Columns: []string{webhookdelivery.SubscriptionColumn},
+			Bidi:    false,
+		},
+		"WebhookDelivery",
+		"WebhookSubscription",
+	)
+	graph.MustAddE(
+		"delivery_attempts",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   webhookdelivery.DeliveryAttemptsTable,
+			Columns: []string{webhookdelivery.DeliveryAttemptsColumn},
+			Bidi:    false,
+		},
+		"WebhookDelivery",
+		"WebhookDeliveryAttempt",
+	)
+	graph.MustAddE(
+		"delivery",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   webhookdeliveryattempt.DeliveryTable,
+			Columns: []string{webhookdeliveryattempt.DeliveryColumn},
+			Bidi:    false,
+		},
+		"WebhookDeliveryAttempt",
+		"WebhookDelivery",
+	)
+	graph.MustAddE(
+		"deliveries",
+		&sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   webhooksubscription.DeliveriesTable,
+			Columns: []string{webhooksubscription.DeliveriesColumn},
+			Bidi:    false,
+		},
+		"WebhookSubscription",
+		"WebhookDelivery",
 	)
 	return graph
 }()
@@ -6158,6 +7838,48 @@ func (f *AssetFilter) WhereHasVariantsWith(preds ...predicate.CreativeVariant) {
 	})))
 }
 
+// WhereHasCampaignAssets applies a predicate to check if query has an edge campaign_assets.
+func (f *AssetFilter) WhereHasCampaignAssets() {
+	f.Where(entql.HasEdge("campaign_assets"))
+}
+
+// WhereHasCampaignAssetsWith applies a predicate to check if query has an edge campaign_assets with a given conditions (other predicates).
+func (f *AssetFilter) WhereHasCampaignAssetsWith(preds ...predicate.CampaignAsset) {
+	f.Where(entql.HasEdgeWith("campaign_assets", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasSurfaceCaptures applies a predicate to check if query has an edge surface_captures.
+func (f *AssetFilter) WhereHasSurfaceCaptures() {
+	f.Where(entql.HasEdge("surface_captures"))
+}
+
+// WhereHasSurfaceCapturesWith applies a predicate to check if query has an edge surface_captures with a given conditions (other predicates).
+func (f *AssetFilter) WhereHasSurfaceCapturesWith(preds ...predicate.SurfaceCapture) {
+	f.Where(entql.HasEdgeWith("surface_captures", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasScheduledPosts applies a predicate to check if query has an edge scheduled_posts.
+func (f *AssetFilter) WhereHasScheduledPosts() {
+	f.Where(entql.HasEdge("scheduled_posts"))
+}
+
+// WhereHasScheduledPostsWith applies a predicate to check if query has an edge scheduled_posts with a given conditions (other predicates).
+func (f *AssetFilter) WhereHasScheduledPostsWith(preds ...predicate.ScheduledPost) {
+	f.Where(entql.HasEdgeWith("scheduled_posts", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
 // addPredicate implements the predicateAdder interface.
 func (_q *AssistantThreadQuery) addPredicate(pred func(s *sql.Selector)) {
 	_q.predicates = append(_q.predicates, pred)
@@ -6473,6 +8195,20 @@ func (f *AuditDrainFilter) WhereUpdatedAt(p entql.TimeP) {
 	f.Where(p.Field(auditdrain.FieldUpdatedAt))
 }
 
+// WhereHasDeliveries applies a predicate to check if query has an edge deliveries.
+func (f *AuditDrainFilter) WhereHasDeliveries() {
+	f.Where(entql.HasEdge("deliveries"))
+}
+
+// WhereHasDeliveriesWith applies a predicate to check if query has an edge deliveries with a given conditions (other predicates).
+func (f *AuditDrainFilter) WhereHasDeliveriesWith(preds ...predicate.AuditDrainDelivery) {
+	f.Where(entql.HasEdgeWith("deliveries", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
 // addPredicate implements the predicateAdder interface.
 func (_q *AuditDrainDeliveryQuery) addPredicate(pred func(s *sql.Selector)) {
 	_q.predicates = append(_q.predicates, pred)
@@ -6546,6 +8282,34 @@ func (f *AuditDrainDeliveryFilter) WhereCreatedAt(p entql.TimeP) {
 // WhereUpdatedAt applies the entql time.Time predicate on the updated_at field.
 func (f *AuditDrainDeliveryFilter) WhereUpdatedAt(p entql.TimeP) {
 	f.Where(p.Field(auditdraindelivery.FieldUpdatedAt))
+}
+
+// WhereHasDrain applies a predicate to check if query has an edge drain.
+func (f *AuditDrainDeliveryFilter) WhereHasDrain() {
+	f.Where(entql.HasEdge("drain"))
+}
+
+// WhereHasDrainWith applies a predicate to check if query has an edge drain with a given conditions (other predicates).
+func (f *AuditDrainDeliveryFilter) WhereHasDrainWith(preds ...predicate.AuditDrain) {
+	f.Where(entql.HasEdgeWith("drain", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasOutbox applies a predicate to check if query has an edge outbox.
+func (f *AuditDrainDeliveryFilter) WhereHasOutbox() {
+	f.Where(entql.HasEdge("outbox"))
+}
+
+// WhereHasOutboxWith applies a predicate to check if query has an edge outbox with a given conditions (other predicates).
+func (f *AuditDrainDeliveryFilter) WhereHasOutboxWith(preds ...predicate.AuditOutbox) {
+	f.Where(entql.HasEdgeWith("outbox", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
 }
 
 // addPredicate implements the predicateAdder interface.
@@ -6658,6 +8422,20 @@ func (f *AuditLogFilter) WhereSearchText(p entql.StringP) {
 	f.Where(p.Field(auditlog.FieldSearchText))
 }
 
+// WhereHasOutbox applies a predicate to check if query has an edge outbox.
+func (f *AuditLogFilter) WhereHasOutbox() {
+	f.Where(entql.HasEdge("outbox"))
+}
+
+// WhereHasOutboxWith applies a predicate to check if query has an edge outbox with a given conditions (other predicates).
+func (f *AuditLogFilter) WhereHasOutboxWith(preds ...predicate.AuditOutbox) {
+	f.Where(entql.HasEdgeWith("outbox", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
 // addPredicate implements the predicateAdder interface.
 func (_q *AuditOutboxQuery) addPredicate(pred func(s *sql.Selector)) {
 	_q.predicates = append(_q.predicates, pred)
@@ -6706,6 +8484,34 @@ func (f *AuditOutboxFilter) WhereAuditLogID(p entql.StringP) {
 // WhereCreatedAt applies the entql time.Time predicate on the created_at field.
 func (f *AuditOutboxFilter) WhereCreatedAt(p entql.TimeP) {
 	f.Where(p.Field(auditoutbox.FieldCreatedAt))
+}
+
+// WhereHasAuditLog applies a predicate to check if query has an edge audit_log.
+func (f *AuditOutboxFilter) WhereHasAuditLog() {
+	f.Where(entql.HasEdge("audit_log"))
+}
+
+// WhereHasAuditLogWith applies a predicate to check if query has an edge audit_log with a given conditions (other predicates).
+func (f *AuditOutboxFilter) WhereHasAuditLogWith(preds ...predicate.AuditLog) {
+	f.Where(entql.HasEdgeWith("audit_log", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasDeliveries applies a predicate to check if query has an edge deliveries.
+func (f *AuditOutboxFilter) WhereHasDeliveries() {
+	f.Where(entql.HasEdge("deliveries"))
+}
+
+// WhereHasDeliveriesWith applies a predicate to check if query has an edge deliveries with a given conditions (other predicates).
+func (f *AuditOutboxFilter) WhereHasDeliveriesWith(preds ...predicate.AuditDrainDelivery) {
+	f.Where(entql.HasEdgeWith("deliveries", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
 }
 
 // addPredicate implements the predicateAdder interface.
@@ -7253,6 +9059,90 @@ func (f *CampaignFilter) WhereIdempotencyKey(p entql.StringP) {
 	f.Where(p.Field(campaign.FieldIdempotencyKey))
 }
 
+// WhereHasRelease applies a predicate to check if query has an edge release.
+func (f *CampaignFilter) WhereHasRelease() {
+	f.Where(entql.HasEdge("release"))
+}
+
+// WhereHasReleaseWith applies a predicate to check if query has an edge release with a given conditions (other predicates).
+func (f *CampaignFilter) WhereHasReleaseWith(preds ...predicate.Release) {
+	f.Where(entql.HasEdgeWith("release", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasProductSurface applies a predicate to check if query has an edge product_surface.
+func (f *CampaignFilter) WhereHasProductSurface() {
+	f.Where(entql.HasEdge("product_surface"))
+}
+
+// WhereHasProductSurfaceWith applies a predicate to check if query has an edge product_surface with a given conditions (other predicates).
+func (f *CampaignFilter) WhereHasProductSurfaceWith(preds ...predicate.ProductSurface) {
+	f.Where(entql.HasEdgeWith("product_surface", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasAngles applies a predicate to check if query has an edge angles.
+func (f *CampaignFilter) WhereHasAngles() {
+	f.Where(entql.HasEdge("angles"))
+}
+
+// WhereHasAnglesWith applies a predicate to check if query has an edge angles with a given conditions (other predicates).
+func (f *CampaignFilter) WhereHasAnglesWith(preds ...predicate.ContentAngle) {
+	f.Where(entql.HasEdgeWith("angles", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasPosts applies a predicate to check if query has an edge posts.
+func (f *CampaignFilter) WhereHasPosts() {
+	f.Where(entql.HasEdge("posts"))
+}
+
+// WhereHasPostsWith applies a predicate to check if query has an edge posts with a given conditions (other predicates).
+func (f *CampaignFilter) WhereHasPostsWith(preds ...predicate.CampaignPost) {
+	f.Where(entql.HasEdgeWith("posts", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasAssets applies a predicate to check if query has an edge assets.
+func (f *CampaignFilter) WhereHasAssets() {
+	f.Where(entql.HasEdge("assets"))
+}
+
+// WhereHasAssetsWith applies a predicate to check if query has an edge assets with a given conditions (other predicates).
+func (f *CampaignFilter) WhereHasAssetsWith(preds ...predicate.CampaignAsset) {
+	f.Where(entql.HasEdgeWith("assets", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasContentDrafts applies a predicate to check if query has an edge content_drafts.
+func (f *CampaignFilter) WhereHasContentDrafts() {
+	f.Where(entql.HasEdge("content_drafts"))
+}
+
+// WhereHasContentDraftsWith applies a predicate to check if query has an edge content_drafts with a given conditions (other predicates).
+func (f *CampaignFilter) WhereHasContentDraftsWith(preds ...predicate.ContentDraft) {
+	f.Where(entql.HasEdgeWith("content_drafts", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
 // addPredicate implements the predicateAdder interface.
 func (_q *CampaignAssetQuery) addPredicate(pred func(s *sql.Selector)) {
 	_q.predicates = append(_q.predicates, pred)
@@ -7336,6 +9226,34 @@ func (f *CampaignAssetFilter) WherePlanVersion(p entql.IntP) {
 // WhereCreatedAt applies the entql time.Time predicate on the created_at field.
 func (f *CampaignAssetFilter) WhereCreatedAt(p entql.TimeP) {
 	f.Where(p.Field(campaignasset.FieldCreatedAt))
+}
+
+// WhereHasCampaign applies a predicate to check if query has an edge campaign.
+func (f *CampaignAssetFilter) WhereHasCampaign() {
+	f.Where(entql.HasEdge("campaign"))
+}
+
+// WhereHasCampaignWith applies a predicate to check if query has an edge campaign with a given conditions (other predicates).
+func (f *CampaignAssetFilter) WhereHasCampaignWith(preds ...predicate.Campaign) {
+	f.Where(entql.HasEdgeWith("campaign", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasAsset applies a predicate to check if query has an edge asset.
+func (f *CampaignAssetFilter) WhereHasAsset() {
+	f.Where(entql.HasEdge("asset"))
+}
+
+// WhereHasAssetWith applies a predicate to check if query has an edge asset with a given conditions (other predicates).
+func (f *CampaignAssetFilter) WhereHasAssetWith(preds ...predicate.Asset) {
+	f.Where(entql.HasEdgeWith("asset", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
 }
 
 // addPredicate implements the predicateAdder interface.
@@ -7586,6 +9504,76 @@ func (f *CampaignPostFilter) WhereCreatedAt(p entql.TimeP) {
 // WhereUpdatedAt applies the entql time.Time predicate on the updated_at field.
 func (f *CampaignPostFilter) WhereUpdatedAt(p entql.TimeP) {
 	f.Where(p.Field(campaignpost.FieldUpdatedAt))
+}
+
+// WhereHasCampaign applies a predicate to check if query has an edge campaign.
+func (f *CampaignPostFilter) WhereHasCampaign() {
+	f.Where(entql.HasEdge("campaign"))
+}
+
+// WhereHasCampaignWith applies a predicate to check if query has an edge campaign with a given conditions (other predicates).
+func (f *CampaignPostFilter) WhereHasCampaignWith(preds ...predicate.Campaign) {
+	f.Where(entql.HasEdgeWith("campaign", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasAngle applies a predicate to check if query has an edge angle.
+func (f *CampaignPostFilter) WhereHasAngle() {
+	f.Where(entql.HasEdge("angle"))
+}
+
+// WhereHasAngleWith applies a predicate to check if query has an edge angle with a given conditions (other predicates).
+func (f *CampaignPostFilter) WhereHasAngleWith(preds ...predicate.ContentAngle) {
+	f.Where(entql.HasEdgeWith("angle", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasCreativeVariant applies a predicate to check if query has an edge creative_variant.
+func (f *CampaignPostFilter) WhereHasCreativeVariant() {
+	f.Where(entql.HasEdge("creative_variant"))
+}
+
+// WhereHasCreativeVariantWith applies a predicate to check if query has an edge creative_variant with a given conditions (other predicates).
+func (f *CampaignPostFilter) WhereHasCreativeVariantWith(preds ...predicate.CreativeVariant) {
+	f.Where(entql.HasEdgeWith("creative_variant", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasScheduledPost applies a predicate to check if query has an edge scheduled_post.
+func (f *CampaignPostFilter) WhereHasScheduledPost() {
+	f.Where(entql.HasEdge("scheduled_post"))
+}
+
+// WhereHasScheduledPostWith applies a predicate to check if query has an edge scheduled_post with a given conditions (other predicates).
+func (f *CampaignPostFilter) WhereHasScheduledPostWith(preds ...predicate.ScheduledPost) {
+	f.Where(entql.HasEdgeWith("scheduled_post", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasContentDrafts applies a predicate to check if query has an edge content_drafts.
+func (f *CampaignPostFilter) WhereHasContentDrafts() {
+	f.Where(entql.HasEdge("content_drafts"))
+}
+
+// WhereHasContentDraftsWith applies a predicate to check if query has an edge content_drafts with a given conditions (other predicates).
+func (f *CampaignPostFilter) WhereHasContentDraftsWith(preds ...predicate.ContentDraft) {
+	f.Where(entql.HasEdgeWith("content_drafts", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
 }
 
 // addPredicate implements the predicateAdder interface.
@@ -8957,6 +10945,20 @@ func (f *ChannelConnectionFilter) WhereHasScheduledPostsWith(preds ...predicate.
 	})))
 }
 
+// WhereHasSocialSet applies a predicate to check if query has an edge social_set.
+func (f *ChannelConnectionFilter) WhereHasSocialSet() {
+	f.Where(entql.HasEdge("social_set"))
+}
+
+// WhereHasSocialSetWith applies a predicate to check if query has an edge social_set with a given conditions (other predicates).
+func (f *ChannelConnectionFilter) WhereHasSocialSetWith(preds ...predicate.SocialSet) {
+	f.Where(entql.HasEdgeWith("social_set", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
 // addPredicate implements the predicateAdder interface.
 func (_q *ClaimPathBindingQuery) addPredicate(pred func(s *sql.Selector)) {
 	_q.predicates = append(_q.predicates, pred)
@@ -9127,6 +11129,34 @@ func (f *ClaimSupportFilter) WhereCreatedAt(p entql.TimeP) {
 	f.Where(p.Field(claimsupport.FieldCreatedAt))
 }
 
+// WhereHasSupportSet applies a predicate to check if query has an edge support_set.
+func (f *ClaimSupportFilter) WhereHasSupportSet() {
+	f.Where(entql.HasEdge("support_set"))
+}
+
+// WhereHasSupportSetWith applies a predicate to check if query has an edge support_set with a given conditions (other predicates).
+func (f *ClaimSupportFilter) WhereHasSupportSetWith(preds ...predicate.ClaimSupportSet) {
+	f.Where(entql.HasEdgeWith("support_set", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasEvidenceVersion applies a predicate to check if query has an edge evidence_version.
+func (f *ClaimSupportFilter) WhereHasEvidenceVersion() {
+	f.Where(entql.HasEdge("evidence_version"))
+}
+
+// WhereHasEvidenceVersionWith applies a predicate to check if query has an edge evidence_version with a given conditions (other predicates).
+func (f *ClaimSupportFilter) WhereHasEvidenceVersionWith(preds ...predicate.EvidenceVersion) {
+	f.Where(entql.HasEdgeWith("evidence_version", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
 // addPredicate implements the predicateAdder interface.
 func (_q *ClaimSupportSetQuery) addPredicate(pred func(s *sql.Selector)) {
 	_q.predicates = append(_q.predicates, pred)
@@ -9210,6 +11240,62 @@ func (f *ClaimSupportSetFilter) WhereAuthorID(p entql.StringP) {
 // WhereCreatedAt applies the entql time.Time predicate on the created_at field.
 func (f *ClaimSupportSetFilter) WhereCreatedAt(p entql.TimeP) {
 	f.Where(p.Field(claimsupportset.FieldCreatedAt))
+}
+
+// WhereHasClaimVersion applies a predicate to check if query has an edge claim_version.
+func (f *ClaimSupportSetFilter) WhereHasClaimVersion() {
+	f.Where(entql.HasEdge("claim_version"))
+}
+
+// WhereHasClaimVersionWith applies a predicate to check if query has an edge claim_version with a given conditions (other predicates).
+func (f *ClaimSupportSetFilter) WhereHasClaimVersionWith(preds ...predicate.ReleaseClaimVersion) {
+	f.Where(entql.HasEdgeWith("claim_version", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasSupports applies a predicate to check if query has an edge supports.
+func (f *ClaimSupportSetFilter) WhereHasSupports() {
+	f.Where(entql.HasEdge("supports"))
+}
+
+// WhereHasSupportsWith applies a predicate to check if query has an edge supports with a given conditions (other predicates).
+func (f *ClaimSupportSetFilter) WhereHasSupportsWith(preds ...predicate.ClaimSupport) {
+	f.Where(entql.HasEdgeWith("supports", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasVerifications applies a predicate to check if query has an edge verifications.
+func (f *ClaimSupportSetFilter) WhereHasVerifications() {
+	f.Where(entql.HasEdge("verifications"))
+}
+
+// WhereHasVerificationsWith applies a predicate to check if query has an edge verifications with a given conditions (other predicates).
+func (f *ClaimSupportSetFilter) WhereHasVerificationsWith(preds ...predicate.ClaimVerification) {
+	f.Where(entql.HasEdgeWith("verifications", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasKitArtifactClaims applies a predicate to check if query has an edge kit_artifact_claims.
+func (f *ClaimSupportSetFilter) WhereHasKitArtifactClaims() {
+	f.Where(entql.HasEdge("kit_artifact_claims"))
+}
+
+// WhereHasKitArtifactClaimsWith applies a predicate to check if query has an edge kit_artifact_claims with a given conditions (other predicates).
+func (f *ClaimSupportSetFilter) WhereHasKitArtifactClaimsWith(preds ...predicate.KitArtifactClaim) {
+	f.Where(entql.HasEdgeWith("kit_artifact_claims", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
 }
 
 // addPredicate implements the predicateAdder interface.
@@ -9315,6 +11401,48 @@ func (f *ClaimVerificationFilter) WhereSupersedesID(p entql.StringP) {
 // WhereCreatedAt applies the entql time.Time predicate on the created_at field.
 func (f *ClaimVerificationFilter) WhereCreatedAt(p entql.TimeP) {
 	f.Where(p.Field(claimverification.FieldCreatedAt))
+}
+
+// WhereHasClaimVersion applies a predicate to check if query has an edge claim_version.
+func (f *ClaimVerificationFilter) WhereHasClaimVersion() {
+	f.Where(entql.HasEdge("claim_version"))
+}
+
+// WhereHasClaimVersionWith applies a predicate to check if query has an edge claim_version with a given conditions (other predicates).
+func (f *ClaimVerificationFilter) WhereHasClaimVersionWith(preds ...predicate.ReleaseClaimVersion) {
+	f.Where(entql.HasEdgeWith("claim_version", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasSupportSet applies a predicate to check if query has an edge support_set.
+func (f *ClaimVerificationFilter) WhereHasSupportSet() {
+	f.Where(entql.HasEdge("support_set"))
+}
+
+// WhereHasSupportSetWith applies a predicate to check if query has an edge support_set with a given conditions (other predicates).
+func (f *ClaimVerificationFilter) WhereHasSupportSetWith(preds ...predicate.ClaimSupportSet) {
+	f.Where(entql.HasEdgeWith("support_set", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasKitArtifactClaims applies a predicate to check if query has an edge kit_artifact_claims.
+func (f *ClaimVerificationFilter) WhereHasKitArtifactClaims() {
+	f.Where(entql.HasEdge("kit_artifact_claims"))
+}
+
+// WhereHasKitArtifactClaimsWith applies a predicate to check if query has an edge kit_artifact_claims with a given conditions (other predicates).
+func (f *ClaimVerificationFilter) WhereHasKitArtifactClaimsWith(preds ...predicate.KitArtifactClaim) {
+	f.Where(entql.HasEdgeWith("kit_artifact_claims", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
 }
 
 // addPredicate implements the predicateAdder interface.
@@ -9550,6 +11678,34 @@ func (f *ContentAngleFilter) WhereCreatedAt(p entql.TimeP) {
 // WhereUpdatedAt applies the entql time.Time predicate on the updated_at field.
 func (f *ContentAngleFilter) WhereUpdatedAt(p entql.TimeP) {
 	f.Where(p.Field(contentangle.FieldUpdatedAt))
+}
+
+// WhereHasCampaign applies a predicate to check if query has an edge campaign.
+func (f *ContentAngleFilter) WhereHasCampaign() {
+	f.Where(entql.HasEdge("campaign"))
+}
+
+// WhereHasCampaignWith applies a predicate to check if query has an edge campaign with a given conditions (other predicates).
+func (f *ContentAngleFilter) WhereHasCampaignWith(preds ...predicate.Campaign) {
+	f.Where(entql.HasEdgeWith("campaign", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasPosts applies a predicate to check if query has an edge posts.
+func (f *ContentAngleFilter) WhereHasPosts() {
+	f.Where(entql.HasEdge("posts"))
+}
+
+// WhereHasPostsWith applies a predicate to check if query has an edge posts with a given conditions (other predicates).
+func (f *ContentAngleFilter) WhereHasPostsWith(preds ...predicate.CampaignPost) {
+	f.Where(entql.HasEdgeWith("posts", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
 }
 
 // addPredicate implements the predicateAdder interface.
@@ -10087,6 +12243,90 @@ func (f *ContentDraftFilter) WhereUpdatedByUserID(p entql.StringP) {
 	f.Where(p.Field(contentdraft.FieldUpdatedByUserID))
 }
 
+// WhereHasSocialSet applies a predicate to check if query has an edge social_set.
+func (f *ContentDraftFilter) WhereHasSocialSet() {
+	f.Where(entql.HasEdge("social_set"))
+}
+
+// WhereHasSocialSetWith applies a predicate to check if query has an edge social_set with a given conditions (other predicates).
+func (f *ContentDraftFilter) WhereHasSocialSetWith(preds ...predicate.SocialSet) {
+	f.Where(entql.HasEdgeWith("social_set", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasCampaign applies a predicate to check if query has an edge campaign.
+func (f *ContentDraftFilter) WhereHasCampaign() {
+	f.Where(entql.HasEdge("campaign"))
+}
+
+// WhereHasCampaignWith applies a predicate to check if query has an edge campaign with a given conditions (other predicates).
+func (f *ContentDraftFilter) WhereHasCampaignWith(preds ...predicate.Campaign) {
+	f.Where(entql.HasEdgeWith("campaign", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasRelease applies a predicate to check if query has an edge release.
+func (f *ContentDraftFilter) WhereHasRelease() {
+	f.Where(entql.HasEdge("release"))
+}
+
+// WhereHasReleaseWith applies a predicate to check if query has an edge release with a given conditions (other predicates).
+func (f *ContentDraftFilter) WhereHasReleaseWith(preds ...predicate.Release) {
+	f.Where(entql.HasEdgeWith("release", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasCampaignPost applies a predicate to check if query has an edge campaign_post.
+func (f *ContentDraftFilter) WhereHasCampaignPost() {
+	f.Where(entql.HasEdge("campaign_post"))
+}
+
+// WhereHasCampaignPostWith applies a predicate to check if query has an edge campaign_post with a given conditions (other predicates).
+func (f *ContentDraftFilter) WhereHasCampaignPostWith(preds ...predicate.CampaignPost) {
+	f.Where(entql.HasEdgeWith("campaign_post", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasRevisions applies a predicate to check if query has an edge revisions.
+func (f *ContentDraftFilter) WhereHasRevisions() {
+	f.Where(entql.HasEdge("revisions"))
+}
+
+// WhereHasRevisionsWith applies a predicate to check if query has an edge revisions with a given conditions (other predicates).
+func (f *ContentDraftFilter) WhereHasRevisionsWith(preds ...predicate.ContentDraftRevision) {
+	f.Where(entql.HasEdgeWith("revisions", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasScheduledPosts applies a predicate to check if query has an edge scheduled_posts.
+func (f *ContentDraftFilter) WhereHasScheduledPosts() {
+	f.Where(entql.HasEdge("scheduled_posts"))
+}
+
+// WhereHasScheduledPostsWith applies a predicate to check if query has an edge scheduled_posts with a given conditions (other predicates).
+func (f *ContentDraftFilter) WhereHasScheduledPostsWith(preds ...predicate.ScheduledPost) {
+	f.Where(entql.HasEdgeWith("scheduled_posts", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
 // addPredicate implements the predicateAdder interface.
 func (_q *ContentDraftFinisherQuery) addPredicate(pred func(s *sql.Selector)) {
 	_q.predicates = append(_q.predicates, pred)
@@ -10160,6 +12400,20 @@ func (f *ContentDraftFinisherFilter) WhereCreatedAt(p entql.TimeP) {
 // WhereUpdatedAt applies the entql time.Time predicate on the updated_at field.
 func (f *ContentDraftFinisherFilter) WhereUpdatedAt(p entql.TimeP) {
 	f.Where(p.Field(contentdraftfinisher.FieldUpdatedAt))
+}
+
+// WhereHasSocialSet applies a predicate to check if query has an edge social_set.
+func (f *ContentDraftFinisherFilter) WhereHasSocialSet() {
+	f.Where(entql.HasEdge("social_set"))
+}
+
+// WhereHasSocialSetWith applies a predicate to check if query has an edge social_set with a given conditions (other predicates).
+func (f *ContentDraftFinisherFilter) WhereHasSocialSetWith(preds ...predicate.SocialSet) {
+	f.Where(entql.HasEdgeWith("social_set", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
 }
 
 // addPredicate implements the predicateAdder interface.
@@ -10255,6 +12509,20 @@ func (f *ContentDraftRevisionFilter) WhereCreatedByUserID(p entql.StringP) {
 // WhereCreatedAt applies the entql time.Time predicate on the created_at field.
 func (f *ContentDraftRevisionFilter) WhereCreatedAt(p entql.TimeP) {
 	f.Where(p.Field(contentdraftrevision.FieldCreatedAt))
+}
+
+// WhereHasContentDraft applies a predicate to check if query has an edge content_draft.
+func (f *ContentDraftRevisionFilter) WhereHasContentDraft() {
+	f.Where(entql.HasEdge("content_draft"))
+}
+
+// WhereHasContentDraftWith applies a predicate to check if query has an edge content_draft with a given conditions (other predicates).
+func (f *ContentDraftRevisionFilter) WhereHasContentDraftWith(preds ...predicate.ContentDraft) {
+	f.Where(entql.HasEdgeWith("content_draft", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
 }
 
 // addPredicate implements the predicateAdder interface.
@@ -10380,6 +12648,20 @@ func (f *ContentDraftTagFilter) WhereColor(p entql.StringP) {
 // WhereCreatedAt applies the entql time.Time predicate on the created_at field.
 func (f *ContentDraftTagFilter) WhereCreatedAt(p entql.TimeP) {
 	f.Where(p.Field(contentdrafttag.FieldCreatedAt))
+}
+
+// WhereHasSocialSet applies a predicate to check if query has an edge social_set.
+func (f *ContentDraftTagFilter) WhereHasSocialSet() {
+	f.Where(entql.HasEdge("social_set"))
+}
+
+// WhereHasSocialSetWith applies a predicate to check if query has an edge social_set with a given conditions (other predicates).
+func (f *ContentDraftTagFilter) WhereHasSocialSetWith(preds ...predicate.SocialSet) {
+	f.Where(entql.HasEdgeWith("social_set", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
 }
 
 // addPredicate implements the predicateAdder interface.
@@ -10844,6 +13126,48 @@ func (f *CreativeVariantFilter) WhereHasApproval() {
 // WhereHasApprovalWith applies a predicate to check if query has an edge approval with a given conditions (other predicates).
 func (f *CreativeVariantFilter) WhereHasApprovalWith(preds ...predicate.Approval) {
 	f.Where(entql.HasEdgeWith("approval", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasRelease applies a predicate to check if query has an edge release.
+func (f *CreativeVariantFilter) WhereHasRelease() {
+	f.Where(entql.HasEdge("release"))
+}
+
+// WhereHasReleaseWith applies a predicate to check if query has an edge release with a given conditions (other predicates).
+func (f *CreativeVariantFilter) WhereHasReleaseWith(preds ...predicate.Release) {
+	f.Where(entql.HasEdgeWith("release", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasCampaignPosts applies a predicate to check if query has an edge campaign_posts.
+func (f *CreativeVariantFilter) WhereHasCampaignPosts() {
+	f.Where(entql.HasEdge("campaign_posts"))
+}
+
+// WhereHasCampaignPostsWith applies a predicate to check if query has an edge campaign_posts with a given conditions (other predicates).
+func (f *CreativeVariantFilter) WhereHasCampaignPostsWith(preds ...predicate.CampaignPost) {
+	f.Where(entql.HasEdgeWith("campaign_posts", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasScheduledPosts applies a predicate to check if query has an edge scheduled_posts.
+func (f *CreativeVariantFilter) WhereHasScheduledPosts() {
+	f.Where(entql.HasEdge("scheduled_posts"))
+}
+
+// WhereHasScheduledPostsWith applies a predicate to check if query has an edge scheduled_posts with a given conditions (other predicates).
+func (f *CreativeVariantFilter) WhereHasScheduledPostsWith(preds ...predicate.ScheduledPost) {
+	f.Where(entql.HasEdgeWith("scheduled_posts", sqlgraph.WrapFunc(func(s *sql.Selector) {
 		for _, p := range preds {
 			p(s)
 		}
@@ -11405,6 +13729,34 @@ func (f *DocSourceConnectionFilter) WhereUpdatedAt(p entql.TimeP) {
 	f.Where(p.Field(docsourceconnection.FieldUpdatedAt))
 }
 
+// WhereHasBindings applies a predicate to check if query has an edge bindings.
+func (f *DocSourceConnectionFilter) WhereHasBindings() {
+	f.Where(entql.HasEdge("bindings"))
+}
+
+// WhereHasBindingsWith applies a predicate to check if query has an edge bindings with a given conditions (other predicates).
+func (f *DocSourceConnectionFilter) WhereHasBindingsWith(preds ...predicate.DocSyncBinding) {
+	f.Where(entql.HasEdgeWith("bindings", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasItems applies a predicate to check if query has an edge items.
+func (f *DocSourceConnectionFilter) WhereHasItems() {
+	f.Where(entql.HasEdge("items"))
+}
+
+// WhereHasItemsWith applies a predicate to check if query has an edge items with a given conditions (other predicates).
+func (f *DocSourceConnectionFilter) WhereHasItemsWith(preds ...predicate.DocSyncItem) {
+	f.Where(entql.HasEdgeWith("items", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
 // addPredicate implements the predicateAdder interface.
 func (_q *DocSyncBindingQuery) addPredicate(pred func(s *sql.Selector)) {
 	_q.predicates = append(_q.predicates, pred)
@@ -11528,6 +13880,34 @@ func (f *DocSyncBindingFilter) WhereCreatedAt(p entql.TimeP) {
 // WhereUpdatedAt applies the entql time.Time predicate on the updated_at field.
 func (f *DocSyncBindingFilter) WhereUpdatedAt(p entql.TimeP) {
 	f.Where(p.Field(docsyncbinding.FieldUpdatedAt))
+}
+
+// WhereHasConnection applies a predicate to check if query has an edge connection.
+func (f *DocSyncBindingFilter) WhereHasConnection() {
+	f.Where(entql.HasEdge("connection"))
+}
+
+// WhereHasConnectionWith applies a predicate to check if query has an edge connection with a given conditions (other predicates).
+func (f *DocSyncBindingFilter) WhereHasConnectionWith(preds ...predicate.DocSourceConnection) {
+	f.Where(entql.HasEdgeWith("connection", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasItems applies a predicate to check if query has an edge items.
+func (f *DocSyncBindingFilter) WhereHasItems() {
+	f.Where(entql.HasEdge("items"))
+}
+
+// WhereHasItemsWith applies a predicate to check if query has an edge items with a given conditions (other predicates).
+func (f *DocSyncBindingFilter) WhereHasItemsWith(preds ...predicate.DocSyncItem) {
+	f.Where(entql.HasEdgeWith("items", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
 }
 
 // addPredicate implements the predicateAdder interface.
@@ -11668,6 +14048,20 @@ func (f *DocSyncConflictFilter) WhereResolvedAt(p entql.TimeP) {
 // WhereResolutionStrategy applies the entql string predicate on the resolution_strategy field.
 func (f *DocSyncConflictFilter) WhereResolutionStrategy(p entql.StringP) {
 	f.Where(p.Field(docsyncconflict.FieldResolutionStrategy))
+}
+
+// WhereHasItem applies a predicate to check if query has an edge item.
+func (f *DocSyncConflictFilter) WhereHasItem() {
+	f.Where(entql.HasEdge("item"))
+}
+
+// WhereHasItemWith applies a predicate to check if query has an edge item with a given conditions (other predicates).
+func (f *DocSyncConflictFilter) WhereHasItemWith(preds ...predicate.DocSyncItem) {
+	f.Where(entql.HasEdgeWith("item", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
 }
 
 // addPredicate implements the predicateAdder interface.
@@ -11953,6 +14347,48 @@ func (f *DocSyncItemFilter) WhereCreatedAt(p entql.TimeP) {
 // WhereUpdatedAt applies the entql time.Time predicate on the updated_at field.
 func (f *DocSyncItemFilter) WhereUpdatedAt(p entql.TimeP) {
 	f.Where(p.Field(docsyncitem.FieldUpdatedAt))
+}
+
+// WhereHasBinding applies a predicate to check if query has an edge binding.
+func (f *DocSyncItemFilter) WhereHasBinding() {
+	f.Where(entql.HasEdge("binding"))
+}
+
+// WhereHasBindingWith applies a predicate to check if query has an edge binding with a given conditions (other predicates).
+func (f *DocSyncItemFilter) WhereHasBindingWith(preds ...predicate.DocSyncBinding) {
+	f.Where(entql.HasEdgeWith("binding", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasConnection applies a predicate to check if query has an edge connection.
+func (f *DocSyncItemFilter) WhereHasConnection() {
+	f.Where(entql.HasEdge("connection"))
+}
+
+// WhereHasConnectionWith applies a predicate to check if query has an edge connection with a given conditions (other predicates).
+func (f *DocSyncItemFilter) WhereHasConnectionWith(preds ...predicate.DocSourceConnection) {
+	f.Where(entql.HasEdgeWith("connection", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasConflicts applies a predicate to check if query has an edge conflicts.
+func (f *DocSyncItemFilter) WhereHasConflicts() {
+	f.Where(entql.HasEdge("conflicts"))
+}
+
+// WhereHasConflictsWith applies a predicate to check if query has an edge conflicts with a given conditions (other predicates).
+func (f *DocSyncItemFilter) WhereHasConflictsWith(preds ...predicate.DocSyncConflict) {
+	f.Where(entql.HasEdgeWith("conflicts", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
 }
 
 // addPredicate implements the predicateAdder interface.
@@ -12320,6 +14756,20 @@ func (f *EvidenceClearanceFilter) WhereCreatedAt(p entql.TimeP) {
 	f.Where(p.Field(evidenceclearance.FieldCreatedAt))
 }
 
+// WhereHasEvidenceVersion applies a predicate to check if query has an edge evidence_version.
+func (f *EvidenceClearanceFilter) WhereHasEvidenceVersion() {
+	f.Where(entql.HasEdge("evidence_version"))
+}
+
+// WhereHasEvidenceVersionWith applies a predicate to check if query has an edge evidence_version with a given conditions (other predicates).
+func (f *EvidenceClearanceFilter) WhereHasEvidenceVersionWith(preds ...predicate.EvidenceVersion) {
+	f.Where(entql.HasEdgeWith("evidence_version", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
 // addPredicate implements the predicateAdder interface.
 func (_q *EvidenceSourceQuery) addPredicate(pred func(s *sql.Selector)) {
 	_q.predicates = append(_q.predicates, pred)
@@ -12413,6 +14863,48 @@ func (f *EvidenceSourceFilter) WhereLastSuccessAt(p entql.TimeP) {
 // WhereCreatedAt applies the entql time.Time predicate on the created_at field.
 func (f *EvidenceSourceFilter) WhereCreatedAt(p entql.TimeP) {
 	f.Where(p.Field(evidencesource.FieldCreatedAt))
+}
+
+// WhereHasVersions applies a predicate to check if query has an edge versions.
+func (f *EvidenceSourceFilter) WhereHasVersions() {
+	f.Where(entql.HasEdge("versions"))
+}
+
+// WhereHasVersionsWith applies a predicate to check if query has an edge versions with a given conditions (other predicates).
+func (f *EvidenceSourceFilter) WhereHasVersionsWith(preds ...predicate.EvidenceVersion) {
+	f.Where(entql.HasEdgeWith("versions", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasCurrentVersion applies a predicate to check if query has an edge current_version.
+func (f *EvidenceSourceFilter) WhereHasCurrentVersion() {
+	f.Where(entql.HasEdge("current_version"))
+}
+
+// WhereHasCurrentVersionWith applies a predicate to check if query has an edge current_version with a given conditions (other predicates).
+func (f *EvidenceSourceFilter) WhereHasCurrentVersionWith(preds ...predicate.EvidenceVersion) {
+	f.Where(entql.HasEdgeWith("current_version", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasKitSourcePins applies a predicate to check if query has an edge kit_source_pins.
+func (f *EvidenceSourceFilter) WhereHasKitSourcePins() {
+	f.Where(entql.HasEdge("kit_source_pins"))
+}
+
+// WhereHasKitSourcePinsWith applies a predicate to check if query has an edge kit_source_pins with a given conditions (other predicates).
+func (f *EvidenceSourceFilter) WhereHasKitSourcePinsWith(preds ...predicate.KitSourcePin) {
+	f.Where(entql.HasEdgeWith("kit_source_pins", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
 }
 
 // addPredicate implements the predicateAdder interface.
@@ -12573,6 +15065,62 @@ func (f *EvidenceVersionFilter) WhereTombstonedAt(p entql.TimeP) {
 // WhereCreatedAt applies the entql time.Time predicate on the created_at field.
 func (f *EvidenceVersionFilter) WhereCreatedAt(p entql.TimeP) {
 	f.Where(p.Field(evidenceversion.FieldCreatedAt))
+}
+
+// WhereHasSource applies a predicate to check if query has an edge source.
+func (f *EvidenceVersionFilter) WhereHasSource() {
+	f.Where(entql.HasEdge("source"))
+}
+
+// WhereHasSourceWith applies a predicate to check if query has an edge source with a given conditions (other predicates).
+func (f *EvidenceVersionFilter) WhereHasSourceWith(preds ...predicate.EvidenceSource) {
+	f.Where(entql.HasEdgeWith("source", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasReleaseLinks applies a predicate to check if query has an edge release_links.
+func (f *EvidenceVersionFilter) WhereHasReleaseLinks() {
+	f.Where(entql.HasEdge("release_links"))
+}
+
+// WhereHasReleaseLinksWith applies a predicate to check if query has an edge release_links with a given conditions (other predicates).
+func (f *EvidenceVersionFilter) WhereHasReleaseLinksWith(preds ...predicate.ReleaseEvidence) {
+	f.Where(entql.HasEdgeWith("release_links", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasClearances applies a predicate to check if query has an edge clearances.
+func (f *EvidenceVersionFilter) WhereHasClearances() {
+	f.Where(entql.HasEdge("clearances"))
+}
+
+// WhereHasClearancesWith applies a predicate to check if query has an edge clearances with a given conditions (other predicates).
+func (f *EvidenceVersionFilter) WhereHasClearancesWith(preds ...predicate.EvidenceClearance) {
+	f.Where(entql.HasEdgeWith("clearances", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasClaimSupports applies a predicate to check if query has an edge claim_supports.
+func (f *EvidenceVersionFilter) WhereHasClaimSupports() {
+	f.Where(entql.HasEdge("claim_supports"))
+}
+
+// WhereHasClaimSupportsWith applies a predicate to check if query has an edge claim_supports with a given conditions (other predicates).
+func (f *EvidenceVersionFilter) WhereHasClaimSupportsWith(preds ...predicate.ClaimSupport) {
+	f.Where(entql.HasEdgeWith("claim_supports", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
 }
 
 // addPredicate implements the predicateAdder interface.
@@ -13860,6 +16408,34 @@ func (f *InvitationFilter) WhereInviterID(p entql.StringP) {
 	f.Where(p.Field(invitation.FieldInviterID))
 }
 
+// WhereHasOrganization applies a predicate to check if query has an edge organization.
+func (f *InvitationFilter) WhereHasOrganization() {
+	f.Where(entql.HasEdge("organization"))
+}
+
+// WhereHasOrganizationWith applies a predicate to check if query has an edge organization with a given conditions (other predicates).
+func (f *InvitationFilter) WhereHasOrganizationWith(preds ...predicate.Organization) {
+	f.Where(entql.HasEdgeWith("organization", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasInviter applies a predicate to check if query has an edge inviter.
+func (f *InvitationFilter) WhereHasInviter() {
+	f.Where(entql.HasEdge("inviter"))
+}
+
+// WhereHasInviterWith applies a predicate to check if query has an edge inviter with a given conditions (other predicates).
+func (f *InvitationFilter) WhereHasInviterWith(preds ...predicate.User) {
+	f.Where(entql.HasEdgeWith("inviter", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
 // addPredicate implements the predicateAdder interface.
 func (_q *KitArtifactClaimQuery) addPredicate(pred func(s *sql.Selector)) {
 	_q.predicates = append(_q.predicates, pred)
@@ -13943,6 +16519,76 @@ func (f *KitArtifactClaimFilter) WhereVerificationID(p entql.StringP) {
 // WhereCreatedAt applies the entql time.Time predicate on the created_at field.
 func (f *KitArtifactClaimFilter) WhereCreatedAt(p entql.TimeP) {
 	f.Where(p.Field(kitartifactclaim.FieldCreatedAt))
+}
+
+// WhereHasArtifactRevision applies a predicate to check if query has an edge artifact_revision.
+func (f *KitArtifactClaimFilter) WhereHasArtifactRevision() {
+	f.Where(entql.HasEdge("artifact_revision"))
+}
+
+// WhereHasArtifactRevisionWith applies a predicate to check if query has an edge artifact_revision with a given conditions (other predicates).
+func (f *KitArtifactClaimFilter) WhereHasArtifactRevisionWith(preds ...predicate.KitArtifactRevision) {
+	f.Where(entql.HasEdgeWith("artifact_revision", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasClaim applies a predicate to check if query has an edge claim.
+func (f *KitArtifactClaimFilter) WhereHasClaim() {
+	f.Where(entql.HasEdge("claim"))
+}
+
+// WhereHasClaimWith applies a predicate to check if query has an edge claim with a given conditions (other predicates).
+func (f *KitArtifactClaimFilter) WhereHasClaimWith(preds ...predicate.ReleaseClaim) {
+	f.Where(entql.HasEdgeWith("claim", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasClaimVersion applies a predicate to check if query has an edge claim_version.
+func (f *KitArtifactClaimFilter) WhereHasClaimVersion() {
+	f.Where(entql.HasEdge("claim_version"))
+}
+
+// WhereHasClaimVersionWith applies a predicate to check if query has an edge claim_version with a given conditions (other predicates).
+func (f *KitArtifactClaimFilter) WhereHasClaimVersionWith(preds ...predicate.ReleaseClaimVersion) {
+	f.Where(entql.HasEdgeWith("claim_version", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasSupportSet applies a predicate to check if query has an edge support_set.
+func (f *KitArtifactClaimFilter) WhereHasSupportSet() {
+	f.Where(entql.HasEdge("support_set"))
+}
+
+// WhereHasSupportSetWith applies a predicate to check if query has an edge support_set with a given conditions (other predicates).
+func (f *KitArtifactClaimFilter) WhereHasSupportSetWith(preds ...predicate.ClaimSupportSet) {
+	f.Where(entql.HasEdgeWith("support_set", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasVerification applies a predicate to check if query has an edge verification.
+func (f *KitArtifactClaimFilter) WhereHasVerification() {
+	f.Where(entql.HasEdge("verification"))
+}
+
+// WhereHasVerificationWith applies a predicate to check if query has an edge verification with a given conditions (other predicates).
+func (f *KitArtifactClaimFilter) WhereHasVerificationWith(preds ...predicate.ClaimVerification) {
+	f.Where(entql.HasEdgeWith("verification", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
 }
 
 // addPredicate implements the predicateAdder interface.
@@ -14065,6 +16711,34 @@ func (f *KitArtifactRevisionFilter) WhereCreatedAt(p entql.TimeP) {
 	f.Where(p.Field(kitartifactrevision.FieldCreatedAt))
 }
 
+// WhereHasKitMembers applies a predicate to check if query has an edge kit_members.
+func (f *KitArtifactRevisionFilter) WhereHasKitMembers() {
+	f.Where(entql.HasEdge("kit_members"))
+}
+
+// WhereHasKitMembersWith applies a predicate to check if query has an edge kit_members with a given conditions (other predicates).
+func (f *KitArtifactRevisionFilter) WhereHasKitMembersWith(preds ...predicate.KitMember) {
+	f.Where(entql.HasEdgeWith("kit_members", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasArtifactClaims applies a predicate to check if query has an edge artifact_claims.
+func (f *KitArtifactRevisionFilter) WhereHasArtifactClaims() {
+	f.Where(entql.HasEdge("artifact_claims"))
+}
+
+// WhereHasArtifactClaimsWith applies a predicate to check if query has an edge artifact_claims with a given conditions (other predicates).
+func (f *KitArtifactRevisionFilter) WhereHasArtifactClaimsWith(preds ...predicate.KitArtifactClaim) {
+	f.Where(entql.HasEdgeWith("artifact_claims", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
 // addPredicate implements the predicateAdder interface.
 func (_q *KitExportQuery) addPredicate(pred func(s *sql.Selector)) {
 	_q.predicates = append(_q.predicates, pred)
@@ -14175,6 +16849,20 @@ func (f *KitExportFilter) WhereCreatedAt(p entql.TimeP) {
 	f.Where(p.Field(kitexport.FieldCreatedAt))
 }
 
+// WhereHasKitRevision applies a predicate to check if query has an edge kit_revision.
+func (f *KitExportFilter) WhereHasKitRevision() {
+	f.Where(entql.HasEdge("kit_revision"))
+}
+
+// WhereHasKitRevisionWith applies a predicate to check if query has an edge kit_revision with a given conditions (other predicates).
+func (f *KitExportFilter) WhereHasKitRevisionWith(preds ...predicate.KitRevision) {
+	f.Where(entql.HasEdgeWith("kit_revision", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
 // addPredicate implements the predicateAdder interface.
 func (_q *KitMemberQuery) addPredicate(pred func(s *sql.Selector)) {
 	_q.predicates = append(_q.predicates, pred)
@@ -14253,6 +16941,34 @@ func (f *KitMemberFilter) WhereDisplayOrder(p entql.IntP) {
 // WhereCreatedAt applies the entql time.Time predicate on the created_at field.
 func (f *KitMemberFilter) WhereCreatedAt(p entql.TimeP) {
 	f.Where(p.Field(kitmember.FieldCreatedAt))
+}
+
+// WhereHasKitRevision applies a predicate to check if query has an edge kit_revision.
+func (f *KitMemberFilter) WhereHasKitRevision() {
+	f.Where(entql.HasEdge("kit_revision"))
+}
+
+// WhereHasKitRevisionWith applies a predicate to check if query has an edge kit_revision with a given conditions (other predicates).
+func (f *KitMemberFilter) WhereHasKitRevisionWith(preds ...predicate.KitRevision) {
+	f.Where(entql.HasEdgeWith("kit_revision", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasArtifactRevision applies a predicate to check if query has an edge artifact_revision.
+func (f *KitMemberFilter) WhereHasArtifactRevision() {
+	f.Where(entql.HasEdge("artifact_revision"))
+}
+
+// WhereHasArtifactRevisionWith applies a predicate to check if query has an edge artifact_revision with a given conditions (other predicates).
+func (f *KitMemberFilter) WhereHasArtifactRevisionWith(preds ...predicate.KitArtifactRevision) {
+	f.Where(entql.HasEdgeWith("artifact_revision", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
 }
 
 // addPredicate implements the predicateAdder interface.
@@ -14370,6 +17086,20 @@ func (f *KitReviewDecisionFilter) WhereCreatedAt(p entql.TimeP) {
 	f.Where(p.Field(kitreviewdecision.FieldCreatedAt))
 }
 
+// WhereHasKitRevision applies a predicate to check if query has an edge kit_revision.
+func (f *KitReviewDecisionFilter) WhereHasKitRevision() {
+	f.Where(entql.HasEdge("kit_revision"))
+}
+
+// WhereHasKitRevisionWith applies a predicate to check if query has an edge kit_revision with a given conditions (other predicates).
+func (f *KitReviewDecisionFilter) WhereHasKitRevisionWith(preds ...predicate.KitRevision) {
+	f.Where(entql.HasEdgeWith("kit_revision", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
 // addPredicate implements the predicateAdder interface.
 func (_q *KitRevisionQuery) addPredicate(pred func(s *sql.Selector)) {
 	_q.predicates = append(_q.predicates, pred)
@@ -14485,6 +17215,90 @@ func (f *KitRevisionFilter) WhereCreatedAt(p entql.TimeP) {
 	f.Where(p.Field(kitrevision.FieldCreatedAt))
 }
 
+// WhereHasKit applies a predicate to check if query has an edge kit.
+func (f *KitRevisionFilter) WhereHasKit() {
+	f.Where(entql.HasEdge("kit"))
+}
+
+// WhereHasKitWith applies a predicate to check if query has an edge kit with a given conditions (other predicates).
+func (f *KitRevisionFilter) WhereHasKitWith(preds ...predicate.ReleaseKit) {
+	f.Where(entql.HasEdgeWith("kit", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasRelease applies a predicate to check if query has an edge release.
+func (f *KitRevisionFilter) WhereHasRelease() {
+	f.Where(entql.HasEdge("release"))
+}
+
+// WhereHasReleaseWith applies a predicate to check if query has an edge release with a given conditions (other predicates).
+func (f *KitRevisionFilter) WhereHasReleaseWith(preds ...predicate.Release) {
+	f.Where(entql.HasEdgeWith("release", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasMembers applies a predicate to check if query has an edge members.
+func (f *KitRevisionFilter) WhereHasMembers() {
+	f.Where(entql.HasEdge("members"))
+}
+
+// WhereHasMembersWith applies a predicate to check if query has an edge members with a given conditions (other predicates).
+func (f *KitRevisionFilter) WhereHasMembersWith(preds ...predicate.KitMember) {
+	f.Where(entql.HasEdgeWith("members", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasSourcePins applies a predicate to check if query has an edge source_pins.
+func (f *KitRevisionFilter) WhereHasSourcePins() {
+	f.Where(entql.HasEdge("source_pins"))
+}
+
+// WhereHasSourcePinsWith applies a predicate to check if query has an edge source_pins with a given conditions (other predicates).
+func (f *KitRevisionFilter) WhereHasSourcePinsWith(preds ...predicate.KitSourcePin) {
+	f.Where(entql.HasEdgeWith("source_pins", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasReviewDecisions applies a predicate to check if query has an edge review_decisions.
+func (f *KitRevisionFilter) WhereHasReviewDecisions() {
+	f.Where(entql.HasEdge("review_decisions"))
+}
+
+// WhereHasReviewDecisionsWith applies a predicate to check if query has an edge review_decisions with a given conditions (other predicates).
+func (f *KitRevisionFilter) WhereHasReviewDecisionsWith(preds ...predicate.KitReviewDecision) {
+	f.Where(entql.HasEdgeWith("review_decisions", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasExports applies a predicate to check if query has an edge exports.
+func (f *KitRevisionFilter) WhereHasExports() {
+	f.Where(entql.HasEdge("exports"))
+}
+
+// WhereHasExportsWith applies a predicate to check if query has an edge exports with a given conditions (other predicates).
+func (f *KitRevisionFilter) WhereHasExportsWith(preds ...predicate.KitExport) {
+	f.Where(entql.HasEdgeWith("exports", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
 // addPredicate implements the predicateAdder interface.
 func (_q *KitSourcePinQuery) addPredicate(pred func(s *sql.Selector)) {
 	_q.predicates = append(_q.predicates, pred)
@@ -14558,6 +17372,34 @@ func (f *KitSourcePinFilter) WhereEvidenceVersionIds(p entql.BytesP) {
 // WhereCreatedAt applies the entql time.Time predicate on the created_at field.
 func (f *KitSourcePinFilter) WhereCreatedAt(p entql.TimeP) {
 	f.Where(p.Field(kitsourcepin.FieldCreatedAt))
+}
+
+// WhereHasKitRevision applies a predicate to check if query has an edge kit_revision.
+func (f *KitSourcePinFilter) WhereHasKitRevision() {
+	f.Where(entql.HasEdge("kit_revision"))
+}
+
+// WhereHasKitRevisionWith applies a predicate to check if query has an edge kit_revision with a given conditions (other predicates).
+func (f *KitSourcePinFilter) WhereHasKitRevisionWith(preds ...predicate.KitRevision) {
+	f.Where(entql.HasEdgeWith("kit_revision", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasSource applies a predicate to check if query has an edge source.
+func (f *KitSourcePinFilter) WhereHasSource() {
+	f.Where(entql.HasEdge("source"))
+}
+
+// WhereHasSourceWith applies a predicate to check if query has an edge source with a given conditions (other predicates).
+func (f *KitSourcePinFilter) WhereHasSourceWith(preds ...predicate.EvidenceSource) {
+	f.Where(entql.HasEdgeWith("source", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
 }
 
 // addPredicate implements the predicateAdder interface.
@@ -14845,6 +17687,34 @@ func (f *MemberFilter) WhereCreatedAt(p entql.TimeP) {
 	f.Where(p.Field(member.FieldCreatedAt))
 }
 
+// WhereHasOrganization applies a predicate to check if query has an edge organization.
+func (f *MemberFilter) WhereHasOrganization() {
+	f.Where(entql.HasEdge("organization"))
+}
+
+// WhereHasOrganizationWith applies a predicate to check if query has an edge organization with a given conditions (other predicates).
+func (f *MemberFilter) WhereHasOrganizationWith(preds ...predicate.Organization) {
+	f.Where(entql.HasEdgeWith("organization", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasUser applies a predicate to check if query has an edge user.
+func (f *MemberFilter) WhereHasUser() {
+	f.Where(entql.HasEdge("user"))
+}
+
+// WhereHasUserWith applies a predicate to check if query has an edge user with a given conditions (other predicates).
+func (f *MemberFilter) WhereHasUserWith(preds ...predicate.User) {
+	f.Where(entql.HasEdgeWith("user", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
 // addPredicate implements the predicateAdder interface.
 func (_q *OnboardingRunQuery) addPredicate(pred func(s *sql.Selector)) {
 	_q.predicates = append(_q.predicates, pred)
@@ -15078,6 +17948,48 @@ func (f *OrganizationFilter) WhereMetadata(p entql.StringP) {
 // WhereCreatedAt applies the entql time.Time predicate on the created_at field.
 func (f *OrganizationFilter) WhereCreatedAt(p entql.TimeP) {
 	f.Where(p.Field(organization.FieldCreatedAt))
+}
+
+// WhereHasMembers applies a predicate to check if query has an edge members.
+func (f *OrganizationFilter) WhereHasMembers() {
+	f.Where(entql.HasEdge("members"))
+}
+
+// WhereHasMembersWith applies a predicate to check if query has an edge members with a given conditions (other predicates).
+func (f *OrganizationFilter) WhereHasMembersWith(preds ...predicate.Member) {
+	f.Where(entql.HasEdgeWith("members", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasSessions applies a predicate to check if query has an edge sessions.
+func (f *OrganizationFilter) WhereHasSessions() {
+	f.Where(entql.HasEdge("sessions"))
+}
+
+// WhereHasSessionsWith applies a predicate to check if query has an edge sessions with a given conditions (other predicates).
+func (f *OrganizationFilter) WhereHasSessionsWith(preds ...predicate.Session) {
+	f.Where(entql.HasEdgeWith("sessions", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasInvitations applies a predicate to check if query has an edge invitations.
+func (f *OrganizationFilter) WhereHasInvitations() {
+	f.Where(entql.HasEdge("invitations"))
+}
+
+// WhereHasInvitationsWith applies a predicate to check if query has an edge invitations with a given conditions (other predicates).
+func (f *OrganizationFilter) WhereHasInvitationsWith(preds ...predicate.Invitation) {
+	f.Where(entql.HasEdgeWith("invitations", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
 }
 
 // addPredicate implements the predicateAdder interface.
@@ -18965,6 +21877,48 @@ func (f *ProductSurfaceFilter) WhereUpdatedAt(p entql.TimeP) {
 	f.Where(p.Field(productsurface.FieldUpdatedAt))
 }
 
+// WhereHasReleases applies a predicate to check if query has an edge releases.
+func (f *ProductSurfaceFilter) WhereHasReleases() {
+	f.Where(entql.HasEdge("releases"))
+}
+
+// WhereHasReleasesWith applies a predicate to check if query has an edge releases with a given conditions (other predicates).
+func (f *ProductSurfaceFilter) WhereHasReleasesWith(preds ...predicate.Release) {
+	f.Where(entql.HasEdgeWith("releases", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasCampaigns applies a predicate to check if query has an edge campaigns.
+func (f *ProductSurfaceFilter) WhereHasCampaigns() {
+	f.Where(entql.HasEdge("campaigns"))
+}
+
+// WhereHasCampaignsWith applies a predicate to check if query has an edge campaigns with a given conditions (other predicates).
+func (f *ProductSurfaceFilter) WhereHasCampaignsWith(preds ...predicate.Campaign) {
+	f.Where(entql.HasEdgeWith("campaigns", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasCaptures applies a predicate to check if query has an edge captures.
+func (f *ProductSurfaceFilter) WhereHasCaptures() {
+	f.Where(entql.HasEdge("captures"))
+}
+
+// WhereHasCapturesWith applies a predicate to check if query has an edge captures with a given conditions (other predicates).
+func (f *ProductSurfaceFilter) WhereHasCapturesWith(preds ...predicate.SurfaceCapture) {
+	f.Where(entql.HasEdgeWith("captures", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
 // addPredicate implements the predicateAdder interface.
 func (_q *ProjectQuery) addPredicate(pred func(s *sql.Selector)) {
 	_q.predicates = append(_q.predicates, pred)
@@ -19437,6 +22391,118 @@ func (f *ReleaseFilter) WhereCreatedAt(p entql.TimeP) {
 // WhereUpdatedAt applies the entql time.Time predicate on the updated_at field.
 func (f *ReleaseFilter) WhereUpdatedAt(p entql.TimeP) {
 	f.Where(p.Field(release.FieldUpdatedAt))
+}
+
+// WhereHasProductSurface applies a predicate to check if query has an edge product_surface.
+func (f *ReleaseFilter) WhereHasProductSurface() {
+	f.Where(entql.HasEdge("product_surface"))
+}
+
+// WhereHasProductSurfaceWith applies a predicate to check if query has an edge product_surface with a given conditions (other predicates).
+func (f *ReleaseFilter) WhereHasProductSurfaceWith(preds ...predicate.ProductSurface) {
+	f.Where(entql.HasEdgeWith("product_surface", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasCampaigns applies a predicate to check if query has an edge campaigns.
+func (f *ReleaseFilter) WhereHasCampaigns() {
+	f.Where(entql.HasEdge("campaigns"))
+}
+
+// WhereHasCampaignsWith applies a predicate to check if query has an edge campaigns with a given conditions (other predicates).
+func (f *ReleaseFilter) WhereHasCampaignsWith(preds ...predicate.Campaign) {
+	f.Where(entql.HasEdgeWith("campaigns", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasCreativeVariants applies a predicate to check if query has an edge creative_variants.
+func (f *ReleaseFilter) WhereHasCreativeVariants() {
+	f.Where(entql.HasEdge("creative_variants"))
+}
+
+// WhereHasCreativeVariantsWith applies a predicate to check if query has an edge creative_variants with a given conditions (other predicates).
+func (f *ReleaseFilter) WhereHasCreativeVariantsWith(preds ...predicate.CreativeVariant) {
+	f.Where(entql.HasEdgeWith("creative_variants", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasContentDrafts applies a predicate to check if query has an edge content_drafts.
+func (f *ReleaseFilter) WhereHasContentDrafts() {
+	f.Where(entql.HasEdge("content_drafts"))
+}
+
+// WhereHasContentDraftsWith applies a predicate to check if query has an edge content_drafts with a given conditions (other predicates).
+func (f *ReleaseFilter) WhereHasContentDraftsWith(preds ...predicate.ContentDraft) {
+	f.Where(entql.HasEdgeWith("content_drafts", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasEvidence applies a predicate to check if query has an edge evidence.
+func (f *ReleaseFilter) WhereHasEvidence() {
+	f.Where(entql.HasEdge("evidence"))
+}
+
+// WhereHasEvidenceWith applies a predicate to check if query has an edge evidence with a given conditions (other predicates).
+func (f *ReleaseFilter) WhereHasEvidenceWith(preds ...predicate.ReleaseEvidence) {
+	f.Where(entql.HasEdgeWith("evidence", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasClaims applies a predicate to check if query has an edge claims.
+func (f *ReleaseFilter) WhereHasClaims() {
+	f.Where(entql.HasEdge("claims"))
+}
+
+// WhereHasClaimsWith applies a predicate to check if query has an edge claims with a given conditions (other predicates).
+func (f *ReleaseFilter) WhereHasClaimsWith(preds ...predicate.ReleaseClaim) {
+	f.Where(entql.HasEdgeWith("claims", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasReleaseKit applies a predicate to check if query has an edge release_kit.
+func (f *ReleaseFilter) WhereHasReleaseKit() {
+	f.Where(entql.HasEdge("release_kit"))
+}
+
+// WhereHasReleaseKitWith applies a predicate to check if query has an edge release_kit with a given conditions (other predicates).
+func (f *ReleaseFilter) WhereHasReleaseKitWith(preds ...predicate.ReleaseKit) {
+	f.Where(entql.HasEdgeWith("release_kit", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasKitRevisions applies a predicate to check if query has an edge kit_revisions.
+func (f *ReleaseFilter) WhereHasKitRevisions() {
+	f.Where(entql.HasEdge("kit_revisions"))
+}
+
+// WhereHasKitRevisionsWith applies a predicate to check if query has an edge kit_revisions with a given conditions (other predicates).
+func (f *ReleaseFilter) WhereHasKitRevisionsWith(preds ...predicate.KitRevision) {
+	f.Where(entql.HasEdgeWith("kit_revisions", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
 }
 
 // addPredicate implements the predicateAdder interface.
@@ -19984,6 +23050,48 @@ func (f *ReleaseClaimFilter) WhereCreatedAt(p entql.TimeP) {
 	f.Where(p.Field(releaseclaim.FieldCreatedAt))
 }
 
+// WhereHasRelease applies a predicate to check if query has an edge release.
+func (f *ReleaseClaimFilter) WhereHasRelease() {
+	f.Where(entql.HasEdge("release"))
+}
+
+// WhereHasReleaseWith applies a predicate to check if query has an edge release with a given conditions (other predicates).
+func (f *ReleaseClaimFilter) WhereHasReleaseWith(preds ...predicate.Release) {
+	f.Where(entql.HasEdgeWith("release", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasVersions applies a predicate to check if query has an edge versions.
+func (f *ReleaseClaimFilter) WhereHasVersions() {
+	f.Where(entql.HasEdge("versions"))
+}
+
+// WhereHasVersionsWith applies a predicate to check if query has an edge versions with a given conditions (other predicates).
+func (f *ReleaseClaimFilter) WhereHasVersionsWith(preds ...predicate.ReleaseClaimVersion) {
+	f.Where(entql.HasEdgeWith("versions", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasKitArtifactClaims applies a predicate to check if query has an edge kit_artifact_claims.
+func (f *ReleaseClaimFilter) WhereHasKitArtifactClaims() {
+	f.Where(entql.HasEdge("kit_artifact_claims"))
+}
+
+// WhereHasKitArtifactClaimsWith applies a predicate to check if query has an edge kit_artifact_claims with a given conditions (other predicates).
+func (f *ReleaseClaimFilter) WhereHasKitArtifactClaimsWith(preds ...predicate.KitArtifactClaim) {
+	f.Where(entql.HasEdgeWith("kit_artifact_claims", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
 // addPredicate implements the predicateAdder interface.
 func (_q *ReleaseClaimVersionQuery) addPredicate(pred func(s *sql.Selector)) {
 	_q.predicates = append(_q.predicates, pred)
@@ -20077,6 +23185,62 @@ func (f *ReleaseClaimVersionFilter) WhereAuthorID(p entql.StringP) {
 // WhereCreatedAt applies the entql time.Time predicate on the created_at field.
 func (f *ReleaseClaimVersionFilter) WhereCreatedAt(p entql.TimeP) {
 	f.Where(p.Field(releaseclaimversion.FieldCreatedAt))
+}
+
+// WhereHasClaim applies a predicate to check if query has an edge claim.
+func (f *ReleaseClaimVersionFilter) WhereHasClaim() {
+	f.Where(entql.HasEdge("claim"))
+}
+
+// WhereHasClaimWith applies a predicate to check if query has an edge claim with a given conditions (other predicates).
+func (f *ReleaseClaimVersionFilter) WhereHasClaimWith(preds ...predicate.ReleaseClaim) {
+	f.Where(entql.HasEdgeWith("claim", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasSupportSets applies a predicate to check if query has an edge support_sets.
+func (f *ReleaseClaimVersionFilter) WhereHasSupportSets() {
+	f.Where(entql.HasEdge("support_sets"))
+}
+
+// WhereHasSupportSetsWith applies a predicate to check if query has an edge support_sets with a given conditions (other predicates).
+func (f *ReleaseClaimVersionFilter) WhereHasSupportSetsWith(preds ...predicate.ClaimSupportSet) {
+	f.Where(entql.HasEdgeWith("support_sets", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasVerifications applies a predicate to check if query has an edge verifications.
+func (f *ReleaseClaimVersionFilter) WhereHasVerifications() {
+	f.Where(entql.HasEdge("verifications"))
+}
+
+// WhereHasVerificationsWith applies a predicate to check if query has an edge verifications with a given conditions (other predicates).
+func (f *ReleaseClaimVersionFilter) WhereHasVerificationsWith(preds ...predicate.ClaimVerification) {
+	f.Where(entql.HasEdgeWith("verifications", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasKitArtifactClaims applies a predicate to check if query has an edge kit_artifact_claims.
+func (f *ReleaseClaimVersionFilter) WhereHasKitArtifactClaims() {
+	f.Where(entql.HasEdge("kit_artifact_claims"))
+}
+
+// WhereHasKitArtifactClaimsWith applies a predicate to check if query has an edge kit_artifact_claims with a given conditions (other predicates).
+func (f *ReleaseClaimVersionFilter) WhereHasKitArtifactClaimsWith(preds ...predicate.KitArtifactClaim) {
+	f.Where(entql.HasEdgeWith("kit_artifact_claims", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
 }
 
 // addPredicate implements the predicateAdder interface.
@@ -20239,6 +23403,34 @@ func (f *ReleaseEvidenceFilter) WhereCreatedAt(p entql.TimeP) {
 	f.Where(p.Field(releaseevidence.FieldCreatedAt))
 }
 
+// WhereHasRelease applies a predicate to check if query has an edge release.
+func (f *ReleaseEvidenceFilter) WhereHasRelease() {
+	f.Where(entql.HasEdge("release"))
+}
+
+// WhereHasReleaseWith applies a predicate to check if query has an edge release with a given conditions (other predicates).
+func (f *ReleaseEvidenceFilter) WhereHasReleaseWith(preds ...predicate.Release) {
+	f.Where(entql.HasEdgeWith("release", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasEvidenceVersion applies a predicate to check if query has an edge evidence_version.
+func (f *ReleaseEvidenceFilter) WhereHasEvidenceVersion() {
+	f.Where(entql.HasEdge("evidence_version"))
+}
+
+// WhereHasEvidenceVersionWith applies a predicate to check if query has an edge evidence_version with a given conditions (other predicates).
+func (f *ReleaseEvidenceFilter) WhereHasEvidenceVersionWith(preds ...predicate.EvidenceVersion) {
+	f.Where(entql.HasEdgeWith("evidence_version", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
 // addPredicate implements the predicateAdder interface.
 func (_q *ReleaseKitQuery) addPredicate(pred func(s *sql.Selector)) {
 	_q.predicates = append(_q.predicates, pred)
@@ -20307,6 +23499,62 @@ func (f *ReleaseKitFilter) WhereLastVersion(p entql.Int64P) {
 // WhereCreatedAt applies the entql time.Time predicate on the created_at field.
 func (f *ReleaseKitFilter) WhereCreatedAt(p entql.TimeP) {
 	f.Where(p.Field(releasekit.FieldCreatedAt))
+}
+
+// WhereHasRelease applies a predicate to check if query has an edge release.
+func (f *ReleaseKitFilter) WhereHasRelease() {
+	f.Where(entql.HasEdge("release"))
+}
+
+// WhereHasReleaseWith applies a predicate to check if query has an edge release with a given conditions (other predicates).
+func (f *ReleaseKitFilter) WhereHasReleaseWith(preds ...predicate.Release) {
+	f.Where(entql.HasEdgeWith("release", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasRevisions applies a predicate to check if query has an edge revisions.
+func (f *ReleaseKitFilter) WhereHasRevisions() {
+	f.Where(entql.HasEdge("revisions"))
+}
+
+// WhereHasRevisionsWith applies a predicate to check if query has an edge revisions with a given conditions (other predicates).
+func (f *ReleaseKitFilter) WhereHasRevisionsWith(preds ...predicate.KitRevision) {
+	f.Where(entql.HasEdgeWith("revisions", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasCurrentRevision applies a predicate to check if query has an edge current_revision.
+func (f *ReleaseKitFilter) WhereHasCurrentRevision() {
+	f.Where(entql.HasEdge("current_revision"))
+}
+
+// WhereHasCurrentRevisionWith applies a predicate to check if query has an edge current_revision with a given conditions (other predicates).
+func (f *ReleaseKitFilter) WhereHasCurrentRevisionWith(preds ...predicate.KitRevision) {
+	f.Where(entql.HasEdgeWith("current_revision", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasApprovedRevision applies a predicate to check if query has an edge approved_revision.
+func (f *ReleaseKitFilter) WhereHasApprovedRevision() {
+	f.Where(entql.HasEdge("approved_revision"))
+}
+
+// WhereHasApprovedRevisionWith applies a predicate to check if query has an edge approved_revision with a given conditions (other predicates).
+func (f *ReleaseKitFilter) WhereHasApprovedRevisionWith(preds ...predicate.KitRevision) {
+	f.Where(entql.HasEdgeWith("approved_revision", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
 }
 
 // addPredicate implements the predicateAdder interface.
@@ -21583,6 +24831,62 @@ func (f *ScheduledPostFilter) WhereHasChannelConnectionWith(preds ...predicate.C
 	})))
 }
 
+// WhereHasSocialSet applies a predicate to check if query has an edge social_set.
+func (f *ScheduledPostFilter) WhereHasSocialSet() {
+	f.Where(entql.HasEdge("social_set"))
+}
+
+// WhereHasSocialSetWith applies a predicate to check if query has an edge social_set with a given conditions (other predicates).
+func (f *ScheduledPostFilter) WhereHasSocialSetWith(preds ...predicate.SocialSet) {
+	f.Where(entql.HasEdgeWith("social_set", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasContentDraft applies a predicate to check if query has an edge content_draft.
+func (f *ScheduledPostFilter) WhereHasContentDraft() {
+	f.Where(entql.HasEdge("content_draft"))
+}
+
+// WhereHasContentDraftWith applies a predicate to check if query has an edge content_draft with a given conditions (other predicates).
+func (f *ScheduledPostFilter) WhereHasContentDraftWith(preds ...predicate.ContentDraft) {
+	f.Where(entql.HasEdgeWith("content_draft", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasVariant applies a predicate to check if query has an edge variant.
+func (f *ScheduledPostFilter) WhereHasVariant() {
+	f.Where(entql.HasEdge("variant"))
+}
+
+// WhereHasVariantWith applies a predicate to check if query has an edge variant with a given conditions (other predicates).
+func (f *ScheduledPostFilter) WhereHasVariantWith(preds ...predicate.CreativeVariant) {
+	f.Where(entql.HasEdgeWith("variant", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasAsset applies a predicate to check if query has an edge asset.
+func (f *ScheduledPostFilter) WhereHasAsset() {
+	f.Where(entql.HasEdge("asset"))
+}
+
+// WhereHasAssetWith applies a predicate to check if query has an edge asset with a given conditions (other predicates).
+func (f *ScheduledPostFilter) WhereHasAssetWith(preds ...predicate.Asset) {
+	f.Where(entql.HasEdgeWith("asset", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
 // WhereHasAttempts applies a predicate to check if query has an edge attempts.
 func (f *ScheduledPostFilter) WhereHasAttempts() {
 	f.Where(entql.HasEdge("attempts"))
@@ -21591,6 +24895,20 @@ func (f *ScheduledPostFilter) WhereHasAttempts() {
 // WhereHasAttemptsWith applies a predicate to check if query has an edge attempts with a given conditions (other predicates).
 func (f *ScheduledPostFilter) WhereHasAttemptsWith(preds ...predicate.PublicationAttempt) {
 	f.Where(entql.HasEdgeWith("attempts", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasCampaignPost applies a predicate to check if query has an edge campaign_post.
+func (f *ScheduledPostFilter) WhereHasCampaignPost() {
+	f.Where(entql.HasEdge("campaign_post"))
+}
+
+// WhereHasCampaignPostWith applies a predicate to check if query has an edge campaign_post with a given conditions (other predicates).
+func (f *ScheduledPostFilter) WhereHasCampaignPostWith(preds ...predicate.CampaignPost) {
+	f.Where(entql.HasEdgeWith("campaign_post", sqlgraph.WrapFunc(func(s *sql.Selector) {
 		for _, p := range preds {
 			p(s)
 		}
@@ -21735,6 +25053,34 @@ func (f *SessionFilter) WhereActiveOrganizationID(p entql.StringP) {
 // WhereUpdatedAt applies the entql time.Time predicate on the updated_at field.
 func (f *SessionFilter) WhereUpdatedAt(p entql.TimeP) {
 	f.Where(p.Field(session.FieldUpdatedAt))
+}
+
+// WhereHasUser applies a predicate to check if query has an edge user.
+func (f *SessionFilter) WhereHasUser() {
+	f.Where(entql.HasEdge("user"))
+}
+
+// WhereHasUserWith applies a predicate to check if query has an edge user with a given conditions (other predicates).
+func (f *SessionFilter) WhereHasUserWith(preds ...predicate.User) {
+	f.Where(entql.HasEdgeWith("user", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasActiveOrganization applies a predicate to check if query has an edge active_organization.
+func (f *SessionFilter) WhereHasActiveOrganization() {
+	f.Where(entql.HasEdge("active_organization"))
+}
+
+// WhereHasActiveOrganizationWith applies a predicate to check if query has an edge active_organization with a given conditions (other predicates).
+func (f *SessionFilter) WhereHasActiveOrganizationWith(preds ...predicate.Organization) {
+	f.Where(entql.HasEdgeWith("active_organization", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
 }
 
 // addPredicate implements the predicateAdder interface.
@@ -22357,6 +25703,90 @@ func (f *SocialSetFilter) WhereDeletedAt(p entql.TimeP) {
 	f.Where(p.Field(socialset.FieldDeletedAt))
 }
 
+// WhereHasChannelConnections applies a predicate to check if query has an edge channel_connections.
+func (f *SocialSetFilter) WhereHasChannelConnections() {
+	f.Where(entql.HasEdge("channel_connections"))
+}
+
+// WhereHasChannelConnectionsWith applies a predicate to check if query has an edge channel_connections with a given conditions (other predicates).
+func (f *SocialSetFilter) WhereHasChannelConnectionsWith(preds ...predicate.ChannelConnection) {
+	f.Where(entql.HasEdgeWith("channel_connections", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasScheduledPosts applies a predicate to check if query has an edge scheduled_posts.
+func (f *SocialSetFilter) WhereHasScheduledPosts() {
+	f.Where(entql.HasEdge("scheduled_posts"))
+}
+
+// WhereHasScheduledPostsWith applies a predicate to check if query has an edge scheduled_posts with a given conditions (other predicates).
+func (f *SocialSetFilter) WhereHasScheduledPostsWith(preds ...predicate.ScheduledPost) {
+	f.Where(entql.HasEdgeWith("scheduled_posts", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasContentDrafts applies a predicate to check if query has an edge content_drafts.
+func (f *SocialSetFilter) WhereHasContentDrafts() {
+	f.Where(entql.HasEdge("content_drafts"))
+}
+
+// WhereHasContentDraftsWith applies a predicate to check if query has an edge content_drafts with a given conditions (other predicates).
+func (f *SocialSetFilter) WhereHasContentDraftsWith(preds ...predicate.ContentDraft) {
+	f.Where(entql.HasEdgeWith("content_drafts", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasDraftTags applies a predicate to check if query has an edge draft_tags.
+func (f *SocialSetFilter) WhereHasDraftTags() {
+	f.Where(entql.HasEdge("draft_tags"))
+}
+
+// WhereHasDraftTagsWith applies a predicate to check if query has an edge draft_tags with a given conditions (other predicates).
+func (f *SocialSetFilter) WhereHasDraftTagsWith(preds ...predicate.ContentDraftTag) {
+	f.Where(entql.HasEdgeWith("draft_tags", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasDraftFinishers applies a predicate to check if query has an edge draft_finishers.
+func (f *SocialSetFilter) WhereHasDraftFinishers() {
+	f.Where(entql.HasEdge("draft_finishers"))
+}
+
+// WhereHasDraftFinishersWith applies a predicate to check if query has an edge draft_finishers with a given conditions (other predicates).
+func (f *SocialSetFilter) WhereHasDraftFinishersWith(preds ...predicate.ContentDraftFinisher) {
+	f.Where(entql.HasEdgeWith("draft_finishers", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasWritingSamples applies a predicate to check if query has an edge writing_samples.
+func (f *SocialSetFilter) WhereHasWritingSamples() {
+	f.Where(entql.HasEdge("writing_samples"))
+}
+
+// WhereHasWritingSamplesWith applies a predicate to check if query has an edge writing_samples with a given conditions (other predicates).
+func (f *SocialSetFilter) WhereHasWritingSamplesWith(preds ...predicate.SocialSetWritingSample) {
+	f.Where(entql.HasEdgeWith("writing_samples", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
 // addPredicate implements the predicateAdder interface.
 func (_q *SocialSetWritingSampleQuery) addPredicate(pred func(s *sql.Selector)) {
 	_q.predicates = append(_q.predicates, pred)
@@ -22430,6 +25860,20 @@ func (f *SocialSetWritingSampleFilter) WhereCreatedByUserID(p entql.StringP) {
 // WhereCreatedAt applies the entql time.Time predicate on the created_at field.
 func (f *SocialSetWritingSampleFilter) WhereCreatedAt(p entql.TimeP) {
 	f.Where(p.Field(socialsetwritingsample.FieldCreatedAt))
+}
+
+// WhereHasSocialSet applies a predicate to check if query has an edge social_set.
+func (f *SocialSetWritingSampleFilter) WhereHasSocialSet() {
+	f.Where(entql.HasEdge("social_set"))
+}
+
+// WhereHasSocialSetWith applies a predicate to check if query has an edge social_set with a given conditions (other predicates).
+func (f *SocialSetWritingSampleFilter) WhereHasSocialSetWith(preds ...predicate.SocialSet) {
+	f.Where(entql.HasEdgeWith("social_set", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
 }
 
 // addPredicate implements the predicateAdder interface.
@@ -23172,6 +26616,34 @@ func (f *SurfaceCaptureFilter) WhereBaselineCaptureID(p entql.StringP) {
 	f.Where(p.Field(surfacecapture.FieldBaselineCaptureID))
 }
 
+// WhereHasSurface applies a predicate to check if query has an edge surface.
+func (f *SurfaceCaptureFilter) WhereHasSurface() {
+	f.Where(entql.HasEdge("surface"))
+}
+
+// WhereHasSurfaceWith applies a predicate to check if query has an edge surface with a given conditions (other predicates).
+func (f *SurfaceCaptureFilter) WhereHasSurfaceWith(preds ...predicate.ProductSurface) {
+	f.Where(entql.HasEdgeWith("surface", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasAsset applies a predicate to check if query has an edge asset.
+func (f *SurfaceCaptureFilter) WhereHasAsset() {
+	f.Where(entql.HasEdge("asset"))
+}
+
+// WhereHasAssetWith applies a predicate to check if query has an edge asset with a given conditions (other predicates).
+func (f *SurfaceCaptureFilter) WhereHasAssetWith(preds ...predicate.Asset) {
+	f.Where(entql.HasEdgeWith("asset", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
 // addPredicate implements the predicateAdder interface.
 func (_q *SwipeItemQuery) addPredicate(pred func(s *sql.Selector)) {
 	_q.predicates = append(_q.predicates, pred)
@@ -23345,6 +26817,48 @@ func (f *UserFilter) WhereCreatedAt(p entql.TimeP) {
 // WhereUpdatedAt applies the entql time.Time predicate on the updated_at field.
 func (f *UserFilter) WhereUpdatedAt(p entql.TimeP) {
 	f.Where(p.Field(user.FieldUpdatedAt))
+}
+
+// WhereHasMemberships applies a predicate to check if query has an edge memberships.
+func (f *UserFilter) WhereHasMemberships() {
+	f.Where(entql.HasEdge("memberships"))
+}
+
+// WhereHasMembershipsWith applies a predicate to check if query has an edge memberships with a given conditions (other predicates).
+func (f *UserFilter) WhereHasMembershipsWith(preds ...predicate.Member) {
+	f.Where(entql.HasEdgeWith("memberships", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasSessions applies a predicate to check if query has an edge sessions.
+func (f *UserFilter) WhereHasSessions() {
+	f.Where(entql.HasEdge("sessions"))
+}
+
+// WhereHasSessionsWith applies a predicate to check if query has an edge sessions with a given conditions (other predicates).
+func (f *UserFilter) WhereHasSessionsWith(preds ...predicate.Session) {
+	f.Where(entql.HasEdgeWith("sessions", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasSentInvitations applies a predicate to check if query has an edge sent_invitations.
+func (f *UserFilter) WhereHasSentInvitations() {
+	f.Where(entql.HasEdge("sent_invitations"))
+}
+
+// WhereHasSentInvitationsWith applies a predicate to check if query has an edge sent_invitations with a given conditions (other predicates).
+func (f *UserFilter) WhereHasSentInvitationsWith(preds ...predicate.Invitation) {
+	f.Where(entql.HasEdgeWith("sent_invitations", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
 }
 
 // addPredicate implements the predicateAdder interface.
@@ -23772,6 +27286,20 @@ func (f *VoiceAudioRunFilter) WhereUpdatedAt(p entql.TimeP) {
 	f.Where(p.Field(voiceaudiorun.FieldUpdatedAt))
 }
 
+// WhereHasNote applies a predicate to check if query has an edge note.
+func (f *VoiceAudioRunFilter) WhereHasNote() {
+	f.Where(entql.HasEdge("note"))
+}
+
+// WhereHasNoteWith applies a predicate to check if query has an edge note with a given conditions (other predicates).
+func (f *VoiceAudioRunFilter) WhereHasNoteWith(preds ...predicate.VoiceNote) {
+	f.Where(entql.HasEdgeWith("note", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
 // addPredicate implements the predicateAdder interface.
 func (_q *VoiceCommandQuery) addPredicate(pred func(s *sql.Selector)) {
 	_q.predicates = append(_q.predicates, pred)
@@ -24127,6 +27655,48 @@ func (f *VoiceNoteFilter) WhereUpdatedAt(p entql.TimeP) {
 	f.Where(p.Field(voicenote.FieldUpdatedAt))
 }
 
+// WhereHasTranscriptRevisions applies a predicate to check if query has an edge transcript_revisions.
+func (f *VoiceNoteFilter) WhereHasTranscriptRevisions() {
+	f.Where(entql.HasEdge("transcript_revisions"))
+}
+
+// WhereHasTranscriptRevisionsWith applies a predicate to check if query has an edge transcript_revisions with a given conditions (other predicates).
+func (f *VoiceNoteFilter) WhereHasTranscriptRevisionsWith(preds ...predicate.VoiceTranscriptRevision) {
+	f.Where(entql.HasEdgeWith("transcript_revisions", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasCurrentTranscriptRevision applies a predicate to check if query has an edge current_transcript_revision.
+func (f *VoiceNoteFilter) WhereHasCurrentTranscriptRevision() {
+	f.Where(entql.HasEdge("current_transcript_revision"))
+}
+
+// WhereHasCurrentTranscriptRevisionWith applies a predicate to check if query has an edge current_transcript_revision with a given conditions (other predicates).
+func (f *VoiceNoteFilter) WhereHasCurrentTranscriptRevisionWith(preds ...predicate.VoiceTranscriptRevision) {
+	f.Where(entql.HasEdgeWith("current_transcript_revision", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasAudioRuns applies a predicate to check if query has an edge audio_runs.
+func (f *VoiceNoteFilter) WhereHasAudioRuns() {
+	f.Where(entql.HasEdge("audio_runs"))
+}
+
+// WhereHasAudioRunsWith applies a predicate to check if query has an edge audio_runs with a given conditions (other predicates).
+func (f *VoiceNoteFilter) WhereHasAudioRunsWith(preds ...predicate.VoiceAudioRun) {
+	f.Where(entql.HasEdgeWith("audio_runs", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
 // addPredicate implements the predicateAdder interface.
 func (_q *VoiceSettingsQuery) addPredicate(pred func(s *sql.Selector)) {
 	_q.predicates = append(_q.predicates, pred)
@@ -24297,6 +27867,20 @@ func (f *VoiceTranscriptRevisionFilter) WhereCreatedAt(p entql.TimeP) {
 	f.Where(p.Field(voicetranscriptrevision.FieldCreatedAt))
 }
 
+// WhereHasNote applies a predicate to check if query has an edge note.
+func (f *VoiceTranscriptRevisionFilter) WhereHasNote() {
+	f.Where(entql.HasEdge("note"))
+}
+
+// WhereHasNoteWith applies a predicate to check if query has an edge note with a given conditions (other predicates).
+func (f *VoiceTranscriptRevisionFilter) WhereHasNoteWith(preds ...predicate.VoiceNote) {
+	f.Where(entql.HasEdgeWith("note", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
 // addPredicate implements the predicateAdder interface.
 func (_q *WebhookDeliveryQuery) addPredicate(pred func(s *sql.Selector)) {
 	_q.predicates = append(_q.predicates, pred)
@@ -24412,6 +27996,34 @@ func (f *WebhookDeliveryFilter) WhereUpdatedAt(p entql.TimeP) {
 	f.Where(p.Field(webhookdelivery.FieldUpdatedAt))
 }
 
+// WhereHasSubscription applies a predicate to check if query has an edge subscription.
+func (f *WebhookDeliveryFilter) WhereHasSubscription() {
+	f.Where(entql.HasEdge("subscription"))
+}
+
+// WhereHasSubscriptionWith applies a predicate to check if query has an edge subscription with a given conditions (other predicates).
+func (f *WebhookDeliveryFilter) WhereHasSubscriptionWith(preds ...predicate.WebhookSubscription) {
+	f.Where(entql.HasEdgeWith("subscription", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
+// WhereHasDeliveryAttempts applies a predicate to check if query has an edge delivery_attempts.
+func (f *WebhookDeliveryFilter) WhereHasDeliveryAttempts() {
+	f.Where(entql.HasEdge("delivery_attempts"))
+}
+
+// WhereHasDeliveryAttemptsWith applies a predicate to check if query has an edge delivery_attempts with a given conditions (other predicates).
+func (f *WebhookDeliveryFilter) WhereHasDeliveryAttemptsWith(preds ...predicate.WebhookDeliveryAttempt) {
+	f.Where(entql.HasEdgeWith("delivery_attempts", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
+}
+
 // addPredicate implements the predicateAdder interface.
 func (_q *WebhookDeliveryAttemptQuery) addPredicate(pred func(s *sql.Selector)) {
 	_q.predicates = append(_q.predicates, pred)
@@ -24490,6 +28102,20 @@ func (f *WebhookDeliveryAttemptFilter) WhereResponseStatus(p entql.IntP) {
 // WhereErrorClass applies the entql string predicate on the error_class field.
 func (f *WebhookDeliveryAttemptFilter) WhereErrorClass(p entql.StringP) {
 	f.Where(p.Field(webhookdeliveryattempt.FieldErrorClass))
+}
+
+// WhereHasDelivery applies a predicate to check if query has an edge delivery.
+func (f *WebhookDeliveryAttemptFilter) WhereHasDelivery() {
+	f.Where(entql.HasEdge("delivery"))
+}
+
+// WhereHasDeliveryWith applies a predicate to check if query has an edge delivery with a given conditions (other predicates).
+func (f *WebhookDeliveryAttemptFilter) WhereHasDeliveryWith(preds ...predicate.WebhookDelivery) {
+	f.Where(entql.HasEdgeWith("delivery", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
 }
 
 // addPredicate implements the predicateAdder interface.
@@ -24595,6 +28221,20 @@ func (f *WebhookSubscriptionFilter) WhereLastSuccessAt(p entql.TimeP) {
 // WhereLastFailureAt applies the entql time.Time predicate on the last_failure_at field.
 func (f *WebhookSubscriptionFilter) WhereLastFailureAt(p entql.TimeP) {
 	f.Where(p.Field(webhooksubscription.FieldLastFailureAt))
+}
+
+// WhereHasDeliveries applies a predicate to check if query has an edge deliveries.
+func (f *WebhookSubscriptionFilter) WhereHasDeliveries() {
+	f.Where(entql.HasEdge("deliveries"))
+}
+
+// WhereHasDeliveriesWith applies a predicate to check if query has an edge deliveries with a given conditions (other predicates).
+func (f *WebhookSubscriptionFilter) WhereHasDeliveriesWith(preds ...predicate.WebhookDelivery) {
+	f.Where(entql.HasEdgeWith("deliveries", sqlgraph.WrapFunc(func(s *sql.Selector) {
+		for _, p := range preds {
+			p(s)
+		}
+	})))
 }
 
 // addPredicate implements the predicateAdder interface.

@@ -60,6 +60,17 @@ func (_u *ClaimSupportUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// check runs all checks and user-defined validators on the builder.
+func (_u *ClaimSupportUpdate) check() error {
+	if _u.mutation.SupportSetCleared() && len(_u.mutation.SupportSetIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "ClaimSupport.support_set"`)
+	}
+	if _u.mutation.EvidenceVersionCleared() && len(_u.mutation.EvidenceVersionIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "ClaimSupport.evidence_version"`)
+	}
+	return nil
+}
+
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
 func (_u *ClaimSupportUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ClaimSupportUpdate {
 	_u.modifiers = append(_u.modifiers, modifiers...)
@@ -67,6 +78,9 @@ func (_u *ClaimSupportUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *C
 }
 
 func (_u *ClaimSupportUpdate) sqlSave(ctx context.Context) (_node int, err error) {
+	if err := _u.check(); err != nil {
+		return _node, err
+	}
 	_spec := sqlgraph.NewUpdateSpec(claimsupport.Table, claimsupport.Columns, sqlgraph.NewFieldSpec(claimsupport.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
 		_spec.Predicate = func(selector *sql.Selector) {
@@ -142,6 +156,17 @@ func (_u *ClaimSupportUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// check runs all checks and user-defined validators on the builder.
+func (_u *ClaimSupportUpdateOne) check() error {
+	if _u.mutation.SupportSetCleared() && len(_u.mutation.SupportSetIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "ClaimSupport.support_set"`)
+	}
+	if _u.mutation.EvidenceVersionCleared() && len(_u.mutation.EvidenceVersionIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "ClaimSupport.evidence_version"`)
+	}
+	return nil
+}
+
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
 func (_u *ClaimSupportUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ClaimSupportUpdateOne {
 	_u.modifiers = append(_u.modifiers, modifiers...)
@@ -149,6 +174,9 @@ func (_u *ClaimSupportUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder))
 }
 
 func (_u *ClaimSupportUpdateOne) sqlSave(ctx context.Context) (_node *ClaimSupport, err error) {
+	if err := _u.check(); err != nil {
+		return _node, err
+	}
 	_spec := sqlgraph.NewUpdateSpec(claimsupport.Table, claimsupport.Columns, sqlgraph.NewFieldSpec(claimsupport.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
 	if !ok {

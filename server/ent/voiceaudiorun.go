@@ -10,6 +10,7 @@ import (
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/voiceaudiorun"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/voicenote"
 )
 
 // VoiceAudioRun is the model entity for the VoiceAudioRun schema.
@@ -48,8 +49,31 @@ type VoiceAudioRun struct {
 	// CreatedAt holds the value of the "created_at" field.
 	CreatedAt time.Time `json:"created_at,omitempty"`
 	// UpdatedAt holds the value of the "updated_at" field.
-	UpdatedAt    time.Time `json:"updated_at,omitempty"`
+	UpdatedAt time.Time `json:"updated_at,omitempty"`
+	// Edges holds the relations/edges for other nodes in the graph.
+	// The values are being populated by the VoiceAudioRunQuery when eager-loading is set.
+	Edges        VoiceAudioRunEdges `json:"edges"`
 	selectValues sql.SelectValues
+}
+
+// VoiceAudioRunEdges holds the relations/edges for other nodes in the graph.
+type VoiceAudioRunEdges struct {
+	// Note holds the value of the note edge.
+	Note *VoiceNote `json:"note,omitempty"`
+	// loadedTypes holds the information for reporting if a
+	// type was loaded (or requested) in eager-loading or not.
+	loadedTypes [1]bool
+}
+
+// NoteOrErr returns the Note value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e VoiceAudioRunEdges) NoteOrErr() (*VoiceNote, error) {
+	if e.Note != nil {
+		return e.Note, nil
+	} else if e.loadedTypes[0] {
+		return nil, &NotFoundError{label: voicenote.Label}
+	}
+	return nil, &NotLoadedError{edge: "note"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -196,6 +220,11 @@ func (_m *VoiceAudioRun) assignValues(columns []string, values []any) error {
 // This includes values selected through modifiers, order, etc.
 func (_m *VoiceAudioRun) Value(name string) (ent.Value, error) {
 	return _m.selectValues.Get(name)
+}
+
+// QueryNote queries the "note" edge of the VoiceAudioRun entity.
+func (_m *VoiceAudioRun) QueryNote() *VoiceNoteQuery {
+	return NewVoiceAudioRunClient(_m.config).QueryNote(_m)
 }
 
 // Update returns a builder for updating this VoiceAudioRun.

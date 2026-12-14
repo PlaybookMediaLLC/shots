@@ -12,8 +12,14 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaign"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaignpost"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentdraft"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentdraftrevision"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/release"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/scheduledpost"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/schema"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/socialset"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/draftdoc"
 )
 
@@ -529,6 +535,56 @@ func (_c *ContentDraftCreate) SetID(v string) *ContentDraftCreate {
 	return _c
 }
 
+// SetSocialSet sets the "social_set" edge to the SocialSet entity.
+func (_c *ContentDraftCreate) SetSocialSet(v *SocialSet) *ContentDraftCreate {
+	return _c.SetSocialSetID(v.ID)
+}
+
+// SetCampaign sets the "campaign" edge to the Campaign entity.
+func (_c *ContentDraftCreate) SetCampaign(v *Campaign) *ContentDraftCreate {
+	return _c.SetCampaignID(v.ID)
+}
+
+// SetRelease sets the "release" edge to the Release entity.
+func (_c *ContentDraftCreate) SetRelease(v *Release) *ContentDraftCreate {
+	return _c.SetReleaseID(v.ID)
+}
+
+// SetCampaignPost sets the "campaign_post" edge to the CampaignPost entity.
+func (_c *ContentDraftCreate) SetCampaignPost(v *CampaignPost) *ContentDraftCreate {
+	return _c.SetCampaignPostID(v.ID)
+}
+
+// AddRevisionIDs adds the "revisions" edge to the ContentDraftRevision entity by IDs.
+func (_c *ContentDraftCreate) AddRevisionIDs(ids ...string) *ContentDraftCreate {
+	_c.mutation.AddRevisionIDs(ids...)
+	return _c
+}
+
+// AddRevisions adds the "revisions" edges to the ContentDraftRevision entity.
+func (_c *ContentDraftCreate) AddRevisions(v ...*ContentDraftRevision) *ContentDraftCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddRevisionIDs(ids...)
+}
+
+// AddScheduledPostIDs adds the "scheduled_posts" edge to the ScheduledPost entity by IDs.
+func (_c *ContentDraftCreate) AddScheduledPostIDs(ids ...string) *ContentDraftCreate {
+	_c.mutation.AddScheduledPostIDs(ids...)
+	return _c
+}
+
+// AddScheduledPosts adds the "scheduled_posts" edges to the ScheduledPost entity.
+func (_c *ContentDraftCreate) AddScheduledPosts(v ...*ScheduledPost) *ContentDraftCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddScheduledPostIDs(ids...)
+}
+
 // Mutation returns the ContentDraftMutation object of the builder.
 func (_c *ContentDraftCreate) Mutation() *ContentDraftMutation {
 	return _c.mutation
@@ -846,10 +902,6 @@ func (_c *ContentDraftCreate) createSpec() (*ContentDraft, *sqlgraph.CreateSpec)
 		_spec.SetField(contentdraft.FieldVersion, field.TypeInt, value)
 		_node.Version = value
 	}
-	if value, ok := _c.mutation.SocialSetID(); ok {
-		_spec.SetField(contentdraft.FieldSocialSetID, field.TypeString, value)
-		_node.SocialSetID = &value
-	}
 	if value, ok := _c.mutation.PrimaryPlatform(); ok {
 		_spec.SetField(contentdraft.FieldPrimaryPlatform, field.TypeString, value)
 		_node.PrimaryPlatform = &value
@@ -914,18 +966,6 @@ func (_c *ContentDraftCreate) createSpec() (*ContentDraft, *sqlgraph.CreateSpec)
 		_spec.SetField(contentdraft.FieldSourceVoiceRevisionID, field.TypeString, value)
 		_node.SourceVoiceRevisionID = &value
 	}
-	if value, ok := _c.mutation.CampaignID(); ok {
-		_spec.SetField(contentdraft.FieldCampaignID, field.TypeString, value)
-		_node.CampaignID = &value
-	}
-	if value, ok := _c.mutation.ReleaseID(); ok {
-		_spec.SetField(contentdraft.FieldReleaseID, field.TypeString, value)
-		_node.ReleaseID = &value
-	}
-	if value, ok := _c.mutation.CampaignPostID(); ok {
-		_spec.SetField(contentdraft.FieldCampaignPostID, field.TypeString, value)
-		_node.CampaignPostID = &value
-	}
 	if value, ok := _c.mutation.CollabGeneration(); ok {
 		_spec.SetField(contentdraft.FieldCollabGeneration, field.TypeInt, value)
 		_node.CollabGeneration = value
@@ -941,6 +981,106 @@ func (_c *ContentDraftCreate) createSpec() (*ContentDraft, *sqlgraph.CreateSpec)
 	if value, ok := _c.mutation.UpdatedByUserID(); ok {
 		_spec.SetField(contentdraft.FieldUpdatedByUserID, field.TypeString, value)
 		_node.UpdatedByUserID = &value
+	}
+	if nodes := _c.mutation.SocialSetIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   contentdraft.SocialSetTable,
+			Columns: []string{contentdraft.SocialSetColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(socialset.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.SocialSetID = &nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.CampaignIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   contentdraft.CampaignTable,
+			Columns: []string{contentdraft.CampaignColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(campaign.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.CampaignID = &nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.ReleaseIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   contentdraft.ReleaseTable,
+			Columns: []string{contentdraft.ReleaseColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(release.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.ReleaseID = &nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.CampaignPostIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   contentdraft.CampaignPostTable,
+			Columns: []string{contentdraft.CampaignPostColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(campaignpost.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.CampaignPostID = &nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.RevisionsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   contentdraft.RevisionsTable,
+			Columns: []string{contentdraft.RevisionsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(contentdraftrevision.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.ScheduledPostsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   contentdraft.ScheduledPostsTable,
+			Columns: []string{contentdraft.ScheduledPostsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(scheduledpost.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
 	}
 	return _node, _spec
 }

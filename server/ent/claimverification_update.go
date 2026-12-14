@@ -11,6 +11,7 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/claimverification"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitartifactclaim"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
 )
 
@@ -28,9 +29,45 @@ func (_u *ClaimVerificationUpdate) Where(ps ...predicate.ClaimVerification) *Cla
 	return _u
 }
 
+// AddKitArtifactClaimIDs adds the "kit_artifact_claims" edge to the KitArtifactClaim entity by IDs.
+func (_u *ClaimVerificationUpdate) AddKitArtifactClaimIDs(ids ...string) *ClaimVerificationUpdate {
+	_u.mutation.AddKitArtifactClaimIDs(ids...)
+	return _u
+}
+
+// AddKitArtifactClaims adds the "kit_artifact_claims" edges to the KitArtifactClaim entity.
+func (_u *ClaimVerificationUpdate) AddKitArtifactClaims(v ...*KitArtifactClaim) *ClaimVerificationUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddKitArtifactClaimIDs(ids...)
+}
+
 // Mutation returns the ClaimVerificationMutation object of the builder.
 func (_u *ClaimVerificationUpdate) Mutation() *ClaimVerificationMutation {
 	return _u.mutation
+}
+
+// ClearKitArtifactClaims clears all "kit_artifact_claims" edges to the KitArtifactClaim entity.
+func (_u *ClaimVerificationUpdate) ClearKitArtifactClaims() *ClaimVerificationUpdate {
+	_u.mutation.ClearKitArtifactClaims()
+	return _u
+}
+
+// RemoveKitArtifactClaimIDs removes the "kit_artifact_claims" edge to KitArtifactClaim entities by IDs.
+func (_u *ClaimVerificationUpdate) RemoveKitArtifactClaimIDs(ids ...string) *ClaimVerificationUpdate {
+	_u.mutation.RemoveKitArtifactClaimIDs(ids...)
+	return _u
+}
+
+// RemoveKitArtifactClaims removes "kit_artifact_claims" edges to KitArtifactClaim entities.
+func (_u *ClaimVerificationUpdate) RemoveKitArtifactClaims(v ...*KitArtifactClaim) *ClaimVerificationUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveKitArtifactClaimIDs(ids...)
 }
 
 // Save executes the query and returns the number of nodes affected by the update operation.
@@ -60,6 +97,17 @@ func (_u *ClaimVerificationUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// check runs all checks and user-defined validators on the builder.
+func (_u *ClaimVerificationUpdate) check() error {
+	if _u.mutation.ClaimVersionCleared() && len(_u.mutation.ClaimVersionIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "ClaimVerification.claim_version"`)
+	}
+	if _u.mutation.SupportSetCleared() && len(_u.mutation.SupportSetIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "ClaimVerification.support_set"`)
+	}
+	return nil
+}
+
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
 func (_u *ClaimVerificationUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ClaimVerificationUpdate {
 	_u.modifiers = append(_u.modifiers, modifiers...)
@@ -67,6 +115,9 @@ func (_u *ClaimVerificationUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder
 }
 
 func (_u *ClaimVerificationUpdate) sqlSave(ctx context.Context) (_node int, err error) {
+	if err := _u.check(); err != nil {
+		return _node, err
+	}
 	_spec := sqlgraph.NewUpdateSpec(claimverification.Table, claimverification.Columns, sqlgraph.NewFieldSpec(claimverification.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
 		_spec.Predicate = func(selector *sql.Selector) {
@@ -77,6 +128,51 @@ func (_u *ClaimVerificationUpdate) sqlSave(ctx context.Context) (_node int, err 
 	}
 	if _u.mutation.SupersedesIDCleared() {
 		_spec.ClearField(claimverification.FieldSupersedesID, field.TypeString)
+	}
+	if _u.mutation.KitArtifactClaimsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   claimverification.KitArtifactClaimsTable,
+			Columns: []string{claimverification.KitArtifactClaimsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(kitartifactclaim.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedKitArtifactClaimsIDs(); len(nodes) > 0 && !_u.mutation.KitArtifactClaimsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   claimverification.KitArtifactClaimsTable,
+			Columns: []string{claimverification.KitArtifactClaimsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(kitartifactclaim.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.KitArtifactClaimsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   claimverification.KitArtifactClaimsTable,
+			Columns: []string{claimverification.KitArtifactClaimsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(kitartifactclaim.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
@@ -100,9 +196,45 @@ type ClaimVerificationUpdateOne struct {
 	modifiers []func(*sql.UpdateBuilder)
 }
 
+// AddKitArtifactClaimIDs adds the "kit_artifact_claims" edge to the KitArtifactClaim entity by IDs.
+func (_u *ClaimVerificationUpdateOne) AddKitArtifactClaimIDs(ids ...string) *ClaimVerificationUpdateOne {
+	_u.mutation.AddKitArtifactClaimIDs(ids...)
+	return _u
+}
+
+// AddKitArtifactClaims adds the "kit_artifact_claims" edges to the KitArtifactClaim entity.
+func (_u *ClaimVerificationUpdateOne) AddKitArtifactClaims(v ...*KitArtifactClaim) *ClaimVerificationUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddKitArtifactClaimIDs(ids...)
+}
+
 // Mutation returns the ClaimVerificationMutation object of the builder.
 func (_u *ClaimVerificationUpdateOne) Mutation() *ClaimVerificationMutation {
 	return _u.mutation
+}
+
+// ClearKitArtifactClaims clears all "kit_artifact_claims" edges to the KitArtifactClaim entity.
+func (_u *ClaimVerificationUpdateOne) ClearKitArtifactClaims() *ClaimVerificationUpdateOne {
+	_u.mutation.ClearKitArtifactClaims()
+	return _u
+}
+
+// RemoveKitArtifactClaimIDs removes the "kit_artifact_claims" edge to KitArtifactClaim entities by IDs.
+func (_u *ClaimVerificationUpdateOne) RemoveKitArtifactClaimIDs(ids ...string) *ClaimVerificationUpdateOne {
+	_u.mutation.RemoveKitArtifactClaimIDs(ids...)
+	return _u
+}
+
+// RemoveKitArtifactClaims removes "kit_artifact_claims" edges to KitArtifactClaim entities.
+func (_u *ClaimVerificationUpdateOne) RemoveKitArtifactClaims(v ...*KitArtifactClaim) *ClaimVerificationUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveKitArtifactClaimIDs(ids...)
 }
 
 // Where appends a list predicates to the ClaimVerificationUpdate builder.
@@ -145,6 +277,17 @@ func (_u *ClaimVerificationUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// check runs all checks and user-defined validators on the builder.
+func (_u *ClaimVerificationUpdateOne) check() error {
+	if _u.mutation.ClaimVersionCleared() && len(_u.mutation.ClaimVersionIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "ClaimVerification.claim_version"`)
+	}
+	if _u.mutation.SupportSetCleared() && len(_u.mutation.SupportSetIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "ClaimVerification.support_set"`)
+	}
+	return nil
+}
+
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
 func (_u *ClaimVerificationUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ClaimVerificationUpdateOne {
 	_u.modifiers = append(_u.modifiers, modifiers...)
@@ -152,6 +295,9 @@ func (_u *ClaimVerificationUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuil
 }
 
 func (_u *ClaimVerificationUpdateOne) sqlSave(ctx context.Context) (_node *ClaimVerification, err error) {
+	if err := _u.check(); err != nil {
+		return _node, err
+	}
 	_spec := sqlgraph.NewUpdateSpec(claimverification.Table, claimverification.Columns, sqlgraph.NewFieldSpec(claimverification.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
 	if !ok {
@@ -179,6 +325,51 @@ func (_u *ClaimVerificationUpdateOne) sqlSave(ctx context.Context) (_node *Claim
 	}
 	if _u.mutation.SupersedesIDCleared() {
 		_spec.ClearField(claimverification.FieldSupersedesID, field.TypeString)
+	}
+	if _u.mutation.KitArtifactClaimsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   claimverification.KitArtifactClaimsTable,
+			Columns: []string{claimverification.KitArtifactClaimsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(kitartifactclaim.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedKitArtifactClaimsIDs(); len(nodes) > 0 && !_u.mutation.KitArtifactClaimsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   claimverification.KitArtifactClaimsTable,
+			Columns: []string{claimverification.KitArtifactClaimsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(kitartifactclaim.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.KitArtifactClaimsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   claimverification.KitArtifactClaimsTable,
+			Columns: []string{claimverification.KitArtifactClaimsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(kitartifactclaim.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	_node = &ClaimVerification{config: _u.config}

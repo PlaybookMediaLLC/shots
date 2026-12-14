@@ -6,6 +6,7 @@ import (
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/entsql"
 	"entgo.io/ent/schema"
+	"entgo.io/ent/schema/edge"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
 )
@@ -42,6 +43,13 @@ func (DocSourceConnection) Fields() []ent.Field {
 		field.Time("drive_watch_expires_at").Optional().Nillable(),
 		field.Time("created_at").Default(time.Now).Immutable(),
 		field.Time("updated_at").Default(time.Now).UpdateDefault(time.Now),
+	}
+}
+
+func (DocSourceConnection) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.To("bindings", DocSyncBinding.Type),
+		edge.To("items", DocSyncItem.Type),
 	}
 }
 
@@ -89,6 +97,13 @@ func (DocSyncBinding) Fields() []ent.Field {
 		field.String("last_error_code").Optional().Nillable(),
 		field.Time("created_at").Default(time.Now).Immutable(),
 		field.Time("updated_at").Default(time.Now).UpdateDefault(time.Now),
+	}
+}
+
+func (DocSyncBinding) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.From("connection", DocSourceConnection.Type).Ref("bindings").Field("connection_id").Unique().Required().Immutable(),
+		edge.To("items", DocSyncItem.Type),
 	}
 }
 
@@ -146,6 +161,14 @@ func (DocSyncItem) Fields() []ent.Field {
 	}
 }
 
+func (DocSyncItem) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.From("binding", DocSyncBinding.Type).Ref("items").Field("binding_id").Unique().Required().Immutable(),
+		edge.From("connection", DocSourceConnection.Type).Ref("items").Field("connection_id").Unique().Required().Immutable(),
+		edge.To("conflicts", DocSyncConflict.Type),
+	}
+}
+
 func (DocSyncItem) Indexes() []ent.Index {
 	return []ent.Index{
 		index.Fields("binding_id", "external_item_id").Unique(),
@@ -186,6 +209,12 @@ func (DocSyncConflict) Fields() []ent.Field {
 		field.Time("detected_at").Default(time.Now).Immutable(),
 		field.Time("resolved_at").Optional().Nillable(),
 		field.String("resolution_strategy").Optional().Nillable(),
+	}
+}
+
+func (DocSyncConflict) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.From("item", DocSyncItem.Type).Ref("conflicts").Field("item_id").Unique().Required().Immutable(),
 	}
 }
 

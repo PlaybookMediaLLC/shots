@@ -7,6 +7,7 @@ import (
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
+	"entgo.io/ent/dialect/sql/sqlgraph"
 )
 
 const (
@@ -32,8 +33,53 @@ const (
 	FieldVerificationID = "verificationId"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
 	FieldCreatedAt = "createdAt"
+	// EdgeArtifactRevision holds the string denoting the artifact_revision edge name in mutations.
+	EdgeArtifactRevision = "artifact_revision"
+	// EdgeClaim holds the string denoting the claim edge name in mutations.
+	EdgeClaim = "claim"
+	// EdgeClaimVersion holds the string denoting the claim_version edge name in mutations.
+	EdgeClaimVersion = "claim_version"
+	// EdgeSupportSet holds the string denoting the support_set edge name in mutations.
+	EdgeSupportSet = "support_set"
+	// EdgeVerification holds the string denoting the verification edge name in mutations.
+	EdgeVerification = "verification"
 	// Table holds the table name of the kitartifactclaim in the database.
 	Table = "platform_kit_artifact_claim"
+	// ArtifactRevisionTable is the table that holds the artifact_revision relation/edge.
+	ArtifactRevisionTable = "platform_kit_artifact_claim"
+	// ArtifactRevisionInverseTable is the table name for the KitArtifactRevision entity.
+	// It exists in this package in order to avoid circular dependency with the "kitartifactrevision" package.
+	ArtifactRevisionInverseTable = "platform_kit_artifact_revision"
+	// ArtifactRevisionColumn is the table column denoting the artifact_revision relation/edge.
+	ArtifactRevisionColumn = "artifactRevisionId"
+	// ClaimTable is the table that holds the claim relation/edge.
+	ClaimTable = "platform_kit_artifact_claim"
+	// ClaimInverseTable is the table name for the ReleaseClaim entity.
+	// It exists in this package in order to avoid circular dependency with the "releaseclaim" package.
+	ClaimInverseTable = "platform_release_claim"
+	// ClaimColumn is the table column denoting the claim relation/edge.
+	ClaimColumn = "claimId"
+	// ClaimVersionTable is the table that holds the claim_version relation/edge.
+	ClaimVersionTable = "platform_kit_artifact_claim"
+	// ClaimVersionInverseTable is the table name for the ReleaseClaimVersion entity.
+	// It exists in this package in order to avoid circular dependency with the "releaseclaimversion" package.
+	ClaimVersionInverseTable = "platform_release_claim_version"
+	// ClaimVersionColumn is the table column denoting the claim_version relation/edge.
+	ClaimVersionColumn = "claimVersionId"
+	// SupportSetTable is the table that holds the support_set relation/edge.
+	SupportSetTable = "platform_kit_artifact_claim"
+	// SupportSetInverseTable is the table name for the ClaimSupportSet entity.
+	// It exists in this package in order to avoid circular dependency with the "claimsupportset" package.
+	SupportSetInverseTable = "platform_claim_support_set"
+	// SupportSetColumn is the table column denoting the support_set relation/edge.
+	SupportSetColumn = "supportSetId"
+	// VerificationTable is the table that holds the verification relation/edge.
+	VerificationTable = "platform_kit_artifact_claim"
+	// VerificationInverseTable is the table name for the ClaimVerification entity.
+	// It exists in this package in order to avoid circular dependency with the "claimverification" package.
+	VerificationInverseTable = "platform_claim_verification"
+	// VerificationColumn is the table column denoting the verification relation/edge.
+	VerificationColumn = "verificationId"
 )
 
 // Columns holds all SQL columns for kitartifactclaim fields.
@@ -123,4 +169,74 @@ func ByVerificationID(opts ...sql.OrderTermOption) OrderOption {
 // ByCreatedAt orders the results by the created_at field.
 func ByCreatedAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldCreatedAt, opts...).ToFunc()
+}
+
+// ByArtifactRevisionField orders the results by artifact_revision field.
+func ByArtifactRevisionField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newArtifactRevisionStep(), sql.OrderByField(field, opts...))
+	}
+}
+
+// ByClaimField orders the results by claim field.
+func ByClaimField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newClaimStep(), sql.OrderByField(field, opts...))
+	}
+}
+
+// ByClaimVersionField orders the results by claim_version field.
+func ByClaimVersionField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newClaimVersionStep(), sql.OrderByField(field, opts...))
+	}
+}
+
+// BySupportSetField orders the results by support_set field.
+func BySupportSetField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newSupportSetStep(), sql.OrderByField(field, opts...))
+	}
+}
+
+// ByVerificationField orders the results by verification field.
+func ByVerificationField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newVerificationStep(), sql.OrderByField(field, opts...))
+	}
+}
+func newArtifactRevisionStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(ArtifactRevisionInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.M2O, true, ArtifactRevisionTable, ArtifactRevisionColumn),
+	)
+}
+func newClaimStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(ClaimInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.M2O, true, ClaimTable, ClaimColumn),
+	)
+}
+func newClaimVersionStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(ClaimVersionInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.M2O, true, ClaimVersionTable, ClaimVersionColumn),
+	)
+}
+func newSupportSetStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(SupportSetInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.M2O, true, SupportSetTable, SupportSetColumn),
+	)
+}
+func newVerificationStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(VerificationInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.M2O, true, VerificationTable, VerificationColumn),
+	)
 }

@@ -17,6 +17,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/channelconnection"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/scheduledpost"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/socialset"
 )
 
 // ChannelConnectionQuery is the builder for querying ChannelConnection entities.
@@ -27,6 +28,7 @@ type ChannelConnectionQuery struct {
 	inters                  []Interceptor
 	predicates              []predicate.ChannelConnection
 	withScheduledPosts      *ScheduledPostQuery
+	withSocialSet           *SocialSetQuery
 	modifiers               []func(*sql.Selector)
 	withNamedScheduledPosts map[string]*ScheduledPostQuery
 	// intermediate query (i.e. traversal path).
@@ -80,6 +82,28 @@ func (_q *ChannelConnectionQuery) QueryScheduledPosts() *ScheduledPostQuery {
 			sqlgraph.From(channelconnection.Table, channelconnection.FieldID, selector),
 			sqlgraph.To(scheduledpost.Table, scheduledpost.FieldID),
 			sqlgraph.Edge(sqlgraph.O2M, false, channelconnection.ScheduledPostsTable, channelconnection.ScheduledPostsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QuerySocialSet chains the current query on the "social_set" edge.
+func (_q *ChannelConnectionQuery) QuerySocialSet() *SocialSetQuery {
+	query := (&SocialSetClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(channelconnection.Table, channelconnection.FieldID, selector),
+			sqlgraph.To(socialset.Table, socialset.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, channelconnection.SocialSetTable, channelconnection.SocialSetColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -280,6 +304,7 @@ func (_q *ChannelConnectionQuery) Clone() *ChannelConnectionQuery {
 		inters:             append([]Interceptor{}, _q.inters...),
 		predicates:         append([]predicate.ChannelConnection{}, _q.predicates...),
 		withScheduledPosts: _q.withScheduledPosts.Clone(),
+		withSocialSet:      _q.withSocialSet.Clone(),
 		// clone intermediate query.
 		sql:       _q.sql.Clone(),
 		path:      _q.path,
@@ -295,6 +320,17 @@ func (_q *ChannelConnectionQuery) WithScheduledPosts(opts ...func(*ScheduledPost
 		opt(query)
 	}
 	_q.withScheduledPosts = query
+	return _q
+}
+
+// WithSocialSet tells the query-builder to eager-load the nodes that are connected to
+// the "social_set" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *ChannelConnectionQuery) WithSocialSet(opts ...func(*SocialSetQuery)) *ChannelConnectionQuery {
+	query := (&SocialSetClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withSocialSet = query
 	return _q
 }
 
@@ -382,8 +418,9 @@ func (_q *ChannelConnectionQuery) sqlAll(ctx context.Context, hooks ...queryHook
 	var (
 		nodes       = []*ChannelConnection{}
 		_spec       = _q.querySpec()
-		loadedTypes = [1]bool{
+		loadedTypes = [2]bool{
 			_q.withScheduledPosts != nil,
+			_q.withSocialSet != nil,
 		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
@@ -413,6 +450,12 @@ func (_q *ChannelConnectionQuery) sqlAll(ctx context.Context, hooks ...queryHook
 			func(n *ChannelConnection, e *ScheduledPost) {
 				n.Edges.ScheduledPosts = append(n.Edges.ScheduledPosts, e)
 			}); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withSocialSet; query != nil {
+		if err := _q.loadSocialSet(ctx, query, nodes, nil,
+			func(n *ChannelConnection, e *SocialSet) { n.Edges.SocialSet = e }); err != nil {
 			return nil, err
 		}
 	}
@@ -456,6 +499,38 @@ func (_q *ChannelConnectionQuery) loadScheduledPosts(ctx context.Context, query 
 	}
 	return nil
 }
+func (_q *ChannelConnectionQuery) loadSocialSet(ctx context.Context, query *SocialSetQuery, nodes []*ChannelConnection, init func(*ChannelConnection), assign func(*ChannelConnection, *SocialSet)) error {
+	ids := make([]string, 0, len(nodes))
+	nodeids := make(map[string][]*ChannelConnection)
+	for i := range nodes {
+		if nodes[i].SocialSetID == nil {
+			continue
+		}
+		fk := *nodes[i].SocialSetID
+		if _, ok := nodeids[fk]; !ok {
+			ids = append(ids, fk)
+		}
+		nodeids[fk] = append(nodeids[fk], nodes[i])
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	query.Where(socialset.IDIn(ids...))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		nodes, ok := nodeids[n.ID]
+		if !ok {
+			return fmt.Errorf(`unexpected foreign-key "social_set_id" returned %v`, n.ID)
+		}
+		for i := range nodes {
+			assign(nodes[i], n)
+		}
+	}
+	return nil
+}
 
 func (_q *ChannelConnectionQuery) sqlCount(ctx context.Context) (int, error) {
 	_spec := _q.querySpec()
@@ -484,6 +559,9 @@ func (_q *ChannelConnectionQuery) querySpec() *sqlgraph.QuerySpec {
 			if fields[i] != channelconnection.FieldID {
 				_spec.Node.Columns = append(_spec.Node.Columns, fields[i])
 			}
+		}
+		if _q.withSocialSet != nil {
+			_spec.Node.AddColumnOnce(channelconnection.FieldSocialSetID)
 		}
 	}
 	if ps := _q.predicates; len(ps) > 0 {

@@ -9,7 +9,9 @@ import (
 
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformfounderhubsettings"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/user"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/workspaceentitlement"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/founderhub"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publishing"
 	"github.com/lucsky/cuid"
@@ -63,7 +65,8 @@ func (c *Configuration) GetFounderHubSettingsAccount(ctx context.Context, actor 
 	if len(activeOrgIDs) == 0 {
 		return result, nil
 	}
-	entitlementRows, err := c.client.WorkspaceEntitlement.Query().Where(workspaceentitlement.IDIn(activeOrgIDs...)).All(ctx)
+	crossOrgCtx := withSystemViewer(ctx, "product:founder-hub-settings-entitlements")
+	entitlementRows, err := c.client.WorkspaceEntitlement.Query().Where(workspaceentitlement.IDIn(activeOrgIDs...)).All(crossOrgCtx)
 	if err != nil {
 		return nil, err
 	}
@@ -76,7 +79,7 @@ func (c *Configuration) GetFounderHubSettingsAccount(ctx context.Context, actor 
 		if membership.IsScheduledForDeletion {
 			continue
 		}
-		denied, err := deniedPermissions(ctx, c.client, membership.ID, actor.UserID, membership.Role)
+		denied, err := deniedPermissions(crossOrgCtx, c.client, membership.ID, actor.UserID, membership.Role)
 		if err != nil {
 			return nil, err
 		}
@@ -157,31 +160,30 @@ func (c *Configuration) UpdateFounderHubSettings(ctx context.Context, actor Acto
 		return nil, ErrInvalidInput
 	}
 	if row == nil {
-		tx, txErr := c.client.Tx(ctx)
-		if txErr != nil {
-			return nil, txErr
-		}
-		defer tx.Rollback()
-		// Serialize new profiles so concurrent first syncs cannot bypass the device limit.
-		if _, err := tx.PlatformExec(ctx, `SELECT id FROM "user" WHERE id=$1 FOR UPDATE`, actor.UserID); err != nil {
-			return nil, err
-		}
-		if input.DeviceID != "" {
-			count, err := tx.Client().PlatformFounderHubSettings.Query().Where(platformfounderhubsettings.UserID(actor.UserID), platformfounderhubsettings.DeviceIDNEQ("")).Count(ctx)
-			if err != nil {
-				return nil, err
+		err = database.WithTx(ctx, c.client, func(tx *ent.Tx) error {
+			// Serialize new profiles so concurrent first syncs cannot bypass the device limit.
+			if _, err := tx.User.Query().Where(user.ID(actor.UserID)).ForUpdate().IDs(ctx); err != nil {
+				return err
 			}
-			if count >= 100 {
-				return nil, publishing.ErrConflict
+			if input.DeviceID != "" {
+				count, err := tx.Client().PlatformFounderHubSettings.Query().Where(platformfounderhubsettings.UserID(actor.UserID), platformfounderhubsettings.DeviceIDNEQ("")).Count(ctx)
+				if err != nil {
+					return err
+				}
+				if count >= 100 {
+					return publishing.ErrConflict
+				}
 			}
-		}
-		row, err = tx.Client().PlatformFounderHubSettings.Create().SetID(cuid.New()).SetUserID(actor.UserID).SetDeviceID(input.DeviceID).SetDeviceName(input.DeviceName).SetValues(values).Save(ctx)
-		if ent.IsConstraintError(err) {
-			return nil, publishing.ErrConflict
-		}
-		if err == nil {
-			err = tx.Commit()
-		}
+			created, createErr := tx.Client().PlatformFounderHubSettings.Create().SetID(cuid.New()).SetUserID(actor.UserID).SetDeviceID(input.DeviceID).SetDeviceName(input.DeviceName).SetValues(values).Save(ctx)
+			if ent.IsConstraintError(createErr) {
+				return publishing.ErrConflict
+			}
+			if createErr != nil {
+				return createErr
+			}
+			row = created
+			return nil
+		})
 	} else {
 		updated, updateErr := c.client.PlatformFounderHubSettings.Update().Where(platformfounderhubsettings.ID(row.ID), platformfounderhubsettings.UserID(actor.UserID), platformfounderhubsettings.Version(version)).SetDeviceName(input.DeviceName).SetValues(values).AddVersion(1).Save(ctx)
 		if updateErr != nil {

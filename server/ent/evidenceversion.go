@@ -9,6 +9,7 @@ import (
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/evidencesource"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/evidenceversion"
 )
 
@@ -64,8 +65,67 @@ type EvidenceVersion struct {
 	// TombstonedAt holds the value of the "tombstoned_at" field.
 	TombstonedAt *time.Time `json:"tombstoned_at,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
-	CreatedAt    time.Time `json:"created_at,omitempty"`
+	CreatedAt time.Time `json:"created_at,omitempty"`
+	// Edges holds the relations/edges for other nodes in the graph.
+	// The values are being populated by the EvidenceVersionQuery when eager-loading is set.
+	Edges        EvidenceVersionEdges `json:"edges"`
 	selectValues sql.SelectValues
+}
+
+// EvidenceVersionEdges holds the relations/edges for other nodes in the graph.
+type EvidenceVersionEdges struct {
+	// Source holds the value of the source edge.
+	Source *EvidenceSource `json:"source,omitempty"`
+	// ReleaseLinks holds the value of the release_links edge.
+	ReleaseLinks []*ReleaseEvidence `json:"release_links,omitempty"`
+	// Clearances holds the value of the clearances edge.
+	Clearances []*EvidenceClearance `json:"clearances,omitempty"`
+	// ClaimSupports holds the value of the claim_supports edge.
+	ClaimSupports []*ClaimSupport `json:"claim_supports,omitempty"`
+	// loadedTypes holds the information for reporting if a
+	// type was loaded (or requested) in eager-loading or not.
+	loadedTypes        [4]bool
+	namedReleaseLinks  map[string][]*ReleaseEvidence
+	namedClearances    map[string][]*EvidenceClearance
+	namedClaimSupports map[string][]*ClaimSupport
+}
+
+// SourceOrErr returns the Source value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e EvidenceVersionEdges) SourceOrErr() (*EvidenceSource, error) {
+	if e.Source != nil {
+		return e.Source, nil
+	} else if e.loadedTypes[0] {
+		return nil, &NotFoundError{label: evidencesource.Label}
+	}
+	return nil, &NotLoadedError{edge: "source"}
+}
+
+// ReleaseLinksOrErr returns the ReleaseLinks value or an error if the edge
+// was not loaded in eager-loading.
+func (e EvidenceVersionEdges) ReleaseLinksOrErr() ([]*ReleaseEvidence, error) {
+	if e.loadedTypes[1] {
+		return e.ReleaseLinks, nil
+	}
+	return nil, &NotLoadedError{edge: "release_links"}
+}
+
+// ClearancesOrErr returns the Clearances value or an error if the edge
+// was not loaded in eager-loading.
+func (e EvidenceVersionEdges) ClearancesOrErr() ([]*EvidenceClearance, error) {
+	if e.loadedTypes[2] {
+		return e.Clearances, nil
+	}
+	return nil, &NotLoadedError{edge: "clearances"}
+}
+
+// ClaimSupportsOrErr returns the ClaimSupports value or an error if the edge
+// was not loaded in eager-loading.
+func (e EvidenceVersionEdges) ClaimSupportsOrErr() ([]*ClaimSupport, error) {
+	if e.loadedTypes[3] {
+		return e.ClaimSupports, nil
+	}
+	return nil, &NotLoadedError{edge: "claim_supports"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -264,6 +324,26 @@ func (_m *EvidenceVersion) Value(name string) (ent.Value, error) {
 	return _m.selectValues.Get(name)
 }
 
+// QuerySource queries the "source" edge of the EvidenceVersion entity.
+func (_m *EvidenceVersion) QuerySource() *EvidenceSourceQuery {
+	return NewEvidenceVersionClient(_m.config).QuerySource(_m)
+}
+
+// QueryReleaseLinks queries the "release_links" edge of the EvidenceVersion entity.
+func (_m *EvidenceVersion) QueryReleaseLinks() *ReleaseEvidenceQuery {
+	return NewEvidenceVersionClient(_m.config).QueryReleaseLinks(_m)
+}
+
+// QueryClearances queries the "clearances" edge of the EvidenceVersion entity.
+func (_m *EvidenceVersion) QueryClearances() *EvidenceClearanceQuery {
+	return NewEvidenceVersionClient(_m.config).QueryClearances(_m)
+}
+
+// QueryClaimSupports queries the "claim_supports" edge of the EvidenceVersion entity.
+func (_m *EvidenceVersion) QueryClaimSupports() *ClaimSupportQuery {
+	return NewEvidenceVersionClient(_m.config).QueryClaimSupports(_m)
+}
+
 // Update returns a builder for updating this EvidenceVersion.
 // Note that you need to call EvidenceVersion.Unwrap() before calling this method if this EvidenceVersion
 // was returned from a transaction, and the transaction was committed or rolled back.
@@ -374,6 +454,78 @@ func (_m *EvidenceVersion) String() string {
 	builder.WriteString(_m.CreatedAt.Format(time.ANSIC))
 	builder.WriteByte(')')
 	return builder.String()
+}
+
+// NamedReleaseLinks returns the ReleaseLinks named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *EvidenceVersion) NamedReleaseLinks(name string) ([]*ReleaseEvidence, error) {
+	if _m.Edges.namedReleaseLinks == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedReleaseLinks[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *EvidenceVersion) appendNamedReleaseLinks(name string, edges ...*ReleaseEvidence) {
+	if _m.Edges.namedReleaseLinks == nil {
+		_m.Edges.namedReleaseLinks = make(map[string][]*ReleaseEvidence)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedReleaseLinks[name] = []*ReleaseEvidence{}
+	} else {
+		_m.Edges.namedReleaseLinks[name] = append(_m.Edges.namedReleaseLinks[name], edges...)
+	}
+}
+
+// NamedClearances returns the Clearances named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *EvidenceVersion) NamedClearances(name string) ([]*EvidenceClearance, error) {
+	if _m.Edges.namedClearances == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedClearances[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *EvidenceVersion) appendNamedClearances(name string, edges ...*EvidenceClearance) {
+	if _m.Edges.namedClearances == nil {
+		_m.Edges.namedClearances = make(map[string][]*EvidenceClearance)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedClearances[name] = []*EvidenceClearance{}
+	} else {
+		_m.Edges.namedClearances[name] = append(_m.Edges.namedClearances[name], edges...)
+	}
+}
+
+// NamedClaimSupports returns the ClaimSupports named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *EvidenceVersion) NamedClaimSupports(name string) ([]*ClaimSupport, error) {
+	if _m.Edges.namedClaimSupports == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedClaimSupports[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *EvidenceVersion) appendNamedClaimSupports(name string, edges ...*ClaimSupport) {
+	if _m.Edges.namedClaimSupports == nil {
+		_m.Edges.namedClaimSupports = make(map[string][]*ClaimSupport)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedClaimSupports[name] = []*ClaimSupport{}
+	} else {
+		_m.Edges.namedClaimSupports[name] = append(_m.Edges.namedClaimSupports[name], edges...)
+	}
 }
 
 // EvidenceVersions is a parsable slice of EvidenceVersion.

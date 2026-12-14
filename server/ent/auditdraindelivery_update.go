@@ -138,6 +138,12 @@ func (_u *AuditDrainDeliveryUpdate) check() error {
 			return &ValidationError{Name: "status", err: fmt.Errorf(`ent: validator failed for field "AuditDrainDelivery.status": %w`, err)}
 		}
 	}
+	if _u.mutation.DrainCleared() && len(_u.mutation.DrainIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "AuditDrainDelivery.drain"`)
+	}
+	if _u.mutation.OutboxCleared() && len(_u.mutation.OutboxIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "AuditDrainDelivery.outbox"`)
+	}
 	return nil
 }
 
@@ -317,6 +323,12 @@ func (_u *AuditDrainDeliveryUpdateOne) check() error {
 		if err := auditdraindelivery.StatusValidator(v); err != nil {
 			return &ValidationError{Name: "status", err: fmt.Errorf(`ent: validator failed for field "AuditDrainDelivery.status": %w`, err)}
 		}
+	}
+	if _u.mutation.DrainCleared() && len(_u.mutation.DrainIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "AuditDrainDelivery.drain"`)
+	}
+	if _u.mutation.OutboxCleared() && len(_u.mutation.OutboxIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "AuditDrainDelivery.outbox"`)
 	}
 	return nil
 }

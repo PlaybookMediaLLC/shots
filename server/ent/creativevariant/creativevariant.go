@@ -48,6 +48,12 @@ const (
 	EdgeSourceAsset = "source_asset"
 	// EdgeApproval holds the string denoting the approval edge name in mutations.
 	EdgeApproval = "approval"
+	// EdgeRelease holds the string denoting the release edge name in mutations.
+	EdgeRelease = "release"
+	// EdgeCampaignPosts holds the string denoting the campaign_posts edge name in mutations.
+	EdgeCampaignPosts = "campaign_posts"
+	// EdgeScheduledPosts holds the string denoting the scheduled_posts edge name in mutations.
+	EdgeScheduledPosts = "scheduled_posts"
 	// Table holds the table name of the creativevariant in the database.
 	Table = "creative_variant"
 	// SourceAssetTable is the table that holds the source_asset relation/edge.
@@ -64,6 +70,27 @@ const (
 	ApprovalInverseTable = "approval"
 	// ApprovalColumn is the table column denoting the approval relation/edge.
 	ApprovalColumn = "variantId"
+	// ReleaseTable is the table that holds the release relation/edge.
+	ReleaseTable = "creative_variant"
+	// ReleaseInverseTable is the table name for the Release entity.
+	// It exists in this package in order to avoid circular dependency with the "release" package.
+	ReleaseInverseTable = "release"
+	// ReleaseColumn is the table column denoting the release relation/edge.
+	ReleaseColumn = "releaseId"
+	// CampaignPostsTable is the table that holds the campaign_posts relation/edge.
+	CampaignPostsTable = "campaign_post"
+	// CampaignPostsInverseTable is the table name for the CampaignPost entity.
+	// It exists in this package in order to avoid circular dependency with the "campaignpost" package.
+	CampaignPostsInverseTable = "campaign_post"
+	// CampaignPostsColumn is the table column denoting the campaign_posts relation/edge.
+	CampaignPostsColumn = "creativeVariantId"
+	// ScheduledPostsTable is the table that holds the scheduled_posts relation/edge.
+	ScheduledPostsTable = "scheduled_post"
+	// ScheduledPostsInverseTable is the table name for the ScheduledPost entity.
+	// It exists in this package in order to avoid circular dependency with the "scheduledpost" package.
+	ScheduledPostsInverseTable = "scheduled_post"
+	// ScheduledPostsColumn is the table column denoting the scheduled_posts relation/edge.
+	ScheduledPostsColumn = "variantId"
 )
 
 // Columns holds all SQL columns for creativevariant fields.
@@ -226,6 +253,41 @@ func ByApprovalField(field string, opts ...sql.OrderTermOption) OrderOption {
 		sqlgraph.OrderByNeighborTerms(s, newApprovalStep(), sql.OrderByField(field, opts...))
 	}
 }
+
+// ByReleaseField orders the results by release field.
+func ByReleaseField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newReleaseStep(), sql.OrderByField(field, opts...))
+	}
+}
+
+// ByCampaignPostsCount orders the results by campaign_posts count.
+func ByCampaignPostsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newCampaignPostsStep(), opts...)
+	}
+}
+
+// ByCampaignPosts orders the results by campaign_posts terms.
+func ByCampaignPosts(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newCampaignPostsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByScheduledPostsCount orders the results by scheduled_posts count.
+func ByScheduledPostsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newScheduledPostsStep(), opts...)
+	}
+}
+
+// ByScheduledPosts orders the results by scheduled_posts terms.
+func ByScheduledPosts(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newScheduledPostsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
 func newSourceAssetStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
@@ -238,5 +300,26 @@ func newApprovalStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(ApprovalInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2O, false, ApprovalTable, ApprovalColumn),
+	)
+}
+func newReleaseStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(ReleaseInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.M2O, true, ReleaseTable, ReleaseColumn),
+	)
+}
+func newCampaignPostsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(CampaignPostsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, CampaignPostsTable, CampaignPostsColumn),
+	)
+}
+func newScheduledPostsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(ScheduledPostsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, ScheduledPostsTable, ScheduledPostsColumn),
 	)
 }

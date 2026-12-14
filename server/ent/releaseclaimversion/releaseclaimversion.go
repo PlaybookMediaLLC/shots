@@ -8,6 +8,7 @@ import (
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
+	"entgo.io/ent/dialect/sql/sqlgraph"
 )
 
 const (
@@ -37,8 +38,44 @@ const (
 	FieldAuthorID = "authorId"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
 	FieldCreatedAt = "createdAt"
+	// EdgeClaim holds the string denoting the claim edge name in mutations.
+	EdgeClaim = "claim"
+	// EdgeSupportSets holds the string denoting the support_sets edge name in mutations.
+	EdgeSupportSets = "support_sets"
+	// EdgeVerifications holds the string denoting the verifications edge name in mutations.
+	EdgeVerifications = "verifications"
+	// EdgeKitArtifactClaims holds the string denoting the kit_artifact_claims edge name in mutations.
+	EdgeKitArtifactClaims = "kit_artifact_claims"
 	// Table holds the table name of the releaseclaimversion in the database.
 	Table = "platform_release_claim_version"
+	// ClaimTable is the table that holds the claim relation/edge.
+	ClaimTable = "platform_release_claim_version"
+	// ClaimInverseTable is the table name for the ReleaseClaim entity.
+	// It exists in this package in order to avoid circular dependency with the "releaseclaim" package.
+	ClaimInverseTable = "platform_release_claim"
+	// ClaimColumn is the table column denoting the claim relation/edge.
+	ClaimColumn = "claimId"
+	// SupportSetsTable is the table that holds the support_sets relation/edge.
+	SupportSetsTable = "platform_claim_support_set"
+	// SupportSetsInverseTable is the table name for the ClaimSupportSet entity.
+	// It exists in this package in order to avoid circular dependency with the "claimsupportset" package.
+	SupportSetsInverseTable = "platform_claim_support_set"
+	// SupportSetsColumn is the table column denoting the support_sets relation/edge.
+	SupportSetsColumn = "claimVersionId"
+	// VerificationsTable is the table that holds the verifications relation/edge.
+	VerificationsTable = "platform_claim_verification"
+	// VerificationsInverseTable is the table name for the ClaimVerification entity.
+	// It exists in this package in order to avoid circular dependency with the "claimverification" package.
+	VerificationsInverseTable = "platform_claim_verification"
+	// VerificationsColumn is the table column denoting the verifications relation/edge.
+	VerificationsColumn = "claimVersionId"
+	// KitArtifactClaimsTable is the table that holds the kit_artifact_claims relation/edge.
+	KitArtifactClaimsTable = "platform_kit_artifact_claim"
+	// KitArtifactClaimsInverseTable is the table name for the KitArtifactClaim entity.
+	// It exists in this package in order to avoid circular dependency with the "kitartifactclaim" package.
+	KitArtifactClaimsInverseTable = "platform_kit_artifact_claim"
+	// KitArtifactClaimsColumn is the table column denoting the kit_artifact_claims relation/edge.
+	KitArtifactClaimsColumn = "claimVersionId"
 )
 
 // Columns holds all SQL columns for releaseclaimversion fields.
@@ -163,4 +200,81 @@ func ByAuthorID(opts ...sql.OrderTermOption) OrderOption {
 // ByCreatedAt orders the results by the created_at field.
 func ByCreatedAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldCreatedAt, opts...).ToFunc()
+}
+
+// ByClaimField orders the results by claim field.
+func ByClaimField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newClaimStep(), sql.OrderByField(field, opts...))
+	}
+}
+
+// BySupportSetsCount orders the results by support_sets count.
+func BySupportSetsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newSupportSetsStep(), opts...)
+	}
+}
+
+// BySupportSets orders the results by support_sets terms.
+func BySupportSets(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newSupportSetsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByVerificationsCount orders the results by verifications count.
+func ByVerificationsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newVerificationsStep(), opts...)
+	}
+}
+
+// ByVerifications orders the results by verifications terms.
+func ByVerifications(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newVerificationsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByKitArtifactClaimsCount orders the results by kit_artifact_claims count.
+func ByKitArtifactClaimsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newKitArtifactClaimsStep(), opts...)
+	}
+}
+
+// ByKitArtifactClaims orders the results by kit_artifact_claims terms.
+func ByKitArtifactClaims(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newKitArtifactClaimsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+func newClaimStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(ClaimInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.M2O, true, ClaimTable, ClaimColumn),
+	)
+}
+func newSupportSetsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(SupportSetsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, SupportSetsTable, SupportSetsColumn),
+	)
+}
+func newVerificationsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(VerificationsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, VerificationsTable, VerificationsColumn),
+	)
+}
+func newKitArtifactClaimsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(KitArtifactClaimsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, KitArtifactClaimsTable, KitArtifactClaimsColumn),
+	)
 }

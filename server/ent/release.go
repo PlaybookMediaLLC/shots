@@ -10,7 +10,9 @@ import (
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/productsurface"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/release"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releasekit"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/releasenotes"
 )
 
@@ -46,8 +48,116 @@ type Release struct {
 	// CreatedAt holds the value of the "created_at" field.
 	CreatedAt time.Time `json:"created_at,omitempty"`
 	// UpdatedAt holds the value of the "updated_at" field.
-	UpdatedAt    time.Time `json:"updated_at,omitempty"`
+	UpdatedAt time.Time `json:"updated_at,omitempty"`
+	// Edges holds the relations/edges for other nodes in the graph.
+	// The values are being populated by the ReleaseQuery when eager-loading is set.
+	Edges        ReleaseEdges `json:"edges"`
 	selectValues sql.SelectValues
+}
+
+// ReleaseEdges holds the relations/edges for other nodes in the graph.
+type ReleaseEdges struct {
+	// ProductSurface holds the value of the product_surface edge.
+	ProductSurface *ProductSurface `json:"product_surface,omitempty"`
+	// Campaigns holds the value of the campaigns edge.
+	Campaigns []*Campaign `json:"campaigns,omitempty"`
+	// CreativeVariants holds the value of the creative_variants edge.
+	CreativeVariants []*CreativeVariant `json:"creative_variants,omitempty"`
+	// ContentDrafts holds the value of the content_drafts edge.
+	ContentDrafts []*ContentDraft `json:"content_drafts,omitempty"`
+	// Evidence holds the value of the evidence edge.
+	Evidence []*ReleaseEvidence `json:"evidence,omitempty"`
+	// Claims holds the value of the claims edge.
+	Claims []*ReleaseClaim `json:"claims,omitempty"`
+	// ReleaseKit holds the value of the release_kit edge.
+	ReleaseKit *ReleaseKit `json:"release_kit,omitempty"`
+	// KitRevisions holds the value of the kit_revisions edge.
+	KitRevisions []*KitRevision `json:"kit_revisions,omitempty"`
+	// loadedTypes holds the information for reporting if a
+	// type was loaded (or requested) in eager-loading or not.
+	loadedTypes           [8]bool
+	namedCampaigns        map[string][]*Campaign
+	namedCreativeVariants map[string][]*CreativeVariant
+	namedContentDrafts    map[string][]*ContentDraft
+	namedEvidence         map[string][]*ReleaseEvidence
+	namedClaims           map[string][]*ReleaseClaim
+	namedKitRevisions     map[string][]*KitRevision
+}
+
+// ProductSurfaceOrErr returns the ProductSurface value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e ReleaseEdges) ProductSurfaceOrErr() (*ProductSurface, error) {
+	if e.ProductSurface != nil {
+		return e.ProductSurface, nil
+	} else if e.loadedTypes[0] {
+		return nil, &NotFoundError{label: productsurface.Label}
+	}
+	return nil, &NotLoadedError{edge: "product_surface"}
+}
+
+// CampaignsOrErr returns the Campaigns value or an error if the edge
+// was not loaded in eager-loading.
+func (e ReleaseEdges) CampaignsOrErr() ([]*Campaign, error) {
+	if e.loadedTypes[1] {
+		return e.Campaigns, nil
+	}
+	return nil, &NotLoadedError{edge: "campaigns"}
+}
+
+// CreativeVariantsOrErr returns the CreativeVariants value or an error if the edge
+// was not loaded in eager-loading.
+func (e ReleaseEdges) CreativeVariantsOrErr() ([]*CreativeVariant, error) {
+	if e.loadedTypes[2] {
+		return e.CreativeVariants, nil
+	}
+	return nil, &NotLoadedError{edge: "creative_variants"}
+}
+
+// ContentDraftsOrErr returns the ContentDrafts value or an error if the edge
+// was not loaded in eager-loading.
+func (e ReleaseEdges) ContentDraftsOrErr() ([]*ContentDraft, error) {
+	if e.loadedTypes[3] {
+		return e.ContentDrafts, nil
+	}
+	return nil, &NotLoadedError{edge: "content_drafts"}
+}
+
+// EvidenceOrErr returns the Evidence value or an error if the edge
+// was not loaded in eager-loading.
+func (e ReleaseEdges) EvidenceOrErr() ([]*ReleaseEvidence, error) {
+	if e.loadedTypes[4] {
+		return e.Evidence, nil
+	}
+	return nil, &NotLoadedError{edge: "evidence"}
+}
+
+// ClaimsOrErr returns the Claims value or an error if the edge
+// was not loaded in eager-loading.
+func (e ReleaseEdges) ClaimsOrErr() ([]*ReleaseClaim, error) {
+	if e.loadedTypes[5] {
+		return e.Claims, nil
+	}
+	return nil, &NotLoadedError{edge: "claims"}
+}
+
+// ReleaseKitOrErr returns the ReleaseKit value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e ReleaseEdges) ReleaseKitOrErr() (*ReleaseKit, error) {
+	if e.ReleaseKit != nil {
+		return e.ReleaseKit, nil
+	} else if e.loadedTypes[6] {
+		return nil, &NotFoundError{label: releasekit.Label}
+	}
+	return nil, &NotLoadedError{edge: "release_kit"}
+}
+
+// KitRevisionsOrErr returns the KitRevisions value or an error if the edge
+// was not loaded in eager-loading.
+func (e ReleaseEdges) KitRevisionsOrErr() ([]*KitRevision, error) {
+	if e.loadedTypes[7] {
+		return e.KitRevisions, nil
+	}
+	return nil, &NotLoadedError{edge: "kit_revisions"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -190,6 +300,46 @@ func (_m *Release) Value(name string) (ent.Value, error) {
 	return _m.selectValues.Get(name)
 }
 
+// QueryProductSurface queries the "product_surface" edge of the Release entity.
+func (_m *Release) QueryProductSurface() *ProductSurfaceQuery {
+	return NewReleaseClient(_m.config).QueryProductSurface(_m)
+}
+
+// QueryCampaigns queries the "campaigns" edge of the Release entity.
+func (_m *Release) QueryCampaigns() *CampaignQuery {
+	return NewReleaseClient(_m.config).QueryCampaigns(_m)
+}
+
+// QueryCreativeVariants queries the "creative_variants" edge of the Release entity.
+func (_m *Release) QueryCreativeVariants() *CreativeVariantQuery {
+	return NewReleaseClient(_m.config).QueryCreativeVariants(_m)
+}
+
+// QueryContentDrafts queries the "content_drafts" edge of the Release entity.
+func (_m *Release) QueryContentDrafts() *ContentDraftQuery {
+	return NewReleaseClient(_m.config).QueryContentDrafts(_m)
+}
+
+// QueryEvidence queries the "evidence" edge of the Release entity.
+func (_m *Release) QueryEvidence() *ReleaseEvidenceQuery {
+	return NewReleaseClient(_m.config).QueryEvidence(_m)
+}
+
+// QueryClaims queries the "claims" edge of the Release entity.
+func (_m *Release) QueryClaims() *ReleaseClaimQuery {
+	return NewReleaseClient(_m.config).QueryClaims(_m)
+}
+
+// QueryReleaseKit queries the "release_kit" edge of the Release entity.
+func (_m *Release) QueryReleaseKit() *ReleaseKitQuery {
+	return NewReleaseClient(_m.config).QueryReleaseKit(_m)
+}
+
+// QueryKitRevisions queries the "kit_revisions" edge of the Release entity.
+func (_m *Release) QueryKitRevisions() *KitRevisionQuery {
+	return NewReleaseClient(_m.config).QueryKitRevisions(_m)
+}
+
 // Update returns a builder for updating this Release.
 // Note that you need to call Release.Unwrap() before calling this method if this Release
 // was returned from a transaction, and the transaction was committed or rolled back.
@@ -266,6 +416,150 @@ func (_m *Release) String() string {
 	builder.WriteString(_m.UpdatedAt.Format(time.ANSIC))
 	builder.WriteByte(')')
 	return builder.String()
+}
+
+// NamedCampaigns returns the Campaigns named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *Release) NamedCampaigns(name string) ([]*Campaign, error) {
+	if _m.Edges.namedCampaigns == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedCampaigns[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *Release) appendNamedCampaigns(name string, edges ...*Campaign) {
+	if _m.Edges.namedCampaigns == nil {
+		_m.Edges.namedCampaigns = make(map[string][]*Campaign)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedCampaigns[name] = []*Campaign{}
+	} else {
+		_m.Edges.namedCampaigns[name] = append(_m.Edges.namedCampaigns[name], edges...)
+	}
+}
+
+// NamedCreativeVariants returns the CreativeVariants named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *Release) NamedCreativeVariants(name string) ([]*CreativeVariant, error) {
+	if _m.Edges.namedCreativeVariants == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedCreativeVariants[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *Release) appendNamedCreativeVariants(name string, edges ...*CreativeVariant) {
+	if _m.Edges.namedCreativeVariants == nil {
+		_m.Edges.namedCreativeVariants = make(map[string][]*CreativeVariant)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedCreativeVariants[name] = []*CreativeVariant{}
+	} else {
+		_m.Edges.namedCreativeVariants[name] = append(_m.Edges.namedCreativeVariants[name], edges...)
+	}
+}
+
+// NamedContentDrafts returns the ContentDrafts named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *Release) NamedContentDrafts(name string) ([]*ContentDraft, error) {
+	if _m.Edges.namedContentDrafts == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedContentDrafts[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *Release) appendNamedContentDrafts(name string, edges ...*ContentDraft) {
+	if _m.Edges.namedContentDrafts == nil {
+		_m.Edges.namedContentDrafts = make(map[string][]*ContentDraft)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedContentDrafts[name] = []*ContentDraft{}
+	} else {
+		_m.Edges.namedContentDrafts[name] = append(_m.Edges.namedContentDrafts[name], edges...)
+	}
+}
+
+// NamedEvidence returns the Evidence named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *Release) NamedEvidence(name string) ([]*ReleaseEvidence, error) {
+	if _m.Edges.namedEvidence == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedEvidence[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *Release) appendNamedEvidence(name string, edges ...*ReleaseEvidence) {
+	if _m.Edges.namedEvidence == nil {
+		_m.Edges.namedEvidence = make(map[string][]*ReleaseEvidence)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedEvidence[name] = []*ReleaseEvidence{}
+	} else {
+		_m.Edges.namedEvidence[name] = append(_m.Edges.namedEvidence[name], edges...)
+	}
+}
+
+// NamedClaims returns the Claims named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *Release) NamedClaims(name string) ([]*ReleaseClaim, error) {
+	if _m.Edges.namedClaims == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedClaims[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *Release) appendNamedClaims(name string, edges ...*ReleaseClaim) {
+	if _m.Edges.namedClaims == nil {
+		_m.Edges.namedClaims = make(map[string][]*ReleaseClaim)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedClaims[name] = []*ReleaseClaim{}
+	} else {
+		_m.Edges.namedClaims[name] = append(_m.Edges.namedClaims[name], edges...)
+	}
+}
+
+// NamedKitRevisions returns the KitRevisions named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *Release) NamedKitRevisions(name string) ([]*KitRevision, error) {
+	if _m.Edges.namedKitRevisions == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedKitRevisions[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *Release) appendNamedKitRevisions(name string, edges ...*KitRevision) {
+	if _m.Edges.namedKitRevisions == nil {
+		_m.Edges.namedKitRevisions = make(map[string][]*KitRevision)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedKitRevisions[name] = []*KitRevision{}
+	} else {
+		_m.Edges.namedKitRevisions[name] = append(_m.Edges.namedKitRevisions[name], edges...)
+	}
 }
 
 // Releases is a parsable slice of Release.

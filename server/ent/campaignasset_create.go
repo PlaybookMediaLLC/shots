@@ -12,6 +12,8 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/asset"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaign"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaignasset"
 )
 
@@ -123,6 +125,16 @@ func (_c *CampaignAssetCreate) SetID(v string) *CampaignAssetCreate {
 	return _c
 }
 
+// SetCampaign sets the "campaign" edge to the Campaign entity.
+func (_c *CampaignAssetCreate) SetCampaign(v *Campaign) *CampaignAssetCreate {
+	return _c.SetCampaignID(v.ID)
+}
+
+// SetAsset sets the "asset" edge to the Asset entity.
+func (_c *CampaignAssetCreate) SetAsset(v *Asset) *CampaignAssetCreate {
+	return _c.SetAssetID(v.ID)
+}
+
 // Mutation returns the CampaignAssetMutation object of the builder.
 func (_c *CampaignAssetCreate) Mutation() *CampaignAssetMutation {
 	return _c.mutation
@@ -187,6 +199,12 @@ func (_c *CampaignAssetCreate) check() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
 		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "CampaignAsset.created_at"`)}
 	}
+	if len(_c.mutation.CampaignIDs()) == 0 {
+		return &ValidationError{Name: "campaign", err: errors.New(`ent: missing required edge "CampaignAsset.campaign"`)}
+	}
+	if len(_c.mutation.AssetIDs()) == 0 {
+		return &ValidationError{Name: "asset", err: errors.New(`ent: missing required edge "CampaignAsset.asset"`)}
+	}
 	return nil
 }
 
@@ -227,14 +245,6 @@ func (_c *CampaignAssetCreate) createSpec() (*CampaignAsset, *sqlgraph.CreateSpe
 		_spec.SetField(campaignasset.FieldOrganizationID, field.TypeString, value)
 		_node.OrganizationID = value
 	}
-	if value, ok := _c.mutation.CampaignID(); ok {
-		_spec.SetField(campaignasset.FieldCampaignID, field.TypeString, value)
-		_node.CampaignID = value
-	}
-	if value, ok := _c.mutation.AssetID(); ok {
-		_spec.SetField(campaignasset.FieldAssetID, field.TypeString, value)
-		_node.AssetID = value
-	}
 	if value, ok := _c.mutation.Kind(); ok {
 		_spec.SetField(campaignasset.FieldKind, field.TypeString, value)
 		_node.Kind = value
@@ -258,6 +268,40 @@ func (_c *CampaignAssetCreate) createSpec() (*CampaignAsset, *sqlgraph.CreateSpe
 	if value, ok := _c.mutation.CreatedAt(); ok {
 		_spec.SetField(campaignasset.FieldCreatedAt, field.TypeTime, value)
 		_node.CreatedAt = value
+	}
+	if nodes := _c.mutation.CampaignIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   campaignasset.CampaignTable,
+			Columns: []string{campaignasset.CampaignColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(campaign.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.CampaignID = nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.AssetIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   campaignasset.AssetTable,
+			Columns: []string{campaignasset.AssetColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(asset.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.AssetID = nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
 	}
 	return _node, _spec
 }
