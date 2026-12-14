@@ -99,26 +99,35 @@ func TestTenantViewerContextAndImmutability(t *testing.T) {
 func TestActorKindsAndSessionDetection(t *testing.T) {
 	cases := []struct {
 		name        string
+		userID      string
 		actorKind   string
+		keyID       string
+		grantID     string
 		wantSession bool
 		wantKind    string
 	}{
-		{name: "default empty is session", actorKind: "", wantSession: true, wantKind: ActorKindSession},
-		{name: "explicit session", actorKind: ActorKindSession, wantSession: true, wantKind: ActorKindSession},
-		{name: "api_key is not session", actorKind: ActorKindAPIKey, wantSession: false, wantKind: ActorKindAPIKey},
-		{name: "support is not session", actorKind: ActorKindSupport, wantSession: false, wantKind: ActorKindSupport},
-		{name: "webhook is not session", actorKind: ActorKindWebhook, wantSession: false, wantKind: ActorKindWebhook},
-		{name: "service is not session", actorKind: ActorKindService, wantSession: false, wantKind: ActorKindService},
+		{name: "default empty with user and no key/grant is session", userID: "user_1", actorKind: "", wantSession: true, wantKind: ActorKindSession},
+		{name: "explicit session with user and no key/grant", userID: "user_1", actorKind: ActorKindSession, wantSession: true, wantKind: ActorKindSession},
+		{name: "empty actor kind with key_id fails closed as non-session", userID: "user_1", actorKind: "", keyID: "key_1", wantSession: false, wantKind: ActorKindAPIKey},
+		{name: "empty actor kind with grant_id fails closed as non-session", userID: "user_1", actorKind: "", grantID: "grant_1", wantSession: false, wantKind: ActorKindSupport},
+		{name: "explicit session with key_id fails closed", userID: "user_1", actorKind: ActorKindSession, keyID: "key_1", wantSession: false, wantKind: ActorKindSession},
+		{name: "explicit session with grant_id fails closed", userID: "user_1", actorKind: ActorKindSession, grantID: "grant_1", wantSession: false, wantKind: ActorKindSession},
+		{name: "empty actor kind without user_id fails closed", userID: "", actorKind: "", wantSession: false, wantKind: ""},
+		{name: "explicit session without user_id fails closed", userID: "", actorKind: ActorKindSession, wantSession: false, wantKind: ActorKindSession},
+		{name: "api_key is not session", userID: "user_1", actorKind: ActorKindAPIKey, keyID: "key_1", wantSession: false, wantKind: ActorKindAPIKey},
+		{name: "support is not session", userID: "user_1", actorKind: ActorKindSupport, grantID: "grant_1", wantSession: false, wantKind: ActorKindSupport},
+		{name: "webhook is not session", userID: "user_1", actorKind: ActorKindWebhook, wantSession: false, wantKind: ActorKindWebhook},
+		{name: "service is not session", userID: "user_1", actorKind: ActorKindService, wantSession: false, wantKind: ActorKindService},
 	}
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx := WithTenantViewer(context.Background(), TenantViewer{
 				OrganizationID: "org_1",
-				UserID:         "user_1",
+				UserID:         tc.userID,
 				ActorKind:      tc.actorKind,
-				KeyID:          "key_1",
-				GrantID:        "grant_1",
+				KeyID:          tc.keyID,
+				GrantID:        tc.grantID,
 			})
 			v, ok := FromContext(ctx)
 			if !ok {
@@ -130,7 +139,7 @@ func TestActorKindsAndSessionDetection(t *testing.T) {
 			if got := v.ActorKind(); got != tc.wantKind {
 				t.Fatalf("ActorKind = %q, want %q", got, tc.wantKind)
 			}
-			if v.KeyID() != "key_1" || v.GrantID() != "grant_1" {
+			if v.KeyID() != tc.keyID || v.GrantID() != tc.grantID {
 				t.Fatalf("KeyID/GrantID mismatch: %q / %q", v.KeyID(), v.GrantID())
 			}
 		})

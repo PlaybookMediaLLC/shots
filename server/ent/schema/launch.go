@@ -9,6 +9,7 @@ import (
 	"entgo.io/ent/schema"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/schema/mixin"
 )
 
 // ReleaseSpec is one versioned launch spec for a release brief.
@@ -153,6 +154,12 @@ type LaunchRunStep struct{ ent.Schema }
 
 func (LaunchRunStep) Annotations() []schema.Annotation {
 	return []schema.Annotation{entsql.Annotation{Table: "launch_run_step"}}
+}
+
+func (LaunchRunStep) Mixin() []ent.Mixin {
+	return []ent.Mixin{
+		mixin.ImmutableMixin{AllowDelete: true},
+	}
 }
 
 func (LaunchRunStep) Fields() []ent.Field {

@@ -99,10 +99,29 @@ type stubMutation struct {
 	ent.Mutation
 	op         ent.Op
 	entityType string
+	fields     map[string]ent.Value
+	cleared    map[string]bool
 }
 
-func (m stubMutation) Op() ent.Op   { return m.op }
-func (m stubMutation) Type() string { return m.entityType }
+func (m *stubMutation) Op() ent.Op   { return m.op }
+func (m *stubMutation) Type() string { return m.entityType }
+func (m *stubMutation) Field(name string) (ent.Value, bool) {
+	if m.fields == nil {
+		return nil, false
+	}
+	v, ok := m.fields[name]
+	return v, ok
+}
+func (m *stubMutation) SetField(name string, value ent.Value) error {
+	if m.fields == nil {
+		m.fields = map[string]ent.Value{}
+	}
+	m.fields[name] = value
+	return nil
+}
+func (m *stubMutation) FieldCleared(name string) bool {
+	return m.cleared != nil && m.cleared[name]
+}
 
 func TestImmutableMixinHooks(t *testing.T) {
 	passthrough := ent.MutateFunc(func(context.Context, ent.Mutation) (ent.Value, error) {
@@ -114,7 +133,7 @@ func TestImmutableMixinHooks(t *testing.T) {
 		if len(hooks) != 1 {
 			t.Fatalf("expected 1 hook, got %d", len(hooks))
 		}
-		_, err := hooks[0](passthrough).Mutate(ctx, stubMutation{op: op, entityType: "AuditLog"})
+		_, err := hooks[0](passthrough).Mutate(ctx, &stubMutation{op: op, entityType: "AuditLog"})
 		return err
 	}
 
@@ -148,5 +167,129 @@ func TestImmutableMixinHooks(t *testing.T) {
 	}
 	if err := run(allowDel, context.Background(), ent.OpDeleteOne); err != nil {
 		t.Fatalf("AllowDelete OpDeleteOne should succeed, got %v", err)
+	}
+}
+
+func TestTimeMixinHooksNormalizeUTC(t *testing.T) {
+	passthrough := ent.MutateFunc(func(context.Context, ent.Mutation) (ent.Value, error) {
+		return "ok", nil
+	})
+	est := time.FixedZone("EST", -5*3600)
+	created := time.Date(2026, 6, 1, 10, 0, 0, 0, est)
+	updated := time.Date(2026, 6, 1, 11, 0, 0, 0, est)
+
+	m := TimeMixin{}
+	mut := &stubMutation{
+		op:         ent.OpCreate,
+		entityType: "Campaign",
+		fields: map[string]ent.Value{
+			"createdAt": created,
+			"updatedAt": updated,
+		},
+	}
+	if _, err := m.Hooks()[0](passthrough).Mutate(context.Background(), mut); err != nil {
+		t.Fatalf("TimeMixin hook failed: %v", err)
+	}
+	gotCreated := mut.fields["createdAt"].(time.Time)
+	gotUpdated := mut.fields["updatedAt"].(time.Time)
+	if gotCreated.Location() != time.UTC || !gotCreated.Equal(created) {
+		t.Fatalf("createdAt not normalized to UTC: %v", gotCreated)
+	}
+	if gotUpdated.Location() != time.UTC || !gotUpdated.Equal(updated) {
+		t.Fatalf("updatedAt not normalized to UTC: %v", gotUpdated)
+	}
+}
+
+func TestTenantMixinHooksAndAnnotations(t *testing.T) {
+	passthrough := ent.MutateFunc(func(context.Context, ent.Mutation) (ent.Value, error) {
+		return "ok", nil
+	})
+	m := TenantMixin{}
+	anns := m.Annotations()
+	if len(anns) != 1 {
+		t.Fatalf("expected 1 annotation, got %d", len(anns))
+	}
+	if ta, ok := anns[0].(TenantAnnotation); !ok || ta.ColumnName != "organizationId" || ta.Name() != "ShotsTenant" {
+		t.Fatalf("unexpected annotation: %#v", anns[0])
+	}
+	hook := m.Hooks()[0]
+
+	// Missing org on create fails.
+	if _, err := hook(passthrough).Mutate(context.Background(), &stubMutation{op: ent.OpCreate, entityType: "Campaign"}); !errors.Is(err, ErrTenantScopeViolation) {
+		t.Fatalf("expected ErrTenantScopeViolation on empty org create, got %v", err)
+	}
+	// Valid org without viewer succeeds (Wave 2 compatibility).
+	if _, err := hook(passthrough).Mutate(context.Background(), &stubMutation{
+		op: ent.OpCreate, entityType: "Campaign", fields: map[string]ent.Value{"organizationId": "org_1"},
+	}); err != nil {
+		t.Fatalf("unexpected error with valid org without viewer: %v", err)
+	}
+	// Matching viewer succeeds; cross-org viewer fails.
+	viewerCtx := tenantctx.WithTenantViewer(context.Background(), tenantctx.TenantViewer{OrganizationID: "org_1"})
+	if _, err := hook(passthrough).Mutate(viewerCtx, &stubMutation{
+		op: ent.OpCreate, entityType: "Campaign", fields: map[string]ent.Value{"organizationId": "org_1"},
+	}); err != nil {
+		t.Fatalf("matching viewer create failed: %v", err)
+	}
+	if _, err := hook(passthrough).Mutate(viewerCtx, &stubMutation{
+		op: ent.OpCreate, entityType: "Campaign", fields: map[string]ent.Value{"organizationId": "org_2"},
+	}); !errors.Is(err, ErrTenantScopeViolation) {
+		t.Fatalf("cross-org viewer create should fail, got %v", err)
+	}
+	// Reassignment on update fails unless org transfer ctx is active.
+	updateMut := &stubMutation{
+		op: ent.OpUpdateOne, entityType: "Campaign", fields: map[string]ent.Value{"organizationId": "org_2"},
+	}
+	if _, err := hook(passthrough).Mutate(viewerCtx, updateMut); !errors.Is(err, ErrTenantScopeViolation) {
+		t.Fatalf("org reassignment on update should fail, got %v", err)
+	}
+	if _, err := hook(passthrough).Mutate(tenantctx.WithOrgTransfer(viewerCtx), updateMut); err != nil {
+		t.Fatalf("org reassignment with transfer ctx should succeed, got %v", err)
+	}
+	// Clearing organization_id fails.
+	if _, err := hook(passthrough).Mutate(viewerCtx, &stubMutation{
+		op: ent.OpUpdateOne, entityType: "Campaign", cleared: map[string]bool{"organizationId": true},
+	}); !errors.Is(err, ErrTenantScopeViolation) {
+		t.Fatalf("clearing organizationId should fail, got %v", err)
+	}
+}
+
+func TestOwnerScopedMixinHooksAndAnnotations(t *testing.T) {
+	passthrough := ent.MutateFunc(func(context.Context, ent.Mutation) (ent.Value, error) {
+		return "ok", nil
+	})
+	m := OwnerScopedMixin{}
+	anns := m.Annotations()
+	if len(anns) != 1 {
+		t.Fatalf("expected 1 annotation, got %d", len(anns))
+	}
+	if oa, ok := anns[0].(OwnerAnnotation); !ok || oa.FieldName != "owner_user_id" || oa.ColumnName != "ownerUserId" || oa.Name() != "ShotsOwnerScoped" {
+		t.Fatalf("unexpected annotation: %#v", anns[0])
+	}
+	hook := m.Hooks()[0]
+
+	if _, err := hook(passthrough).Mutate(context.Background(), &stubMutation{op: ent.OpCreate, entityType: "VoiceNote"}); !errors.Is(err, ErrOwnerScopeViolation) {
+		t.Fatalf("missing owner on required create should fail, got %v", err)
+	}
+	viewerCtx := tenantctx.WithTenantViewer(context.Background(), tenantctx.TenantViewer{OrganizationID: "org_1", UserID: "user_1"})
+	if _, err := hook(passthrough).Mutate(viewerCtx, &stubMutation{
+		op: ent.OpCreate, entityType: "VoiceNote", fields: map[string]ent.Value{"ownerUserId": "user_2"},
+	}); !errors.Is(err, ErrOwnerScopeViolation) {
+		t.Fatalf("cross-user owner create should fail, got %v", err)
+	}
+	if _, err := hook(passthrough).Mutate(viewerCtx, &stubMutation{
+		op: ent.OpCreate, entityType: "VoiceNote", fields: map[string]ent.Value{"ownerUserId": "user_1"},
+	}); err != nil {
+		t.Fatalf("matching owner create failed: %v", err)
+	}
+	if _, err := hook(passthrough).Mutate(viewerCtx, &stubMutation{
+		op: ent.OpUpdateOne, entityType: "VoiceNote", fields: map[string]ent.Value{"ownerUserId": "user_2"},
+	}); !errors.Is(err, ErrOwnerScopeViolation) {
+		t.Fatalf("owner reassignment on update should fail, got %v", err)
+	}
+	if _, err := hook(passthrough).Mutate(tenantctx.WithOrgTransfer(viewerCtx), &stubMutation{
+		op: ent.OpUpdateOne, entityType: "VoiceNote", fields: map[string]ent.Value{"ownerUserId": "user_2"},
+	}); err != nil {
+		t.Fatalf("owner reassignment with transfer ctx should succeed, got %v", err)
 	}
 }

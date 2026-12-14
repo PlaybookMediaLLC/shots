@@ -18,6 +18,12 @@ type Organization struct {
 	config `json:"-"`
 	// ID of the ent.
 	ID string `json:"id,omitempty"`
+	// CreatedAt holds the value of the "created_at" field.
+	CreatedAt time.Time `json:"created_at,omitempty"`
+	// UpdatedAt holds the value of the "updated_at" field.
+	UpdatedAt time.Time `json:"updated_at,omitempty"`
+	// DeletedAt holds the value of the "deleted_at" field.
+	DeletedAt *time.Time `json:"deleted_at,omitempty"`
 	// Name holds the value of the "name" field.
 	Name string `json:"name,omitempty"`
 	// Description holds the value of the "description" field.
@@ -28,12 +34,6 @@ type Organization struct {
 	PaymentID *string `json:"payment_id,omitempty"`
 	// StreakSince holds the value of the "streak_since" field.
 	StreakSince *time.Time `json:"streak_since,omitempty"`
-	// CreatedAt holds the value of the "created_at" field.
-	CreatedAt time.Time `json:"created_at,omitempty"`
-	// UpdatedAt holds the value of the "updated_at" field.
-	UpdatedAt time.Time `json:"updated_at,omitempty"`
-	// DeletedAt holds the value of the "deleted_at" field.
-	DeletedAt *time.Time `json:"deleted_at,omitempty"`
 	// AllowTrial holds the value of the "allow_trial" field.
 	AllowTrial bool `json:"allow_trial,omitempty"`
 	// IsTrailing holds the value of the "is_trailing" field.
@@ -351,7 +351,7 @@ func (*Organization) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullBool)
 		case organization.FieldID, organization.FieldName, organization.FieldDescription, organization.FieldAPIKey, organization.FieldPaymentID, organization.FieldShortlink:
 			values[i] = new(sql.NullString)
-		case organization.FieldStreakSince, organization.FieldCreatedAt, organization.FieldUpdatedAt, organization.FieldDeletedAt:
+		case organization.FieldCreatedAt, organization.FieldUpdatedAt, organization.FieldDeletedAt, organization.FieldStreakSince:
 			values[i] = new(sql.NullTime)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -373,6 +373,25 @@ func (_m *Organization) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field id", values[i])
 			} else if value.Valid {
 				_m.ID = value.String
+			}
+		case organization.FieldCreatedAt:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field created_at", values[i])
+			} else if value.Valid {
+				_m.CreatedAt = value.Time
+			}
+		case organization.FieldUpdatedAt:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field updated_at", values[i])
+			} else if value.Valid {
+				_m.UpdatedAt = value.Time
+			}
+		case organization.FieldDeletedAt:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field deleted_at", values[i])
+			} else if value.Valid {
+				_m.DeletedAt = new(time.Time)
+				*_m.DeletedAt = value.Time
 			}
 		case organization.FieldName:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -407,25 +426,6 @@ func (_m *Organization) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.StreakSince = new(time.Time)
 				*_m.StreakSince = value.Time
-			}
-		case organization.FieldCreatedAt:
-			if value, ok := values[i].(*sql.NullTime); !ok {
-				return fmt.Errorf("unexpected type %T for field created_at", values[i])
-			} else if value.Valid {
-				_m.CreatedAt = value.Time
-			}
-		case organization.FieldUpdatedAt:
-			if value, ok := values[i].(*sql.NullTime); !ok {
-				return fmt.Errorf("unexpected type %T for field updated_at", values[i])
-			} else if value.Valid {
-				_m.UpdatedAt = value.Time
-			}
-		case organization.FieldDeletedAt:
-			if value, ok := values[i].(*sql.NullTime); !ok {
-				return fmt.Errorf("unexpected type %T for field deleted_at", values[i])
-			} else if value.Valid {
-				_m.DeletedAt = new(time.Time)
-				*_m.DeletedAt = value.Time
 			}
 		case organization.FieldAllowTrial:
 			if value, ok := values[i].(*sql.NullBool); !ok {
@@ -601,6 +601,17 @@ func (_m *Organization) String() string {
 	var builder strings.Builder
 	builder.WriteString("Organization(")
 	builder.WriteString(fmt.Sprintf("id=%v, ", _m.ID))
+	builder.WriteString("created_at=")
+	builder.WriteString(_m.CreatedAt.Format(time.ANSIC))
+	builder.WriteString(", ")
+	builder.WriteString("updated_at=")
+	builder.WriteString(_m.UpdatedAt.Format(time.ANSIC))
+	builder.WriteString(", ")
+	if v := _m.DeletedAt; v != nil {
+		builder.WriteString("deleted_at=")
+		builder.WriteString(v.Format(time.ANSIC))
+	}
+	builder.WriteString(", ")
 	builder.WriteString("name=")
 	builder.WriteString(_m.Name)
 	builder.WriteString(", ")
@@ -624,17 +635,6 @@ func (_m *Organization) String() string {
 		builder.WriteString(v.Format(time.ANSIC))
 	}
 	builder.WriteString(", ")
-	builder.WriteString("created_at=")
-	builder.WriteString(_m.CreatedAt.Format(time.ANSIC))
-	builder.WriteString(", ")
-	builder.WriteString("updated_at=")
-	builder.WriteString(_m.UpdatedAt.Format(time.ANSIC))
-	builder.WriteString(", ")
-	if v := _m.DeletedAt; v != nil {
-		builder.WriteString("deleted_at=")
-		builder.WriteString(v.Format(time.ANSIC))
-	}
-	builder.WriteString(", ")
 	builder.WriteString("allow_trial=")
 	builder.WriteString(fmt.Sprintf("%v", _m.AllowTrial))
 	builder.WriteString(", ")
@@ -653,14 +653,14 @@ func (_m *Organization) String() string {
 func (_m *Organization) MarshalJSON() ([]byte, error) {
 	w := newPrismaJSON()
 	w.field("id", _m.ID)
+	w.field("createdAt", _m.CreatedAt)
+	w.field("updatedAt", _m.UpdatedAt)
+	w.field("deletedAt", _m.DeletedAt)
 	w.field("name", _m.Name)
 	w.field("description", _m.Description)
 	w.field("apiKey", _m.APIKey)
 	w.field("paymentId", _m.PaymentID)
 	w.field("streakSince", _m.StreakSince)
-	w.field("createdAt", _m.CreatedAt)
-	w.field("updatedAt", _m.UpdatedAt)
-	w.field("deletedAt", _m.DeletedAt)
 	w.field("allowTrial", _m.AllowTrial)
 	w.field("isTrailing", _m.IsTrailing)
 	w.field("shortlink", _m.Shortlink)

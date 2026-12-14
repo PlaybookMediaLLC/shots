@@ -19,6 +19,8 @@ type WorkspaceCreditGrant struct {
 	ID string `json:"id,omitempty"`
 	// OrganizationID holds the value of the "organization_id" field.
 	OrganizationID string `json:"organization_id,omitempty"`
+	// CreatedAt holds the value of the "created_at" field.
+	CreatedAt time.Time `json:"created_at,omitempty"`
 	// Provider holds the value of the "provider" field.
 	Provider string `json:"provider,omitempty"`
 	// Reference holds the value of the "reference" field.
@@ -26,9 +28,7 @@ type WorkspaceCreditGrant struct {
 	// Credits holds the value of the "credits" field.
 	Credits int `json:"credits,omitempty"`
 	// Remaining holds the value of the "remaining" field.
-	Remaining int `json:"remaining,omitempty"`
-	// CreatedAt holds the value of the "created_at" field.
-	CreatedAt    time.Time `json:"created_at,omitempty"`
+	Remaining    int `json:"remaining,omitempty"`
 	selectValues sql.SelectValues
 }
 
@@ -70,6 +70,12 @@ func (_m *WorkspaceCreditGrant) assignValues(columns []string, values []any) err
 			} else if value.Valid {
 				_m.OrganizationID = value.String
 			}
+		case workspacecreditgrant.FieldCreatedAt:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field created_at", values[i])
+			} else if value.Valid {
+				_m.CreatedAt = value.Time
+			}
 		case workspacecreditgrant.FieldProvider:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field provider", values[i])
@@ -93,12 +99,6 @@ func (_m *WorkspaceCreditGrant) assignValues(columns []string, values []any) err
 				return fmt.Errorf("unexpected type %T for field remaining", values[i])
 			} else if value.Valid {
 				_m.Remaining = int(value.Int64)
-			}
-		case workspacecreditgrant.FieldCreatedAt:
-			if value, ok := values[i].(*sql.NullTime); !ok {
-				return fmt.Errorf("unexpected type %T for field created_at", values[i])
-			} else if value.Valid {
-				_m.CreatedAt = value.Time
 			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
@@ -139,6 +139,9 @@ func (_m *WorkspaceCreditGrant) String() string {
 	builder.WriteString("organization_id=")
 	builder.WriteString(_m.OrganizationID)
 	builder.WriteString(", ")
+	builder.WriteString("created_at=")
+	builder.WriteString(_m.CreatedAt.Format(time.ANSIC))
+	builder.WriteString(", ")
 	builder.WriteString("provider=")
 	builder.WriteString(_m.Provider)
 	builder.WriteString(", ")
@@ -150,9 +153,6 @@ func (_m *WorkspaceCreditGrant) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("remaining=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Remaining))
-	builder.WriteString(", ")
-	builder.WriteString("created_at=")
-	builder.WriteString(_m.CreatedAt.Format(time.ANSIC))
 	builder.WriteByte(')')
 	return builder.String()
 }

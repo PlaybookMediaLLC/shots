@@ -1,6 +1,7 @@
 package mixin
 
 import (
+	"context"
 	"time"
 
 	"entgo.io/ent"
@@ -58,4 +59,52 @@ func (m TimeMixin) Fields() []ent.Field {
 		Default(nowUTC).
 		UpdateDefault(nowUTC)
 	return []ent.Field{created, updated}
+}
+
+// Hooks of TimeMixin enforces UTC normalization on created_at and updated_at
+// whenever set on Create, Update, or UpdateOne mutations.
+func (m TimeMixin) Hooks() []ent.Hook {
+	createdCol := m.CreatedColumnName()
+	updatedCol := m.UpdatedColumnName()
+	createOnly := m.CreateOnly
+	return []ent.Hook{
+		func(next ent.Mutator) ent.Mutator {
+			return ent.MutateFunc(func(ctx context.Context, mut ent.Mutation) (ent.Value, error) {
+				if mut.Op().Is(ent.OpCreate | ent.OpUpdate | ent.OpUpdateOne) {
+					if err := normalizeMutationTimeUTC(mut, createdCol, "created_at"); err != nil {
+						return nil, err
+					}
+					if !createOnly {
+						if err := normalizeMutationTimeUTC(mut, updatedCol, "updated_at"); err != nil {
+							return nil, err
+						}
+					}
+				}
+				return next.Mutate(ctx, mut)
+			})
+		},
+	}
+}
+
+func normalizeMutationTimeUTC(mut ent.Mutation, names ...string) error {
+	for _, name := range names {
+		if name == "" {
+			continue
+		}
+		v, ok := mut.Field(name)
+		if !ok {
+			continue
+		}
+		ts, ok := v.(time.Time)
+		if !ok {
+			continue
+		}
+		if ts.Location() != time.UTC {
+			if err := mut.SetField(name, ts.UTC()); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	return nil
 }

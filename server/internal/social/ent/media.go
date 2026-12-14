@@ -18,12 +18,6 @@ type Media struct {
 	config `json:"-"`
 	// ID of the ent.
 	ID string `json:"id,omitempty"`
-	// Name holds the value of the "name" field.
-	Name string `json:"name,omitempty"`
-	// OriginalName holds the value of the "original_name" field.
-	OriginalName *string `json:"original_name,omitempty"`
-	// Path holds the value of the "path" field.
-	Path string `json:"path,omitempty"`
 	// OrganizationID holds the value of the "organization_id" field.
 	OrganizationID string `json:"organization_id,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
@@ -32,6 +26,12 @@ type Media struct {
 	UpdatedAt time.Time `json:"updated_at,omitempty"`
 	// DeletedAt holds the value of the "deleted_at" field.
 	DeletedAt *time.Time `json:"deleted_at,omitempty"`
+	// Name holds the value of the "name" field.
+	Name string `json:"name,omitempty"`
+	// OriginalName holds the value of the "original_name" field.
+	OriginalName *string `json:"original_name,omitempty"`
+	// Path holds the value of the "path" field.
+	Path string `json:"path,omitempty"`
 	// FileSize holds the value of the "file_size" field.
 	FileSize int `json:"file_size,omitempty"`
 	// Type holds the value of the "type" field.
@@ -115,7 +115,7 @@ func (*Media) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case media.FieldFileSize, media.FieldThumbnailTimestamp:
 			values[i] = new(sql.NullInt64)
-		case media.FieldID, media.FieldName, media.FieldOriginalName, media.FieldPath, media.FieldOrganizationID, media.FieldType, media.FieldThumbnail, media.FieldAlt, media.FieldStatus, media.FieldProcessingError:
+		case media.FieldID, media.FieldOrganizationID, media.FieldName, media.FieldOriginalName, media.FieldPath, media.FieldType, media.FieldThumbnail, media.FieldAlt, media.FieldStatus, media.FieldProcessingError:
 			values[i] = new(sql.NullString)
 		case media.FieldCreatedAt, media.FieldUpdatedAt, media.FieldDeletedAt:
 			values[i] = new(sql.NullTime)
@@ -139,25 +139,6 @@ func (_m *Media) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field id", values[i])
 			} else if value.Valid {
 				_m.ID = value.String
-			}
-		case media.FieldName:
-			if value, ok := values[i].(*sql.NullString); !ok {
-				return fmt.Errorf("unexpected type %T for field name", values[i])
-			} else if value.Valid {
-				_m.Name = value.String
-			}
-		case media.FieldOriginalName:
-			if value, ok := values[i].(*sql.NullString); !ok {
-				return fmt.Errorf("unexpected type %T for field original_name", values[i])
-			} else if value.Valid {
-				_m.OriginalName = new(string)
-				*_m.OriginalName = value.String
-			}
-		case media.FieldPath:
-			if value, ok := values[i].(*sql.NullString); !ok {
-				return fmt.Errorf("unexpected type %T for field path", values[i])
-			} else if value.Valid {
-				_m.Path = value.String
 			}
 		case media.FieldOrganizationID:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -183,6 +164,25 @@ func (_m *Media) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.DeletedAt = new(time.Time)
 				*_m.DeletedAt = value.Time
+			}
+		case media.FieldName:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field name", values[i])
+			} else if value.Valid {
+				_m.Name = value.String
+			}
+		case media.FieldOriginalName:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field original_name", values[i])
+			} else if value.Valid {
+				_m.OriginalName = new(string)
+				*_m.OriginalName = value.String
+			}
+		case media.FieldPath:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field path", values[i])
+			} else if value.Valid {
+				_m.Path = value.String
 			}
 		case media.FieldFileSize:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
@@ -286,17 +286,6 @@ func (_m *Media) String() string {
 	var builder strings.Builder
 	builder.WriteString("Media(")
 	builder.WriteString(fmt.Sprintf("id=%v, ", _m.ID))
-	builder.WriteString("name=")
-	builder.WriteString(_m.Name)
-	builder.WriteString(", ")
-	if v := _m.OriginalName; v != nil {
-		builder.WriteString("original_name=")
-		builder.WriteString(*v)
-	}
-	builder.WriteString(", ")
-	builder.WriteString("path=")
-	builder.WriteString(_m.Path)
-	builder.WriteString(", ")
 	builder.WriteString("organization_id=")
 	builder.WriteString(_m.OrganizationID)
 	builder.WriteString(", ")
@@ -310,6 +299,17 @@ func (_m *Media) String() string {
 		builder.WriteString("deleted_at=")
 		builder.WriteString(v.Format(time.ANSIC))
 	}
+	builder.WriteString(", ")
+	builder.WriteString("name=")
+	builder.WriteString(_m.Name)
+	builder.WriteString(", ")
+	if v := _m.OriginalName; v != nil {
+		builder.WriteString("original_name=")
+		builder.WriteString(*v)
+	}
+	builder.WriteString(", ")
+	builder.WriteString("path=")
+	builder.WriteString(_m.Path)
 	builder.WriteString(", ")
 	builder.WriteString("file_size=")
 	builder.WriteString(fmt.Sprintf("%v", _m.FileSize))
@@ -349,13 +349,13 @@ func (_m *Media) String() string {
 func (_m *Media) MarshalJSON() ([]byte, error) {
 	w := newPrismaJSON()
 	w.field("id", _m.ID)
-	w.field("name", _m.Name)
-	w.field("originalName", _m.OriginalName)
-	w.field("path", _m.Path)
 	w.field("organizationId", _m.OrganizationID)
 	w.field("createdAt", _m.CreatedAt)
 	w.field("updatedAt", _m.UpdatedAt)
 	w.field("deletedAt", _m.DeletedAt)
+	w.field("name", _m.Name)
+	w.field("originalName", _m.OriginalName)
+	w.field("path", _m.Path)
 	w.field("fileSize", _m.FileSize)
 	w.field("type", _m.Type)
 	w.field("thumbnail", _m.Thumbnail)

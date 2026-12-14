@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
 )
 
@@ -72,7 +73,13 @@ func ValidColumn(column string) bool {
 	return false
 }
 
+// Note that the variables below are initialized by the runtime
+// package on the initialization of the application. Therefore,
+// it should be imported in the main as follows:
+//
+//	import _ "github.com/PlaybookMediaLLC/screenshot-studio/services/ent/runtime"
 var (
+	Hooks [1]ent.Hook
 	// EventKeyValidator is a validator for the "event_key" field. It is called by the builders before save.
 	EventKeyValidator func(string) error
 	// ProviderEventIDValidator is a validator for the "provider_event_id" field. It is called by the builders before save.

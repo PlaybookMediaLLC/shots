@@ -116,7 +116,9 @@ func (_c *AuditDrainCreate) Mutation() *AuditDrainMutation {
 
 // Save creates the AuditDrain in the database.
 func (_c *AuditDrainCreate) Save(ctx context.Context) (*AuditDrain, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -143,7 +145,7 @@ func (_c *AuditDrainCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *AuditDrainCreate) defaults() {
+func (_c *AuditDrainCreate) defaults() error {
 	if _, ok := _c.mutation.Enabled(); !ok {
 		v := auditdrain.DefaultEnabled
 		_c.mutation.SetEnabled(v)
@@ -153,13 +155,20 @@ func (_c *AuditDrainCreate) defaults() {
 		_c.mutation.SetProvider(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if auditdrain.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized auditdrain.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := auditdrain.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if auditdrain.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized auditdrain.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := auditdrain.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

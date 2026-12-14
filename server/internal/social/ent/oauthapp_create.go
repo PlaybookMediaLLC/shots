@@ -41,6 +41,48 @@ func (_c *OAuthAppCreate) SetNillableOrganizationID(v *string) *OAuthAppCreate {
 	return _c
 }
 
+// SetCreatedAt sets the "created_at" field.
+func (_c *OAuthAppCreate) SetCreatedAt(v time.Time) *OAuthAppCreate {
+	_c.mutation.SetCreatedAt(v)
+	return _c
+}
+
+// SetNillableCreatedAt sets the "created_at" field if the given value is not nil.
+func (_c *OAuthAppCreate) SetNillableCreatedAt(v *time.Time) *OAuthAppCreate {
+	if v != nil {
+		_c.SetCreatedAt(*v)
+	}
+	return _c
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (_c *OAuthAppCreate) SetUpdatedAt(v time.Time) *OAuthAppCreate {
+	_c.mutation.SetUpdatedAt(v)
+	return _c
+}
+
+// SetNillableUpdatedAt sets the "updated_at" field if the given value is not nil.
+func (_c *OAuthAppCreate) SetNillableUpdatedAt(v *time.Time) *OAuthAppCreate {
+	if v != nil {
+		_c.SetUpdatedAt(*v)
+	}
+	return _c
+}
+
+// SetDeletedAt sets the "deleted_at" field.
+func (_c *OAuthAppCreate) SetDeletedAt(v time.Time) *OAuthAppCreate {
+	_c.mutation.SetDeletedAt(v)
+	return _c
+}
+
+// SetNillableDeletedAt sets the "deleted_at" field if the given value is not nil.
+func (_c *OAuthAppCreate) SetNillableDeletedAt(v *time.Time) *OAuthAppCreate {
+	if v != nil {
+		_c.SetDeletedAt(*v)
+	}
+	return _c
+}
+
 // SetName sets the "name" field.
 func (_c *OAuthAppCreate) SetName(v string) *OAuthAppCreate {
 	_c.mutation.SetName(v)
@@ -143,48 +185,6 @@ func (_c *OAuthAppCreate) SetNillableTokenEndpointAuthMethod(v *string) *OAuthAp
 	return _c
 }
 
-// SetCreatedAt sets the "created_at" field.
-func (_c *OAuthAppCreate) SetCreatedAt(v time.Time) *OAuthAppCreate {
-	_c.mutation.SetCreatedAt(v)
-	return _c
-}
-
-// SetNillableCreatedAt sets the "created_at" field if the given value is not nil.
-func (_c *OAuthAppCreate) SetNillableCreatedAt(v *time.Time) *OAuthAppCreate {
-	if v != nil {
-		_c.SetCreatedAt(*v)
-	}
-	return _c
-}
-
-// SetUpdatedAt sets the "updated_at" field.
-func (_c *OAuthAppCreate) SetUpdatedAt(v time.Time) *OAuthAppCreate {
-	_c.mutation.SetUpdatedAt(v)
-	return _c
-}
-
-// SetNillableUpdatedAt sets the "updated_at" field if the given value is not nil.
-func (_c *OAuthAppCreate) SetNillableUpdatedAt(v *time.Time) *OAuthAppCreate {
-	if v != nil {
-		_c.SetUpdatedAt(*v)
-	}
-	return _c
-}
-
-// SetDeletedAt sets the "deleted_at" field.
-func (_c *OAuthAppCreate) SetDeletedAt(v time.Time) *OAuthAppCreate {
-	_c.mutation.SetDeletedAt(v)
-	return _c
-}
-
-// SetNillableDeletedAt sets the "deleted_at" field if the given value is not nil.
-func (_c *OAuthAppCreate) SetNillableDeletedAt(v *time.Time) *OAuthAppCreate {
-	if v != nil {
-		_c.SetDeletedAt(*v)
-	}
-	return _c
-}
-
 // SetID sets the "id" field.
 func (_c *OAuthAppCreate) SetID(v string) *OAuthAppCreate {
 	_c.mutation.SetID(v)
@@ -246,7 +246,9 @@ func (_c *OAuthAppCreate) Mutation() *OAuthAppMutation {
 
 // Save creates the OAuthApp in the database.
 func (_c *OAuthAppCreate) Save(ctx context.Context) (*OAuthApp, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -273,27 +275,43 @@ func (_c *OAuthAppCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *OAuthAppCreate) defaults() {
-	if _, ok := _c.mutation.Dynamic(); !ok {
-		v := oauthapp.DefaultDynamic
-		_c.mutation.SetDynamic(v)
-	}
+func (_c *OAuthAppCreate) defaults() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if oauthapp.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized oauthapp.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := oauthapp.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if oauthapp.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized oauthapp.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := oauthapp.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	if _, ok := _c.mutation.Dynamic(); !ok {
+		v := oauthapp.DefaultDynamic
+		_c.mutation.SetDynamic(v)
+	}
 	if _, ok := _c.mutation.ID(); !ok {
+		if oauthapp.DefaultID == nil {
+			return fmt.Errorf("ent: uninitialized oauthapp.DefaultID (forgotten import ent/runtime?)")
+		}
 		v := oauthapp.DefaultID()
 		_c.mutation.SetID(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
 func (_c *OAuthAppCreate) check() error {
+	if _, ok := _c.mutation.CreatedAt(); !ok {
+		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "OAuthApp.created_at"`)}
+	}
+	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		return &ValidationError{Name: "updated_at", err: errors.New(`ent: missing required field "OAuthApp.updated_at"`)}
+	}
 	if _, ok := _c.mutation.Name(); !ok {
 		return &ValidationError{Name: "name", err: errors.New(`ent: missing required field "OAuthApp.name"`)}
 	}
@@ -305,12 +323,6 @@ func (_c *OAuthAppCreate) check() error {
 	}
 	if _, ok := _c.mutation.Dynamic(); !ok {
 		return &ValidationError{Name: "dynamic", err: errors.New(`ent: missing required field "OAuthApp.dynamic"`)}
-	}
-	if _, ok := _c.mutation.CreatedAt(); !ok {
-		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "OAuthApp.created_at"`)}
-	}
-	if _, ok := _c.mutation.UpdatedAt(); !ok {
-		return &ValidationError{Name: "updated_at", err: errors.New(`ent: missing required field "OAuthApp.updated_at"`)}
 	}
 	return nil
 }
@@ -348,6 +360,18 @@ func (_c *OAuthAppCreate) createSpec() (*OAuthApp, *sqlgraph.CreateSpec) {
 		_node.ID = id
 		_spec.ID.Value = id
 	}
+	if value, ok := _c.mutation.CreatedAt(); ok {
+		_spec.SetField(oauthapp.FieldCreatedAt, field.TypeTime, value)
+		_node.CreatedAt = value
+	}
+	if value, ok := _c.mutation.UpdatedAt(); ok {
+		_spec.SetField(oauthapp.FieldUpdatedAt, field.TypeTime, value)
+		_node.UpdatedAt = value
+	}
+	if value, ok := _c.mutation.DeletedAt(); ok {
+		_spec.SetField(oauthapp.FieldDeletedAt, field.TypeTime, value)
+		_node.DeletedAt = &value
+	}
 	if value, ok := _c.mutation.Name(); ok {
 		_spec.SetField(oauthapp.FieldName, field.TypeString, value)
 		_node.Name = value
@@ -379,18 +403,6 @@ func (_c *OAuthAppCreate) createSpec() (*OAuthApp, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.TokenEndpointAuthMethod(); ok {
 		_spec.SetField(oauthapp.FieldTokenEndpointAuthMethod, field.TypeString, value)
 		_node.TokenEndpointAuthMethod = &value
-	}
-	if value, ok := _c.mutation.CreatedAt(); ok {
-		_spec.SetField(oauthapp.FieldCreatedAt, field.TypeTime, value)
-		_node.CreatedAt = value
-	}
-	if value, ok := _c.mutation.UpdatedAt(); ok {
-		_spec.SetField(oauthapp.FieldUpdatedAt, field.TypeTime, value)
-		_node.UpdatedAt = value
-	}
-	if value, ok := _c.mutation.DeletedAt(); ok {
-		_spec.SetField(oauthapp.FieldDeletedAt, field.TypeTime, value)
-		_node.DeletedAt = &value
 	}
 	if nodes := _c.mutation.OrganizationIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
@@ -525,6 +537,36 @@ func (u *OAuthAppUpsert) UpdateOrganizationID() *OAuthAppUpsert {
 // ClearOrganizationID clears the value of the "organization_id" field.
 func (u *OAuthAppUpsert) ClearOrganizationID() *OAuthAppUpsert {
 	u.SetNull(oauthapp.FieldOrganizationID)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *OAuthAppUpsert) SetUpdatedAt(v time.Time) *OAuthAppUpsert {
+	u.Set(oauthapp.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *OAuthAppUpsert) UpdateUpdatedAt() *OAuthAppUpsert {
+	u.SetExcluded(oauthapp.FieldUpdatedAt)
+	return u
+}
+
+// SetDeletedAt sets the "deleted_at" field.
+func (u *OAuthAppUpsert) SetDeletedAt(v time.Time) *OAuthAppUpsert {
+	u.Set(oauthapp.FieldDeletedAt, v)
+	return u
+}
+
+// UpdateDeletedAt sets the "deleted_at" field to the value that was provided on create.
+func (u *OAuthAppUpsert) UpdateDeletedAt() *OAuthAppUpsert {
+	u.SetExcluded(oauthapp.FieldDeletedAt)
+	return u
+}
+
+// ClearDeletedAt clears the value of the "deleted_at" field.
+func (u *OAuthAppUpsert) ClearDeletedAt() *OAuthAppUpsert {
+	u.SetNull(oauthapp.FieldDeletedAt)
 	return u
 }
 
@@ -666,36 +708,6 @@ func (u *OAuthAppUpsert) ClearTokenEndpointAuthMethod() *OAuthAppUpsert {
 	return u
 }
 
-// SetUpdatedAt sets the "updated_at" field.
-func (u *OAuthAppUpsert) SetUpdatedAt(v time.Time) *OAuthAppUpsert {
-	u.Set(oauthapp.FieldUpdatedAt, v)
-	return u
-}
-
-// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
-func (u *OAuthAppUpsert) UpdateUpdatedAt() *OAuthAppUpsert {
-	u.SetExcluded(oauthapp.FieldUpdatedAt)
-	return u
-}
-
-// SetDeletedAt sets the "deleted_at" field.
-func (u *OAuthAppUpsert) SetDeletedAt(v time.Time) *OAuthAppUpsert {
-	u.Set(oauthapp.FieldDeletedAt, v)
-	return u
-}
-
-// UpdateDeletedAt sets the "deleted_at" field to the value that was provided on create.
-func (u *OAuthAppUpsert) UpdateDeletedAt() *OAuthAppUpsert {
-	u.SetExcluded(oauthapp.FieldDeletedAt)
-	return u
-}
-
-// ClearDeletedAt clears the value of the "deleted_at" field.
-func (u *OAuthAppUpsert) ClearDeletedAt() *OAuthAppUpsert {
-	u.SetNull(oauthapp.FieldDeletedAt)
-	return u
-}
-
 // UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
 // Using this option is equivalent to using:
 //
@@ -765,6 +777,41 @@ func (u *OAuthAppUpsertOne) UpdateOrganizationID() *OAuthAppUpsertOne {
 func (u *OAuthAppUpsertOne) ClearOrganizationID() *OAuthAppUpsertOne {
 	return u.Update(func(s *OAuthAppUpsert) {
 		s.ClearOrganizationID()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *OAuthAppUpsertOne) SetUpdatedAt(v time.Time) *OAuthAppUpsertOne {
+	return u.Update(func(s *OAuthAppUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *OAuthAppUpsertOne) UpdateUpdatedAt() *OAuthAppUpsertOne {
+	return u.Update(func(s *OAuthAppUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// SetDeletedAt sets the "deleted_at" field.
+func (u *OAuthAppUpsertOne) SetDeletedAt(v time.Time) *OAuthAppUpsertOne {
+	return u.Update(func(s *OAuthAppUpsert) {
+		s.SetDeletedAt(v)
+	})
+}
+
+// UpdateDeletedAt sets the "deleted_at" field to the value that was provided on create.
+func (u *OAuthAppUpsertOne) UpdateDeletedAt() *OAuthAppUpsertOne {
+	return u.Update(func(s *OAuthAppUpsert) {
+		s.UpdateDeletedAt()
+	})
+}
+
+// ClearDeletedAt clears the value of the "deleted_at" field.
+func (u *OAuthAppUpsertOne) ClearDeletedAt() *OAuthAppUpsertOne {
+	return u.Update(func(s *OAuthAppUpsert) {
+		s.ClearDeletedAt()
 	})
 }
 
@@ -926,41 +973,6 @@ func (u *OAuthAppUpsertOne) UpdateTokenEndpointAuthMethod() *OAuthAppUpsertOne {
 func (u *OAuthAppUpsertOne) ClearTokenEndpointAuthMethod() *OAuthAppUpsertOne {
 	return u.Update(func(s *OAuthAppUpsert) {
 		s.ClearTokenEndpointAuthMethod()
-	})
-}
-
-// SetUpdatedAt sets the "updated_at" field.
-func (u *OAuthAppUpsertOne) SetUpdatedAt(v time.Time) *OAuthAppUpsertOne {
-	return u.Update(func(s *OAuthAppUpsert) {
-		s.SetUpdatedAt(v)
-	})
-}
-
-// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
-func (u *OAuthAppUpsertOne) UpdateUpdatedAt() *OAuthAppUpsertOne {
-	return u.Update(func(s *OAuthAppUpsert) {
-		s.UpdateUpdatedAt()
-	})
-}
-
-// SetDeletedAt sets the "deleted_at" field.
-func (u *OAuthAppUpsertOne) SetDeletedAt(v time.Time) *OAuthAppUpsertOne {
-	return u.Update(func(s *OAuthAppUpsert) {
-		s.SetDeletedAt(v)
-	})
-}
-
-// UpdateDeletedAt sets the "deleted_at" field to the value that was provided on create.
-func (u *OAuthAppUpsertOne) UpdateDeletedAt() *OAuthAppUpsertOne {
-	return u.Update(func(s *OAuthAppUpsert) {
-		s.UpdateDeletedAt()
-	})
-}
-
-// ClearDeletedAt clears the value of the "deleted_at" field.
-func (u *OAuthAppUpsertOne) ClearDeletedAt() *OAuthAppUpsertOne {
-	return u.Update(func(s *OAuthAppUpsert) {
-		s.ClearDeletedAt()
 	})
 }
 
@@ -1203,6 +1215,41 @@ func (u *OAuthAppUpsertBulk) ClearOrganizationID() *OAuthAppUpsertBulk {
 	})
 }
 
+// SetUpdatedAt sets the "updated_at" field.
+func (u *OAuthAppUpsertBulk) SetUpdatedAt(v time.Time) *OAuthAppUpsertBulk {
+	return u.Update(func(s *OAuthAppUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *OAuthAppUpsertBulk) UpdateUpdatedAt() *OAuthAppUpsertBulk {
+	return u.Update(func(s *OAuthAppUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// SetDeletedAt sets the "deleted_at" field.
+func (u *OAuthAppUpsertBulk) SetDeletedAt(v time.Time) *OAuthAppUpsertBulk {
+	return u.Update(func(s *OAuthAppUpsert) {
+		s.SetDeletedAt(v)
+	})
+}
+
+// UpdateDeletedAt sets the "deleted_at" field to the value that was provided on create.
+func (u *OAuthAppUpsertBulk) UpdateDeletedAt() *OAuthAppUpsertBulk {
+	return u.Update(func(s *OAuthAppUpsert) {
+		s.UpdateDeletedAt()
+	})
+}
+
+// ClearDeletedAt clears the value of the "deleted_at" field.
+func (u *OAuthAppUpsertBulk) ClearDeletedAt() *OAuthAppUpsertBulk {
+	return u.Update(func(s *OAuthAppUpsert) {
+		s.ClearDeletedAt()
+	})
+}
+
 // SetName sets the "name" field.
 func (u *OAuthAppUpsertBulk) SetName(v string) *OAuthAppUpsertBulk {
 	return u.Update(func(s *OAuthAppUpsert) {
@@ -1361,41 +1408,6 @@ func (u *OAuthAppUpsertBulk) UpdateTokenEndpointAuthMethod() *OAuthAppUpsertBulk
 func (u *OAuthAppUpsertBulk) ClearTokenEndpointAuthMethod() *OAuthAppUpsertBulk {
 	return u.Update(func(s *OAuthAppUpsert) {
 		s.ClearTokenEndpointAuthMethod()
-	})
-}
-
-// SetUpdatedAt sets the "updated_at" field.
-func (u *OAuthAppUpsertBulk) SetUpdatedAt(v time.Time) *OAuthAppUpsertBulk {
-	return u.Update(func(s *OAuthAppUpsert) {
-		s.SetUpdatedAt(v)
-	})
-}
-
-// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
-func (u *OAuthAppUpsertBulk) UpdateUpdatedAt() *OAuthAppUpsertBulk {
-	return u.Update(func(s *OAuthAppUpsert) {
-		s.UpdateUpdatedAt()
-	})
-}
-
-// SetDeletedAt sets the "deleted_at" field.
-func (u *OAuthAppUpsertBulk) SetDeletedAt(v time.Time) *OAuthAppUpsertBulk {
-	return u.Update(func(s *OAuthAppUpsert) {
-		s.SetDeletedAt(v)
-	})
-}
-
-// UpdateDeletedAt sets the "deleted_at" field to the value that was provided on create.
-func (u *OAuthAppUpsertBulk) UpdateDeletedAt() *OAuthAppUpsertBulk {
-	return u.Update(func(s *OAuthAppUpsert) {
-		s.UpdateDeletedAt()
-	})
-}
-
-// ClearDeletedAt clears the value of the "deleted_at" field.
-func (u *OAuthAppUpsertBulk) ClearDeletedAt() *OAuthAppUpsertBulk {
-	return u.Update(func(s *OAuthAppUpsert) {
-		s.ClearDeletedAt()
 	})
 }
 

@@ -5,16 +5,24 @@ import (
 	"entgo.io/ent/schema"
 	"entgo.io/ent/schema/edge"
 	"entgo.io/ent/schema/field"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/schema/mixin"
 )
 
 type Tags struct{ ent.Schema }
 
 func (Tags) Annotations() []schema.Annotation { return table("Tags") }
 
+func (Tags) Mixin() []ent.Mixin {
+	return []ent.Mixin{
+		mixin.NewShortOrgMixin(),
+		mixin.SocialTimeMixin{},
+		mixin.SocialSoftDeleteMixin{},
+	}
+}
+
 func (Tags) Fields() []ent.Field {
 	return []ent.Field{
-		uuidID(), str("name", "name"), str("color", "color"), str("org_id", "orgId"),
-		deletedAt(), createdAt(), updatedAt(),
+		uuidID(), str("name", "name"), str("color", "color"),
 	}
 }
 
@@ -47,16 +55,20 @@ type Media struct{ ent.Schema }
 
 func (Media) Annotations() []schema.Annotation { return table("Media") }
 
+func (Media) Mixin() []ent.Mixin {
+	return []ent.Mixin{
+		mixin.NewSocialOrgMixin(),
+		mixin.SocialTimeMixin{},
+		mixin.SocialSoftDeleteMixin{},
+	}
+}
+
 func (Media) Fields() []ent.Field {
 	return []ent.Field{
 		uuidID(),
 		str("name", "name"),
 		optStr("original_name", "originalName"),
 		str("path", "path"),
-		str("organization_id", "organizationId"),
-		createdAt(),
-		updatedAt(),
-		deletedAt(),
 		field.Int("file_size").StorageKey("fileSize").Default(0),
 		field.String("type").StorageKey("type").Default("image"),
 		optStr("thumbnail", "thumbnail"),
@@ -227,12 +239,19 @@ type Post struct{ ent.Schema }
 
 func (Post) Annotations() []schema.Annotation { return table("Post") }
 
+func (Post) Mixin() []ent.Mixin {
+	return []ent.Mixin{
+		mixin.NewSocialOrgMixin(),
+		mixin.SocialTimeMixin{},
+		mixin.SocialSoftDeleteMixin{},
+	}
+}
+
 func (Post) Fields() []ent.Field {
 	return []ent.Field{
 		cuidID(),
 		field.Enum("state").StorageKey("state").Values("QUEUE", "PUBLISHED", "ERROR", "DRAFT").Default("QUEUE"),
 		field.Time("publish_date").StorageKey("publishDate"),
-		str("organization_id", "organizationId"),
 		str("integration_id", "integrationId"),
 		str("content", "content"),
 		field.Int("delay").StorageKey("delay").Default(0),
@@ -252,9 +271,6 @@ func (Post) Fields() []ent.Field {
 		optStr("last_message_id", "lastMessageId"),
 		optInt("interval_in_days", "intervalInDays"),
 		optStr("error", "error"),
-		createdAt(),
-		updatedAt(),
-		deletedAt(),
 	}
 }
 

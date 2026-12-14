@@ -2,7 +2,861 @@
 
 package runtime
 
-// The schema-stitching logic is generated in github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/runtime.go
+import (
+	"time"
+
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/announcement"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/autopost"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/clipping"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/clippingclip"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/comments"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/credits"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/customer"
+	enterrors "github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/errors"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/exisingplugdata"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/github"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/integration"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/itemuser"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/media"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/messages"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/messagesgroup"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/notifications"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/oauthapp"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/oauthauthorization"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/oauthselfhostedauthorization"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/orderitems"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/orders"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/organization"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/payoutproblems"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/plugs"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/popularposts"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/post"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/schema"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/sets"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/signatures"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/socialmediaagency"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/star"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/subscription"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/tags"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/tagsposts"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/thirdparty"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/trending"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/trendinglog"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/usedcodes"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/user"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/userorganization"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/webhooks"
+
+	"entgo.io/ent/schema/field"
+)
+
+// The init function reads all schema descriptors with runtime code
+// (default values, validators, hooks and policies) and stitches it
+// to their package variables.
+func init() {
+	announcementFields := schema.Announcement{}.Fields()
+	_ = announcementFields
+	// announcementDescCreatedAt is the schema descriptor for created_at field.
+	announcementDescCreatedAt := announcementFields[4].Descriptor()
+	// announcement.DefaultCreatedAt holds the default value on creation for the created_at field.
+	announcement.DefaultCreatedAt = announcementDescCreatedAt.Default.(func() time.Time)
+	// announcementDescID is the schema descriptor for id field.
+	announcementDescID := announcementFields[0].Descriptor()
+	// announcement.DefaultID holds the default value on creation for the id field.
+	announcement.DefaultID = announcementDescID.Default.(func() string)
+	autopostFields := schema.AutoPost{}.Fields()
+	_ = autopostFields
+	// autopostDescCreatedAt is the schema descriptor for created_at field.
+	autopostDescCreatedAt := autopostFields[13].Descriptor()
+	// autopost.DefaultCreatedAt holds the default value on creation for the created_at field.
+	autopost.DefaultCreatedAt = autopostDescCreatedAt.Default.(func() time.Time)
+	// autopostDescUpdatedAt is the schema descriptor for updated_at field.
+	autopostDescUpdatedAt := autopostFields[14].Descriptor()
+	// autopost.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	autopost.DefaultUpdatedAt = autopostDescUpdatedAt.Default.(func() time.Time)
+	// autopost.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	autopost.UpdateDefaultUpdatedAt = autopostDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// autopostDescID is the schema descriptor for id field.
+	autopostDescID := autopostFields[0].Descriptor()
+	// autopost.DefaultID holds the default value on creation for the id field.
+	autopost.DefaultID = autopostDescID.Default.(func() string)
+	clippingFields := schema.Clipping{}.Fields()
+	_ = clippingFields
+	// clippingDescStatus is the schema descriptor for status field.
+	clippingDescStatus := clippingFields[3].Descriptor()
+	// clipping.DefaultStatus holds the default value on creation for the status field.
+	clipping.DefaultStatus = clippingDescStatus.Default.(string)
+	// clippingDescMaxClips is the schema descriptor for max_clips field.
+	clippingDescMaxClips := clippingFields[8].Descriptor()
+	// clipping.DefaultMaxClips holds the default value on creation for the max_clips field.
+	clipping.DefaultMaxClips = clippingDescMaxClips.Default.(int)
+	// clippingDescFit is the schema descriptor for fit field.
+	clippingDescFit := clippingFields[9].Descriptor()
+	// clipping.DefaultFit holds the default value on creation for the fit field.
+	clipping.DefaultFit = clippingDescFit.Default.(string)
+	// clippingDescCreatedAt is the schema descriptor for created_at field.
+	clippingDescCreatedAt := clippingFields[13].Descriptor()
+	// clipping.DefaultCreatedAt holds the default value on creation for the created_at field.
+	clipping.DefaultCreatedAt = clippingDescCreatedAt.Default.(func() time.Time)
+	// clippingDescUpdatedAt is the schema descriptor for updated_at field.
+	clippingDescUpdatedAt := clippingFields[14].Descriptor()
+	// clipping.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	clipping.DefaultUpdatedAt = clippingDescUpdatedAt.Default.(func() time.Time)
+	// clipping.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	clipping.UpdateDefaultUpdatedAt = clippingDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// clippingDescID is the schema descriptor for id field.
+	clippingDescID := clippingFields[0].Descriptor()
+	// clipping.DefaultID holds the default value on creation for the id field.
+	clipping.DefaultID = clippingDescID.Default.(func() string)
+	clippingclipFields := schema.ClippingClip{}.Fields()
+	_ = clippingclipFields
+	// clippingclipDescStatus is the schema descriptor for status field.
+	clippingclipDescStatus := clippingclipFields[7].Descriptor()
+	// clippingclip.DefaultStatus holds the default value on creation for the status field.
+	clippingclip.DefaultStatus = clippingclipDescStatus.Default.(string)
+	// clippingclipDescCreatedAt is the schema descriptor for created_at field.
+	clippingclipDescCreatedAt := clippingclipFields[13].Descriptor()
+	// clippingclip.DefaultCreatedAt holds the default value on creation for the created_at field.
+	clippingclip.DefaultCreatedAt = clippingclipDescCreatedAt.Default.(func() time.Time)
+	// clippingclipDescUpdatedAt is the schema descriptor for updated_at field.
+	clippingclipDescUpdatedAt := clippingclipFields[14].Descriptor()
+	// clippingclip.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	clippingclip.DefaultUpdatedAt = clippingclipDescUpdatedAt.Default.(func() time.Time)
+	// clippingclip.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	clippingclip.UpdateDefaultUpdatedAt = clippingclipDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// clippingclipDescID is the schema descriptor for id field.
+	clippingclipDescID := clippingclipFields[0].Descriptor()
+	// clippingclip.DefaultID holds the default value on creation for the id field.
+	clippingclip.DefaultID = clippingclipDescID.Default.(func() string)
+	commentsFields := schema.Comments{}.Fields()
+	_ = commentsFields
+	// commentsDescCreatedAt is the schema descriptor for created_at field.
+	commentsDescCreatedAt := commentsFields[11].Descriptor()
+	// comments.DefaultCreatedAt holds the default value on creation for the created_at field.
+	comments.DefaultCreatedAt = commentsDescCreatedAt.Default.(func() time.Time)
+	// commentsDescUpdatedAt is the schema descriptor for updated_at field.
+	commentsDescUpdatedAt := commentsFields[12].Descriptor()
+	// comments.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	comments.DefaultUpdatedAt = commentsDescUpdatedAt.Default.(func() time.Time)
+	// comments.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	comments.UpdateDefaultUpdatedAt = commentsDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// commentsDescID is the schema descriptor for id field.
+	commentsDescID := commentsFields[0].Descriptor()
+	// comments.DefaultID holds the default value on creation for the id field.
+	comments.DefaultID = commentsDescID.Default.(func() string)
+	creditsFields := schema.Credits{}.Fields()
+	_ = creditsFields
+	// creditsDescCreatedAt is the schema descriptor for created_at field.
+	creditsDescCreatedAt := creditsFields[3].Descriptor()
+	// credits.DefaultCreatedAt holds the default value on creation for the created_at field.
+	credits.DefaultCreatedAt = creditsDescCreatedAt.Default.(func() time.Time)
+	// creditsDescUpdatedAt is the schema descriptor for updated_at field.
+	creditsDescUpdatedAt := creditsFields[4].Descriptor()
+	// credits.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	credits.DefaultUpdatedAt = creditsDescUpdatedAt.Default.(func() time.Time)
+	// credits.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	credits.UpdateDefaultUpdatedAt = creditsDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// creditsDescType is the schema descriptor for type field.
+	creditsDescType := creditsFields[5].Descriptor()
+	// credits.DefaultType holds the default value on creation for the type field.
+	credits.DefaultType = creditsDescType.Default.(string)
+	// creditsDescID is the schema descriptor for id field.
+	creditsDescID := creditsFields[0].Descriptor()
+	// credits.DefaultID holds the default value on creation for the id field.
+	credits.DefaultID = creditsDescID.Default.(func() string)
+	customerMixin := schema.Customer{}.Mixin()
+	customerMixinHooks0 := customerMixin[0].Hooks()
+	customerMixinHooks1 := customerMixin[1].Hooks()
+	customerMixinHooks2 := customerMixin[2].Hooks()
+	customer.Hooks[0] = customerMixinHooks0[0]
+	customer.Hooks[1] = customerMixinHooks1[0]
+	customer.Hooks[2] = customerMixinHooks2[0]
+	customerMixinFields1 := customerMixin[1].Fields()
+	_ = customerMixinFields1
+	customerFields := schema.Customer{}.Fields()
+	_ = customerFields
+	// customerDescCreatedAt is the schema descriptor for created_at field.
+	customerDescCreatedAt := customerMixinFields1[0].Descriptor()
+	// customer.DefaultCreatedAt holds the default value on creation for the created_at field.
+	customer.DefaultCreatedAt = customerDescCreatedAt.Default.(func() time.Time)
+	// customerDescUpdatedAt is the schema descriptor for updated_at field.
+	customerDescUpdatedAt := customerMixinFields1[1].Descriptor()
+	// customer.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	customer.DefaultUpdatedAt = customerDescUpdatedAt.Default.(func() time.Time)
+	// customer.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	customer.UpdateDefaultUpdatedAt = customerDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// customerDescID is the schema descriptor for id field.
+	customerDescID := customerFields[0].Descriptor()
+	// customer.DefaultID holds the default value on creation for the id field.
+	customer.DefaultID = customerDescID.Default.(func() string)
+	enterrorsFields := schema.Errors{}.Fields()
+	_ = enterrorsFields
+	// enterrorsDescCreatedAt is the schema descriptor for created_at field.
+	enterrorsDescCreatedAt := enterrorsFields[4].Descriptor()
+	// enterrors.DefaultCreatedAt holds the default value on creation for the created_at field.
+	enterrors.DefaultCreatedAt = enterrorsDescCreatedAt.Default.(func() time.Time)
+	// enterrorsDescUpdatedAt is the schema descriptor for updated_at field.
+	enterrorsDescUpdatedAt := enterrorsFields[5].Descriptor()
+	// enterrors.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	enterrors.DefaultUpdatedAt = enterrorsDescUpdatedAt.Default.(func() time.Time)
+	// enterrors.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	enterrors.UpdateDefaultUpdatedAt = enterrorsDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// enterrorsDescBody is the schema descriptor for body field.
+	enterrorsDescBody := enterrorsFields[7].Descriptor()
+	// enterrors.DefaultBody holds the default value on creation for the body field.
+	enterrors.DefaultBody = enterrorsDescBody.Default.(string)
+	// enterrorsDescID is the schema descriptor for id field.
+	enterrorsDescID := enterrorsFields[0].Descriptor()
+	// enterrors.DefaultID holds the default value on creation for the id field.
+	enterrors.DefaultID = enterrorsDescID.Default.(func() string)
+	exisingplugdataFields := schema.ExisingPlugData{}.Fields()
+	_ = exisingplugdataFields
+	// exisingplugdataDescID is the schema descriptor for id field.
+	exisingplugdataDescID := exisingplugdataFields[0].Descriptor()
+	// exisingplugdata.DefaultID holds the default value on creation for the id field.
+	exisingplugdata.DefaultID = exisingplugdataDescID.Default.(func() string)
+	githubFields := schema.GitHub{}.Fields()
+	_ = githubFields
+	// githubDescCreatedAt is the schema descriptor for created_at field.
+	githubDescCreatedAt := githubFields[6].Descriptor()
+	// github.DefaultCreatedAt holds the default value on creation for the created_at field.
+	github.DefaultCreatedAt = githubDescCreatedAt.Default.(func() time.Time)
+	// githubDescUpdatedAt is the schema descriptor for updated_at field.
+	githubDescUpdatedAt := githubFields[7].Descriptor()
+	// github.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	github.DefaultUpdatedAt = githubDescUpdatedAt.Default.(func() time.Time)
+	// github.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	github.UpdateDefaultUpdatedAt = githubDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// githubDescID is the schema descriptor for id field.
+	githubDescID := githubFields[0].Descriptor()
+	// github.DefaultID holds the default value on creation for the id field.
+	github.DefaultID = githubDescID.Default.(func() string)
+	integrationMixin := schema.Integration{}.Mixin()
+	integrationMixinHooks0 := integrationMixin[0].Hooks()
+	integrationMixinHooks1 := integrationMixin[1].Hooks()
+	integrationMixinHooks2 := integrationMixin[2].Hooks()
+	integration.Hooks[0] = integrationMixinHooks0[0]
+	integration.Hooks[1] = integrationMixinHooks1[0]
+	integration.Hooks[2] = integrationMixinHooks2[0]
+	integrationMixinFields1 := integrationMixin[1].Fields()
+	_ = integrationMixinFields1
+	integrationFields := schema.Integration{}.Fields()
+	_ = integrationFields
+	// integrationDescCreatedAt is the schema descriptor for created_at field.
+	integrationDescCreatedAt := integrationMixinFields1[0].Descriptor()
+	// integration.DefaultCreatedAt holds the default value on creation for the created_at field.
+	integration.DefaultCreatedAt = integrationDescCreatedAt.Default.(func() time.Time)
+	// integrationDescUpdatedAt is the schema descriptor for updated_at field.
+	integrationDescUpdatedAt := integrationMixinFields1[1].Descriptor()
+	// integration.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	integration.DefaultUpdatedAt = integrationDescUpdatedAt.Default.(func() time.Time)
+	// integration.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	integration.UpdateDefaultUpdatedAt = integrationDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// integrationDescToken is the schema descriptor for token field.
+	integrationDescToken := integrationFields[7].Descriptor()
+	integration.ValueScanner.Token = integrationDescToken.ValueScanner.(field.TypeValueScanner[string])
+	// integrationDescDisabled is the schema descriptor for disabled field.
+	integrationDescDisabled := integrationFields[8].Descriptor()
+	// integration.DefaultDisabled holds the default value on creation for the disabled field.
+	integration.DefaultDisabled = integrationDescDisabled.Default.(bool)
+	// integrationDescRefreshToken is the schema descriptor for refresh_token field.
+	integrationDescRefreshToken := integrationFields[15].Descriptor()
+	integration.ValueScanner.RefreshToken = integrationDescRefreshToken.ValueScanner.(field.TypeValueScanner[*string])
+	// integrationDescInBetweenSteps is the schema descriptor for in_between_steps field.
+	integrationDescInBetweenSteps := integrationFields[17].Descriptor()
+	// integration.DefaultInBetweenSteps holds the default value on creation for the in_between_steps field.
+	integration.DefaultInBetweenSteps = integrationDescInBetweenSteps.Default.(bool)
+	// integrationDescRefreshNeeded is the schema descriptor for refresh_needed field.
+	integrationDescRefreshNeeded := integrationFields[18].Descriptor()
+	// integration.DefaultRefreshNeeded holds the default value on creation for the refresh_needed field.
+	integration.DefaultRefreshNeeded = integrationDescRefreshNeeded.Default.(bool)
+	// integrationDescPostingTimes is the schema descriptor for posting_times field.
+	integrationDescPostingTimes := integrationFields[19].Descriptor()
+	// integration.DefaultPostingTimes holds the default value on creation for the posting_times field.
+	integration.DefaultPostingTimes = integrationDescPostingTimes.Default.(string)
+	// integrationDescAdditionalSettings is the schema descriptor for additional_settings field.
+	integrationDescAdditionalSettings := integrationFields[23].Descriptor()
+	// integration.DefaultAdditionalSettings holds the default value on creation for the additional_settings field.
+	integration.DefaultAdditionalSettings = integrationDescAdditionalSettings.Default.(string)
+	// integrationDescID is the schema descriptor for id field.
+	integrationDescID := integrationFields[0].Descriptor()
+	// integration.DefaultID holds the default value on creation for the id field.
+	integration.DefaultID = integrationDescID.Default.(func() string)
+	itemuserFields := schema.ItemUser{}.Fields()
+	_ = itemuserFields
+	// itemuserDescID is the schema descriptor for id field.
+	itemuserDescID := itemuserFields[0].Descriptor()
+	// itemuser.DefaultID holds the default value on creation for the id field.
+	itemuser.DefaultID = itemuserDescID.Default.(func() string)
+	mediaMixin := schema.Media{}.Mixin()
+	mediaMixinHooks0 := mediaMixin[0].Hooks()
+	mediaMixinHooks1 := mediaMixin[1].Hooks()
+	mediaMixinHooks2 := mediaMixin[2].Hooks()
+	media.Hooks[0] = mediaMixinHooks0[0]
+	media.Hooks[1] = mediaMixinHooks1[0]
+	media.Hooks[2] = mediaMixinHooks2[0]
+	mediaMixinFields1 := mediaMixin[1].Fields()
+	_ = mediaMixinFields1
+	mediaFields := schema.Media{}.Fields()
+	_ = mediaFields
+	// mediaDescCreatedAt is the schema descriptor for created_at field.
+	mediaDescCreatedAt := mediaMixinFields1[0].Descriptor()
+	// media.DefaultCreatedAt holds the default value on creation for the created_at field.
+	media.DefaultCreatedAt = mediaDescCreatedAt.Default.(func() time.Time)
+	// mediaDescUpdatedAt is the schema descriptor for updated_at field.
+	mediaDescUpdatedAt := mediaMixinFields1[1].Descriptor()
+	// media.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	media.DefaultUpdatedAt = mediaDescUpdatedAt.Default.(func() time.Time)
+	// media.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	media.UpdateDefaultUpdatedAt = mediaDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// mediaDescFileSize is the schema descriptor for file_size field.
+	mediaDescFileSize := mediaFields[4].Descriptor()
+	// media.DefaultFileSize holds the default value on creation for the file_size field.
+	media.DefaultFileSize = mediaDescFileSize.Default.(int)
+	// mediaDescType is the schema descriptor for type field.
+	mediaDescType := mediaFields[5].Descriptor()
+	// media.DefaultType holds the default value on creation for the type field.
+	media.DefaultType = mediaDescType.Default.(string)
+	// mediaDescStatus is the schema descriptor for status field.
+	mediaDescStatus := mediaFields[9].Descriptor()
+	// media.DefaultStatus holds the default value on creation for the status field.
+	media.DefaultStatus = mediaDescStatus.Default.(string)
+	// mediaDescID is the schema descriptor for id field.
+	mediaDescID := mediaFields[0].Descriptor()
+	// media.DefaultID holds the default value on creation for the id field.
+	media.DefaultID = mediaDescID.Default.(func() string)
+	messagesFields := schema.Messages{}.Fields()
+	_ = messagesFields
+	// messagesDescCreatedAt is the schema descriptor for created_at field.
+	messagesDescCreatedAt := messagesFields[5].Descriptor()
+	// messages.DefaultCreatedAt holds the default value on creation for the created_at field.
+	messages.DefaultCreatedAt = messagesDescCreatedAt.Default.(func() time.Time)
+	// messagesDescUpdatedAt is the schema descriptor for updated_at field.
+	messagesDescUpdatedAt := messagesFields[6].Descriptor()
+	// messages.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	messages.DefaultUpdatedAt = messagesDescUpdatedAt.Default.(func() time.Time)
+	// messages.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	messages.UpdateDefaultUpdatedAt = messagesDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// messagesDescID is the schema descriptor for id field.
+	messagesDescID := messagesFields[0].Descriptor()
+	// messages.DefaultID holds the default value on creation for the id field.
+	messages.DefaultID = messagesDescID.Default.(func() string)
+	messagesgroupFields := schema.MessagesGroup{}.Fields()
+	_ = messagesgroupFields
+	// messagesgroupDescCreatedAt is the schema descriptor for created_at field.
+	messagesgroupDescCreatedAt := messagesgroupFields[4].Descriptor()
+	// messagesgroup.DefaultCreatedAt holds the default value on creation for the created_at field.
+	messagesgroup.DefaultCreatedAt = messagesgroupDescCreatedAt.Default.(func() time.Time)
+	// messagesgroupDescUpdatedAt is the schema descriptor for updated_at field.
+	messagesgroupDescUpdatedAt := messagesgroupFields[5].Descriptor()
+	// messagesgroup.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	messagesgroup.DefaultUpdatedAt = messagesgroupDescUpdatedAt.Default.(func() time.Time)
+	// messagesgroup.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	messagesgroup.UpdateDefaultUpdatedAt = messagesgroupDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// messagesgroupDescID is the schema descriptor for id field.
+	messagesgroupDescID := messagesgroupFields[0].Descriptor()
+	// messagesgroup.DefaultID holds the default value on creation for the id field.
+	messagesgroup.DefaultID = messagesgroupDescID.Default.(func() string)
+	notificationsFields := schema.Notifications{}.Fields()
+	_ = notificationsFields
+	// notificationsDescCreatedAt is the schema descriptor for created_at field.
+	notificationsDescCreatedAt := notificationsFields[4].Descriptor()
+	// notifications.DefaultCreatedAt holds the default value on creation for the created_at field.
+	notifications.DefaultCreatedAt = notificationsDescCreatedAt.Default.(func() time.Time)
+	// notificationsDescUpdatedAt is the schema descriptor for updated_at field.
+	notificationsDescUpdatedAt := notificationsFields[5].Descriptor()
+	// notifications.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	notifications.DefaultUpdatedAt = notificationsDescUpdatedAt.Default.(func() time.Time)
+	// notifications.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	notifications.UpdateDefaultUpdatedAt = notificationsDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// notificationsDescID is the schema descriptor for id field.
+	notificationsDescID := notificationsFields[0].Descriptor()
+	// notifications.DefaultID holds the default value on creation for the id field.
+	notifications.DefaultID = notificationsDescID.Default.(func() string)
+	oauthappMixin := schema.OAuthApp{}.Mixin()
+	oauthappMixinHooks0 := oauthappMixin[0].Hooks()
+	oauthappMixinHooks1 := oauthappMixin[1].Hooks()
+	oauthappMixinHooks2 := oauthappMixin[2].Hooks()
+	oauthapp.Hooks[0] = oauthappMixinHooks0[0]
+	oauthapp.Hooks[1] = oauthappMixinHooks1[0]
+	oauthapp.Hooks[2] = oauthappMixinHooks2[0]
+	oauthappMixinFields1 := oauthappMixin[1].Fields()
+	_ = oauthappMixinFields1
+	oauthappFields := schema.OAuthApp{}.Fields()
+	_ = oauthappFields
+	// oauthappDescCreatedAt is the schema descriptor for created_at field.
+	oauthappDescCreatedAt := oauthappMixinFields1[0].Descriptor()
+	// oauthapp.DefaultCreatedAt holds the default value on creation for the created_at field.
+	oauthapp.DefaultCreatedAt = oauthappDescCreatedAt.Default.(func() time.Time)
+	// oauthappDescUpdatedAt is the schema descriptor for updated_at field.
+	oauthappDescUpdatedAt := oauthappMixinFields1[1].Descriptor()
+	// oauthapp.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	oauthapp.DefaultUpdatedAt = oauthappDescUpdatedAt.Default.(func() time.Time)
+	// oauthapp.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	oauthapp.UpdateDefaultUpdatedAt = oauthappDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// oauthappDescDynamic is the schema descriptor for dynamic field.
+	oauthappDescDynamic := oauthappFields[8].Descriptor()
+	// oauthapp.DefaultDynamic holds the default value on creation for the dynamic field.
+	oauthapp.DefaultDynamic = oauthappDescDynamic.Default.(bool)
+	// oauthappDescID is the schema descriptor for id field.
+	oauthappDescID := oauthappFields[0].Descriptor()
+	// oauthapp.DefaultID holds the default value on creation for the id field.
+	oauthapp.DefaultID = oauthappDescID.Default.(func() string)
+	oauthauthorizationMixin := schema.OAuthAuthorization{}.Mixin()
+	oauthauthorizationMixinHooks0 := oauthauthorizationMixin[0].Hooks()
+	oauthauthorizationMixinHooks1 := oauthauthorizationMixin[1].Hooks()
+	oauthauthorization.Hooks[0] = oauthauthorizationMixinHooks0[0]
+	oauthauthorization.Hooks[1] = oauthauthorizationMixinHooks1[0]
+	oauthauthorizationMixinFields1 := oauthauthorizationMixin[1].Fields()
+	_ = oauthauthorizationMixinFields1
+	oauthauthorizationFields := schema.OAuthAuthorization{}.Fields()
+	_ = oauthauthorizationFields
+	// oauthauthorizationDescCreatedAt is the schema descriptor for created_at field.
+	oauthauthorizationDescCreatedAt := oauthauthorizationMixinFields1[0].Descriptor()
+	// oauthauthorization.DefaultCreatedAt holds the default value on creation for the created_at field.
+	oauthauthorization.DefaultCreatedAt = oauthauthorizationDescCreatedAt.Default.(func() time.Time)
+	// oauthauthorizationDescUpdatedAt is the schema descriptor for updated_at field.
+	oauthauthorizationDescUpdatedAt := oauthauthorizationMixinFields1[1].Descriptor()
+	// oauthauthorization.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	oauthauthorization.DefaultUpdatedAt = oauthauthorizationDescUpdatedAt.Default.(func() time.Time)
+	// oauthauthorization.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	oauthauthorization.UpdateDefaultUpdatedAt = oauthauthorizationDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// oauthauthorizationDescID is the schema descriptor for id field.
+	oauthauthorizationDescID := oauthauthorizationFields[0].Descriptor()
+	// oauthauthorization.DefaultID holds the default value on creation for the id field.
+	oauthauthorization.DefaultID = oauthauthorizationDescID.Default.(func() string)
+	oauthselfhostedauthorizationFields := schema.OAuthSelfHostedAuthorization{}.Fields()
+	_ = oauthselfhostedauthorizationFields
+	// oauthselfhostedauthorizationDescCreatedAt is the schema descriptor for created_at field.
+	oauthselfhostedauthorizationDescCreatedAt := oauthselfhostedauthorizationFields[12].Descriptor()
+	// oauthselfhostedauthorization.DefaultCreatedAt holds the default value on creation for the created_at field.
+	oauthselfhostedauthorization.DefaultCreatedAt = oauthselfhostedauthorizationDescCreatedAt.Default.(func() time.Time)
+	// oauthselfhostedauthorizationDescUpdatedAt is the schema descriptor for updated_at field.
+	oauthselfhostedauthorizationDescUpdatedAt := oauthselfhostedauthorizationFields[13].Descriptor()
+	// oauthselfhostedauthorization.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	oauthselfhostedauthorization.DefaultUpdatedAt = oauthselfhostedauthorizationDescUpdatedAt.Default.(func() time.Time)
+	// oauthselfhostedauthorization.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	oauthselfhostedauthorization.UpdateDefaultUpdatedAt = oauthselfhostedauthorizationDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// oauthselfhostedauthorizationDescID is the schema descriptor for id field.
+	oauthselfhostedauthorizationDescID := oauthselfhostedauthorizationFields[0].Descriptor()
+	// oauthselfhostedauthorization.DefaultID holds the default value on creation for the id field.
+	oauthselfhostedauthorization.DefaultID = oauthselfhostedauthorizationDescID.Default.(func() string)
+	orderitemsFields := schema.OrderItems{}.Fields()
+	_ = orderitemsFields
+	// orderitemsDescID is the schema descriptor for id field.
+	orderitemsDescID := orderitemsFields[0].Descriptor()
+	// orderitems.DefaultID holds the default value on creation for the id field.
+	orderitems.DefaultID = orderitemsDescID.Default.(func() string)
+	ordersFields := schema.Orders{}.Fields()
+	_ = ordersFields
+	// ordersDescCreatedAt is the schema descriptor for created_at field.
+	ordersDescCreatedAt := ordersFields[6].Descriptor()
+	// orders.DefaultCreatedAt holds the default value on creation for the created_at field.
+	orders.DefaultCreatedAt = ordersDescCreatedAt.Default.(func() time.Time)
+	// ordersDescUpdatedAt is the schema descriptor for updated_at field.
+	ordersDescUpdatedAt := ordersFields[7].Descriptor()
+	// orders.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	orders.DefaultUpdatedAt = ordersDescUpdatedAt.Default.(func() time.Time)
+	// orders.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	orders.UpdateDefaultUpdatedAt = ordersDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// ordersDescID is the schema descriptor for id field.
+	ordersDescID := ordersFields[0].Descriptor()
+	// orders.DefaultID holds the default value on creation for the id field.
+	orders.DefaultID = ordersDescID.Default.(func() string)
+	organizationMixin := schema.Organization{}.Mixin()
+	organizationMixinHooks0 := organizationMixin[0].Hooks()
+	organizationMixinHooks1 := organizationMixin[1].Hooks()
+	organization.Hooks[0] = organizationMixinHooks0[0]
+	organization.Hooks[1] = organizationMixinHooks1[0]
+	organizationMixinFields0 := organizationMixin[0].Fields()
+	_ = organizationMixinFields0
+	organizationFields := schema.Organization{}.Fields()
+	_ = organizationFields
+	// organizationDescCreatedAt is the schema descriptor for created_at field.
+	organizationDescCreatedAt := organizationMixinFields0[0].Descriptor()
+	// organization.DefaultCreatedAt holds the default value on creation for the created_at field.
+	organization.DefaultCreatedAt = organizationDescCreatedAt.Default.(func() time.Time)
+	// organizationDescUpdatedAt is the schema descriptor for updated_at field.
+	organizationDescUpdatedAt := organizationMixinFields0[1].Descriptor()
+	// organization.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	organization.DefaultUpdatedAt = organizationDescUpdatedAt.Default.(func() time.Time)
+	// organization.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	organization.UpdateDefaultUpdatedAt = organizationDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// organizationDescAllowTrial is the schema descriptor for allow_trial field.
+	organizationDescAllowTrial := organizationFields[6].Descriptor()
+	// organization.DefaultAllowTrial holds the default value on creation for the allow_trial field.
+	organization.DefaultAllowTrial = organizationDescAllowTrial.Default.(bool)
+	// organizationDescIsTrailing is the schema descriptor for is_trailing field.
+	organizationDescIsTrailing := organizationFields[7].Descriptor()
+	// organization.DefaultIsTrailing holds the default value on creation for the is_trailing field.
+	organization.DefaultIsTrailing = organizationDescIsTrailing.Default.(bool)
+	// organizationDescID is the schema descriptor for id field.
+	organizationDescID := organizationFields[0].Descriptor()
+	// organization.DefaultID holds the default value on creation for the id field.
+	organization.DefaultID = organizationDescID.Default.(func() string)
+	payoutproblemsFields := schema.PayoutProblems{}.Fields()
+	_ = payoutproblemsFields
+	// payoutproblemsDescCreatedAt is the schema descriptor for created_at field.
+	payoutproblemsDescCreatedAt := payoutproblemsFields[6].Descriptor()
+	// payoutproblems.DefaultCreatedAt holds the default value on creation for the created_at field.
+	payoutproblems.DefaultCreatedAt = payoutproblemsDescCreatedAt.Default.(func() time.Time)
+	// payoutproblemsDescUpdatedAt is the schema descriptor for updated_at field.
+	payoutproblemsDescUpdatedAt := payoutproblemsFields[7].Descriptor()
+	// payoutproblems.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	payoutproblems.DefaultUpdatedAt = payoutproblemsDescUpdatedAt.Default.(func() time.Time)
+	// payoutproblems.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	payoutproblems.UpdateDefaultUpdatedAt = payoutproblemsDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// payoutproblemsDescID is the schema descriptor for id field.
+	payoutproblemsDescID := payoutproblemsFields[0].Descriptor()
+	// payoutproblems.DefaultID holds the default value on creation for the id field.
+	payoutproblems.DefaultID = payoutproblemsDescID.Default.(func() string)
+	plugsFields := schema.Plugs{}.Fields()
+	_ = plugsFields
+	// plugsDescActivated is the schema descriptor for activated field.
+	plugsDescActivated := plugsFields[5].Descriptor()
+	// plugs.DefaultActivated holds the default value on creation for the activated field.
+	plugs.DefaultActivated = plugsDescActivated.Default.(bool)
+	// plugsDescID is the schema descriptor for id field.
+	plugsDescID := plugsFields[0].Descriptor()
+	// plugs.DefaultID holds the default value on creation for the id field.
+	plugs.DefaultID = plugsDescID.Default.(func() string)
+	popularpostsFields := schema.PopularPosts{}.Fields()
+	_ = popularpostsFields
+	// popularpostsDescCreatedAt is the schema descriptor for created_at field.
+	popularpostsDescCreatedAt := popularpostsFields[5].Descriptor()
+	// popularposts.DefaultCreatedAt holds the default value on creation for the created_at field.
+	popularposts.DefaultCreatedAt = popularpostsDescCreatedAt.Default.(func() time.Time)
+	// popularpostsDescUpdatedAt is the schema descriptor for updated_at field.
+	popularpostsDescUpdatedAt := popularpostsFields[6].Descriptor()
+	// popularposts.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	popularposts.DefaultUpdatedAt = popularpostsDescUpdatedAt.Default.(func() time.Time)
+	// popularposts.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	popularposts.UpdateDefaultUpdatedAt = popularpostsDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// popularpostsDescID is the schema descriptor for id field.
+	popularpostsDescID := popularpostsFields[0].Descriptor()
+	// popularposts.DefaultID holds the default value on creation for the id field.
+	popularposts.DefaultID = popularpostsDescID.Default.(func() string)
+	postMixin := schema.Post{}.Mixin()
+	postMixinHooks0 := postMixin[0].Hooks()
+	postMixinHooks1 := postMixin[1].Hooks()
+	postMixinHooks2 := postMixin[2].Hooks()
+	post.Hooks[0] = postMixinHooks0[0]
+	post.Hooks[1] = postMixinHooks1[0]
+	post.Hooks[2] = postMixinHooks2[0]
+	postMixinFields1 := postMixin[1].Fields()
+	_ = postMixinFields1
+	postFields := schema.Post{}.Fields()
+	_ = postFields
+	// postDescCreatedAt is the schema descriptor for created_at field.
+	postDescCreatedAt := postMixinFields1[0].Descriptor()
+	// post.DefaultCreatedAt holds the default value on creation for the created_at field.
+	post.DefaultCreatedAt = postDescCreatedAt.Default.(func() time.Time)
+	// postDescUpdatedAt is the schema descriptor for updated_at field.
+	postDescUpdatedAt := postMixinFields1[1].Descriptor()
+	// post.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	post.DefaultUpdatedAt = postDescUpdatedAt.Default.(func() time.Time)
+	// post.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	post.UpdateDefaultUpdatedAt = postDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// postDescDelay is the schema descriptor for delay field.
+	postDescDelay := postFields[5].Descriptor()
+	// post.DefaultDelay holds the default value on creation for the delay field.
+	post.DefaultDelay = postDescDelay.Default.(int)
+	// postDescID is the schema descriptor for id field.
+	postDescID := postFields[0].Descriptor()
+	// post.DefaultID holds the default value on creation for the id field.
+	post.DefaultID = postDescID.Default.(func() string)
+	setsFields := schema.Sets{}.Fields()
+	_ = setsFields
+	// setsDescCreatedAt is the schema descriptor for created_at field.
+	setsDescCreatedAt := setsFields[4].Descriptor()
+	// sets.DefaultCreatedAt holds the default value on creation for the created_at field.
+	sets.DefaultCreatedAt = setsDescCreatedAt.Default.(func() time.Time)
+	// setsDescUpdatedAt is the schema descriptor for updated_at field.
+	setsDescUpdatedAt := setsFields[5].Descriptor()
+	// sets.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	sets.DefaultUpdatedAt = setsDescUpdatedAt.Default.(func() time.Time)
+	// sets.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	sets.UpdateDefaultUpdatedAt = setsDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// setsDescID is the schema descriptor for id field.
+	setsDescID := setsFields[0].Descriptor()
+	// sets.DefaultID holds the default value on creation for the id field.
+	sets.DefaultID = setsDescID.Default.(func() string)
+	signaturesFields := schema.Signatures{}.Fields()
+	_ = signaturesFields
+	// signaturesDescCreatedAt is the schema descriptor for created_at field.
+	signaturesDescCreatedAt := signaturesFields[4].Descriptor()
+	// signatures.DefaultCreatedAt holds the default value on creation for the created_at field.
+	signatures.DefaultCreatedAt = signaturesDescCreatedAt.Default.(func() time.Time)
+	// signaturesDescUpdatedAt is the schema descriptor for updated_at field.
+	signaturesDescUpdatedAt := signaturesFields[5].Descriptor()
+	// signatures.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	signatures.DefaultUpdatedAt = signaturesDescUpdatedAt.Default.(func() time.Time)
+	// signatures.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	signatures.UpdateDefaultUpdatedAt = signaturesDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// signaturesDescID is the schema descriptor for id field.
+	signaturesDescID := signaturesFields[0].Descriptor()
+	// signatures.DefaultID holds the default value on creation for the id field.
+	signatures.DefaultID = signaturesDescID.Default.(func() string)
+	socialmediaagencyFields := schema.SocialMediaAgency{}.Fields()
+	_ = socialmediaagencyFields
+	// socialmediaagencyDescApproved is the schema descriptor for approved field.
+	socialmediaagencyDescApproved := socialmediaagencyFields[15].Descriptor()
+	// socialmediaagency.DefaultApproved holds the default value on creation for the approved field.
+	socialmediaagency.DefaultApproved = socialmediaagencyDescApproved.Default.(bool)
+	// socialmediaagencyDescCreatedAt is the schema descriptor for created_at field.
+	socialmediaagencyDescCreatedAt := socialmediaagencyFields[16].Descriptor()
+	// socialmediaagency.DefaultCreatedAt holds the default value on creation for the created_at field.
+	socialmediaagency.DefaultCreatedAt = socialmediaagencyDescCreatedAt.Default.(func() time.Time)
+	// socialmediaagencyDescUpdatedAt is the schema descriptor for updated_at field.
+	socialmediaagencyDescUpdatedAt := socialmediaagencyFields[17].Descriptor()
+	// socialmediaagency.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	socialmediaagency.DefaultUpdatedAt = socialmediaagencyDescUpdatedAt.Default.(func() time.Time)
+	// socialmediaagency.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	socialmediaagency.UpdateDefaultUpdatedAt = socialmediaagencyDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// socialmediaagencyDescID is the schema descriptor for id field.
+	socialmediaagencyDescID := socialmediaagencyFields[0].Descriptor()
+	// socialmediaagency.DefaultID holds the default value on creation for the id field.
+	socialmediaagency.DefaultID = socialmediaagencyDescID.Default.(func() string)
+	starFields := schema.Star{}.Fields()
+	_ = starFields
+	// starDescDate is the schema descriptor for date field.
+	starDescDate := starFields[6].Descriptor()
+	// star.DefaultDate holds the default value on creation for the date field.
+	star.DefaultDate = starDescDate.Default.(func() time.Time)
+	// starDescCreatedAt is the schema descriptor for created_at field.
+	starDescCreatedAt := starFields[7].Descriptor()
+	// star.DefaultCreatedAt holds the default value on creation for the created_at field.
+	star.DefaultCreatedAt = starDescCreatedAt.Default.(func() time.Time)
+	// starDescUpdatedAt is the schema descriptor for updated_at field.
+	starDescUpdatedAt := starFields[8].Descriptor()
+	// star.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	star.DefaultUpdatedAt = starDescUpdatedAt.Default.(func() time.Time)
+	// star.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	star.UpdateDefaultUpdatedAt = starDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// starDescID is the schema descriptor for id field.
+	starDescID := starFields[0].Descriptor()
+	// star.DefaultID holds the default value on creation for the id field.
+	star.DefaultID = starDescID.Default.(func() string)
+	subscriptionFields := schema.Subscription{}.Fields()
+	_ = subscriptionFields
+	// subscriptionDescProvider is the schema descriptor for provider field.
+	subscriptionDescProvider := subscriptionFields[3].Descriptor()
+	// subscription.DefaultProvider holds the default value on creation for the provider field.
+	subscription.DefaultProvider = subscriptionDescProvider.Default.(string)
+	// subscriptionDescIsLifetime is the schema descriptor for is_lifetime field.
+	subscriptionDescIsLifetime := subscriptionFields[8].Descriptor()
+	// subscription.DefaultIsLifetime holds the default value on creation for the is_lifetime field.
+	subscription.DefaultIsLifetime = subscriptionDescIsLifetime.Default.(bool)
+	// subscriptionDescCreatedAt is the schema descriptor for created_at field.
+	subscriptionDescCreatedAt := subscriptionFields[9].Descriptor()
+	// subscription.DefaultCreatedAt holds the default value on creation for the created_at field.
+	subscription.DefaultCreatedAt = subscriptionDescCreatedAt.Default.(func() time.Time)
+	// subscriptionDescUpdatedAt is the schema descriptor for updated_at field.
+	subscriptionDescUpdatedAt := subscriptionFields[10].Descriptor()
+	// subscription.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	subscription.DefaultUpdatedAt = subscriptionDescUpdatedAt.Default.(func() time.Time)
+	// subscription.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	subscription.UpdateDefaultUpdatedAt = subscriptionDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// subscriptionDescID is the schema descriptor for id field.
+	subscriptionDescID := subscriptionFields[0].Descriptor()
+	// subscription.DefaultID holds the default value on creation for the id field.
+	subscription.DefaultID = subscriptionDescID.Default.(func() string)
+	tagsMixin := schema.Tags{}.Mixin()
+	tagsMixinHooks0 := tagsMixin[0].Hooks()
+	tagsMixinHooks1 := tagsMixin[1].Hooks()
+	tagsMixinHooks2 := tagsMixin[2].Hooks()
+	tags.Hooks[0] = tagsMixinHooks0[0]
+	tags.Hooks[1] = tagsMixinHooks1[0]
+	tags.Hooks[2] = tagsMixinHooks2[0]
+	tagsMixinFields1 := tagsMixin[1].Fields()
+	_ = tagsMixinFields1
+	tagsFields := schema.Tags{}.Fields()
+	_ = tagsFields
+	// tagsDescCreatedAt is the schema descriptor for created_at field.
+	tagsDescCreatedAt := tagsMixinFields1[0].Descriptor()
+	// tags.DefaultCreatedAt holds the default value on creation for the created_at field.
+	tags.DefaultCreatedAt = tagsDescCreatedAt.Default.(func() time.Time)
+	// tagsDescUpdatedAt is the schema descriptor for updated_at field.
+	tagsDescUpdatedAt := tagsMixinFields1[1].Descriptor()
+	// tags.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	tags.DefaultUpdatedAt = tagsDescUpdatedAt.Default.(func() time.Time)
+	// tags.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	tags.UpdateDefaultUpdatedAt = tagsDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// tagsDescID is the schema descriptor for id field.
+	tagsDescID := tagsFields[0].Descriptor()
+	// tags.DefaultID holds the default value on creation for the id field.
+	tags.DefaultID = tagsDescID.Default.(func() string)
+	tagspostsFields := schema.TagsPosts{}.Fields()
+	_ = tagspostsFields
+	// tagspostsDescCreatedAt is the schema descriptor for created_at field.
+	tagspostsDescCreatedAt := tagspostsFields[2].Descriptor()
+	// tagsposts.DefaultCreatedAt holds the default value on creation for the created_at field.
+	tagsposts.DefaultCreatedAt = tagspostsDescCreatedAt.Default.(func() time.Time)
+	// tagspostsDescUpdatedAt is the schema descriptor for updated_at field.
+	tagspostsDescUpdatedAt := tagspostsFields[3].Descriptor()
+	// tagsposts.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	tagsposts.DefaultUpdatedAt = tagspostsDescUpdatedAt.Default.(func() time.Time)
+	// tagsposts.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	tagsposts.UpdateDefaultUpdatedAt = tagspostsDescUpdatedAt.UpdateDefault.(func() time.Time)
+	thirdpartyFields := schema.ThirdParty{}.Fields()
+	_ = thirdpartyFields
+	// thirdpartyDescCreatedAt is the schema descriptor for created_at field.
+	thirdpartyDescCreatedAt := thirdpartyFields[6].Descriptor()
+	// thirdparty.DefaultCreatedAt holds the default value on creation for the created_at field.
+	thirdparty.DefaultCreatedAt = thirdpartyDescCreatedAt.Default.(func() time.Time)
+	// thirdpartyDescUpdatedAt is the schema descriptor for updated_at field.
+	thirdpartyDescUpdatedAt := thirdpartyFields[7].Descriptor()
+	// thirdparty.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	thirdparty.DefaultUpdatedAt = thirdpartyDescUpdatedAt.Default.(func() time.Time)
+	// thirdparty.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	thirdparty.UpdateDefaultUpdatedAt = thirdpartyDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// thirdpartyDescID is the schema descriptor for id field.
+	thirdpartyDescID := thirdpartyFields[0].Descriptor()
+	// thirdparty.DefaultID holds the default value on creation for the id field.
+	thirdparty.DefaultID = thirdpartyDescID.Default.(func() string)
+	trendingFields := schema.Trending{}.Fields()
+	_ = trendingFields
+	// trendingDescCreatedAt is the schema descriptor for created_at field.
+	trendingDescCreatedAt := trendingFields[5].Descriptor()
+	// trending.DefaultCreatedAt holds the default value on creation for the created_at field.
+	trending.DefaultCreatedAt = trendingDescCreatedAt.Default.(func() time.Time)
+	// trendingDescUpdatedAt is the schema descriptor for updated_at field.
+	trendingDescUpdatedAt := trendingFields[6].Descriptor()
+	// trending.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	trending.DefaultUpdatedAt = trendingDescUpdatedAt.Default.(func() time.Time)
+	// trending.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	trending.UpdateDefaultUpdatedAt = trendingDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// trendingDescID is the schema descriptor for id field.
+	trendingDescID := trendingFields[0].Descriptor()
+	// trending.DefaultID holds the default value on creation for the id field.
+	trending.DefaultID = trendingDescID.Default.(func() string)
+	trendinglogFields := schema.TrendingLog{}.Fields()
+	_ = trendinglogFields
+	// trendinglogDescID is the schema descriptor for id field.
+	trendinglogDescID := trendinglogFields[0].Descriptor()
+	// trendinglog.DefaultID holds the default value on creation for the id field.
+	trendinglog.DefaultID = trendinglogDescID.Default.(func() string)
+	usedcodesMixin := schema.UsedCodes{}.Mixin()
+	usedcodesMixinHooks0 := usedcodesMixin[0].Hooks()
+	usedcodesMixinHooks1 := usedcodesMixin[1].Hooks()
+	usedcodes.Hooks[0] = usedcodesMixinHooks0[0]
+	usedcodes.Hooks[1] = usedcodesMixinHooks1[0]
+	usedcodesMixinFields1 := usedcodesMixin[1].Fields()
+	_ = usedcodesMixinFields1
+	usedcodesFields := schema.UsedCodes{}.Fields()
+	_ = usedcodesFields
+	// usedcodesDescCreatedAt is the schema descriptor for created_at field.
+	usedcodesDescCreatedAt := usedcodesMixinFields1[0].Descriptor()
+	// usedcodes.DefaultCreatedAt holds the default value on creation for the created_at field.
+	usedcodes.DefaultCreatedAt = usedcodesDescCreatedAt.Default.(func() time.Time)
+	// usedcodesDescUpdatedAt is the schema descriptor for updated_at field.
+	usedcodesDescUpdatedAt := usedcodesMixinFields1[1].Descriptor()
+	// usedcodes.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	usedcodes.DefaultUpdatedAt = usedcodesDescUpdatedAt.Default.(func() time.Time)
+	// usedcodes.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	usedcodes.UpdateDefaultUpdatedAt = usedcodesDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// usedcodesDescID is the schema descriptor for id field.
+	usedcodesDescID := usedcodesFields[0].Descriptor()
+	// usedcodes.DefaultID holds the default value on creation for the id field.
+	usedcodes.DefaultID = usedcodesDescID.Default.(func() string)
+	userFields := schema.User{}.Fields()
+	_ = userFields
+	// userDescIsSuperAdmin is the schema descriptor for is_super_admin field.
+	userDescIsSuperAdmin := userFields[6].Descriptor()
+	// user.DefaultIsSuperAdmin holds the default value on creation for the is_super_admin field.
+	user.DefaultIsSuperAdmin = userDescIsSuperAdmin.Default.(bool)
+	// userDescAudience is the schema descriptor for audience field.
+	userDescAudience := userFields[8].Descriptor()
+	// user.DefaultAudience holds the default value on creation for the audience field.
+	user.DefaultAudience = userDescAudience.Default.(int)
+	// userDescCreatedAt is the schema descriptor for created_at field.
+	userDescCreatedAt := userFields[12].Descriptor()
+	// user.DefaultCreatedAt holds the default value on creation for the created_at field.
+	user.DefaultCreatedAt = userDescCreatedAt.Default.(func() time.Time)
+	// userDescUpdatedAt is the schema descriptor for updated_at field.
+	userDescUpdatedAt := userFields[13].Descriptor()
+	// user.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	user.DefaultUpdatedAt = userDescUpdatedAt.Default.(func() time.Time)
+	// user.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	user.UpdateDefaultUpdatedAt = userDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// userDescLastReadNotifications is the schema descriptor for last_read_notifications field.
+	userDescLastReadNotifications := userFields[14].Descriptor()
+	// user.DefaultLastReadNotifications holds the default value on creation for the last_read_notifications field.
+	user.DefaultLastReadNotifications = userDescLastReadNotifications.Default.(func() time.Time)
+	// userDescActivated is the schema descriptor for activated field.
+	userDescActivated := userFields[16].Descriptor()
+	// user.DefaultActivated holds the default value on creation for the activated field.
+	user.DefaultActivated = userDescActivated.Default.(bool)
+	// userDescConnectedAccount is the schema descriptor for connected_account field.
+	userDescConnectedAccount := userFields[18].Descriptor()
+	// user.DefaultConnectedAccount holds the default value on creation for the connected_account field.
+	user.DefaultConnectedAccount = userDescConnectedAccount.Default.(bool)
+	// userDescLastOnline is the schema descriptor for last_online field.
+	userDescLastOnline := userFields[19].Descriptor()
+	// user.DefaultLastOnline holds the default value on creation for the last_online field.
+	user.DefaultLastOnline = userDescLastOnline.Default.(func() time.Time)
+	// userDescSendSuccessEmails is the schema descriptor for send_success_emails field.
+	userDescSendSuccessEmails := userFields[23].Descriptor()
+	// user.DefaultSendSuccessEmails holds the default value on creation for the send_success_emails field.
+	user.DefaultSendSuccessEmails = userDescSendSuccessEmails.Default.(bool)
+	// userDescSendFailureEmails is the schema descriptor for send_failure_emails field.
+	userDescSendFailureEmails := userFields[24].Descriptor()
+	// user.DefaultSendFailureEmails holds the default value on creation for the send_failure_emails field.
+	user.DefaultSendFailureEmails = userDescSendFailureEmails.Default.(bool)
+	// userDescSendStreakEmails is the schema descriptor for send_streak_emails field.
+	userDescSendStreakEmails := userFields[25].Descriptor()
+	// user.DefaultSendStreakEmails holds the default value on creation for the send_streak_emails field.
+	user.DefaultSendStreakEmails = userDescSendStreakEmails.Default.(bool)
+	// userDescID is the schema descriptor for id field.
+	userDescID := userFields[0].Descriptor()
+	// user.DefaultID holds the default value on creation for the id field.
+	user.DefaultID = userDescID.Default.(func() string)
+	userorganizationFields := schema.UserOrganization{}.Fields()
+	_ = userorganizationFields
+	// userorganizationDescDisabled is the schema descriptor for disabled field.
+	userorganizationDescDisabled := userorganizationFields[3].Descriptor()
+	// userorganization.DefaultDisabled holds the default value on creation for the disabled field.
+	userorganization.DefaultDisabled = userorganizationDescDisabled.Default.(bool)
+	// userorganizationDescCreatedAt is the schema descriptor for created_at field.
+	userorganizationDescCreatedAt := userorganizationFields[5].Descriptor()
+	// userorganization.DefaultCreatedAt holds the default value on creation for the created_at field.
+	userorganization.DefaultCreatedAt = userorganizationDescCreatedAt.Default.(func() time.Time)
+	// userorganizationDescUpdatedAt is the schema descriptor for updated_at field.
+	userorganizationDescUpdatedAt := userorganizationFields[6].Descriptor()
+	// userorganization.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	userorganization.DefaultUpdatedAt = userorganizationDescUpdatedAt.Default.(func() time.Time)
+	// userorganization.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	userorganization.UpdateDefaultUpdatedAt = userorganizationDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// userorganizationDescID is the schema descriptor for id field.
+	userorganizationDescID := userorganizationFields[0].Descriptor()
+	// userorganization.DefaultID holds the default value on creation for the id field.
+	userorganization.DefaultID = userorganizationDescID.Default.(func() string)
+	webhooksMixin := schema.Webhooks{}.Mixin()
+	webhooksMixinHooks0 := webhooksMixin[0].Hooks()
+	webhooksMixinHooks1 := webhooksMixin[1].Hooks()
+	webhooksMixinHooks2 := webhooksMixin[2].Hooks()
+	webhooks.Hooks[0] = webhooksMixinHooks0[0]
+	webhooks.Hooks[1] = webhooksMixinHooks1[0]
+	webhooks.Hooks[2] = webhooksMixinHooks2[0]
+	webhooksMixinFields1 := webhooksMixin[1].Fields()
+	_ = webhooksMixinFields1
+	webhooksFields := schema.Webhooks{}.Fields()
+	_ = webhooksFields
+	// webhooksDescCreatedAt is the schema descriptor for created_at field.
+	webhooksDescCreatedAt := webhooksMixinFields1[0].Descriptor()
+	// webhooks.DefaultCreatedAt holds the default value on creation for the created_at field.
+	webhooks.DefaultCreatedAt = webhooksDescCreatedAt.Default.(func() time.Time)
+	// webhooksDescUpdatedAt is the schema descriptor for updated_at field.
+	webhooksDescUpdatedAt := webhooksMixinFields1[1].Descriptor()
+	// webhooks.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	webhooks.DefaultUpdatedAt = webhooksDescUpdatedAt.Default.(func() time.Time)
+	// webhooks.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	webhooks.UpdateDefaultUpdatedAt = webhooksDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// webhooksDescID is the schema descriptor for id field.
+	webhooksDescID := webhooksFields[0].Descriptor()
+	// webhooks.DefaultID holds the default value on creation for the id field.
+	webhooks.DefaultID = webhooksDescID.Default.(func() string)
+}
 
 const (
 	Version = "v0.14.5"                                         // Version of ent codegen.

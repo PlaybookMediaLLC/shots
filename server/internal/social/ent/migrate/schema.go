@@ -194,10 +194,10 @@ var (
 	// CustomerColumns holds the columns for the "Customer" table.
 	CustomerColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
-		{Name: "name", Type: field.TypeString},
 		{Name: "createdAt", Type: field.TypeTime},
 		{Name: "updatedAt", Type: field.TypeTime},
 		{Name: "deletedAt", Type: field.TypeTime, Nullable: true},
+		{Name: "name", Type: field.TypeString},
 		{Name: "orgId", Type: field.TypeString},
 	}
 	// CustomerTable holds the schema information for the "Customer" table.
@@ -294,6 +294,9 @@ var (
 	// IntegrationColumns holds the columns for the "Integration" table.
 	IntegrationColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
+		{Name: "createdAt", Type: field.TypeTime},
+		{Name: "updatedAt", Type: field.TypeTime, Nullable: true},
+		{Name: "deletedAt", Type: field.TypeTime, Nullable: true},
 		{Name: "internalId", Type: field.TypeString},
 		{Name: "name", Type: field.TypeString},
 		{Name: "customName", Type: field.TypeString, Nullable: true},
@@ -310,9 +313,6 @@ var (
 		{Name: "tokenExpiration", Type: field.TypeTime, Nullable: true},
 		{Name: "refreshToken", Type: field.TypeString, Nullable: true},
 		{Name: "profile", Type: field.TypeString, Nullable: true},
-		{Name: "deletedAt", Type: field.TypeTime, Nullable: true},
-		{Name: "createdAt", Type: field.TypeTime},
-		{Name: "updatedAt", Type: field.TypeTime, Nullable: true},
 		{Name: "inBetweenSteps", Type: field.TypeBool, Default: false},
 		{Name: "refreshNeeded", Type: field.TypeBool, Default: false},
 		{Name: "postingTimes", Type: field.TypeString, Default: "[{\"time\":120}, {\"time\":400}, {\"time\":700}]"},
@@ -390,12 +390,12 @@ var (
 	// MediaColumns holds the columns for the "Media" table.
 	MediaColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
-		{Name: "name", Type: field.TypeString},
-		{Name: "originalName", Type: field.TypeString, Nullable: true},
-		{Name: "path", Type: field.TypeString},
 		{Name: "createdAt", Type: field.TypeTime},
 		{Name: "updatedAt", Type: field.TypeTime},
 		{Name: "deletedAt", Type: field.TypeTime, Nullable: true},
+		{Name: "name", Type: field.TypeString},
+		{Name: "originalName", Type: field.TypeString, Nullable: true},
+		{Name: "path", Type: field.TypeString},
 		{Name: "fileSize", Type: field.TypeInt, Default: 0},
 		{Name: "type", Type: field.TypeString, Default: "image"},
 		{Name: "thumbnail", Type: field.TypeString, Nullable: true},
@@ -506,6 +506,9 @@ var (
 	// OAuthAppColumns holds the columns for the "OAuthApp" table.
 	OAuthAppColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
+		{Name: "createdAt", Type: field.TypeTime},
+		{Name: "updatedAt", Type: field.TypeTime},
+		{Name: "deletedAt", Type: field.TypeTime, Nullable: true},
 		{Name: "name", Type: field.TypeString},
 		{Name: "description", Type: field.TypeString, Nullable: true},
 		{Name: "redirectUrl", Type: field.TypeString},
@@ -514,9 +517,6 @@ var (
 		{Name: "clientSecret", Type: field.TypeString, Nullable: true},
 		{Name: "dynamic", Type: field.TypeBool, Default: false},
 		{Name: "tokenEndpointAuthMethod", Type: field.TypeString, Nullable: true},
-		{Name: "createdAt", Type: field.TypeTime},
-		{Name: "updatedAt", Type: field.TypeTime},
-		{Name: "deletedAt", Type: field.TypeTime, Nullable: true},
 		{Name: "pictureId", Type: field.TypeString, Nullable: true},
 		{Name: "organizationId", Type: field.TypeString, Nullable: true},
 	}
@@ -543,6 +543,8 @@ var (
 	// OAuthAuthorizationColumns holds the columns for the "OAuthAuthorization" table.
 	OAuthAuthorizationColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
+		{Name: "createdAt", Type: field.TypeTime},
+		{Name: "updatedAt", Type: field.TypeTime},
 		{Name: "accessToken", Type: field.TypeString, Nullable: true},
 		{Name: "authorizationCode", Type: field.TypeString, Nullable: true},
 		{Name: "codeExpiresAt", Type: field.TypeTime, Nullable: true},
@@ -550,8 +552,6 @@ var (
 		{Name: "codeChallengeMethod", Type: field.TypeString, Nullable: true},
 		{Name: "redirectUri", Type: field.TypeString, Nullable: true},
 		{Name: "revokedAt", Type: field.TypeTime, Nullable: true},
-		{Name: "createdAt", Type: field.TypeTime},
-		{Name: "updatedAt", Type: field.TypeTime},
 		{Name: "oauthAppId", Type: field.TypeString},
 		{Name: "organizationId", Type: field.TypeString},
 		{Name: "userId", Type: field.TypeString},
@@ -681,14 +681,14 @@ var (
 	// OrganizationColumns holds the columns for the "Organization" table.
 	OrganizationColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
+		{Name: "createdAt", Type: field.TypeTime},
+		{Name: "updatedAt", Type: field.TypeTime},
+		{Name: "deletedAt", Type: field.TypeTime, Nullable: true},
 		{Name: "name", Type: field.TypeString},
 		{Name: "description", Type: field.TypeString, Nullable: true},
 		{Name: "apiKey", Type: field.TypeString, Nullable: true},
 		{Name: "paymentId", Type: field.TypeString, Nullable: true},
 		{Name: "streakSince", Type: field.TypeTime, Nullable: true},
-		{Name: "createdAt", Type: field.TypeTime},
-		{Name: "updatedAt", Type: field.TypeTime},
-		{Name: "deletedAt", Type: field.TypeTime, Nullable: true},
 		{Name: "allowTrial", Type: field.TypeBool, Default: false},
 		{Name: "isTrailing", Type: field.TypeBool, Default: false},
 		{Name: "shortlink", Type: field.TypeEnum, Enums: []string{"ASK", "YES", "NO"}, Default: "ASK"},
@@ -784,6 +784,9 @@ var (
 	// PostColumns holds the columns for the "Post" table.
 	PostColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
+		{Name: "createdAt", Type: field.TypeTime},
+		{Name: "updatedAt", Type: field.TypeTime},
+		{Name: "deletedAt", Type: field.TypeTime, Nullable: true},
 		{Name: "state", Type: field.TypeEnum, Enums: []string{"QUEUE", "PUBLISHED", "ERROR", "DRAFT"}, Default: "QUEUE"},
 		{Name: "publishDate", Type: field.TypeTime},
 		{Name: "content", Type: field.TypeString},
@@ -800,9 +803,6 @@ var (
 		{Name: "creationMethod", Type: field.TypeEnum, Enums: []string{"UNKNOWN", "WEB", "MCP", "API", "AUTOPOST", "CLI"}, Default: "UNKNOWN"},
 		{Name: "intervalInDays", Type: field.TypeInt, Nullable: true},
 		{Name: "error", Type: field.TypeString, Nullable: true},
-		{Name: "createdAt", Type: field.TypeTime},
-		{Name: "updatedAt", Type: field.TypeTime},
-		{Name: "deletedAt", Type: field.TypeTime, Nullable: true},
 		{Name: "integrationId", Type: field.TypeString},
 		{Name: "lastMessageId", Type: field.TypeString, Nullable: true},
 		{Name: "submittedForOrderId", Type: field.TypeString, Nullable: true},
@@ -993,11 +993,11 @@ var (
 	// TagsColumns holds the columns for the "Tags" table.
 	TagsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
-		{Name: "name", Type: field.TypeString},
-		{Name: "color", Type: field.TypeString},
-		{Name: "deletedAt", Type: field.TypeTime, Nullable: true},
 		{Name: "createdAt", Type: field.TypeTime},
 		{Name: "updatedAt", Type: field.TypeTime},
+		{Name: "deletedAt", Type: field.TypeTime, Nullable: true},
+		{Name: "name", Type: field.TypeString},
+		{Name: "color", Type: field.TypeString},
 		{Name: "orgId", Type: field.TypeString},
 	}
 	// TagsTable holds the schema information for the "Tags" table.
@@ -1098,9 +1098,9 @@ var (
 	// UsedCodesColumns holds the columns for the "UsedCodes" table.
 	UsedCodesColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
-		{Name: "code", Type: field.TypeString},
 		{Name: "createdAt", Type: field.TypeTime},
 		{Name: "updatedAt", Type: field.TypeTime},
+		{Name: "code", Type: field.TypeString},
 		{Name: "orgId", Type: field.TypeString},
 	}
 	// UsedCodesTable holds the schema information for the "UsedCodes" table.
@@ -1193,11 +1193,11 @@ var (
 	// WebhooksColumns holds the columns for the "Webhooks" table.
 	WebhooksColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
-		{Name: "name", Type: field.TypeString},
-		{Name: "url", Type: field.TypeString},
-		{Name: "deletedAt", Type: field.TypeTime, Nullable: true},
 		{Name: "createdAt", Type: field.TypeTime},
 		{Name: "updatedAt", Type: field.TypeTime},
+		{Name: "deletedAt", Type: field.TypeTime, Nullable: true},
+		{Name: "name", Type: field.TypeString},
+		{Name: "url", Type: field.TypeString},
 		{Name: "organizationId", Type: field.TypeString},
 	}
 	// WebhooksTable holds the schema information for the "Webhooks" table.

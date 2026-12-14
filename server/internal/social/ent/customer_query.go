@@ -339,12 +339,12 @@ func (_q *CustomerQuery) WithIntegrations(opts ...func(*IntegrationQuery)) *Cust
 // Example:
 //
 //	var v []struct {
-//		Name string `json:"name,omitempty"`
+//		OrgID string `json:"org_id,omitempty"`
 //		Count int `json:"count,omitempty"`
 //	}
 //
 //	client.Customer.Query().
-//		GroupBy(customer.FieldName).
+//		GroupBy(customer.FieldOrgID).
 //		Aggregate(ent.Count()).
 //		Scan(ctx, &v)
 func (_q *CustomerQuery) GroupBy(field string, fields ...string) *CustomerGroupBy {
@@ -362,11 +362,11 @@ func (_q *CustomerQuery) GroupBy(field string, fields ...string) *CustomerGroupB
 // Example:
 //
 //	var v []struct {
-//		Name string `json:"name,omitempty"`
+//		OrgID string `json:"org_id,omitempty"`
 //	}
 //
 //	client.Customer.Query().
-//		Select(customer.FieldName).
+//		Select(customer.FieldOrgID).
 //		Scan(ctx, &v)
 func (_q *CustomerQuery) Select(fields ...string) *CustomerSelect {
 	_q.ctx.Fields = append(_q.ctx.Fields, fields...)

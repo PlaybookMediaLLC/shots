@@ -31,6 +31,34 @@ func (_c *ContentDraftCreate) SetOrganizationID(v string) *ContentDraftCreate {
 	return _c
 }
 
+// SetCreatedAt sets the "created_at" field.
+func (_c *ContentDraftCreate) SetCreatedAt(v time.Time) *ContentDraftCreate {
+	_c.mutation.SetCreatedAt(v)
+	return _c
+}
+
+// SetNillableCreatedAt sets the "created_at" field if the given value is not nil.
+func (_c *ContentDraftCreate) SetNillableCreatedAt(v *time.Time) *ContentDraftCreate {
+	if v != nil {
+		_c.SetCreatedAt(*v)
+	}
+	return _c
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (_c *ContentDraftCreate) SetUpdatedAt(v time.Time) *ContentDraftCreate {
+	_c.mutation.SetUpdatedAt(v)
+	return _c
+}
+
+// SetNillableUpdatedAt sets the "updated_at" field if the given value is not nil.
+func (_c *ContentDraftCreate) SetNillableUpdatedAt(v *time.Time) *ContentDraftCreate {
+	if v != nil {
+		_c.SetUpdatedAt(*v)
+	}
+	return _c
+}
+
 // SetTitle sets the "title" field.
 func (_c *ContentDraftCreate) SetTitle(v string) *ContentDraftCreate {
 	_c.mutation.SetTitle(v)
@@ -495,34 +523,6 @@ func (_c *ContentDraftCreate) SetNillableUpdatedByUserID(v *string) *ContentDraf
 	return _c
 }
 
-// SetCreatedAt sets the "created_at" field.
-func (_c *ContentDraftCreate) SetCreatedAt(v time.Time) *ContentDraftCreate {
-	_c.mutation.SetCreatedAt(v)
-	return _c
-}
-
-// SetNillableCreatedAt sets the "created_at" field if the given value is not nil.
-func (_c *ContentDraftCreate) SetNillableCreatedAt(v *time.Time) *ContentDraftCreate {
-	if v != nil {
-		_c.SetCreatedAt(*v)
-	}
-	return _c
-}
-
-// SetUpdatedAt sets the "updated_at" field.
-func (_c *ContentDraftCreate) SetUpdatedAt(v time.Time) *ContentDraftCreate {
-	_c.mutation.SetUpdatedAt(v)
-	return _c
-}
-
-// SetNillableUpdatedAt sets the "updated_at" field if the given value is not nil.
-func (_c *ContentDraftCreate) SetNillableUpdatedAt(v *time.Time) *ContentDraftCreate {
-	if v != nil {
-		_c.SetUpdatedAt(*v)
-	}
-	return _c
-}
-
 // SetID sets the "id" field.
 func (_c *ContentDraftCreate) SetID(v string) *ContentDraftCreate {
 	_c.mutation.SetID(v)
@@ -536,7 +536,9 @@ func (_c *ContentDraftCreate) Mutation() *ContentDraftMutation {
 
 // Save creates the ContentDraft in the database.
 func (_c *ContentDraftCreate) Save(ctx context.Context) (*ContentDraft, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -563,7 +565,21 @@ func (_c *ContentDraftCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *ContentDraftCreate) defaults() {
+func (_c *ContentDraftCreate) defaults() error {
+	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if contentdraft.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized contentdraft.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
+		v := contentdraft.DefaultCreatedAt()
+		_c.mutation.SetCreatedAt(v)
+	}
+	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if contentdraft.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized contentdraft.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
+		v := contentdraft.DefaultUpdatedAt()
+		_c.mutation.SetUpdatedAt(v)
+	}
 	if _, ok := _c.mutation.Discussions(); !ok {
 		v := contentdraft.DefaultDiscussions
 		_c.mutation.SetDiscussions(v)
@@ -624,20 +640,19 @@ func (_c *ContentDraftCreate) defaults() {
 		v := contentdraft.DefaultCollabGeneration
 		_c.mutation.SetCollabGeneration(v)
 	}
-	if _, ok := _c.mutation.CreatedAt(); !ok {
-		v := contentdraft.DefaultCreatedAt()
-		_c.mutation.SetCreatedAt(v)
-	}
-	if _, ok := _c.mutation.UpdatedAt(); !ok {
-		v := contentdraft.DefaultUpdatedAt()
-		_c.mutation.SetUpdatedAt(v)
-	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
 func (_c *ContentDraftCreate) check() error {
 	if _, ok := _c.mutation.OrganizationID(); !ok {
 		return &ValidationError{Name: "organization_id", err: errors.New(`ent: missing required field "ContentDraft.organization_id"`)}
+	}
+	if _, ok := _c.mutation.CreatedAt(); !ok {
+		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "ContentDraft.created_at"`)}
+	}
+	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		return &ValidationError{Name: "updated_at", err: errors.New(`ent: missing required field "ContentDraft.updated_at"`)}
 	}
 	if _, ok := _c.mutation.Title(); !ok {
 		return &ValidationError{Name: "title", err: errors.New(`ent: missing required field "ContentDraft.title"`)}
@@ -719,12 +734,6 @@ func (_c *ContentDraftCreate) check() error {
 			return &ValidationError{Name: "collab_generation", err: fmt.Errorf(`ent: validator failed for field "ContentDraft.collab_generation": %w`, err)}
 		}
 	}
-	if _, ok := _c.mutation.CreatedAt(); !ok {
-		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "ContentDraft.created_at"`)}
-	}
-	if _, ok := _c.mutation.UpdatedAt(); !ok {
-		return &ValidationError{Name: "updated_at", err: errors.New(`ent: missing required field "ContentDraft.updated_at"`)}
-	}
 	return nil
 }
 
@@ -764,6 +773,14 @@ func (_c *ContentDraftCreate) createSpec() (*ContentDraft, *sqlgraph.CreateSpec)
 	if value, ok := _c.mutation.OrganizationID(); ok {
 		_spec.SetField(contentdraft.FieldOrganizationID, field.TypeString, value)
 		_node.OrganizationID = value
+	}
+	if value, ok := _c.mutation.CreatedAt(); ok {
+		_spec.SetField(contentdraft.FieldCreatedAt, field.TypeTime, value)
+		_node.CreatedAt = value
+	}
+	if value, ok := _c.mutation.UpdatedAt(); ok {
+		_spec.SetField(contentdraft.FieldUpdatedAt, field.TypeTime, value)
+		_node.UpdatedAt = value
 	}
 	if value, ok := _c.mutation.Title(); ok {
 		_spec.SetField(contentdraft.FieldTitle, field.TypeString, value)
@@ -925,14 +942,6 @@ func (_c *ContentDraftCreate) createSpec() (*ContentDraft, *sqlgraph.CreateSpec)
 		_spec.SetField(contentdraft.FieldUpdatedByUserID, field.TypeString, value)
 		_node.UpdatedByUserID = &value
 	}
-	if value, ok := _c.mutation.CreatedAt(); ok {
-		_spec.SetField(contentdraft.FieldCreatedAt, field.TypeTime, value)
-		_node.CreatedAt = value
-	}
-	if value, ok := _c.mutation.UpdatedAt(); ok {
-		_spec.SetField(contentdraft.FieldUpdatedAt, field.TypeTime, value)
-		_node.UpdatedAt = value
-	}
 	return _node, _spec
 }
 
@@ -984,6 +993,18 @@ type (
 		*sql.UpdateSet
 	}
 )
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *ContentDraftUpsert) SetUpdatedAt(v time.Time) *ContentDraftUpsert {
+	u.Set(contentdraft.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *ContentDraftUpsert) UpdateUpdatedAt() *ContentDraftUpsert {
+	u.SetExcluded(contentdraft.FieldUpdatedAt)
+	return u
+}
 
 // SetTitle sets the "title" field.
 func (u *ContentDraftUpsert) SetTitle(v string) *ContentDraftUpsert {
@@ -1507,18 +1528,6 @@ func (u *ContentDraftUpsert) ClearUpdatedByUserID() *ContentDraftUpsert {
 	return u
 }
 
-// SetUpdatedAt sets the "updated_at" field.
-func (u *ContentDraftUpsert) SetUpdatedAt(v time.Time) *ContentDraftUpsert {
-	u.Set(contentdraft.FieldUpdatedAt, v)
-	return u
-}
-
-// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
-func (u *ContentDraftUpsert) UpdateUpdatedAt() *ContentDraftUpsert {
-	u.SetExcluded(contentdraft.FieldUpdatedAt)
-	return u
-}
-
 // UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
 // Using this option is equivalent to using:
 //
@@ -1539,6 +1548,9 @@ func (u *ContentDraftUpsertOne) UpdateNewValues() *ContentDraftUpsertOne {
 		if _, exists := u.create.mutation.OrganizationID(); exists {
 			s.SetIgnore(contentdraft.FieldOrganizationID)
 		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(contentdraft.FieldCreatedAt)
+		}
 		if _, exists := u.create.mutation.Kind(); exists {
 			s.SetIgnore(contentdraft.FieldKind)
 		}
@@ -1556,9 +1568,6 @@ func (u *ContentDraftUpsertOne) UpdateNewValues() *ContentDraftUpsertOne {
 		}
 		if _, exists := u.create.mutation.CampaignPostID(); exists {
 			s.SetIgnore(contentdraft.FieldCampaignPostID)
-		}
-		if _, exists := u.create.mutation.CreatedAt(); exists {
-			s.SetIgnore(contentdraft.FieldCreatedAt)
 		}
 	}))
 	return u
@@ -1589,6 +1598,20 @@ func (u *ContentDraftUpsertOne) Update(set func(*ContentDraftUpsert)) *ContentDr
 		set(&ContentDraftUpsert{UpdateSet: update})
 	}))
 	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *ContentDraftUpsertOne) SetUpdatedAt(v time.Time) *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *ContentDraftUpsertOne) UpdateUpdatedAt() *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.UpdateUpdatedAt()
+	})
 }
 
 // SetTitle sets the "title" field.
@@ -2200,20 +2223,6 @@ func (u *ContentDraftUpsertOne) ClearUpdatedByUserID() *ContentDraftUpsertOne {
 	})
 }
 
-// SetUpdatedAt sets the "updated_at" field.
-func (u *ContentDraftUpsertOne) SetUpdatedAt(v time.Time) *ContentDraftUpsertOne {
-	return u.Update(func(s *ContentDraftUpsert) {
-		s.SetUpdatedAt(v)
-	})
-}
-
-// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
-func (u *ContentDraftUpsertOne) UpdateUpdatedAt() *ContentDraftUpsertOne {
-	return u.Update(func(s *ContentDraftUpsert) {
-		s.UpdateUpdatedAt()
-	})
-}
-
 // Exec executes the query.
 func (u *ContentDraftUpsertOne) Exec(ctx context.Context) error {
 	if len(u.create.conflict) == 0 {
@@ -2400,6 +2409,9 @@ func (u *ContentDraftUpsertBulk) UpdateNewValues() *ContentDraftUpsertBulk {
 			if _, exists := b.mutation.OrganizationID(); exists {
 				s.SetIgnore(contentdraft.FieldOrganizationID)
 			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(contentdraft.FieldCreatedAt)
+			}
 			if _, exists := b.mutation.Kind(); exists {
 				s.SetIgnore(contentdraft.FieldKind)
 			}
@@ -2417,9 +2429,6 @@ func (u *ContentDraftUpsertBulk) UpdateNewValues() *ContentDraftUpsertBulk {
 			}
 			if _, exists := b.mutation.CampaignPostID(); exists {
 				s.SetIgnore(contentdraft.FieldCampaignPostID)
-			}
-			if _, exists := b.mutation.CreatedAt(); exists {
-				s.SetIgnore(contentdraft.FieldCreatedAt)
 			}
 		}
 	}))
@@ -2451,6 +2460,20 @@ func (u *ContentDraftUpsertBulk) Update(set func(*ContentDraftUpsert)) *ContentD
 		set(&ContentDraftUpsert{UpdateSet: update})
 	}))
 	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *ContentDraftUpsertBulk) SetUpdatedAt(v time.Time) *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *ContentDraftUpsertBulk) UpdateUpdatedAt() *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.UpdateUpdatedAt()
+	})
 }
 
 // SetTitle sets the "title" field.
@@ -3059,20 +3082,6 @@ func (u *ContentDraftUpsertBulk) UpdateUpdatedByUserID() *ContentDraftUpsertBulk
 func (u *ContentDraftUpsertBulk) ClearUpdatedByUserID() *ContentDraftUpsertBulk {
 	return u.Update(func(s *ContentDraftUpsert) {
 		s.ClearUpdatedByUserID()
-	})
-}
-
-// SetUpdatedAt sets the "updated_at" field.
-func (u *ContentDraftUpsertBulk) SetUpdatedAt(v time.Time) *ContentDraftUpsertBulk {
-	return u.Update(func(s *ContentDraftUpsert) {
-		s.SetUpdatedAt(v)
-	})
-}
-
-// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
-func (u *ContentDraftUpsertBulk) UpdateUpdatedAt() *ContentDraftUpsertBulk {
-	return u.Update(func(s *ContentDraftUpsert) {
-		s.UpdateUpdatedAt()
 	})
 }
 

@@ -5,6 +5,7 @@ package workspacecreditgrant
 import (
 	"time"
 
+	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
 )
 
@@ -15,6 +16,8 @@ const (
 	FieldID = "id"
 	// FieldOrganizationID holds the string denoting the organization_id field in the database.
 	FieldOrganizationID = "organizationId"
+	// FieldCreatedAt holds the string denoting the created_at field in the database.
+	FieldCreatedAt = "createdAt"
 	// FieldProvider holds the string denoting the provider field in the database.
 	FieldProvider = "provider"
 	// FieldReference holds the string denoting the reference field in the database.
@@ -23,8 +26,6 @@ const (
 	FieldCredits = "credits"
 	// FieldRemaining holds the string denoting the remaining field in the database.
 	FieldRemaining = "remaining"
-	// FieldCreatedAt holds the string denoting the created_at field in the database.
-	FieldCreatedAt = "createdAt"
 	// Table holds the table name of the workspacecreditgrant in the database.
 	Table = "workspace_credit_grant"
 )
@@ -33,11 +34,11 @@ const (
 var Columns = []string{
 	FieldID,
 	FieldOrganizationID,
+	FieldCreatedAt,
 	FieldProvider,
 	FieldReference,
 	FieldCredits,
 	FieldRemaining,
-	FieldCreatedAt,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -50,7 +51,13 @@ func ValidColumn(column string) bool {
 	return false
 }
 
+// Note that the variables below are initialized by the runtime
+// package on the initialization of the application. Therefore,
+// it should be imported in the main as follows:
+//
+//	import _ "github.com/PlaybookMediaLLC/screenshot-studio/services/ent/runtime"
 var (
+	Hooks [3]ent.Hook
 	// DefaultCreatedAt holds the default value on creation for the "created_at" field.
 	DefaultCreatedAt func() time.Time
 )
@@ -66,6 +73,11 @@ func ByID(opts ...sql.OrderTermOption) OrderOption {
 // ByOrganizationID orders the results by the organization_id field.
 func ByOrganizationID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldOrganizationID, opts...).ToFunc()
+}
+
+// ByCreatedAt orders the results by the created_at field.
+func ByCreatedAt(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldCreatedAt, opts...).ToFunc()
 }
 
 // ByProvider orders the results by the provider field.
@@ -86,9 +98,4 @@ func ByCredits(opts ...sql.OrderTermOption) OrderOption {
 // ByRemaining orders the results by the remaining field.
 func ByRemaining(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldRemaining, opts...).ToFunc()
-}
-
-// ByCreatedAt orders the results by the created_at field.
-func ByCreatedAt(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldCreatedAt, opts...).ToFunc()
 }

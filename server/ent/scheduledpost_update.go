@@ -31,6 +31,12 @@ func (_u *ScheduledPostUpdate) Where(ps ...predicate.ScheduledPost) *ScheduledPo
 	return _u
 }
 
+// SetUpdatedAt sets the "updated_at" field.
+func (_u *ScheduledPostUpdate) SetUpdatedAt(v time.Time) *ScheduledPostUpdate {
+	_u.mutation.SetUpdatedAt(v)
+	return _u
+}
+
 // SetThreadProgress sets the "thread_progress" field.
 func (_u *ScheduledPostUpdate) SetThreadProgress(v postoptions.ThreadProgress) *ScheduledPostUpdate {
 	_u.mutation.SetThreadProgress(v)
@@ -246,12 +252,6 @@ func (_u *ScheduledPostUpdate) AddXLinksStrippedCount(v int) *ScheduledPostUpdat
 	return _u
 }
 
-// SetUpdatedAt sets the "updated_at" field.
-func (_u *ScheduledPostUpdate) SetUpdatedAt(v time.Time) *ScheduledPostUpdate {
-	_u.mutation.SetUpdatedAt(v)
-	return _u
-}
-
 // AddAttemptIDs adds the "attempts" edge to the PublicationAttempt entity by IDs.
 func (_u *ScheduledPostUpdate) AddAttemptIDs(ids ...string) *ScheduledPostUpdate {
 	_u.mutation.AddAttemptIDs(ids...)
@@ -295,7 +295,9 @@ func (_u *ScheduledPostUpdate) RemoveAttempts(v ...*PublicationAttempt) *Schedul
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *ScheduledPostUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -322,11 +324,15 @@ func (_u *ScheduledPostUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *ScheduledPostUpdate) defaults() {
+func (_u *ScheduledPostUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if scheduledpost.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized scheduledpost.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := scheduledpost.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -359,6 +365,9 @@ func (_u *ScheduledPostUpdate) sqlSave(ctx context.Context) (_node int, err erro
 				ps[i](selector)
 			}
 		}
+	}
+	if value, ok := _u.mutation.UpdatedAt(); ok {
+		_spec.SetField(scheduledpost.FieldUpdatedAt, field.TypeTime, value)
 	}
 	if _u.mutation.VariantIDCleared() {
 		_spec.ClearField(scheduledpost.FieldVariantID, field.TypeString)
@@ -480,9 +489,6 @@ func (_u *ScheduledPostUpdate) sqlSave(ctx context.Context) (_node int, err erro
 	if value, ok := _u.mutation.AddedXLinksStrippedCount(); ok {
 		_spec.AddField(scheduledpost.FieldXLinksStrippedCount, field.TypeInt, value)
 	}
-	if value, ok := _u.mutation.UpdatedAt(); ok {
-		_spec.SetField(scheduledpost.FieldUpdatedAt, field.TypeTime, value)
-	}
 	if _u.mutation.AttemptsCleared() {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
@@ -548,6 +554,12 @@ type ScheduledPostUpdateOne struct {
 	hooks     []Hook
 	mutation  *ScheduledPostMutation
 	modifiers []func(*sql.UpdateBuilder)
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (_u *ScheduledPostUpdateOne) SetUpdatedAt(v time.Time) *ScheduledPostUpdateOne {
+	_u.mutation.SetUpdatedAt(v)
+	return _u
 }
 
 // SetThreadProgress sets the "thread_progress" field.
@@ -765,12 +777,6 @@ func (_u *ScheduledPostUpdateOne) AddXLinksStrippedCount(v int) *ScheduledPostUp
 	return _u
 }
 
-// SetUpdatedAt sets the "updated_at" field.
-func (_u *ScheduledPostUpdateOne) SetUpdatedAt(v time.Time) *ScheduledPostUpdateOne {
-	_u.mutation.SetUpdatedAt(v)
-	return _u
-}
-
 // AddAttemptIDs adds the "attempts" edge to the PublicationAttempt entity by IDs.
 func (_u *ScheduledPostUpdateOne) AddAttemptIDs(ids ...string) *ScheduledPostUpdateOne {
 	_u.mutation.AddAttemptIDs(ids...)
@@ -827,7 +833,9 @@ func (_u *ScheduledPostUpdateOne) Select(field string, fields ...string) *Schedu
 
 // Save executes the query and returns the updated ScheduledPost entity.
 func (_u *ScheduledPostUpdateOne) Save(ctx context.Context) (*ScheduledPost, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -854,11 +862,15 @@ func (_u *ScheduledPostUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *ScheduledPostUpdateOne) defaults() {
+func (_u *ScheduledPostUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if scheduledpost.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized scheduledpost.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := scheduledpost.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -908,6 +920,9 @@ func (_u *ScheduledPostUpdateOne) sqlSave(ctx context.Context) (_node *Scheduled
 				ps[i](selector)
 			}
 		}
+	}
+	if value, ok := _u.mutation.UpdatedAt(); ok {
+		_spec.SetField(scheduledpost.FieldUpdatedAt, field.TypeTime, value)
 	}
 	if _u.mutation.VariantIDCleared() {
 		_spec.ClearField(scheduledpost.FieldVariantID, field.TypeString)
@@ -1028,9 +1043,6 @@ func (_u *ScheduledPostUpdateOne) sqlSave(ctx context.Context) (_node *Scheduled
 	}
 	if value, ok := _u.mutation.AddedXLinksStrippedCount(); ok {
 		_spec.AddField(scheduledpost.FieldXLinksStrippedCount, field.TypeInt, value)
-	}
-	if value, ok := _u.mutation.UpdatedAt(); ok {
-		_spec.SetField(scheduledpost.FieldUpdatedAt, field.TypeTime, value)
 	}
 	if _u.mutation.AttemptsCleared() {
 		edge := &sqlgraph.EdgeSpec{

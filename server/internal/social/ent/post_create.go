@@ -31,6 +31,54 @@ type PostCreate struct {
 	conflict []sql.ConflictOption
 }
 
+// SetOrganizationID sets the "organization_id" field.
+func (_c *PostCreate) SetOrganizationID(v string) *PostCreate {
+	_c.mutation.SetOrganizationID(v)
+	return _c
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (_c *PostCreate) SetCreatedAt(v time.Time) *PostCreate {
+	_c.mutation.SetCreatedAt(v)
+	return _c
+}
+
+// SetNillableCreatedAt sets the "created_at" field if the given value is not nil.
+func (_c *PostCreate) SetNillableCreatedAt(v *time.Time) *PostCreate {
+	if v != nil {
+		_c.SetCreatedAt(*v)
+	}
+	return _c
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (_c *PostCreate) SetUpdatedAt(v time.Time) *PostCreate {
+	_c.mutation.SetUpdatedAt(v)
+	return _c
+}
+
+// SetNillableUpdatedAt sets the "updated_at" field if the given value is not nil.
+func (_c *PostCreate) SetNillableUpdatedAt(v *time.Time) *PostCreate {
+	if v != nil {
+		_c.SetUpdatedAt(*v)
+	}
+	return _c
+}
+
+// SetDeletedAt sets the "deleted_at" field.
+func (_c *PostCreate) SetDeletedAt(v time.Time) *PostCreate {
+	_c.mutation.SetDeletedAt(v)
+	return _c
+}
+
+// SetNillableDeletedAt sets the "deleted_at" field if the given value is not nil.
+func (_c *PostCreate) SetNillableDeletedAt(v *time.Time) *PostCreate {
+	if v != nil {
+		_c.SetDeletedAt(*v)
+	}
+	return _c
+}
+
 // SetState sets the "state" field.
 func (_c *PostCreate) SetState(v post.State) *PostCreate {
 	_c.mutation.SetState(v)
@@ -48,12 +96,6 @@ func (_c *PostCreate) SetNillableState(v *post.State) *PostCreate {
 // SetPublishDate sets the "publish_date" field.
 func (_c *PostCreate) SetPublishDate(v time.Time) *PostCreate {
 	_c.mutation.SetPublishDate(v)
-	return _c
-}
-
-// SetOrganizationID sets the "organization_id" field.
-func (_c *PostCreate) SetOrganizationID(v string) *PostCreate {
-	_c.mutation.SetOrganizationID(v)
 	return _c
 }
 
@@ -299,48 +341,6 @@ func (_c *PostCreate) SetNillableError(v *string) *PostCreate {
 	return _c
 }
 
-// SetCreatedAt sets the "created_at" field.
-func (_c *PostCreate) SetCreatedAt(v time.Time) *PostCreate {
-	_c.mutation.SetCreatedAt(v)
-	return _c
-}
-
-// SetNillableCreatedAt sets the "created_at" field if the given value is not nil.
-func (_c *PostCreate) SetNillableCreatedAt(v *time.Time) *PostCreate {
-	if v != nil {
-		_c.SetCreatedAt(*v)
-	}
-	return _c
-}
-
-// SetUpdatedAt sets the "updated_at" field.
-func (_c *PostCreate) SetUpdatedAt(v time.Time) *PostCreate {
-	_c.mutation.SetUpdatedAt(v)
-	return _c
-}
-
-// SetNillableUpdatedAt sets the "updated_at" field if the given value is not nil.
-func (_c *PostCreate) SetNillableUpdatedAt(v *time.Time) *PostCreate {
-	if v != nil {
-		_c.SetUpdatedAt(*v)
-	}
-	return _c
-}
-
-// SetDeletedAt sets the "deleted_at" field.
-func (_c *PostCreate) SetDeletedAt(v time.Time) *PostCreate {
-	_c.mutation.SetDeletedAt(v)
-	return _c
-}
-
-// SetNillableDeletedAt sets the "deleted_at" field if the given value is not nil.
-func (_c *PostCreate) SetNillableDeletedAt(v *time.Time) *PostCreate {
-	if v != nil {
-		_c.SetDeletedAt(*v)
-	}
-	return _c
-}
-
 // SetID sets the "id" field.
 func (_c *PostCreate) SetID(v string) *PostCreate {
 	_c.mutation.SetID(v)
@@ -467,7 +467,9 @@ func (_c *PostCreate) Mutation() *PostMutation {
 
 // Save creates the Post in the database.
 func (_c *PostCreate) Save(ctx context.Context) (*Post, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -494,7 +496,21 @@ func (_c *PostCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *PostCreate) defaults() {
+func (_c *PostCreate) defaults() error {
+	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if post.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized post.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
+		v := post.DefaultCreatedAt()
+		_c.mutation.SetCreatedAt(v)
+	}
+	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if post.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized post.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
+		v := post.DefaultUpdatedAt()
+		_c.mutation.SetUpdatedAt(v)
+	}
 	if _, ok := _c.mutation.State(); !ok {
 		v := post.DefaultState
 		_c.mutation.SetState(v)
@@ -511,22 +527,27 @@ func (_c *PostCreate) defaults() {
 		v := post.DefaultCreationMethod
 		_c.mutation.SetCreationMethod(v)
 	}
-	if _, ok := _c.mutation.CreatedAt(); !ok {
-		v := post.DefaultCreatedAt()
-		_c.mutation.SetCreatedAt(v)
-	}
-	if _, ok := _c.mutation.UpdatedAt(); !ok {
-		v := post.DefaultUpdatedAt()
-		_c.mutation.SetUpdatedAt(v)
-	}
 	if _, ok := _c.mutation.ID(); !ok {
+		if post.DefaultID == nil {
+			return fmt.Errorf("ent: uninitialized post.DefaultID (forgotten import ent/runtime?)")
+		}
 		v := post.DefaultID()
 		_c.mutation.SetID(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
 func (_c *PostCreate) check() error {
+	if _, ok := _c.mutation.OrganizationID(); !ok {
+		return &ValidationError{Name: "organization_id", err: errors.New(`ent: missing required field "Post.organization_id"`)}
+	}
+	if _, ok := _c.mutation.CreatedAt(); !ok {
+		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "Post.created_at"`)}
+	}
+	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		return &ValidationError{Name: "updated_at", err: errors.New(`ent: missing required field "Post.updated_at"`)}
+	}
 	if _, ok := _c.mutation.State(); !ok {
 		return &ValidationError{Name: "state", err: errors.New(`ent: missing required field "Post.state"`)}
 	}
@@ -537,9 +558,6 @@ func (_c *PostCreate) check() error {
 	}
 	if _, ok := _c.mutation.PublishDate(); !ok {
 		return &ValidationError{Name: "publish_date", err: errors.New(`ent: missing required field "Post.publish_date"`)}
-	}
-	if _, ok := _c.mutation.OrganizationID(); !ok {
-		return &ValidationError{Name: "organization_id", err: errors.New(`ent: missing required field "Post.organization_id"`)}
 	}
 	if _, ok := _c.mutation.IntegrationID(); !ok {
 		return &ValidationError{Name: "integration_id", err: errors.New(`ent: missing required field "Post.integration_id"`)}
@@ -568,12 +586,6 @@ func (_c *PostCreate) check() error {
 		if err := post.CreationMethodValidator(v); err != nil {
 			return &ValidationError{Name: "creation_method", err: fmt.Errorf(`ent: validator failed for field "Post.creation_method": %w`, err)}
 		}
-	}
-	if _, ok := _c.mutation.CreatedAt(); !ok {
-		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "Post.created_at"`)}
-	}
-	if _, ok := _c.mutation.UpdatedAt(); !ok {
-		return &ValidationError{Name: "updated_at", err: errors.New(`ent: missing required field "Post.updated_at"`)}
 	}
 	if len(_c.mutation.IntegrationIDs()) == 0 {
 		return &ValidationError{Name: "integration", err: errors.New(`ent: missing required edge "Post.integration"`)}
@@ -616,6 +628,18 @@ func (_c *PostCreate) createSpec() (*Post, *sqlgraph.CreateSpec) {
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
+	}
+	if value, ok := _c.mutation.CreatedAt(); ok {
+		_spec.SetField(post.FieldCreatedAt, field.TypeTime, value)
+		_node.CreatedAt = value
+	}
+	if value, ok := _c.mutation.UpdatedAt(); ok {
+		_spec.SetField(post.FieldUpdatedAt, field.TypeTime, value)
+		_node.UpdatedAt = value
+	}
+	if value, ok := _c.mutation.DeletedAt(); ok {
+		_spec.SetField(post.FieldDeletedAt, field.TypeTime, value)
+		_node.DeletedAt = &value
 	}
 	if value, ok := _c.mutation.State(); ok {
 		_spec.SetField(post.FieldState, field.TypeEnum, value)
@@ -680,18 +704,6 @@ func (_c *PostCreate) createSpec() (*Post, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.Error(); ok {
 		_spec.SetField(post.FieldError, field.TypeString, value)
 		_node.Error = &value
-	}
-	if value, ok := _c.mutation.CreatedAt(); ok {
-		_spec.SetField(post.FieldCreatedAt, field.TypeTime, value)
-		_node.CreatedAt = value
-	}
-	if value, ok := _c.mutation.UpdatedAt(); ok {
-		_spec.SetField(post.FieldUpdatedAt, field.TypeTime, value)
-		_node.UpdatedAt = value
-	}
-	if value, ok := _c.mutation.DeletedAt(); ok {
-		_spec.SetField(post.FieldDeletedAt, field.TypeTime, value)
-		_node.DeletedAt = &value
 	}
 	if nodes := _c.mutation.CommentsIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
@@ -886,7 +898,7 @@ func (_c *PostCreate) createSpec() (*Post, *sqlgraph.CreateSpec) {
 // of the `INSERT` statement. For example:
 //
 //	client.Post.Create().
-//		SetState(v).
+//		SetOrganizationID(v).
 //		OnConflict(
 //			// Update the row with the new values
 //			// the was proposed for insertion.
@@ -895,7 +907,7 @@ func (_c *PostCreate) createSpec() (*Post, *sqlgraph.CreateSpec) {
 //		// Override some of the fields with custom
 //		// update values.
 //		Update(func(u *ent.PostUpsert) {
-//			SetState(v+v).
+//			SetOrganizationID(v+v).
 //		}).
 //		Exec(ctx)
 func (_c *PostCreate) OnConflict(opts ...sql.ConflictOption) *PostUpsertOne {
@@ -931,6 +943,48 @@ type (
 	}
 )
 
+// SetOrganizationID sets the "organization_id" field.
+func (u *PostUpsert) SetOrganizationID(v string) *PostUpsert {
+	u.Set(post.FieldOrganizationID, v)
+	return u
+}
+
+// UpdateOrganizationID sets the "organization_id" field to the value that was provided on create.
+func (u *PostUpsert) UpdateOrganizationID() *PostUpsert {
+	u.SetExcluded(post.FieldOrganizationID)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *PostUpsert) SetUpdatedAt(v time.Time) *PostUpsert {
+	u.Set(post.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *PostUpsert) UpdateUpdatedAt() *PostUpsert {
+	u.SetExcluded(post.FieldUpdatedAt)
+	return u
+}
+
+// SetDeletedAt sets the "deleted_at" field.
+func (u *PostUpsert) SetDeletedAt(v time.Time) *PostUpsert {
+	u.Set(post.FieldDeletedAt, v)
+	return u
+}
+
+// UpdateDeletedAt sets the "deleted_at" field to the value that was provided on create.
+func (u *PostUpsert) UpdateDeletedAt() *PostUpsert {
+	u.SetExcluded(post.FieldDeletedAt)
+	return u
+}
+
+// ClearDeletedAt clears the value of the "deleted_at" field.
+func (u *PostUpsert) ClearDeletedAt() *PostUpsert {
+	u.SetNull(post.FieldDeletedAt)
+	return u
+}
+
 // SetState sets the "state" field.
 func (u *PostUpsert) SetState(v post.State) *PostUpsert {
 	u.Set(post.FieldState, v)
@@ -952,18 +1006,6 @@ func (u *PostUpsert) SetPublishDate(v time.Time) *PostUpsert {
 // UpdatePublishDate sets the "publish_date" field to the value that was provided on create.
 func (u *PostUpsert) UpdatePublishDate() *PostUpsert {
 	u.SetExcluded(post.FieldPublishDate)
-	return u
-}
-
-// SetOrganizationID sets the "organization_id" field.
-func (u *PostUpsert) SetOrganizationID(v string) *PostUpsert {
-	u.Set(post.FieldOrganizationID, v)
-	return u
-}
-
-// UpdateOrganizationID sets the "organization_id" field to the value that was provided on create.
-func (u *PostUpsert) UpdateOrganizationID() *PostUpsert {
-	u.SetExcluded(post.FieldOrganizationID)
 	return u
 }
 
@@ -1285,36 +1327,6 @@ func (u *PostUpsert) ClearError() *PostUpsert {
 	return u
 }
 
-// SetUpdatedAt sets the "updated_at" field.
-func (u *PostUpsert) SetUpdatedAt(v time.Time) *PostUpsert {
-	u.Set(post.FieldUpdatedAt, v)
-	return u
-}
-
-// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
-func (u *PostUpsert) UpdateUpdatedAt() *PostUpsert {
-	u.SetExcluded(post.FieldUpdatedAt)
-	return u
-}
-
-// SetDeletedAt sets the "deleted_at" field.
-func (u *PostUpsert) SetDeletedAt(v time.Time) *PostUpsert {
-	u.Set(post.FieldDeletedAt, v)
-	return u
-}
-
-// UpdateDeletedAt sets the "deleted_at" field to the value that was provided on create.
-func (u *PostUpsert) UpdateDeletedAt() *PostUpsert {
-	u.SetExcluded(post.FieldDeletedAt)
-	return u
-}
-
-// ClearDeletedAt clears the value of the "deleted_at" field.
-func (u *PostUpsert) ClearDeletedAt() *PostUpsert {
-	u.SetNull(post.FieldDeletedAt)
-	return u
-}
-
 // UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
 // Using this option is equivalent to using:
 //
@@ -1366,6 +1378,55 @@ func (u *PostUpsertOne) Update(set func(*PostUpsert)) *PostUpsertOne {
 	return u
 }
 
+// SetOrganizationID sets the "organization_id" field.
+func (u *PostUpsertOne) SetOrganizationID(v string) *PostUpsertOne {
+	return u.Update(func(s *PostUpsert) {
+		s.SetOrganizationID(v)
+	})
+}
+
+// UpdateOrganizationID sets the "organization_id" field to the value that was provided on create.
+func (u *PostUpsertOne) UpdateOrganizationID() *PostUpsertOne {
+	return u.Update(func(s *PostUpsert) {
+		s.UpdateOrganizationID()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *PostUpsertOne) SetUpdatedAt(v time.Time) *PostUpsertOne {
+	return u.Update(func(s *PostUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *PostUpsertOne) UpdateUpdatedAt() *PostUpsertOne {
+	return u.Update(func(s *PostUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// SetDeletedAt sets the "deleted_at" field.
+func (u *PostUpsertOne) SetDeletedAt(v time.Time) *PostUpsertOne {
+	return u.Update(func(s *PostUpsert) {
+		s.SetDeletedAt(v)
+	})
+}
+
+// UpdateDeletedAt sets the "deleted_at" field to the value that was provided on create.
+func (u *PostUpsertOne) UpdateDeletedAt() *PostUpsertOne {
+	return u.Update(func(s *PostUpsert) {
+		s.UpdateDeletedAt()
+	})
+}
+
+// ClearDeletedAt clears the value of the "deleted_at" field.
+func (u *PostUpsertOne) ClearDeletedAt() *PostUpsertOne {
+	return u.Update(func(s *PostUpsert) {
+		s.ClearDeletedAt()
+	})
+}
+
 // SetState sets the "state" field.
 func (u *PostUpsertOne) SetState(v post.State) *PostUpsertOne {
 	return u.Update(func(s *PostUpsert) {
@@ -1391,20 +1452,6 @@ func (u *PostUpsertOne) SetPublishDate(v time.Time) *PostUpsertOne {
 func (u *PostUpsertOne) UpdatePublishDate() *PostUpsertOne {
 	return u.Update(func(s *PostUpsert) {
 		s.UpdatePublishDate()
-	})
-}
-
-// SetOrganizationID sets the "organization_id" field.
-func (u *PostUpsertOne) SetOrganizationID(v string) *PostUpsertOne {
-	return u.Update(func(s *PostUpsert) {
-		s.SetOrganizationID(v)
-	})
-}
-
-// UpdateOrganizationID sets the "organization_id" field to the value that was provided on create.
-func (u *PostUpsertOne) UpdateOrganizationID() *PostUpsertOne {
-	return u.Update(func(s *PostUpsert) {
-		s.UpdateOrganizationID()
 	})
 }
 
@@ -1779,41 +1826,6 @@ func (u *PostUpsertOne) ClearError() *PostUpsertOne {
 	})
 }
 
-// SetUpdatedAt sets the "updated_at" field.
-func (u *PostUpsertOne) SetUpdatedAt(v time.Time) *PostUpsertOne {
-	return u.Update(func(s *PostUpsert) {
-		s.SetUpdatedAt(v)
-	})
-}
-
-// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
-func (u *PostUpsertOne) UpdateUpdatedAt() *PostUpsertOne {
-	return u.Update(func(s *PostUpsert) {
-		s.UpdateUpdatedAt()
-	})
-}
-
-// SetDeletedAt sets the "deleted_at" field.
-func (u *PostUpsertOne) SetDeletedAt(v time.Time) *PostUpsertOne {
-	return u.Update(func(s *PostUpsert) {
-		s.SetDeletedAt(v)
-	})
-}
-
-// UpdateDeletedAt sets the "deleted_at" field to the value that was provided on create.
-func (u *PostUpsertOne) UpdateDeletedAt() *PostUpsertOne {
-	return u.Update(func(s *PostUpsert) {
-		s.UpdateDeletedAt()
-	})
-}
-
-// ClearDeletedAt clears the value of the "deleted_at" field.
-func (u *PostUpsertOne) ClearDeletedAt() *PostUpsertOne {
-	return u.Update(func(s *PostUpsert) {
-		s.ClearDeletedAt()
-	})
-}
-
 // Exec executes the query.
 func (u *PostUpsertOne) Exec(ctx context.Context) error {
 	if len(u.create.conflict) == 0 {
@@ -1950,7 +1962,7 @@ func (_c *PostCreateBulk) ExecX(ctx context.Context) {
 //		// Override some of the fields with custom
 //		// update values.
 //		Update(func(u *ent.PostUpsert) {
-//			SetState(v+v).
+//			SetOrganizationID(v+v).
 //		}).
 //		Exec(ctx)
 func (_c *PostCreateBulk) OnConflict(opts ...sql.ConflictOption) *PostUpsertBulk {
@@ -2032,6 +2044,55 @@ func (u *PostUpsertBulk) Update(set func(*PostUpsert)) *PostUpsertBulk {
 	return u
 }
 
+// SetOrganizationID sets the "organization_id" field.
+func (u *PostUpsertBulk) SetOrganizationID(v string) *PostUpsertBulk {
+	return u.Update(func(s *PostUpsert) {
+		s.SetOrganizationID(v)
+	})
+}
+
+// UpdateOrganizationID sets the "organization_id" field to the value that was provided on create.
+func (u *PostUpsertBulk) UpdateOrganizationID() *PostUpsertBulk {
+	return u.Update(func(s *PostUpsert) {
+		s.UpdateOrganizationID()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *PostUpsertBulk) SetUpdatedAt(v time.Time) *PostUpsertBulk {
+	return u.Update(func(s *PostUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *PostUpsertBulk) UpdateUpdatedAt() *PostUpsertBulk {
+	return u.Update(func(s *PostUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// SetDeletedAt sets the "deleted_at" field.
+func (u *PostUpsertBulk) SetDeletedAt(v time.Time) *PostUpsertBulk {
+	return u.Update(func(s *PostUpsert) {
+		s.SetDeletedAt(v)
+	})
+}
+
+// UpdateDeletedAt sets the "deleted_at" field to the value that was provided on create.
+func (u *PostUpsertBulk) UpdateDeletedAt() *PostUpsertBulk {
+	return u.Update(func(s *PostUpsert) {
+		s.UpdateDeletedAt()
+	})
+}
+
+// ClearDeletedAt clears the value of the "deleted_at" field.
+func (u *PostUpsertBulk) ClearDeletedAt() *PostUpsertBulk {
+	return u.Update(func(s *PostUpsert) {
+		s.ClearDeletedAt()
+	})
+}
+
 // SetState sets the "state" field.
 func (u *PostUpsertBulk) SetState(v post.State) *PostUpsertBulk {
 	return u.Update(func(s *PostUpsert) {
@@ -2057,20 +2118,6 @@ func (u *PostUpsertBulk) SetPublishDate(v time.Time) *PostUpsertBulk {
 func (u *PostUpsertBulk) UpdatePublishDate() *PostUpsertBulk {
 	return u.Update(func(s *PostUpsert) {
 		s.UpdatePublishDate()
-	})
-}
-
-// SetOrganizationID sets the "organization_id" field.
-func (u *PostUpsertBulk) SetOrganizationID(v string) *PostUpsertBulk {
-	return u.Update(func(s *PostUpsert) {
-		s.SetOrganizationID(v)
-	})
-}
-
-// UpdateOrganizationID sets the "organization_id" field to the value that was provided on create.
-func (u *PostUpsertBulk) UpdateOrganizationID() *PostUpsertBulk {
-	return u.Update(func(s *PostUpsert) {
-		s.UpdateOrganizationID()
 	})
 }
 
@@ -2442,41 +2489,6 @@ func (u *PostUpsertBulk) UpdateError() *PostUpsertBulk {
 func (u *PostUpsertBulk) ClearError() *PostUpsertBulk {
 	return u.Update(func(s *PostUpsert) {
 		s.ClearError()
-	})
-}
-
-// SetUpdatedAt sets the "updated_at" field.
-func (u *PostUpsertBulk) SetUpdatedAt(v time.Time) *PostUpsertBulk {
-	return u.Update(func(s *PostUpsert) {
-		s.SetUpdatedAt(v)
-	})
-}
-
-// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
-func (u *PostUpsertBulk) UpdateUpdatedAt() *PostUpsertBulk {
-	return u.Update(func(s *PostUpsert) {
-		s.UpdateUpdatedAt()
-	})
-}
-
-// SetDeletedAt sets the "deleted_at" field.
-func (u *PostUpsertBulk) SetDeletedAt(v time.Time) *PostUpsertBulk {
-	return u.Update(func(s *PostUpsert) {
-		s.SetDeletedAt(v)
-	})
-}
-
-// UpdateDeletedAt sets the "deleted_at" field to the value that was provided on create.
-func (u *PostUpsertBulk) UpdateDeletedAt() *PostUpsertBulk {
-	return u.Update(func(s *PostUpsert) {
-		s.UpdateDeletedAt()
-	})
-}
-
-// ClearDeletedAt clears the value of the "deleted_at" field.
-func (u *PostUpsertBulk) ClearDeletedAt() *PostUpsertBulk {
-	return u.Update(func(s *PostUpsert) {
-		s.ClearDeletedAt()
 	})
 }
 

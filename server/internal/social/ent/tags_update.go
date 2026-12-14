@@ -31,6 +31,46 @@ func (_u *TagsUpdate) Where(ps ...predicate.Tags) *TagsUpdate {
 	return _u
 }
 
+// SetOrgID sets the "org_id" field.
+func (_u *TagsUpdate) SetOrgID(v string) *TagsUpdate {
+	_u.mutation.SetOrgID(v)
+	return _u
+}
+
+// SetNillableOrgID sets the "org_id" field if the given value is not nil.
+func (_u *TagsUpdate) SetNillableOrgID(v *string) *TagsUpdate {
+	if v != nil {
+		_u.SetOrgID(*v)
+	}
+	return _u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (_u *TagsUpdate) SetUpdatedAt(v time.Time) *TagsUpdate {
+	_u.mutation.SetUpdatedAt(v)
+	return _u
+}
+
+// SetDeletedAt sets the "deleted_at" field.
+func (_u *TagsUpdate) SetDeletedAt(v time.Time) *TagsUpdate {
+	_u.mutation.SetDeletedAt(v)
+	return _u
+}
+
+// SetNillableDeletedAt sets the "deleted_at" field if the given value is not nil.
+func (_u *TagsUpdate) SetNillableDeletedAt(v *time.Time) *TagsUpdate {
+	if v != nil {
+		_u.SetDeletedAt(*v)
+	}
+	return _u
+}
+
+// ClearDeletedAt clears the value of the "deleted_at" field.
+func (_u *TagsUpdate) ClearDeletedAt() *TagsUpdate {
+	_u.mutation.ClearDeletedAt()
+	return _u
+}
+
 // SetName sets the "name" field.
 func (_u *TagsUpdate) SetName(v string) *TagsUpdate {
 	_u.mutation.SetName(v)
@@ -56,46 +96,6 @@ func (_u *TagsUpdate) SetNillableColor(v *string) *TagsUpdate {
 	if v != nil {
 		_u.SetColor(*v)
 	}
-	return _u
-}
-
-// SetOrgID sets the "org_id" field.
-func (_u *TagsUpdate) SetOrgID(v string) *TagsUpdate {
-	_u.mutation.SetOrgID(v)
-	return _u
-}
-
-// SetNillableOrgID sets the "org_id" field if the given value is not nil.
-func (_u *TagsUpdate) SetNillableOrgID(v *string) *TagsUpdate {
-	if v != nil {
-		_u.SetOrgID(*v)
-	}
-	return _u
-}
-
-// SetDeletedAt sets the "deleted_at" field.
-func (_u *TagsUpdate) SetDeletedAt(v time.Time) *TagsUpdate {
-	_u.mutation.SetDeletedAt(v)
-	return _u
-}
-
-// SetNillableDeletedAt sets the "deleted_at" field if the given value is not nil.
-func (_u *TagsUpdate) SetNillableDeletedAt(v *time.Time) *TagsUpdate {
-	if v != nil {
-		_u.SetDeletedAt(*v)
-	}
-	return _u
-}
-
-// ClearDeletedAt clears the value of the "deleted_at" field.
-func (_u *TagsUpdate) ClearDeletedAt() *TagsUpdate {
-	_u.mutation.ClearDeletedAt()
-	return _u
-}
-
-// SetUpdatedAt sets the "updated_at" field.
-func (_u *TagsUpdate) SetUpdatedAt(v time.Time) *TagsUpdate {
-	_u.mutation.SetUpdatedAt(v)
 	return _u
 }
 
@@ -159,7 +159,9 @@ func (_u *TagsUpdate) RemovePostList(v ...*Post) *TagsUpdate {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *TagsUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -186,11 +188,15 @@ func (_u *TagsUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *TagsUpdate) defaults() {
+func (_u *TagsUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if tags.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized tags.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := tags.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -219,11 +225,8 @@ func (_u *TagsUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			}
 		}
 	}
-	if value, ok := _u.mutation.Name(); ok {
-		_spec.SetField(tags.FieldName, field.TypeString, value)
-	}
-	if value, ok := _u.mutation.Color(); ok {
-		_spec.SetField(tags.FieldColor, field.TypeString, value)
+	if value, ok := _u.mutation.UpdatedAt(); ok {
+		_spec.SetField(tags.FieldUpdatedAt, field.TypeTime, value)
 	}
 	if value, ok := _u.mutation.DeletedAt(); ok {
 		_spec.SetField(tags.FieldDeletedAt, field.TypeTime, value)
@@ -231,8 +234,11 @@ func (_u *TagsUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if _u.mutation.DeletedAtCleared() {
 		_spec.ClearField(tags.FieldDeletedAt, field.TypeTime)
 	}
-	if value, ok := _u.mutation.UpdatedAt(); ok {
-		_spec.SetField(tags.FieldUpdatedAt, field.TypeTime, value)
+	if value, ok := _u.mutation.Name(); ok {
+		_spec.SetField(tags.FieldName, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.Color(); ok {
+		_spec.SetField(tags.FieldColor, field.TypeString, value)
 	}
 	if _u.mutation.OrganizationCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -342,6 +348,46 @@ type TagsUpdateOne struct {
 	modifiers []func(*sql.UpdateBuilder)
 }
 
+// SetOrgID sets the "org_id" field.
+func (_u *TagsUpdateOne) SetOrgID(v string) *TagsUpdateOne {
+	_u.mutation.SetOrgID(v)
+	return _u
+}
+
+// SetNillableOrgID sets the "org_id" field if the given value is not nil.
+func (_u *TagsUpdateOne) SetNillableOrgID(v *string) *TagsUpdateOne {
+	if v != nil {
+		_u.SetOrgID(*v)
+	}
+	return _u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (_u *TagsUpdateOne) SetUpdatedAt(v time.Time) *TagsUpdateOne {
+	_u.mutation.SetUpdatedAt(v)
+	return _u
+}
+
+// SetDeletedAt sets the "deleted_at" field.
+func (_u *TagsUpdateOne) SetDeletedAt(v time.Time) *TagsUpdateOne {
+	_u.mutation.SetDeletedAt(v)
+	return _u
+}
+
+// SetNillableDeletedAt sets the "deleted_at" field if the given value is not nil.
+func (_u *TagsUpdateOne) SetNillableDeletedAt(v *time.Time) *TagsUpdateOne {
+	if v != nil {
+		_u.SetDeletedAt(*v)
+	}
+	return _u
+}
+
+// ClearDeletedAt clears the value of the "deleted_at" field.
+func (_u *TagsUpdateOne) ClearDeletedAt() *TagsUpdateOne {
+	_u.mutation.ClearDeletedAt()
+	return _u
+}
+
 // SetName sets the "name" field.
 func (_u *TagsUpdateOne) SetName(v string) *TagsUpdateOne {
 	_u.mutation.SetName(v)
@@ -367,46 +413,6 @@ func (_u *TagsUpdateOne) SetNillableColor(v *string) *TagsUpdateOne {
 	if v != nil {
 		_u.SetColor(*v)
 	}
-	return _u
-}
-
-// SetOrgID sets the "org_id" field.
-func (_u *TagsUpdateOne) SetOrgID(v string) *TagsUpdateOne {
-	_u.mutation.SetOrgID(v)
-	return _u
-}
-
-// SetNillableOrgID sets the "org_id" field if the given value is not nil.
-func (_u *TagsUpdateOne) SetNillableOrgID(v *string) *TagsUpdateOne {
-	if v != nil {
-		_u.SetOrgID(*v)
-	}
-	return _u
-}
-
-// SetDeletedAt sets the "deleted_at" field.
-func (_u *TagsUpdateOne) SetDeletedAt(v time.Time) *TagsUpdateOne {
-	_u.mutation.SetDeletedAt(v)
-	return _u
-}
-
-// SetNillableDeletedAt sets the "deleted_at" field if the given value is not nil.
-func (_u *TagsUpdateOne) SetNillableDeletedAt(v *time.Time) *TagsUpdateOne {
-	if v != nil {
-		_u.SetDeletedAt(*v)
-	}
-	return _u
-}
-
-// ClearDeletedAt clears the value of the "deleted_at" field.
-func (_u *TagsUpdateOne) ClearDeletedAt() *TagsUpdateOne {
-	_u.mutation.ClearDeletedAt()
-	return _u
-}
-
-// SetUpdatedAt sets the "updated_at" field.
-func (_u *TagsUpdateOne) SetUpdatedAt(v time.Time) *TagsUpdateOne {
-	_u.mutation.SetUpdatedAt(v)
 	return _u
 }
 
@@ -483,7 +489,9 @@ func (_u *TagsUpdateOne) Select(field string, fields ...string) *TagsUpdateOne {
 
 // Save executes the query and returns the updated Tags entity.
 func (_u *TagsUpdateOne) Save(ctx context.Context) (*Tags, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -510,11 +518,15 @@ func (_u *TagsUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *TagsUpdateOne) defaults() {
+func (_u *TagsUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if tags.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized tags.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := tags.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -560,11 +572,8 @@ func (_u *TagsUpdateOne) sqlSave(ctx context.Context) (_node *Tags, err error) {
 			}
 		}
 	}
-	if value, ok := _u.mutation.Name(); ok {
-		_spec.SetField(tags.FieldName, field.TypeString, value)
-	}
-	if value, ok := _u.mutation.Color(); ok {
-		_spec.SetField(tags.FieldColor, field.TypeString, value)
+	if value, ok := _u.mutation.UpdatedAt(); ok {
+		_spec.SetField(tags.FieldUpdatedAt, field.TypeTime, value)
 	}
 	if value, ok := _u.mutation.DeletedAt(); ok {
 		_spec.SetField(tags.FieldDeletedAt, field.TypeTime, value)
@@ -572,8 +581,11 @@ func (_u *TagsUpdateOne) sqlSave(ctx context.Context) (_node *Tags, err error) {
 	if _u.mutation.DeletedAtCleared() {
 		_spec.ClearField(tags.FieldDeletedAt, field.TypeTime)
 	}
-	if value, ok := _u.mutation.UpdatedAt(); ok {
-		_spec.SetField(tags.FieldUpdatedAt, field.TypeTime, value)
+	if value, ok := _u.mutation.Name(); ok {
+		_spec.SetField(tags.FieldName, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.Color(); ok {
+		_spec.SetField(tags.FieldColor, field.TypeString, value)
 	}
 	if _u.mutation.OrganizationCleared() {
 		edge := &sqlgraph.EdgeSpec{

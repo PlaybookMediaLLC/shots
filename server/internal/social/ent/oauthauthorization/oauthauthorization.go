@@ -5,6 +5,7 @@ package oauthauthorization
 import (
 	"time"
 
+	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 )
@@ -14,12 +15,16 @@ const (
 	Label = "oauth_authorization"
 	// FieldID holds the string denoting the id field in the database.
 	FieldID = "id"
+	// FieldOrganizationID holds the string denoting the organization_id field in the database.
+	FieldOrganizationID = "organizationId"
+	// FieldCreatedAt holds the string denoting the created_at field in the database.
+	FieldCreatedAt = "createdAt"
+	// FieldUpdatedAt holds the string denoting the updated_at field in the database.
+	FieldUpdatedAt = "updatedAt"
 	// FieldOauthAppID holds the string denoting the oauth_app_id field in the database.
 	FieldOauthAppID = "oauthAppId"
 	// FieldUserID holds the string denoting the user_id field in the database.
 	FieldUserID = "userId"
-	// FieldOrganizationID holds the string denoting the organization_id field in the database.
-	FieldOrganizationID = "organizationId"
 	// FieldAccessToken holds the string denoting the access_token field in the database.
 	FieldAccessToken = "accessToken"
 	// FieldAuthorizationCode holds the string denoting the authorization_code field in the database.
@@ -34,10 +39,6 @@ const (
 	FieldRedirectURI = "redirectUri"
 	// FieldRevokedAt holds the string denoting the revoked_at field in the database.
 	FieldRevokedAt = "revokedAt"
-	// FieldCreatedAt holds the string denoting the created_at field in the database.
-	FieldCreatedAt = "createdAt"
-	// FieldUpdatedAt holds the string denoting the updated_at field in the database.
-	FieldUpdatedAt = "updatedAt"
 	// EdgeOauthApp holds the string denoting the oauthapp edge name in mutations.
 	EdgeOauthApp = "oauthApp"
 	// EdgeUser holds the string denoting the user edge name in mutations.
@@ -72,9 +73,11 @@ const (
 // Columns holds all SQL columns for oauthauthorization fields.
 var Columns = []string{
 	FieldID,
+	FieldOrganizationID,
+	FieldCreatedAt,
+	FieldUpdatedAt,
 	FieldOauthAppID,
 	FieldUserID,
-	FieldOrganizationID,
 	FieldAccessToken,
 	FieldAuthorizationCode,
 	FieldCodeExpiresAt,
@@ -82,8 +85,6 @@ var Columns = []string{
 	FieldCodeChallengeMethod,
 	FieldRedirectURI,
 	FieldRevokedAt,
-	FieldCreatedAt,
-	FieldUpdatedAt,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -96,7 +97,13 @@ func ValidColumn(column string) bool {
 	return false
 }
 
+// Note that the variables below are initialized by the runtime
+// package on the initialization of the application. Therefore,
+// it should be imported in the main as follows:
+//
+//	import _ "github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/runtime"
 var (
+	Hooks [2]ent.Hook
 	// DefaultCreatedAt holds the default value on creation for the "created_at" field.
 	DefaultCreatedAt func() time.Time
 	// DefaultUpdatedAt holds the default value on creation for the "updated_at" field.
@@ -115,6 +122,21 @@ func ByID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldID, opts...).ToFunc()
 }
 
+// ByOrganizationID orders the results by the organization_id field.
+func ByOrganizationID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldOrganizationID, opts...).ToFunc()
+}
+
+// ByCreatedAt orders the results by the created_at field.
+func ByCreatedAt(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldCreatedAt, opts...).ToFunc()
+}
+
+// ByUpdatedAt orders the results by the updated_at field.
+func ByUpdatedAt(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldUpdatedAt, opts...).ToFunc()
+}
+
 // ByOauthAppID orders the results by the oauth_app_id field.
 func ByOauthAppID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldOauthAppID, opts...).ToFunc()
@@ -123,11 +145,6 @@ func ByOauthAppID(opts ...sql.OrderTermOption) OrderOption {
 // ByUserID orders the results by the user_id field.
 func ByUserID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldUserID, opts...).ToFunc()
-}
-
-// ByOrganizationID orders the results by the organization_id field.
-func ByOrganizationID(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldOrganizationID, opts...).ToFunc()
 }
 
 // ByAccessToken orders the results by the access_token field.
@@ -163,16 +180,6 @@ func ByRedirectURI(opts ...sql.OrderTermOption) OrderOption {
 // ByRevokedAt orders the results by the revoked_at field.
 func ByRevokedAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldRevokedAt, opts...).ToFunc()
-}
-
-// ByCreatedAt orders the results by the created_at field.
-func ByCreatedAt(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldCreatedAt, opts...).ToFunc()
-}
-
-// ByUpdatedAt orders the results by the updated_at field.
-func ByUpdatedAt(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldUpdatedAt, opts...).ToFunc()
 }
 
 // ByOauthAppField orders the results by oauthApp field.

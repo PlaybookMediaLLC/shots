@@ -2,7 +2,3855 @@
 
 package runtime
 
-// The schema-stitching logic is generated in github.com/PlaybookMediaLLC/screenshot-studio/services/ent/runtime.go
+import (
+	"encoding/json"
+	"time"
+
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/accountdeletionrequest"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/agentauthorization"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/analyticsaccount"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/analyticspost"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/analyticssnapshot"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/apikey"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/approval"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/asset"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/assistantthread"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/attributionevent"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/audiencesubscriber"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/auditdrain"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/auditdraindelivery"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/auditlog"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/auditoutbox"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/auditretentionpolicy"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/billingentitlementevent"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/brandkit"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/brandprofile"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/calendarmutation"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/calendarnote"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaign"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaignasset"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaignplan"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaignpost"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaignrevision"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/captureactioncache"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/captureattempt"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/captureauthattempt"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/captureauthrecipeversion"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/captureemailauthconfig"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/captureinboundreceipt"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/capturejob"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/capturequalityreport"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/capturerecipe"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/channelconnection"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/claimpathbinding"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/claimsupport"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/claimsupportset"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/claimverification"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/communicationattempt"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/communicationrecipient"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentangle"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentbatch"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentbatchitem"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentbatchrun"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentdraft"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentdraftfinisher"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentdraftrevision"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentdraftsettings"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentdrafttag"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentpillar"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/conversation"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/conversationmessage"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/creativetemplate"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/creativevariant"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/crossaccountquote"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/customercommunication"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/deploymentevent"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/design"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/docsourceconnection"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/docsyncbinding"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/docsyncconflict"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/docsyncidempotency"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/docsyncitem"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/engagementopportunity"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/engagementtopic"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/enrichmentrecord"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/evidenceclearance"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/evidencesource"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/evidenceversion"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/featureflagsource"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/frontendactivation"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/frontendobservation"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/frontendsource"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/githubdeliveryrecovery"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/githubinstallation"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/githubinstallstart"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/githubobservation"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/githubproductionpolicy"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/githubrecoveryscan"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/growthbrief"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/idealcustomerprofile"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/integrationconnection"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/invitation"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitartifactclaim"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitartifactrevision"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitexport"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitmember"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitreviewdecision"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitrevision"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitsourcepin"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/launchrun"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/launchrunstep"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/member"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/onboardingrun"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/organization"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/organizationenterprisesettings"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/outboxevent"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/pageknowledge"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/permissiongroup"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformappconnection"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformautodmcampaign"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformautodmdelivery"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformcapturesecret"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformcreativeset"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformcreativesetversion"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformdraftimport"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformenvironmentprofile"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformfounderhubdevice"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformfounderhubdevicecommand"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformfounderhubrevision"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformfounderhubsettings"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformfounderhubtemplate"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformfounderhubuser"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformnotificationdelivery"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformnotificationinbox"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformnotificationpolicy"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformnotificationpreference"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformnotificationseenaction"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformsignupsource"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformslackconnection"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformslackinstallation"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformslackpersonalconnection"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformsocialobservation"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformworkspacecreation"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/postautomationrun"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/postdeletion"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/privaterunnernode"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/productprofile"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/productsurface"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/project"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/projectversion"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/publicationattempt"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/readinesscommandreceipt"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/release"
+	entreleaseautomation "github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releaseautomation"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releaseautomationexecutor"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releaseautomationnode"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releaseautomationrun"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releaseautomationversion"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releaseclaim"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releaseclaimversion"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releasedocument"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releaseevidence"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releasekit"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releaselineage"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releaselineagebinding"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releasequalification"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releasequalificationasset"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releasequalificationdecision"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releasequalificationsource"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releasereadiness"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releasesourcebinding"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releasesourceevent"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releasesourceobservation"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releasespec"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/scheduledpost"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/schema"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/screenshotcache"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/session"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/sharelink"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/shortlink"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/socialinboxreply"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/socialoauthstart"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/socialset"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/socialsetwritingsample"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/socialtenantbinding"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/sourceapp"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/sourcechange"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/storepublishingcredential"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/storereview"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/storereviewcomment"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/supportaccessgrant"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/surfacecapture"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/swipeitem"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/user"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/userautomationemaillog"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/userpreference"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/videotranscodejob"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/voiceaudiorun"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/voicecommand"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/voicemembersettings"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/voicenote"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/voicesettings"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/voicetranscriptrevision"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/webhookdelivery"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/webhookdeliveryattempt"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/webhooksubscription"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/weeklydigestconfig"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/weeklydigestrun"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/workspaceaddon"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/workspacecreditgrant"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/workspacedeletion"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/workspaceentitlement"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/workspacegithubinstallation"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/workspacesettings"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/xlinkpostusage"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/draftdoc"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/profile"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/releaseautomation"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/releasenotes"
+)
+
+// The init function reads all schema descriptors with runtime code
+// (default values, validators, hooks and policies) and stitches it
+// to their package variables.
+func init() {
+	accountdeletionrequestFields := schema.AccountDeletionRequest{}.Fields()
+	_ = accountdeletionrequestFields
+	// accountdeletionrequestDescRequestedAt is the schema descriptor for requested_at field.
+	accountdeletionrequestDescRequestedAt := accountdeletionrequestFields[3].Descriptor()
+	// accountdeletionrequest.DefaultRequestedAt holds the default value on creation for the requested_at field.
+	accountdeletionrequest.DefaultRequestedAt = accountdeletionrequestDescRequestedAt.Default.(func() time.Time)
+	agentauthorizationFields := schema.AgentAuthorization{}.Fields()
+	_ = agentauthorizationFields
+	// agentauthorizationDescCreatedAt is the schema descriptor for created_at field.
+	agentauthorizationDescCreatedAt := agentauthorizationFields[15].Descriptor()
+	// agentauthorization.DefaultCreatedAt holds the default value on creation for the created_at field.
+	agentauthorization.DefaultCreatedAt = agentauthorizationDescCreatedAt.Default.(func() time.Time)
+	analyticsaccountFields := schema.AnalyticsAccount{}.Fields()
+	_ = analyticsaccountFields
+	// analyticsaccountDescVersion is the schema descriptor for version field.
+	analyticsaccountDescVersion := analyticsaccountFields[2].Descriptor()
+	// analyticsaccount.DefaultVersion holds the default value on creation for the version field.
+	analyticsaccount.DefaultVersion = analyticsaccountDescVersion.Default.(int)
+	// analyticsaccountDescNextCheckAt is the schema descriptor for next_check_at field.
+	analyticsaccountDescNextCheckAt := analyticsaccountFields[5].Descriptor()
+	// analyticsaccount.DefaultNextCheckAt holds the default value on creation for the next_check_at field.
+	analyticsaccount.DefaultNextCheckAt = analyticsaccountDescNextCheckAt.Default.(func() time.Time)
+	// analyticsaccountDescGoal is the schema descriptor for goal field.
+	analyticsaccountDescGoal := analyticsaccountFields[8].Descriptor()
+	// analyticsaccount.DefaultGoal holds the default value on creation for the goal field.
+	analyticsaccount.DefaultGoal = analyticsaccountDescGoal.Default.(map[string]interface{})
+	analyticspostFields := schema.AnalyticsPost{}.Fields()
+	_ = analyticspostFields
+	// analyticspostDescThreadPosition is the schema descriptor for thread_position field.
+	analyticspostDescThreadPosition := analyticspostFields[7].Descriptor()
+	// analyticspost.DefaultThreadPosition holds the default value on creation for the thread_position field.
+	analyticspost.DefaultThreadPosition = analyticspostDescThreadPosition.Default.(int)
+	// analyticspostDescIsReply is the schema descriptor for is_reply field.
+	analyticspostDescIsReply := analyticspostFields[8].Descriptor()
+	// analyticspost.DefaultIsReply holds the default value on creation for the is_reply field.
+	analyticspost.DefaultIsReply = analyticspostDescIsReply.Default.(bool)
+	// analyticspostDescExcerpt is the schema descriptor for excerpt field.
+	analyticspostDescExcerpt := analyticspostFields[9].Descriptor()
+	// analyticspost.DefaultExcerpt holds the default value on creation for the excerpt field.
+	analyticspost.DefaultExcerpt = analyticspostDescExcerpt.Default.(string)
+	// analyticspostDescURL is the schema descriptor for url field.
+	analyticspostDescURL := analyticspostFields[10].Descriptor()
+	// analyticspost.DefaultURL holds the default value on creation for the url field.
+	analyticspost.DefaultURL = analyticspostDescURL.Default.(string)
+	// analyticspostDescDiscoveredAt is the schema descriptor for discovered_at field.
+	analyticspostDescDiscoveredAt := analyticspostFields[12].Descriptor()
+	// analyticspost.DefaultDiscoveredAt holds the default value on creation for the discovered_at field.
+	analyticspost.DefaultDiscoveredAt = analyticspostDescDiscoveredAt.Default.(func() time.Time)
+	// analyticspostDescNextCheckAt is the schema descriptor for next_check_at field.
+	analyticspostDescNextCheckAt := analyticspostFields[14].Descriptor()
+	// analyticspost.DefaultNextCheckAt holds the default value on creation for the next_check_at field.
+	analyticspost.DefaultNextCheckAt = analyticspostDescNextCheckAt.Default.(func() time.Time)
+	analyticssnapshotFields := schema.AnalyticsSnapshot{}.Fields()
+	_ = analyticssnapshotFields
+	// analyticssnapshotDescCollectedAt is the schema descriptor for collected_at field.
+	analyticssnapshotDescCollectedAt := analyticssnapshotFields[6].Descriptor()
+	// analyticssnapshot.DefaultCollectedAt holds the default value on creation for the collected_at field.
+	analyticssnapshot.DefaultCollectedAt = analyticssnapshotDescCollectedAt.Default.(func() time.Time)
+	// analyticssnapshotDescAgeMinutes is the schema descriptor for age_minutes field.
+	analyticssnapshotDescAgeMinutes := analyticssnapshotFields[9].Descriptor()
+	// analyticssnapshot.DefaultAgeMinutes holds the default value on creation for the age_minutes field.
+	analyticssnapshot.DefaultAgeMinutes = analyticssnapshotDescAgeMinutes.Default.(int)
+	apikeyFields := schema.Apikey{}.Fields()
+	_ = apikeyFields
+	// apikeyDescConfigID is the schema descriptor for config_id field.
+	apikeyDescConfigID := apikeyFields[1].Descriptor()
+	// apikey.DefaultConfigID holds the default value on creation for the config_id field.
+	apikey.DefaultConfigID = apikeyDescConfigID.Default.(string)
+	approvalFields := schema.Approval{}.Fields()
+	_ = approvalFields
+	// approvalDescCreatedAt is the schema descriptor for created_at field.
+	approvalDescCreatedAt := approvalFields[7].Descriptor()
+	// approval.DefaultCreatedAt holds the default value on creation for the created_at field.
+	approval.DefaultCreatedAt = approvalDescCreatedAt.Default.(func() time.Time)
+	// approvalDescUpdatedAt is the schema descriptor for updated_at field.
+	approvalDescUpdatedAt := approvalFields[8].Descriptor()
+	// approval.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	approval.DefaultUpdatedAt = approvalDescUpdatedAt.Default.(func() time.Time)
+	// approval.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	approval.UpdateDefaultUpdatedAt = approvalDescUpdatedAt.UpdateDefault.(func() time.Time)
+	assetFields := schema.Asset{}.Fields()
+	_ = assetFields
+	// assetDescCreatedAt is the schema descriptor for created_at field.
+	assetDescCreatedAt := assetFields[15].Descriptor()
+	// asset.DefaultCreatedAt holds the default value on creation for the created_at field.
+	asset.DefaultCreatedAt = assetDescCreatedAt.Default.(func() time.Time)
+	// assetDescUpdatedAt is the schema descriptor for updated_at field.
+	assetDescUpdatedAt := assetFields[16].Descriptor()
+	// asset.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	asset.DefaultUpdatedAt = assetDescUpdatedAt.Default.(func() time.Time)
+	// asset.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	asset.UpdateDefaultUpdatedAt = assetDescUpdatedAt.UpdateDefault.(func() time.Time)
+	assistantthreadFields := schema.AssistantThread{}.Fields()
+	_ = assistantthreadFields
+	// assistantthreadDescCreatedAt is the schema descriptor for created_at field.
+	assistantthreadDescCreatedAt := assistantthreadFields[5].Descriptor()
+	// assistantthread.DefaultCreatedAt holds the default value on creation for the created_at field.
+	assistantthread.DefaultCreatedAt = assistantthreadDescCreatedAt.Default.(func() time.Time)
+	// assistantthreadDescUpdatedAt is the schema descriptor for updated_at field.
+	assistantthreadDescUpdatedAt := assistantthreadFields[6].Descriptor()
+	// assistantthread.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	assistantthread.DefaultUpdatedAt = assistantthreadDescUpdatedAt.Default.(func() time.Time)
+	// assistantthread.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	assistantthread.UpdateDefaultUpdatedAt = assistantthreadDescUpdatedAt.UpdateDefault.(func() time.Time)
+	attributioneventFields := schema.AttributionEvent{}.Fields()
+	_ = attributioneventFields
+	// attributioneventDescCreatedAt is the schema descriptor for created_at field.
+	attributioneventDescCreatedAt := attributioneventFields[9].Descriptor()
+	// attributionevent.DefaultCreatedAt holds the default value on creation for the created_at field.
+	attributionevent.DefaultCreatedAt = attributioneventDescCreatedAt.Default.(func() time.Time)
+	audiencesubscriberFields := schema.AudienceSubscriber{}.Fields()
+	_ = audiencesubscriberFields
+	// audiencesubscriberDescCreatedAt is the schema descriptor for created_at field.
+	audiencesubscriberDescCreatedAt := audiencesubscriberFields[7].Descriptor()
+	// audiencesubscriber.DefaultCreatedAt holds the default value on creation for the created_at field.
+	audiencesubscriber.DefaultCreatedAt = audiencesubscriberDescCreatedAt.Default.(func() time.Time)
+	// audiencesubscriberDescUpdatedAt is the schema descriptor for updated_at field.
+	audiencesubscriberDescUpdatedAt := audiencesubscriberFields[8].Descriptor()
+	// audiencesubscriber.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	audiencesubscriber.DefaultUpdatedAt = audiencesubscriberDescUpdatedAt.Default.(func() time.Time)
+	// audiencesubscriber.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	audiencesubscriber.UpdateDefaultUpdatedAt = audiencesubscriberDescUpdatedAt.UpdateDefault.(func() time.Time)
+	auditdrainHooks := schema.AuditDrain{}.Hooks()
+	auditdrain.Hooks[0] = auditdrainHooks[0]
+	auditdrainFields := schema.AuditDrain{}.Fields()
+	_ = auditdrainFields
+	// auditdrainDescEnabled is the schema descriptor for enabled field.
+	auditdrainDescEnabled := auditdrainFields[2].Descriptor()
+	// auditdrain.DefaultEnabled holds the default value on creation for the enabled field.
+	auditdrain.DefaultEnabled = auditdrainDescEnabled.Default.(bool)
+	// auditdrainDescCreatedAt is the schema descriptor for created_at field.
+	auditdrainDescCreatedAt := auditdrainFields[7].Descriptor()
+	// auditdrain.DefaultCreatedAt holds the default value on creation for the created_at field.
+	auditdrain.DefaultCreatedAt = auditdrainDescCreatedAt.Default.(func() time.Time)
+	// auditdrainDescUpdatedAt is the schema descriptor for updated_at field.
+	auditdrainDescUpdatedAt := auditdrainFields[8].Descriptor()
+	// auditdrain.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	auditdrain.DefaultUpdatedAt = auditdrainDescUpdatedAt.Default.(func() time.Time)
+	// auditdrain.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	auditdrain.UpdateDefaultUpdatedAt = auditdrainDescUpdatedAt.UpdateDefault.(func() time.Time)
+	auditdraindeliveryFields := schema.AuditDrainDelivery{}.Fields()
+	_ = auditdraindeliveryFields
+	// auditdraindeliveryDescAttemptCount is the schema descriptor for attempt_count field.
+	auditdraindeliveryDescAttemptCount := auditdraindeliveryFields[4].Descriptor()
+	// auditdraindelivery.DefaultAttemptCount holds the default value on creation for the attempt_count field.
+	auditdraindelivery.DefaultAttemptCount = auditdraindeliveryDescAttemptCount.Default.(int)
+	// auditdraindeliveryDescNextAttemptAt is the schema descriptor for next_attempt_at field.
+	auditdraindeliveryDescNextAttemptAt := auditdraindeliveryFields[5].Descriptor()
+	// auditdraindelivery.DefaultNextAttemptAt holds the default value on creation for the next_attempt_at field.
+	auditdraindelivery.DefaultNextAttemptAt = auditdraindeliveryDescNextAttemptAt.Default.(func() time.Time)
+	// auditdraindeliveryDescCreatedAt is the schema descriptor for created_at field.
+	auditdraindeliveryDescCreatedAt := auditdraindeliveryFields[6].Descriptor()
+	// auditdraindelivery.DefaultCreatedAt holds the default value on creation for the created_at field.
+	auditdraindelivery.DefaultCreatedAt = auditdraindeliveryDescCreatedAt.Default.(func() time.Time)
+	// auditdraindeliveryDescUpdatedAt is the schema descriptor for updated_at field.
+	auditdraindeliveryDescUpdatedAt := auditdraindeliveryFields[7].Descriptor()
+	// auditdraindelivery.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	auditdraindelivery.DefaultUpdatedAt = auditdraindeliveryDescUpdatedAt.Default.(func() time.Time)
+	// auditdraindelivery.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	auditdraindelivery.UpdateDefaultUpdatedAt = auditdraindeliveryDescUpdatedAt.UpdateDefault.(func() time.Time)
+	auditlogMixin := schema.AuditLog{}.Mixin()
+	auditlogMixinHooks0 := auditlogMixin[0].Hooks()
+	auditlog.Hooks[0] = auditlogMixinHooks0[0]
+	auditlogFields := schema.AuditLog{}.Fields()
+	_ = auditlogFields
+	// auditlogDescCreatedAt is the schema descriptor for created_at field.
+	auditlogDescCreatedAt := auditlogFields[2].Descriptor()
+	// auditlog.DefaultCreatedAt holds the default value on creation for the created_at field.
+	auditlog.DefaultCreatedAt = auditlogDescCreatedAt.Default.(func() time.Time)
+	// auditlogDescSearchText is the schema descriptor for search_text field.
+	auditlogDescSearchText := auditlogFields[14].Descriptor()
+	// auditlog.DefaultSearchText holds the default value on creation for the search_text field.
+	auditlog.DefaultSearchText = auditlogDescSearchText.Default.(string)
+	auditoutboxFields := schema.AuditOutbox{}.Fields()
+	_ = auditoutboxFields
+	// auditoutboxDescCreatedAt is the schema descriptor for created_at field.
+	auditoutboxDescCreatedAt := auditoutboxFields[2].Descriptor()
+	// auditoutbox.DefaultCreatedAt holds the default value on creation for the created_at field.
+	auditoutbox.DefaultCreatedAt = auditoutboxDescCreatedAt.Default.(func() time.Time)
+	auditretentionpolicyFields := schema.AuditRetentionPolicy{}.Fields()
+	_ = auditretentionpolicyFields
+	// auditretentionpolicyDescRetentionDays is the schema descriptor for retention_days field.
+	auditretentionpolicyDescRetentionDays := auditretentionpolicyFields[1].Descriptor()
+	// auditretentionpolicy.DefaultRetentionDays holds the default value on creation for the retention_days field.
+	auditretentionpolicy.DefaultRetentionDays = auditretentionpolicyDescRetentionDays.Default.(int)
+	// auditretentionpolicyDescLegalHold is the schema descriptor for legal_hold field.
+	auditretentionpolicyDescLegalHold := auditretentionpolicyFields[2].Descriptor()
+	// auditretentionpolicy.DefaultLegalHold holds the default value on creation for the legal_hold field.
+	auditretentionpolicy.DefaultLegalHold = auditretentionpolicyDescLegalHold.Default.(bool)
+	// auditretentionpolicyDescCreatedAt is the schema descriptor for created_at field.
+	auditretentionpolicyDescCreatedAt := auditretentionpolicyFields[3].Descriptor()
+	// auditretentionpolicy.DefaultCreatedAt holds the default value on creation for the created_at field.
+	auditretentionpolicy.DefaultCreatedAt = auditretentionpolicyDescCreatedAt.Default.(func() time.Time)
+	// auditretentionpolicyDescUpdatedAt is the schema descriptor for updated_at field.
+	auditretentionpolicyDescUpdatedAt := auditretentionpolicyFields[4].Descriptor()
+	// auditretentionpolicy.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	auditretentionpolicy.DefaultUpdatedAt = auditretentionpolicyDescUpdatedAt.Default.(func() time.Time)
+	// auditretentionpolicy.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	auditretentionpolicy.UpdateDefaultUpdatedAt = auditretentionpolicyDescUpdatedAt.UpdateDefault.(func() time.Time)
+	billingentitlementeventFields := schema.BillingEntitlementEvent{}.Fields()
+	_ = billingentitlementeventFields
+	// billingentitlementeventDescCreatedAt is the schema descriptor for created_at field.
+	billingentitlementeventDescCreatedAt := billingentitlementeventFields[6].Descriptor()
+	// billingentitlementevent.DefaultCreatedAt holds the default value on creation for the created_at field.
+	billingentitlementevent.DefaultCreatedAt = billingentitlementeventDescCreatedAt.Default.(func() time.Time)
+	brandkitFields := schema.BrandKit{}.Fields()
+	_ = brandkitFields
+	// brandkitDescCreatedAt is the schema descriptor for created_at field.
+	brandkitDescCreatedAt := brandkitFields[6].Descriptor()
+	// brandkit.DefaultCreatedAt holds the default value on creation for the created_at field.
+	brandkit.DefaultCreatedAt = brandkitDescCreatedAt.Default.(func() time.Time)
+	// brandkitDescUpdatedAt is the schema descriptor for updated_at field.
+	brandkitDescUpdatedAt := brandkitFields[7].Descriptor()
+	// brandkit.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	brandkit.DefaultUpdatedAt = brandkitDescUpdatedAt.Default.(func() time.Time)
+	// brandkit.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	brandkit.UpdateDefaultUpdatedAt = brandkitDescUpdatedAt.UpdateDefault.(func() time.Time)
+	brandprofileFields := schema.BrandProfile{}.Fields()
+	_ = brandprofileFields
+	// brandprofileDescCreatedAt is the schema descriptor for created_at field.
+	brandprofileDescCreatedAt := brandprofileFields[10].Descriptor()
+	// brandprofile.DefaultCreatedAt holds the default value on creation for the created_at field.
+	brandprofile.DefaultCreatedAt = brandprofileDescCreatedAt.Default.(func() time.Time)
+	// brandprofileDescUpdatedAt is the schema descriptor for updated_at field.
+	brandprofileDescUpdatedAt := brandprofileFields[11].Descriptor()
+	// brandprofile.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	brandprofile.DefaultUpdatedAt = brandprofileDescUpdatedAt.Default.(func() time.Time)
+	// brandprofile.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	brandprofile.UpdateDefaultUpdatedAt = brandprofileDescUpdatedAt.UpdateDefault.(func() time.Time)
+	calendarmutationFields := schema.CalendarMutation{}.Fields()
+	_ = calendarmutationFields
+	// calendarmutationDescCreatedAt is the schema descriptor for created_at field.
+	calendarmutationDescCreatedAt := calendarmutationFields[5].Descriptor()
+	// calendarmutation.DefaultCreatedAt holds the default value on creation for the created_at field.
+	calendarmutation.DefaultCreatedAt = calendarmutationDescCreatedAt.Default.(func() time.Time)
+	calendarnoteFields := schema.CalendarNote{}.Fields()
+	_ = calendarnoteFields
+	// calendarnoteDescCreatedAt is the schema descriptor for created_at field.
+	calendarnoteDescCreatedAt := calendarnoteFields[6].Descriptor()
+	// calendarnote.DefaultCreatedAt holds the default value on creation for the created_at field.
+	calendarnote.DefaultCreatedAt = calendarnoteDescCreatedAt.Default.(func() time.Time)
+	// calendarnoteDescUpdatedAt is the schema descriptor for updated_at field.
+	calendarnoteDescUpdatedAt := calendarnoteFields[7].Descriptor()
+	// calendarnote.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	calendarnote.DefaultUpdatedAt = calendarnoteDescUpdatedAt.Default.(func() time.Time)
+	// calendarnote.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	calendarnote.UpdateDefaultUpdatedAt = calendarnoteDescUpdatedAt.UpdateDefault.(func() time.Time)
+	campaignMixin := schema.Campaign{}.Mixin()
+	campaignMixinHooks0 := campaignMixin[0].Hooks()
+	campaignMixinHooks1 := campaignMixin[1].Hooks()
+	campaign.Hooks[0] = campaignMixinHooks0[0]
+	campaign.Hooks[1] = campaignMixinHooks1[0]
+	campaignMixinFields1 := campaignMixin[1].Fields()
+	_ = campaignMixinFields1
+	campaignFields := schema.Campaign{}.Fields()
+	_ = campaignFields
+	// campaignDescCreatedAt is the schema descriptor for created_at field.
+	campaignDescCreatedAt := campaignMixinFields1[0].Descriptor()
+	// campaign.DefaultCreatedAt holds the default value on creation for the created_at field.
+	campaign.DefaultCreatedAt = campaignDescCreatedAt.Default.(func() time.Time)
+	// campaignDescUpdatedAt is the schema descriptor for updated_at field.
+	campaignDescUpdatedAt := campaignMixinFields1[1].Descriptor()
+	// campaign.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	campaign.DefaultUpdatedAt = campaignDescUpdatedAt.Default.(func() time.Time)
+	// campaign.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	campaign.UpdateDefaultUpdatedAt = campaignDescUpdatedAt.UpdateDefault.(func() time.Time)
+	campaignassetFields := schema.CampaignAsset{}.Fields()
+	_ = campaignassetFields
+	// campaignassetDescCreatedAt is the schema descriptor for created_at field.
+	campaignassetDescCreatedAt := campaignassetFields[9].Descriptor()
+	// campaignasset.DefaultCreatedAt holds the default value on creation for the created_at field.
+	campaignasset.DefaultCreatedAt = campaignassetDescCreatedAt.Default.(func() time.Time)
+	campaignplanFields := schema.CampaignPlan{}.Fields()
+	_ = campaignplanFields
+	// campaignplanDescCreatedAt is the schema descriptor for created_at field.
+	campaignplanDescCreatedAt := campaignplanFields[13].Descriptor()
+	// campaignplan.DefaultCreatedAt holds the default value on creation for the created_at field.
+	campaignplan.DefaultCreatedAt = campaignplanDescCreatedAt.Default.(func() time.Time)
+	campaignpostFields := schema.CampaignPost{}.Fields()
+	_ = campaignpostFields
+	// campaignpostDescClaims is the schema descriptor for claims field.
+	campaignpostDescClaims := campaignpostFields[12].Descriptor()
+	// campaignpost.DefaultClaims holds the default value on creation for the claims field.
+	campaignpost.DefaultClaims = campaignpostDescClaims.Default.([]map[string]interface{})
+	// campaignpostDescCreatedAt is the schema descriptor for created_at field.
+	campaignpostDescCreatedAt := campaignpostFields[20].Descriptor()
+	// campaignpost.DefaultCreatedAt holds the default value on creation for the created_at field.
+	campaignpost.DefaultCreatedAt = campaignpostDescCreatedAt.Default.(func() time.Time)
+	// campaignpostDescUpdatedAt is the schema descriptor for updated_at field.
+	campaignpostDescUpdatedAt := campaignpostFields[21].Descriptor()
+	// campaignpost.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	campaignpost.DefaultUpdatedAt = campaignpostDescUpdatedAt.Default.(func() time.Time)
+	// campaignpost.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	campaignpost.UpdateDefaultUpdatedAt = campaignpostDescUpdatedAt.UpdateDefault.(func() time.Time)
+	campaignrevisionFields := schema.CampaignRevision{}.Fields()
+	_ = campaignrevisionFields
+	// campaignrevisionDescCreatedAt is the schema descriptor for created_at field.
+	campaignrevisionDescCreatedAt := campaignrevisionFields[13].Descriptor()
+	// campaignrevision.DefaultCreatedAt holds the default value on creation for the created_at field.
+	campaignrevision.DefaultCreatedAt = campaignrevisionDescCreatedAt.Default.(func() time.Time)
+	// campaignrevisionDescUpdatedAt is the schema descriptor for updated_at field.
+	campaignrevisionDescUpdatedAt := campaignrevisionFields[14].Descriptor()
+	// campaignrevision.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	campaignrevision.DefaultUpdatedAt = campaignrevisionDescUpdatedAt.Default.(func() time.Time)
+	// campaignrevision.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	campaignrevision.UpdateDefaultUpdatedAt = campaignrevisionDescUpdatedAt.UpdateDefault.(func() time.Time)
+	captureactioncacheFields := schema.CaptureActionCache{}.Fields()
+	_ = captureactioncacheFields
+	// captureactioncacheDescHitCount is the schema descriptor for hit_count field.
+	captureactioncacheDescHitCount := captureactioncacheFields[6].Descriptor()
+	// captureactioncache.DefaultHitCount holds the default value on creation for the hit_count field.
+	captureactioncache.DefaultHitCount = captureactioncacheDescHitCount.Default.(int)
+	// captureactioncacheDescHealCount is the schema descriptor for heal_count field.
+	captureactioncacheDescHealCount := captureactioncacheFields[7].Descriptor()
+	// captureactioncache.DefaultHealCount holds the default value on creation for the heal_count field.
+	captureactioncache.DefaultHealCount = captureactioncacheDescHealCount.Default.(int)
+	// captureactioncacheDescCreatedAt is the schema descriptor for created_at field.
+	captureactioncacheDescCreatedAt := captureactioncacheFields[9].Descriptor()
+	// captureactioncache.DefaultCreatedAt holds the default value on creation for the created_at field.
+	captureactioncache.DefaultCreatedAt = captureactioncacheDescCreatedAt.Default.(func() time.Time)
+	// captureactioncacheDescUpdatedAt is the schema descriptor for updated_at field.
+	captureactioncacheDescUpdatedAt := captureactioncacheFields[10].Descriptor()
+	// captureactioncache.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	captureactioncache.DefaultUpdatedAt = captureactioncacheDescUpdatedAt.Default.(func() time.Time)
+	// captureactioncache.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	captureactioncache.UpdateDefaultUpdatedAt = captureactioncacheDescUpdatedAt.UpdateDefault.(func() time.Time)
+	captureattemptFields := schema.CaptureAttempt{}.Fields()
+	_ = captureattemptFields
+	// captureattemptDescFencingToken is the schema descriptor for fencing_token field.
+	captureattemptDescFencingToken := captureattemptFields[17].Descriptor()
+	// captureattempt.DefaultFencingToken holds the default value on creation for the fencing_token field.
+	captureattempt.DefaultFencingToken = captureattemptDescFencingToken.Default.(int64)
+	// captureattemptDescRefusedRequests is the schema descriptor for refused_requests field.
+	captureattemptDescRefusedRequests := captureattemptFields[18].Descriptor()
+	// captureattempt.DefaultRefusedRequests holds the default value on creation for the refused_requests field.
+	captureattempt.DefaultRefusedRequests = captureattemptDescRefusedRequests.Default.(int)
+	// captureattemptDescCacheHit is the schema descriptor for cache_hit field.
+	captureattemptDescCacheHit := captureattemptFields[23].Descriptor()
+	// captureattempt.DefaultCacheHit holds the default value on creation for the cache_hit field.
+	captureattempt.DefaultCacheHit = captureattemptDescCacheHit.Default.(bool)
+	// captureattemptDescCreatedAt is the schema descriptor for created_at field.
+	captureattemptDescCreatedAt := captureattemptFields[24].Descriptor()
+	// captureattempt.DefaultCreatedAt holds the default value on creation for the created_at field.
+	captureattempt.DefaultCreatedAt = captureattemptDescCreatedAt.Default.(func() time.Time)
+	// captureattemptDescUpdatedAt is the schema descriptor for updated_at field.
+	captureattemptDescUpdatedAt := captureattemptFields[25].Descriptor()
+	// captureattempt.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	captureattempt.DefaultUpdatedAt = captureattemptDescUpdatedAt.Default.(func() time.Time)
+	// captureattempt.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	captureattempt.UpdateDefaultUpdatedAt = captureattemptDescUpdatedAt.UpdateDefault.(func() time.Time)
+	captureauthattemptFields := schema.CaptureAuthAttempt{}.Fields()
+	_ = captureauthattemptFields
+	// captureauthattemptDescFenceToken is the schema descriptor for fence_token field.
+	captureauthattemptDescFenceToken := captureauthattemptFields[18].Descriptor()
+	// captureauthattempt.DefaultFenceToken holds the default value on creation for the fence_token field.
+	captureauthattempt.DefaultFenceToken = captureauthattemptDescFenceToken.Default.(int64)
+	// captureauthattemptDescCreatedAt is the schema descriptor for created_at field.
+	captureauthattemptDescCreatedAt := captureauthattemptFields[21].Descriptor()
+	// captureauthattempt.DefaultCreatedAt holds the default value on creation for the created_at field.
+	captureauthattempt.DefaultCreatedAt = captureauthattemptDescCreatedAt.Default.(func() time.Time)
+	// captureauthattemptDescUpdatedAt is the schema descriptor for updated_at field.
+	captureauthattemptDescUpdatedAt := captureauthattemptFields[22].Descriptor()
+	// captureauthattempt.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	captureauthattempt.DefaultUpdatedAt = captureauthattemptDescUpdatedAt.Default.(func() time.Time)
+	// captureauthattempt.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	captureauthattempt.UpdateDefaultUpdatedAt = captureauthattemptDescUpdatedAt.UpdateDefault.(func() time.Time)
+	captureauthrecipeversionFields := schema.CaptureAuthRecipeVersion{}.Fields()
+	_ = captureauthrecipeversionFields
+	// captureauthrecipeversionDescCreatedAt is the schema descriptor for created_at field.
+	captureauthrecipeversionDescCreatedAt := captureauthrecipeversionFields[8].Descriptor()
+	// captureauthrecipeversion.DefaultCreatedAt holds the default value on creation for the created_at field.
+	captureauthrecipeversion.DefaultCreatedAt = captureauthrecipeversionDescCreatedAt.Default.(func() time.Time)
+	captureemailauthconfigFields := schema.CaptureEmailAuthConfig{}.Fields()
+	_ = captureemailauthconfigFields
+	// captureemailauthconfigDescAutoReconnect is the schema descriptor for auto_reconnect field.
+	captureemailauthconfigDescAutoReconnect := captureemailauthconfigFields[9].Descriptor()
+	// captureemailauthconfig.DefaultAutoReconnect holds the default value on creation for the auto_reconnect field.
+	captureemailauthconfig.DefaultAutoReconnect = captureemailauthconfigDescAutoReconnect.Default.(bool)
+	// captureemailauthconfigDescRevision is the schema descriptor for revision field.
+	captureemailauthconfigDescRevision := captureemailauthconfigFields[11].Descriptor()
+	// captureemailauthconfig.DefaultRevision holds the default value on creation for the revision field.
+	captureemailauthconfig.DefaultRevision = captureemailauthconfigDescRevision.Default.(int)
+	// captureemailauthconfigDescCreatedAt is the schema descriptor for created_at field.
+	captureemailauthconfigDescCreatedAt := captureemailauthconfigFields[20].Descriptor()
+	// captureemailauthconfig.DefaultCreatedAt holds the default value on creation for the created_at field.
+	captureemailauthconfig.DefaultCreatedAt = captureemailauthconfigDescCreatedAt.Default.(func() time.Time)
+	// captureemailauthconfigDescUpdatedAt is the schema descriptor for updated_at field.
+	captureemailauthconfigDescUpdatedAt := captureemailauthconfigFields[21].Descriptor()
+	// captureemailauthconfig.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	captureemailauthconfig.DefaultUpdatedAt = captureemailauthconfigDescUpdatedAt.Default.(func() time.Time)
+	// captureemailauthconfig.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	captureemailauthconfig.UpdateDefaultUpdatedAt = captureemailauthconfigDescUpdatedAt.UpdateDefault.(func() time.Time)
+	captureinboundreceiptFields := schema.CaptureInboundReceipt{}.Fields()
+	_ = captureinboundreceiptFields
+	// captureinboundreceiptDescCreatedAt is the schema descriptor for created_at field.
+	captureinboundreceiptDescCreatedAt := captureinboundreceiptFields[13].Descriptor()
+	// captureinboundreceipt.DefaultCreatedAt holds the default value on creation for the created_at field.
+	captureinboundreceipt.DefaultCreatedAt = captureinboundreceiptDescCreatedAt.Default.(func() time.Time)
+	capturejobFields := schema.CaptureJob{}.Fields()
+	_ = capturejobFields
+	// capturejobDescAttempts is the schema descriptor for attempts field.
+	capturejobDescAttempts := capturejobFields[10].Descriptor()
+	// capturejob.DefaultAttempts holds the default value on creation for the attempts field.
+	capturejob.DefaultAttempts = capturejobDescAttempts.Default.(int)
+	// capturejobDescNavigationAttempts is the schema descriptor for navigation_attempts field.
+	capturejobDescNavigationAttempts := capturejobFields[11].Descriptor()
+	// capturejob.DefaultNavigationAttempts holds the default value on creation for the navigation_attempts field.
+	capturejob.DefaultNavigationAttempts = capturejobDescNavigationAttempts.Default.(int)
+	// capturejobDescConnectionGeneration is the schema descriptor for connection_generation field.
+	capturejobDescConnectionGeneration := capturejobFields[14].Descriptor()
+	// capturejob.DefaultConnectionGeneration holds the default value on creation for the connection_generation field.
+	capturejob.DefaultConnectionGeneration = capturejobDescConnectionGeneration.Default.(int)
+	// capturejobDescFencingToken is the schema descriptor for fencing_token field.
+	capturejobDescFencingToken := capturejobFields[19].Descriptor()
+	// capturejob.DefaultFencingToken holds the default value on creation for the fencing_token field.
+	capturejob.DefaultFencingToken = capturejobDescFencingToken.Default.(int64)
+	// capturejobDescResumeCount is the schema descriptor for resume_count field.
+	capturejobDescResumeCount := capturejobFields[28].Descriptor()
+	// capturejob.DefaultResumeCount holds the default value on creation for the resume_count field.
+	capturejob.DefaultResumeCount = capturejobDescResumeCount.Default.(int)
+	// capturejobDescCreatedAt is the schema descriptor for created_at field.
+	capturejobDescCreatedAt := capturejobFields[29].Descriptor()
+	// capturejob.DefaultCreatedAt holds the default value on creation for the created_at field.
+	capturejob.DefaultCreatedAt = capturejobDescCreatedAt.Default.(func() time.Time)
+	// capturejobDescUpdatedAt is the schema descriptor for updated_at field.
+	capturejobDescUpdatedAt := capturejobFields[30].Descriptor()
+	// capturejob.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	capturejob.DefaultUpdatedAt = capturejobDescUpdatedAt.Default.(func() time.Time)
+	// capturejob.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	capturejob.UpdateDefaultUpdatedAt = capturejobDescUpdatedAt.UpdateDefault.(func() time.Time)
+	capturequalityreportFields := schema.CaptureQualityReport{}.Fields()
+	_ = capturequalityreportFields
+	// capturequalityreportDescPixelBlankPass is the schema descriptor for pixel_blank_pass field.
+	capturequalityreportDescPixelBlankPass := capturequalityreportFields[3].Descriptor()
+	// capturequalityreport.DefaultPixelBlankPass holds the default value on creation for the pixel_blank_pass field.
+	capturequalityreport.DefaultPixelBlankPass = capturequalityreportDescPixelBlankPass.Default.(bool)
+	// capturequalityreportDescBrokenImagesPass is the schema descriptor for broken_images_pass field.
+	capturequalityreportDescBrokenImagesPass := capturequalityreportFields[4].Descriptor()
+	// capturequalityreport.DefaultBrokenImagesPass holds the default value on creation for the broken_images_pass field.
+	capturequalityreport.DefaultBrokenImagesPass = capturequalityreportDescBrokenImagesPass.Default.(bool)
+	// capturequalityreportDescHTTPErrorCount is the schema descriptor for http_error_count field.
+	capturequalityreportDescHTTPErrorCount := capturequalityreportFields[5].Descriptor()
+	// capturequalityreport.DefaultHTTPErrorCount holds the default value on creation for the http_error_count field.
+	capturequalityreport.DefaultHTTPErrorCount = capturequalityreportDescHTTPErrorCount.Default.(int)
+	// capturequalityreportDescPhashHex is the schema descriptor for phash_hex field.
+	capturequalityreportDescPhashHex := capturequalityreportFields[6].Descriptor()
+	// capturequalityreport.DefaultPhashHex holds the default value on creation for the phash_hex field.
+	capturequalityreport.DefaultPhashHex = capturequalityreportDescPhashHex.Default.(string)
+	// capturequalityreportDescPassed is the schema descriptor for passed field.
+	capturequalityreportDescPassed := capturequalityreportFields[11].Descriptor()
+	// capturequalityreport.DefaultPassed holds the default value on creation for the passed field.
+	capturequalityreport.DefaultPassed = capturequalityreportDescPassed.Default.(bool)
+	// capturequalityreportDescCreatedAt is the schema descriptor for created_at field.
+	capturequalityreportDescCreatedAt := capturequalityreportFields[13].Descriptor()
+	// capturequalityreport.DefaultCreatedAt holds the default value on creation for the created_at field.
+	capturequalityreport.DefaultCreatedAt = capturequalityreportDescCreatedAt.Default.(func() time.Time)
+	capturerecipeFields := schema.CaptureRecipe{}.Fields()
+	_ = capturerecipeFields
+	// capturerecipeDescCreatedAt is the schema descriptor for created_at field.
+	capturerecipeDescCreatedAt := capturerecipeFields[12].Descriptor()
+	// capturerecipe.DefaultCreatedAt holds the default value on creation for the created_at field.
+	capturerecipe.DefaultCreatedAt = capturerecipeDescCreatedAt.Default.(func() time.Time)
+	// capturerecipeDescUpdatedAt is the schema descriptor for updated_at field.
+	capturerecipeDescUpdatedAt := capturerecipeFields[13].Descriptor()
+	// capturerecipe.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	capturerecipe.DefaultUpdatedAt = capturerecipeDescUpdatedAt.Default.(func() time.Time)
+	// capturerecipe.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	capturerecipe.UpdateDefaultUpdatedAt = capturerecipeDescUpdatedAt.UpdateDefault.(func() time.Time)
+	channelconnectionFields := schema.ChannelConnection{}.Fields()
+	_ = channelconnectionFields
+	// channelconnectionDescProvider is the schema descriptor for provider field.
+	channelconnectionDescProvider := channelconnectionFields[2].Descriptor()
+	// channelconnection.DefaultProvider holds the default value on creation for the provider field.
+	channelconnection.DefaultProvider = channelconnectionDescProvider.Default.(string)
+	// channelconnectionDescExternalAccountID is the schema descriptor for external_account_id field.
+	channelconnectionDescExternalAccountID := channelconnectionFields[3].Descriptor()
+	// channelconnection.ExternalAccountIDValidator is a validator for the "external_account_id" field. It is called by the builders before save.
+	channelconnection.ExternalAccountIDValidator = channelconnectionDescExternalAccountID.Validators[0].(func(string) error)
+	// channelconnectionDescPlatform is the schema descriptor for platform field.
+	channelconnectionDescPlatform := channelconnectionFields[4].Descriptor()
+	// channelconnection.DefaultPlatform holds the default value on creation for the platform field.
+	channelconnection.DefaultPlatform = channelconnectionDescPlatform.Default.(string)
+	// channelconnectionDescProviderSettings is the schema descriptor for provider_settings field.
+	channelconnectionDescProviderSettings := channelconnectionFields[5].Descriptor()
+	// channelconnection.DefaultProviderSettings holds the default value on creation for the provider_settings field.
+	channelconnection.DefaultProviderSettings = channelconnectionDescProviderSettings.Default.(map[string]interface{})
+	// channelconnectionDescSecretReference is the schema descriptor for secret_reference field.
+	channelconnectionDescSecretReference := channelconnectionFields[6].Descriptor()
+	// channelconnection.SecretReferenceValidator is a validator for the "secret_reference" field. It is called by the builders before save.
+	channelconnection.SecretReferenceValidator = channelconnectionDescSecretReference.Validators[0].(func(string) error)
+	// channelconnectionDescCreatedAt is the schema descriptor for created_at field.
+	channelconnectionDescCreatedAt := channelconnectionFields[13].Descriptor()
+	// channelconnection.DefaultCreatedAt holds the default value on creation for the created_at field.
+	channelconnection.DefaultCreatedAt = channelconnectionDescCreatedAt.Default.(func() time.Time)
+	// channelconnectionDescUpdatedAt is the schema descriptor for updated_at field.
+	channelconnectionDescUpdatedAt := channelconnectionFields[14].Descriptor()
+	// channelconnection.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	channelconnection.DefaultUpdatedAt = channelconnectionDescUpdatedAt.Default.(func() time.Time)
+	// channelconnection.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	channelconnection.UpdateDefaultUpdatedAt = channelconnectionDescUpdatedAt.UpdateDefault.(func() time.Time)
+	claimpathbindingMixin := schema.ClaimPathBinding{}.Mixin()
+	claimpathbindingMixinHooks0 := claimpathbindingMixin[0].Hooks()
+	claimpathbinding.Hooks[0] = claimpathbindingMixinHooks0[0]
+	claimpathbindingFields := schema.ClaimPathBinding{}.Fields()
+	_ = claimpathbindingFields
+	// claimpathbindingDescCreatedAt is the schema descriptor for created_at field.
+	claimpathbindingDescCreatedAt := claimpathbindingFields[7].Descriptor()
+	// claimpathbinding.DefaultCreatedAt holds the default value on creation for the created_at field.
+	claimpathbinding.DefaultCreatedAt = claimpathbindingDescCreatedAt.Default.(func() time.Time)
+	claimsupportMixin := schema.ClaimSupport{}.Mixin()
+	claimsupportMixinHooks0 := claimsupportMixin[0].Hooks()
+	claimsupport.Hooks[0] = claimsupportMixinHooks0[0]
+	claimsupportFields := schema.ClaimSupport{}.Fields()
+	_ = claimsupportFields
+	// claimsupportDescExclusionReason is the schema descriptor for exclusion_reason field.
+	claimsupportDescExclusionReason := claimsupportFields[10].Descriptor()
+	// claimsupport.DefaultExclusionReason holds the default value on creation for the exclusion_reason field.
+	claimsupport.DefaultExclusionReason = claimsupportDescExclusionReason.Default.(string)
+	// claimsupportDescCreatedAt is the schema descriptor for created_at field.
+	claimsupportDescCreatedAt := claimsupportFields[11].Descriptor()
+	// claimsupport.DefaultCreatedAt holds the default value on creation for the created_at field.
+	claimsupport.DefaultCreatedAt = claimsupportDescCreatedAt.Default.(func() time.Time)
+	claimsupportsetMixin := schema.ClaimSupportSet{}.Mixin()
+	claimsupportsetMixinHooks0 := claimsupportsetMixin[0].Hooks()
+	claimsupportset.Hooks[0] = claimsupportsetMixinHooks0[0]
+	claimsupportsetFields := schema.ClaimSupportSet{}.Fields()
+	_ = claimsupportsetFields
+	// claimsupportsetDescVersion is the schema descriptor for version field.
+	claimsupportsetDescVersion := claimsupportsetFields[5].Descriptor()
+	// claimsupportset.DefaultVersion holds the default value on creation for the version field.
+	claimsupportset.DefaultVersion = claimsupportsetDescVersion.Default.(int64)
+	// claimsupportset.VersionValidator is a validator for the "version" field. It is called by the builders before save.
+	claimsupportset.VersionValidator = claimsupportsetDescVersion.Validators[0].(func(int64) error)
+	// claimsupportsetDescCreatedAt is the schema descriptor for created_at field.
+	claimsupportsetDescCreatedAt := claimsupportsetFields[9].Descriptor()
+	// claimsupportset.DefaultCreatedAt holds the default value on creation for the created_at field.
+	claimsupportset.DefaultCreatedAt = claimsupportsetDescCreatedAt.Default.(func() time.Time)
+	claimverificationMixin := schema.ClaimVerification{}.Mixin()
+	claimverificationMixinHooks0 := claimverificationMixin[0].Hooks()
+	claimverification.Hooks[0] = claimverificationMixinHooks0[0]
+	claimverificationFields := schema.ClaimVerification{}.Fields()
+	_ = claimverificationFields
+	// claimverificationDescCreatedAt is the schema descriptor for created_at field.
+	claimverificationDescCreatedAt := claimverificationFields[13].Descriptor()
+	// claimverification.DefaultCreatedAt holds the default value on creation for the created_at field.
+	claimverification.DefaultCreatedAt = claimverificationDescCreatedAt.Default.(func() time.Time)
+	communicationattemptFields := schema.CommunicationAttempt{}.Fields()
+	_ = communicationattemptFields
+	// communicationattemptDescStartedAt is the schema descriptor for started_at field.
+	communicationattemptDescStartedAt := communicationattemptFields[4].Descriptor()
+	// communicationattempt.DefaultStartedAt holds the default value on creation for the started_at field.
+	communicationattempt.DefaultStartedAt = communicationattemptDescStartedAt.Default.(func() time.Time)
+	communicationrecipientFields := schema.CommunicationRecipient{}.Fields()
+	_ = communicationrecipientFields
+	// communicationrecipientDescCreatedAt is the schema descriptor for created_at field.
+	communicationrecipientDescCreatedAt := communicationrecipientFields[8].Descriptor()
+	// communicationrecipient.DefaultCreatedAt holds the default value on creation for the created_at field.
+	communicationrecipient.DefaultCreatedAt = communicationrecipientDescCreatedAt.Default.(func() time.Time)
+	contentangleFields := schema.ContentAngle{}.Fields()
+	_ = contentangleFields
+	// contentangleDescCreatedAt is the schema descriptor for created_at field.
+	contentangleDescCreatedAt := contentangleFields[6].Descriptor()
+	// contentangle.DefaultCreatedAt holds the default value on creation for the created_at field.
+	contentangle.DefaultCreatedAt = contentangleDescCreatedAt.Default.(func() time.Time)
+	// contentangleDescUpdatedAt is the schema descriptor for updated_at field.
+	contentangleDescUpdatedAt := contentangleFields[7].Descriptor()
+	// contentangle.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	contentangle.DefaultUpdatedAt = contentangleDescUpdatedAt.Default.(func() time.Time)
+	// contentangle.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	contentangle.UpdateDefaultUpdatedAt = contentangleDescUpdatedAt.UpdateDefault.(func() time.Time)
+	contentbatchFields := schema.ContentBatch{}.Fields()
+	_ = contentbatchFields
+	// contentbatchDescCreatedAt is the schema descriptor for created_at field.
+	contentbatchDescCreatedAt := contentbatchFields[6].Descriptor()
+	// contentbatch.DefaultCreatedAt holds the default value on creation for the created_at field.
+	contentbatch.DefaultCreatedAt = contentbatchDescCreatedAt.Default.(func() time.Time)
+	// contentbatchDescUpdatedAt is the schema descriptor for updated_at field.
+	contentbatchDescUpdatedAt := contentbatchFields[7].Descriptor()
+	// contentbatch.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	contentbatch.DefaultUpdatedAt = contentbatchDescUpdatedAt.Default.(func() time.Time)
+	// contentbatch.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	contentbatch.UpdateDefaultUpdatedAt = contentbatchDescUpdatedAt.UpdateDefault.(func() time.Time)
+	contentbatchitemFields := schema.ContentBatchItem{}.Fields()
+	_ = contentbatchitemFields
+	// contentbatchitemDescSourceKey is the schema descriptor for source_key field.
+	contentbatchitemDescSourceKey := contentbatchitemFields[5].Descriptor()
+	// contentbatchitem.DefaultSourceKey holds the default value on creation for the source_key field.
+	contentbatchitem.DefaultSourceKey = contentbatchitemDescSourceKey.Default.(string)
+	// contentbatchitemDescCaption is the schema descriptor for caption field.
+	contentbatchitemDescCaption := contentbatchitemFields[7].Descriptor()
+	// contentbatchitem.DefaultCaption holds the default value on creation for the caption field.
+	contentbatchitem.DefaultCaption = contentbatchitemDescCaption.Default.(string)
+	// contentbatchitemDescCreatedAt is the schema descriptor for created_at field.
+	contentbatchitemDescCreatedAt := contentbatchitemFields[14].Descriptor()
+	// contentbatchitem.DefaultCreatedAt holds the default value on creation for the created_at field.
+	contentbatchitem.DefaultCreatedAt = contentbatchitemDescCreatedAt.Default.(func() time.Time)
+	// contentbatchitemDescUpdatedAt is the schema descriptor for updated_at field.
+	contentbatchitemDescUpdatedAt := contentbatchitemFields[15].Descriptor()
+	// contentbatchitem.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	contentbatchitem.DefaultUpdatedAt = contentbatchitemDescUpdatedAt.Default.(func() time.Time)
+	// contentbatchitem.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	contentbatchitem.UpdateDefaultUpdatedAt = contentbatchitemDescUpdatedAt.UpdateDefault.(func() time.Time)
+	contentbatchrunFields := schema.ContentBatchRun{}.Fields()
+	_ = contentbatchrunFields
+	// contentbatchrunDescCreatedAt is the schema descriptor for created_at field.
+	contentbatchrunDescCreatedAt := contentbatchrunFields[9].Descriptor()
+	// contentbatchrun.DefaultCreatedAt holds the default value on creation for the created_at field.
+	contentbatchrun.DefaultCreatedAt = contentbatchrunDescCreatedAt.Default.(func() time.Time)
+	// contentbatchrunDescUpdatedAt is the schema descriptor for updated_at field.
+	contentbatchrunDescUpdatedAt := contentbatchrunFields[10].Descriptor()
+	// contentbatchrun.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	contentbatchrun.DefaultUpdatedAt = contentbatchrunDescUpdatedAt.Default.(func() time.Time)
+	// contentbatchrun.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	contentbatchrun.UpdateDefaultUpdatedAt = contentbatchrunDescUpdatedAt.UpdateDefault.(func() time.Time)
+	contentdraftMixin := schema.ContentDraft{}.Mixin()
+	contentdraftMixinHooks0 := contentdraftMixin[0].Hooks()
+	contentdraftMixinHooks1 := contentdraftMixin[1].Hooks()
+	contentdraft.Hooks[0] = contentdraftMixinHooks0[0]
+	contentdraft.Hooks[1] = contentdraftMixinHooks1[0]
+	contentdraftMixinFields1 := contentdraftMixin[1].Fields()
+	_ = contentdraftMixinFields1
+	contentdraftFields := schema.ContentDraft{}.Fields()
+	_ = contentdraftFields
+	// contentdraftDescCreatedAt is the schema descriptor for created_at field.
+	contentdraftDescCreatedAt := contentdraftMixinFields1[0].Descriptor()
+	// contentdraft.DefaultCreatedAt holds the default value on creation for the created_at field.
+	contentdraft.DefaultCreatedAt = contentdraftDescCreatedAt.Default.(func() time.Time)
+	// contentdraftDescUpdatedAt is the schema descriptor for updated_at field.
+	contentdraftDescUpdatedAt := contentdraftMixinFields1[1].Descriptor()
+	// contentdraft.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	contentdraft.DefaultUpdatedAt = contentdraftDescUpdatedAt.Default.(func() time.Time)
+	// contentdraft.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	contentdraft.UpdateDefaultUpdatedAt = contentdraftDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// contentdraftDescDiscussions is the schema descriptor for discussions field.
+	contentdraftDescDiscussions := contentdraftFields[6].Descriptor()
+	// contentdraft.DefaultDiscussions holds the default value on creation for the discussions field.
+	contentdraft.DefaultDiscussions = contentdraftDescDiscussions.Default.(map[string]interface{})
+	// contentdraftDescChannelText is the schema descriptor for channel_text field.
+	contentdraftDescChannelText := contentdraftFields[7].Descriptor()
+	// contentdraft.DefaultChannelText holds the default value on creation for the channel_text field.
+	contentdraft.DefaultChannelText = contentdraftDescChannelText.Default.(map[string]string)
+	// contentdraftDescGuestComments is the schema descriptor for guest_comments field.
+	contentdraftDescGuestComments := contentdraftFields[14].Descriptor()
+	// contentdraft.DefaultGuestComments holds the default value on creation for the guest_comments field.
+	contentdraft.DefaultGuestComments = contentdraftDescGuestComments.Default.([]map[string]string)
+	// contentdraftDescCalendarVersion is the schema descriptor for calendar_version field.
+	contentdraftDescCalendarVersion := contentdraftFields[15].Descriptor()
+	// contentdraft.DefaultCalendarVersion holds the default value on creation for the calendar_version field.
+	contentdraft.DefaultCalendarVersion = contentdraftDescCalendarVersion.Default.(int)
+	// contentdraftDescVersion is the schema descriptor for version field.
+	contentdraftDescVersion := contentdraftFields[16].Descriptor()
+	// contentdraft.DefaultVersion holds the default value on creation for the version field.
+	contentdraft.DefaultVersion = contentdraftDescVersion.Default.(int)
+	// contentdraftDescNaturalPostingTime is the schema descriptor for natural_posting_time field.
+	contentdraftDescNaturalPostingTime := contentdraftFields[19].Descriptor()
+	// contentdraft.DefaultNaturalPostingTime holds the default value on creation for the natural_posting_time field.
+	contentdraft.DefaultNaturalPostingTime = contentdraftDescNaturalPostingTime.Default.(bool)
+	// contentdraftDescEngagement is the schema descriptor for engagement field.
+	contentdraftDescEngagement := contentdraftFields[21].Descriptor()
+	// contentdraft.DefaultEngagement holds the default value on creation for the engagement field.
+	contentdraft.DefaultEngagement = contentdraftDescEngagement.Default.(schema.Engagement)
+	// contentdraftDescPlatformVersions is the schema descriptor for platform_versions field.
+	contentdraftDescPlatformVersions := contentdraftFields[25].Descriptor()
+	// contentdraft.DefaultPlatformVersions holds the default value on creation for the platform_versions field.
+	contentdraft.DefaultPlatformVersions = contentdraftDescPlatformVersions.Default.(draftdoc.PlatformVersions)
+	// contentdraftDescScratchpad is the schema descriptor for scratchpad field.
+	contentdraftDescScratchpad := contentdraftFields[27].Descriptor()
+	// contentdraft.DefaultScratchpad holds the default value on creation for the scratchpad field.
+	contentdraft.DefaultScratchpad = contentdraftDescScratchpad.Default.(string)
+	// contentdraftDescSuppressSlackOnPublish is the schema descriptor for suppress_slack_on_publish field.
+	contentdraftDescSuppressSlackOnPublish := contentdraftFields[28].Descriptor()
+	// contentdraft.DefaultSuppressSlackOnPublish holds the default value on creation for the suppress_slack_on_publish field.
+	contentdraft.DefaultSuppressSlackOnPublish = contentdraftDescSuppressSlackOnPublish.Default.(bool)
+	// contentdraftDescTagIds is the schema descriptor for tag_ids field.
+	contentdraftDescTagIds := contentdraftFields[29].Descriptor()
+	// contentdraft.DefaultTagIds holds the default value on creation for the tag_ids field.
+	contentdraft.DefaultTagIds = contentdraftDescTagIds.Default.([]string)
+	// contentdraftDescCollabGeneration is the schema descriptor for collab_generation field.
+	contentdraftDescCollabGeneration := contentdraftFields[37].Descriptor()
+	// contentdraft.DefaultCollabGeneration holds the default value on creation for the collab_generation field.
+	contentdraft.DefaultCollabGeneration = contentdraftDescCollabGeneration.Default.(int)
+	// contentdraft.CollabGenerationValidator is a validator for the "collab_generation" field. It is called by the builders before save.
+	contentdraft.CollabGenerationValidator = contentdraftDescCollabGeneration.Validators[0].(func(int) error)
+	contentdraftfinisherFields := schema.ContentDraftFinisher{}.Fields()
+	_ = contentdraftfinisherFields
+	// contentdraftfinisherDescQuoteFirstPost is the schema descriptor for quote_first_post field.
+	contentdraftfinisherDescQuoteFirstPost := contentdraftfinisherFields[5].Descriptor()
+	// contentdraftfinisher.DefaultQuoteFirstPost holds the default value on creation for the quote_first_post field.
+	contentdraftfinisher.DefaultQuoteFirstPost = contentdraftfinisherDescQuoteFirstPost.Default.(bool)
+	// contentdraftfinisherDescCreatedAt is the schema descriptor for created_at field.
+	contentdraftfinisherDescCreatedAt := contentdraftfinisherFields[6].Descriptor()
+	// contentdraftfinisher.DefaultCreatedAt holds the default value on creation for the created_at field.
+	contentdraftfinisher.DefaultCreatedAt = contentdraftfinisherDescCreatedAt.Default.(func() time.Time)
+	// contentdraftfinisherDescUpdatedAt is the schema descriptor for updated_at field.
+	contentdraftfinisherDescUpdatedAt := contentdraftfinisherFields[7].Descriptor()
+	// contentdraftfinisher.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	contentdraftfinisher.DefaultUpdatedAt = contentdraftfinisherDescUpdatedAt.Default.(func() time.Time)
+	// contentdraftfinisher.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	contentdraftfinisher.UpdateDefaultUpdatedAt = contentdraftfinisherDescUpdatedAt.UpdateDefault.(func() time.Time)
+	contentdraftrevisionFields := schema.ContentDraftRevision{}.Fields()
+	_ = contentdraftrevisionFields
+	// contentdraftrevisionDescReason is the schema descriptor for reason field.
+	contentdraftrevisionDescReason := contentdraftrevisionFields[9].Descriptor()
+	// contentdraftrevision.DefaultReason holds the default value on creation for the reason field.
+	contentdraftrevision.DefaultReason = contentdraftrevisionDescReason.Default.(string)
+	// contentdraftrevisionDescCreatedAt is the schema descriptor for created_at field.
+	contentdraftrevisionDescCreatedAt := contentdraftrevisionFields[11].Descriptor()
+	// contentdraftrevision.DefaultCreatedAt holds the default value on creation for the created_at field.
+	contentdraftrevision.DefaultCreatedAt = contentdraftrevisionDescCreatedAt.Default.(func() time.Time)
+	contentdraftsettingsFields := schema.ContentDraftSettings{}.Fields()
+	_ = contentdraftsettingsFields
+	// contentdraftsettingsDescRequireApproval is the schema descriptor for require_approval field.
+	contentdraftsettingsDescRequireApproval := contentdraftsettingsFields[2].Descriptor()
+	// contentdraftsettings.DefaultRequireApproval holds the default value on creation for the require_approval field.
+	contentdraftsettings.DefaultRequireApproval = contentdraftsettingsDescRequireApproval.Default.(bool)
+	// contentdraftsettingsDescAllowSelfApproval is the schema descriptor for allow_self_approval field.
+	contentdraftsettingsDescAllowSelfApproval := contentdraftsettingsFields[3].Descriptor()
+	// contentdraftsettings.DefaultAllowSelfApproval holds the default value on creation for the allow_self_approval field.
+	contentdraftsettings.DefaultAllowSelfApproval = contentdraftsettingsDescAllowSelfApproval.Default.(bool)
+	// contentdraftsettingsDescUpdatedAt is the schema descriptor for updated_at field.
+	contentdraftsettingsDescUpdatedAt := contentdraftsettingsFields[4].Descriptor()
+	// contentdraftsettings.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	contentdraftsettings.DefaultUpdatedAt = contentdraftsettingsDescUpdatedAt.Default.(func() time.Time)
+	// contentdraftsettings.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	contentdraftsettings.UpdateDefaultUpdatedAt = contentdraftsettingsDescUpdatedAt.UpdateDefault.(func() time.Time)
+	contentdrafttagFields := schema.ContentDraftTag{}.Fields()
+	_ = contentdrafttagFields
+	// contentdrafttagDescColor is the schema descriptor for color field.
+	contentdrafttagDescColor := contentdrafttagFields[4].Descriptor()
+	// contentdrafttag.DefaultColor holds the default value on creation for the color field.
+	contentdrafttag.DefaultColor = contentdrafttagDescColor.Default.(string)
+	// contentdrafttagDescCreatedAt is the schema descriptor for created_at field.
+	contentdrafttagDescCreatedAt := contentdrafttagFields[5].Descriptor()
+	// contentdrafttag.DefaultCreatedAt holds the default value on creation for the created_at field.
+	contentdrafttag.DefaultCreatedAt = contentdrafttagDescCreatedAt.Default.(func() time.Time)
+	contentpillarFields := schema.ContentPillar{}.Fields()
+	_ = contentpillarFields
+	// contentpillarDescDescription is the schema descriptor for description field.
+	contentpillarDescDescription := contentpillarFields[4].Descriptor()
+	// contentpillar.DefaultDescription holds the default value on creation for the description field.
+	contentpillar.DefaultDescription = contentpillarDescDescription.Default.(string)
+	// contentpillarDescTargetSharePct is the schema descriptor for target_share_pct field.
+	contentpillarDescTargetSharePct := contentpillarFields[5].Descriptor()
+	// contentpillar.DefaultTargetSharePct holds the default value on creation for the target_share_pct field.
+	contentpillar.DefaultTargetSharePct = contentpillarDescTargetSharePct.Default.(int)
+	// contentpillar.TargetSharePctValidator is a validator for the "target_share_pct" field. It is called by the builders before save.
+	contentpillar.TargetSharePctValidator = func() func(int) error {
+		validators := contentpillarDescTargetSharePct.Validators
+		fns := [...]func(int) error{
+			validators[0].(func(int) error),
+			validators[1].(func(int) error),
+		}
+		return func(target_share_pct int) error {
+			for _, fn := range fns {
+				if err := fn(target_share_pct); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// contentpillarDescRequiresProof is the schema descriptor for requires_proof field.
+	contentpillarDescRequiresProof := contentpillarFields[6].Descriptor()
+	// contentpillar.DefaultRequiresProof holds the default value on creation for the requires_proof field.
+	contentpillar.DefaultRequiresProof = contentpillarDescRequiresProof.Default.(bool)
+	// contentpillarDescExampleAngles is the schema descriptor for example_angles field.
+	contentpillarDescExampleAngles := contentpillarFields[7].Descriptor()
+	// contentpillar.DefaultExampleAngles holds the default value on creation for the example_angles field.
+	contentpillar.DefaultExampleAngles = contentpillarDescExampleAngles.Default.([]string)
+	// contentpillarDescActive is the schema descriptor for active field.
+	contentpillarDescActive := contentpillarFields[8].Descriptor()
+	// contentpillar.DefaultActive holds the default value on creation for the active field.
+	contentpillar.DefaultActive = contentpillarDescActive.Default.(bool)
+	// contentpillarDescSortOrder is the schema descriptor for sort_order field.
+	contentpillarDescSortOrder := contentpillarFields[9].Descriptor()
+	// contentpillar.DefaultSortOrder holds the default value on creation for the sort_order field.
+	contentpillar.DefaultSortOrder = contentpillarDescSortOrder.Default.(int)
+	// contentpillarDescCreatedAt is the schema descriptor for created_at field.
+	contentpillarDescCreatedAt := contentpillarFields[10].Descriptor()
+	// contentpillar.DefaultCreatedAt holds the default value on creation for the created_at field.
+	contentpillar.DefaultCreatedAt = contentpillarDescCreatedAt.Default.(func() time.Time)
+	// contentpillarDescUpdatedAt is the schema descriptor for updated_at field.
+	contentpillarDescUpdatedAt := contentpillarFields[11].Descriptor()
+	// contentpillar.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	contentpillar.DefaultUpdatedAt = contentpillarDescUpdatedAt.Default.(func() time.Time)
+	// contentpillar.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	contentpillar.UpdateDefaultUpdatedAt = contentpillarDescUpdatedAt.UpdateDefault.(func() time.Time)
+	conversationFields := schema.Conversation{}.Fields()
+	_ = conversationFields
+	// conversationDescCreatedAt is the schema descriptor for created_at field.
+	conversationDescCreatedAt := conversationFields[6].Descriptor()
+	// conversation.DefaultCreatedAt holds the default value on creation for the created_at field.
+	conversation.DefaultCreatedAt = conversationDescCreatedAt.Default.(func() time.Time)
+	// conversationDescUpdatedAt is the schema descriptor for updated_at field.
+	conversationDescUpdatedAt := conversationFields[7].Descriptor()
+	// conversation.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	conversation.DefaultUpdatedAt = conversationDescUpdatedAt.Default.(func() time.Time)
+	// conversation.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	conversation.UpdateDefaultUpdatedAt = conversationDescUpdatedAt.UpdateDefault.(func() time.Time)
+	conversationmessageFields := schema.ConversationMessage{}.Fields()
+	_ = conversationmessageFields
+	// conversationmessageDescCreatedAt is the schema descriptor for created_at field.
+	conversationmessageDescCreatedAt := conversationmessageFields[9].Descriptor()
+	// conversationmessage.DefaultCreatedAt holds the default value on creation for the created_at field.
+	conversationmessage.DefaultCreatedAt = conversationmessageDescCreatedAt.Default.(func() time.Time)
+	creativetemplateFields := schema.CreativeTemplate{}.Fields()
+	_ = creativetemplateFields
+	// creativetemplateDescCreatedAt is the schema descriptor for created_at field.
+	creativetemplateDescCreatedAt := creativetemplateFields[6].Descriptor()
+	// creativetemplate.DefaultCreatedAt holds the default value on creation for the created_at field.
+	creativetemplate.DefaultCreatedAt = creativetemplateDescCreatedAt.Default.(func() time.Time)
+	// creativetemplateDescUpdatedAt is the schema descriptor for updated_at field.
+	creativetemplateDescUpdatedAt := creativetemplateFields[7].Descriptor()
+	// creativetemplate.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	creativetemplate.DefaultUpdatedAt = creativetemplateDescUpdatedAt.Default.(func() time.Time)
+	// creativetemplate.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	creativetemplate.UpdateDefaultUpdatedAt = creativetemplateDescUpdatedAt.UpdateDefault.(func() time.Time)
+	creativevariantFields := schema.CreativeVariant{}.Fields()
+	_ = creativevariantFields
+	// creativevariantDescCreatedAt is the schema descriptor for created_at field.
+	creativevariantDescCreatedAt := creativevariantFields[13].Descriptor()
+	// creativevariant.DefaultCreatedAt holds the default value on creation for the created_at field.
+	creativevariant.DefaultCreatedAt = creativevariantDescCreatedAt.Default.(func() time.Time)
+	// creativevariantDescUpdatedAt is the schema descriptor for updated_at field.
+	creativevariantDescUpdatedAt := creativevariantFields[14].Descriptor()
+	// creativevariant.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	creativevariant.DefaultUpdatedAt = creativevariantDescUpdatedAt.Default.(func() time.Time)
+	// creativevariant.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	creativevariant.UpdateDefaultUpdatedAt = creativevariantDescUpdatedAt.UpdateDefault.(func() time.Time)
+	crossaccountquoteFields := schema.CrossAccountQuote{}.Fields()
+	_ = crossaccountquoteFields
+	// crossaccountquoteDescDelayMinutes is the schema descriptor for delay_minutes field.
+	crossaccountquoteDescDelayMinutes := crossaccountquoteFields[7].Descriptor()
+	// crossaccountquote.DefaultDelayMinutes holds the default value on creation for the delay_minutes field.
+	crossaccountquote.DefaultDelayMinutes = crossaccountquoteDescDelayMinutes.Default.(int)
+	// crossaccountquote.DelayMinutesValidator is a validator for the "delay_minutes" field. It is called by the builders before save.
+	crossaccountquote.DelayMinutesValidator = func() func(int) error {
+		validators := crossaccountquoteDescDelayMinutes.Validators
+		fns := [...]func(int) error{
+			validators[0].(func(int) error),
+			validators[1].(func(int) error),
+		}
+		return func(delay_minutes int) error {
+			for _, fn := range fns {
+				if err := fn(delay_minutes); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// crossaccountquoteDescCreatedAt is the schema descriptor for created_at field.
+	crossaccountquoteDescCreatedAt := crossaccountquoteFields[11].Descriptor()
+	// crossaccountquote.DefaultCreatedAt holds the default value on creation for the created_at field.
+	crossaccountquote.DefaultCreatedAt = crossaccountquoteDescCreatedAt.Default.(func() time.Time)
+	// crossaccountquoteDescUpdatedAt is the schema descriptor for updated_at field.
+	crossaccountquoteDescUpdatedAt := crossaccountquoteFields[12].Descriptor()
+	// crossaccountquote.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	crossaccountquote.DefaultUpdatedAt = crossaccountquoteDescUpdatedAt.Default.(func() time.Time)
+	// crossaccountquote.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	crossaccountquote.UpdateDefaultUpdatedAt = crossaccountquoteDescUpdatedAt.UpdateDefault.(func() time.Time)
+	customercommunicationFields := schema.CustomerCommunication{}.Fields()
+	_ = customercommunicationFields
+	// customercommunicationDescCreatedAt is the schema descriptor for created_at field.
+	customercommunicationDescCreatedAt := customercommunicationFields[10].Descriptor()
+	// customercommunication.DefaultCreatedAt holds the default value on creation for the created_at field.
+	customercommunication.DefaultCreatedAt = customercommunicationDescCreatedAt.Default.(func() time.Time)
+	// customercommunicationDescUpdatedAt is the schema descriptor for updated_at field.
+	customercommunicationDescUpdatedAt := customercommunicationFields[11].Descriptor()
+	// customercommunication.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	customercommunication.DefaultUpdatedAt = customercommunicationDescUpdatedAt.Default.(func() time.Time)
+	// customercommunication.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	customercommunication.UpdateDefaultUpdatedAt = customercommunicationDescUpdatedAt.UpdateDefault.(func() time.Time)
+	deploymenteventFields := schema.DeploymentEvent{}.Fields()
+	_ = deploymenteventFields
+	// deploymenteventDescAssetIds is the schema descriptor for asset_ids field.
+	deploymenteventDescAssetIds := deploymenteventFields[9].Descriptor()
+	// deploymentevent.DefaultAssetIds holds the default value on creation for the asset_ids field.
+	deploymentevent.DefaultAssetIds = deploymenteventDescAssetIds.Default.([]string)
+	// deploymenteventDescDeployedAt is the schema descriptor for deployed_at field.
+	deploymenteventDescDeployedAt := deploymenteventFields[11].Descriptor()
+	// deploymentevent.DefaultDeployedAt holds the default value on creation for the deployed_at field.
+	deploymentevent.DefaultDeployedAt = deploymenteventDescDeployedAt.Default.(func() time.Time)
+	// deploymenteventDescCreatedAt is the schema descriptor for created_at field.
+	deploymenteventDescCreatedAt := deploymenteventFields[12].Descriptor()
+	// deploymentevent.DefaultCreatedAt holds the default value on creation for the created_at field.
+	deploymentevent.DefaultCreatedAt = deploymenteventDescCreatedAt.Default.(func() time.Time)
+	// deploymenteventDescUpdatedAt is the schema descriptor for updated_at field.
+	deploymenteventDescUpdatedAt := deploymenteventFields[13].Descriptor()
+	// deploymentevent.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	deploymentevent.DefaultUpdatedAt = deploymenteventDescUpdatedAt.Default.(func() time.Time)
+	// deploymentevent.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	deploymentevent.UpdateDefaultUpdatedAt = deploymenteventDescUpdatedAt.UpdateDefault.(func() time.Time)
+	designFields := schema.Design{}.Fields()
+	_ = designFields
+	// designDescCreatedAt is the schema descriptor for created_at field.
+	designDescCreatedAt := designFields[14].Descriptor()
+	// design.DefaultCreatedAt holds the default value on creation for the created_at field.
+	design.DefaultCreatedAt = designDescCreatedAt.Default.(func() time.Time)
+	// designDescUpdatedAt is the schema descriptor for updated_at field.
+	designDescUpdatedAt := designFields[15].Descriptor()
+	// design.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	design.DefaultUpdatedAt = designDescUpdatedAt.Default.(func() time.Time)
+	// design.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	design.UpdateDefaultUpdatedAt = designDescUpdatedAt.UpdateDefault.(func() time.Time)
+	docsourceconnectionFields := schema.DocSourceConnection{}.Fields()
+	_ = docsourceconnectionFields
+	// docsourceconnectionDescExternalEmailOrWorkspace is the schema descriptor for external_email_or_workspace field.
+	docsourceconnectionDescExternalEmailOrWorkspace := docsourceconnectionFields[6].Descriptor()
+	// docsourceconnection.DefaultExternalEmailOrWorkspace holds the default value on creation for the external_email_or_workspace field.
+	docsourceconnection.DefaultExternalEmailOrWorkspace = docsourceconnectionDescExternalEmailOrWorkspace.Default.(string)
+	// docsourceconnectionDescDisplayName is the schema descriptor for display_name field.
+	docsourceconnectionDescDisplayName := docsourceconnectionFields[7].Descriptor()
+	// docsourceconnection.DefaultDisplayName holds the default value on creation for the display_name field.
+	docsourceconnection.DefaultDisplayName = docsourceconnectionDescDisplayName.Default.(string)
+	// docsourceconnectionDescCredentialGeneration is the schema descriptor for credential_generation field.
+	docsourceconnectionDescCredentialGeneration := docsourceconnectionFields[9].Descriptor()
+	// docsourceconnection.DefaultCredentialGeneration holds the default value on creation for the credential_generation field.
+	docsourceconnection.DefaultCredentialGeneration = docsourceconnectionDescCredentialGeneration.Default.(int)
+	// docsourceconnection.CredentialGenerationValidator is a validator for the "credential_generation" field. It is called by the builders before save.
+	docsourceconnection.CredentialGenerationValidator = docsourceconnectionDescCredentialGeneration.Validators[0].(func(int) error)
+	// docsourceconnectionDescScopes is the schema descriptor for scopes field.
+	docsourceconnectionDescScopes := docsourceconnectionFields[10].Descriptor()
+	// docsourceconnection.DefaultScopes holds the default value on creation for the scopes field.
+	docsourceconnection.DefaultScopes = docsourceconnectionDescScopes.Default.([]string)
+	// docsourceconnectionDescCreatedAt is the schema descriptor for created_at field.
+	docsourceconnectionDescCreatedAt := docsourceconnectionFields[19].Descriptor()
+	// docsourceconnection.DefaultCreatedAt holds the default value on creation for the created_at field.
+	docsourceconnection.DefaultCreatedAt = docsourceconnectionDescCreatedAt.Default.(func() time.Time)
+	// docsourceconnectionDescUpdatedAt is the schema descriptor for updated_at field.
+	docsourceconnectionDescUpdatedAt := docsourceconnectionFields[20].Descriptor()
+	// docsourceconnection.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	docsourceconnection.DefaultUpdatedAt = docsourceconnectionDescUpdatedAt.Default.(func() time.Time)
+	// docsourceconnection.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	docsourceconnection.UpdateDefaultUpdatedAt = docsourceconnectionDescUpdatedAt.UpdateDefault.(func() time.Time)
+	docsyncbindingFields := schema.DocSyncBinding{}.Fields()
+	_ = docsyncbindingFields
+	// docsyncbindingDescDisplayName is the schema descriptor for display_name field.
+	docsyncbindingDescDisplayName := docsyncbindingFields[7].Descriptor()
+	// docsyncbinding.DefaultDisplayName holds the default value on creation for the display_name field.
+	docsyncbinding.DefaultDisplayName = docsyncbindingDescDisplayName.Default.(string)
+	// docsyncbindingDescIncludeSubfolders is the schema descriptor for include_subfolders field.
+	docsyncbindingDescIncludeSubfolders := docsyncbindingFields[9].Descriptor()
+	// docsyncbinding.DefaultIncludeSubfolders holds the default value on creation for the include_subfolders field.
+	docsyncbinding.DefaultIncludeSubfolders = docsyncbindingDescIncludeSubfolders.Default.(bool)
+	// docsyncbindingDescWriteBackEnabled is the schema descriptor for write_back_enabled field.
+	docsyncbindingDescWriteBackEnabled := docsyncbindingFields[11].Descriptor()
+	// docsyncbinding.DefaultWriteBackEnabled holds the default value on creation for the write_back_enabled field.
+	docsyncbinding.DefaultWriteBackEnabled = docsyncbindingDescWriteBackEnabled.Default.(bool)
+	// docsyncbindingDescCreatedAt is the schema descriptor for created_at field.
+	docsyncbindingDescCreatedAt := docsyncbindingFields[16].Descriptor()
+	// docsyncbinding.DefaultCreatedAt holds the default value on creation for the created_at field.
+	docsyncbinding.DefaultCreatedAt = docsyncbindingDescCreatedAt.Default.(func() time.Time)
+	// docsyncbindingDescUpdatedAt is the schema descriptor for updated_at field.
+	docsyncbindingDescUpdatedAt := docsyncbindingFields[17].Descriptor()
+	// docsyncbinding.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	docsyncbinding.DefaultUpdatedAt = docsyncbindingDescUpdatedAt.Default.(func() time.Time)
+	// docsyncbinding.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	docsyncbinding.UpdateDefaultUpdatedAt = docsyncbindingDescUpdatedAt.UpdateDefault.(func() time.Time)
+	docsyncconflictFields := schema.DocSyncConflict{}.Fields()
+	_ = docsyncconflictFields
+	// docsyncconflictDescBaseMarkdown is the schema descriptor for base_markdown field.
+	docsyncconflictDescBaseMarkdown := docsyncconflictFields[4].Descriptor()
+	// docsyncconflict.DefaultBaseMarkdown holds the default value on creation for the base_markdown field.
+	docsyncconflict.DefaultBaseMarkdown = docsyncconflictDescBaseMarkdown.Default.(string)
+	// docsyncconflictDescBaseSha256 is the schema descriptor for base_sha256 field.
+	docsyncconflictDescBaseSha256 := docsyncconflictFields[6].Descriptor()
+	// docsyncconflict.DefaultBaseSha256 holds the default value on creation for the base_sha256 field.
+	docsyncconflict.DefaultBaseSha256 = docsyncconflictDescBaseSha256.Default.(string)
+	// docsyncconflictDescLocalMarkdown is the schema descriptor for local_markdown field.
+	docsyncconflictDescLocalMarkdown := docsyncconflictFields[7].Descriptor()
+	// docsyncconflict.DefaultLocalMarkdown holds the default value on creation for the local_markdown field.
+	docsyncconflict.DefaultLocalMarkdown = docsyncconflictDescLocalMarkdown.Default.(string)
+	// docsyncconflictDescLocalSha256 is the schema descriptor for local_sha256 field.
+	docsyncconflictDescLocalSha256 := docsyncconflictFields[9].Descriptor()
+	// docsyncconflict.DefaultLocalSha256 holds the default value on creation for the local_sha256 field.
+	docsyncconflict.DefaultLocalSha256 = docsyncconflictDescLocalSha256.Default.(string)
+	// docsyncconflictDescRemoteMarkdown is the schema descriptor for remote_markdown field.
+	docsyncconflictDescRemoteMarkdown := docsyncconflictFields[10].Descriptor()
+	// docsyncconflict.DefaultRemoteMarkdown holds the default value on creation for the remote_markdown field.
+	docsyncconflict.DefaultRemoteMarkdown = docsyncconflictDescRemoteMarkdown.Default.(string)
+	// docsyncconflictDescRemoteSha256 is the schema descriptor for remote_sha256 field.
+	docsyncconflictDescRemoteSha256 := docsyncconflictFields[12].Descriptor()
+	// docsyncconflict.DefaultRemoteSha256 holds the default value on creation for the remote_sha256 field.
+	docsyncconflict.DefaultRemoteSha256 = docsyncconflictDescRemoteSha256.Default.(string)
+	// docsyncconflictDescRemoteVersion is the schema descriptor for remote_version field.
+	docsyncconflictDescRemoteVersion := docsyncconflictFields[13].Descriptor()
+	// docsyncconflict.DefaultRemoteVersion holds the default value on creation for the remote_version field.
+	docsyncconflict.DefaultRemoteVersion = docsyncconflictDescRemoteVersion.Default.(string)
+	// docsyncconflictDescAutoMergeAvailable is the schema descriptor for auto_merge_available field.
+	docsyncconflictDescAutoMergeAvailable := docsyncconflictFields[15].Descriptor()
+	// docsyncconflict.DefaultAutoMergeAvailable holds the default value on creation for the auto_merge_available field.
+	docsyncconflict.DefaultAutoMergeAvailable = docsyncconflictDescAutoMergeAvailable.Default.(bool)
+	// docsyncconflictDescDetectedAt is the schema descriptor for detected_at field.
+	docsyncconflictDescDetectedAt := docsyncconflictFields[18].Descriptor()
+	// docsyncconflict.DefaultDetectedAt holds the default value on creation for the detected_at field.
+	docsyncconflict.DefaultDetectedAt = docsyncconflictDescDetectedAt.Default.(func() time.Time)
+	docsyncidempotencyFields := schema.DocSyncIdempotency{}.Fields()
+	_ = docsyncidempotencyFields
+	// docsyncidempotencyDescCreatedAt is the schema descriptor for created_at field.
+	docsyncidempotencyDescCreatedAt := docsyncidempotencyFields[10].Descriptor()
+	// docsyncidempotency.DefaultCreatedAt holds the default value on creation for the created_at field.
+	docsyncidempotency.DefaultCreatedAt = docsyncidempotencyDescCreatedAt.Default.(func() time.Time)
+	docsyncitemFields := schema.DocSyncItem{}.Fields()
+	_ = docsyncitemFields
+	// docsyncitemDescMimeType is the schema descriptor for mime_type field.
+	docsyncitemDescMimeType := docsyncitemFields[9].Descriptor()
+	// docsyncitem.DefaultMimeType holds the default value on creation for the mime_type field.
+	docsyncitem.DefaultMimeType = docsyncitemDescMimeType.Default.(string)
+	// docsyncitemDescWritable is the schema descriptor for writable field.
+	docsyncitemDescWritable := docsyncitemFields[10].Descriptor()
+	// docsyncitem.DefaultWritable holds the default value on creation for the writable field.
+	docsyncitem.DefaultWritable = docsyncitemDescWritable.Default.(bool)
+	// docsyncitemDescSubfolderName is the schema descriptor for subfolder_name field.
+	docsyncitemDescSubfolderName := docsyncitemFields[14].Descriptor()
+	// docsyncitem.DefaultSubfolderName holds the default value on creation for the subfolder_name field.
+	docsyncitem.DefaultSubfolderName = docsyncitemDescSubfolderName.Default.(string)
+	// docsyncitemDescTitle is the schema descriptor for title field.
+	docsyncitemDescTitle := docsyncitemFields[15].Descriptor()
+	// docsyncitem.DefaultTitle holds the default value on creation for the title field.
+	docsyncitem.DefaultTitle = docsyncitemDescTitle.Default.(string)
+	// docsyncitemDescBaseMarkdown is the schema descriptor for base_markdown field.
+	docsyncitemDescBaseMarkdown := docsyncitemFields[16].Descriptor()
+	// docsyncitem.DefaultBaseMarkdown holds the default value on creation for the base_markdown field.
+	docsyncitem.DefaultBaseMarkdown = docsyncitemDescBaseMarkdown.Default.(string)
+	// docsyncitemDescBaseSha256 is the schema descriptor for base_sha256 field.
+	docsyncitemDescBaseSha256 := docsyncitemFields[18].Descriptor()
+	// docsyncitem.DefaultBaseSha256 holds the default value on creation for the base_sha256 field.
+	docsyncitem.DefaultBaseSha256 = docsyncitemDescBaseSha256.Default.(string)
+	// docsyncitemDescBaseRemoteVersion is the schema descriptor for base_remote_version field.
+	docsyncitemDescBaseRemoteVersion := docsyncitemFields[19].Descriptor()
+	// docsyncitem.DefaultBaseRemoteVersion holds the default value on creation for the base_remote_version field.
+	docsyncitem.DefaultBaseRemoteVersion = docsyncitemDescBaseRemoteVersion.Default.(string)
+	// docsyncitemDescRemoteMarkdown is the schema descriptor for remote_markdown field.
+	docsyncitemDescRemoteMarkdown := docsyncitemFields[20].Descriptor()
+	// docsyncitem.DefaultRemoteMarkdown holds the default value on creation for the remote_markdown field.
+	docsyncitem.DefaultRemoteMarkdown = docsyncitemDescRemoteMarkdown.Default.(string)
+	// docsyncitemDescRemoteSha256 is the schema descriptor for remote_sha256 field.
+	docsyncitemDescRemoteSha256 := docsyncitemFields[22].Descriptor()
+	// docsyncitem.DefaultRemoteSha256 holds the default value on creation for the remote_sha256 field.
+	docsyncitem.DefaultRemoteSha256 = docsyncitemDescRemoteSha256.Default.(string)
+	// docsyncitemDescRemoteVersion is the schema descriptor for remote_version field.
+	docsyncitemDescRemoteVersion := docsyncitemFields[23].Descriptor()
+	// docsyncitem.DefaultRemoteVersion holds the default value on creation for the remote_version field.
+	docsyncitem.DefaultRemoteVersion = docsyncitemDescRemoteVersion.Default.(string)
+	// docsyncitemDescRevision is the schema descriptor for revision field.
+	docsyncitemDescRevision := docsyncitemFields[28].Descriptor()
+	// docsyncitem.DefaultRevision holds the default value on creation for the revision field.
+	docsyncitem.DefaultRevision = docsyncitemDescRevision.Default.(int64)
+	// docsyncitemDescCreatedAt is the schema descriptor for created_at field.
+	docsyncitemDescCreatedAt := docsyncitemFields[30].Descriptor()
+	// docsyncitem.DefaultCreatedAt holds the default value on creation for the created_at field.
+	docsyncitem.DefaultCreatedAt = docsyncitemDescCreatedAt.Default.(func() time.Time)
+	// docsyncitemDescUpdatedAt is the schema descriptor for updated_at field.
+	docsyncitemDescUpdatedAt := docsyncitemFields[31].Descriptor()
+	// docsyncitem.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	docsyncitem.DefaultUpdatedAt = docsyncitemDescUpdatedAt.Default.(func() time.Time)
+	// docsyncitem.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	docsyncitem.UpdateDefaultUpdatedAt = docsyncitemDescUpdatedAt.UpdateDefault.(func() time.Time)
+	engagementopportunityFields := schema.EngagementOpportunity{}.Fields()
+	_ = engagementopportunityFields
+	// engagementopportunityDescAuthorHandle is the schema descriptor for author_handle field.
+	engagementopportunityDescAuthorHandle := engagementopportunityFields[7].Descriptor()
+	// engagementopportunity.DefaultAuthorHandle holds the default value on creation for the author_handle field.
+	engagementopportunity.DefaultAuthorHandle = engagementopportunityDescAuthorHandle.Default.(string)
+	// engagementopportunityDescTitle is the schema descriptor for title field.
+	engagementopportunityDescTitle := engagementopportunityFields[8].Descriptor()
+	// engagementopportunity.DefaultTitle holds the default value on creation for the title field.
+	engagementopportunity.DefaultTitle = engagementopportunityDescTitle.Default.(string)
+	// engagementopportunityDescExcerpt is the schema descriptor for excerpt field.
+	engagementopportunityDescExcerpt := engagementopportunityFields[9].Descriptor()
+	// engagementopportunity.DefaultExcerpt holds the default value on creation for the excerpt field.
+	engagementopportunity.DefaultExcerpt = engagementopportunityDescExcerpt.Default.(string)
+	// engagementopportunityDescRelevanceScore is the schema descriptor for relevance_score field.
+	engagementopportunityDescRelevanceScore := engagementopportunityFields[10].Descriptor()
+	// engagementopportunity.DefaultRelevanceScore holds the default value on creation for the relevance_score field.
+	engagementopportunity.DefaultRelevanceScore = engagementopportunityDescRelevanceScore.Default.(int)
+	// engagementopportunityDescDiscoveredAt is the schema descriptor for discovered_at field.
+	engagementopportunityDescDiscoveredAt := engagementopportunityFields[13].Descriptor()
+	// engagementopportunity.DefaultDiscoveredAt holds the default value on creation for the discovered_at field.
+	engagementopportunity.DefaultDiscoveredAt = engagementopportunityDescDiscoveredAt.Default.(func() time.Time)
+	// engagementopportunityDescUpdatedAt is the schema descriptor for updated_at field.
+	engagementopportunityDescUpdatedAt := engagementopportunityFields[14].Descriptor()
+	// engagementopportunity.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	engagementopportunity.DefaultUpdatedAt = engagementopportunityDescUpdatedAt.Default.(func() time.Time)
+	// engagementopportunity.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	engagementopportunity.UpdateDefaultUpdatedAt = engagementopportunityDescUpdatedAt.UpdateDefault.(func() time.Time)
+	engagementtopicFields := schema.EngagementTopic{}.Fields()
+	_ = engagementtopicFields
+	// engagementtopicDescSources is the schema descriptor for sources field.
+	engagementtopicDescSources := engagementtopicFields[4].Descriptor()
+	// engagementtopic.DefaultSources holds the default value on creation for the sources field.
+	engagementtopic.DefaultSources = engagementtopicDescSources.Default.([]string)
+	// engagementtopicDescActive is the schema descriptor for active field.
+	engagementtopicDescActive := engagementtopicFields[5].Descriptor()
+	// engagementtopic.DefaultActive holds the default value on creation for the active field.
+	engagementtopic.DefaultActive = engagementtopicDescActive.Default.(bool)
+	// engagementtopicDescCreatedAt is the schema descriptor for created_at field.
+	engagementtopicDescCreatedAt := engagementtopicFields[7].Descriptor()
+	// engagementtopic.DefaultCreatedAt holds the default value on creation for the created_at field.
+	engagementtopic.DefaultCreatedAt = engagementtopicDescCreatedAt.Default.(func() time.Time)
+	// engagementtopicDescUpdatedAt is the schema descriptor for updated_at field.
+	engagementtopicDescUpdatedAt := engagementtopicFields[8].Descriptor()
+	// engagementtopic.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	engagementtopic.DefaultUpdatedAt = engagementtopicDescUpdatedAt.Default.(func() time.Time)
+	// engagementtopic.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	engagementtopic.UpdateDefaultUpdatedAt = engagementtopicDescUpdatedAt.UpdateDefault.(func() time.Time)
+	enrichmentrecordFields := schema.EnrichmentRecord{}.Fields()
+	_ = enrichmentrecordFields
+	// enrichmentrecordDescConfidence is the schema descriptor for confidence field.
+	enrichmentrecordDescConfidence := enrichmentrecordFields[6].Descriptor()
+	// enrichmentrecord.DefaultConfidence holds the default value on creation for the confidence field.
+	enrichmentrecord.DefaultConfidence = enrichmentrecordDescConfidence.Default.(float64)
+	// enrichmentrecordDescCostMicros is the schema descriptor for cost_micros field.
+	enrichmentrecordDescCostMicros := enrichmentrecordFields[10].Descriptor()
+	// enrichmentrecord.DefaultCostMicros holds the default value on creation for the cost_micros field.
+	enrichmentrecord.DefaultCostMicros = enrichmentrecordDescCostMicros.Default.(int64)
+	// enrichmentrecordDescCreatedAt is the schema descriptor for created_at field.
+	enrichmentrecordDescCreatedAt := enrichmentrecordFields[11].Descriptor()
+	// enrichmentrecord.DefaultCreatedAt holds the default value on creation for the created_at field.
+	enrichmentrecord.DefaultCreatedAt = enrichmentrecordDescCreatedAt.Default.(func() time.Time)
+	// enrichmentrecordDescUpdatedAt is the schema descriptor for updated_at field.
+	enrichmentrecordDescUpdatedAt := enrichmentrecordFields[12].Descriptor()
+	// enrichmentrecord.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	enrichmentrecord.DefaultUpdatedAt = enrichmentrecordDescUpdatedAt.Default.(func() time.Time)
+	// enrichmentrecord.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	enrichmentrecord.UpdateDefaultUpdatedAt = enrichmentrecordDescUpdatedAt.UpdateDefault.(func() time.Time)
+	evidenceclearanceMixin := schema.EvidenceClearance{}.Mixin()
+	evidenceclearanceMixinHooks0 := evidenceclearanceMixin[0].Hooks()
+	evidenceclearance.Hooks[0] = evidenceclearanceMixinHooks0[0]
+	evidenceclearanceFields := schema.EvidenceClearance{}.Fields()
+	_ = evidenceclearanceFields
+	// evidenceclearanceDescCreatedAt is the schema descriptor for created_at field.
+	evidenceclearanceDescCreatedAt := evidenceclearanceFields[7].Descriptor()
+	// evidenceclearance.DefaultCreatedAt holds the default value on creation for the created_at field.
+	evidenceclearance.DefaultCreatedAt = evidenceclearanceDescCreatedAt.Default.(func() time.Time)
+	evidencesourceFields := schema.EvidenceSource{}.Fields()
+	_ = evidencesourceFields
+	// evidencesourceDescChangeSequence is the schema descriptor for change_sequence field.
+	evidencesourceDescChangeSequence := evidencesourceFields[6].Descriptor()
+	// evidencesource.DefaultChangeSequence holds the default value on creation for the change_sequence field.
+	evidencesource.DefaultChangeSequence = evidencesourceDescChangeSequence.Default.(int64)
+	// evidencesource.ChangeSequenceValidator is a validator for the "change_sequence" field. It is called by the builders before save.
+	evidencesource.ChangeSequenceValidator = evidencesourceDescChangeSequence.Validators[0].(func(int64) error)
+	// evidencesourceDescCreatedAt is the schema descriptor for created_at field.
+	evidencesourceDescCreatedAt := evidencesourceFields[11].Descriptor()
+	// evidencesource.DefaultCreatedAt holds the default value on creation for the created_at field.
+	evidencesource.DefaultCreatedAt = evidencesourceDescCreatedAt.Default.(func() time.Time)
+	evidenceversionFields := schema.EvidenceVersion{}.Fields()
+	_ = evidenceversionFields
+	// evidenceversionDescVersion is the schema descriptor for version field.
+	evidenceversionDescVersion := evidenceversionFields[3].Descriptor()
+	// evidenceversion.DefaultVersion holds the default value on creation for the version field.
+	evidenceversion.DefaultVersion = evidenceversionDescVersion.Default.(int64)
+	// evidenceversion.VersionValidator is a validator for the "version" field. It is called by the builders before save.
+	evidenceversion.VersionValidator = evidenceversionDescVersion.Validators[0].(func(int64) error)
+	// evidenceversionDescProviderRevision is the schema descriptor for provider_revision field.
+	evidenceversionDescProviderRevision := evidenceversionFields[12].Descriptor()
+	// evidenceversion.DefaultProviderRevision holds the default value on creation for the provider_revision field.
+	evidenceversion.DefaultProviderRevision = evidenceversionDescProviderRevision.Default.(string)
+	// evidenceversionDescByteLength is the schema descriptor for byte_length field.
+	evidenceversionDescByteLength := evidenceversionFields[13].Descriptor()
+	// evidenceversion.DefaultByteLength holds the default value on creation for the byte_length field.
+	evidenceversion.DefaultByteLength = evidenceversionDescByteLength.Default.(int64)
+	// evidenceversion.ByteLengthValidator is a validator for the "byte_length" field. It is called by the builders before save.
+	evidenceversion.ByteLengthValidator = evidenceversionDescByteLength.Validators[0].(func(int64) error)
+	// evidenceversionDescImageWidth is the schema descriptor for image_width field.
+	evidenceversionDescImageWidth := evidenceversionFields[14].Descriptor()
+	// evidenceversion.DefaultImageWidth holds the default value on creation for the image_width field.
+	evidenceversion.DefaultImageWidth = evidenceversionDescImageWidth.Default.(int)
+	// evidenceversion.ImageWidthValidator is a validator for the "image_width" field. It is called by the builders before save.
+	evidenceversion.ImageWidthValidator = evidenceversionDescImageWidth.Validators[0].(func(int) error)
+	// evidenceversionDescImageHeight is the schema descriptor for image_height field.
+	evidenceversionDescImageHeight := evidenceversionFields[15].Descriptor()
+	// evidenceversion.DefaultImageHeight holds the default value on creation for the image_height field.
+	evidenceversion.DefaultImageHeight = evidenceversionDescImageHeight.Default.(int)
+	// evidenceversion.ImageHeightValidator is a validator for the "image_height" field. It is called by the builders before save.
+	evidenceversion.ImageHeightValidator = evidenceversionDescImageHeight.Validators[0].(func(int) error)
+	// evidenceversionDescAttestationScope is the schema descriptor for attestation_scope field.
+	evidenceversionDescAttestationScope := evidenceversionFields[21].Descriptor()
+	// evidenceversion.DefaultAttestationScope holds the default value on creation for the attestation_scope field.
+	evidenceversion.DefaultAttestationScope = evidenceversionDescAttestationScope.Default.(string)
+	// evidenceversionDescLimitations is the schema descriptor for limitations field.
+	evidenceversionDescLimitations := evidenceversionFields[22].Descriptor()
+	// evidenceversion.DefaultLimitations holds the default value on creation for the limitations field.
+	evidenceversion.DefaultLimitations = evidenceversionDescLimitations.Default.(string)
+	// evidenceversionDescCreatedAt is the schema descriptor for created_at field.
+	evidenceversionDescCreatedAt := evidenceversionFields[24].Descriptor()
+	// evidenceversion.DefaultCreatedAt holds the default value on creation for the created_at field.
+	evidenceversion.DefaultCreatedAt = evidenceversionDescCreatedAt.Default.(func() time.Time)
+	featureflagsourceFields := schema.FeatureFlagSource{}.Fields()
+	_ = featureflagsourceFields
+	// featureflagsourceDescEnvironment is the schema descriptor for environment field.
+	featureflagsourceDescEnvironment := featureflagsourceFields[5].Descriptor()
+	// featureflagsource.DefaultEnvironment holds the default value on creation for the environment field.
+	featureflagsource.DefaultEnvironment = featureflagsourceDescEnvironment.Default.(string)
+	// featureflagsourceDescEnabled is the schema descriptor for enabled field.
+	featureflagsourceDescEnabled := featureflagsourceFields[8].Descriptor()
+	// featureflagsource.DefaultEnabled holds the default value on creation for the enabled field.
+	featureflagsource.DefaultEnabled = featureflagsourceDescEnabled.Default.(bool)
+	// featureflagsourceDescCreatedAt is the schema descriptor for created_at field.
+	featureflagsourceDescCreatedAt := featureflagsourceFields[10].Descriptor()
+	// featureflagsource.DefaultCreatedAt holds the default value on creation for the created_at field.
+	featureflagsource.DefaultCreatedAt = featureflagsourceDescCreatedAt.Default.(func() time.Time)
+	// featureflagsourceDescUpdatedAt is the schema descriptor for updated_at field.
+	featureflagsourceDescUpdatedAt := featureflagsourceFields[11].Descriptor()
+	// featureflagsource.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	featureflagsource.DefaultUpdatedAt = featureflagsourceDescUpdatedAt.Default.(func() time.Time)
+	// featureflagsource.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	featureflagsource.UpdateDefaultUpdatedAt = featureflagsourceDescUpdatedAt.UpdateDefault.(func() time.Time)
+	frontendactivationFields := schema.FrontendActivation{}.Fields()
+	_ = frontendactivationFields
+	// frontendactivationDescCommitSha is the schema descriptor for commit_sha field.
+	frontendactivationDescCommitSha := frontendactivationFields[4].Descriptor()
+	// frontendactivation.DefaultCommitSha holds the default value on creation for the commit_sha field.
+	frontendactivation.DefaultCommitSha = frontendactivationDescCommitSha.Default.(string)
+	// frontendactivationDescCreatedAt is the schema descriptor for created_at field.
+	frontendactivationDescCreatedAt := frontendactivationFields[10].Descriptor()
+	// frontendactivation.DefaultCreatedAt holds the default value on creation for the created_at field.
+	frontendactivation.DefaultCreatedAt = frontendactivationDescCreatedAt.Default.(func() time.Time)
+	// frontendactivationDescUpdatedAt is the schema descriptor for updated_at field.
+	frontendactivationDescUpdatedAt := frontendactivationFields[11].Descriptor()
+	// frontendactivation.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	frontendactivation.DefaultUpdatedAt = frontendactivationDescUpdatedAt.Default.(func() time.Time)
+	frontendobservationFields := schema.FrontendObservation{}.Fields()
+	_ = frontendobservationFields
+	// frontendobservationDescReceivedAt is the schema descriptor for received_at field.
+	frontendobservationDescReceivedAt := frontendobservationFields[10].Descriptor()
+	// frontendobservation.DefaultReceivedAt holds the default value on creation for the received_at field.
+	frontendobservation.DefaultReceivedAt = frontendobservationDescReceivedAt.Default.(func() time.Time)
+	// frontendobservationDescProcessedAt is the schema descriptor for processed_at field.
+	frontendobservationDescProcessedAt := frontendobservationFields[11].Descriptor()
+	// frontendobservation.DefaultProcessedAt holds the default value on creation for the processed_at field.
+	frontendobservation.DefaultProcessedAt = frontendobservationDescProcessedAt.Default.(func() time.Time)
+	frontendsourceFields := schema.FrontendSource{}.Fields()
+	_ = frontendsourceFields
+	// frontendsourceDescGithubSourceID is the schema descriptor for github_source_id field.
+	frontendsourceDescGithubSourceID := frontendsourceFields[5].Descriptor()
+	// frontendsource.DefaultGithubSourceID holds the default value on creation for the github_source_id field.
+	frontendsource.DefaultGithubSourceID = frontendsourceDescGithubSourceID.Default.(string)
+	// frontendsourceDescRevision is the schema descriptor for revision field.
+	frontendsourceDescRevision := frontendsourceFields[7].Descriptor()
+	// frontendsource.DefaultRevision holds the default value on creation for the revision field.
+	frontendsource.DefaultRevision = frontendsourceDescRevision.Default.(int)
+	// frontendsourceDescEnabled is the schema descriptor for enabled field.
+	frontendsourceDescEnabled := frontendsourceFields[8].Descriptor()
+	// frontendsource.DefaultEnabled holds the default value on creation for the enabled field.
+	frontendsource.DefaultEnabled = frontendsourceDescEnabled.Default.(bool)
+	// frontendsourceDescEncryptedToken is the schema descriptor for encrypted_token field.
+	frontendsourceDescEncryptedToken := frontendsourceFields[9].Descriptor()
+	// frontendsource.DefaultEncryptedToken holds the default value on creation for the encrypted_token field.
+	frontendsource.DefaultEncryptedToken = frontendsourceDescEncryptedToken.Default.(string)
+	// frontendsourceDescEncryptedSecret is the schema descriptor for encrypted_secret field.
+	frontendsourceDescEncryptedSecret := frontendsourceFields[10].Descriptor()
+	// frontendsource.DefaultEncryptedSecret holds the default value on creation for the encrypted_secret field.
+	frontendsource.DefaultEncryptedSecret = frontendsourceDescEncryptedSecret.Default.(string)
+	// frontendsourceDescBaselineAt is the schema descriptor for baseline_at field.
+	frontendsourceDescBaselineAt := frontendsourceFields[11].Descriptor()
+	// frontendsource.DefaultBaselineAt holds the default value on creation for the baseline_at field.
+	frontendsource.DefaultBaselineAt = frontendsourceDescBaselineAt.Default.(func() time.Time)
+	// frontendsourceDescEffectiveAt is the schema descriptor for effective_at field.
+	frontendsourceDescEffectiveAt := frontendsourceFields[12].Descriptor()
+	// frontendsource.DefaultEffectiveAt holds the default value on creation for the effective_at field.
+	frontendsource.DefaultEffectiveAt = frontendsourceDescEffectiveAt.Default.(func() time.Time)
+	// frontendsourceDescHealth is the schema descriptor for health field.
+	frontendsourceDescHealth := frontendsourceFields[14].Descriptor()
+	// frontendsource.DefaultHealth holds the default value on creation for the health field.
+	frontendsource.DefaultHealth = frontendsourceDescHealth.Default.(string)
+	// frontendsourceDescCheckpoint is the schema descriptor for checkpoint field.
+	frontendsourceDescCheckpoint := frontendsourceFields[15].Descriptor()
+	// frontendsource.DefaultCheckpoint holds the default value on creation for the checkpoint field.
+	frontendsource.DefaultCheckpoint = frontendsourceDescCheckpoint.Default.(map[string]string)
+	// frontendsourceDescUpdatedAt is the schema descriptor for updated_at field.
+	frontendsourceDescUpdatedAt := frontendsourceFields[16].Descriptor()
+	// frontendsource.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	frontendsource.DefaultUpdatedAt = frontendsourceDescUpdatedAt.Default.(func() time.Time)
+	githubdeliveryrecoveryFields := schema.GitHubDeliveryRecovery{}.Fields()
+	_ = githubdeliveryrecoveryFields
+	// githubdeliveryrecoveryDescRecovery is the schema descriptor for recovery field.
+	githubdeliveryrecoveryDescRecovery := githubdeliveryrecoveryFields[7].Descriptor()
+	// githubdeliveryrecovery.DefaultRecovery holds the default value on creation for the recovery field.
+	githubdeliveryrecovery.DefaultRecovery = githubdeliveryrecoveryDescRecovery.Default.(bool)
+	// githubdeliveryrecoveryDescAttempts is the schema descriptor for attempts field.
+	githubdeliveryrecoveryDescAttempts := githubdeliveryrecoveryFields[8].Descriptor()
+	// githubdeliveryrecovery.DefaultAttempts holds the default value on creation for the attempts field.
+	githubdeliveryrecovery.DefaultAttempts = githubdeliveryrecoveryDescAttempts.Default.(int)
+	// githubdeliveryrecoveryDescStatus is the schema descriptor for status field.
+	githubdeliveryrecoveryDescStatus := githubdeliveryrecoveryFields[9].Descriptor()
+	// githubdeliveryrecovery.DefaultStatus holds the default value on creation for the status field.
+	githubdeliveryrecovery.DefaultStatus = githubdeliveryrecoveryDescStatus.Default.(string)
+	// githubdeliveryrecoveryDescUpdatedAt is the schema descriptor for updated_at field.
+	githubdeliveryrecoveryDescUpdatedAt := githubdeliveryrecoveryFields[11].Descriptor()
+	// githubdeliveryrecovery.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	githubdeliveryrecovery.DefaultUpdatedAt = githubdeliveryrecoveryDescUpdatedAt.Default.(func() time.Time)
+	// githubdeliveryrecovery.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	githubdeliveryrecovery.UpdateDefaultUpdatedAt = githubdeliveryrecoveryDescUpdatedAt.UpdateDefault.(func() time.Time)
+	githubinstallstartFields := schema.GitHubInstallStart{}.Fields()
+	_ = githubinstallstartFields
+	// githubinstallstartDescCreatedAt is the schema descriptor for created_at field.
+	githubinstallstartDescCreatedAt := githubinstallstartFields[6].Descriptor()
+	// githubinstallstart.DefaultCreatedAt holds the default value on creation for the created_at field.
+	githubinstallstart.DefaultCreatedAt = githubinstallstartDescCreatedAt.Default.(func() time.Time)
+	githubinstallationFields := schema.GitHubInstallation{}.Fields()
+	_ = githubinstallationFields
+	// githubinstallationDescRepositorySelection is the schema descriptor for repository_selection field.
+	githubinstallationDescRepositorySelection := githubinstallationFields[4].Descriptor()
+	// githubinstallation.DefaultRepositorySelection holds the default value on creation for the repository_selection field.
+	githubinstallation.DefaultRepositorySelection = githubinstallationDescRepositorySelection.Default.(string)
+	// githubinstallationDescCreatedAt is the schema descriptor for created_at field.
+	githubinstallationDescCreatedAt := githubinstallationFields[6].Descriptor()
+	// githubinstallation.DefaultCreatedAt holds the default value on creation for the created_at field.
+	githubinstallation.DefaultCreatedAt = githubinstallationDescCreatedAt.Default.(func() time.Time)
+	// githubinstallationDescUpdatedAt is the schema descriptor for updated_at field.
+	githubinstallationDescUpdatedAt := githubinstallationFields[7].Descriptor()
+	// githubinstallation.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	githubinstallation.DefaultUpdatedAt = githubinstallationDescUpdatedAt.Default.(func() time.Time)
+	// githubinstallation.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	githubinstallation.UpdateDefaultUpdatedAt = githubinstallationDescUpdatedAt.UpdateDefault.(func() time.Time)
+	githubobservationFields := schema.GitHubObservation{}.Fields()
+	_ = githubobservationFields
+	// githubobservationDescOrigin is the schema descriptor for origin field.
+	githubobservationDescOrigin := githubobservationFields[10].Descriptor()
+	// githubobservation.DefaultOrigin holds the default value on creation for the origin field.
+	githubobservation.DefaultOrigin = githubobservationDescOrigin.Default.(string)
+	// githubobservationDescStatus is the schema descriptor for status field.
+	githubobservationDescStatus := githubobservationFields[11].Descriptor()
+	// githubobservation.DefaultStatus holds the default value on creation for the status field.
+	githubobservation.DefaultStatus = githubobservationDescStatus.Default.(string)
+	// githubobservationDescDecision is the schema descriptor for decision field.
+	githubobservationDescDecision := githubobservationFields[12].Descriptor()
+	// githubobservation.DefaultDecision holds the default value on creation for the decision field.
+	githubobservation.DefaultDecision = githubobservationDescDecision.Default.(releaseautomation.ProductionDecision)
+	// githubobservationDescDuplicateCount is the schema descriptor for duplicate_count field.
+	githubobservationDescDuplicateCount := githubobservationFields[14].Descriptor()
+	// githubobservation.DefaultDuplicateCount holds the default value on creation for the duplicate_count field.
+	githubobservation.DefaultDuplicateCount = githubobservationDescDuplicateCount.Default.(int)
+	// githubobservationDescReceivedAt is the schema descriptor for received_at field.
+	githubobservationDescReceivedAt := githubobservationFields[16].Descriptor()
+	// githubobservation.DefaultReceivedAt holds the default value on creation for the received_at field.
+	githubobservation.DefaultReceivedAt = githubobservationDescReceivedAt.Default.(func() time.Time)
+	githubproductionpolicyFields := schema.GitHubProductionPolicy{}.Fields()
+	_ = githubproductionpolicyFields
+	// githubproductionpolicyDescCreatedAt is the schema descriptor for created_at field.
+	githubproductionpolicyDescCreatedAt := githubproductionpolicyFields[6].Descriptor()
+	// githubproductionpolicy.DefaultCreatedAt holds the default value on creation for the created_at field.
+	githubproductionpolicy.DefaultCreatedAt = githubproductionpolicyDescCreatedAt.Default.(func() time.Time)
+	githubrecoveryscanFields := schema.GitHubRecoveryScan{}.Fields()
+	_ = githubrecoveryscanFields
+	// githubrecoveryscanDescCursor is the schema descriptor for cursor field.
+	githubrecoveryscanDescCursor := githubrecoveryscanFields[3].Descriptor()
+	// githubrecoveryscan.DefaultCursor holds the default value on creation for the cursor field.
+	githubrecoveryscan.DefaultCursor = githubrecoveryscanDescCursor.Default.(string)
+	// githubrecoveryscanDescStatus is the schema descriptor for status field.
+	githubrecoveryscanDescStatus := githubrecoveryscanFields[4].Descriptor()
+	// githubrecoveryscan.DefaultStatus holds the default value on creation for the status field.
+	githubrecoveryscan.DefaultStatus = githubrecoveryscanDescStatus.Default.(string)
+	// githubrecoveryscanDescReason is the schema descriptor for reason field.
+	githubrecoveryscanDescReason := githubrecoveryscanFields[5].Descriptor()
+	// githubrecoveryscan.DefaultReason holds the default value on creation for the reason field.
+	githubrecoveryscan.DefaultReason = githubrecoveryscanDescReason.Default.(string)
+	// githubrecoveryscanDescGap is the schema descriptor for gap field.
+	githubrecoveryscanDescGap := githubrecoveryscanFields[6].Descriptor()
+	// githubrecoveryscan.DefaultGap holds the default value on creation for the gap field.
+	githubrecoveryscan.DefaultGap = githubrecoveryscanDescGap.Default.(bool)
+	// githubrecoveryscanDescUpdatedAt is the schema descriptor for updated_at field.
+	githubrecoveryscanDescUpdatedAt := githubrecoveryscanFields[10].Descriptor()
+	// githubrecoveryscan.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	githubrecoveryscan.DefaultUpdatedAt = githubrecoveryscanDescUpdatedAt.Default.(func() time.Time)
+	// githubrecoveryscan.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	githubrecoveryscan.UpdateDefaultUpdatedAt = githubrecoveryscanDescUpdatedAt.UpdateDefault.(func() time.Time)
+	growthbriefFields := schema.GrowthBrief{}.Fields()
+	_ = growthbriefFields
+	// growthbriefDescPostsAnalyzed is the schema descriptor for posts_analyzed field.
+	growthbriefDescPostsAnalyzed := growthbriefFields[5].Descriptor()
+	// growthbrief.DefaultPostsAnalyzed holds the default value on creation for the posts_analyzed field.
+	growthbrief.DefaultPostsAnalyzed = growthbriefDescPostsAnalyzed.Default.(int)
+	// growthbriefDescTotalEngagements is the schema descriptor for total_engagements field.
+	growthbriefDescTotalEngagements := growthbriefFields[6].Descriptor()
+	// growthbrief.DefaultTotalEngagements holds the default value on creation for the total_engagements field.
+	growthbrief.DefaultTotalEngagements = growthbriefDescTotalEngagements.Default.(float64)
+	// growthbriefDescTotalClicks is the schema descriptor for total_clicks field.
+	growthbriefDescTotalClicks := growthbriefFields[7].Descriptor()
+	// growthbrief.DefaultTotalClicks holds the default value on creation for the total_clicks field.
+	growthbrief.DefaultTotalClicks = growthbriefDescTotalClicks.Default.(int)
+	// growthbriefDescAttributedSignups is the schema descriptor for attributed_signups field.
+	growthbriefDescAttributedSignups := growthbriefFields[8].Descriptor()
+	// growthbrief.DefaultAttributedSignups holds the default value on creation for the attributed_signups field.
+	growthbrief.DefaultAttributedSignups = growthbriefDescAttributedSignups.Default.(int)
+	// growthbriefDescTopFormat is the schema descriptor for top_format field.
+	growthbriefDescTopFormat := growthbriefFields[9].Descriptor()
+	// growthbrief.DefaultTopFormat holds the default value on creation for the top_format field.
+	growthbrief.DefaultTopFormat = growthbriefDescTopFormat.Default.(string)
+	// growthbriefDescTopPillar is the schema descriptor for top_pillar field.
+	growthbriefDescTopPillar := growthbriefFields[10].Descriptor()
+	// growthbrief.DefaultTopPillar holds the default value on creation for the top_pillar field.
+	growthbrief.DefaultTopPillar = growthbriefDescTopPillar.Default.(string)
+	// growthbriefDescInsights is the schema descriptor for insights field.
+	growthbriefDescInsights := growthbriefFields[11].Descriptor()
+	// growthbrief.DefaultInsights holds the default value on creation for the insights field.
+	growthbrief.DefaultInsights = growthbriefDescInsights.Default.([]schema.GrowthInsight)
+	// growthbriefDescCreatedAt is the schema descriptor for created_at field.
+	growthbriefDescCreatedAt := growthbriefFields[12].Descriptor()
+	// growthbrief.DefaultCreatedAt holds the default value on creation for the created_at field.
+	growthbrief.DefaultCreatedAt = growthbriefDescCreatedAt.Default.(func() time.Time)
+	idealcustomerprofileFields := schema.IdealCustomerProfile{}.Fields()
+	_ = idealcustomerprofileFields
+	// idealcustomerprofileDescPersonas is the schema descriptor for personas field.
+	idealcustomerprofileDescPersonas := idealcustomerprofileFields[2].Descriptor()
+	// idealcustomerprofile.DefaultPersonas holds the default value on creation for the personas field.
+	idealcustomerprofile.DefaultPersonas = idealcustomerprofileDescPersonas.Default.([]profile.Persona)
+	// idealcustomerprofileDescPains is the schema descriptor for pains field.
+	idealcustomerprofileDescPains := idealcustomerprofileFields[3].Descriptor()
+	// idealcustomerprofile.DefaultPains holds the default value on creation for the pains field.
+	idealcustomerprofile.DefaultPains = idealcustomerprofileDescPains.Default.([]string)
+	// idealcustomerprofileDescJobs is the schema descriptor for jobs field.
+	idealcustomerprofileDescJobs := idealcustomerprofileFields[4].Descriptor()
+	// idealcustomerprofile.DefaultJobs holds the default value on creation for the jobs field.
+	idealcustomerprofile.DefaultJobs = idealcustomerprofileDescJobs.Default.([]string)
+	// idealcustomerprofileDescBuyingTriggers is the schema descriptor for buying_triggers field.
+	idealcustomerprofileDescBuyingTriggers := idealcustomerprofileFields[5].Descriptor()
+	// idealcustomerprofile.DefaultBuyingTriggers holds the default value on creation for the buying_triggers field.
+	idealcustomerprofile.DefaultBuyingTriggers = idealcustomerprofileDescBuyingTriggers.Default.([]string)
+	// idealcustomerprofileDescObjections is the schema descriptor for objections field.
+	idealcustomerprofileDescObjections := idealcustomerprofileFields[6].Descriptor()
+	// idealcustomerprofile.DefaultObjections holds the default value on creation for the objections field.
+	idealcustomerprofile.DefaultObjections = idealcustomerprofileDescObjections.Default.([]string)
+	// idealcustomerprofileDescChannels is the schema descriptor for channels field.
+	idealcustomerprofileDescChannels := idealcustomerprofileFields[7].Descriptor()
+	// idealcustomerprofile.DefaultChannels holds the default value on creation for the channels field.
+	idealcustomerprofile.DefaultChannels = idealcustomerprofileDescChannels.Default.([]string)
+	// idealcustomerprofileDescProvenance is the schema descriptor for provenance field.
+	idealcustomerprofileDescProvenance := idealcustomerprofileFields[8].Descriptor()
+	// idealcustomerprofile.DefaultProvenance holds the default value on creation for the provenance field.
+	idealcustomerprofile.DefaultProvenance = idealcustomerprofileDescProvenance.Default.(map[string]profile.FieldProvenance)
+	// idealcustomerprofileDescCreatedAt is the schema descriptor for created_at field.
+	idealcustomerprofileDescCreatedAt := idealcustomerprofileFields[9].Descriptor()
+	// idealcustomerprofile.DefaultCreatedAt holds the default value on creation for the created_at field.
+	idealcustomerprofile.DefaultCreatedAt = idealcustomerprofileDescCreatedAt.Default.(func() time.Time)
+	// idealcustomerprofileDescUpdatedAt is the schema descriptor for updated_at field.
+	idealcustomerprofileDescUpdatedAt := idealcustomerprofileFields[10].Descriptor()
+	// idealcustomerprofile.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	idealcustomerprofile.DefaultUpdatedAt = idealcustomerprofileDescUpdatedAt.Default.(func() time.Time)
+	// idealcustomerprofile.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	idealcustomerprofile.UpdateDefaultUpdatedAt = idealcustomerprofileDescUpdatedAt.UpdateDefault.(func() time.Time)
+	integrationconnectionFields := schema.IntegrationConnection{}.Fields()
+	_ = integrationconnectionFields
+	// integrationconnectionDescScopes is the schema descriptor for scopes field.
+	integrationconnectionDescScopes := integrationconnectionFields[6].Descriptor()
+	// integrationconnection.DefaultScopes holds the default value on creation for the scopes field.
+	integrationconnection.DefaultScopes = integrationconnectionDescScopes.Default.([]string)
+	// integrationconnectionDescCreatedAt is the schema descriptor for created_at field.
+	integrationconnectionDescCreatedAt := integrationconnectionFields[9].Descriptor()
+	// integrationconnection.DefaultCreatedAt holds the default value on creation for the created_at field.
+	integrationconnection.DefaultCreatedAt = integrationconnectionDescCreatedAt.Default.(func() time.Time)
+	// integrationconnectionDescUpdatedAt is the schema descriptor for updated_at field.
+	integrationconnectionDescUpdatedAt := integrationconnectionFields[10].Descriptor()
+	// integrationconnection.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	integrationconnection.DefaultUpdatedAt = integrationconnectionDescUpdatedAt.Default.(func() time.Time)
+	// integrationconnection.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	integrationconnection.UpdateDefaultUpdatedAt = integrationconnectionDescUpdatedAt.UpdateDefault.(func() time.Time)
+	invitationFields := schema.Invitation{}.Fields()
+	_ = invitationFields
+	// invitationDescStatus is the schema descriptor for status field.
+	invitationDescStatus := invitationFields[4].Descriptor()
+	// invitation.DefaultStatus holds the default value on creation for the status field.
+	invitation.DefaultStatus = invitationDescStatus.Default.(string)
+	// invitationDescCreatedAt is the schema descriptor for created_at field.
+	invitationDescCreatedAt := invitationFields[6].Descriptor()
+	// invitation.DefaultCreatedAt holds the default value on creation for the created_at field.
+	invitation.DefaultCreatedAt = invitationDescCreatedAt.Default.(func() time.Time)
+	kitartifactclaimMixin := schema.KitArtifactClaim{}.Mixin()
+	kitartifactclaimMixinHooks0 := kitartifactclaimMixin[0].Hooks()
+	kitartifactclaim.Hooks[0] = kitartifactclaimMixinHooks0[0]
+	kitartifactclaimFields := schema.KitArtifactClaim{}.Fields()
+	_ = kitartifactclaimFields
+	// kitartifactclaimDescCreatedAt is the schema descriptor for created_at field.
+	kitartifactclaimDescCreatedAt := kitartifactclaimFields[9].Descriptor()
+	// kitartifactclaim.DefaultCreatedAt holds the default value on creation for the created_at field.
+	kitartifactclaim.DefaultCreatedAt = kitartifactclaimDescCreatedAt.Default.(func() time.Time)
+	kitartifactrevisionFields := schema.KitArtifactRevision{}.Fields()
+	_ = kitartifactrevisionFields
+	// kitartifactrevisionDescOutputBytes is the schema descriptor for output_bytes field.
+	kitartifactrevisionDescOutputBytes := kitartifactrevisionFields[12].Descriptor()
+	// kitartifactrevision.DefaultOutputBytes holds the default value on creation for the output_bytes field.
+	kitartifactrevision.DefaultOutputBytes = kitartifactrevisionDescOutputBytes.Default.(int64)
+	// kitartifactrevision.OutputBytesValidator is a validator for the "output_bytes" field. It is called by the builders before save.
+	kitartifactrevision.OutputBytesValidator = kitartifactrevisionDescOutputBytes.Validators[0].(func(int64) error)
+	// kitartifactrevisionDescMediaType is the schema descriptor for media_type field.
+	kitartifactrevisionDescMediaType := kitartifactrevisionFields[13].Descriptor()
+	// kitartifactrevision.DefaultMediaType holds the default value on creation for the media_type field.
+	kitartifactrevision.DefaultMediaType = kitartifactrevisionDescMediaType.Default.(string)
+	// kitartifactrevisionDescRendererVersion is the schema descriptor for renderer_version field.
+	kitartifactrevisionDescRendererVersion := kitartifactrevisionFields[14].Descriptor()
+	// kitartifactrevision.DefaultRendererVersion holds the default value on creation for the renderer_version field.
+	kitartifactrevision.DefaultRendererVersion = kitartifactrevisionDescRendererVersion.Default.(string)
+	// kitartifactrevisionDescCreatedAt is the schema descriptor for created_at field.
+	kitartifactrevisionDescCreatedAt := kitartifactrevisionFields[16].Descriptor()
+	// kitartifactrevision.DefaultCreatedAt holds the default value on creation for the created_at field.
+	kitartifactrevision.DefaultCreatedAt = kitartifactrevisionDescCreatedAt.Default.(func() time.Time)
+	kitexportFields := schema.KitExport{}.Fields()
+	_ = kitexportFields
+	// kitexportDescExportVersion is the schema descriptor for export_version field.
+	kitexportDescExportVersion := kitexportFields[6].Descriptor()
+	// kitexport.DefaultExportVersion holds the default value on creation for the export_version field.
+	kitexport.DefaultExportVersion = kitexportDescExportVersion.Default.(int)
+	// kitexport.ExportVersionValidator is a validator for the "export_version" field. It is called by the builders before save.
+	kitexport.ExportVersionValidator = kitexportDescExportVersion.Validators[0].(func(int) error)
+	// kitexportDescBytes is the schema descriptor for bytes field.
+	kitexportDescBytes := kitexportFields[11].Descriptor()
+	// kitexport.DefaultBytes holds the default value on creation for the bytes field.
+	kitexport.DefaultBytes = kitexportDescBytes.Default.(int64)
+	// kitexport.BytesValidator is a validator for the "bytes" field. It is called by the builders before save.
+	kitexport.BytesValidator = kitexportDescBytes.Validators[0].(func(int64) error)
+	// kitexportDescFailureCode is the schema descriptor for failure_code field.
+	kitexportDescFailureCode := kitexportFields[13].Descriptor()
+	// kitexport.DefaultFailureCode holds the default value on creation for the failure_code field.
+	kitexport.DefaultFailureCode = kitexportDescFailureCode.Default.(string)
+	// kitexportDescCreatedAt is the schema descriptor for created_at field.
+	kitexportDescCreatedAt := kitexportFields[14].Descriptor()
+	// kitexport.DefaultCreatedAt holds the default value on creation for the created_at field.
+	kitexport.DefaultCreatedAt = kitexportDescCreatedAt.Default.(func() time.Time)
+	kitmemberMixin := schema.KitMember{}.Mixin()
+	kitmemberMixinHooks0 := kitmemberMixin[0].Hooks()
+	kitmember.Hooks[0] = kitmemberMixinHooks0[0]
+	kitmemberFields := schema.KitMember{}.Fields()
+	_ = kitmemberFields
+	// kitmemberDescDisplayOrder is the schema descriptor for display_order field.
+	kitmemberDescDisplayOrder := kitmemberFields[7].Descriptor()
+	// kitmember.DisplayOrderValidator is a validator for the "display_order" field. It is called by the builders before save.
+	kitmember.DisplayOrderValidator = kitmemberDescDisplayOrder.Validators[0].(func(int) error)
+	// kitmemberDescCreatedAt is the schema descriptor for created_at field.
+	kitmemberDescCreatedAt := kitmemberFields[8].Descriptor()
+	// kitmember.DefaultCreatedAt holds the default value on creation for the created_at field.
+	kitmember.DefaultCreatedAt = kitmemberDescCreatedAt.Default.(func() time.Time)
+	kitreviewdecisionMixin := schema.KitReviewDecision{}.Mixin()
+	kitreviewdecisionMixinHooks0 := kitreviewdecisionMixin[0].Hooks()
+	kitreviewdecision.Hooks[0] = kitreviewdecisionMixinHooks0[0]
+	kitreviewdecisionFields := schema.KitReviewDecision{}.Fields()
+	_ = kitreviewdecisionFields
+	// kitreviewdecisionDescPolicyVersion is the schema descriptor for policy_version field.
+	kitreviewdecisionDescPolicyVersion := kitreviewdecisionFields[8].Descriptor()
+	// kitreviewdecision.PolicyVersionValidator is a validator for the "policy_version" field. It is called by the builders before save.
+	kitreviewdecision.PolicyVersionValidator = kitreviewdecisionDescPolicyVersion.Validators[0].(func(int) error)
+	// kitreviewdecisionDescAssertionsConfirmed is the schema descriptor for assertions_confirmed field.
+	kitreviewdecisionDescAssertionsConfirmed := kitreviewdecisionFields[12].Descriptor()
+	// kitreviewdecision.DefaultAssertionsConfirmed holds the default value on creation for the assertions_confirmed field.
+	kitreviewdecision.DefaultAssertionsConfirmed = kitreviewdecisionDescAssertionsConfirmed.Default.(bool)
+	// kitreviewdecisionDescScreenshotsConfirmed is the schema descriptor for screenshots_confirmed field.
+	kitreviewdecisionDescScreenshotsConfirmed := kitreviewdecisionFields[13].Descriptor()
+	// kitreviewdecision.DefaultScreenshotsConfirmed holds the default value on creation for the screenshots_confirmed field.
+	kitreviewdecision.DefaultScreenshotsConfirmed = kitreviewdecisionDescScreenshotsConfirmed.Default.(bool)
+	// kitreviewdecisionDescAudienceConfirmed is the schema descriptor for audience_confirmed field.
+	kitreviewdecisionDescAudienceConfirmed := kitreviewdecisionFields[14].Descriptor()
+	// kitreviewdecision.DefaultAudienceConfirmed holds the default value on creation for the audience_confirmed field.
+	kitreviewdecision.DefaultAudienceConfirmed = kitreviewdecisionDescAudienceConfirmed.Default.(bool)
+	// kitreviewdecisionDescCreatedAt is the schema descriptor for created_at field.
+	kitreviewdecisionDescCreatedAt := kitreviewdecisionFields[15].Descriptor()
+	// kitreviewdecision.DefaultCreatedAt holds the default value on creation for the created_at field.
+	kitreviewdecision.DefaultCreatedAt = kitreviewdecisionDescCreatedAt.Default.(func() time.Time)
+	kitrevisionFields := schema.KitRevision{}.Fields()
+	_ = kitrevisionFields
+	// kitrevisionDescVersion is the schema descriptor for version field.
+	kitrevisionDescVersion := kitrevisionFields[4].Descriptor()
+	// kitrevision.VersionValidator is a validator for the "version" field. It is called by the builders before save.
+	kitrevision.VersionValidator = kitrevisionDescVersion.Validators[0].(func(int64) error)
+	// kitrevisionDescManifestSha256 is the schema descriptor for manifest_sha256 field.
+	kitrevisionDescManifestSha256 := kitrevisionFields[10].Descriptor()
+	// kitrevision.DefaultManifestSha256 holds the default value on creation for the manifest_sha256 field.
+	kitrevision.DefaultManifestSha256 = kitrevisionDescManifestSha256.Default.(string)
+	// kitrevisionDescManifestCanonical is the schema descriptor for manifest_canonical field.
+	kitrevisionDescManifestCanonical := kitrevisionFields[11].Descriptor()
+	// kitrevision.DefaultManifestCanonical holds the default value on creation for the manifest_canonical field.
+	kitrevision.DefaultManifestCanonical = kitrevisionDescManifestCanonical.Default.(string)
+	// kitrevisionDescFailureCode is the schema descriptor for failure_code field.
+	kitrevisionDescFailureCode := kitrevisionFields[13].Descriptor()
+	// kitrevision.DefaultFailureCode holds the default value on creation for the failure_code field.
+	kitrevision.DefaultFailureCode = kitrevisionDescFailureCode.Default.(string)
+	// kitrevisionDescCreatedAt is the schema descriptor for created_at field.
+	kitrevisionDescCreatedAt := kitrevisionFields[15].Descriptor()
+	// kitrevision.DefaultCreatedAt holds the default value on creation for the created_at field.
+	kitrevision.DefaultCreatedAt = kitrevisionDescCreatedAt.Default.(func() time.Time)
+	kitsourcepinMixin := schema.KitSourcePin{}.Mixin()
+	kitsourcepinMixinHooks0 := kitsourcepinMixin[0].Hooks()
+	kitsourcepin.Hooks[0] = kitsourcepinMixinHooks0[0]
+	kitsourcepinFields := schema.KitSourcePin{}.Fields()
+	_ = kitsourcepinFields
+	// kitsourcepinDescAcknowledgedSequence is the schema descriptor for acknowledged_sequence field.
+	kitsourcepinDescAcknowledgedSequence := kitsourcepinFields[5].Descriptor()
+	// kitsourcepin.AcknowledgedSequenceValidator is a validator for the "acknowledged_sequence" field. It is called by the builders before save.
+	kitsourcepin.AcknowledgedSequenceValidator = kitsourcepinDescAcknowledgedSequence.Validators[0].(func(int64) error)
+	// kitsourcepinDescCreatedAt is the schema descriptor for created_at field.
+	kitsourcepinDescCreatedAt := kitsourcepinFields[7].Descriptor()
+	// kitsourcepin.DefaultCreatedAt holds the default value on creation for the created_at field.
+	kitsourcepin.DefaultCreatedAt = kitsourcepinDescCreatedAt.Default.(func() time.Time)
+	launchrunFields := schema.LaunchRun{}.Fields()
+	_ = launchrunFields
+	// launchrunDescStartedAt is the schema descriptor for started_at field.
+	launchrunDescStartedAt := launchrunFields[9].Descriptor()
+	// launchrun.DefaultStartedAt holds the default value on creation for the started_at field.
+	launchrun.DefaultStartedAt = launchrunDescStartedAt.Default.(func() time.Time)
+	// launchrunDescStepCount is the schema descriptor for step_count field.
+	launchrunDescStepCount := launchrunFields[12].Descriptor()
+	// launchrun.DefaultStepCount holds the default value on creation for the step_count field.
+	launchrun.DefaultStepCount = launchrunDescStepCount.Default.(int)
+	// launchrunDescTokensIn is the schema descriptor for tokens_in field.
+	launchrunDescTokensIn := launchrunFields[13].Descriptor()
+	// launchrun.DefaultTokensIn holds the default value on creation for the tokens_in field.
+	launchrun.DefaultTokensIn = launchrunDescTokensIn.Default.(int)
+	// launchrunDescTokensOut is the schema descriptor for tokens_out field.
+	launchrunDescTokensOut := launchrunFields[14].Descriptor()
+	// launchrun.DefaultTokensOut holds the default value on creation for the tokens_out field.
+	launchrun.DefaultTokensOut = launchrunDescTokensOut.Default.(int)
+	// launchrunDescCostCents is the schema descriptor for cost_cents field.
+	launchrunDescCostCents := launchrunFields[15].Descriptor()
+	// launchrun.DefaultCostCents holds the default value on creation for the cost_cents field.
+	launchrun.DefaultCostCents = launchrunDescCostCents.Default.(int)
+	launchrunstepMixin := schema.LaunchRunStep{}.Mixin()
+	launchrunstepMixinHooks0 := launchrunstepMixin[0].Hooks()
+	launchrunstep.Hooks[0] = launchrunstepMixinHooks0[0]
+	launchrunstepFields := schema.LaunchRunStep{}.Fields()
+	_ = launchrunstepFields
+	// launchrunstepDescTokensIn is the schema descriptor for tokens_in field.
+	launchrunstepDescTokensIn := launchrunstepFields[11].Descriptor()
+	// launchrunstep.DefaultTokensIn holds the default value on creation for the tokens_in field.
+	launchrunstep.DefaultTokensIn = launchrunstepDescTokensIn.Default.(int)
+	// launchrunstepDescTokensOut is the schema descriptor for tokens_out field.
+	launchrunstepDescTokensOut := launchrunstepFields[12].Descriptor()
+	// launchrunstep.DefaultTokensOut holds the default value on creation for the tokens_out field.
+	launchrunstep.DefaultTokensOut = launchrunstepDescTokensOut.Default.(int)
+	// launchrunstepDescDurationMs is the schema descriptor for duration_ms field.
+	launchrunstepDescDurationMs := launchrunstepFields[13].Descriptor()
+	// launchrunstep.DefaultDurationMs holds the default value on creation for the duration_ms field.
+	launchrunstep.DefaultDurationMs = launchrunstepDescDurationMs.Default.(int)
+	// launchrunstepDescCreatedAt is the schema descriptor for created_at field.
+	launchrunstepDescCreatedAt := launchrunstepFields[14].Descriptor()
+	// launchrunstep.DefaultCreatedAt holds the default value on creation for the created_at field.
+	launchrunstep.DefaultCreatedAt = launchrunstepDescCreatedAt.Default.(func() time.Time)
+	memberFields := schema.Member{}.Fields()
+	_ = memberFields
+	// memberDescRole is the schema descriptor for role field.
+	memberDescRole := memberFields[3].Descriptor()
+	// member.DefaultRole holds the default value on creation for the role field.
+	member.DefaultRole = memberDescRole.Default.(string)
+	// memberDescCreatedAt is the schema descriptor for created_at field.
+	memberDescCreatedAt := memberFields[4].Descriptor()
+	// member.DefaultCreatedAt holds the default value on creation for the created_at field.
+	member.DefaultCreatedAt = memberDescCreatedAt.Default.(func() time.Time)
+	onboardingrunFields := schema.OnboardingRun{}.Fields()
+	_ = onboardingrunFields
+	// onboardingrunDescStage is the schema descriptor for stage field.
+	onboardingrunDescStage := onboardingrunFields[4].Descriptor()
+	// onboardingrun.DefaultStage holds the default value on creation for the stage field.
+	onboardingrun.DefaultStage = onboardingrunDescStage.Default.(string)
+	// onboardingrunDescCompletedStages is the schema descriptor for completed_stages field.
+	onboardingrunDescCompletedStages := onboardingrunFields[5].Descriptor()
+	// onboardingrun.DefaultCompletedStages holds the default value on creation for the completed_stages field.
+	onboardingrun.DefaultCompletedStages = onboardingrunDescCompletedStages.Default.([]string)
+	// onboardingrunDescProgress is the schema descriptor for progress field.
+	onboardingrunDescProgress := onboardingrunFields[6].Descriptor()
+	// onboardingrun.DefaultProgress holds the default value on creation for the progress field.
+	onboardingrun.DefaultProgress = onboardingrunDescProgress.Default.(int)
+	// onboardingrunDescDiscoveredUrls is the schema descriptor for discovered_urls field.
+	onboardingrunDescDiscoveredUrls := onboardingrunFields[7].Descriptor()
+	// onboardingrun.DefaultDiscoveredUrls holds the default value on creation for the discovered_urls field.
+	onboardingrun.DefaultDiscoveredUrls = onboardingrunDescDiscoveredUrls.Default.([]string)
+	// onboardingrunDescPagesDiscovered is the schema descriptor for pages_discovered field.
+	onboardingrunDescPagesDiscovered := onboardingrunFields[8].Descriptor()
+	// onboardingrun.DefaultPagesDiscovered holds the default value on creation for the pages_discovered field.
+	onboardingrun.DefaultPagesDiscovered = onboardingrunDescPagesDiscovered.Default.(int)
+	// onboardingrunDescPagesProcessed is the schema descriptor for pages_processed field.
+	onboardingrunDescPagesProcessed := onboardingrunFields[9].Descriptor()
+	// onboardingrun.DefaultPagesProcessed holds the default value on creation for the pages_processed field.
+	onboardingrun.DefaultPagesProcessed = onboardingrunDescPagesProcessed.Default.(int)
+	// onboardingrunDescPagesSkipped is the schema descriptor for pages_skipped field.
+	onboardingrunDescPagesSkipped := onboardingrunFields[10].Descriptor()
+	// onboardingrun.DefaultPagesSkipped holds the default value on creation for the pages_skipped field.
+	onboardingrun.DefaultPagesSkipped = onboardingrunDescPagesSkipped.Default.(int)
+	// onboardingrunDescPageLimit is the schema descriptor for page_limit field.
+	onboardingrunDescPageLimit := onboardingrunFields[11].Descriptor()
+	// onboardingrun.DefaultPageLimit holds the default value on creation for the page_limit field.
+	onboardingrun.DefaultPageLimit = onboardingrunDescPageLimit.Default.(int)
+	// onboardingrunDescTokensUsed is the schema descriptor for tokens_used field.
+	onboardingrunDescTokensUsed := onboardingrunFields[12].Descriptor()
+	// onboardingrun.DefaultTokensUsed holds the default value on creation for the tokens_used field.
+	onboardingrun.DefaultTokensUsed = onboardingrunDescTokensUsed.Default.(int)
+	// onboardingrunDescTokenBudget is the schema descriptor for token_budget field.
+	onboardingrunDescTokenBudget := onboardingrunFields[13].Descriptor()
+	// onboardingrun.DefaultTokenBudget holds the default value on creation for the token_budget field.
+	onboardingrun.DefaultTokenBudget = onboardingrunDescTokenBudget.Default.(int)
+	// onboardingrunDescEnrichmentCostMicros is the schema descriptor for enrichment_cost_micros field.
+	onboardingrunDescEnrichmentCostMicros := onboardingrunFields[14].Descriptor()
+	// onboardingrun.DefaultEnrichmentCostMicros holds the default value on creation for the enrichment_cost_micros field.
+	onboardingrun.DefaultEnrichmentCostMicros = onboardingrunDescEnrichmentCostMicros.Default.(int64)
+	// onboardingrunDescModelCostMicros is the schema descriptor for model_cost_micros field.
+	onboardingrunDescModelCostMicros := onboardingrunFields[15].Descriptor()
+	// onboardingrun.DefaultModelCostMicros holds the default value on creation for the model_cost_micros field.
+	onboardingrun.DefaultModelCostMicros = onboardingrunDescModelCostMicros.Default.(int64)
+	// onboardingrunDescFastPathMs is the schema descriptor for fast_path_ms field.
+	onboardingrunDescFastPathMs := onboardingrunFields[16].Descriptor()
+	// onboardingrun.DefaultFastPathMs holds the default value on creation for the fast_path_ms field.
+	onboardingrun.DefaultFastPathMs = onboardingrunDescFastPathMs.Default.(int)
+	// onboardingrunDescStartedAt is the schema descriptor for started_at field.
+	onboardingrunDescStartedAt := onboardingrunFields[22].Descriptor()
+	// onboardingrun.DefaultStartedAt holds the default value on creation for the started_at field.
+	onboardingrun.DefaultStartedAt = onboardingrunDescStartedAt.Default.(func() time.Time)
+	// onboardingrunDescCreatedAt is the schema descriptor for created_at field.
+	onboardingrunDescCreatedAt := onboardingrunFields[25].Descriptor()
+	// onboardingrun.DefaultCreatedAt holds the default value on creation for the created_at field.
+	onboardingrun.DefaultCreatedAt = onboardingrunDescCreatedAt.Default.(func() time.Time)
+	// onboardingrunDescUpdatedAt is the schema descriptor for updated_at field.
+	onboardingrunDescUpdatedAt := onboardingrunFields[26].Descriptor()
+	// onboardingrun.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	onboardingrun.DefaultUpdatedAt = onboardingrunDescUpdatedAt.Default.(func() time.Time)
+	// onboardingrun.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	onboardingrun.UpdateDefaultUpdatedAt = onboardingrunDescUpdatedAt.UpdateDefault.(func() time.Time)
+	organizationFields := schema.Organization{}.Fields()
+	_ = organizationFields
+	// organizationDescCreatedAt is the schema descriptor for created_at field.
+	organizationDescCreatedAt := organizationFields[5].Descriptor()
+	// organization.DefaultCreatedAt holds the default value on creation for the created_at field.
+	organization.DefaultCreatedAt = organizationDescCreatedAt.Default.(func() time.Time)
+	organizationenterprisesettingsFields := schema.OrganizationEnterpriseSettings{}.Fields()
+	_ = organizationenterprisesettingsFields
+	// organizationenterprisesettingsDescSSOEnabled is the schema descriptor for sso_enabled field.
+	organizationenterprisesettingsDescSSOEnabled := organizationenterprisesettingsFields[1].Descriptor()
+	// organizationenterprisesettings.DefaultSSOEnabled holds the default value on creation for the sso_enabled field.
+	organizationenterprisesettings.DefaultSSOEnabled = organizationenterprisesettingsDescSSOEnabled.Default.(bool)
+	// organizationenterprisesettingsDescScimEnabled is the schema descriptor for scim_enabled field.
+	organizationenterprisesettingsDescScimEnabled := organizationenterprisesettingsFields[2].Descriptor()
+	// organizationenterprisesettings.DefaultScimEnabled holds the default value on creation for the scim_enabled field.
+	organizationenterprisesettings.DefaultScimEnabled = organizationenterprisesettingsDescScimEnabled.Default.(bool)
+	// organizationenterprisesettingsDescUpdatedAt is the schema descriptor for updated_at field.
+	organizationenterprisesettingsDescUpdatedAt := organizationenterprisesettingsFields[4].Descriptor()
+	// organizationenterprisesettings.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	organizationenterprisesettings.DefaultUpdatedAt = organizationenterprisesettingsDescUpdatedAt.Default.(func() time.Time)
+	// organizationenterprisesettings.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	organizationenterprisesettings.UpdateDefaultUpdatedAt = organizationenterprisesettingsDescUpdatedAt.UpdateDefault.(func() time.Time)
+	outboxeventFields := schema.OutboxEvent{}.Fields()
+	_ = outboxeventFields
+	// outboxeventDescNotificationVersion is the schema descriptor for notification_version field.
+	outboxeventDescNotificationVersion := outboxeventFields[9].Descriptor()
+	// outboxevent.DefaultNotificationVersion holds the default value on creation for the notification_version field.
+	outboxevent.DefaultNotificationVersion = outboxeventDescNotificationVersion.Default.(int)
+	// outboxeventDescNotificationFanned is the schema descriptor for notification_fanned field.
+	outboxeventDescNotificationFanned := outboxeventFields[10].Descriptor()
+	// outboxevent.DefaultNotificationFanned holds the default value on creation for the notification_fanned field.
+	outboxevent.DefaultNotificationFanned = outboxeventDescNotificationFanned.Default.(bool)
+	// outboxeventDescNotificationSocialSetID is the schema descriptor for notification_social_set_id field.
+	outboxeventDescNotificationSocialSetID := outboxeventFields[11].Descriptor()
+	// outboxevent.DefaultNotificationSocialSetID holds the default value on creation for the notification_social_set_id field.
+	outboxevent.DefaultNotificationSocialSetID = outboxeventDescNotificationSocialSetID.Default.(string)
+	// outboxeventDescAttempts is the schema descriptor for attempts field.
+	outboxeventDescAttempts := outboxeventFields[12].Descriptor()
+	// outboxevent.DefaultAttempts holds the default value on creation for the attempts field.
+	outboxevent.DefaultAttempts = outboxeventDescAttempts.Default.(int)
+	// outboxeventDescCreatedAt is the schema descriptor for created_at field.
+	outboxeventDescCreatedAt := outboxeventFields[15].Descriptor()
+	// outboxevent.DefaultCreatedAt holds the default value on creation for the created_at field.
+	outboxevent.DefaultCreatedAt = outboxeventDescCreatedAt.Default.(func() time.Time)
+	pageknowledgeFields := schema.PageKnowledge{}.Fields()
+	_ = pageknowledgeFields
+	// pageknowledgeDescTitle is the schema descriptor for title field.
+	pageknowledgeDescTitle := pageknowledgeFields[4].Descriptor()
+	// pageknowledge.DefaultTitle holds the default value on creation for the title field.
+	pageknowledge.DefaultTitle = pageknowledgeDescTitle.Default.(string)
+	// pageknowledgeDescText is the schema descriptor for text field.
+	pageknowledgeDescText := pageknowledgeFields[7].Descriptor()
+	// pageknowledge.DefaultText holds the default value on creation for the text field.
+	pageknowledge.DefaultText = pageknowledgeDescText.Default.(string)
+	// pageknowledgeDescHTTPStatus is the schema descriptor for http_status field.
+	pageknowledgeDescHTTPStatus := pageknowledgeFields[8].Descriptor()
+	// pageknowledge.DefaultHTTPStatus holds the default value on creation for the http_status field.
+	pageknowledge.DefaultHTTPStatus = pageknowledgeDescHTTPStatus.Default.(int)
+	// pageknowledgeDescCreatedAt is the schema descriptor for created_at field.
+	pageknowledgeDescCreatedAt := pageknowledgeFields[12].Descriptor()
+	// pageknowledge.DefaultCreatedAt holds the default value on creation for the created_at field.
+	pageknowledge.DefaultCreatedAt = pageknowledgeDescCreatedAt.Default.(func() time.Time)
+	// pageknowledgeDescUpdatedAt is the schema descriptor for updated_at field.
+	pageknowledgeDescUpdatedAt := pageknowledgeFields[13].Descriptor()
+	// pageknowledge.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	pageknowledge.DefaultUpdatedAt = pageknowledgeDescUpdatedAt.Default.(func() time.Time)
+	// pageknowledge.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	pageknowledge.UpdateDefaultUpdatedAt = pageknowledgeDescUpdatedAt.UpdateDefault.(func() time.Time)
+	permissiongroupFields := schema.PermissionGroup{}.Fields()
+	_ = permissiongroupFields
+	// permissiongroupDescIsDefault is the schema descriptor for is_default field.
+	permissiongroupDescIsDefault := permissiongroupFields[4].Descriptor()
+	// permissiongroup.DefaultIsDefault holds the default value on creation for the is_default field.
+	permissiongroup.DefaultIsDefault = permissiongroupDescIsDefault.Default.(bool)
+	// permissiongroupDescCreatedAt is the schema descriptor for created_at field.
+	permissiongroupDescCreatedAt := permissiongroupFields[5].Descriptor()
+	// permissiongroup.DefaultCreatedAt holds the default value on creation for the created_at field.
+	permissiongroup.DefaultCreatedAt = permissiongroupDescCreatedAt.Default.(func() time.Time)
+	// permissiongroupDescUpdatedAt is the schema descriptor for updated_at field.
+	permissiongroupDescUpdatedAt := permissiongroupFields[6].Descriptor()
+	// permissiongroup.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	permissiongroup.DefaultUpdatedAt = permissiongroupDescUpdatedAt.Default.(func() time.Time)
+	// permissiongroup.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	permissiongroup.UpdateDefaultUpdatedAt = permissiongroupDescUpdatedAt.UpdateDefault.(func() time.Time)
+	platformappconnectionFields := schema.PlatformAppConnection{}.Fields()
+	_ = platformappconnectionFields
+	// platformappconnectionDescGeneration is the schema descriptor for generation field.
+	platformappconnectionDescGeneration := platformappconnectionFields[13].Descriptor()
+	// platformappconnection.DefaultGeneration holds the default value on creation for the generation field.
+	platformappconnection.DefaultGeneration = platformappconnectionDescGeneration.Default.(int)
+	// platformappconnectionDescStateRevision is the schema descriptor for state_revision field.
+	platformappconnectionDescStateRevision := platformappconnectionFields[14].Descriptor()
+	// platformappconnection.DefaultStateRevision holds the default value on creation for the state_revision field.
+	platformappconnection.DefaultStateRevision = platformappconnectionDescStateRevision.Default.(int)
+	// platformappconnectionDescLeaseToken is the schema descriptor for lease_token field.
+	platformappconnectionDescLeaseToken := platformappconnectionFields[24].Descriptor()
+	// platformappconnection.DefaultLeaseToken holds the default value on creation for the lease_token field.
+	platformappconnection.DefaultLeaseToken = platformappconnectionDescLeaseToken.Default.(int64)
+	// platformappconnectionDescRuntimeProvider is the schema descriptor for runtime_provider field.
+	platformappconnectionDescRuntimeProvider := platformappconnectionFields[33].Descriptor()
+	// platformappconnection.DefaultRuntimeProvider holds the default value on creation for the runtime_provider field.
+	platformappconnection.DefaultRuntimeProvider = platformappconnectionDescRuntimeProvider.Default.(string)
+	// platformappconnectionDescAuthStrategy is the schema descriptor for auth_strategy field.
+	platformappconnectionDescAuthStrategy := platformappconnectionFields[36].Descriptor()
+	// platformappconnection.DefaultAuthStrategy holds the default value on creation for the auth_strategy field.
+	platformappconnection.DefaultAuthStrategy = platformappconnectionDescAuthStrategy.Default.(string)
+	// platformappconnectionDescCreatedAt is the schema descriptor for created_at field.
+	platformappconnectionDescCreatedAt := platformappconnectionFields[38].Descriptor()
+	// platformappconnection.DefaultCreatedAt holds the default value on creation for the created_at field.
+	platformappconnection.DefaultCreatedAt = platformappconnectionDescCreatedAt.Default.(func() time.Time)
+	// platformappconnectionDescUpdatedAt is the schema descriptor for updated_at field.
+	platformappconnectionDescUpdatedAt := platformappconnectionFields[39].Descriptor()
+	// platformappconnection.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	platformappconnection.DefaultUpdatedAt = platformappconnectionDescUpdatedAt.Default.(func() time.Time)
+	// platformappconnection.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	platformappconnection.UpdateDefaultUpdatedAt = platformappconnectionDescUpdatedAt.UpdateDefault.(func() time.Time)
+	platformautodmcampaignFields := schema.PlatformAutoDMCampaign{}.Fields()
+	_ = platformautodmcampaignFields
+	// platformautodmcampaignDescDisabled is the schema descriptor for disabled field.
+	platformautodmcampaignDescDisabled := platformautodmcampaignFields[6].Descriptor()
+	// platformautodmcampaign.DefaultDisabled holds the default value on creation for the disabled field.
+	platformautodmcampaign.DefaultDisabled = platformautodmcampaignDescDisabled.Default.(bool)
+	// platformautodmcampaignDescSourceRemoved is the schema descriptor for source_removed field.
+	platformautodmcampaignDescSourceRemoved := platformautodmcampaignFields[7].Descriptor()
+	// platformautodmcampaign.DefaultSourceRemoved holds the default value on creation for the source_removed field.
+	platformautodmcampaign.DefaultSourceRemoved = platformautodmcampaignDescSourceRemoved.Default.(bool)
+	platformautodmdeliveryFields := schema.PlatformAutoDMDelivery{}.Fields()
+	_ = platformautodmdeliveryFields
+	// platformautodmdeliveryDescRemoteID is the schema descriptor for remote_id field.
+	platformautodmdeliveryDescRemoteID := platformautodmdeliveryFields[6].Descriptor()
+	// platformautodmdelivery.DefaultRemoteID holds the default value on creation for the remote_id field.
+	platformautodmdelivery.DefaultRemoteID = platformautodmdeliveryDescRemoteID.Default.(string)
+	platformcapturesecretFields := schema.PlatformCaptureSecret{}.Fields()
+	_ = platformcapturesecretFields
+	// platformcapturesecretDescRevision is the schema descriptor for revision field.
+	platformcapturesecretDescRevision := platformcapturesecretFields[8].Descriptor()
+	// platformcapturesecret.DefaultRevision holds the default value on creation for the revision field.
+	platformcapturesecret.DefaultRevision = platformcapturesecretDescRevision.Default.(int)
+	// platformcapturesecretDescCreatedAt is the schema descriptor for created_at field.
+	platformcapturesecretDescCreatedAt := platformcapturesecretFields[12].Descriptor()
+	// platformcapturesecret.DefaultCreatedAt holds the default value on creation for the created_at field.
+	platformcapturesecret.DefaultCreatedAt = platformcapturesecretDescCreatedAt.Default.(func() time.Time)
+	// platformcapturesecretDescUpdatedAt is the schema descriptor for updated_at field.
+	platformcapturesecretDescUpdatedAt := platformcapturesecretFields[13].Descriptor()
+	// platformcapturesecret.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	platformcapturesecret.DefaultUpdatedAt = platformcapturesecretDescUpdatedAt.Default.(func() time.Time)
+	// platformcapturesecret.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	platformcapturesecret.UpdateDefaultUpdatedAt = platformcapturesecretDescUpdatedAt.UpdateDefault.(func() time.Time)
+	platformcreativesetFields := schema.PlatformCreativeSet{}.Fields()
+	_ = platformcreativesetFields
+	// platformcreativesetDescRevision is the schema descriptor for revision field.
+	platformcreativesetDescRevision := platformcreativesetFields[6].Descriptor()
+	// platformcreativeset.DefaultRevision holds the default value on creation for the revision field.
+	platformcreativeset.DefaultRevision = platformcreativesetDescRevision.Default.(int)
+	// platformcreativesetDescArchived is the schema descriptor for archived field.
+	platformcreativesetDescArchived := platformcreativesetFields[7].Descriptor()
+	// platformcreativeset.DefaultArchived holds the default value on creation for the archived field.
+	platformcreativeset.DefaultArchived = platformcreativesetDescArchived.Default.(bool)
+	// platformcreativesetDescCreatedAt is the schema descriptor for created_at field.
+	platformcreativesetDescCreatedAt := platformcreativesetFields[10].Descriptor()
+	// platformcreativeset.DefaultCreatedAt holds the default value on creation for the created_at field.
+	platformcreativeset.DefaultCreatedAt = platformcreativesetDescCreatedAt.Default.(func() time.Time)
+	// platformcreativesetDescUpdatedAt is the schema descriptor for updated_at field.
+	platformcreativesetDescUpdatedAt := platformcreativesetFields[11].Descriptor()
+	// platformcreativeset.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	platformcreativeset.DefaultUpdatedAt = platformcreativesetDescUpdatedAt.Default.(func() time.Time)
+	// platformcreativeset.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	platformcreativeset.UpdateDefaultUpdatedAt = platformcreativesetDescUpdatedAt.UpdateDefault.(func() time.Time)
+	platformcreativesetversionFields := schema.PlatformCreativeSetVersion{}.Fields()
+	_ = platformcreativesetversionFields
+	// platformcreativesetversionDescCreatedAt is the schema descriptor for created_at field.
+	platformcreativesetversionDescCreatedAt := platformcreativesetversionFields[8].Descriptor()
+	// platformcreativesetversion.DefaultCreatedAt holds the default value on creation for the created_at field.
+	platformcreativesetversion.DefaultCreatedAt = platformcreativesetversionDescCreatedAt.Default.(func() time.Time)
+	platformdraftimportFields := schema.PlatformDraftImport{}.Fields()
+	_ = platformdraftimportFields
+	// platformdraftimportDescCreatedAt is the schema descriptor for created_at field.
+	platformdraftimportDescCreatedAt := platformdraftimportFields[4].Descriptor()
+	// platformdraftimport.DefaultCreatedAt holds the default value on creation for the created_at field.
+	platformdraftimport.DefaultCreatedAt = platformdraftimportDescCreatedAt.Default.(func() time.Time)
+	platformenvironmentprofileFields := schema.PlatformEnvironmentProfile{}.Fields()
+	_ = platformenvironmentprofileFields
+	// platformenvironmentprofileDescAllowEphemeralPreviews is the schema descriptor for allow_ephemeral_previews field.
+	platformenvironmentprofileDescAllowEphemeralPreviews := platformenvironmentprofileFields[6].Descriptor()
+	// platformenvironmentprofile.DefaultAllowEphemeralPreviews holds the default value on creation for the allow_ephemeral_previews field.
+	platformenvironmentprofile.DefaultAllowEphemeralPreviews = platformenvironmentprofileDescAllowEphemeralPreviews.Default.(bool)
+	// platformenvironmentprofileDescCreatedAt is the schema descriptor for created_at field.
+	platformenvironmentprofileDescCreatedAt := platformenvironmentprofileFields[13].Descriptor()
+	// platformenvironmentprofile.DefaultCreatedAt holds the default value on creation for the created_at field.
+	platformenvironmentprofile.DefaultCreatedAt = platformenvironmentprofileDescCreatedAt.Default.(func() time.Time)
+	// platformenvironmentprofileDescUpdatedAt is the schema descriptor for updated_at field.
+	platformenvironmentprofileDescUpdatedAt := platformenvironmentprofileFields[14].Descriptor()
+	// platformenvironmentprofile.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	platformenvironmentprofile.DefaultUpdatedAt = platformenvironmentprofileDescUpdatedAt.Default.(func() time.Time)
+	// platformenvironmentprofile.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	platformenvironmentprofile.UpdateDefaultUpdatedAt = platformenvironmentprofileDescUpdatedAt.UpdateDefault.(func() time.Time)
+	platformfounderhubdeviceFields := schema.PlatformFounderHubDevice{}.Fields()
+	_ = platformfounderhubdeviceFields
+	// platformfounderhubdeviceDescReportedAt is the schema descriptor for reported_at field.
+	platformfounderhubdeviceDescReportedAt := platformfounderhubdeviceFields[5].Descriptor()
+	// platformfounderhubdevice.DefaultReportedAt holds the default value on creation for the reported_at field.
+	platformfounderhubdevice.DefaultReportedAt = platformfounderhubdeviceDescReportedAt.Default.(func() time.Time)
+	platformfounderhubdevicecommandFields := schema.PlatformFounderHubDeviceCommand{}.Fields()
+	_ = platformfounderhubdevicecommandFields
+	// platformfounderhubdevicecommandDescStatus is the schema descriptor for status field.
+	platformfounderhubdevicecommandDescStatus := platformfounderhubdevicecommandFields[5].Descriptor()
+	// platformfounderhubdevicecommand.DefaultStatus holds the default value on creation for the status field.
+	platformfounderhubdevicecommand.DefaultStatus = platformfounderhubdevicecommandDescStatus.Default.(string)
+	// platformfounderhubdevicecommandDescError is the schema descriptor for error field.
+	platformfounderhubdevicecommandDescError := platformfounderhubdevicecommandFields[6].Descriptor()
+	// platformfounderhubdevicecommand.DefaultError holds the default value on creation for the error field.
+	platformfounderhubdevicecommand.DefaultError = platformfounderhubdevicecommandDescError.Default.(string)
+	// platformfounderhubdevicecommandDescResult is the schema descriptor for result field.
+	platformfounderhubdevicecommandDescResult := platformfounderhubdevicecommandFields[7].Descriptor()
+	// platformfounderhubdevicecommand.DefaultResult holds the default value on creation for the result field.
+	platformfounderhubdevicecommand.DefaultResult = platformfounderhubdevicecommandDescResult.Default.(string)
+	// platformfounderhubdevicecommandDescCreatedAt is the schema descriptor for created_at field.
+	platformfounderhubdevicecommandDescCreatedAt := platformfounderhubdevicecommandFields[8].Descriptor()
+	// platformfounderhubdevicecommand.DefaultCreatedAt holds the default value on creation for the created_at field.
+	platformfounderhubdevicecommand.DefaultCreatedAt = platformfounderhubdevicecommandDescCreatedAt.Default.(func() time.Time)
+	platformfounderhubrevisionFields := schema.PlatformFounderHubRevision{}.Fields()
+	_ = platformfounderhubrevisionFields
+	// platformfounderhubrevisionDescRevision is the schema descriptor for revision field.
+	platformfounderhubrevisionDescRevision := platformfounderhubrevisionFields[1].Descriptor()
+	// platformfounderhubrevision.DefaultRevision holds the default value on creation for the revision field.
+	platformfounderhubrevision.DefaultRevision = platformfounderhubrevisionDescRevision.Default.(int64)
+	platformfounderhubsettingsFields := schema.PlatformFounderHubSettings{}.Fields()
+	_ = platformfounderhubsettingsFields
+	// platformfounderhubsettingsDescDeviceID is the schema descriptor for device_id field.
+	platformfounderhubsettingsDescDeviceID := platformfounderhubsettingsFields[2].Descriptor()
+	// platformfounderhubsettings.DefaultDeviceID holds the default value on creation for the device_id field.
+	platformfounderhubsettings.DefaultDeviceID = platformfounderhubsettingsDescDeviceID.Default.(string)
+	// platformfounderhubsettingsDescDeviceName is the schema descriptor for device_name field.
+	platformfounderhubsettingsDescDeviceName := platformfounderhubsettingsFields[3].Descriptor()
+	// platformfounderhubsettings.DefaultDeviceName holds the default value on creation for the device_name field.
+	platformfounderhubsettings.DefaultDeviceName = platformfounderhubsettingsDescDeviceName.Default.(string)
+	// platformfounderhubsettingsDescValues is the schema descriptor for values field.
+	platformfounderhubsettingsDescValues := platformfounderhubsettingsFields[4].Descriptor()
+	// platformfounderhubsettings.DefaultValues holds the default value on creation for the values field.
+	platformfounderhubsettings.DefaultValues = platformfounderhubsettingsDescValues.Default.(map[string]interface{})
+	// platformfounderhubsettingsDescVersion is the schema descriptor for version field.
+	platformfounderhubsettingsDescVersion := platformfounderhubsettingsFields[5].Descriptor()
+	// platformfounderhubsettings.DefaultVersion holds the default value on creation for the version field.
+	platformfounderhubsettings.DefaultVersion = platformfounderhubsettingsDescVersion.Default.(int)
+	// platformfounderhubsettingsDescUpdatedAt is the schema descriptor for updated_at field.
+	platformfounderhubsettingsDescUpdatedAt := platformfounderhubsettingsFields[6].Descriptor()
+	// platformfounderhubsettings.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	platformfounderhubsettings.DefaultUpdatedAt = platformfounderhubsettingsDescUpdatedAt.Default.(func() time.Time)
+	// platformfounderhubsettings.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	platformfounderhubsettings.UpdateDefaultUpdatedAt = platformfounderhubsettingsDescUpdatedAt.UpdateDefault.(func() time.Time)
+	platformfounderhubtemplateFields := schema.PlatformFounderHubTemplate{}.Fields()
+	_ = platformfounderhubtemplateFields
+	// platformfounderhubtemplateDescPinned is the schema descriptor for pinned field.
+	platformfounderhubtemplateDescPinned := platformfounderhubtemplateFields[4].Descriptor()
+	// platformfounderhubtemplate.DefaultPinned holds the default value on creation for the pinned field.
+	platformfounderhubtemplate.DefaultPinned = platformfounderhubtemplateDescPinned.Default.(bool)
+	// platformfounderhubtemplateDescSeeded is the schema descriptor for seeded field.
+	platformfounderhubtemplateDescSeeded := platformfounderhubtemplateFields[5].Descriptor()
+	// platformfounderhubtemplate.DefaultSeeded holds the default value on creation for the seeded field.
+	platformfounderhubtemplate.DefaultSeeded = platformfounderhubtemplateDescSeeded.Default.(bool)
+	// platformfounderhubtemplateDescVersion is the schema descriptor for version field.
+	platformfounderhubtemplateDescVersion := platformfounderhubtemplateFields[7].Descriptor()
+	// platformfounderhubtemplate.DefaultVersion holds the default value on creation for the version field.
+	platformfounderhubtemplate.DefaultVersion = platformfounderhubtemplateDescVersion.Default.(int)
+	// platformfounderhubtemplateDescCreatedAt is the schema descriptor for created_at field.
+	platformfounderhubtemplateDescCreatedAt := platformfounderhubtemplateFields[8].Descriptor()
+	// platformfounderhubtemplate.DefaultCreatedAt holds the default value on creation for the created_at field.
+	platformfounderhubtemplate.DefaultCreatedAt = platformfounderhubtemplateDescCreatedAt.Default.(func() time.Time)
+	// platformfounderhubtemplateDescUpdatedAt is the schema descriptor for updated_at field.
+	platformfounderhubtemplateDescUpdatedAt := platformfounderhubtemplateFields[9].Descriptor()
+	// platformfounderhubtemplate.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	platformfounderhubtemplate.DefaultUpdatedAt = platformfounderhubtemplateDescUpdatedAt.Default.(func() time.Time)
+	platformfounderhubuserFields := schema.PlatformFounderHubUser{}.Fields()
+	_ = platformfounderhubuserFields
+	// platformfounderhubuserDescTemplatesInitialized is the schema descriptor for templates_initialized field.
+	platformfounderhubuserDescTemplatesInitialized := platformfounderhubuserFields[2].Descriptor()
+	// platformfounderhubuser.DefaultTemplatesInitialized holds the default value on creation for the templates_initialized field.
+	platformfounderhubuser.DefaultTemplatesInitialized = platformfounderhubuserDescTemplatesInitialized.Default.(bool)
+	platformnotificationdeliveryFields := schema.PlatformNotificationDelivery{}.Fields()
+	_ = platformnotificationdeliveryFields
+	// platformnotificationdeliveryDescStatus is the schema descriptor for status field.
+	platformnotificationdeliveryDescStatus := platformnotificationdeliveryFields[6].Descriptor()
+	// platformnotificationdelivery.DefaultStatus holds the default value on creation for the status field.
+	platformnotificationdelivery.DefaultStatus = platformnotificationdeliveryDescStatus.Default.(string)
+	// platformnotificationdeliveryDescPolicyGeneration is the schema descriptor for policy_generation field.
+	platformnotificationdeliveryDescPolicyGeneration := platformnotificationdeliveryFields[7].Descriptor()
+	// platformnotificationdelivery.DefaultPolicyGeneration holds the default value on creation for the policy_generation field.
+	platformnotificationdelivery.DefaultPolicyGeneration = platformnotificationdeliveryDescPolicyGeneration.Default.(int)
+	// platformnotificationdeliveryDescPreferenceGeneration is the schema descriptor for preference_generation field.
+	platformnotificationdeliveryDescPreferenceGeneration := platformnotificationdeliveryFields[8].Descriptor()
+	// platformnotificationdelivery.DefaultPreferenceGeneration holds the default value on creation for the preference_generation field.
+	platformnotificationdelivery.DefaultPreferenceGeneration = platformnotificationdeliveryDescPreferenceGeneration.Default.(int)
+	// platformnotificationdeliveryDescConnectionID is the schema descriptor for connection_id field.
+	platformnotificationdeliveryDescConnectionID := platformnotificationdeliveryFields[9].Descriptor()
+	// platformnotificationdelivery.DefaultConnectionID holds the default value on creation for the connection_id field.
+	platformnotificationdelivery.DefaultConnectionID = platformnotificationdeliveryDescConnectionID.Default.(string)
+	// platformnotificationdeliveryDescClaimToken is the schema descriptor for claim_token field.
+	platformnotificationdeliveryDescClaimToken := platformnotificationdeliveryFields[10].Descriptor()
+	// platformnotificationdelivery.DefaultClaimToken holds the default value on creation for the claim_token field.
+	platformnotificationdelivery.DefaultClaimToken = platformnotificationdeliveryDescClaimToken.Default.(string)
+	// platformnotificationdeliveryDescAttempts is the schema descriptor for attempts field.
+	platformnotificationdeliveryDescAttempts := platformnotificationdeliveryFields[13].Descriptor()
+	// platformnotificationdelivery.DefaultAttempts holds the default value on creation for the attempts field.
+	platformnotificationdelivery.DefaultAttempts = platformnotificationdeliveryDescAttempts.Default.(int)
+	// platformnotificationdeliveryDescNextAttemptAt is the schema descriptor for next_attempt_at field.
+	platformnotificationdeliveryDescNextAttemptAt := platformnotificationdeliveryFields[14].Descriptor()
+	// platformnotificationdelivery.DefaultNextAttemptAt holds the default value on creation for the next_attempt_at field.
+	platformnotificationdelivery.DefaultNextAttemptAt = platformnotificationdeliveryDescNextAttemptAt.Default.(func() time.Time)
+	// platformnotificationdeliveryDescFailureCode is the schema descriptor for failure_code field.
+	platformnotificationdeliveryDescFailureCode := platformnotificationdeliveryFields[15].Descriptor()
+	// platformnotificationdelivery.DefaultFailureCode holds the default value on creation for the failure_code field.
+	platformnotificationdelivery.DefaultFailureCode = platformnotificationdeliveryDescFailureCode.Default.(string)
+	// platformnotificationdeliveryDescDecisionCode is the schema descriptor for decision_code field.
+	platformnotificationdeliveryDescDecisionCode := platformnotificationdeliveryFields[16].Descriptor()
+	// platformnotificationdelivery.DefaultDecisionCode holds the default value on creation for the decision_code field.
+	platformnotificationdelivery.DefaultDecisionCode = platformnotificationdeliveryDescDecisionCode.Default.(string)
+	// platformnotificationdeliveryDescProviderReceipt is the schema descriptor for provider_receipt field.
+	platformnotificationdeliveryDescProviderReceipt := platformnotificationdeliveryFields[17].Descriptor()
+	// platformnotificationdelivery.DefaultProviderReceipt holds the default value on creation for the provider_receipt field.
+	platformnotificationdelivery.DefaultProviderReceipt = platformnotificationdeliveryDescProviderReceipt.Default.(string)
+	// platformnotificationdeliveryDescEncryptedPayload is the schema descriptor for encrypted_payload field.
+	platformnotificationdeliveryDescEncryptedPayload := platformnotificationdeliveryFields[18].Descriptor()
+	// platformnotificationdelivery.DefaultEncryptedPayload holds the default value on creation for the encrypted_payload field.
+	platformnotificationdelivery.DefaultEncryptedPayload = platformnotificationdeliveryDescEncryptedPayload.Default.(string)
+	// platformnotificationdeliveryDescCreatedAt is the schema descriptor for created_at field.
+	platformnotificationdeliveryDescCreatedAt := platformnotificationdeliveryFields[19].Descriptor()
+	// platformnotificationdelivery.DefaultCreatedAt holds the default value on creation for the created_at field.
+	platformnotificationdelivery.DefaultCreatedAt = platformnotificationdeliveryDescCreatedAt.Default.(func() time.Time)
+	// platformnotificationdeliveryDescUpdatedAt is the schema descriptor for updated_at field.
+	platformnotificationdeliveryDescUpdatedAt := platformnotificationdeliveryFields[20].Descriptor()
+	// platformnotificationdelivery.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	platformnotificationdelivery.DefaultUpdatedAt = platformnotificationdeliveryDescUpdatedAt.Default.(func() time.Time)
+	platformnotificationinboxFields := schema.PlatformNotificationInbox{}.Fields()
+	_ = platformnotificationinboxFields
+	// platformnotificationinboxDescCreatedAt is the schema descriptor for created_at field.
+	platformnotificationinboxDescCreatedAt := platformnotificationinboxFields[12].Descriptor()
+	// platformnotificationinbox.DefaultCreatedAt holds the default value on creation for the created_at field.
+	platformnotificationinbox.DefaultCreatedAt = platformnotificationinboxDescCreatedAt.Default.(func() time.Time)
+	platformnotificationpolicyFields := schema.PlatformNotificationPolicy{}.Fields()
+	_ = platformnotificationpolicyFields
+	// platformnotificationpolicyDescEvents is the schema descriptor for events field.
+	platformnotificationpolicyDescEvents := platformnotificationpolicyFields[1].Descriptor()
+	// platformnotificationpolicy.DefaultEvents holds the default value on creation for the events field.
+	platformnotificationpolicy.DefaultEvents = platformnotificationpolicyDescEvents.Default.(map[string]interface{})
+	// platformnotificationpolicyDescAvailability is the schema descriptor for availability field.
+	platformnotificationpolicyDescAvailability := platformnotificationpolicyFields[2].Descriptor()
+	// platformnotificationpolicy.DefaultAvailability holds the default value on creation for the availability field.
+	platformnotificationpolicy.DefaultAvailability = platformnotificationpolicyDescAvailability.Default.(map[string]bool)
+	// platformnotificationpolicyDescGeneration is the schema descriptor for generation field.
+	platformnotificationpolicyDescGeneration := platformnotificationpolicyFields[3].Descriptor()
+	// platformnotificationpolicy.DefaultGeneration holds the default value on creation for the generation field.
+	platformnotificationpolicy.DefaultGeneration = platformnotificationpolicyDescGeneration.Default.(int)
+	// platformnotificationpolicyDescSlackConnectionID is the schema descriptor for slack_connection_id field.
+	platformnotificationpolicyDescSlackConnectionID := platformnotificationpolicyFields[4].Descriptor()
+	// platformnotificationpolicy.DefaultSlackConnectionID holds the default value on creation for the slack_connection_id field.
+	platformnotificationpolicy.DefaultSlackConnectionID = platformnotificationpolicyDescSlackConnectionID.Default.(string)
+	// platformnotificationpolicyDescSlackChannelID is the schema descriptor for slack_channel_id field.
+	platformnotificationpolicyDescSlackChannelID := platformnotificationpolicyFields[5].Descriptor()
+	// platformnotificationpolicy.DefaultSlackChannelID holds the default value on creation for the slack_channel_id field.
+	platformnotificationpolicy.DefaultSlackChannelID = platformnotificationpolicyDescSlackChannelID.Default.(string)
+	// platformnotificationpolicyDescSlackChannelName is the schema descriptor for slack_channel_name field.
+	platformnotificationpolicyDescSlackChannelName := platformnotificationpolicyFields[6].Descriptor()
+	// platformnotificationpolicy.DefaultSlackChannelName holds the default value on creation for the slack_channel_name field.
+	platformnotificationpolicy.DefaultSlackChannelName = platformnotificationpolicyDescSlackChannelName.Default.(string)
+	// platformnotificationpolicyDescSocialSetSlackChannels is the schema descriptor for social_set_slack_channels field.
+	platformnotificationpolicyDescSocialSetSlackChannels := platformnotificationpolicyFields[7].Descriptor()
+	// platformnotificationpolicy.DefaultSocialSetSlackChannels holds the default value on creation for the social_set_slack_channels field.
+	platformnotificationpolicy.DefaultSocialSetSlackChannels = platformnotificationpolicyDescSocialSetSlackChannels.Default.(map[string]map[string]string)
+	// platformnotificationpolicyDescEnabledAt is the schema descriptor for enabled_at field.
+	platformnotificationpolicyDescEnabledAt := platformnotificationpolicyFields[8].Descriptor()
+	// platformnotificationpolicy.DefaultEnabledAt holds the default value on creation for the enabled_at field.
+	platformnotificationpolicy.DefaultEnabledAt = platformnotificationpolicyDescEnabledAt.Default.(func() time.Time)
+	// platformnotificationpolicyDescUpdatedAt is the schema descriptor for updated_at field.
+	platformnotificationpolicyDescUpdatedAt := platformnotificationpolicyFields[9].Descriptor()
+	// platformnotificationpolicy.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	platformnotificationpolicy.DefaultUpdatedAt = platformnotificationpolicyDescUpdatedAt.Default.(func() time.Time)
+	platformnotificationpreferenceFields := schema.PlatformNotificationPreference{}.Fields()
+	_ = platformnotificationpreferenceFields
+	// platformnotificationpreferenceDescEvents is the schema descriptor for events field.
+	platformnotificationpreferenceDescEvents := platformnotificationpreferenceFields[3].Descriptor()
+	// platformnotificationpreference.DefaultEvents holds the default value on creation for the events field.
+	platformnotificationpreference.DefaultEvents = platformnotificationpreferenceDescEvents.Default.(map[string]interface{})
+	// platformnotificationpreferenceDescSocialSets is the schema descriptor for social_sets field.
+	platformnotificationpreferenceDescSocialSets := platformnotificationpreferenceFields[4].Descriptor()
+	// platformnotificationpreference.DefaultSocialSets holds the default value on creation for the social_sets field.
+	platformnotificationpreference.DefaultSocialSets = platformnotificationpreferenceDescSocialSets.Default.(map[string]map[string]bool)
+	// platformnotificationpreferenceDescSlackEnabled is the schema descriptor for slack_enabled field.
+	platformnotificationpreferenceDescSlackEnabled := platformnotificationpreferenceFields[5].Descriptor()
+	// platformnotificationpreference.DefaultSlackEnabled holds the default value on creation for the slack_enabled field.
+	platformnotificationpreference.DefaultSlackEnabled = platformnotificationpreferenceDescSlackEnabled.Default.(bool)
+	// platformnotificationpreferenceDescSocialSetChannels is the schema descriptor for social_set_channels field.
+	platformnotificationpreferenceDescSocialSetChannels := platformnotificationpreferenceFields[6].Descriptor()
+	// platformnotificationpreference.DefaultSocialSetChannels holds the default value on creation for the social_set_channels field.
+	platformnotificationpreference.DefaultSocialSetChannels = platformnotificationpreferenceDescSocialSetChannels.Default.(map[string]map[string]map[string]bool)
+	// platformnotificationpreferenceDescGeneration is the schema descriptor for generation field.
+	platformnotificationpreferenceDescGeneration := platformnotificationpreferenceFields[7].Descriptor()
+	// platformnotificationpreference.DefaultGeneration holds the default value on creation for the generation field.
+	platformnotificationpreference.DefaultGeneration = platformnotificationpreferenceDescGeneration.Default.(int)
+	// platformnotificationpreferenceDescUpdatedAt is the schema descriptor for updated_at field.
+	platformnotificationpreferenceDescUpdatedAt := platformnotificationpreferenceFields[8].Descriptor()
+	// platformnotificationpreference.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	platformnotificationpreference.DefaultUpdatedAt = platformnotificationpreferenceDescUpdatedAt.Default.(func() time.Time)
+	platformnotificationseenactionFields := schema.PlatformNotificationSeenAction{}.Fields()
+	_ = platformnotificationseenactionFields
+	// platformnotificationseenactionDescRequestFingerprint is the schema descriptor for request_fingerprint field.
+	platformnotificationseenactionDescRequestFingerprint := platformnotificationseenactionFields[4].Descriptor()
+	// platformnotificationseenaction.DefaultRequestFingerprint holds the default value on creation for the request_fingerprint field.
+	platformnotificationseenaction.DefaultRequestFingerprint = platformnotificationseenactionDescRequestFingerprint.Default.(string)
+	// platformnotificationseenactionDescDeletedCount is the schema descriptor for deleted_count field.
+	platformnotificationseenactionDescDeletedCount := platformnotificationseenactionFields[5].Descriptor()
+	// platformnotificationseenaction.DefaultDeletedCount holds the default value on creation for the deleted_count field.
+	platformnotificationseenaction.DefaultDeletedCount = platformnotificationseenactionDescDeletedCount.Default.(int)
+	// platformnotificationseenactionDescCreatedAt is the schema descriptor for created_at field.
+	platformnotificationseenactionDescCreatedAt := platformnotificationseenactionFields[6].Descriptor()
+	// platformnotificationseenaction.DefaultCreatedAt holds the default value on creation for the created_at field.
+	platformnotificationseenaction.DefaultCreatedAt = platformnotificationseenactionDescCreatedAt.Default.(func() time.Time)
+	platformsignupsourceFields := schema.PlatformSignupSource{}.Fields()
+	_ = platformsignupsourceFields
+	// platformsignupsourceDescCreatedAt is the schema descriptor for created_at field.
+	platformsignupsourceDescCreatedAt := platformsignupsourceFields[5].Descriptor()
+	// platformsignupsource.DefaultCreatedAt holds the default value on creation for the created_at field.
+	platformsignupsource.DefaultCreatedAt = platformsignupsourceDescCreatedAt.Default.(func() time.Time)
+	platformslackconnectionFields := schema.PlatformSlackConnection{}.Fields()
+	_ = platformslackconnectionFields
+	// platformslackconnectionDescLegacySocialID is the schema descriptor for legacy_social_id field.
+	platformslackconnectionDescLegacySocialID := platformslackconnectionFields[3].Descriptor()
+	// platformslackconnection.DefaultLegacySocialID holds the default value on creation for the legacy_social_id field.
+	platformslackconnection.DefaultLegacySocialID = platformslackconnectionDescLegacySocialID.Default.(string)
+	// platformslackconnectionDescCreatedAt is the schema descriptor for created_at field.
+	platformslackconnectionDescCreatedAt := platformslackconnectionFields[4].Descriptor()
+	// platformslackconnection.DefaultCreatedAt holds the default value on creation for the created_at field.
+	platformslackconnection.DefaultCreatedAt = platformslackconnectionDescCreatedAt.Default.(func() time.Time)
+	platformslackinstallationFields := schema.PlatformSlackInstallation{}.Fields()
+	_ = platformslackinstallationFields
+	// platformslackinstallationDescEnterpriseID is the schema descriptor for enterprise_id field.
+	platformslackinstallationDescEnterpriseID := platformslackinstallationFields[3].Descriptor()
+	// platformslackinstallation.DefaultEnterpriseID holds the default value on creation for the enterprise_id field.
+	platformslackinstallation.DefaultEnterpriseID = platformslackinstallationDescEnterpriseID.Default.(string)
+	// platformslackinstallationDescHealth is the schema descriptor for health field.
+	platformslackinstallationDescHealth := platformslackinstallationFields[8].Descriptor()
+	// platformslackinstallation.DefaultHealth holds the default value on creation for the health field.
+	platformslackinstallation.DefaultHealth = platformslackinstallationDescHealth.Default.(string)
+	// platformslackinstallationDescRefreshClaim is the schema descriptor for refresh_claim field.
+	platformslackinstallationDescRefreshClaim := platformslackinstallationFields[9].Descriptor()
+	// platformslackinstallation.DefaultRefreshClaim holds the default value on creation for the refresh_claim field.
+	platformslackinstallation.DefaultRefreshClaim = platformslackinstallationDescRefreshClaim.Default.(string)
+	// platformslackinstallationDescCreatedAt is the schema descriptor for created_at field.
+	platformslackinstallationDescCreatedAt := platformslackinstallationFields[12].Descriptor()
+	// platformslackinstallation.DefaultCreatedAt holds the default value on creation for the created_at field.
+	platformslackinstallation.DefaultCreatedAt = platformslackinstallationDescCreatedAt.Default.(func() time.Time)
+	// platformslackinstallationDescUpdatedAt is the schema descriptor for updated_at field.
+	platformslackinstallationDescUpdatedAt := platformslackinstallationFields[13].Descriptor()
+	// platformslackinstallation.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	platformslackinstallation.DefaultUpdatedAt = platformslackinstallationDescUpdatedAt.Default.(func() time.Time)
+	platformslackpersonalconnectionFields := schema.PlatformSlackPersonalConnection{}.Fields()
+	_ = platformslackpersonalconnectionFields
+	// platformslackpersonalconnectionDescCreatedAt is the schema descriptor for created_at field.
+	platformslackpersonalconnectionDescCreatedAt := platformslackpersonalconnectionFields[6].Descriptor()
+	// platformslackpersonalconnection.DefaultCreatedAt holds the default value on creation for the created_at field.
+	platformslackpersonalconnection.DefaultCreatedAt = platformslackpersonalconnectionDescCreatedAt.Default.(func() time.Time)
+	platformsocialobservationFields := schema.PlatformSocialObservation{}.Fields()
+	_ = platformsocialobservationFields
+	// platformsocialobservationDescObservedAt is the schema descriptor for observed_at field.
+	platformsocialobservationDescObservedAt := platformsocialobservationFields[8].Descriptor()
+	// platformsocialobservation.DefaultObservedAt holds the default value on creation for the observed_at field.
+	platformsocialobservation.DefaultObservedAt = platformsocialobservationDescObservedAt.Default.(func() time.Time)
+	platformworkspacecreationFields := schema.PlatformWorkspaceCreation{}.Fields()
+	_ = platformworkspacecreationFields
+	// platformworkspacecreationDescRequestKey is the schema descriptor for request_key field.
+	platformworkspacecreationDescRequestKey := platformworkspacecreationFields[3].Descriptor()
+	// platformworkspacecreation.RequestKeyValidator is a validator for the "request_key" field. It is called by the builders before save.
+	platformworkspacecreation.RequestKeyValidator = platformworkspacecreationDescRequestKey.Validators[0].(func(string) error)
+	// platformworkspacecreationDescRequestHash is the schema descriptor for request_hash field.
+	platformworkspacecreationDescRequestHash := platformworkspacecreationFields[4].Descriptor()
+	// platformworkspacecreation.RequestHashValidator is a validator for the "request_hash" field. It is called by the builders before save.
+	platformworkspacecreation.RequestHashValidator = platformworkspacecreationDescRequestHash.Validators[0].(func(string) error)
+	// platformworkspacecreationDescCreatedAt is the schema descriptor for created_at field.
+	platformworkspacecreationDescCreatedAt := platformworkspacecreationFields[5].Descriptor()
+	// platformworkspacecreation.DefaultCreatedAt holds the default value on creation for the created_at field.
+	platformworkspacecreation.DefaultCreatedAt = platformworkspacecreationDescCreatedAt.Default.(func() time.Time)
+	postautomationrunFields := schema.PostAutomationRun{}.Fields()
+	_ = postautomationrunFields
+	// postautomationrunDescAttempts is the schema descriptor for attempts field.
+	postautomationrunDescAttempts := postautomationrunFields[8].Descriptor()
+	// postautomationrun.DefaultAttempts holds the default value on creation for the attempts field.
+	postautomationrun.DefaultAttempts = postautomationrunDescAttempts.Default.(int)
+	// postautomationrunDescCreatedAt is the schema descriptor for created_at field.
+	postautomationrunDescCreatedAt := postautomationrunFields[11].Descriptor()
+	// postautomationrun.DefaultCreatedAt holds the default value on creation for the created_at field.
+	postautomationrun.DefaultCreatedAt = postautomationrunDescCreatedAt.Default.(func() time.Time)
+	// postautomationrunDescUpdatedAt is the schema descriptor for updated_at field.
+	postautomationrunDescUpdatedAt := postautomationrunFields[12].Descriptor()
+	// postautomationrun.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	postautomationrun.DefaultUpdatedAt = postautomationrunDescUpdatedAt.Default.(func() time.Time)
+	// postautomationrun.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	postautomationrun.UpdateDefaultUpdatedAt = postautomationrunDescUpdatedAt.UpdateDefault.(func() time.Time)
+	postdeletionFields := schema.PostDeletion{}.Fields()
+	_ = postdeletionFields
+	// postdeletionDescAttempts is the schema descriptor for attempts field.
+	postdeletionDescAttempts := postdeletionFields[7].Descriptor()
+	// postdeletion.DefaultAttempts holds the default value on creation for the attempts field.
+	postdeletion.DefaultAttempts = postdeletionDescAttempts.Default.(int)
+	// postdeletionDescCreatedAt is the schema descriptor for created_at field.
+	postdeletionDescCreatedAt := postdeletionFields[10].Descriptor()
+	// postdeletion.DefaultCreatedAt holds the default value on creation for the created_at field.
+	postdeletion.DefaultCreatedAt = postdeletionDescCreatedAt.Default.(func() time.Time)
+	// postdeletionDescUpdatedAt is the schema descriptor for updated_at field.
+	postdeletionDescUpdatedAt := postdeletionFields[11].Descriptor()
+	// postdeletion.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	postdeletion.DefaultUpdatedAt = postdeletionDescUpdatedAt.Default.(func() time.Time)
+	// postdeletion.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	postdeletion.UpdateDefaultUpdatedAt = postdeletionDescUpdatedAt.UpdateDefault.(func() time.Time)
+	privaterunnernodeFields := schema.PrivateRunnerNode{}.Fields()
+	_ = privaterunnernodeFields
+	// privaterunnernodeDescCreatedAt is the schema descriptor for created_at field.
+	privaterunnernodeDescCreatedAt := privaterunnernodeFields[12].Descriptor()
+	// privaterunnernode.DefaultCreatedAt holds the default value on creation for the created_at field.
+	privaterunnernode.DefaultCreatedAt = privaterunnernodeDescCreatedAt.Default.(func() time.Time)
+	// privaterunnernodeDescUpdatedAt is the schema descriptor for updated_at field.
+	privaterunnernodeDescUpdatedAt := privaterunnernodeFields[13].Descriptor()
+	// privaterunnernode.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	privaterunnernode.DefaultUpdatedAt = privaterunnernodeDescUpdatedAt.Default.(func() time.Time)
+	// privaterunnernode.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	privaterunnernode.UpdateDefaultUpdatedAt = privaterunnernodeDescUpdatedAt.UpdateDefault.(func() time.Time)
+	productprofileFields := schema.ProductProfile{}.Fields()
+	_ = productprofileFields
+	// productprofileDescSummary is the schema descriptor for summary field.
+	productprofileDescSummary := productprofileFields[4].Descriptor()
+	// productprofile.DefaultSummary holds the default value on creation for the summary field.
+	productprofile.DefaultSummary = productprofileDescSummary.Default.(string)
+	// productprofileDescProblem is the schema descriptor for problem field.
+	productprofileDescProblem := productprofileFields[5].Descriptor()
+	// productprofile.DefaultProblem holds the default value on creation for the problem field.
+	productprofile.DefaultProblem = productprofileDescProblem.Default.(string)
+	// productprofileDescAudience is the schema descriptor for audience field.
+	productprofileDescAudience := productprofileFields[6].Descriptor()
+	// productprofile.DefaultAudience holds the default value on creation for the audience field.
+	productprofile.DefaultAudience = productprofileDescAudience.Default.(string)
+	// productprofileDescCapabilities is the schema descriptor for capabilities field.
+	productprofileDescCapabilities := productprofileFields[7].Descriptor()
+	// productprofile.DefaultCapabilities holds the default value on creation for the capabilities field.
+	productprofile.DefaultCapabilities = productprofileDescCapabilities.Default.([]string)
+	// productprofileDescProofPoints is the schema descriptor for proof_points field.
+	productprofileDescProofPoints := productprofileFields[8].Descriptor()
+	// productprofile.DefaultProofPoints holds the default value on creation for the proof_points field.
+	productprofile.DefaultProofPoints = productprofileDescProofPoints.Default.([]profile.ProofPoint)
+	// productprofileDescPricingNote is the schema descriptor for pricing_note field.
+	productprofileDescPricingNote := productprofileFields[9].Descriptor()
+	// productprofile.DefaultPricingNote holds the default value on creation for the pricing_note field.
+	productprofile.DefaultPricingNote = productprofileDescPricingNote.Default.(string)
+	// productprofileDescCompetitors is the schema descriptor for competitors field.
+	productprofileDescCompetitors := productprofileFields[10].Descriptor()
+	// productprofile.DefaultCompetitors holds the default value on creation for the competitors field.
+	productprofile.DefaultCompetitors = productprofileDescCompetitors.Default.([]string)
+	// productprofileDescProvenance is the schema descriptor for provenance field.
+	productprofileDescProvenance := productprofileFields[11].Descriptor()
+	// productprofile.DefaultProvenance holds the default value on creation for the provenance field.
+	productprofile.DefaultProvenance = productprofileDescProvenance.Default.(map[string]profile.FieldProvenance)
+	// productprofileDescCreatedAt is the schema descriptor for created_at field.
+	productprofileDescCreatedAt := productprofileFields[12].Descriptor()
+	// productprofile.DefaultCreatedAt holds the default value on creation for the created_at field.
+	productprofile.DefaultCreatedAt = productprofileDescCreatedAt.Default.(func() time.Time)
+	// productprofileDescUpdatedAt is the schema descriptor for updated_at field.
+	productprofileDescUpdatedAt := productprofileFields[13].Descriptor()
+	// productprofile.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	productprofile.DefaultUpdatedAt = productprofileDescUpdatedAt.Default.(func() time.Time)
+	// productprofile.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	productprofile.UpdateDefaultUpdatedAt = productprofileDescUpdatedAt.UpdateDefault.(func() time.Time)
+	productsurfaceFields := schema.ProductSurface{}.Fields()
+	_ = productsurfaceFields
+	// productsurfaceDescEnvironment is the schema descriptor for environment field.
+	productsurfaceDescEnvironment := productsurfaceFields[6].Descriptor()
+	// productsurface.DefaultEnvironment holds the default value on creation for the environment field.
+	productsurface.DefaultEnvironment = productsurfaceDescEnvironment.Default.(string)
+	// productsurfaceDescCreatedAt is the schema descriptor for created_at field.
+	productsurfaceDescCreatedAt := productsurfaceFields[14].Descriptor()
+	// productsurface.DefaultCreatedAt holds the default value on creation for the created_at field.
+	productsurface.DefaultCreatedAt = productsurfaceDescCreatedAt.Default.(func() time.Time)
+	// productsurfaceDescUpdatedAt is the schema descriptor for updated_at field.
+	productsurfaceDescUpdatedAt := productsurfaceFields[15].Descriptor()
+	// productsurface.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	productsurface.DefaultUpdatedAt = productsurfaceDescUpdatedAt.Default.(func() time.Time)
+	// productsurface.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	productsurface.UpdateDefaultUpdatedAt = productsurfaceDescUpdatedAt.UpdateDefault.(func() time.Time)
+	projectFields := schema.Project{}.Fields()
+	_ = projectFields
+	// projectDescRevision is the schema descriptor for revision field.
+	projectDescRevision := projectFields[5].Descriptor()
+	// project.DefaultRevision holds the default value on creation for the revision field.
+	project.DefaultRevision = projectDescRevision.Default.(int)
+	// projectDescCreatedAt is the schema descriptor for created_at field.
+	projectDescCreatedAt := projectFields[8].Descriptor()
+	// project.DefaultCreatedAt holds the default value on creation for the created_at field.
+	project.DefaultCreatedAt = projectDescCreatedAt.Default.(func() time.Time)
+	// projectDescUpdatedAt is the schema descriptor for updated_at field.
+	projectDescUpdatedAt := projectFields[9].Descriptor()
+	// project.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	project.DefaultUpdatedAt = projectDescUpdatedAt.Default.(func() time.Time)
+	// project.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	project.UpdateDefaultUpdatedAt = projectDescUpdatedAt.UpdateDefault.(func() time.Time)
+	projectversionFields := schema.ProjectVersion{}.Fields()
+	_ = projectversionFields
+	// projectversionDescCreatedAt is the schema descriptor for created_at field.
+	projectversionDescCreatedAt := projectversionFields[8].Descriptor()
+	// projectversion.DefaultCreatedAt holds the default value on creation for the created_at field.
+	projectversion.DefaultCreatedAt = projectversionDescCreatedAt.Default.(func() time.Time)
+	publicationattemptFields := schema.PublicationAttempt{}.Fields()
+	_ = publicationattemptFields
+	// publicationattemptDescAttemptNumber is the schema descriptor for attempt_number field.
+	publicationattemptDescAttemptNumber := publicationattemptFields[3].Descriptor()
+	// publicationattempt.AttemptNumberValidator is a validator for the "attempt_number" field. It is called by the builders before save.
+	publicationattempt.AttemptNumberValidator = publicationattemptDescAttemptNumber.Validators[0].(func(int) error)
+	// publicationattemptDescStartedAt is the schema descriptor for started_at field.
+	publicationattemptDescStartedAt := publicationattemptFields[4].Descriptor()
+	// publicationattempt.DefaultStartedAt holds the default value on creation for the started_at field.
+	publicationattempt.DefaultStartedAt = publicationattemptDescStartedAt.Default.(func() time.Time)
+	// publicationattemptDescLinksStrippedCount is the schema descriptor for links_stripped_count field.
+	publicationattemptDescLinksStrippedCount := publicationattemptFields[11].Descriptor()
+	// publicationattempt.DefaultLinksStrippedCount holds the default value on creation for the links_stripped_count field.
+	publicationattempt.DefaultLinksStrippedCount = publicationattemptDescLinksStrippedCount.Default.(int)
+	// publicationattemptDescXLinkQuotaConsumed is the schema descriptor for x_link_quota_consumed field.
+	publicationattemptDescXLinkQuotaConsumed := publicationattemptFields[12].Descriptor()
+	// publicationattempt.DefaultXLinkQuotaConsumed holds the default value on creation for the x_link_quota_consumed field.
+	publicationattempt.DefaultXLinkQuotaConsumed = publicationattemptDescXLinkQuotaConsumed.Default.(bool)
+	readinesscommandreceiptFields := schema.ReadinessCommandReceipt{}.Fields()
+	_ = readinesscommandreceiptFields
+	// readinesscommandreceiptDescCommandKey is the schema descriptor for command_key field.
+	readinesscommandreceiptDescCommandKey := readinesscommandreceiptFields[6].Descriptor()
+	// readinesscommandreceipt.CommandKeyValidator is a validator for the "command_key" field. It is called by the builders before save.
+	readinesscommandreceipt.CommandKeyValidator = func() func(string) error {
+		validators := readinesscommandreceiptDescCommandKey.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(command_key string) error {
+			for _, fn := range fns {
+				if err := fn(command_key); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// readinesscommandreceiptDescRequestSha256 is the schema descriptor for request_sha256 field.
+	readinesscommandreceiptDescRequestSha256 := readinesscommandreceiptFields[7].Descriptor()
+	// readinesscommandreceipt.RequestSha256Validator is a validator for the "request_sha256" field. It is called by the builders before save.
+	readinesscommandreceipt.RequestSha256Validator = readinesscommandreceiptDescRequestSha256.Validators[0].(func(string) error)
+	// readinesscommandreceiptDescCreatedAt is the schema descriptor for created_at field.
+	readinesscommandreceiptDescCreatedAt := readinesscommandreceiptFields[9].Descriptor()
+	// readinesscommandreceipt.DefaultCreatedAt holds the default value on creation for the created_at field.
+	readinesscommandreceipt.DefaultCreatedAt = readinesscommandreceiptDescCreatedAt.Default.(func() time.Time)
+	releaseFields := schema.Release{}.Fields()
+	_ = releaseFields
+	// releaseDescSourceUrls is the schema descriptor for source_urls field.
+	releaseDescSourceUrls := releaseFields[6].Descriptor()
+	// release.DefaultSourceUrls holds the default value on creation for the source_urls field.
+	release.DefaultSourceUrls = releaseDescSourceUrls.Default.([]string)
+	// releaseDescFeatures is the schema descriptor for features field.
+	releaseDescFeatures := releaseFields[8].Descriptor()
+	// release.DefaultFeatures holds the default value on creation for the features field.
+	release.DefaultFeatures = releaseDescFeatures.Default.([]releasenotes.Feature)
+	// releaseDescScreenshotAssetIds is the schema descriptor for screenshot_asset_ids field.
+	releaseDescScreenshotAssetIds := releaseFields[9].Descriptor()
+	// release.DefaultScreenshotAssetIds holds the default value on creation for the screenshot_asset_ids field.
+	release.DefaultScreenshotAssetIds = releaseDescScreenshotAssetIds.Default.([]string)
+	// releaseDescCreatedAt is the schema descriptor for created_at field.
+	releaseDescCreatedAt := releaseFields[13].Descriptor()
+	// release.DefaultCreatedAt holds the default value on creation for the created_at field.
+	release.DefaultCreatedAt = releaseDescCreatedAt.Default.(func() time.Time)
+	// releaseDescUpdatedAt is the schema descriptor for updated_at field.
+	releaseDescUpdatedAt := releaseFields[14].Descriptor()
+	// release.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	release.DefaultUpdatedAt = releaseDescUpdatedAt.Default.(func() time.Time)
+	// release.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	release.UpdateDefaultUpdatedAt = releaseDescUpdatedAt.UpdateDefault.(func() time.Time)
+	entreleaseautomationFields := schema.ReleaseAutomation{}.Fields()
+	_ = entreleaseautomationFields
+	// entreleaseautomationDescDescription is the schema descriptor for description field.
+	entreleaseautomationDescDescription := entreleaseautomationFields[4].Descriptor()
+	// entreleaseautomation.DefaultDescription holds the default value on creation for the description field.
+	entreleaseautomation.DefaultDescription = entreleaseautomationDescDescription.Default.(string)
+	// entreleaseautomationDescPriority is the schema descriptor for priority field.
+	entreleaseautomationDescPriority := entreleaseautomationFields[6].Descriptor()
+	// entreleaseautomation.DefaultPriority holds the default value on creation for the priority field.
+	entreleaseautomation.DefaultPriority = entreleaseautomationDescPriority.Default.(int)
+	// entreleaseautomationDescRevision is the schema descriptor for revision field.
+	entreleaseautomationDescRevision := entreleaseautomationFields[7].Descriptor()
+	// entreleaseautomation.DefaultRevision holds the default value on creation for the revision field.
+	entreleaseautomation.DefaultRevision = entreleaseautomationDescRevision.Default.(int)
+	// entreleaseautomationDescEnabled is the schema descriptor for enabled field.
+	entreleaseautomationDescEnabled := entreleaseautomationFields[8].Descriptor()
+	// entreleaseautomation.DefaultEnabled holds the default value on creation for the enabled field.
+	entreleaseautomation.DefaultEnabled = entreleaseautomationDescEnabled.Default.(bool)
+	// entreleaseautomationDescArchived is the schema descriptor for archived field.
+	entreleaseautomationDescArchived := entreleaseautomationFields[9].Descriptor()
+	// entreleaseautomation.DefaultArchived holds the default value on creation for the archived field.
+	entreleaseautomation.DefaultArchived = entreleaseautomationDescArchived.Default.(bool)
+	// entreleaseautomationDescActivePriority is the schema descriptor for active_priority field.
+	entreleaseautomationDescActivePriority := entreleaseautomationFields[10].Descriptor()
+	// entreleaseautomation.DefaultActivePriority holds the default value on creation for the active_priority field.
+	entreleaseautomation.DefaultActivePriority = entreleaseautomationDescActivePriority.Default.(int)
+	// entreleaseautomationDescLayout is the schema descriptor for layout field.
+	entreleaseautomationDescLayout := entreleaseautomationFields[13].Descriptor()
+	// entreleaseautomation.DefaultLayout holds the default value on creation for the layout field.
+	entreleaseautomation.DefaultLayout = entreleaseautomationDescLayout.Default.(map[string]releaseautomation.Position)
+	// entreleaseautomationDescCreatedAt is the schema descriptor for created_at field.
+	entreleaseautomationDescCreatedAt := entreleaseautomationFields[15].Descriptor()
+	// entreleaseautomation.DefaultCreatedAt holds the default value on creation for the created_at field.
+	entreleaseautomation.DefaultCreatedAt = entreleaseautomationDescCreatedAt.Default.(func() time.Time)
+	// entreleaseautomationDescUpdatedAt is the schema descriptor for updated_at field.
+	entreleaseautomationDescUpdatedAt := entreleaseautomationFields[16].Descriptor()
+	// entreleaseautomation.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	entreleaseautomation.DefaultUpdatedAt = entreleaseautomationDescUpdatedAt.Default.(func() time.Time)
+	// entreleaseautomation.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	entreleaseautomation.UpdateDefaultUpdatedAt = entreleaseautomationDescUpdatedAt.UpdateDefault.(func() time.Time)
+	releaseautomationexecutorFields := schema.ReleaseAutomationExecutor{}.Fields()
+	_ = releaseautomationexecutorFields
+	// releaseautomationexecutorDescCapabilities is the schema descriptor for capabilities field.
+	releaseautomationexecutorDescCapabilities := releaseautomationexecutorFields[2].Descriptor()
+	// releaseautomationexecutor.DefaultCapabilities holds the default value on creation for the capabilities field.
+	releaseautomationexecutor.DefaultCapabilities = releaseautomationexecutorDescCapabilities.Default.([]string)
+	releaseautomationnodeFields := schema.ReleaseAutomationNode{}.Fields()
+	_ = releaseautomationnodeFields
+	// releaseautomationnodeDescStatus is the schema descriptor for status field.
+	releaseautomationnodeDescStatus := releaseautomationnodeFields[5].Descriptor()
+	// releaseautomationnode.DefaultStatus holds the default value on creation for the status field.
+	releaseautomationnode.DefaultStatus = releaseautomationnodeDescStatus.Default.(string)
+	// releaseautomationnodeDescAttempts is the schema descriptor for attempts field.
+	releaseautomationnodeDescAttempts := releaseautomationnodeFields[6].Descriptor()
+	// releaseautomationnode.DefaultAttempts holds the default value on creation for the attempts field.
+	releaseautomationnode.DefaultAttempts = releaseautomationnodeDescAttempts.Default.(int)
+	// releaseautomationnodeDescFailureCode is the schema descriptor for failure_code field.
+	releaseautomationnodeDescFailureCode := releaseautomationnodeFields[7].Descriptor()
+	// releaseautomationnode.DefaultFailureCode holds the default value on creation for the failure_code field.
+	releaseautomationnode.DefaultFailureCode = releaseautomationnodeDescFailureCode.Default.(string)
+	// releaseautomationnodeDescOutputs is the schema descriptor for outputs field.
+	releaseautomationnodeDescOutputs := releaseautomationnodeFields[9].Descriptor()
+	// releaseautomationnode.DefaultOutputs holds the default value on creation for the outputs field.
+	releaseautomationnode.DefaultOutputs = releaseautomationnodeDescOutputs.Default.(releaseautomation.Outputs)
+	// releaseautomationnodeDescCharged is the schema descriptor for charged field.
+	releaseautomationnodeDescCharged := releaseautomationnodeFields[11].Descriptor()
+	// releaseautomationnode.DefaultCharged holds the default value on creation for the charged field.
+	releaseautomationnode.DefaultCharged = releaseautomationnodeDescCharged.Default.(bool)
+	// releaseautomationnodeDescStartedAt is the schema descriptor for started_at field.
+	releaseautomationnodeDescStartedAt := releaseautomationnodeFields[12].Descriptor()
+	// releaseautomationnode.DefaultStartedAt holds the default value on creation for the started_at field.
+	releaseautomationnode.DefaultStartedAt = releaseautomationnodeDescStartedAt.Default.(func() time.Time)
+	releaseautomationrunFields := schema.ReleaseAutomationRun{}.Fields()
+	_ = releaseautomationrunFields
+	// releaseautomationrunDescTemporalRunID is the schema descriptor for temporal_run_id field.
+	releaseautomationrunDescTemporalRunID := releaseautomationrunFields[6].Descriptor()
+	// releaseautomationrun.DefaultTemporalRunID holds the default value on creation for the temporal_run_id field.
+	releaseautomationrun.DefaultTemporalRunID = releaseautomationrunDescTemporalRunID.Default.(string)
+	// releaseautomationrunDescStatus is the schema descriptor for status field.
+	releaseautomationrunDescStatus := releaseautomationrunFields[7].Descriptor()
+	// releaseautomationrun.DefaultStatus holds the default value on creation for the status field.
+	releaseautomationrun.DefaultStatus = releaseautomationrunDescStatus.Default.(string)
+	// releaseautomationrunDescCancelRequested is the schema descriptor for cancel_requested field.
+	releaseautomationrunDescCancelRequested := releaseautomationrunFields[8].Descriptor()
+	// releaseautomationrun.DefaultCancelRequested holds the default value on creation for the cancel_requested field.
+	releaseautomationrun.DefaultCancelRequested = releaseautomationrunDescCancelRequested.Default.(bool)
+	// releaseautomationrunDescRecoveryAttempt is the schema descriptor for recovery_attempt field.
+	releaseautomationrunDescRecoveryAttempt := releaseautomationrunFields[9].Descriptor()
+	// releaseautomationrun.DefaultRecoveryAttempt holds the default value on creation for the recovery_attempt field.
+	releaseautomationrun.DefaultRecoveryAttempt = releaseautomationrunDescRecoveryAttempt.Default.(int)
+	// releaseautomationrunDescFailureCode is the schema descriptor for failure_code field.
+	releaseautomationrunDescFailureCode := releaseautomationrunFields[10].Descriptor()
+	// releaseautomationrun.DefaultFailureCode holds the default value on creation for the failure_code field.
+	releaseautomationrun.DefaultFailureCode = releaseautomationrunDescFailureCode.Default.(string)
+	// releaseautomationrunDescReason is the schema descriptor for reason field.
+	releaseautomationrunDescReason := releaseautomationrunFields[11].Descriptor()
+	// releaseautomationrun.DefaultReason holds the default value on creation for the reason field.
+	releaseautomationrun.DefaultReason = releaseautomationrunDescReason.Default.(string)
+	// releaseautomationrunDescOutputs is the schema descriptor for outputs field.
+	releaseautomationrunDescOutputs := releaseautomationrunFields[12].Descriptor()
+	// releaseautomationrun.DefaultOutputs holds the default value on creation for the outputs field.
+	releaseautomationrun.DefaultOutputs = releaseautomationrunDescOutputs.Default.(releaseautomation.Outputs)
+	// releaseautomationrunDescCreatedAt is the schema descriptor for created_at field.
+	releaseautomationrunDescCreatedAt := releaseautomationrunFields[15].Descriptor()
+	// releaseautomationrun.DefaultCreatedAt holds the default value on creation for the created_at field.
+	releaseautomationrun.DefaultCreatedAt = releaseautomationrunDescCreatedAt.Default.(func() time.Time)
+	// releaseautomationrunDescUpdatedAt is the schema descriptor for updated_at field.
+	releaseautomationrunDescUpdatedAt := releaseautomationrunFields[16].Descriptor()
+	// releaseautomationrun.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	releaseautomationrun.DefaultUpdatedAt = releaseautomationrunDescUpdatedAt.Default.(func() time.Time)
+	// releaseautomationrun.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	releaseautomationrun.UpdateDefaultUpdatedAt = releaseautomationrunDescUpdatedAt.UpdateDefault.(func() time.Time)
+	releaseautomationversionFields := schema.ReleaseAutomationVersion{}.Fields()
+	_ = releaseautomationversionFields
+	// releaseautomationversionDescCreatedAt is the schema descriptor for created_at field.
+	releaseautomationversionDescCreatedAt := releaseautomationversionFields[7].Descriptor()
+	// releaseautomationversion.DefaultCreatedAt holds the default value on creation for the created_at field.
+	releaseautomationversion.DefaultCreatedAt = releaseautomationversionDescCreatedAt.Default.(func() time.Time)
+	releaseclaimFields := schema.ReleaseClaim{}.Fields()
+	_ = releaseclaimFields
+	// releaseclaimDescCreatedAt is the schema descriptor for created_at field.
+	releaseclaimDescCreatedAt := releaseclaimFields[6].Descriptor()
+	// releaseclaim.DefaultCreatedAt holds the default value on creation for the created_at field.
+	releaseclaim.DefaultCreatedAt = releaseclaimDescCreatedAt.Default.(func() time.Time)
+	releaseclaimversionMixin := schema.ReleaseClaimVersion{}.Mixin()
+	releaseclaimversionMixinHooks0 := releaseclaimversionMixin[0].Hooks()
+	releaseclaimversion.Hooks[0] = releaseclaimversionMixinHooks0[0]
+	releaseclaimversionFields := schema.ReleaseClaimVersion{}.Fields()
+	_ = releaseclaimversionFields
+	// releaseclaimversionDescVersion is the schema descriptor for version field.
+	releaseclaimversionDescVersion := releaseclaimversionFields[4].Descriptor()
+	// releaseclaimversion.DefaultVersion holds the default value on creation for the version field.
+	releaseclaimversion.DefaultVersion = releaseclaimversionDescVersion.Default.(int64)
+	// releaseclaimversion.VersionValidator is a validator for the "version" field. It is called by the builders before save.
+	releaseclaimversion.VersionValidator = releaseclaimversionDescVersion.Validators[0].(func(int64) error)
+	// releaseclaimversionDescCreatedAt is the schema descriptor for created_at field.
+	releaseclaimversionDescCreatedAt := releaseclaimversionFields[11].Descriptor()
+	// releaseclaimversion.DefaultCreatedAt holds the default value on creation for the created_at field.
+	releaseclaimversion.DefaultCreatedAt = releaseclaimversionDescCreatedAt.Default.(func() time.Time)
+	releasedocumentFields := schema.ReleaseDocument{}.Fields()
+	_ = releasedocumentFields
+	// releasedocumentDescCreatedAt is the schema descriptor for created_at field.
+	releasedocumentDescCreatedAt := releasedocumentFields[9].Descriptor()
+	// releasedocument.DefaultCreatedAt holds the default value on creation for the created_at field.
+	releasedocument.DefaultCreatedAt = releasedocumentDescCreatedAt.Default.(func() time.Time)
+	// releasedocumentDescUpdatedAt is the schema descriptor for updated_at field.
+	releasedocumentDescUpdatedAt := releasedocumentFields[10].Descriptor()
+	// releasedocument.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	releasedocument.DefaultUpdatedAt = releasedocumentDescUpdatedAt.Default.(func() time.Time)
+	// releasedocument.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	releasedocument.UpdateDefaultUpdatedAt = releasedocumentDescUpdatedAt.UpdateDefault.(func() time.Time)
+	releaseevidenceMixin := schema.ReleaseEvidence{}.Mixin()
+	releaseevidenceMixinHooks0 := releaseevidenceMixin[0].Hooks()
+	releaseevidence.Hooks[0] = releaseevidenceMixinHooks0[0]
+	releaseevidenceFields := schema.ReleaseEvidence{}.Fields()
+	_ = releaseevidenceFields
+	// releaseevidenceDescCreatedAt is the schema descriptor for created_at field.
+	releaseevidenceDescCreatedAt := releaseevidenceFields[6].Descriptor()
+	// releaseevidence.DefaultCreatedAt holds the default value on creation for the created_at field.
+	releaseevidence.DefaultCreatedAt = releaseevidenceDescCreatedAt.Default.(func() time.Time)
+	releasekitFields := schema.ReleaseKit{}.Fields()
+	_ = releasekitFields
+	// releasekitDescLastVersion is the schema descriptor for last_version field.
+	releasekitDescLastVersion := releasekitFields[5].Descriptor()
+	// releasekit.DefaultLastVersion holds the default value on creation for the last_version field.
+	releasekit.DefaultLastVersion = releasekitDescLastVersion.Default.(int64)
+	// releasekit.LastVersionValidator is a validator for the "last_version" field. It is called by the builders before save.
+	releasekit.LastVersionValidator = releasekitDescLastVersion.Validators[0].(func(int64) error)
+	// releasekitDescCreatedAt is the schema descriptor for created_at field.
+	releasekitDescCreatedAt := releasekitFields[6].Descriptor()
+	// releasekit.DefaultCreatedAt holds the default value on creation for the created_at field.
+	releasekit.DefaultCreatedAt = releasekitDescCreatedAt.Default.(func() time.Time)
+	releaselineageMixin := schema.ReleaseLineage{}.Mixin()
+	releaselineageMixinHooks0 := releaselineageMixin[0].Hooks()
+	releaselineage.Hooks[0] = releaselineageMixinHooks0[0]
+	releaselineageFields := schema.ReleaseLineage{}.Fields()
+	_ = releaselineageFields
+	// releaselineageDescSourceRevision is the schema descriptor for source_revision field.
+	releaselineageDescSourceRevision := releaselineageFields[5].Descriptor()
+	// releaselineage.SourceRevisionValidator is a validator for the "source_revision" field. It is called by the builders before save.
+	releaselineage.SourceRevisionValidator = releaselineageDescSourceRevision.Validators[0].(func(int64) error)
+	// releaselineageDescDestinationRevision is the schema descriptor for destination_revision field.
+	releaselineageDescDestinationRevision := releaselineageFields[6].Descriptor()
+	// releaselineage.DestinationRevisionValidator is a validator for the "destination_revision" field. It is called by the builders before save.
+	releaselineage.DestinationRevisionValidator = releaselineageDescDestinationRevision.Validators[0].(func(int64) error)
+	// releaselineageDescReason is the schema descriptor for reason field.
+	releaselineageDescReason := releaselineageFields[7].Descriptor()
+	// releaselineage.ReasonValidator is a validator for the "reason" field. It is called by the builders before save.
+	releaselineage.ReasonValidator = func() func(string) error {
+		validators := releaselineageDescReason.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(reason string) error {
+			for _, fn := range fns {
+				if err := fn(reason); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// releaselineageDescCreatedAt is the schema descriptor for created_at field.
+	releaselineageDescCreatedAt := releaselineageFields[10].Descriptor()
+	// releaselineage.DefaultCreatedAt holds the default value on creation for the created_at field.
+	releaselineage.DefaultCreatedAt = releaselineageDescCreatedAt.Default.(func() time.Time)
+	releaselineagebindingMixin := schema.ReleaseLineageBinding{}.Mixin()
+	releaselineagebindingMixinHooks0 := releaselineagebindingMixin[0].Hooks()
+	releaselineagebinding.Hooks[0] = releaselineagebindingMixinHooks0[0]
+	releasequalificationFields := schema.ReleaseQualification{}.Fields()
+	_ = releasequalificationFields
+	// releasequalificationDescVersion is the schema descriptor for version field.
+	releasequalificationDescVersion := releasequalificationFields[3].Descriptor()
+	// releasequalification.VersionValidator is a validator for the "version" field. It is called by the builders before save.
+	releasequalification.VersionValidator = releasequalificationDescVersion.Validators[0].(func(int64) error)
+	// releasequalificationDescAggregateRevision is the schema descriptor for aggregate_revision field.
+	releasequalificationDescAggregateRevision := releasequalificationFields[4].Descriptor()
+	// releasequalification.AggregateRevisionValidator is a validator for the "aggregate_revision" field. It is called by the builders before save.
+	releasequalification.AggregateRevisionValidator = releasequalificationDescAggregateRevision.Validators[0].(func(int64) error)
+	// releasequalificationDescSchemaVersion is the schema descriptor for schema_version field.
+	releasequalificationDescSchemaVersion := releasequalificationFields[18].Descriptor()
+	// releasequalification.DefaultSchemaVersion holds the default value on creation for the schema_version field.
+	releasequalification.DefaultSchemaVersion = releasequalificationDescSchemaVersion.Default.(int)
+	// releasequalificationDescCreatedAt is the schema descriptor for created_at field.
+	releasequalificationDescCreatedAt := releasequalificationFields[22].Descriptor()
+	// releasequalification.DefaultCreatedAt holds the default value on creation for the created_at field.
+	releasequalification.DefaultCreatedAt = releasequalificationDescCreatedAt.Default.(func() time.Time)
+	releasequalificationassetFields := schema.ReleaseQualificationAsset{}.Fields()
+	_ = releasequalificationassetFields
+	// releasequalificationassetDescCreatedAt is the schema descriptor for created_at field.
+	releasequalificationassetDescCreatedAt := releasequalificationassetFields[5].Descriptor()
+	// releasequalificationasset.DefaultCreatedAt holds the default value on creation for the created_at field.
+	releasequalificationasset.DefaultCreatedAt = releasequalificationassetDescCreatedAt.Default.(func() time.Time)
+	releasequalificationdecisionFields := schema.ReleaseQualificationDecision{}.Fields()
+	_ = releasequalificationdecisionFields
+	// releasequalificationdecisionDescCreatedAt is the schema descriptor for created_at field.
+	releasequalificationdecisionDescCreatedAt := releasequalificationdecisionFields[9].Descriptor()
+	// releasequalificationdecision.DefaultCreatedAt holds the default value on creation for the created_at field.
+	releasequalificationdecision.DefaultCreatedAt = releasequalificationdecisionDescCreatedAt.Default.(func() time.Time)
+	releasequalificationsourceMixin := schema.ReleaseQualificationSource{}.Mixin()
+	releasequalificationsourceMixinHooks0 := releasequalificationsourceMixin[0].Hooks()
+	releasequalificationsource.Hooks[0] = releasequalificationsourceMixinHooks0[0]
+	releasequalificationsourceFields := schema.ReleaseQualificationSource{}.Fields()
+	_ = releasequalificationsourceFields
+	// releasequalificationsourceDescCreatedAt is the schema descriptor for created_at field.
+	releasequalificationsourceDescCreatedAt := releasequalificationsourceFields[6].Descriptor()
+	// releasequalificationsource.DefaultCreatedAt holds the default value on creation for the created_at field.
+	releasequalificationsource.DefaultCreatedAt = releasequalificationsourceDescCreatedAt.Default.(func() time.Time)
+	releasereadinessFields := schema.ReleaseReadiness{}.Fields()
+	_ = releasereadinessFields
+	// releasereadinessDescHeadRevision is the schema descriptor for head_revision field.
+	releasereadinessDescHeadRevision := releasereadinessFields[3].Descriptor()
+	// releasereadiness.DefaultHeadRevision holds the default value on creation for the head_revision field.
+	releasereadiness.DefaultHeadRevision = releasereadinessDescHeadRevision.Default.(int64)
+	// releasereadiness.HeadRevisionValidator is a validator for the "head_revision" field. It is called by the builders before save.
+	releasereadiness.HeadRevisionValidator = releasereadinessDescHeadRevision.Validators[0].(func(int64) error)
+	// releasereadinessDescNeedsReview is the schema descriptor for needs_review field.
+	releasereadinessDescNeedsReview := releasereadinessFields[8].Descriptor()
+	// releasereadiness.DefaultNeedsReview holds the default value on creation for the needs_review field.
+	releasereadiness.DefaultNeedsReview = releasereadinessDescNeedsReview.Default.(bool)
+	// releasereadinessDescCreatedAt is the schema descriptor for created_at field.
+	releasereadinessDescCreatedAt := releasereadinessFields[10].Descriptor()
+	// releasereadiness.DefaultCreatedAt holds the default value on creation for the created_at field.
+	releasereadiness.DefaultCreatedAt = releasereadinessDescCreatedAt.Default.(func() time.Time)
+	// releasereadinessDescUpdatedAt is the schema descriptor for updated_at field.
+	releasereadinessDescUpdatedAt := releasereadinessFields[11].Descriptor()
+	// releasereadiness.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	releasereadiness.DefaultUpdatedAt = releasereadinessDescUpdatedAt.Default.(func() time.Time)
+	// releasereadiness.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	releasereadiness.UpdateDefaultUpdatedAt = releasereadinessDescUpdatedAt.UpdateDefault.(func() time.Time)
+	releasesourcebindingFields := schema.ReleaseSourceBinding{}.Fields()
+	_ = releasesourcebindingFields
+	// releasesourcebindingDescProvider is the schema descriptor for provider field.
+	releasesourcebindingDescProvider := releasesourcebindingFields[3].Descriptor()
+	// releasesourcebinding.ProviderValidator is a validator for the "provider" field. It is called by the builders before save.
+	releasesourcebinding.ProviderValidator = func() func(string) error {
+		validators := releasesourcebindingDescProvider.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(provider string) error {
+			for _, fn := range fns {
+				if err := fn(provider); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// releasesourcebindingDescRepositoryID is the schema descriptor for repository_id field.
+	releasesourcebindingDescRepositoryID := releasesourcebindingFields[5].Descriptor()
+	// releasesourcebinding.RepositoryIDValidator is a validator for the "repository_id" field. It is called by the builders before save.
+	releasesourcebinding.RepositoryIDValidator = releasesourcebindingDescRepositoryID.Validators[0].(func(string) error)
+	// releasesourcebindingDescProviderObjectID is the schema descriptor for provider_object_id field.
+	releasesourcebindingDescProviderObjectID := releasesourcebindingFields[6].Descriptor()
+	// releasesourcebinding.ProviderObjectIDValidator is a validator for the "provider_object_id" field. It is called by the builders before save.
+	releasesourcebinding.ProviderObjectIDValidator = func() func(string) error {
+		validators := releasesourcebindingDescProviderObjectID.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(provider_object_id string) error {
+			for _, fn := range fns {
+				if err := fn(provider_object_id); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// releasesourcebindingDescLastEventSequence is the schema descriptor for last_event_sequence field.
+	releasesourcebindingDescLastEventSequence := releasesourcebindingFields[8].Descriptor()
+	// releasesourcebinding.DefaultLastEventSequence holds the default value on creation for the last_event_sequence field.
+	releasesourcebinding.DefaultLastEventSequence = releasesourcebindingDescLastEventSequence.Default.(int64)
+	// releasesourcebinding.LastEventSequenceValidator is a validator for the "last_event_sequence" field. It is called by the builders before save.
+	releasesourcebinding.LastEventSequenceValidator = releasesourcebindingDescLastEventSequence.Validators[0].(func(int64) error)
+	// releasesourcebindingDescChangeSequence is the schema descriptor for change_sequence field.
+	releasesourcebindingDescChangeSequence := releasesourcebindingFields[9].Descriptor()
+	// releasesourcebinding.DefaultChangeSequence holds the default value on creation for the change_sequence field.
+	releasesourcebinding.DefaultChangeSequence = releasesourcebindingDescChangeSequence.Default.(int64)
+	// releasesourcebinding.ChangeSequenceValidator is a validator for the "change_sequence" field. It is called by the builders before save.
+	releasesourcebinding.ChangeSequenceValidator = releasesourcebindingDescChangeSequence.Validators[0].(func(int64) error)
+	// releasesourcebindingDescSelectedChangeSequence is the schema descriptor for selected_change_sequence field.
+	releasesourcebindingDescSelectedChangeSequence := releasesourcebindingFields[12].Descriptor()
+	// releasesourcebinding.DefaultSelectedChangeSequence holds the default value on creation for the selected_change_sequence field.
+	releasesourcebinding.DefaultSelectedChangeSequence = releasesourcebindingDescSelectedChangeSequence.Default.(int64)
+	// releasesourcebinding.SelectedChangeSequenceValidator is a validator for the "selected_change_sequence" field. It is called by the builders before save.
+	releasesourcebinding.SelectedChangeSequenceValidator = releasesourcebindingDescSelectedChangeSequence.Validators[0].(func(int64) error)
+	// releasesourcebindingDescNeedsResolution is the schema descriptor for needs_resolution field.
+	releasesourcebindingDescNeedsResolution := releasesourcebindingFields[13].Descriptor()
+	// releasesourcebinding.DefaultNeedsResolution holds the default value on creation for the needs_resolution field.
+	releasesourcebinding.DefaultNeedsResolution = releasesourcebindingDescNeedsResolution.Default.(bool)
+	// releasesourcebindingDescCreatedAt is the schema descriptor for created_at field.
+	releasesourcebindingDescCreatedAt := releasesourcebindingFields[14].Descriptor()
+	// releasesourcebinding.DefaultCreatedAt holds the default value on creation for the created_at field.
+	releasesourcebinding.DefaultCreatedAt = releasesourcebindingDescCreatedAt.Default.(func() time.Time)
+	// releasesourcebindingDescUpdatedAt is the schema descriptor for updated_at field.
+	releasesourcebindingDescUpdatedAt := releasesourcebindingFields[15].Descriptor()
+	// releasesourcebinding.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	releasesourcebinding.DefaultUpdatedAt = releasesourcebindingDescUpdatedAt.Default.(func() time.Time)
+	// releasesourcebinding.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	releasesourcebinding.UpdateDefaultUpdatedAt = releasesourcebindingDescUpdatedAt.UpdateDefault.(func() time.Time)
+	releasesourceeventFields := schema.ReleaseSourceEvent{}.Fields()
+	_ = releasesourceeventFields
+	// releasesourceeventDescCollectUnmatched is the schema descriptor for collect_unmatched field.
+	releasesourceeventDescCollectUnmatched := releasesourceeventFields[7].Descriptor()
+	// releasesourceevent.DefaultCollectUnmatched holds the default value on creation for the collect_unmatched field.
+	releasesourceevent.DefaultCollectUnmatched = releasesourceeventDescCollectUnmatched.Default.(bool)
+	// releasesourceeventDescDisposition is the schema descriptor for disposition field.
+	releasesourceeventDescDisposition := releasesourceeventFields[9].Descriptor()
+	// releasesourceevent.DefaultDisposition holds the default value on creation for the disposition field.
+	releasesourceevent.DefaultDisposition = releasesourceeventDescDisposition.Default.(string)
+	// releasesourceeventDescReason is the schema descriptor for reason field.
+	releasesourceeventDescReason := releasesourceeventFields[10].Descriptor()
+	// releasesourceevent.DefaultReason holds the default value on creation for the reason field.
+	releasesourceevent.DefaultReason = releasesourceeventDescReason.Default.(string)
+	// releasesourceeventDescEnrichment is the schema descriptor for enrichment field.
+	releasesourceeventDescEnrichment := releasesourceeventFields[11].Descriptor()
+	// releasesourceevent.DefaultEnrichment holds the default value on creation for the enrichment field.
+	releasesourceevent.DefaultEnrichment = releasesourceeventDescEnrichment.Default.(map[string]releaseautomation.Value)
+	// releasesourceeventDescReceivedAt is the schema descriptor for received_at field.
+	releasesourceeventDescReceivedAt := releasesourceeventFields[13].Descriptor()
+	// releasesourceevent.DefaultReceivedAt holds the default value on creation for the received_at field.
+	releasesourceevent.DefaultReceivedAt = releasesourceeventDescReceivedAt.Default.(func() time.Time)
+	releasesourceobservationMixin := schema.ReleaseSourceObservation{}.Mixin()
+	releasesourceobservationMixinHooks0 := releasesourceobservationMixin[0].Hooks()
+	releasesourceobservation.Hooks[0] = releasesourceobservationMixinHooks0[0]
+	releasesourceobservationFields := schema.ReleaseSourceObservation{}.Fields()
+	_ = releasesourceobservationFields
+	// releasesourceobservationDescEventKey is the schema descriptor for event_key field.
+	releasesourceobservationDescEventKey := releasesourceobservationFields[4].Descriptor()
+	// releasesourceobservation.EventKeyValidator is a validator for the "event_key" field. It is called by the builders before save.
+	releasesourceobservation.EventKeyValidator = func() func(string) error {
+		validators := releasesourceobservationDescEventKey.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(event_key string) error {
+			for _, fn := range fns {
+				if err := fn(event_key); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// releasesourceobservationDescProviderEventID is the schema descriptor for provider_event_id field.
+	releasesourceobservationDescProviderEventID := releasesourceobservationFields[5].Descriptor()
+	// releasesourceobservation.ProviderEventIDValidator is a validator for the "provider_event_id" field. It is called by the builders before save.
+	releasesourceobservation.ProviderEventIDValidator = releasesourceobservationDescProviderEventID.Validators[0].(func(string) error)
+	// releasesourceobservationDescSequence is the schema descriptor for sequence field.
+	releasesourceobservationDescSequence := releasesourceobservationFields[6].Descriptor()
+	// releasesourceobservation.SequenceValidator is a validator for the "sequence" field. It is called by the builders before save.
+	releasesourceobservation.SequenceValidator = releasesourceobservationDescSequence.Validators[0].(func(int64) error)
+	// releasesourceobservationDescBodySha256 is the schema descriptor for body_sha256 field.
+	releasesourceobservationDescBodySha256 := releasesourceobservationFields[7].Descriptor()
+	// releasesourceobservation.BodySha256Validator is a validator for the "body_sha256" field. It is called by the builders before save.
+	releasesourceobservation.BodySha256Validator = releasesourceobservationDescBodySha256.Validators[0].(func(string) error)
+	// releasesourceobservationDescSchemaVersion is the schema descriptor for schema_version field.
+	releasesourceobservationDescSchemaVersion := releasesourceobservationFields[11].Descriptor()
+	// releasesourceobservation.DefaultSchemaVersion holds the default value on creation for the schema_version field.
+	releasesourceobservation.DefaultSchemaVersion = releasesourceobservationDescSchemaVersion.Default.(int)
+	// releasesourceobservationDescReceivedAt is the schema descriptor for received_at field.
+	releasesourceobservationDescReceivedAt := releasesourceobservationFields[13].Descriptor()
+	// releasesourceobservation.DefaultReceivedAt holds the default value on creation for the received_at field.
+	releasesourceobservation.DefaultReceivedAt = releasesourceobservationDescReceivedAt.Default.(func() time.Time)
+	releasespecFields := schema.ReleaseSpec{}.Fields()
+	_ = releasespecFields
+	// releasespecDescSources is the schema descriptor for sources field.
+	releasespecDescSources := releasespecFields[7].Descriptor()
+	// releasespec.DefaultSources holds the default value on creation for the sources field.
+	releasespec.DefaultSources = releasespecDescSources.Default.(json.RawMessage)
+	// releasespecDescCreatedAt is the schema descriptor for created_at field.
+	releasespecDescCreatedAt := releasespecFields[13].Descriptor()
+	// releasespec.DefaultCreatedAt holds the default value on creation for the created_at field.
+	releasespec.DefaultCreatedAt = releasespecDescCreatedAt.Default.(func() time.Time)
+	scheduledpostMixin := schema.ScheduledPost{}.Mixin()
+	scheduledpostMixinHooks0 := scheduledpostMixin[0].Hooks()
+	scheduledpostMixinHooks1 := scheduledpostMixin[1].Hooks()
+	scheduledpost.Hooks[0] = scheduledpostMixinHooks0[0]
+	scheduledpost.Hooks[1] = scheduledpostMixinHooks1[0]
+	scheduledpostMixinFields1 := scheduledpostMixin[1].Fields()
+	_ = scheduledpostMixinFields1
+	scheduledpostFields := schema.ScheduledPost{}.Fields()
+	_ = scheduledpostFields
+	// scheduledpostDescCreatedAt is the schema descriptor for created_at field.
+	scheduledpostDescCreatedAt := scheduledpostMixinFields1[0].Descriptor()
+	// scheduledpost.DefaultCreatedAt holds the default value on creation for the created_at field.
+	scheduledpost.DefaultCreatedAt = scheduledpostDescCreatedAt.Default.(func() time.Time)
+	// scheduledpostDescUpdatedAt is the schema descriptor for updated_at field.
+	scheduledpostDescUpdatedAt := scheduledpostMixinFields1[1].Descriptor()
+	// scheduledpost.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	scheduledpost.DefaultUpdatedAt = scheduledpostDescUpdatedAt.Default.(func() time.Time)
+	// scheduledpost.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	scheduledpost.UpdateDefaultUpdatedAt = scheduledpostDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// scheduledpostDescIdempotencyKey is the schema descriptor for idempotency_key field.
+	scheduledpostDescIdempotencyKey := scheduledpostFields[20].Descriptor()
+	// scheduledpost.IdempotencyKeyValidator is a validator for the "idempotency_key" field. It is called by the builders before save.
+	scheduledpost.IdempotencyKeyValidator = scheduledpostDescIdempotencyKey.Validators[0].(func(string) error)
+	// scheduledpostDescXLinksStrippedCount is the schema descriptor for x_links_stripped_count field.
+	scheduledpostDescXLinksStrippedCount := scheduledpostFields[33].Descriptor()
+	// scheduledpost.DefaultXLinksStrippedCount holds the default value on creation for the x_links_stripped_count field.
+	scheduledpost.DefaultXLinksStrippedCount = scheduledpostDescXLinksStrippedCount.Default.(int)
+	screenshotcacheFields := schema.ScreenshotCache{}.Fields()
+	_ = screenshotcacheFields
+	// screenshotcacheDescCreatedAt is the schema descriptor for created_at field.
+	screenshotcacheDescCreatedAt := screenshotcacheFields[5].Descriptor()
+	// screenshotcache.DefaultCreatedAt holds the default value on creation for the created_at field.
+	screenshotcache.DefaultCreatedAt = screenshotcacheDescCreatedAt.Default.(func() time.Time)
+	// screenshotcacheDescUpdatedAt is the schema descriptor for updated_at field.
+	screenshotcacheDescUpdatedAt := screenshotcacheFields[6].Descriptor()
+	// screenshotcache.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	screenshotcache.DefaultUpdatedAt = screenshotcacheDescUpdatedAt.Default.(func() time.Time)
+	// screenshotcache.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	screenshotcache.UpdateDefaultUpdatedAt = screenshotcacheDescUpdatedAt.UpdateDefault.(func() time.Time)
+	sessionFields := schema.Session{}.Fields()
+	_ = sessionFields
+	// sessionDescCreatedAt is the schema descriptor for created_at field.
+	sessionDescCreatedAt := sessionFields[4].Descriptor()
+	// session.DefaultCreatedAt holds the default value on creation for the created_at field.
+	session.DefaultCreatedAt = sessionDescCreatedAt.Default.(func() time.Time)
+	// sessionDescUpdatedAt is the schema descriptor for updated_at field.
+	sessionDescUpdatedAt := sessionFields[6].Descriptor()
+	// session.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	session.DefaultUpdatedAt = sessionDescUpdatedAt.Default.(func() time.Time)
+	// session.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	session.UpdateDefaultUpdatedAt = sessionDescUpdatedAt.UpdateDefault.(func() time.Time)
+	sharelinkFields := schema.ShareLink{}.Fields()
+	_ = sharelinkFields
+	// sharelinkDescCreatedAt is the schema descriptor for created_at field.
+	sharelinkDescCreatedAt := sharelinkFields[14].Descriptor()
+	// sharelink.DefaultCreatedAt holds the default value on creation for the created_at field.
+	sharelink.DefaultCreatedAt = sharelinkDescCreatedAt.Default.(func() time.Time)
+	// sharelinkDescUpdatedAt is the schema descriptor for updated_at field.
+	sharelinkDescUpdatedAt := sharelinkFields[15].Descriptor()
+	// sharelink.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	sharelink.DefaultUpdatedAt = sharelinkDescUpdatedAt.Default.(func() time.Time)
+	// sharelink.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	sharelink.UpdateDefaultUpdatedAt = sharelinkDescUpdatedAt.UpdateDefault.(func() time.Time)
+	shortlinkFields := schema.ShortLink{}.Fields()
+	_ = shortlinkFields
+	// shortlinkDescClickCount is the schema descriptor for click_count field.
+	shortlinkDescClickCount := shortlinkFields[10].Descriptor()
+	// shortlink.DefaultClickCount holds the default value on creation for the click_count field.
+	shortlink.DefaultClickCount = shortlinkDescClickCount.Default.(int)
+	// shortlinkDescCreatedAt is the schema descriptor for created_at field.
+	shortlinkDescCreatedAt := shortlinkFields[12].Descriptor()
+	// shortlink.DefaultCreatedAt holds the default value on creation for the created_at field.
+	shortlink.DefaultCreatedAt = shortlinkDescCreatedAt.Default.(func() time.Time)
+	socialinboxreplyFields := schema.SocialInboxReply{}.Fields()
+	_ = socialinboxreplyFields
+	// socialinboxreplyDescParentRemotePostID is the schema descriptor for parent_remote_post_id field.
+	socialinboxreplyDescParentRemotePostID := socialinboxreplyFields[7].Descriptor()
+	// socialinboxreply.DefaultParentRemotePostID holds the default value on creation for the parent_remote_post_id field.
+	socialinboxreply.DefaultParentRemotePostID = socialinboxreplyDescParentRemotePostID.Default.(string)
+	// socialinboxreplyDescAuthorHandle is the schema descriptor for author_handle field.
+	socialinboxreplyDescAuthorHandle := socialinboxreplyFields[8].Descriptor()
+	// socialinboxreply.DefaultAuthorHandle holds the default value on creation for the author_handle field.
+	socialinboxreply.DefaultAuthorHandle = socialinboxreplyDescAuthorHandle.Default.(string)
+	// socialinboxreplyDescAuthorName is the schema descriptor for author_name field.
+	socialinboxreplyDescAuthorName := socialinboxreplyFields[9].Descriptor()
+	// socialinboxreply.DefaultAuthorName holds the default value on creation for the author_name field.
+	socialinboxreply.DefaultAuthorName = socialinboxreplyDescAuthorName.Default.(string)
+	// socialinboxreplyDescCreatedAt is the schema descriptor for created_at field.
+	socialinboxreplyDescCreatedAt := socialinboxreplyFields[14].Descriptor()
+	// socialinboxreply.DefaultCreatedAt holds the default value on creation for the created_at field.
+	socialinboxreply.DefaultCreatedAt = socialinboxreplyDescCreatedAt.Default.(func() time.Time)
+	// socialinboxreplyDescUpdatedAt is the schema descriptor for updated_at field.
+	socialinboxreplyDescUpdatedAt := socialinboxreplyFields[15].Descriptor()
+	// socialinboxreply.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	socialinboxreply.DefaultUpdatedAt = socialinboxreplyDescUpdatedAt.Default.(func() time.Time)
+	// socialinboxreply.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	socialinboxreply.UpdateDefaultUpdatedAt = socialinboxreplyDescUpdatedAt.UpdateDefault.(func() time.Time)
+	socialoauthstartFields := schema.SocialOAuthStart{}.Fields()
+	_ = socialoauthstartFields
+	// socialoauthstartDescCreationVisibility is the schema descriptor for creation_visibility field.
+	socialoauthstartDescCreationVisibility := socialoauthstartFields[9].Descriptor()
+	// socialoauthstart.DefaultCreationVisibility holds the default value on creation for the creation_visibility field.
+	socialoauthstart.DefaultCreationVisibility = socialoauthstartDescCreationVisibility.Default.(string)
+	// socialoauthstartDescReturnPath is the schema descriptor for return_path field.
+	socialoauthstartDescReturnPath := socialoauthstartFields[14].Descriptor()
+	// socialoauthstart.DefaultReturnPath holds the default value on creation for the return_path field.
+	socialoauthstart.DefaultReturnPath = socialoauthstartDescReturnPath.Default.(string)
+	// socialoauthstartDescCreatedAt is the schema descriptor for created_at field.
+	socialoauthstartDescCreatedAt := socialoauthstartFields[18].Descriptor()
+	// socialoauthstart.DefaultCreatedAt holds the default value on creation for the created_at field.
+	socialoauthstart.DefaultCreatedAt = socialoauthstartDescCreatedAt.Default.(func() time.Time)
+	socialsetFields := schema.SocialSet{}.Fields()
+	_ = socialsetFields
+	// socialsetDescColor is the schema descriptor for color field.
+	socialsetDescColor := socialsetFields[3].Descriptor()
+	// socialset.DefaultColor holds the default value on creation for the color field.
+	socialset.DefaultColor = socialsetDescColor.Default.(string)
+	// socialsetDescTimeZone is the schema descriptor for time_zone field.
+	socialsetDescTimeZone := socialsetFields[6].Descriptor()
+	// socialset.DefaultTimeZone holds the default value on creation for the time_zone field.
+	socialset.DefaultTimeZone = socialsetDescTimeZone.Default.(string)
+	// socialsetDescPostingSlots is the schema descriptor for posting_slots field.
+	socialsetDescPostingSlots := socialsetFields[7].Descriptor()
+	// socialset.DefaultPostingSlots holds the default value on creation for the posting_slots field.
+	socialset.DefaultPostingSlots = socialsetDescPostingSlots.Default.([]schema.QueueSlot)
+	// socialsetDescNaturalPostingTimes is the schema descriptor for natural_posting_times field.
+	socialsetDescNaturalPostingTimes := socialsetFields[8].Descriptor()
+	// socialset.DefaultNaturalPostingTimes holds the default value on creation for the natural_posting_times field.
+	socialset.DefaultNaturalPostingTimes = socialsetDescNaturalPostingTimes.Default.(bool)
+	// socialsetDescNaturalPostingWindowMinutes is the schema descriptor for natural_posting_window_minutes field.
+	socialsetDescNaturalPostingWindowMinutes := socialsetFields[9].Descriptor()
+	// socialset.DefaultNaturalPostingWindowMinutes holds the default value on creation for the natural_posting_window_minutes field.
+	socialset.DefaultNaturalPostingWindowMinutes = socialsetDescNaturalPostingWindowMinutes.Default.(int)
+	// socialset.NaturalPostingWindowMinutesValidator is a validator for the "natural_posting_window_minutes" field. It is called by the builders before save.
+	socialset.NaturalPostingWindowMinutesValidator = func() func(int) error {
+		validators := socialsetDescNaturalPostingWindowMinutes.Validators
+		fns := [...]func(int) error{
+			validators[0].(func(int) error),
+			validators[1].(func(int) error),
+		}
+		return func(natural_posting_window_minutes int) error {
+			for _, fn := range fns {
+				if err := fn(natural_posting_window_minutes); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// socialsetDescDefaultPlatforms is the schema descriptor for default_platforms field.
+	socialsetDescDefaultPlatforms := socialsetFields[10].Descriptor()
+	// socialset.DefaultDefaultPlatforms holds the default value on creation for the default_platforms field.
+	socialset.DefaultDefaultPlatforms = socialsetDescDefaultPlatforms.Default.([]string)
+	// socialsetDescEngagementDefaults is the schema descriptor for engagement_defaults field.
+	socialsetDescEngagementDefaults := socialsetFields[12].Descriptor()
+	// socialset.DefaultEngagementDefaults holds the default value on creation for the engagement_defaults field.
+	socialset.DefaultEngagementDefaults = socialsetDescEngagementDefaults.Default.(schema.Engagement)
+	// socialsetDescPublicProfile is the schema descriptor for public_profile field.
+	socialsetDescPublicProfile := socialsetFields[13].Descriptor()
+	// socialset.DefaultPublicProfile holds the default value on creation for the public_profile field.
+	socialset.DefaultPublicProfile = socialsetDescPublicProfile.Default.(bool)
+	// socialsetDescPublicEmailCapture is the schema descriptor for public_email_capture field.
+	socialsetDescPublicEmailCapture := socialsetFields[17].Descriptor()
+	// socialset.DefaultPublicEmailCapture holds the default value on creation for the public_email_capture field.
+	socialset.DefaultPublicEmailCapture = socialsetDescPublicEmailCapture.Default.(bool)
+	// socialsetDescPublicIndexable is the schema descriptor for public_indexable field.
+	socialsetDescPublicIndexable := socialsetFields[18].Descriptor()
+	// socialset.DefaultPublicIndexable holds the default value on creation for the public_indexable field.
+	socialset.DefaultPublicIndexable = socialsetDescPublicIndexable.Default.(bool)
+	// socialsetDescWritingAssistant is the schema descriptor for writing_assistant field.
+	socialsetDescWritingAssistant := socialsetFields[19].Descriptor()
+	// socialset.DefaultWritingAssistant holds the default value on creation for the writing_assistant field.
+	socialset.DefaultWritingAssistant = socialsetDescWritingAssistant.Default.(schema.WritingAssistant)
+	// socialsetDescVersion is the schema descriptor for version field.
+	socialsetDescVersion := socialsetFields[20].Descriptor()
+	// socialset.DefaultVersion holds the default value on creation for the version field.
+	socialset.DefaultVersion = socialsetDescVersion.Default.(int)
+	// socialsetDescCreatedAt is the schema descriptor for created_at field.
+	socialsetDescCreatedAt := socialsetFields[22].Descriptor()
+	// socialset.DefaultCreatedAt holds the default value on creation for the created_at field.
+	socialset.DefaultCreatedAt = socialsetDescCreatedAt.Default.(func() time.Time)
+	// socialsetDescUpdatedAt is the schema descriptor for updated_at field.
+	socialsetDescUpdatedAt := socialsetFields[23].Descriptor()
+	// socialset.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	socialset.DefaultUpdatedAt = socialsetDescUpdatedAt.Default.(func() time.Time)
+	// socialset.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	socialset.UpdateDefaultUpdatedAt = socialsetDescUpdatedAt.UpdateDefault.(func() time.Time)
+	socialsetwritingsampleFields := schema.SocialSetWritingSample{}.Fields()
+	_ = socialsetwritingsampleFields
+	// socialsetwritingsampleDescCreatedAt is the schema descriptor for created_at field.
+	socialsetwritingsampleDescCreatedAt := socialsetwritingsampleFields[7].Descriptor()
+	// socialsetwritingsample.DefaultCreatedAt holds the default value on creation for the created_at field.
+	socialsetwritingsample.DefaultCreatedAt = socialsetwritingsampleDescCreatedAt.Default.(func() time.Time)
+	socialtenantbindingFields := schema.SocialTenantBinding{}.Fields()
+	_ = socialtenantbindingFields
+	// socialtenantbindingDescCreatedAt is the schema descriptor for created_at field.
+	socialtenantbindingDescCreatedAt := socialtenantbindingFields[3].Descriptor()
+	// socialtenantbinding.DefaultCreatedAt holds the default value on creation for the created_at field.
+	socialtenantbinding.DefaultCreatedAt = socialtenantbindingDescCreatedAt.Default.(func() time.Time)
+	sourceappFields := schema.SourceApp{}.Fields()
+	_ = sourceappFields
+	// sourceappDescProvider is the schema descriptor for provider field.
+	sourceappDescProvider := sourceappFields[4].Descriptor()
+	// sourceapp.DefaultProvider holds the default value on creation for the provider field.
+	sourceapp.DefaultProvider = sourceappDescProvider.Default.(string)
+	// sourceappDescIgnoreBotPullRequests is the schema descriptor for ignore_bot_pull_requests field.
+	sourceappDescIgnoreBotPullRequests := sourceappFields[9].Descriptor()
+	// sourceapp.DefaultIgnoreBotPullRequests holds the default value on creation for the ignore_bot_pull_requests field.
+	sourceapp.DefaultIgnoreBotPullRequests = sourceappDescIgnoreBotPullRequests.Default.(bool)
+	// sourceappDescIgnoredPullRequestAuthors is the schema descriptor for ignored_pull_request_authors field.
+	sourceappDescIgnoredPullRequestAuthors := sourceappFields[10].Descriptor()
+	// sourceapp.DefaultIgnoredPullRequestAuthors holds the default value on creation for the ignored_pull_request_authors field.
+	sourceapp.DefaultIgnoredPullRequestAuthors = sourceappDescIgnoredPullRequestAuthors.Default.([]string)
+	// sourceappDescSkipPrereleases is the schema descriptor for skip_prereleases field.
+	sourceappDescSkipPrereleases := sourceappFields[11].Descriptor()
+	// sourceapp.DefaultSkipPrereleases holds the default value on creation for the skip_prereleases field.
+	sourceapp.DefaultSkipPrereleases = sourceappDescSkipPrereleases.Default.(bool)
+	// sourceappDescReleaseAutomation is the schema descriptor for release_automation field.
+	sourceappDescReleaseAutomation := sourceappFields[12].Descriptor()
+	// sourceapp.DefaultReleaseAutomation holds the default value on creation for the release_automation field.
+	sourceapp.DefaultReleaseAutomation = sourceappDescReleaseAutomation.Default.(bool)
+	// sourceappDescAutomationCollectUnmatched is the schema descriptor for automation_collect_unmatched field.
+	sourceappDescAutomationCollectUnmatched := sourceappFields[13].Descriptor()
+	// sourceapp.DefaultAutomationCollectUnmatched holds the default value on creation for the automation_collect_unmatched field.
+	sourceapp.DefaultAutomationCollectUnmatched = sourceappDescAutomationCollectUnmatched.Default.(bool)
+	// sourceappDescCreatedAt is the schema descriptor for created_at field.
+	sourceappDescCreatedAt := sourceappFields[16].Descriptor()
+	// sourceapp.DefaultCreatedAt holds the default value on creation for the created_at field.
+	sourceapp.DefaultCreatedAt = sourceappDescCreatedAt.Default.(func() time.Time)
+	// sourceappDescUpdatedAt is the schema descriptor for updated_at field.
+	sourceappDescUpdatedAt := sourceappFields[17].Descriptor()
+	// sourceapp.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	sourceapp.DefaultUpdatedAt = sourceappDescUpdatedAt.Default.(func() time.Time)
+	// sourceapp.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	sourceapp.UpdateDefaultUpdatedAt = sourceappDescUpdatedAt.UpdateDefault.(func() time.Time)
+	sourcechangeFields := schema.SourceChange{}.Fields()
+	_ = sourcechangeFields
+	// sourcechangeDescBody is the schema descriptor for body field.
+	sourcechangeDescBody := sourcechangeFields[6].Descriptor()
+	// sourcechange.DefaultBody holds the default value on creation for the body field.
+	sourcechange.DefaultBody = sourcechangeDescBody.Default.(string)
+	// sourcechangeDescLabels is the schema descriptor for labels field.
+	sourcechangeDescLabels := sourcechangeFields[9].Descriptor()
+	// sourcechange.DefaultLabels holds the default value on creation for the labels field.
+	sourcechange.DefaultLabels = sourcechangeDescLabels.Default.([]string)
+	// sourcechangeDescFiles is the schema descriptor for files field.
+	sourcechangeDescFiles := sourcechangeFields[10].Descriptor()
+	// sourcechange.DefaultFiles holds the default value on creation for the files field.
+	sourcechange.DefaultFiles = sourcechangeDescFiles.Default.([]string)
+	// sourcechangeDescImageUrls is the schema descriptor for image_urls field.
+	sourcechangeDescImageUrls := sourcechangeFields[11].Descriptor()
+	// sourcechange.DefaultImageUrls holds the default value on creation for the image_urls field.
+	sourcechange.DefaultImageUrls = sourcechangeDescImageUrls.Default.([]string)
+	// sourcechangeDescCreatedAt is the schema descriptor for created_at field.
+	sourcechangeDescCreatedAt := sourcechangeFields[14].Descriptor()
+	// sourcechange.DefaultCreatedAt holds the default value on creation for the created_at field.
+	sourcechange.DefaultCreatedAt = sourcechangeDescCreatedAt.Default.(func() time.Time)
+	// sourcechangeDescUpdatedAt is the schema descriptor for updated_at field.
+	sourcechangeDescUpdatedAt := sourcechangeFields[15].Descriptor()
+	// sourcechange.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	sourcechange.DefaultUpdatedAt = sourcechangeDescUpdatedAt.Default.(func() time.Time)
+	// sourcechange.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	sourcechange.UpdateDefaultUpdatedAt = sourcechangeDescUpdatedAt.UpdateDefault.(func() time.Time)
+	storepublishingcredentialFields := schema.StorePublishingCredential{}.Fields()
+	_ = storepublishingcredentialFields
+	// storepublishingcredentialDescCreatedAt is the schema descriptor for created_at field.
+	storepublishingcredentialDescCreatedAt := storepublishingcredentialFields[8].Descriptor()
+	// storepublishingcredential.DefaultCreatedAt holds the default value on creation for the created_at field.
+	storepublishingcredential.DefaultCreatedAt = storepublishingcredentialDescCreatedAt.Default.(func() time.Time)
+	// storepublishingcredentialDescUpdatedAt is the schema descriptor for updated_at field.
+	storepublishingcredentialDescUpdatedAt := storepublishingcredentialFields[9].Descriptor()
+	// storepublishingcredential.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	storepublishingcredential.DefaultUpdatedAt = storepublishingcredentialDescUpdatedAt.Default.(func() time.Time)
+	// storepublishingcredential.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	storepublishingcredential.UpdateDefaultUpdatedAt = storepublishingcredentialDescUpdatedAt.UpdateDefault.(func() time.Time)
+	storereviewFields := schema.StoreReview{}.Fields()
+	_ = storereviewFields
+	// storereviewDescCreatedAt is the schema descriptor for created_at field.
+	storereviewDescCreatedAt := storereviewFields[10].Descriptor()
+	// storereview.DefaultCreatedAt holds the default value on creation for the created_at field.
+	storereview.DefaultCreatedAt = storereviewDescCreatedAt.Default.(func() time.Time)
+	// storereviewDescUpdatedAt is the schema descriptor for updated_at field.
+	storereviewDescUpdatedAt := storereviewFields[11].Descriptor()
+	// storereview.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	storereview.DefaultUpdatedAt = storereviewDescUpdatedAt.Default.(func() time.Time)
+	// storereview.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	storereview.UpdateDefaultUpdatedAt = storereviewDescUpdatedAt.UpdateDefault.(func() time.Time)
+	storereviewcommentFields := schema.StoreReviewComment{}.Fields()
+	_ = storereviewcommentFields
+	// storereviewcommentDescCreatedAt is the schema descriptor for created_at field.
+	storereviewcommentDescCreatedAt := storereviewcommentFields[12].Descriptor()
+	// storereviewcomment.DefaultCreatedAt holds the default value on creation for the created_at field.
+	storereviewcomment.DefaultCreatedAt = storereviewcommentDescCreatedAt.Default.(func() time.Time)
+	supportaccessgrantFields := schema.SupportAccessGrant{}.Fields()
+	_ = supportaccessgrantFields
+	// supportaccessgrantDescScope is the schema descriptor for scope field.
+	supportaccessgrantDescScope := supportaccessgrantFields[3].Descriptor()
+	// supportaccessgrant.DefaultScope holds the default value on creation for the scope field.
+	supportaccessgrant.DefaultScope = supportaccessgrantDescScope.Default.(string)
+	surfacecaptureFields := schema.SurfaceCapture{}.Fields()
+	_ = surfacecaptureFields
+	// surfacecaptureDescCapturedAt is the schema descriptor for captured_at field.
+	surfacecaptureDescCapturedAt := surfacecaptureFields[6].Descriptor()
+	// surfacecapture.DefaultCapturedAt holds the default value on creation for the captured_at field.
+	surfacecapture.DefaultCapturedAt = surfacecaptureDescCapturedAt.Default.(func() time.Time)
+	swipeitemFields := schema.SwipeItem{}.Fields()
+	_ = swipeitemFields
+	// swipeitemDescTitle is the schema descriptor for title field.
+	swipeitemDescTitle := swipeitemFields[3].Descriptor()
+	// swipeitem.DefaultTitle holds the default value on creation for the title field.
+	swipeitem.DefaultTitle = swipeitemDescTitle.Default.(string)
+	// swipeitemDescTags is the schema descriptor for tags field.
+	swipeitemDescTags := swipeitemFields[8].Descriptor()
+	// swipeitem.DefaultTags holds the default value on creation for the tags field.
+	swipeitem.DefaultTags = swipeitemDescTags.Default.([]string)
+	// swipeitemDescCreatedAt is the schema descriptor for created_at field.
+	swipeitemDescCreatedAt := swipeitemFields[10].Descriptor()
+	// swipeitem.DefaultCreatedAt holds the default value on creation for the created_at field.
+	swipeitem.DefaultCreatedAt = swipeitemDescCreatedAt.Default.(func() time.Time)
+	userFields := schema.User{}.Fields()
+	_ = userFields
+	// userDescEmailVerified is the schema descriptor for email_verified field.
+	userDescEmailVerified := userFields[4].Descriptor()
+	// user.DefaultEmailVerified holds the default value on creation for the email_verified field.
+	user.DefaultEmailVerified = userDescEmailVerified.Default.(bool)
+	// userDescCreatedAt is the schema descriptor for created_at field.
+	userDescCreatedAt := userFields[8].Descriptor()
+	// user.DefaultCreatedAt holds the default value on creation for the created_at field.
+	user.DefaultCreatedAt = userDescCreatedAt.Default.(func() time.Time)
+	// userDescUpdatedAt is the schema descriptor for updated_at field.
+	userDescUpdatedAt := userFields[9].Descriptor()
+	// user.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	user.DefaultUpdatedAt = userDescUpdatedAt.Default.(func() time.Time)
+	// user.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	user.UpdateDefaultUpdatedAt = userDescUpdatedAt.UpdateDefault.(func() time.Time)
+	userautomationemaillogFields := schema.UserAutomationEmailLog{}.Fields()
+	_ = userautomationemaillogFields
+	// userautomationemaillogDescProviderReceipt is the schema descriptor for provider_receipt field.
+	userautomationemaillogDescProviderReceipt := userautomationemaillogFields[5].Descriptor()
+	// userautomationemaillog.DefaultProviderReceipt holds the default value on creation for the provider_receipt field.
+	userautomationemaillog.DefaultProviderReceipt = userautomationemaillogDescProviderReceipt.Default.(string)
+	// userautomationemaillogDescStatus is the schema descriptor for status field.
+	userautomationemaillogDescStatus := userautomationemaillogFields[6].Descriptor()
+	// userautomationemaillog.DefaultStatus holds the default value on creation for the status field.
+	userautomationemaillog.DefaultStatus = userautomationemaillogDescStatus.Default.(string)
+	// userautomationemaillogDescCreatedAt is the schema descriptor for created_at field.
+	userautomationemaillogDescCreatedAt := userautomationemaillogFields[7].Descriptor()
+	// userautomationemaillog.DefaultCreatedAt holds the default value on creation for the created_at field.
+	userautomationemaillog.DefaultCreatedAt = userautomationemaillogDescCreatedAt.Default.(func() time.Time)
+	userpreferenceFields := schema.UserPreference{}.Fields()
+	_ = userpreferenceFields
+	// userpreferenceDescAccentColor is the schema descriptor for accent_color field.
+	userpreferenceDescAccentColor := userpreferenceFields[2].Descriptor()
+	// userpreference.DefaultAccentColor holds the default value on creation for the accent_color field.
+	userpreference.DefaultAccentColor = userpreferenceDescAccentColor.Default.(string)
+	// userpreferenceDescShowScrollbars is the schema descriptor for show_scrollbars field.
+	userpreferenceDescShowScrollbars := userpreferenceFields[8].Descriptor()
+	// userpreference.DefaultShowScrollbars holds the default value on creation for the show_scrollbars field.
+	userpreference.DefaultShowScrollbars = userpreferenceDescShowScrollbars.Default.(bool)
+	// userpreferenceDescDeveloperMode is the schema descriptor for developer_mode field.
+	userpreferenceDescDeveloperMode := userpreferenceFields[9].Descriptor()
+	// userpreference.DefaultDeveloperMode holds the default value on creation for the developer_mode field.
+	userpreference.DefaultDeveloperMode = userpreferenceDescDeveloperMode.Default.(bool)
+	// userpreferenceDescEmailNotifications is the schema descriptor for email_notifications field.
+	userpreferenceDescEmailNotifications := userpreferenceFields[10].Descriptor()
+	// userpreference.DefaultEmailNotifications holds the default value on creation for the email_notifications field.
+	userpreference.DefaultEmailNotifications = userpreferenceDescEmailNotifications.Default.(bool)
+	// userpreferenceDescAutomationEmails is the schema descriptor for automation_emails field.
+	userpreferenceDescAutomationEmails := userpreferenceFields[11].Descriptor()
+	// userpreference.DefaultAutomationEmails holds the default value on creation for the automation_emails field.
+	userpreference.DefaultAutomationEmails = userpreferenceDescAutomationEmails.Default.(bool)
+	// userpreferenceDescPostFailureAlerts is the schema descriptor for post_failure_alerts field.
+	userpreferenceDescPostFailureAlerts := userpreferenceFields[12].Descriptor()
+	// userpreference.DefaultPostFailureAlerts holds the default value on creation for the post_failure_alerts field.
+	userpreference.DefaultPostFailureAlerts = userpreferenceDescPostFailureAlerts.Default.(bool)
+	// userpreferenceDescPostSummaryEmails is the schema descriptor for post_summary_emails field.
+	userpreferenceDescPostSummaryEmails := userpreferenceFields[13].Descriptor()
+	// userpreference.DefaultPostSummaryEmails holds the default value on creation for the post_summary_emails field.
+	userpreference.DefaultPostSummaryEmails = userpreferenceDescPostSummaryEmails.Default.(bool)
+	// userpreferenceDescUseFilenameAsCaption is the schema descriptor for use_filename_as_caption field.
+	userpreferenceDescUseFilenameAsCaption := userpreferenceFields[14].Descriptor()
+	// userpreference.DefaultUseFilenameAsCaption holds the default value on creation for the use_filename_as_caption field.
+	userpreference.DefaultUseFilenameAsCaption = userpreferenceDescUseFilenameAsCaption.Default.(bool)
+	// userpreferenceDescDismissedTips is the schema descriptor for dismissed_tips field.
+	userpreferenceDescDismissedTips := userpreferenceFields[15].Descriptor()
+	// userpreference.DefaultDismissedTips holds the default value on creation for the dismissed_tips field.
+	userpreference.DefaultDismissedTips = userpreferenceDescDismissedTips.Default.([]string)
+	// userpreferenceDescExperiments is the schema descriptor for experiments field.
+	userpreferenceDescExperiments := userpreferenceFields[16].Descriptor()
+	// userpreference.DefaultExperiments holds the default value on creation for the experiments field.
+	userpreference.DefaultExperiments = userpreferenceDescExperiments.Default.(map[string]bool)
+	// userpreferenceDescVersion is the schema descriptor for version field.
+	userpreferenceDescVersion := userpreferenceFields[17].Descriptor()
+	// userpreference.DefaultVersion holds the default value on creation for the version field.
+	userpreference.DefaultVersion = userpreferenceDescVersion.Default.(int)
+	// userpreferenceDescUpdatedAt is the schema descriptor for updated_at field.
+	userpreferenceDescUpdatedAt := userpreferenceFields[18].Descriptor()
+	// userpreference.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	userpreference.DefaultUpdatedAt = userpreferenceDescUpdatedAt.Default.(func() time.Time)
+	// userpreference.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	userpreference.UpdateDefaultUpdatedAt = userpreferenceDescUpdatedAt.UpdateDefault.(func() time.Time)
+	videotranscodejobFields := schema.VideoTranscodeJob{}.Fields()
+	_ = videotranscodejobFields
+	// videotranscodejobDescCreatedAt is the schema descriptor for created_at field.
+	videotranscodejobDescCreatedAt := videotranscodejobFields[10].Descriptor()
+	// videotranscodejob.DefaultCreatedAt holds the default value on creation for the created_at field.
+	videotranscodejob.DefaultCreatedAt = videotranscodejobDescCreatedAt.Default.(func() time.Time)
+	// videotranscodejobDescUpdatedAt is the schema descriptor for updated_at field.
+	videotranscodejobDescUpdatedAt := videotranscodejobFields[11].Descriptor()
+	// videotranscodejob.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	videotranscodejob.DefaultUpdatedAt = videotranscodejobDescUpdatedAt.Default.(func() time.Time)
+	// videotranscodejob.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	videotranscodejob.UpdateDefaultUpdatedAt = videotranscodejobDescUpdatedAt.UpdateDefault.(func() time.Time)
+	voiceaudiorunFields := schema.VoiceAudioRun{}.Fields()
+	_ = voiceaudiorunFields
+	// voiceaudiorunDescRunIndex is the schema descriptor for run_index field.
+	voiceaudiorunDescRunIndex := voiceaudiorunFields[3].Descriptor()
+	// voiceaudiorun.RunIndexValidator is a validator for the "run_index" field. It is called by the builders before save.
+	voiceaudiorun.RunIndexValidator = voiceaudiorunDescRunIndex.Validators[0].(func(int) error)
+	// voiceaudiorunDescStartOffsetMs is the schema descriptor for start_offset_ms field.
+	voiceaudiorunDescStartOffsetMs := voiceaudiorunFields[4].Descriptor()
+	// voiceaudiorun.StartOffsetMsValidator is a validator for the "start_offset_ms" field. It is called by the builders before save.
+	voiceaudiorun.StartOffsetMsValidator = voiceaudiorunDescStartOffsetMs.Validators[0].(func(int) error)
+	// voiceaudiorunDescBytes is the schema descriptor for bytes field.
+	voiceaudiorunDescBytes := voiceaudiorunFields[9].Descriptor()
+	// voiceaudiorun.BytesValidator is a validator for the "bytes" field. It is called by the builders before save.
+	voiceaudiorun.BytesValidator = voiceaudiorunDescBytes.Validators[0].(func(int64) error)
+	// voiceaudiorunDescCreatedAt is the schema descriptor for created_at field.
+	voiceaudiorunDescCreatedAt := voiceaudiorunFields[15].Descriptor()
+	// voiceaudiorun.DefaultCreatedAt holds the default value on creation for the created_at field.
+	voiceaudiorun.DefaultCreatedAt = voiceaudiorunDescCreatedAt.Default.(func() time.Time)
+	// voiceaudiorunDescUpdatedAt is the schema descriptor for updated_at field.
+	voiceaudiorunDescUpdatedAt := voiceaudiorunFields[16].Descriptor()
+	// voiceaudiorun.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	voiceaudiorun.DefaultUpdatedAt = voiceaudiorunDescUpdatedAt.Default.(func() time.Time)
+	// voiceaudiorun.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	voiceaudiorun.UpdateDefaultUpdatedAt = voiceaudiorunDescUpdatedAt.UpdateDefault.(func() time.Time)
+	voicecommandFields := schema.VoiceCommand{}.Fields()
+	_ = voicecommandFields
+	// voicecommandDescGuessed is the schema descriptor for guessed field.
+	voicecommandDescGuessed := voicecommandFields[13].Descriptor()
+	// voicecommand.DefaultGuessed holds the default value on creation for the guessed field.
+	voicecommand.DefaultGuessed = voicecommandDescGuessed.Default.([]string)
+	// voicecommandDescFlags is the schema descriptor for flags field.
+	voicecommandDescFlags := voicecommandFields[14].Descriptor()
+	// voicecommand.DefaultFlags holds the default value on creation for the flags field.
+	voicecommand.DefaultFlags = voicecommandDescFlags.Default.([]string)
+	// voicecommandDescAttempts is the schema descriptor for attempts field.
+	voicecommandDescAttempts := voicecommandFields[16].Descriptor()
+	// voicecommand.DefaultAttempts holds the default value on creation for the attempts field.
+	voicecommand.DefaultAttempts = voicecommandDescAttempts.Default.(int)
+	// voicecommand.AttemptsValidator is a validator for the "attempts" field. It is called by the builders before save.
+	voicecommand.AttemptsValidator = voicecommandDescAttempts.Validators[0].(func(int) error)
+	// voicecommandDescCreatedAt is the schema descriptor for created_at field.
+	voicecommandDescCreatedAt := voicecommandFields[24].Descriptor()
+	// voicecommand.DefaultCreatedAt holds the default value on creation for the created_at field.
+	voicecommand.DefaultCreatedAt = voicecommandDescCreatedAt.Default.(func() time.Time)
+	// voicecommandDescUpdatedAt is the schema descriptor for updated_at field.
+	voicecommandDescUpdatedAt := voicecommandFields[25].Descriptor()
+	// voicecommand.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	voicecommand.DefaultUpdatedAt = voicecommandDescUpdatedAt.Default.(func() time.Time)
+	// voicecommand.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	voicecommand.UpdateDefaultUpdatedAt = voicecommandDescUpdatedAt.UpdateDefault.(func() time.Time)
+	voicemembersettingsFields := schema.VoiceMemberSettings{}.Fields()
+	_ = voicemembersettingsFields
+	// voicemembersettingsDescVoiceCommands is the schema descriptor for voice_commands field.
+	voicemembersettingsDescVoiceCommands := voicemembersettingsFields[4].Descriptor()
+	// voicemembersettings.DefaultVoiceCommands holds the default value on creation for the voice_commands field.
+	voicemembersettings.DefaultVoiceCommands = voicemembersettingsDescVoiceCommands.Default.(bool)
+	// voicemembersettingsDescUpdatedAt is the schema descriptor for updated_at field.
+	voicemembersettingsDescUpdatedAt := voicemembersettingsFields[5].Descriptor()
+	// voicemembersettings.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	voicemembersettings.DefaultUpdatedAt = voicemembersettingsDescUpdatedAt.Default.(func() time.Time)
+	// voicemembersettings.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	voicemembersettings.UpdateDefaultUpdatedAt = voicemembersettingsDescUpdatedAt.UpdateDefault.(func() time.Time)
+	voicenoteFields := schema.VoiceNote{}.Fields()
+	_ = voicenoteFields
+	// voicenoteDescTitle is the schema descriptor for title field.
+	voicenoteDescTitle := voicenoteFields[4].Descriptor()
+	// voicenote.DefaultTitle holds the default value on creation for the title field.
+	voicenote.DefaultTitle = voicenoteDescTitle.Default.(string)
+	// voicenoteDescReceivedAt is the schema descriptor for received_at field.
+	voicenoteDescReceivedAt := voicenoteFields[8].Descriptor()
+	// voicenote.DefaultReceivedAt holds the default value on creation for the received_at field.
+	voicenote.DefaultReceivedAt = voicenoteDescReceivedAt.Default.(func() time.Time)
+	// voicenoteDescAudioUploadConsent is the schema descriptor for audio_upload_consent field.
+	voicenoteDescAudioUploadConsent := voicenoteFields[11].Descriptor()
+	// voicenote.DefaultAudioUploadConsent holds the default value on creation for the audio_upload_consent field.
+	voicenote.DefaultAudioUploadConsent = voicenoteDescAudioUploadConsent.Default.(bool)
+	// voicenoteDescRevision is the schema descriptor for revision field.
+	voicenoteDescRevision := voicenoteFields[12].Descriptor()
+	// voicenote.DefaultRevision holds the default value on creation for the revision field.
+	voicenote.DefaultRevision = voicenoteDescRevision.Default.(int)
+	// voicenoteDescCreatedAt is the schema descriptor for created_at field.
+	voicenoteDescCreatedAt := voicenoteFields[16].Descriptor()
+	// voicenote.DefaultCreatedAt holds the default value on creation for the created_at field.
+	voicenote.DefaultCreatedAt = voicenoteDescCreatedAt.Default.(func() time.Time)
+	// voicenoteDescUpdatedAt is the schema descriptor for updated_at field.
+	voicenoteDescUpdatedAt := voicenoteFields[17].Descriptor()
+	// voicenote.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	voicenote.DefaultUpdatedAt = voicenoteDescUpdatedAt.Default.(func() time.Time)
+	// voicenote.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	voicenote.UpdateDefaultUpdatedAt = voicenoteDescUpdatedAt.UpdateDefault.(func() time.Time)
+	voicesettingsFields := schema.VoiceSettings{}.Fields()
+	_ = voicesettingsFields
+	// voicesettingsDescVoiceNotes is the schema descriptor for voice_notes field.
+	voicesettingsDescVoiceNotes := voicesettingsFields[1].Descriptor()
+	// voicesettings.DefaultVoiceNotes holds the default value on creation for the voice_notes field.
+	voicesettings.DefaultVoiceNotes = voicesettingsDescVoiceNotes.Default.(bool)
+	// voicesettingsDescAudioUpload is the schema descriptor for audio_upload field.
+	voicesettingsDescAudioUpload := voicesettingsFields[2].Descriptor()
+	// voicesettings.DefaultAudioUpload holds the default value on creation for the audio_upload field.
+	voicesettings.DefaultAudioUpload = voicesettingsDescAudioUpload.Default.(bool)
+	// voicesettingsDescDraftGeneration is the schema descriptor for draft_generation field.
+	voicesettingsDescDraftGeneration := voicesettingsFields[3].Descriptor()
+	// voicesettings.DefaultDraftGeneration holds the default value on creation for the draft_generation field.
+	voicesettings.DefaultDraftGeneration = voicesettingsDescDraftGeneration.Default.(bool)
+	// voicesettingsDescVoiceCommands is the schema descriptor for voice_commands field.
+	voicesettingsDescVoiceCommands := voicesettingsFields[4].Descriptor()
+	// voicesettings.DefaultVoiceCommands holds the default value on creation for the voice_commands field.
+	voicesettings.DefaultVoiceCommands = voicesettingsDescVoiceCommands.Default.(bool)
+	// voicesettingsDescUpdatedAt is the schema descriptor for updated_at field.
+	voicesettingsDescUpdatedAt := voicesettingsFields[6].Descriptor()
+	// voicesettings.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	voicesettings.DefaultUpdatedAt = voicesettingsDescUpdatedAt.Default.(func() time.Time)
+	// voicesettings.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	voicesettings.UpdateDefaultUpdatedAt = voicesettingsDescUpdatedAt.UpdateDefault.(func() time.Time)
+	voicetranscriptrevisionFields := schema.VoiceTranscriptRevision{}.Fields()
+	_ = voicetranscriptrevisionFields
+	// voicetranscriptrevisionDescSegments is the schema descriptor for segments field.
+	voicetranscriptrevisionDescSegments := voicetranscriptrevisionFields[9].Descriptor()
+	// voicetranscriptrevision.DefaultSegments holds the default value on creation for the segments field.
+	voicetranscriptrevision.DefaultSegments = voicetranscriptrevisionDescSegments.Default.([]schema.VoiceSegment)
+	// voicetranscriptrevisionDescCreatedAt is the schema descriptor for created_at field.
+	voicetranscriptrevisionDescCreatedAt := voicetranscriptrevisionFields[12].Descriptor()
+	// voicetranscriptrevision.DefaultCreatedAt holds the default value on creation for the created_at field.
+	voicetranscriptrevision.DefaultCreatedAt = voicetranscriptrevisionDescCreatedAt.Default.(func() time.Time)
+	webhookdeliveryFields := schema.WebhookDelivery{}.Fields()
+	_ = webhookdeliveryFields
+	// webhookdeliveryDescAttempts is the schema descriptor for attempts field.
+	webhookdeliveryDescAttempts := webhookdeliveryFields[7].Descriptor()
+	// webhookdelivery.DefaultAttempts holds the default value on creation for the attempts field.
+	webhookdelivery.DefaultAttempts = webhookdeliveryDescAttempts.Default.(int)
+	// webhookdeliveryDescNextAttemptAt is the schema descriptor for next_attempt_at field.
+	webhookdeliveryDescNextAttemptAt := webhookdeliveryFields[8].Descriptor()
+	// webhookdelivery.DefaultNextAttemptAt holds the default value on creation for the next_attempt_at field.
+	webhookdelivery.DefaultNextAttemptAt = webhookdeliveryDescNextAttemptAt.Default.(func() time.Time)
+	// webhookdeliveryDescManual is the schema descriptor for manual field.
+	webhookdeliveryDescManual := webhookdeliveryFields[13].Descriptor()
+	// webhookdelivery.DefaultManual holds the default value on creation for the manual field.
+	webhookdelivery.DefaultManual = webhookdeliveryDescManual.Default.(bool)
+	// webhookdeliveryDescCreatedAt is the schema descriptor for created_at field.
+	webhookdeliveryDescCreatedAt := webhookdeliveryFields[14].Descriptor()
+	// webhookdelivery.DefaultCreatedAt holds the default value on creation for the created_at field.
+	webhookdelivery.DefaultCreatedAt = webhookdeliveryDescCreatedAt.Default.(func() time.Time)
+	// webhookdeliveryDescUpdatedAt is the schema descriptor for updated_at field.
+	webhookdeliveryDescUpdatedAt := webhookdeliveryFields[15].Descriptor()
+	// webhookdelivery.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	webhookdelivery.DefaultUpdatedAt = webhookdeliveryDescUpdatedAt.Default.(func() time.Time)
+	// webhookdelivery.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	webhookdelivery.UpdateDefaultUpdatedAt = webhookdeliveryDescUpdatedAt.UpdateDefault.(func() time.Time)
+	webhookdeliveryattemptMixin := schema.WebhookDeliveryAttempt{}.Mixin()
+	webhookdeliveryattemptMixinHooks0 := webhookdeliveryattemptMixin[0].Hooks()
+	webhookdeliveryattempt.Hooks[0] = webhookdeliveryattemptMixinHooks0[0]
+	webhooksubscriptionHooks := schema.WebhookSubscription{}.Hooks()
+	webhooksubscription.Hooks[0] = webhooksubscriptionHooks[0]
+	webhooksubscriptionFields := schema.WebhookSubscription{}.Fields()
+	_ = webhooksubscriptionFields
+	// webhooksubscriptionDescEnabled is the schema descriptor for enabled field.
+	webhooksubscriptionDescEnabled := webhooksubscriptionFields[5].Descriptor()
+	// webhooksubscription.DefaultEnabled holds the default value on creation for the enabled field.
+	webhooksubscription.DefaultEnabled = webhooksubscriptionDescEnabled.Default.(bool)
+	// webhooksubscriptionDescCreatedAt is the schema descriptor for created_at field.
+	webhooksubscriptionDescCreatedAt := webhooksubscriptionFields[10].Descriptor()
+	// webhooksubscription.DefaultCreatedAt holds the default value on creation for the created_at field.
+	webhooksubscription.DefaultCreatedAt = webhooksubscriptionDescCreatedAt.Default.(func() time.Time)
+	// webhooksubscriptionDescUpdatedAt is the schema descriptor for updated_at field.
+	webhooksubscriptionDescUpdatedAt := webhooksubscriptionFields[11].Descriptor()
+	// webhooksubscription.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	webhooksubscription.DefaultUpdatedAt = webhooksubscriptionDescUpdatedAt.Default.(func() time.Time)
+	// webhooksubscription.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	webhooksubscription.UpdateDefaultUpdatedAt = webhooksubscriptionDescUpdatedAt.UpdateDefault.(func() time.Time)
+	weeklydigestconfigFields := schema.WeeklyDigestConfig{}.Fields()
+	_ = weeklydigestconfigFields
+	// weeklydigestconfigDescEnabled is the schema descriptor for enabled field.
+	weeklydigestconfigDescEnabled := weeklydigestconfigFields[3].Descriptor()
+	// weeklydigestconfig.DefaultEnabled holds the default value on creation for the enabled field.
+	weeklydigestconfig.DefaultEnabled = weeklydigestconfigDescEnabled.Default.(bool)
+	// weeklydigestconfigDescDayOfWeek is the schema descriptor for day_of_week field.
+	weeklydigestconfigDescDayOfWeek := weeklydigestconfigFields[4].Descriptor()
+	// weeklydigestconfig.DefaultDayOfWeek holds the default value on creation for the day_of_week field.
+	weeklydigestconfig.DefaultDayOfWeek = weeklydigestconfigDescDayOfWeek.Default.(int)
+	// weeklydigestconfig.DayOfWeekValidator is a validator for the "day_of_week" field. It is called by the builders before save.
+	weeklydigestconfig.DayOfWeekValidator = func() func(int) error {
+		validators := weeklydigestconfigDescDayOfWeek.Validators
+		fns := [...]func(int) error{
+			validators[0].(func(int) error),
+			validators[1].(func(int) error),
+		}
+		return func(day_of_week int) error {
+			for _, fn := range fns {
+				if err := fn(day_of_week); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// weeklydigestconfigDescLocalTime is the schema descriptor for local_time field.
+	weeklydigestconfigDescLocalTime := weeklydigestconfigFields[5].Descriptor()
+	// weeklydigestconfig.DefaultLocalTime holds the default value on creation for the local_time field.
+	weeklydigestconfig.DefaultLocalTime = weeklydigestconfigDescLocalTime.Default.(string)
+	// weeklydigestconfigDescTimeZone is the schema descriptor for time_zone field.
+	weeklydigestconfigDescTimeZone := weeklydigestconfigFields[6].Descriptor()
+	// weeklydigestconfig.DefaultTimeZone holds the default value on creation for the time_zone field.
+	weeklydigestconfig.DefaultTimeZone = weeklydigestconfigDescTimeZone.Default.(string)
+	// weeklydigestconfigDescPostsPerWeek is the schema descriptor for posts_per_week field.
+	weeklydigestconfigDescPostsPerWeek := weeklydigestconfigFields[7].Descriptor()
+	// weeklydigestconfig.DefaultPostsPerWeek holds the default value on creation for the posts_per_week field.
+	weeklydigestconfig.DefaultPostsPerWeek = weeklydigestconfigDescPostsPerWeek.Default.(int)
+	// weeklydigestconfig.PostsPerWeekValidator is a validator for the "posts_per_week" field. It is called by the builders before save.
+	weeklydigestconfig.PostsPerWeekValidator = func() func(int) error {
+		validators := weeklydigestconfigDescPostsPerWeek.Validators
+		fns := [...]func(int) error{
+			validators[0].(func(int) error),
+			validators[1].(func(int) error),
+		}
+		return func(posts_per_week int) error {
+			for _, fn := range fns {
+				if err := fn(posts_per_week); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// weeklydigestconfigDescChannels is the schema descriptor for channels field.
+	weeklydigestconfigDescChannels := weeklydigestconfigFields[8].Descriptor()
+	// weeklydigestconfig.DefaultChannels holds the default value on creation for the channels field.
+	weeklydigestconfig.DefaultChannels = weeklydigestconfigDescChannels.Default.([]string)
+	// weeklydigestconfigDescIncludeGithubPrs is the schema descriptor for include_github_prs field.
+	weeklydigestconfigDescIncludeGithubPrs := weeklydigestconfigFields[9].Descriptor()
+	// weeklydigestconfig.DefaultIncludeGithubPrs holds the default value on creation for the include_github_prs field.
+	weeklydigestconfig.DefaultIncludeGithubPrs = weeklydigestconfigDescIncludeGithubPrs.Default.(bool)
+	// weeklydigestconfigDescIncludeVoiceNotes is the schema descriptor for include_voice_notes field.
+	weeklydigestconfigDescIncludeVoiceNotes := weeklydigestconfigFields[10].Descriptor()
+	// weeklydigestconfig.DefaultIncludeVoiceNotes holds the default value on creation for the include_voice_notes field.
+	weeklydigestconfig.DefaultIncludeVoiceNotes = weeklydigestconfigDescIncludeVoiceNotes.Default.(bool)
+	// weeklydigestconfigDescIncludeReleases is the schema descriptor for include_releases field.
+	weeklydigestconfigDescIncludeReleases := weeklydigestconfigFields[11].Descriptor()
+	// weeklydigestconfig.DefaultIncludeReleases holds the default value on creation for the include_releases field.
+	weeklydigestconfig.DefaultIncludeReleases = weeklydigestconfigDescIncludeReleases.Default.(bool)
+	// weeklydigestconfigDescCreatedAt is the schema descriptor for created_at field.
+	weeklydigestconfigDescCreatedAt := weeklydigestconfigFields[15].Descriptor()
+	// weeklydigestconfig.DefaultCreatedAt holds the default value on creation for the created_at field.
+	weeklydigestconfig.DefaultCreatedAt = weeklydigestconfigDescCreatedAt.Default.(func() time.Time)
+	// weeklydigestconfigDescUpdatedAt is the schema descriptor for updated_at field.
+	weeklydigestconfigDescUpdatedAt := weeklydigestconfigFields[16].Descriptor()
+	// weeklydigestconfig.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	weeklydigestconfig.DefaultUpdatedAt = weeklydigestconfigDescUpdatedAt.Default.(func() time.Time)
+	// weeklydigestconfig.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	weeklydigestconfig.UpdateDefaultUpdatedAt = weeklydigestconfigDescUpdatedAt.UpdateDefault.(func() time.Time)
+	weeklydigestrunFields := schema.WeeklyDigestRun{}.Fields()
+	_ = weeklydigestrunFields
+	// weeklydigestrunDescSignalCount is the schema descriptor for signal_count field.
+	weeklydigestrunDescSignalCount := weeklydigestrunFields[6].Descriptor()
+	// weeklydigestrun.DefaultSignalCount holds the default value on creation for the signal_count field.
+	weeklydigestrun.DefaultSignalCount = weeklydigestrunDescSignalCount.Default.(int)
+	// weeklydigestrunDescDraftIds is the schema descriptor for draft_ids field.
+	weeklydigestrunDescDraftIds := weeklydigestrunFields[7].Descriptor()
+	// weeklydigestrun.DefaultDraftIds holds the default value on creation for the draft_ids field.
+	weeklydigestrun.DefaultDraftIds = weeklydigestrunDescDraftIds.Default.([]string)
+	// weeklydigestrunDescPillarBreakdown is the schema descriptor for pillar_breakdown field.
+	weeklydigestrunDescPillarBreakdown := weeklydigestrunFields[8].Descriptor()
+	// weeklydigestrun.DefaultPillarBreakdown holds the default value on creation for the pillar_breakdown field.
+	weeklydigestrun.DefaultPillarBreakdown = weeklydigestrunDescPillarBreakdown.Default.(map[string]int)
+	// weeklydigestrunDescSummary is the schema descriptor for summary field.
+	weeklydigestrunDescSummary := weeklydigestrunFields[9].Descriptor()
+	// weeklydigestrun.DefaultSummary holds the default value on creation for the summary field.
+	weeklydigestrun.DefaultSummary = weeklydigestrunDescSummary.Default.(string)
+	// weeklydigestrunDescCreatedAt is the schema descriptor for created_at field.
+	weeklydigestrunDescCreatedAt := weeklydigestrunFields[11].Descriptor()
+	// weeklydigestrun.DefaultCreatedAt holds the default value on creation for the created_at field.
+	weeklydigestrun.DefaultCreatedAt = weeklydigestrunDescCreatedAt.Default.(func() time.Time)
+	// weeklydigestrunDescUpdatedAt is the schema descriptor for updated_at field.
+	weeklydigestrunDescUpdatedAt := weeklydigestrunFields[12].Descriptor()
+	// weeklydigestrun.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	weeklydigestrun.DefaultUpdatedAt = weeklydigestrunDescUpdatedAt.Default.(func() time.Time)
+	// weeklydigestrun.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	weeklydigestrun.UpdateDefaultUpdatedAt = weeklydigestrunDescUpdatedAt.UpdateDefault.(func() time.Time)
+	workspaceaddonFields := schema.WorkspaceAddon{}.Fields()
+	_ = workspaceaddonFields
+	// workspaceaddonDescStatus is the schema descriptor for status field.
+	workspaceaddonDescStatus := workspaceaddonFields[3].Descriptor()
+	// workspaceaddon.DefaultStatus holds the default value on creation for the status field.
+	workspaceaddon.DefaultStatus = workspaceaddonDescStatus.Default.(string)
+	// workspaceaddonDescProvider is the schema descriptor for provider field.
+	workspaceaddonDescProvider := workspaceaddonFields[4].Descriptor()
+	// workspaceaddon.DefaultProvider holds the default value on creation for the provider field.
+	workspaceaddon.DefaultProvider = workspaceaddonDescProvider.Default.(string)
+	// workspaceaddonDescCancelAtPeriodEnd is the schema descriptor for cancel_at_period_end field.
+	workspaceaddonDescCancelAtPeriodEnd := workspaceaddonFields[9].Descriptor()
+	// workspaceaddon.DefaultCancelAtPeriodEnd holds the default value on creation for the cancel_at_period_end field.
+	workspaceaddon.DefaultCancelAtPeriodEnd = workspaceaddonDescCancelAtPeriodEnd.Default.(bool)
+	// workspaceaddonDescVersion is the schema descriptor for version field.
+	workspaceaddonDescVersion := workspaceaddonFields[11].Descriptor()
+	// workspaceaddon.DefaultVersion holds the default value on creation for the version field.
+	workspaceaddon.DefaultVersion = workspaceaddonDescVersion.Default.(int)
+	// workspaceaddonDescCreatedAt is the schema descriptor for created_at field.
+	workspaceaddonDescCreatedAt := workspaceaddonFields[13].Descriptor()
+	// workspaceaddon.DefaultCreatedAt holds the default value on creation for the created_at field.
+	workspaceaddon.DefaultCreatedAt = workspaceaddonDescCreatedAt.Default.(func() time.Time)
+	// workspaceaddonDescUpdatedAt is the schema descriptor for updated_at field.
+	workspaceaddonDescUpdatedAt := workspaceaddonFields[14].Descriptor()
+	// workspaceaddon.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	workspaceaddon.DefaultUpdatedAt = workspaceaddonDescUpdatedAt.Default.(func() time.Time)
+	// workspaceaddon.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	workspaceaddon.UpdateDefaultUpdatedAt = workspaceaddonDescUpdatedAt.UpdateDefault.(func() time.Time)
+	workspacecreditgrantMixin := schema.WorkspaceCreditGrant{}.Mixin()
+	workspacecreditgrantMixinHooks0 := workspacecreditgrantMixin[0].Hooks()
+	workspacecreditgrantMixinHooks1 := workspacecreditgrantMixin[1].Hooks()
+	workspacecreditgrantHooks := schema.WorkspaceCreditGrant{}.Hooks()
+	workspacecreditgrant.Hooks[0] = workspacecreditgrantMixinHooks0[0]
+	workspacecreditgrant.Hooks[1] = workspacecreditgrantMixinHooks1[0]
+	workspacecreditgrant.Hooks[2] = workspacecreditgrantHooks[0]
+	workspacecreditgrantMixinFields1 := workspacecreditgrantMixin[1].Fields()
+	_ = workspacecreditgrantMixinFields1
+	workspacecreditgrantFields := schema.WorkspaceCreditGrant{}.Fields()
+	_ = workspacecreditgrantFields
+	// workspacecreditgrantDescCreatedAt is the schema descriptor for created_at field.
+	workspacecreditgrantDescCreatedAt := workspacecreditgrantMixinFields1[0].Descriptor()
+	// workspacecreditgrant.DefaultCreatedAt holds the default value on creation for the created_at field.
+	workspacecreditgrant.DefaultCreatedAt = workspacecreditgrantDescCreatedAt.Default.(func() time.Time)
+	workspacedeletionFields := schema.WorkspaceDeletion{}.Fields()
+	_ = workspacedeletionFields
+	// workspacedeletionDescCreatedAt is the schema descriptor for created_at field.
+	workspacedeletionDescCreatedAt := workspacedeletionFields[9].Descriptor()
+	// workspacedeletion.DefaultCreatedAt holds the default value on creation for the created_at field.
+	workspacedeletion.DefaultCreatedAt = workspacedeletionDescCreatedAt.Default.(func() time.Time)
+	// workspacedeletionDescUpdatedAt is the schema descriptor for updated_at field.
+	workspacedeletionDescUpdatedAt := workspacedeletionFields[10].Descriptor()
+	// workspacedeletion.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	workspacedeletion.DefaultUpdatedAt = workspacedeletionDescUpdatedAt.Default.(func() time.Time)
+	// workspacedeletion.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	workspacedeletion.UpdateDefaultUpdatedAt = workspacedeletionDescUpdatedAt.UpdateDefault.(func() time.Time)
+	workspaceentitlementFields := schema.WorkspaceEntitlement{}.Fields()
+	_ = workspaceentitlementFields
+	// workspaceentitlementDescPlan is the schema descriptor for plan field.
+	workspaceentitlementDescPlan := workspaceentitlementFields[1].Descriptor()
+	// workspaceentitlement.DefaultPlan holds the default value on creation for the plan field.
+	workspaceentitlement.DefaultPlan = workspaceentitlementDescPlan.Default.(string)
+	// workspaceentitlementDescStatus is the schema descriptor for status field.
+	workspaceentitlementDescStatus := workspaceentitlementFields[2].Descriptor()
+	// workspaceentitlement.DefaultStatus holds the default value on creation for the status field.
+	workspaceentitlement.DefaultStatus = workspaceentitlementDescStatus.Default.(string)
+	// workspaceentitlementDescVersion is the schema descriptor for version field.
+	workspaceentitlementDescVersion := workspaceentitlementFields[6].Descriptor()
+	// workspaceentitlement.DefaultVersion holds the default value on creation for the version field.
+	workspaceentitlement.DefaultVersion = workspaceentitlementDescVersion.Default.(int)
+	// workspaceentitlementDescCreatedAt is the schema descriptor for created_at field.
+	workspaceentitlementDescCreatedAt := workspaceentitlementFields[11].Descriptor()
+	// workspaceentitlement.DefaultCreatedAt holds the default value on creation for the created_at field.
+	workspaceentitlement.DefaultCreatedAt = workspaceentitlementDescCreatedAt.Default.(func() time.Time)
+	// workspaceentitlementDescUpdatedAt is the schema descriptor for updated_at field.
+	workspaceentitlementDescUpdatedAt := workspaceentitlementFields[12].Descriptor()
+	// workspaceentitlement.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	workspaceentitlement.DefaultUpdatedAt = workspaceentitlementDescUpdatedAt.Default.(func() time.Time)
+	// workspaceentitlement.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	workspaceentitlement.UpdateDefaultUpdatedAt = workspaceentitlementDescUpdatedAt.UpdateDefault.(func() time.Time)
+	workspacegithubinstallationFields := schema.WorkspaceGitHubInstallation{}.Fields()
+	_ = workspacegithubinstallationFields
+	// workspacegithubinstallationDescCreatedAt is the schema descriptor for created_at field.
+	workspacegithubinstallationDescCreatedAt := workspacegithubinstallationFields[4].Descriptor()
+	// workspacegithubinstallation.DefaultCreatedAt holds the default value on creation for the created_at field.
+	workspacegithubinstallation.DefaultCreatedAt = workspacegithubinstallationDescCreatedAt.Default.(func() time.Time)
+	workspacesettingsFields := schema.WorkspaceSettings{}.Fields()
+	_ = workspacesettingsFields
+	// workspacesettingsDescLocale is the schema descriptor for locale field.
+	workspacesettingsDescLocale := workspacesettingsFields[2].Descriptor()
+	// workspacesettings.DefaultLocale holds the default value on creation for the locale field.
+	workspacesettings.DefaultLocale = workspacesettingsDescLocale.Default.(string)
+	// workspacesettingsDescTimeZone is the schema descriptor for time_zone field.
+	workspacesettingsDescTimeZone := workspacesettingsFields[3].Descriptor()
+	// workspacesettings.DefaultTimeZone holds the default value on creation for the time_zone field.
+	workspacesettings.DefaultTimeZone = workspacesettingsDescTimeZone.Default.(string)
+	// workspacesettingsDescDefaultPublishTime is the schema descriptor for default_publish_time field.
+	workspacesettingsDescDefaultPublishTime := workspacesettingsFields[4].Descriptor()
+	// workspacesettings.DefaultDefaultPublishTime holds the default value on creation for the default_publish_time field.
+	workspacesettings.DefaultDefaultPublishTime = workspacesettingsDescDefaultPublishTime.Default.(string)
+	// workspacesettingsDescAiAgentEnabled is the schema descriptor for ai_agent_enabled field.
+	workspacesettingsDescAiAgentEnabled := workspacesettingsFields[5].Descriptor()
+	// workspacesettings.DefaultAiAgentEnabled holds the default value on creation for the ai_agent_enabled field.
+	workspacesettings.DefaultAiAgentEnabled = workspacesettingsDescAiAgentEnabled.Default.(bool)
+	// workspacesettingsDescReleaseReadinessEnabled is the schema descriptor for release_readiness_enabled field.
+	workspacesettingsDescReleaseReadinessEnabled := workspacesettingsFields[10].Descriptor()
+	// workspacesettings.DefaultReleaseReadinessEnabled holds the default value on creation for the release_readiness_enabled field.
+	workspacesettings.DefaultReleaseReadinessEnabled = workspacesettingsDescReleaseReadinessEnabled.Default.(bool)
+	// workspacesettingsDescProcessVideosOnServer is the schema descriptor for process_videos_on_server field.
+	workspacesettingsDescProcessVideosOnServer := workspacesettingsFields[12].Descriptor()
+	// workspacesettings.DefaultProcessVideosOnServer holds the default value on creation for the process_videos_on_server field.
+	workspacesettings.DefaultProcessVideosOnServer = workspacesettingsDescProcessVideosOnServer.Default.(bool)
+	// workspacesettingsDescDisabledExperiments is the schema descriptor for disabled_experiments field.
+	workspacesettingsDescDisabledExperiments := workspacesettingsFields[13].Descriptor()
+	// workspacesettings.DefaultDisabledExperiments holds the default value on creation for the disabled_experiments field.
+	workspacesettings.DefaultDisabledExperiments = workspacesettingsDescDisabledExperiments.Default.([]string)
+	// workspacesettingsDescCreatedAt is the schema descriptor for created_at field.
+	workspacesettingsDescCreatedAt := workspacesettingsFields[14].Descriptor()
+	// workspacesettings.DefaultCreatedAt holds the default value on creation for the created_at field.
+	workspacesettings.DefaultCreatedAt = workspacesettingsDescCreatedAt.Default.(func() time.Time)
+	// workspacesettingsDescUpdatedAt is the schema descriptor for updated_at field.
+	workspacesettingsDescUpdatedAt := workspacesettingsFields[15].Descriptor()
+	// workspacesettings.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	workspacesettings.DefaultUpdatedAt = workspacesettingsDescUpdatedAt.Default.(func() time.Time)
+	// workspacesettings.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	workspacesettings.UpdateDefaultUpdatedAt = workspacesettingsDescUpdatedAt.UpdateDefault.(func() time.Time)
+	xlinkpostusageFields := schema.XLinkPostUsage{}.Fields()
+	_ = xlinkpostusageFields
+	// xlinkpostusageDescLinkCount is the schema descriptor for link_count field.
+	xlinkpostusageDescLinkCount := xlinkpostusageFields[5].Descriptor()
+	// xlinkpostusage.LinkCountValidator is a validator for the "link_count" field. It is called by the builders before save.
+	xlinkpostusage.LinkCountValidator = xlinkpostusageDescLinkCount.Validators[0].(func(int) error)
+	// xlinkpostusageDescConsumedAt is the schema descriptor for consumed_at field.
+	xlinkpostusageDescConsumedAt := xlinkpostusageFields[6].Descriptor()
+	// xlinkpostusage.DefaultConsumedAt holds the default value on creation for the consumed_at field.
+	xlinkpostusage.DefaultConsumedAt = xlinkpostusageDescConsumedAt.Default.(func() time.Time)
+}
 
 const (
 	Version = "v0.14.5"                                         // Version of ent codegen.

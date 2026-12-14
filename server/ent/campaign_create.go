@@ -29,6 +29,34 @@ func (_c *CampaignCreate) SetOrganizationID(v string) *CampaignCreate {
 	return _c
 }
 
+// SetCreatedAt sets the "created_at" field.
+func (_c *CampaignCreate) SetCreatedAt(v time.Time) *CampaignCreate {
+	_c.mutation.SetCreatedAt(v)
+	return _c
+}
+
+// SetNillableCreatedAt sets the "created_at" field if the given value is not nil.
+func (_c *CampaignCreate) SetNillableCreatedAt(v *time.Time) *CampaignCreate {
+	if v != nil {
+		_c.SetCreatedAt(*v)
+	}
+	return _c
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (_c *CampaignCreate) SetUpdatedAt(v time.Time) *CampaignCreate {
+	_c.mutation.SetUpdatedAt(v)
+	return _c
+}
+
+// SetNillableUpdatedAt sets the "updated_at" field if the given value is not nil.
+func (_c *CampaignCreate) SetNillableUpdatedAt(v *time.Time) *CampaignCreate {
+	if v != nil {
+		_c.SetUpdatedAt(*v)
+	}
+	return _c
+}
+
 // SetName sets the "name" field.
 func (_c *CampaignCreate) SetName(v string) *CampaignCreate {
 	_c.mutation.SetName(v)
@@ -153,34 +181,6 @@ func (_c *CampaignCreate) SetNillableIdempotencyKey(v *string) *CampaignCreate {
 	return _c
 }
 
-// SetCreatedAt sets the "created_at" field.
-func (_c *CampaignCreate) SetCreatedAt(v time.Time) *CampaignCreate {
-	_c.mutation.SetCreatedAt(v)
-	return _c
-}
-
-// SetNillableCreatedAt sets the "created_at" field if the given value is not nil.
-func (_c *CampaignCreate) SetNillableCreatedAt(v *time.Time) *CampaignCreate {
-	if v != nil {
-		_c.SetCreatedAt(*v)
-	}
-	return _c
-}
-
-// SetUpdatedAt sets the "updated_at" field.
-func (_c *CampaignCreate) SetUpdatedAt(v time.Time) *CampaignCreate {
-	_c.mutation.SetUpdatedAt(v)
-	return _c
-}
-
-// SetNillableUpdatedAt sets the "updated_at" field if the given value is not nil.
-func (_c *CampaignCreate) SetNillableUpdatedAt(v *time.Time) *CampaignCreate {
-	if v != nil {
-		_c.SetUpdatedAt(*v)
-	}
-	return _c
-}
-
 // SetID sets the "id" field.
 func (_c *CampaignCreate) SetID(v string) *CampaignCreate {
 	_c.mutation.SetID(v)
@@ -194,7 +194,9 @@ func (_c *CampaignCreate) Mutation() *CampaignMutation {
 
 // Save creates the Campaign in the database.
 func (_c *CampaignCreate) Save(ctx context.Context) (*Campaign, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -221,25 +223,38 @@ func (_c *CampaignCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *CampaignCreate) defaults() {
-	if _, ok := _c.mutation.Status(); !ok {
-		v := campaign.DefaultStatus
-		_c.mutation.SetStatus(v)
-	}
+func (_c *CampaignCreate) defaults() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if campaign.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized campaign.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := campaign.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if campaign.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized campaign.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := campaign.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	if _, ok := _c.mutation.Status(); !ok {
+		v := campaign.DefaultStatus
+		_c.mutation.SetStatus(v)
+	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
 func (_c *CampaignCreate) check() error {
 	if _, ok := _c.mutation.OrganizationID(); !ok {
 		return &ValidationError{Name: "organization_id", err: errors.New(`ent: missing required field "Campaign.organization_id"`)}
+	}
+	if _, ok := _c.mutation.CreatedAt(); !ok {
+		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "Campaign.created_at"`)}
+	}
+	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		return &ValidationError{Name: "updated_at", err: errors.New(`ent: missing required field "Campaign.updated_at"`)}
 	}
 	if _, ok := _c.mutation.Name(); !ok {
 		return &ValidationError{Name: "name", err: errors.New(`ent: missing required field "Campaign.name"`)}
@@ -254,12 +269,6 @@ func (_c *CampaignCreate) check() error {
 		if err := campaign.StatusValidator(v); err != nil {
 			return &ValidationError{Name: "status", err: fmt.Errorf(`ent: validator failed for field "Campaign.status": %w`, err)}
 		}
-	}
-	if _, ok := _c.mutation.CreatedAt(); !ok {
-		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "Campaign.created_at"`)}
-	}
-	if _, ok := _c.mutation.UpdatedAt(); !ok {
-		return &ValidationError{Name: "updated_at", err: errors.New(`ent: missing required field "Campaign.updated_at"`)}
 	}
 	return nil
 }
@@ -301,6 +310,14 @@ func (_c *CampaignCreate) createSpec() (*Campaign, *sqlgraph.CreateSpec) {
 		_spec.SetField(campaign.FieldOrganizationID, field.TypeString, value)
 		_node.OrganizationID = value
 	}
+	if value, ok := _c.mutation.CreatedAt(); ok {
+		_spec.SetField(campaign.FieldCreatedAt, field.TypeTime, value)
+		_node.CreatedAt = value
+	}
+	if value, ok := _c.mutation.UpdatedAt(); ok {
+		_spec.SetField(campaign.FieldUpdatedAt, field.TypeTime, value)
+		_node.UpdatedAt = value
+	}
 	if value, ok := _c.mutation.Name(); ok {
 		_spec.SetField(campaign.FieldName, field.TypeString, value)
 		_node.Name = value
@@ -340,14 +357,6 @@ func (_c *CampaignCreate) createSpec() (*Campaign, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.IdempotencyKey(); ok {
 		_spec.SetField(campaign.FieldIdempotencyKey, field.TypeString, value)
 		_node.IdempotencyKey = &value
-	}
-	if value, ok := _c.mutation.CreatedAt(); ok {
-		_spec.SetField(campaign.FieldCreatedAt, field.TypeTime, value)
-		_node.CreatedAt = value
-	}
-	if value, ok := _c.mutation.UpdatedAt(); ok {
-		_spec.SetField(campaign.FieldUpdatedAt, field.TypeTime, value)
-		_node.UpdatedAt = value
 	}
 	return _node, _spec
 }
@@ -400,6 +409,18 @@ type (
 		*sql.UpdateSet
 	}
 )
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *CampaignUpsert) SetUpdatedAt(v time.Time) *CampaignUpsert {
+	u.Set(campaign.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *CampaignUpsert) UpdateUpdatedAt() *CampaignUpsert {
+	u.SetExcluded(campaign.FieldUpdatedAt)
+	return u
+}
 
 // SetName sets the "name" field.
 func (u *CampaignUpsert) SetName(v string) *CampaignUpsert {
@@ -545,18 +566,6 @@ func (u *CampaignUpsert) ClearCreatedByUserID() *CampaignUpsert {
 	return u
 }
 
-// SetUpdatedAt sets the "updated_at" field.
-func (u *CampaignUpsert) SetUpdatedAt(v time.Time) *CampaignUpsert {
-	u.Set(campaign.FieldUpdatedAt, v)
-	return u
-}
-
-// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
-func (u *CampaignUpsert) UpdateUpdatedAt() *CampaignUpsert {
-	u.SetExcluded(campaign.FieldUpdatedAt)
-	return u
-}
-
 // UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
 // Using this option is equivalent to using:
 //
@@ -577,11 +586,11 @@ func (u *CampaignUpsertOne) UpdateNewValues() *CampaignUpsertOne {
 		if _, exists := u.create.mutation.OrganizationID(); exists {
 			s.SetIgnore(campaign.FieldOrganizationID)
 		}
-		if _, exists := u.create.mutation.IdempotencyKey(); exists {
-			s.SetIgnore(campaign.FieldIdempotencyKey)
-		}
 		if _, exists := u.create.mutation.CreatedAt(); exists {
 			s.SetIgnore(campaign.FieldCreatedAt)
+		}
+		if _, exists := u.create.mutation.IdempotencyKey(); exists {
+			s.SetIgnore(campaign.FieldIdempotencyKey)
 		}
 	}))
 	return u
@@ -612,6 +621,20 @@ func (u *CampaignUpsertOne) Update(set func(*CampaignUpsert)) *CampaignUpsertOne
 		set(&CampaignUpsert{UpdateSet: update})
 	}))
 	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *CampaignUpsertOne) SetUpdatedAt(v time.Time) *CampaignUpsertOne {
+	return u.Update(func(s *CampaignUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *CampaignUpsertOne) UpdateUpdatedAt() *CampaignUpsertOne {
+	return u.Update(func(s *CampaignUpsert) {
+		s.UpdateUpdatedAt()
+	})
 }
 
 // SetName sets the "name" field.
@@ -779,20 +802,6 @@ func (u *CampaignUpsertOne) UpdateCreatedByUserID() *CampaignUpsertOne {
 func (u *CampaignUpsertOne) ClearCreatedByUserID() *CampaignUpsertOne {
 	return u.Update(func(s *CampaignUpsert) {
 		s.ClearCreatedByUserID()
-	})
-}
-
-// SetUpdatedAt sets the "updated_at" field.
-func (u *CampaignUpsertOne) SetUpdatedAt(v time.Time) *CampaignUpsertOne {
-	return u.Update(func(s *CampaignUpsert) {
-		s.SetUpdatedAt(v)
-	})
-}
-
-// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
-func (u *CampaignUpsertOne) UpdateUpdatedAt() *CampaignUpsertOne {
-	return u.Update(func(s *CampaignUpsert) {
-		s.UpdateUpdatedAt()
 	})
 }
 
@@ -982,11 +991,11 @@ func (u *CampaignUpsertBulk) UpdateNewValues() *CampaignUpsertBulk {
 			if _, exists := b.mutation.OrganizationID(); exists {
 				s.SetIgnore(campaign.FieldOrganizationID)
 			}
-			if _, exists := b.mutation.IdempotencyKey(); exists {
-				s.SetIgnore(campaign.FieldIdempotencyKey)
-			}
 			if _, exists := b.mutation.CreatedAt(); exists {
 				s.SetIgnore(campaign.FieldCreatedAt)
+			}
+			if _, exists := b.mutation.IdempotencyKey(); exists {
+				s.SetIgnore(campaign.FieldIdempotencyKey)
 			}
 		}
 	}))
@@ -1018,6 +1027,20 @@ func (u *CampaignUpsertBulk) Update(set func(*CampaignUpsert)) *CampaignUpsertBu
 		set(&CampaignUpsert{UpdateSet: update})
 	}))
 	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *CampaignUpsertBulk) SetUpdatedAt(v time.Time) *CampaignUpsertBulk {
+	return u.Update(func(s *CampaignUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *CampaignUpsertBulk) UpdateUpdatedAt() *CampaignUpsertBulk {
+	return u.Update(func(s *CampaignUpsert) {
+		s.UpdateUpdatedAt()
+	})
 }
 
 // SetName sets the "name" field.
@@ -1185,20 +1208,6 @@ func (u *CampaignUpsertBulk) UpdateCreatedByUserID() *CampaignUpsertBulk {
 func (u *CampaignUpsertBulk) ClearCreatedByUserID() *CampaignUpsertBulk {
 	return u.Update(func(s *CampaignUpsert) {
 		s.ClearCreatedByUserID()
-	})
-}
-
-// SetUpdatedAt sets the "updated_at" field.
-func (u *CampaignUpsertBulk) SetUpdatedAt(v time.Time) *CampaignUpsertBulk {
-	return u.Update(func(s *CampaignUpsert) {
-		s.SetUpdatedAt(v)
-	})
-}
-
-// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
-func (u *CampaignUpsertBulk) UpdateUpdatedAt() *CampaignUpsertBulk {
-	return u.Update(func(s *CampaignUpsert) {
-		s.UpdateUpdatedAt()
 	})
 }
 

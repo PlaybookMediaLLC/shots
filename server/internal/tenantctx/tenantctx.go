@@ -66,9 +66,17 @@ type TenantViewer struct {
 
 // IsSession reports whether the tenant viewer represents a signed-in human
 // session rather than an API key, webhook, support grant, or service actor.
+// It fails closed unless UserID is non-empty and both KeyID and GrantID are
+// empty so an omitted ActorKind on an API key or support grant never escalates
+// to a human session.
 func (t TenantViewer) IsSession() bool {
 	kind := strings.TrimSpace(t.ActorKind)
-	return kind == "" || kind == ActorKindSession
+	if kind != "" && kind != ActorKindSession {
+		return false
+	}
+	return strings.TrimSpace(t.UserID) != "" &&
+		strings.TrimSpace(t.KeyID) == "" &&
+		strings.TrimSpace(t.GrantID) == ""
 }
 
 func normalizeTenantViewer(tv TenantViewer) TenantViewer {
@@ -226,15 +234,26 @@ func (v Viewer) Role() string {
 }
 
 // ActorKind returns the tenant actor kind ("session", "api_key", "support",
-// "webhook", "service"), defaulting to ActorKindSession when unset on a tenant viewer.
+// "webhook", "service"). When ActorKind is omitted on a tenant viewer, it
+// infers ActorKindAPIKey if KeyID is set, ActorKindSupport if GrantID is set,
+// ActorKindSession only if UserID is non-empty, or "" otherwise.
 func (v Viewer) ActorKind() string {
 	if !v.IsTenant() {
 		return ""
 	}
-	if v.tenant.ActorKind == "" {
+	if v.tenant.ActorKind != "" {
+		return v.tenant.ActorKind
+	}
+	if v.tenant.KeyID != "" {
+		return ActorKindAPIKey
+	}
+	if v.tenant.GrantID != "" {
+		return ActorKindSupport
+	}
+	if v.tenant.UserID != "" {
 		return ActorKindSession
 	}
-	return v.tenant.ActorKind
+	return ""
 }
 
 // KeyID returns the API key ID when acting via an API key.

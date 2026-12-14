@@ -413,12 +413,12 @@ func (_q *MediaQuery) WithOauthApps(opts ...func(*OAuthAppQuery)) *MediaQuery {
 // Example:
 //
 //	var v []struct {
-//		Name string `json:"name,omitempty"`
+//		OrganizationID string `json:"organization_id,omitempty"`
 //		Count int `json:"count,omitempty"`
 //	}
 //
 //	client.Media.Query().
-//		GroupBy(media.FieldName).
+//		GroupBy(media.FieldOrganizationID).
 //		Aggregate(ent.Count()).
 //		Scan(ctx, &v)
 func (_q *MediaQuery) GroupBy(field string, fields ...string) *MediaGroupBy {
@@ -436,11 +436,11 @@ func (_q *MediaQuery) GroupBy(field string, fields ...string) *MediaGroupBy {
 // Example:
 //
 //	var v []struct {
-//		Name string `json:"name,omitempty"`
+//		OrganizationID string `json:"organization_id,omitempty"`
 //	}
 //
 //	client.Media.Query().
-//		Select(media.FieldName).
+//		Select(media.FieldOrganizationID).
 //		Scan(ctx, &v)
 func (_q *MediaQuery) Select(fields ...string) *MediaSelect {
 	_q.ctx.Fields = append(_q.ctx.Fields, fields...)

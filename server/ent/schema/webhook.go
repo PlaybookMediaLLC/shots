@@ -1,6 +1,11 @@
 package schema
 
 import (
+	"context"
+	"errors"
+	"fmt"
+	"net/url"
+	"strings"
 	"time"
 
 	"entgo.io/ent"
@@ -8,7 +13,41 @@ import (
 	"entgo.io/ent/schema"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/schema/mixin"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publicnet"
 )
+
+// ErrUnsafeOutboundURL is returned by schema hooks when an outbound endpoint
+// fails HTTPS or SSRF public-host validation (INV-09).
+var ErrUnsafeOutboundURL = errors.New("schema: unsafe outbound URL")
+
+func validateOutboundHTTPSURL(raw string, maxLen int) error {
+	if raw == "" || len(raw) > maxLen {
+		return fmt.Errorf("%w: URL must be between 1 and %d bytes", ErrUnsafeOutboundURL, maxLen)
+	}
+	for i := 0; i < len(raw); i++ {
+		if raw[i] < 0x20 || raw[i] == 0x7f {
+			return fmt.Errorf("%w: URL contains control characters", ErrUnsafeOutboundURL)
+		}
+	}
+	parsed, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || parsed.Host == "" {
+		return fmt.Errorf("%w: malformed URL", ErrUnsafeOutboundURL)
+	}
+	if !strings.EqualFold(parsed.Scheme, "https") {
+		return fmt.Errorf("%w: outbound URL must use https", ErrUnsafeOutboundURL)
+	}
+	if parsed.User != nil {
+		return fmt.Errorf("%w: outbound URL must not contain credentials", ErrUnsafeOutboundURL)
+	}
+	if parsed.Fragment != "" {
+		return fmt.Errorf("%w: outbound URL must not contain a fragment", ErrUnsafeOutboundURL)
+	}
+	if !publicnet.IsPublicHost(parsed.Hostname()) {
+		return fmt.Errorf("%w: outbound host is not public", ErrUnsafeOutboundURL)
+	}
+	return nil
+}
 
 // WebhookSubscription is a workspace's outbound endpoint (RFC 024): the
 // events it receives and its signing secret, encrypted at rest.
@@ -40,6 +79,32 @@ func (WebhookSubscription) Fields() []ent.Field {
 
 func (WebhookSubscription) Indexes() []ent.Index {
 	return []ent.Index{index.Fields("organization_id", "created_at")}
+}
+
+func (WebhookSubscription) Hooks() []ent.Hook {
+	return []ent.Hook{
+		func(next ent.Mutator) ent.Mutator {
+			return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+				if m.Op().Is(ent.OpCreate | ent.OpUpdate | ent.OpUpdateOne) {
+					if v, ok := m.Field("url"); ok {
+						raw, _ := v.(string)
+						if err := validateOutboundHTTPSURL(raw, 2048); err != nil {
+							return nil, fmt.Errorf("webhook_subscription url: %w", err)
+						}
+					}
+					if v, ok := m.Field("encryptedSecret"); ok {
+						secret, _ := v.(string)
+						if strings.TrimSpace(secret) == "" {
+							return nil, fmt.Errorf("webhook_subscription encrypted_secret must not be empty")
+						}
+					} else if m.Op().Is(ent.OpCreate) {
+						return nil, fmt.Errorf("webhook_subscription encrypted_secret is required")
+					}
+				}
+				return next.Mutate(ctx, m)
+			})
+		},
+	}
 }
 
 // WebhookDelivery is one event owed to one subscription. The body is the exact
@@ -86,6 +151,12 @@ type WebhookDeliveryAttempt struct{ ent.Schema }
 
 func (WebhookDeliveryAttempt) Annotations() []schema.Annotation {
 	return []schema.Annotation{entsql.Annotation{Table: "webhook_delivery_attempt"}}
+}
+
+func (WebhookDeliveryAttempt) Mixin() []ent.Mixin {
+	return []ent.Mixin{
+		mixin.ImmutableMixin{AllowDelete: true},
+	}
 }
 
 func (WebhookDeliveryAttempt) Fields() []ent.Field {

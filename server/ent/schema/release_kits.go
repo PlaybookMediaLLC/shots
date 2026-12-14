@@ -8,6 +8,7 @@ import (
 	"entgo.io/ent/schema"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/schema/mixin"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/releasekits"
 )
 
@@ -95,6 +96,9 @@ type KitArtifactClaim struct{ ent.Schema }
 func (KitArtifactClaim) Annotations() []schema.Annotation {
 	return []schema.Annotation{entsql.Annotation{Table: "platform_kit_artifact_claim"}}
 }
+func (KitArtifactClaim) Mixin() []ent.Mixin {
+	return []ent.Mixin{mixin.ImmutableMixin{AllowDelete: true}}
+}
 func (KitArtifactClaim) Fields() []ent.Field {
 	return []ent.Field{
 		field.String("id").Immutable(),
@@ -118,6 +122,9 @@ type KitMember struct{ ent.Schema }
 func (KitMember) Annotations() []schema.Annotation {
 	return []schema.Annotation{entsql.Annotation{Table: "platform_kit_member"}}
 }
+func (KitMember) Mixin() []ent.Mixin {
+	return []ent.Mixin{mixin.ImmutableMixin{AllowDelete: true}}
+}
 func (KitMember) Fields() []ent.Field {
 	return []ent.Field{
 		field.String("id").Immutable(),
@@ -140,6 +147,9 @@ type KitSourcePin struct{ ent.Schema }
 func (KitSourcePin) Annotations() []schema.Annotation {
 	return []schema.Annotation{entsql.Annotation{Table: "platform_kit_source_pin"}}
 }
+func (KitSourcePin) Mixin() []ent.Mixin {
+	return []ent.Mixin{mixin.ImmutableMixin{AllowDelete: true}}
+}
 func (KitSourcePin) Fields() []ent.Field {
 	return []ent.Field{
 		field.String("id").Immutable(),
@@ -160,6 +170,9 @@ type KitReviewDecision struct{ ent.Schema }
 
 func (KitReviewDecision) Annotations() []schema.Annotation {
 	return []schema.Annotation{entsql.Annotation{Table: "platform_kit_review_decision"}}
+}
+func (KitReviewDecision) Mixin() []ent.Mixin {
+	return []ent.Mixin{mixin.ImmutableMixin{AllowDelete: true}}
 }
 func (KitReviewDecision) Fields() []ent.Field {
 	return []ent.Field{

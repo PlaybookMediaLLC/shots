@@ -12,7 +12,10 @@ import (
 
 	"entgo.io/ent/dialect"
 	entsql "entgo.io/ent/dialect/sql"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/database/hooks"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/database/interceptors"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/tenantctx"
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
@@ -179,6 +182,62 @@ func TestNewClientAppliesHooksInterceptorsAndPrismaJSON(t *testing.T) {
 	}
 }
 
+func TestNewClientWiresDefaultHooksAndInterceptorsEndToEnd(t *testing.T) {
+	t.Parallel()
+
+	drv := &fakeDriver{}
+	client := NewClient(drv)
+
+	// 1. Default SSRF hook blocks private webhook URL before touching DB.
+	_, err := client.Webhooks.Create().
+		SetOrganizationID("soc_1").
+		SetName("internal").
+		SetURL("http://127.0.0.1:8080/admin").
+		Save(context.Background())
+	if !errors.Is(err, hooks.ErrBlockedURL) {
+		t.Fatalf("expected default SSRF hook to block private webhook, got %v", err)
+	}
+
+	// 2. Default tenant guard blocks mismatched SocialOrganizationID on org_id table (Tags).
+	ctxA := tenantctx.WithTenantViewer(context.Background(), tenantctx.TenantViewer{
+		OrganizationID:       "plat_A",
+		SocialOrganizationID: "soc_A",
+	})
+	_, err = client.Tags.Create().
+		SetName("release").
+		SetColor("#fff").
+		SetOrgID("soc_B").
+		Save(ctxA)
+	if !errors.Is(err, hooks.ErrTenantMismatch) {
+		t.Fatalf("expected default tenant hook to block cross-tenant Tags create, got %v", err)
+	}
+
+	// 3. Default interceptors block queries during maintenance pause and cap unbounded queries.
+	pausedCtx := interceptors.WithMaintenancePaused(ctxA, "MAINTENANCE_PAUSED")
+	if _, err := client.Post.Query().All(pausedCtx); !errors.Is(err, interceptors.ErrMaintenancePaused) {
+		t.Fatalf("expected default ReadOnlyGuardInterceptor to block paused query, got %v", err)
+	}
+
+	// 4. DefaultClientOptions returns non-empty canonical options.
+	if len(DefaultClientOptions()) == 0 {
+		t.Fatal("expected DefaultClientOptions to return non-empty runtime middleware options")
+	}
+
+	// 5. WithoutDefaultMiddleware allows isolated unit tests to bypass default runtime chains.
+	sentinel := errors.New("reached custom interceptor directly")
+	bareClient := NewClient(&fakeDriver{},
+		WithoutDefaultMiddleware(),
+		WithInterceptors(ent.InterceptFunc(func(ent.Querier) ent.Querier {
+			return ent.QuerierFunc(func(context.Context, ent.Query) (ent.Value, error) {
+				return nil, sentinel
+			})
+		})),
+	)
+	if _, err := bareClient.Post.Query().All(pausedCtx); !errors.Is(err, sentinel) {
+		t.Fatalf("expected WithoutDefaultMiddleware to bypass default maintenance guard and hit sentinel, got %v", err)
+	}
+}
+
 func TestWithTxCommitAndRollbackBehavior(t *testing.T) {
 	t.Parallel()
 
@@ -299,28 +358,43 @@ func TestWithinTxReusesActiveContextTransaction(t *testing.T) {
 	drv := &fakeDriver{}
 	client := NewClient(drv)
 
-	err := WithTx(context.Background(), client, func(outer *ent.Tx) error {
-		ctx := ContextWithTx(context.Background(), outer)
-		got, ok := TxFromContext(ctx)
+	if got := ClientFromContext(context.Background(), client); got != client {
+		t.Fatal("ClientFromContext without tx should return fallback client")
+	}
+
+	err := WithinTx(context.Background(), client, func(txCtx context.Context, outer *ent.Tx) error {
+		got, ok := TxFromContext(txCtx)
 		if !ok || got != outer {
-			t.Fatalf("TxFromContext did not return outer tx")
+			t.Fatalf("WithinTx did not attach outer tx to context")
 		}
-		return WithinTx(ctx, client, func(inner *ent.Tx) error {
+		if ClientFromContext(txCtx, client) == client {
+			t.Fatal("ClientFromContext inside tx should return transactional client")
+		}
+		if err := WithinTx(txCtx, client, func(innerCtx context.Context, inner *ent.Tx) error {
 			if inner != outer {
-				t.Fatalf("WithinTx started a new tx instead of reusing outer tx")
+				t.Fatalf("nested WithinTx started a new tx instead of reusing outer tx")
+			}
+			if optErr := WithinTxOptions(innerCtx, client, &stdsql.TxOptions{ReadOnly: true}, func(context.Context, *ent.Tx) error {
+				t.Fatal("nested WithinTxOptions with custom opts must not execute")
+				return nil
+			}); !errors.Is(optErr, ErrNestedTxWithOptions) {
+				t.Fatalf("expected ErrNestedTxWithOptions, got %v", optErr)
 			}
 			return nil
-		})
+		}); err != nil {
+			return err
+		}
+		return nil
 	})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	if drv.beginCalls != 1 {
-		t.Fatalf("expected exactly 1 BeginTx call, got %d", drv.beginCalls)
+		t.Fatalf("expected exactly 1 BeginTx call for nested WithinTx, got %d", drv.beginCalls)
 	}
 
 	// Without a tx in ctx, WithinTx starts one via WithTx.
-	if err := WithinTx(context.Background(), client, func(*ent.Tx) error { return nil }); err != nil {
+	if err := WithinTx(context.Background(), client, func(context.Context, *ent.Tx) error { return nil }); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	if drv.beginCalls != 2 {

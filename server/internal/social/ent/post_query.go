@@ -701,12 +701,12 @@ func (_q *PostQuery) WithTags(opts ...func(*TagsPostsQuery)) *PostQuery {
 // Example:
 //
 //	var v []struct {
-//		State post.State `json:"state,omitempty"`
+//		OrganizationID string `json:"organization_id,omitempty"`
 //		Count int `json:"count,omitempty"`
 //	}
 //
 //	client.Post.Query().
-//		GroupBy(post.FieldState).
+//		GroupBy(post.FieldOrganizationID).
 //		Aggregate(ent.Count()).
 //		Scan(ctx, &v)
 func (_q *PostQuery) GroupBy(field string, fields ...string) *PostGroupBy {
@@ -724,11 +724,11 @@ func (_q *PostQuery) GroupBy(field string, fields ...string) *PostGroupBy {
 // Example:
 //
 //	var v []struct {
-//		State post.State `json:"state,omitempty"`
+//		OrganizationID string `json:"organization_id,omitempty"`
 //	}
 //
 //	client.Post.Query().
-//		Select(post.FieldState).
+//		Select(post.FieldOrganizationID).
 //		Scan(ctx, &v)
 func (_q *PostQuery) Select(fields ...string) *PostSelect {
 	_q.ctx.Fields = append(_q.ctx.Fields, fields...)

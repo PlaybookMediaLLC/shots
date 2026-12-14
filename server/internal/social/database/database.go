@@ -14,6 +14,8 @@ import (
 
 	"entgo.io/ent/dialect"
 	entsql "entgo.io/ent/dialect/sql"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/database/hooks"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/database/interceptors"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent"
 	_ "github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/runtime"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/telemetry"
@@ -33,10 +35,11 @@ type Database struct {
 type ClientOption func(*clientConfig)
 
 type clientConfig struct {
-	entOptions   []ent.Option
-	hooks        []ent.Hook
-	interceptors []ent.Interceptor
-	debug        bool
+	entOptions      []ent.Option
+	hooks           []ent.Hook
+	interceptors    []ent.Interceptor
+	debug           bool
+	disableDefaults bool
 }
 
 // WithEntOptions forwards raw ent.Option values to ent.NewClient.
@@ -47,16 +50,32 @@ func WithEntOptions(opts ...ent.Option) ClientOption {
 }
 
 // WithHooks registers runtime mutation hooks on the constructed client via client.Use.
-func WithHooks(hooks ...ent.Hook) ClientOption {
+func WithHooks(hks ...ent.Hook) ClientOption {
 	return func(c *clientConfig) {
-		c.hooks = append(c.hooks, hooks...)
+		for _, h := range hks {
+			if h != nil {
+				c.hooks = append(c.hooks, h)
+			}
+		}
 	}
 }
 
 // WithInterceptors registers runtime query interceptors on the constructed client via client.Intercept.
-func WithInterceptors(interceptors ...ent.Interceptor) ClientOption {
+func WithInterceptors(ics ...ent.Interceptor) ClientOption {
 	return func(c *clientConfig) {
-		c.interceptors = append(c.interceptors, interceptors...)
+		for _, ic := range ics {
+			if ic != nil {
+				c.interceptors = append(c.interceptors, ic)
+			}
+		}
+	}
+}
+
+// WithoutDefaultMiddleware disables DefaultClientOptions (default runtime hooks
+// and interceptors) for isolated unit tests that register a custom middleware stack.
+func WithoutDefaultMiddleware() ClientOption {
+	return func(c *clientConfig) {
+		c.disableDefaults = true
 	}
 }
 
@@ -67,17 +86,55 @@ func WithDebug() ClientOption {
 	}
 }
 
+// DefaultClientOptions returns the canonical runtime options applied to every
+// social *ent.Client constructed via NewClient (production Open, WrapSQL, and
+// test harnesses). Runtime observability, input hygiene, tenant boundary,
+// Integration lifecycle, SSRF validation, soft-delete, security audit, default
+// limit, and read-only guard middleware are wired here so every client executes
+// the exact same pipeline.
+//
+// During Wave 2 rollout, soft-delete rewriting/filtering on Integration and
+// Subscription is scoped to TenantViewer contexts so legacy repository/backfill
+// flows that hard-delete or inspect soft-deleted tombstones continue working
+// unchanged until Wave 3 adds explicit SystemViewer/IncludeSoftDeleted markers.
+func DefaultClientOptions() []ClientOption {
+	return []ClientOption{
+		WithHooks(hooks.DefaultHooks(
+			hooks.WithSoftDeleteTenantScopedOnly(ent.TypeIntegration, ent.TypeSubscription),
+		)...),
+		WithInterceptors(interceptors.DefaultInterceptors(
+			interceptors.WithSoftDeleteTenantScopedOnly(ent.TypeIntegration, ent.TypeSubscription),
+		)...),
+	}
+}
+
 // NewClient constructs the canonical social Ent client over driver, ensuring
-// social ent/runtime schema registration is wired and applying any configured
-// hooks and interceptors. Production Open, WrapSQL, and test helpers construct
-// clients through NewClient so runtime behavior stays identical everywhere.
+// social ent/runtime schema registration is wired and applying DefaultClientOptions
+// plus any caller-supplied ClientOptions. Production Open, WrapSQL, and test
+// helpers construct clients through NewClient so runtime behavior stays identical
+// everywhere.
 func NewClient(driver dialect.Driver, opts ...ClientOption) *ent.Client {
+	var callerCfg clientConfig
+	for _, opt := range opts {
+		if opt != nil {
+			opt(&callerCfg)
+		}
+	}
+
 	var cfg clientConfig
+	if !callerCfg.disableDefaults {
+		for _, opt := range DefaultClientOptions() {
+			if opt != nil {
+				opt(&cfg)
+			}
+		}
+	}
 	for _, opt := range opts {
 		if opt != nil {
 			opt(&cfg)
 		}
 	}
+
 	entOpts := make([]ent.Option, 0, len(cfg.entOptions)+2)
 	entOpts = append(entOpts, ent.Driver(driver))
 	if cfg.debug {

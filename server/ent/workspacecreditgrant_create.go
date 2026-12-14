@@ -29,6 +29,20 @@ func (_c *WorkspaceCreditGrantCreate) SetOrganizationID(v string) *WorkspaceCred
 	return _c
 }
 
+// SetCreatedAt sets the "created_at" field.
+func (_c *WorkspaceCreditGrantCreate) SetCreatedAt(v time.Time) *WorkspaceCreditGrantCreate {
+	_c.mutation.SetCreatedAt(v)
+	return _c
+}
+
+// SetNillableCreatedAt sets the "created_at" field if the given value is not nil.
+func (_c *WorkspaceCreditGrantCreate) SetNillableCreatedAt(v *time.Time) *WorkspaceCreditGrantCreate {
+	if v != nil {
+		_c.SetCreatedAt(*v)
+	}
+	return _c
+}
+
 // SetProvider sets the "provider" field.
 func (_c *WorkspaceCreditGrantCreate) SetProvider(v string) *WorkspaceCreditGrantCreate {
 	_c.mutation.SetProvider(v)
@@ -53,20 +67,6 @@ func (_c *WorkspaceCreditGrantCreate) SetRemaining(v int) *WorkspaceCreditGrantC
 	return _c
 }
 
-// SetCreatedAt sets the "created_at" field.
-func (_c *WorkspaceCreditGrantCreate) SetCreatedAt(v time.Time) *WorkspaceCreditGrantCreate {
-	_c.mutation.SetCreatedAt(v)
-	return _c
-}
-
-// SetNillableCreatedAt sets the "created_at" field if the given value is not nil.
-func (_c *WorkspaceCreditGrantCreate) SetNillableCreatedAt(v *time.Time) *WorkspaceCreditGrantCreate {
-	if v != nil {
-		_c.SetCreatedAt(*v)
-	}
-	return _c
-}
-
 // SetID sets the "id" field.
 func (_c *WorkspaceCreditGrantCreate) SetID(v string) *WorkspaceCreditGrantCreate {
 	_c.mutation.SetID(v)
@@ -80,7 +80,9 @@ func (_c *WorkspaceCreditGrantCreate) Mutation() *WorkspaceCreditGrantMutation {
 
 // Save creates the WorkspaceCreditGrant in the database.
 func (_c *WorkspaceCreditGrantCreate) Save(ctx context.Context) (*WorkspaceCreditGrant, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -107,17 +109,24 @@ func (_c *WorkspaceCreditGrantCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *WorkspaceCreditGrantCreate) defaults() {
+func (_c *WorkspaceCreditGrantCreate) defaults() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if workspacecreditgrant.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized workspacecreditgrant.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := workspacecreditgrant.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
 func (_c *WorkspaceCreditGrantCreate) check() error {
 	if _, ok := _c.mutation.OrganizationID(); !ok {
 		return &ValidationError{Name: "organization_id", err: errors.New(`ent: missing required field "WorkspaceCreditGrant.organization_id"`)}
+	}
+	if _, ok := _c.mutation.CreatedAt(); !ok {
+		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "WorkspaceCreditGrant.created_at"`)}
 	}
 	if _, ok := _c.mutation.Provider(); !ok {
 		return &ValidationError{Name: "provider", err: errors.New(`ent: missing required field "WorkspaceCreditGrant.provider"`)}
@@ -130,9 +139,6 @@ func (_c *WorkspaceCreditGrantCreate) check() error {
 	}
 	if _, ok := _c.mutation.Remaining(); !ok {
 		return &ValidationError{Name: "remaining", err: errors.New(`ent: missing required field "WorkspaceCreditGrant.remaining"`)}
-	}
-	if _, ok := _c.mutation.CreatedAt(); !ok {
-		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "WorkspaceCreditGrant.created_at"`)}
 	}
 	return nil
 }
@@ -174,6 +180,10 @@ func (_c *WorkspaceCreditGrantCreate) createSpec() (*WorkspaceCreditGrant, *sqlg
 		_spec.SetField(workspacecreditgrant.FieldOrganizationID, field.TypeString, value)
 		_node.OrganizationID = value
 	}
+	if value, ok := _c.mutation.CreatedAt(); ok {
+		_spec.SetField(workspacecreditgrant.FieldCreatedAt, field.TypeTime, value)
+		_node.CreatedAt = value
+	}
 	if value, ok := _c.mutation.Provider(); ok {
 		_spec.SetField(workspacecreditgrant.FieldProvider, field.TypeString, value)
 		_node.Provider = value
@@ -189,10 +199,6 @@ func (_c *WorkspaceCreditGrantCreate) createSpec() (*WorkspaceCreditGrant, *sqlg
 	if value, ok := _c.mutation.Remaining(); ok {
 		_spec.SetField(workspacecreditgrant.FieldRemaining, field.TypeInt, value)
 		_node.Remaining = value
-	}
-	if value, ok := _c.mutation.CreatedAt(); ok {
-		_spec.SetField(workspacecreditgrant.FieldCreatedAt, field.TypeTime, value)
-		_node.CreatedAt = value
 	}
 	return _node, _spec
 }
@@ -284,6 +290,9 @@ func (u *WorkspaceCreditGrantUpsertOne) UpdateNewValues() *WorkspaceCreditGrantU
 		if _, exists := u.create.mutation.OrganizationID(); exists {
 			s.SetIgnore(workspacecreditgrant.FieldOrganizationID)
 		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(workspacecreditgrant.FieldCreatedAt)
+		}
 		if _, exists := u.create.mutation.Provider(); exists {
 			s.SetIgnore(workspacecreditgrant.FieldProvider)
 		}
@@ -292,9 +301,6 @@ func (u *WorkspaceCreditGrantUpsertOne) UpdateNewValues() *WorkspaceCreditGrantU
 		}
 		if _, exists := u.create.mutation.Credits(); exists {
 			s.SetIgnore(workspacecreditgrant.FieldCredits)
-		}
-		if _, exists := u.create.mutation.CreatedAt(); exists {
-			s.SetIgnore(workspacecreditgrant.FieldCreatedAt)
 		}
 	}))
 	return u
@@ -534,6 +540,9 @@ func (u *WorkspaceCreditGrantUpsertBulk) UpdateNewValues() *WorkspaceCreditGrant
 			if _, exists := b.mutation.OrganizationID(); exists {
 				s.SetIgnore(workspacecreditgrant.FieldOrganizationID)
 			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(workspacecreditgrant.FieldCreatedAt)
+			}
 			if _, exists := b.mutation.Provider(); exists {
 				s.SetIgnore(workspacecreditgrant.FieldProvider)
 			}
@@ -542,9 +551,6 @@ func (u *WorkspaceCreditGrantUpsertBulk) UpdateNewValues() *WorkspaceCreditGrant
 			}
 			if _, exists := b.mutation.Credits(); exists {
 				s.SetIgnore(workspacecreditgrant.FieldCredits)
-			}
-			if _, exists := b.mutation.CreatedAt(); exists {
-				s.SetIgnore(workspacecreditgrant.FieldCreatedAt)
 			}
 		}
 	}))

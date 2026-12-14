@@ -26,6 +26,40 @@ type OAuthAuthorizationCreate struct {
 	conflict []sql.ConflictOption
 }
 
+// SetOrganizationID sets the "organization_id" field.
+func (_c *OAuthAuthorizationCreate) SetOrganizationID(v string) *OAuthAuthorizationCreate {
+	_c.mutation.SetOrganizationID(v)
+	return _c
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (_c *OAuthAuthorizationCreate) SetCreatedAt(v time.Time) *OAuthAuthorizationCreate {
+	_c.mutation.SetCreatedAt(v)
+	return _c
+}
+
+// SetNillableCreatedAt sets the "created_at" field if the given value is not nil.
+func (_c *OAuthAuthorizationCreate) SetNillableCreatedAt(v *time.Time) *OAuthAuthorizationCreate {
+	if v != nil {
+		_c.SetCreatedAt(*v)
+	}
+	return _c
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (_c *OAuthAuthorizationCreate) SetUpdatedAt(v time.Time) *OAuthAuthorizationCreate {
+	_c.mutation.SetUpdatedAt(v)
+	return _c
+}
+
+// SetNillableUpdatedAt sets the "updated_at" field if the given value is not nil.
+func (_c *OAuthAuthorizationCreate) SetNillableUpdatedAt(v *time.Time) *OAuthAuthorizationCreate {
+	if v != nil {
+		_c.SetUpdatedAt(*v)
+	}
+	return _c
+}
+
 // SetOauthAppID sets the "oauth_app_id" field.
 func (_c *OAuthAuthorizationCreate) SetOauthAppID(v string) *OAuthAuthorizationCreate {
 	_c.mutation.SetOauthAppID(v)
@@ -35,12 +69,6 @@ func (_c *OAuthAuthorizationCreate) SetOauthAppID(v string) *OAuthAuthorizationC
 // SetUserID sets the "user_id" field.
 func (_c *OAuthAuthorizationCreate) SetUserID(v string) *OAuthAuthorizationCreate {
 	_c.mutation.SetUserID(v)
-	return _c
-}
-
-// SetOrganizationID sets the "organization_id" field.
-func (_c *OAuthAuthorizationCreate) SetOrganizationID(v string) *OAuthAuthorizationCreate {
-	_c.mutation.SetOrganizationID(v)
 	return _c
 }
 
@@ -142,34 +170,6 @@ func (_c *OAuthAuthorizationCreate) SetNillableRevokedAt(v *time.Time) *OAuthAut
 	return _c
 }
 
-// SetCreatedAt sets the "created_at" field.
-func (_c *OAuthAuthorizationCreate) SetCreatedAt(v time.Time) *OAuthAuthorizationCreate {
-	_c.mutation.SetCreatedAt(v)
-	return _c
-}
-
-// SetNillableCreatedAt sets the "created_at" field if the given value is not nil.
-func (_c *OAuthAuthorizationCreate) SetNillableCreatedAt(v *time.Time) *OAuthAuthorizationCreate {
-	if v != nil {
-		_c.SetCreatedAt(*v)
-	}
-	return _c
-}
-
-// SetUpdatedAt sets the "updated_at" field.
-func (_c *OAuthAuthorizationCreate) SetUpdatedAt(v time.Time) *OAuthAuthorizationCreate {
-	_c.mutation.SetUpdatedAt(v)
-	return _c
-}
-
-// SetNillableUpdatedAt sets the "updated_at" field if the given value is not nil.
-func (_c *OAuthAuthorizationCreate) SetNillableUpdatedAt(v *time.Time) *OAuthAuthorizationCreate {
-	if v != nil {
-		_c.SetUpdatedAt(*v)
-	}
-	return _c
-}
-
 // SetID sets the "id" field.
 func (_c *OAuthAuthorizationCreate) SetID(v string) *OAuthAuthorizationCreate {
 	_c.mutation.SetID(v)
@@ -206,7 +206,9 @@ func (_c *OAuthAuthorizationCreate) Mutation() *OAuthAuthorizationMutation {
 
 // Save creates the OAuthAuthorization in the database.
 func (_c *OAuthAuthorizationCreate) Save(ctx context.Context) (*OAuthAuthorization, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -233,29 +235,33 @@ func (_c *OAuthAuthorizationCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *OAuthAuthorizationCreate) defaults() {
+func (_c *OAuthAuthorizationCreate) defaults() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if oauthauthorization.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized oauthauthorization.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := oauthauthorization.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if oauthauthorization.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized oauthauthorization.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := oauthauthorization.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
 	if _, ok := _c.mutation.ID(); !ok {
+		if oauthauthorization.DefaultID == nil {
+			return fmt.Errorf("ent: uninitialized oauthauthorization.DefaultID (forgotten import ent/runtime?)")
+		}
 		v := oauthauthorization.DefaultID()
 		_c.mutation.SetID(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
 func (_c *OAuthAuthorizationCreate) check() error {
-	if _, ok := _c.mutation.OauthAppID(); !ok {
-		return &ValidationError{Name: "oauth_app_id", err: errors.New(`ent: missing required field "OAuthAuthorization.oauth_app_id"`)}
-	}
-	if _, ok := _c.mutation.UserID(); !ok {
-		return &ValidationError{Name: "user_id", err: errors.New(`ent: missing required field "OAuthAuthorization.user_id"`)}
-	}
 	if _, ok := _c.mutation.OrganizationID(); !ok {
 		return &ValidationError{Name: "organization_id", err: errors.New(`ent: missing required field "OAuthAuthorization.organization_id"`)}
 	}
@@ -264,6 +270,12 @@ func (_c *OAuthAuthorizationCreate) check() error {
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
 		return &ValidationError{Name: "updated_at", err: errors.New(`ent: missing required field "OAuthAuthorization.updated_at"`)}
+	}
+	if _, ok := _c.mutation.OauthAppID(); !ok {
+		return &ValidationError{Name: "oauth_app_id", err: errors.New(`ent: missing required field "OAuthAuthorization.oauth_app_id"`)}
+	}
+	if _, ok := _c.mutation.UserID(); !ok {
+		return &ValidationError{Name: "user_id", err: errors.New(`ent: missing required field "OAuthAuthorization.user_id"`)}
 	}
 	if len(_c.mutation.OauthAppIDs()) == 0 {
 		return &ValidationError{Name: "oauthApp", err: errors.New(`ent: missing required edge "OAuthAuthorization.oauthApp"`)}
@@ -310,6 +322,14 @@ func (_c *OAuthAuthorizationCreate) createSpec() (*OAuthAuthorization, *sqlgraph
 		_node.ID = id
 		_spec.ID.Value = id
 	}
+	if value, ok := _c.mutation.CreatedAt(); ok {
+		_spec.SetField(oauthauthorization.FieldCreatedAt, field.TypeTime, value)
+		_node.CreatedAt = value
+	}
+	if value, ok := _c.mutation.UpdatedAt(); ok {
+		_spec.SetField(oauthauthorization.FieldUpdatedAt, field.TypeTime, value)
+		_node.UpdatedAt = value
+	}
 	if value, ok := _c.mutation.AccessToken(); ok {
 		_spec.SetField(oauthauthorization.FieldAccessToken, field.TypeString, value)
 		_node.AccessToken = &value
@@ -337,14 +357,6 @@ func (_c *OAuthAuthorizationCreate) createSpec() (*OAuthAuthorization, *sqlgraph
 	if value, ok := _c.mutation.RevokedAt(); ok {
 		_spec.SetField(oauthauthorization.FieldRevokedAt, field.TypeTime, value)
 		_node.RevokedAt = &value
-	}
-	if value, ok := _c.mutation.CreatedAt(); ok {
-		_spec.SetField(oauthauthorization.FieldCreatedAt, field.TypeTime, value)
-		_node.CreatedAt = value
-	}
-	if value, ok := _c.mutation.UpdatedAt(); ok {
-		_spec.SetField(oauthauthorization.FieldUpdatedAt, field.TypeTime, value)
-		_node.UpdatedAt = value
 	}
 	if nodes := _c.mutation.OauthAppIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
@@ -404,7 +416,7 @@ func (_c *OAuthAuthorizationCreate) createSpec() (*OAuthAuthorization, *sqlgraph
 // of the `INSERT` statement. For example:
 //
 //	client.OAuthAuthorization.Create().
-//		SetOauthAppID(v).
+//		SetOrganizationID(v).
 //		OnConflict(
 //			// Update the row with the new values
 //			// the was proposed for insertion.
@@ -413,7 +425,7 @@ func (_c *OAuthAuthorizationCreate) createSpec() (*OAuthAuthorization, *sqlgraph
 //		// Override some of the fields with custom
 //		// update values.
 //		Update(func(u *ent.OAuthAuthorizationUpsert) {
-//			SetOauthAppID(v+v).
+//			SetOrganizationID(v+v).
 //		}).
 //		Exec(ctx)
 func (_c *OAuthAuthorizationCreate) OnConflict(opts ...sql.ConflictOption) *OAuthAuthorizationUpsertOne {
@@ -449,6 +461,30 @@ type (
 	}
 )
 
+// SetOrganizationID sets the "organization_id" field.
+func (u *OAuthAuthorizationUpsert) SetOrganizationID(v string) *OAuthAuthorizationUpsert {
+	u.Set(oauthauthorization.FieldOrganizationID, v)
+	return u
+}
+
+// UpdateOrganizationID sets the "organization_id" field to the value that was provided on create.
+func (u *OAuthAuthorizationUpsert) UpdateOrganizationID() *OAuthAuthorizationUpsert {
+	u.SetExcluded(oauthauthorization.FieldOrganizationID)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *OAuthAuthorizationUpsert) SetUpdatedAt(v time.Time) *OAuthAuthorizationUpsert {
+	u.Set(oauthauthorization.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *OAuthAuthorizationUpsert) UpdateUpdatedAt() *OAuthAuthorizationUpsert {
+	u.SetExcluded(oauthauthorization.FieldUpdatedAt)
+	return u
+}
+
 // SetOauthAppID sets the "oauth_app_id" field.
 func (u *OAuthAuthorizationUpsert) SetOauthAppID(v string) *OAuthAuthorizationUpsert {
 	u.Set(oauthauthorization.FieldOauthAppID, v)
@@ -470,18 +506,6 @@ func (u *OAuthAuthorizationUpsert) SetUserID(v string) *OAuthAuthorizationUpsert
 // UpdateUserID sets the "user_id" field to the value that was provided on create.
 func (u *OAuthAuthorizationUpsert) UpdateUserID() *OAuthAuthorizationUpsert {
 	u.SetExcluded(oauthauthorization.FieldUserID)
-	return u
-}
-
-// SetOrganizationID sets the "organization_id" field.
-func (u *OAuthAuthorizationUpsert) SetOrganizationID(v string) *OAuthAuthorizationUpsert {
-	u.Set(oauthauthorization.FieldOrganizationID, v)
-	return u
-}
-
-// UpdateOrganizationID sets the "organization_id" field to the value that was provided on create.
-func (u *OAuthAuthorizationUpsert) UpdateOrganizationID() *OAuthAuthorizationUpsert {
-	u.SetExcluded(oauthauthorization.FieldOrganizationID)
 	return u
 }
 
@@ -611,18 +635,6 @@ func (u *OAuthAuthorizationUpsert) ClearRevokedAt() *OAuthAuthorizationUpsert {
 	return u
 }
 
-// SetUpdatedAt sets the "updated_at" field.
-func (u *OAuthAuthorizationUpsert) SetUpdatedAt(v time.Time) *OAuthAuthorizationUpsert {
-	u.Set(oauthauthorization.FieldUpdatedAt, v)
-	return u
-}
-
-// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
-func (u *OAuthAuthorizationUpsert) UpdateUpdatedAt() *OAuthAuthorizationUpsert {
-	u.SetExcluded(oauthauthorization.FieldUpdatedAt)
-	return u
-}
-
 // UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
 // Using this option is equivalent to using:
 //
@@ -674,6 +686,34 @@ func (u *OAuthAuthorizationUpsertOne) Update(set func(*OAuthAuthorizationUpsert)
 	return u
 }
 
+// SetOrganizationID sets the "organization_id" field.
+func (u *OAuthAuthorizationUpsertOne) SetOrganizationID(v string) *OAuthAuthorizationUpsertOne {
+	return u.Update(func(s *OAuthAuthorizationUpsert) {
+		s.SetOrganizationID(v)
+	})
+}
+
+// UpdateOrganizationID sets the "organization_id" field to the value that was provided on create.
+func (u *OAuthAuthorizationUpsertOne) UpdateOrganizationID() *OAuthAuthorizationUpsertOne {
+	return u.Update(func(s *OAuthAuthorizationUpsert) {
+		s.UpdateOrganizationID()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *OAuthAuthorizationUpsertOne) SetUpdatedAt(v time.Time) *OAuthAuthorizationUpsertOne {
+	return u.Update(func(s *OAuthAuthorizationUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *OAuthAuthorizationUpsertOne) UpdateUpdatedAt() *OAuthAuthorizationUpsertOne {
+	return u.Update(func(s *OAuthAuthorizationUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
 // SetOauthAppID sets the "oauth_app_id" field.
 func (u *OAuthAuthorizationUpsertOne) SetOauthAppID(v string) *OAuthAuthorizationUpsertOne {
 	return u.Update(func(s *OAuthAuthorizationUpsert) {
@@ -699,20 +739,6 @@ func (u *OAuthAuthorizationUpsertOne) SetUserID(v string) *OAuthAuthorizationUps
 func (u *OAuthAuthorizationUpsertOne) UpdateUserID() *OAuthAuthorizationUpsertOne {
 	return u.Update(func(s *OAuthAuthorizationUpsert) {
 		s.UpdateUserID()
-	})
-}
-
-// SetOrganizationID sets the "organization_id" field.
-func (u *OAuthAuthorizationUpsertOne) SetOrganizationID(v string) *OAuthAuthorizationUpsertOne {
-	return u.Update(func(s *OAuthAuthorizationUpsert) {
-		s.SetOrganizationID(v)
-	})
-}
-
-// UpdateOrganizationID sets the "organization_id" field to the value that was provided on create.
-func (u *OAuthAuthorizationUpsertOne) UpdateOrganizationID() *OAuthAuthorizationUpsertOne {
-	return u.Update(func(s *OAuthAuthorizationUpsert) {
-		s.UpdateOrganizationID()
 	})
 }
 
@@ -863,20 +889,6 @@ func (u *OAuthAuthorizationUpsertOne) ClearRevokedAt() *OAuthAuthorizationUpsert
 	})
 }
 
-// SetUpdatedAt sets the "updated_at" field.
-func (u *OAuthAuthorizationUpsertOne) SetUpdatedAt(v time.Time) *OAuthAuthorizationUpsertOne {
-	return u.Update(func(s *OAuthAuthorizationUpsert) {
-		s.SetUpdatedAt(v)
-	})
-}
-
-// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
-func (u *OAuthAuthorizationUpsertOne) UpdateUpdatedAt() *OAuthAuthorizationUpsertOne {
-	return u.Update(func(s *OAuthAuthorizationUpsert) {
-		s.UpdateUpdatedAt()
-	})
-}
-
 // Exec executes the query.
 func (u *OAuthAuthorizationUpsertOne) Exec(ctx context.Context) error {
 	if len(u.create.conflict) == 0 {
@@ -1013,7 +1025,7 @@ func (_c *OAuthAuthorizationCreateBulk) ExecX(ctx context.Context) {
 //		// Override some of the fields with custom
 //		// update values.
 //		Update(func(u *ent.OAuthAuthorizationUpsert) {
-//			SetOauthAppID(v+v).
+//			SetOrganizationID(v+v).
 //		}).
 //		Exec(ctx)
 func (_c *OAuthAuthorizationCreateBulk) OnConflict(opts ...sql.ConflictOption) *OAuthAuthorizationUpsertBulk {
@@ -1095,6 +1107,34 @@ func (u *OAuthAuthorizationUpsertBulk) Update(set func(*OAuthAuthorizationUpsert
 	return u
 }
 
+// SetOrganizationID sets the "organization_id" field.
+func (u *OAuthAuthorizationUpsertBulk) SetOrganizationID(v string) *OAuthAuthorizationUpsertBulk {
+	return u.Update(func(s *OAuthAuthorizationUpsert) {
+		s.SetOrganizationID(v)
+	})
+}
+
+// UpdateOrganizationID sets the "organization_id" field to the value that was provided on create.
+func (u *OAuthAuthorizationUpsertBulk) UpdateOrganizationID() *OAuthAuthorizationUpsertBulk {
+	return u.Update(func(s *OAuthAuthorizationUpsert) {
+		s.UpdateOrganizationID()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *OAuthAuthorizationUpsertBulk) SetUpdatedAt(v time.Time) *OAuthAuthorizationUpsertBulk {
+	return u.Update(func(s *OAuthAuthorizationUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *OAuthAuthorizationUpsertBulk) UpdateUpdatedAt() *OAuthAuthorizationUpsertBulk {
+	return u.Update(func(s *OAuthAuthorizationUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
 // SetOauthAppID sets the "oauth_app_id" field.
 func (u *OAuthAuthorizationUpsertBulk) SetOauthAppID(v string) *OAuthAuthorizationUpsertBulk {
 	return u.Update(func(s *OAuthAuthorizationUpsert) {
@@ -1120,20 +1160,6 @@ func (u *OAuthAuthorizationUpsertBulk) SetUserID(v string) *OAuthAuthorizationUp
 func (u *OAuthAuthorizationUpsertBulk) UpdateUserID() *OAuthAuthorizationUpsertBulk {
 	return u.Update(func(s *OAuthAuthorizationUpsert) {
 		s.UpdateUserID()
-	})
-}
-
-// SetOrganizationID sets the "organization_id" field.
-func (u *OAuthAuthorizationUpsertBulk) SetOrganizationID(v string) *OAuthAuthorizationUpsertBulk {
-	return u.Update(func(s *OAuthAuthorizationUpsert) {
-		s.SetOrganizationID(v)
-	})
-}
-
-// UpdateOrganizationID sets the "organization_id" field to the value that was provided on create.
-func (u *OAuthAuthorizationUpsertBulk) UpdateOrganizationID() *OAuthAuthorizationUpsertBulk {
-	return u.Update(func(s *OAuthAuthorizationUpsert) {
-		s.UpdateOrganizationID()
 	})
 }
 
@@ -1281,20 +1307,6 @@ func (u *OAuthAuthorizationUpsertBulk) UpdateRevokedAt() *OAuthAuthorizationUpse
 func (u *OAuthAuthorizationUpsertBulk) ClearRevokedAt() *OAuthAuthorizationUpsertBulk {
 	return u.Update(func(s *OAuthAuthorizationUpsert) {
 		s.ClearRevokedAt()
-	})
-}
-
-// SetUpdatedAt sets the "updated_at" field.
-func (u *OAuthAuthorizationUpsertBulk) SetUpdatedAt(v time.Time) *OAuthAuthorizationUpsertBulk {
-	return u.Update(func(s *OAuthAuthorizationUpsert) {
-		s.SetUpdatedAt(v)
-	})
-}
-
-// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
-func (u *OAuthAuthorizationUpsertBulk) UpdateUpdatedAt() *OAuthAuthorizationUpsertBulk {
-	return u.Update(func(s *OAuthAuthorizationUpsert) {
-		s.UpdateUpdatedAt()
 	})
 }
 

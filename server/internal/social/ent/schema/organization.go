@@ -7,11 +7,19 @@ import (
 	"entgo.io/ent/schema"
 	"entgo.io/ent/schema/edge"
 	"entgo.io/ent/schema/field"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/schema/mixin"
 )
 
 type Organization struct{ ent.Schema }
 
 func (Organization) Annotations() []schema.Annotation { return table("Organization") }
+
+func (Organization) Mixin() []ent.Mixin {
+	return []ent.Mixin{
+		mixin.SocialTimeMixin{},
+		mixin.SocialSoftDeleteMixin{},
+	}
+}
 
 func (Organization) Fields() []ent.Field {
 	return []ent.Field{
@@ -21,9 +29,6 @@ func (Organization) Fields() []ent.Field {
 		optStr("api_key", "apiKey"),
 		optStr("payment_id", "paymentId"),
 		optTime("streak_since", "streakSince"),
-		createdAt(),
-		updatedAt(),
-		deletedAt(),
 		field.Bool("allow_trial").StorageKey("allowTrial").Default(false),
 		field.Bool("is_trailing").StorageKey("isTrailing").Default(false),
 		field.Enum("shortlink").StorageKey("shortlink").Values("ASK", "YES", "NO").Default("ASK"),
@@ -114,8 +119,15 @@ type UsedCodes struct{ ent.Schema }
 
 func (UsedCodes) Annotations() []schema.Annotation { return table("UsedCodes") }
 
+func (UsedCodes) Mixin() []ent.Mixin {
+	return []ent.Mixin{
+		mixin.NewShortOrgMixin(),
+		mixin.SocialTimeMixin{},
+	}
+}
+
 func (UsedCodes) Fields() []ent.Field {
-	return []ent.Field{uuidID(), str("code", "code"), str("org_id", "orgId"), createdAt(), updatedAt()}
+	return []ent.Field{uuidID(), str("code", "code")}
 }
 
 func (UsedCodes) Edges() []ent.Edge {
@@ -261,8 +273,16 @@ type Customer struct{ ent.Schema }
 
 func (Customer) Annotations() []schema.Annotation { return table("Customer") }
 
+func (Customer) Mixin() []ent.Mixin {
+	return []ent.Mixin{
+		mixin.NewShortOrgMixin(),
+		mixin.SocialTimeMixin{},
+		mixin.SocialSoftDeleteMixin{},
+	}
+}
+
 func (Customer) Fields() []ent.Field {
-	return []ent.Field{uuidID(), str("name", "name"), str("org_id", "orgId"), createdAt(), updatedAt(), deletedAt()}
+	return []ent.Field{uuidID(), str("name", "name")}
 }
 
 func (Customer) Edges() []ent.Edge {

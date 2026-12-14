@@ -18,14 +18,14 @@ type UsedCodes struct {
 	config `json:"-"`
 	// ID of the ent.
 	ID string `json:"id,omitempty"`
-	// Code holds the value of the "code" field.
-	Code string `json:"code,omitempty"`
 	// OrgID holds the value of the "org_id" field.
 	OrgID string `json:"org_id,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
 	CreatedAt time.Time `json:"created_at,omitempty"`
 	// UpdatedAt holds the value of the "updated_at" field.
 	UpdatedAt time.Time `json:"updated_at,omitempty"`
+	// Code holds the value of the "code" field.
+	Code string `json:"code,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the UsedCodesQuery when eager-loading is set.
 	Edges        UsedCodesEdges `json:"edges"`
@@ -57,7 +57,7 @@ func (*UsedCodes) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case usedcodes.FieldID, usedcodes.FieldCode, usedcodes.FieldOrgID:
+		case usedcodes.FieldID, usedcodes.FieldOrgID, usedcodes.FieldCode:
 			values[i] = new(sql.NullString)
 		case usedcodes.FieldCreatedAt, usedcodes.FieldUpdatedAt:
 			values[i] = new(sql.NullTime)
@@ -82,12 +82,6 @@ func (_m *UsedCodes) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.ID = value.String
 			}
-		case usedcodes.FieldCode:
-			if value, ok := values[i].(*sql.NullString); !ok {
-				return fmt.Errorf("unexpected type %T for field code", values[i])
-			} else if value.Valid {
-				_m.Code = value.String
-			}
 		case usedcodes.FieldOrgID:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field org_id", values[i])
@@ -105,6 +99,12 @@ func (_m *UsedCodes) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field updated_at", values[i])
 			} else if value.Valid {
 				_m.UpdatedAt = value.Time
+			}
+		case usedcodes.FieldCode:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field code", values[i])
+			} else if value.Valid {
+				_m.Code = value.String
 			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
@@ -147,9 +147,6 @@ func (_m *UsedCodes) String() string {
 	var builder strings.Builder
 	builder.WriteString("UsedCodes(")
 	builder.WriteString(fmt.Sprintf("id=%v, ", _m.ID))
-	builder.WriteString("code=")
-	builder.WriteString(_m.Code)
-	builder.WriteString(", ")
 	builder.WriteString("org_id=")
 	builder.WriteString(_m.OrgID)
 	builder.WriteString(", ")
@@ -158,6 +155,9 @@ func (_m *UsedCodes) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("updated_at=")
 	builder.WriteString(_m.UpdatedAt.Format(time.ANSIC))
+	builder.WriteString(", ")
+	builder.WriteString("code=")
+	builder.WriteString(_m.Code)
 	builder.WriteByte(')')
 	return builder.String()
 }
@@ -168,10 +168,10 @@ func (_m *UsedCodes) String() string {
 func (_m *UsedCodes) MarshalJSON() ([]byte, error) {
 	w := newPrismaJSON()
 	w.field("id", _m.ID)
-	w.field("code", _m.Code)
 	w.field("orgId", _m.OrgID)
 	w.field("createdAt", _m.CreatedAt)
 	w.field("updatedAt", _m.UpdatedAt)
+	w.field("code", _m.Code)
 	if _m.Edges.loadedTypes[0] {
 		w.field("organization", _m.Edges.Organization)
 	}

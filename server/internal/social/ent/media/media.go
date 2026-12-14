@@ -5,6 +5,7 @@ package media
 import (
 	"time"
 
+	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 )
@@ -14,12 +15,6 @@ const (
 	Label = "media"
 	// FieldID holds the string denoting the id field in the database.
 	FieldID = "id"
-	// FieldName holds the string denoting the name field in the database.
-	FieldName = "name"
-	// FieldOriginalName holds the string denoting the original_name field in the database.
-	FieldOriginalName = "originalName"
-	// FieldPath holds the string denoting the path field in the database.
-	FieldPath = "path"
 	// FieldOrganizationID holds the string denoting the organization_id field in the database.
 	FieldOrganizationID = "organizationId"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
@@ -28,6 +23,12 @@ const (
 	FieldUpdatedAt = "updatedAt"
 	// FieldDeletedAt holds the string denoting the deleted_at field in the database.
 	FieldDeletedAt = "deletedAt"
+	// FieldName holds the string denoting the name field in the database.
+	FieldName = "name"
+	// FieldOriginalName holds the string denoting the original_name field in the database.
+	FieldOriginalName = "originalName"
+	// FieldPath holds the string denoting the path field in the database.
+	FieldPath = "path"
 	// FieldFileSize holds the string denoting the file_size field in the database.
 	FieldFileSize = "fileSize"
 	// FieldType holds the string denoting the type field in the database.
@@ -85,13 +86,13 @@ const (
 // Columns holds all SQL columns for media fields.
 var Columns = []string{
 	FieldID,
-	FieldName,
-	FieldOriginalName,
-	FieldPath,
 	FieldOrganizationID,
 	FieldCreatedAt,
 	FieldUpdatedAt,
 	FieldDeletedAt,
+	FieldName,
+	FieldOriginalName,
+	FieldPath,
 	FieldFileSize,
 	FieldType,
 	FieldThumbnail,
@@ -111,7 +112,13 @@ func ValidColumn(column string) bool {
 	return false
 }
 
+// Note that the variables below are initialized by the runtime
+// package on the initialization of the application. Therefore,
+// it should be imported in the main as follows:
+//
+//	import _ "github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/runtime"
 var (
+	Hooks [3]ent.Hook
 	// DefaultCreatedAt holds the default value on creation for the "created_at" field.
 	DefaultCreatedAt func() time.Time
 	// DefaultUpdatedAt holds the default value on creation for the "updated_at" field.
@@ -136,21 +143,6 @@ func ByID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldID, opts...).ToFunc()
 }
 
-// ByName orders the results by the name field.
-func ByName(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldName, opts...).ToFunc()
-}
-
-// ByOriginalName orders the results by the original_name field.
-func ByOriginalName(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldOriginalName, opts...).ToFunc()
-}
-
-// ByPath orders the results by the path field.
-func ByPath(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldPath, opts...).ToFunc()
-}
-
 // ByOrganizationID orders the results by the organization_id field.
 func ByOrganizationID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldOrganizationID, opts...).ToFunc()
@@ -169,6 +161,21 @@ func ByUpdatedAt(opts ...sql.OrderTermOption) OrderOption {
 // ByDeletedAt orders the results by the deleted_at field.
 func ByDeletedAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldDeletedAt, opts...).ToFunc()
+}
+
+// ByName orders the results by the name field.
+func ByName(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldName, opts...).ToFunc()
+}
+
+// ByOriginalName orders the results by the original_name field.
+func ByOriginalName(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldOriginalName, opts...).ToFunc()
+}
+
+// ByPath orders the results by the path field.
+func ByPath(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldPath, opts...).ToFunc()
 }
 
 // ByFileSize orders the results by the file_size field.

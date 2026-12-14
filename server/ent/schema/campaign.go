@@ -8,6 +8,7 @@ import (
 	"entgo.io/ent/schema"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/schema/mixin"
 )
 
 // Campaign is the canonical product campaign in the shared public schema.
@@ -17,10 +18,16 @@ func (Campaign) Annotations() []schema.Annotation {
 	return []schema.Annotation{entsql.Annotation{Table: "campaign"}}
 }
 
+func (Campaign) Mixin() []ent.Mixin {
+	return []ent.Mixin{
+		mixin.TenantMixin{},
+		mixin.TimeMixin{},
+	}
+}
+
 func (Campaign) Fields() []ent.Field {
 	return []ent.Field{
 		field.String("id").StorageKey("id").Immutable(),
-		field.String("organization_id").StorageKey("organizationId").Immutable(),
 		field.String("name").StorageKey("name"),
 		field.String("objective").StorageKey("objective"),
 		field.String("audience").StorageKey("audience").Optional().Nillable(),
@@ -32,8 +39,6 @@ func (Campaign) Fields() []ent.Field {
 		field.String("created_by_user_id").StorageKey("createdByUserId").Optional().Nillable(),
 		// The caller's Idempotency-Key: a retried create returns this campaign.
 		field.String("idempotency_key").StorageKey("idempotencyKey").Optional().Nillable().Immutable(),
-		field.Time("created_at").StorageKey("createdAt").Default(time.Now).Immutable(),
-		field.Time("updated_at").StorageKey("updatedAt").Default(time.Now).UpdateDefault(time.Now),
 	}
 }
 

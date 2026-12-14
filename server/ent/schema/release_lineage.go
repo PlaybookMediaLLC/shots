@@ -8,6 +8,7 @@ import (
 	"entgo.io/ent/schema"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/schema/mixin"
 )
 
 // ReleaseLineage retains each explicit source-to-destination grouping decision.
@@ -15,6 +16,10 @@ type ReleaseLineage struct{ ent.Schema }
 
 func (ReleaseLineage) Annotations() []schema.Annotation {
 	return []schema.Annotation{entsql.Annotation{Table: "platform_release_lineage"}}
+}
+
+func (ReleaseLineage) Mixin() []ent.Mixin {
+	return []ent.Mixin{mixin.ImmutableMixin{AllowDelete: true}}
 }
 
 func (ReleaseLineage) Fields() []ent.Field {
@@ -46,6 +51,10 @@ type ReleaseLineageBinding struct{ ent.Schema }
 
 func (ReleaseLineageBinding) Annotations() []schema.Annotation {
 	return []schema.Annotation{entsql.Annotation{Table: "platform_release_lineage_binding"}}
+}
+
+func (ReleaseLineageBinding) Mixin() []ent.Mixin {
+	return []ent.Mixin{mixin.ImmutableMixin{AllowDelete: true}}
 }
 
 func (ReleaseLineageBinding) Fields() []ent.Field {

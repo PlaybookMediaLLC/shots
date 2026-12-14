@@ -616,6 +616,8 @@ var (
 	CampaignColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
 		{Name: "organizationId", Type: field.TypeString},
+		{Name: "createdAt", Type: field.TypeTime},
+		{Name: "updatedAt", Type: field.TypeTime},
 		{Name: "name", Type: field.TypeString},
 		{Name: "objective", Type: field.TypeString},
 		{Name: "audience", Type: field.TypeString, Nullable: true},
@@ -626,8 +628,6 @@ var (
 		{Name: "productSurfaceId", Type: field.TypeString, Nullable: true},
 		{Name: "createdByUserId", Type: field.TypeString, Nullable: true},
 		{Name: "idempotencyKey", Type: field.TypeString, Nullable: true},
-		{Name: "createdAt", Type: field.TypeTime},
-		{Name: "updatedAt", Type: field.TypeTime},
 	}
 	// CampaignTable holds the schema information for the "campaign" table.
 	CampaignTable = &schema.Table{
@@ -638,22 +638,22 @@ var (
 			{
 				Name:    "campaign_organizationId_idempotencyKey",
 				Unique:  true,
-				Columns: []*schema.Column{CampaignColumns[1], CampaignColumns[11]},
+				Columns: []*schema.Column{CampaignColumns[1], CampaignColumns[13]},
 			},
 			{
 				Name:    "campaign_organizationId_createdAt",
 				Unique:  false,
-				Columns: []*schema.Column{CampaignColumns[1], CampaignColumns[12]},
+				Columns: []*schema.Column{CampaignColumns[1], CampaignColumns[2]},
 			},
 			{
 				Name:    "campaign_organizationId_releaseId",
 				Unique:  false,
-				Columns: []*schema.Column{CampaignColumns[1], CampaignColumns[8]},
+				Columns: []*schema.Column{CampaignColumns[1], CampaignColumns[10]},
 			},
 			{
 				Name:    "campaign_organizationId_productSurfaceId",
 				Unique:  false,
-				Columns: []*schema.Column{CampaignColumns[1], CampaignColumns[9]},
+				Columns: []*schema.Column{CampaignColumns[1], CampaignColumns[11]},
 			},
 		},
 	}
@@ -1595,6 +1595,8 @@ var (
 	ContentDraftColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
 		{Name: "organizationId", Type: field.TypeString},
+		{Name: "createdAt", Type: field.TypeTime},
+		{Name: "updatedAt", Type: field.TypeTime},
 		{Name: "title", Type: field.TypeString},
 		{Name: "body", Type: field.TypeJSON},
 		{Name: "plainText", Type: field.TypeString},
@@ -1635,8 +1637,6 @@ var (
 		{Name: "collabState", Type: field.TypeBytes, Nullable: true},
 		{Name: "createdByUserId", Type: field.TypeString, Nullable: true},
 		{Name: "updatedByUserId", Type: field.TypeString, Nullable: true},
-		{Name: "createdAt", Type: field.TypeTime},
-		{Name: "updatedAt", Type: field.TypeTime},
 	}
 	// ContentDraftTable holds the schema information for the "content_draft" table.
 	ContentDraftTable = &schema.Table{
@@ -1647,17 +1647,17 @@ var (
 			{
 				Name:    "contentdraft_organizationId_updatedAt",
 				Unique:  false,
-				Columns: []*schema.Column{ContentDraftColumns[1], ContentDraftColumns[43]},
+				Columns: []*schema.Column{ContentDraftColumns[1], ContentDraftColumns[3]},
 			},
 			{
 				Name:    "contentdraft_socialSetId_updatedAt",
 				Unique:  false,
-				Columns: []*schema.Column{ContentDraftColumns[18], ContentDraftColumns[43]},
+				Columns: []*schema.Column{ContentDraftColumns[20], ContentDraftColumns[3]},
 			},
 			{
 				Name:    "contentdraft_organizationId_campaignId",
 				Unique:  false,
-				Columns: []*schema.Column{ContentDraftColumns[1], ContentDraftColumns[35]},
+				Columns: []*schema.Column{ContentDraftColumns[1], ContentDraftColumns[37]},
 			},
 		},
 	}
@@ -5451,6 +5451,8 @@ var (
 	ScheduledPostColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
 		{Name: "organizationId", Type: field.TypeString},
+		{Name: "createdAt", Type: field.TypeTime},
+		{Name: "updatedAt", Type: field.TypeTime},
 		{Name: "variantId", Type: field.TypeString, Nullable: true},
 		{Name: "contentDraftId", Type: field.TypeString, Nullable: true},
 		{Name: "assetId", Type: field.TypeString, Nullable: true},
@@ -5483,8 +5485,6 @@ var (
 		{Name: "approvedByUserId", Type: field.TypeString, Nullable: true},
 		{Name: "approvedVersion", Type: field.TypeInt, Nullable: true},
 		{Name: "xLinksStrippedCount", Type: field.TypeInt, Default: 0},
-		{Name: "createdAt", Type: field.TypeTime},
-		{Name: "updatedAt", Type: field.TypeTime},
 		{Name: "channelConnectionId", Type: field.TypeString},
 	}
 	// ScheduledPostTable holds the schema information for the "scheduled_post" table.
@@ -5504,22 +5504,22 @@ var (
 			{
 				Name:    "scheduledpost_channelConnectionId_idempotencyKey",
 				Unique:  true,
-				Columns: []*schema.Column{ScheduledPostColumns[36], ScheduledPostColumns[20]},
+				Columns: []*schema.Column{ScheduledPostColumns[36], ScheduledPostColumns[22]},
 			},
 			{
 				Name:    "scheduledpost_organizationId_status_scheduledFor",
 				Unique:  false,
-				Columns: []*schema.Column{ScheduledPostColumns[1], ScheduledPostColumns[18], ScheduledPostColumns[17]},
+				Columns: []*schema.Column{ScheduledPostColumns[1], ScheduledPostColumns[20], ScheduledPostColumns[19]},
 			},
 			{
 				Name:    "scheduledpost_status_updatedAt",
 				Unique:  false,
-				Columns: []*schema.Column{ScheduledPostColumns[18], ScheduledPostColumns[35]},
+				Columns: []*schema.Column{ScheduledPostColumns[20], ScheduledPostColumns[3]},
 			},
 			{
 				Name:    "scheduledpost_contentDraftId",
 				Unique:  false,
-				Columns: []*schema.Column{ScheduledPostColumns[3]},
+				Columns: []*schema.Column{ScheduledPostColumns[5]},
 			},
 		},
 	}
@@ -6592,11 +6592,11 @@ var (
 	WorkspaceCreditGrantColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
 		{Name: "organizationId", Type: field.TypeString},
+		{Name: "createdAt", Type: field.TypeTime},
 		{Name: "provider", Type: field.TypeString},
 		{Name: "reference", Type: field.TypeString},
 		{Name: "credits", Type: field.TypeInt},
 		{Name: "remaining", Type: field.TypeInt},
-		{Name: "createdAt", Type: field.TypeTime},
 	}
 	// WorkspaceCreditGrantTable holds the schema information for the "workspace_credit_grant" table.
 	WorkspaceCreditGrantTable = &schema.Table{
@@ -6607,12 +6607,12 @@ var (
 			{
 				Name:    "workspacecreditgrant_provider_reference",
 				Unique:  true,
-				Columns: []*schema.Column{WorkspaceCreditGrantColumns[2], WorkspaceCreditGrantColumns[3]},
+				Columns: []*schema.Column{WorkspaceCreditGrantColumns[3], WorkspaceCreditGrantColumns[4]},
 			},
 			{
 				Name:    "workspacecreditgrant_organizationId_createdAt",
 				Unique:  false,
-				Columns: []*schema.Column{WorkspaceCreditGrantColumns[1], WorkspaceCreditGrantColumns[6]},
+				Columns: []*schema.Column{WorkspaceCreditGrantColumns[1], WorkspaceCreditGrantColumns[2]},
 			},
 		},
 	}

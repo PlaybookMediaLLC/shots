@@ -13,6 +13,8 @@ import (
 	entsql "entgo.io/ent/dialect/sql"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
 	_ "github.com/PlaybookMediaLLC/screenshot-studio/services/ent/runtime"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database/hooks"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database/interceptors"
 	socialdatabase "github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/database"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/telemetry"
 	"github.com/jackc/pgx/v5"
@@ -214,10 +216,14 @@ func WithInterceptors(interceptors ...ent.Interceptor) ClientOption {
 
 // DefaultClientOptions returns the canonical runtime options applied to every
 // platform *ent.Client built via NewClient (production servers, workers, and
-// test harnesses). Runtime telemetry, tenant, and limit hooks/interceptors are
-// wired here so every client executes the exact same middleware stack.
+// test harnesses). Runtime telemetry, tenant, immutability, hygiene, SSRF,
+// transition, soft-delete, and limit hooks/interceptors are wired here so every
+// client executes the exact same middleware stack.
 func DefaultClientOptions() []ClientOption {
-	return nil
+	return []ClientOption{
+		WithHooks(hooks.DefaultHooks()...),
+		WithInterceptors(interceptors.DefaultInterceptors()...),
+	}
 }
 
 // NewClient constructs the canonical platform *ent.Client for driver so

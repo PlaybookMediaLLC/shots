@@ -33,6 +33,34 @@ func (_c *ScheduledPostCreate) SetOrganizationID(v string) *ScheduledPostCreate 
 	return _c
 }
 
+// SetCreatedAt sets the "created_at" field.
+func (_c *ScheduledPostCreate) SetCreatedAt(v time.Time) *ScheduledPostCreate {
+	_c.mutation.SetCreatedAt(v)
+	return _c
+}
+
+// SetNillableCreatedAt sets the "created_at" field if the given value is not nil.
+func (_c *ScheduledPostCreate) SetNillableCreatedAt(v *time.Time) *ScheduledPostCreate {
+	if v != nil {
+		_c.SetCreatedAt(*v)
+	}
+	return _c
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (_c *ScheduledPostCreate) SetUpdatedAt(v time.Time) *ScheduledPostCreate {
+	_c.mutation.SetUpdatedAt(v)
+	return _c
+}
+
+// SetNillableUpdatedAt sets the "updated_at" field if the given value is not nil.
+func (_c *ScheduledPostCreate) SetNillableUpdatedAt(v *time.Time) *ScheduledPostCreate {
+	if v != nil {
+		_c.SetUpdatedAt(*v)
+	}
+	return _c
+}
+
 // SetVariantID sets the "variant_id" field.
 func (_c *ScheduledPostCreate) SetVariantID(v string) *ScheduledPostCreate {
 	_c.mutation.SetVariantID(v)
@@ -439,34 +467,6 @@ func (_c *ScheduledPostCreate) SetNillableXLinksStrippedCount(v *int) *Scheduled
 	return _c
 }
 
-// SetCreatedAt sets the "created_at" field.
-func (_c *ScheduledPostCreate) SetCreatedAt(v time.Time) *ScheduledPostCreate {
-	_c.mutation.SetCreatedAt(v)
-	return _c
-}
-
-// SetNillableCreatedAt sets the "created_at" field if the given value is not nil.
-func (_c *ScheduledPostCreate) SetNillableCreatedAt(v *time.Time) *ScheduledPostCreate {
-	if v != nil {
-		_c.SetCreatedAt(*v)
-	}
-	return _c
-}
-
-// SetUpdatedAt sets the "updated_at" field.
-func (_c *ScheduledPostCreate) SetUpdatedAt(v time.Time) *ScheduledPostCreate {
-	_c.mutation.SetUpdatedAt(v)
-	return _c
-}
-
-// SetNillableUpdatedAt sets the "updated_at" field if the given value is not nil.
-func (_c *ScheduledPostCreate) SetNillableUpdatedAt(v *time.Time) *ScheduledPostCreate {
-	if v != nil {
-		_c.SetUpdatedAt(*v)
-	}
-	return _c
-}
-
 // SetID sets the "id" field.
 func (_c *ScheduledPostCreate) SetID(v string) *ScheduledPostCreate {
 	_c.mutation.SetID(v)
@@ -500,7 +500,9 @@ func (_c *ScheduledPostCreate) Mutation() *ScheduledPostMutation {
 
 // Save creates the ScheduledPost in the database.
 func (_c *ScheduledPostCreate) Save(ctx context.Context) (*ScheduledPost, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -527,7 +529,21 @@ func (_c *ScheduledPostCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *ScheduledPostCreate) defaults() {
+func (_c *ScheduledPostCreate) defaults() error {
+	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if scheduledpost.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized scheduledpost.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
+		v := scheduledpost.DefaultCreatedAt()
+		_c.mutation.SetCreatedAt(v)
+	}
+	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if scheduledpost.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized scheduledpost.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
+		v := scheduledpost.DefaultUpdatedAt()
+		_c.mutation.SetUpdatedAt(v)
+	}
 	if _, ok := _c.mutation.Status(); !ok {
 		v := scheduledpost.DefaultStatus
 		_c.mutation.SetStatus(v)
@@ -536,20 +552,19 @@ func (_c *ScheduledPostCreate) defaults() {
 		v := scheduledpost.DefaultXLinksStrippedCount
 		_c.mutation.SetXLinksStrippedCount(v)
 	}
-	if _, ok := _c.mutation.CreatedAt(); !ok {
-		v := scheduledpost.DefaultCreatedAt()
-		_c.mutation.SetCreatedAt(v)
-	}
-	if _, ok := _c.mutation.UpdatedAt(); !ok {
-		v := scheduledpost.DefaultUpdatedAt()
-		_c.mutation.SetUpdatedAt(v)
-	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
 func (_c *ScheduledPostCreate) check() error {
 	if _, ok := _c.mutation.OrganizationID(); !ok {
 		return &ValidationError{Name: "organization_id", err: errors.New(`ent: missing required field "ScheduledPost.organization_id"`)}
+	}
+	if _, ok := _c.mutation.CreatedAt(); !ok {
+		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "ScheduledPost.created_at"`)}
+	}
+	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		return &ValidationError{Name: "updated_at", err: errors.New(`ent: missing required field "ScheduledPost.updated_at"`)}
 	}
 	if _, ok := _c.mutation.ChannelConnectionID(); !ok {
 		return &ValidationError{Name: "channel_connection_id", err: errors.New(`ent: missing required field "ScheduledPost.channel_connection_id"`)}
@@ -583,12 +598,6 @@ func (_c *ScheduledPostCreate) check() error {
 	}
 	if _, ok := _c.mutation.XLinksStrippedCount(); !ok {
 		return &ValidationError{Name: "x_links_stripped_count", err: errors.New(`ent: missing required field "ScheduledPost.x_links_stripped_count"`)}
-	}
-	if _, ok := _c.mutation.CreatedAt(); !ok {
-		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "ScheduledPost.created_at"`)}
-	}
-	if _, ok := _c.mutation.UpdatedAt(); !ok {
-		return &ValidationError{Name: "updated_at", err: errors.New(`ent: missing required field "ScheduledPost.updated_at"`)}
 	}
 	if len(_c.mutation.ChannelConnectionIDs()) == 0 {
 		return &ValidationError{Name: "channel_connection", err: errors.New(`ent: missing required edge "ScheduledPost.channel_connection"`)}
@@ -632,6 +641,14 @@ func (_c *ScheduledPostCreate) createSpec() (*ScheduledPost, *sqlgraph.CreateSpe
 	if value, ok := _c.mutation.OrganizationID(); ok {
 		_spec.SetField(scheduledpost.FieldOrganizationID, field.TypeString, value)
 		_node.OrganizationID = value
+	}
+	if value, ok := _c.mutation.CreatedAt(); ok {
+		_spec.SetField(scheduledpost.FieldCreatedAt, field.TypeTime, value)
+		_node.CreatedAt = value
+	}
+	if value, ok := _c.mutation.UpdatedAt(); ok {
+		_spec.SetField(scheduledpost.FieldUpdatedAt, field.TypeTime, value)
+		_node.UpdatedAt = value
 	}
 	if value, ok := _c.mutation.VariantID(); ok {
 		_spec.SetField(scheduledpost.FieldVariantID, field.TypeString, value)
@@ -761,14 +778,6 @@ func (_c *ScheduledPostCreate) createSpec() (*ScheduledPost, *sqlgraph.CreateSpe
 		_spec.SetField(scheduledpost.FieldXLinksStrippedCount, field.TypeInt, value)
 		_node.XLinksStrippedCount = value
 	}
-	if value, ok := _c.mutation.CreatedAt(); ok {
-		_spec.SetField(scheduledpost.FieldCreatedAt, field.TypeTime, value)
-		_node.CreatedAt = value
-	}
-	if value, ok := _c.mutation.UpdatedAt(); ok {
-		_spec.SetField(scheduledpost.FieldUpdatedAt, field.TypeTime, value)
-		_node.UpdatedAt = value
-	}
 	if nodes := _c.mutation.ChannelConnectionIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.M2O,
@@ -853,6 +862,18 @@ type (
 		*sql.UpdateSet
 	}
 )
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *ScheduledPostUpsert) SetUpdatedAt(v time.Time) *ScheduledPostUpsert {
+	u.Set(scheduledpost.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *ScheduledPostUpsert) UpdateUpdatedAt() *ScheduledPostUpsert {
+	u.SetExcluded(scheduledpost.FieldUpdatedAt)
+	return u
+}
 
 // SetThreadProgress sets the "thread_progress" field.
 func (u *ScheduledPostUpsert) SetThreadProgress(v postoptions.ThreadProgress) *ScheduledPostUpsert {
@@ -1052,18 +1073,6 @@ func (u *ScheduledPostUpsert) AddXLinksStrippedCount(v int) *ScheduledPostUpsert
 	return u
 }
 
-// SetUpdatedAt sets the "updated_at" field.
-func (u *ScheduledPostUpsert) SetUpdatedAt(v time.Time) *ScheduledPostUpsert {
-	u.Set(scheduledpost.FieldUpdatedAt, v)
-	return u
-}
-
-// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
-func (u *ScheduledPostUpsert) UpdateUpdatedAt() *ScheduledPostUpsert {
-	u.SetExcluded(scheduledpost.FieldUpdatedAt)
-	return u
-}
-
 // UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
 // Using this option is equivalent to using:
 //
@@ -1083,6 +1092,9 @@ func (u *ScheduledPostUpsertOne) UpdateNewValues() *ScheduledPostUpsertOne {
 		}
 		if _, exists := u.create.mutation.OrganizationID(); exists {
 			s.SetIgnore(scheduledpost.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(scheduledpost.FieldCreatedAt)
 		}
 		if _, exists := u.create.mutation.VariantID(); exists {
 			s.SetIgnore(scheduledpost.FieldVariantID)
@@ -1147,9 +1159,6 @@ func (u *ScheduledPostUpsertOne) UpdateNewValues() *ScheduledPostUpsertOne {
 		if _, exists := u.create.mutation.ApprovedVersion(); exists {
 			s.SetIgnore(scheduledpost.FieldApprovedVersion)
 		}
-		if _, exists := u.create.mutation.CreatedAt(); exists {
-			s.SetIgnore(scheduledpost.FieldCreatedAt)
-		}
 	}))
 	return u
 }
@@ -1179,6 +1188,20 @@ func (u *ScheduledPostUpsertOne) Update(set func(*ScheduledPostUpsert)) *Schedul
 		set(&ScheduledPostUpsert{UpdateSet: update})
 	}))
 	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *ScheduledPostUpsertOne) SetUpdatedAt(v time.Time) *ScheduledPostUpsertOne {
+	return u.Update(func(s *ScheduledPostUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *ScheduledPostUpsertOne) UpdateUpdatedAt() *ScheduledPostUpsertOne {
+	return u.Update(func(s *ScheduledPostUpsert) {
+		s.UpdateUpdatedAt()
+	})
 }
 
 // SetThreadProgress sets the "thread_progress" field.
@@ -1412,20 +1435,6 @@ func (u *ScheduledPostUpsertOne) UpdateXLinksStrippedCount() *ScheduledPostUpser
 	})
 }
 
-// SetUpdatedAt sets the "updated_at" field.
-func (u *ScheduledPostUpsertOne) SetUpdatedAt(v time.Time) *ScheduledPostUpsertOne {
-	return u.Update(func(s *ScheduledPostUpsert) {
-		s.SetUpdatedAt(v)
-	})
-}
-
-// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
-func (u *ScheduledPostUpsertOne) UpdateUpdatedAt() *ScheduledPostUpsertOne {
-	return u.Update(func(s *ScheduledPostUpsert) {
-		s.UpdateUpdatedAt()
-	})
-}
-
 // Exec executes the query.
 func (u *ScheduledPostUpsertOne) Exec(ctx context.Context) error {
 	if len(u.create.conflict) == 0 {
@@ -1612,6 +1621,9 @@ func (u *ScheduledPostUpsertBulk) UpdateNewValues() *ScheduledPostUpsertBulk {
 			if _, exists := b.mutation.OrganizationID(); exists {
 				s.SetIgnore(scheduledpost.FieldOrganizationID)
 			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(scheduledpost.FieldCreatedAt)
+			}
 			if _, exists := b.mutation.VariantID(); exists {
 				s.SetIgnore(scheduledpost.FieldVariantID)
 			}
@@ -1675,9 +1687,6 @@ func (u *ScheduledPostUpsertBulk) UpdateNewValues() *ScheduledPostUpsertBulk {
 			if _, exists := b.mutation.ApprovedVersion(); exists {
 				s.SetIgnore(scheduledpost.FieldApprovedVersion)
 			}
-			if _, exists := b.mutation.CreatedAt(); exists {
-				s.SetIgnore(scheduledpost.FieldCreatedAt)
-			}
 		}
 	}))
 	return u
@@ -1708,6 +1717,20 @@ func (u *ScheduledPostUpsertBulk) Update(set func(*ScheduledPostUpsert)) *Schedu
 		set(&ScheduledPostUpsert{UpdateSet: update})
 	}))
 	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *ScheduledPostUpsertBulk) SetUpdatedAt(v time.Time) *ScheduledPostUpsertBulk {
+	return u.Update(func(s *ScheduledPostUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *ScheduledPostUpsertBulk) UpdateUpdatedAt() *ScheduledPostUpsertBulk {
+	return u.Update(func(s *ScheduledPostUpsert) {
+		s.UpdateUpdatedAt()
+	})
 }
 
 // SetThreadProgress sets the "thread_progress" field.
@@ -1938,20 +1961,6 @@ func (u *ScheduledPostUpsertBulk) AddXLinksStrippedCount(v int) *ScheduledPostUp
 func (u *ScheduledPostUpsertBulk) UpdateXLinksStrippedCount() *ScheduledPostUpsertBulk {
 	return u.Update(func(s *ScheduledPostUpsert) {
 		s.UpdateXLinksStrippedCount()
-	})
-}
-
-// SetUpdatedAt sets the "updated_at" field.
-func (u *ScheduledPostUpsertBulk) SetUpdatedAt(v time.Time) *ScheduledPostUpsertBulk {
-	return u.Update(func(s *ScheduledPostUpsert) {
-		s.SetUpdatedAt(v)
-	})
-}
-
-// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
-func (u *ScheduledPostUpsertBulk) UpdateUpdatedAt() *ScheduledPostUpsertBulk {
-	return u.Update(func(s *ScheduledPostUpsert) {
-		s.UpdateUpdatedAt()
 	})
 }
 

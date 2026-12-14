@@ -119,7 +119,9 @@ func (_c *ClaimSupportCreate) Mutation() *ClaimSupportMutation {
 
 // Save creates the ClaimSupport in the database.
 func (_c *ClaimSupportCreate) Save(ctx context.Context) (*ClaimSupport, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -146,15 +148,19 @@ func (_c *ClaimSupportCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *ClaimSupportCreate) defaults() {
+func (_c *ClaimSupportCreate) defaults() error {
 	if _, ok := _c.mutation.ExclusionReason(); !ok {
 		v := claimsupport.DefaultExclusionReason
 		_c.mutation.SetExclusionReason(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if claimsupport.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized claimsupport.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := claimsupport.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

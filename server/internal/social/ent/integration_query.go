@@ -560,12 +560,12 @@ func (_q *IntegrationQuery) WithWebhooks(opts ...func(*IntegrationsWebhooksQuery
 // Example:
 //
 //	var v []struct {
-//		InternalID string `json:"internal_id,omitempty"`
+//		OrganizationID string `json:"organization_id,omitempty"`
 //		Count int `json:"count,omitempty"`
 //	}
 //
 //	client.Integration.Query().
-//		GroupBy(integration.FieldInternalID).
+//		GroupBy(integration.FieldOrganizationID).
 //		Aggregate(ent.Count()).
 //		Scan(ctx, &v)
 func (_q *IntegrationQuery) GroupBy(field string, fields ...string) *IntegrationGroupBy {
@@ -583,11 +583,11 @@ func (_q *IntegrationQuery) GroupBy(field string, fields ...string) *Integration
 // Example:
 //
 //	var v []struct {
-//		InternalID string `json:"internal_id,omitempty"`
+//		OrganizationID string `json:"organization_id,omitempty"`
 //	}
 //
 //	client.Integration.Query().
-//		Select(integration.FieldInternalID).
+//		Select(integration.FieldOrganizationID).
 //		Scan(ctx, &v)
 func (_q *IntegrationQuery) Select(fields ...string) *IntegrationSelect {
 	_q.ctx.Fields = append(_q.ctx.Fields, fields...)

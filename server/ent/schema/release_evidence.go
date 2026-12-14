@@ -1,13 +1,15 @@
 package schema
 
 import (
+	"time"
+
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/entsql"
 	"entgo.io/ent/schema"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/schema/mixin"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/releasefacts"
-	"time"
 )
 
 type EvidenceSource struct{ ent.Schema }
@@ -92,6 +94,10 @@ func (ReleaseEvidence) Annotations() []schema.Annotation {
 	return []schema.Annotation{entsql.Annotation{Table: "platform_release_evidence"}}
 }
 
+func (ReleaseEvidence) Mixin() []ent.Mixin {
+	return []ent.Mixin{mixin.ImmutableMixin{AllowDelete: true}}
+}
+
 func (ReleaseEvidence) Fields() []ent.Field {
 	return []ent.Field{
 		field.String("id").StorageKey("id").Immutable(),
@@ -117,6 +123,10 @@ type EvidenceClearance struct{ ent.Schema }
 
 func (EvidenceClearance) Annotations() []schema.Annotation {
 	return []schema.Annotation{entsql.Annotation{Table: "platform_evidence_clearance"}}
+}
+
+func (EvidenceClearance) Mixin() []ent.Mixin {
+	return []ent.Mixin{mixin.ImmutableMixin{AllowDelete: true}}
 }
 
 func (EvidenceClearance) Fields() []ent.Field {
@@ -171,6 +181,10 @@ func (ReleaseClaimVersion) Annotations() []schema.Annotation {
 	return []schema.Annotation{entsql.Annotation{Table: "platform_release_claim_version"}}
 }
 
+func (ReleaseClaimVersion) Mixin() []ent.Mixin {
+	return []ent.Mixin{mixin.ImmutableMixin{AllowDelete: true}}
+}
+
 func (ReleaseClaimVersion) Fields() []ent.Field {
 	return []ent.Field{
 		field.String("id").StorageKey("id").Immutable(),
@@ -203,6 +217,10 @@ func (ClaimSupportSet) Annotations() []schema.Annotation {
 	return []schema.Annotation{entsql.Annotation{Table: "platform_claim_support_set"}}
 }
 
+func (ClaimSupportSet) Mixin() []ent.Mixin {
+	return []ent.Mixin{mixin.ImmutableMixin{AllowDelete: true}}
+}
+
 func (ClaimSupportSet) Fields() []ent.Field {
 	return []ent.Field{
 		field.String("id").StorageKey("id").Immutable(),
@@ -231,6 +249,10 @@ type ClaimSupport struct{ ent.Schema }
 
 func (ClaimSupport) Annotations() []schema.Annotation {
 	return []schema.Annotation{entsql.Annotation{Table: "platform_claim_support"}}
+}
+
+func (ClaimSupport) Mixin() []ent.Mixin {
+	return []ent.Mixin{mixin.ImmutableMixin{AllowDelete: true}}
 }
 
 func (ClaimSupport) Fields() []ent.Field {
@@ -265,6 +287,10 @@ func (ClaimVerification) Annotations() []schema.Annotation {
 	return []schema.Annotation{entsql.Annotation{Table: "platform_claim_verification"}}
 }
 
+func (ClaimVerification) Mixin() []ent.Mixin {
+	return []ent.Mixin{mixin.ImmutableMixin{AllowDelete: true}}
+}
+
 func (ClaimVerification) Fields() []ent.Field {
 	return []ent.Field{
 		field.String("id").StorageKey("id").Immutable(),
@@ -297,6 +323,10 @@ type ClaimPathBinding struct{ ent.Schema }
 
 func (ClaimPathBinding) Annotations() []schema.Annotation {
 	return []schema.Annotation{entsql.Annotation{Table: "platform_claim_path_binding"}}
+}
+
+func (ClaimPathBinding) Mixin() []ent.Mixin {
+	return []ent.Mixin{mixin.ImmutableMixin{AllowDelete: true}}
 }
 
 func (ClaimPathBinding) Fields() []ent.Field {

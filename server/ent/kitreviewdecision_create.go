@@ -158,7 +158,9 @@ func (_c *KitReviewDecisionCreate) Mutation() *KitReviewDecisionMutation {
 
 // Save creates the KitReviewDecision in the database.
 func (_c *KitReviewDecisionCreate) Save(ctx context.Context) (*KitReviewDecision, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -185,7 +187,7 @@ func (_c *KitReviewDecisionCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *KitReviewDecisionCreate) defaults() {
+func (_c *KitReviewDecisionCreate) defaults() error {
 	if _, ok := _c.mutation.AssertionsConfirmed(); !ok {
 		v := kitreviewdecision.DefaultAssertionsConfirmed
 		_c.mutation.SetAssertionsConfirmed(v)
@@ -199,9 +201,13 @@ func (_c *KitReviewDecisionCreate) defaults() {
 		_c.mutation.SetAudienceConfirmed(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if kitreviewdecision.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized kitreviewdecision.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := kitreviewdecision.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

@@ -23,6 +23,10 @@ type ScheduledPost struct {
 	ID string `json:"id,omitempty"`
 	// OrganizationID holds the value of the "organization_id" field.
 	OrganizationID string `json:"organization_id,omitempty"`
+	// CreatedAt holds the value of the "created_at" field.
+	CreatedAt time.Time `json:"created_at,omitempty"`
+	// UpdatedAt holds the value of the "updated_at" field.
+	UpdatedAt time.Time `json:"updated_at,omitempty"`
 	// VariantID holds the value of the "variant_id" field.
 	VariantID *string `json:"variant_id,omitempty"`
 	// ContentDraftID holds the value of the "content_draft_id" field.
@@ -89,10 +93,6 @@ type ScheduledPost struct {
 	ApprovedVersion *int `json:"approved_version,omitempty"`
 	// XLinksStrippedCount holds the value of the "x_links_stripped_count" field.
 	XLinksStrippedCount int `json:"x_links_stripped_count,omitempty"`
-	// CreatedAt holds the value of the "created_at" field.
-	CreatedAt time.Time `json:"created_at,omitempty"`
-	// UpdatedAt holds the value of the "updated_at" field.
-	UpdatedAt time.Time `json:"updated_at,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the ScheduledPostQuery when eager-loading is set.
 	Edges        ScheduledPostEdges `json:"edges"`
@@ -142,7 +142,7 @@ func (*ScheduledPost) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullInt64)
 		case scheduledpost.FieldID, scheduledpost.FieldOrganizationID, scheduledpost.FieldVariantID, scheduledpost.FieldContentDraftID, scheduledpost.FieldAssetID, scheduledpost.FieldReplyTo, scheduledpost.FieldRemotePostID, scheduledpost.FieldChannelConnectionID, scheduledpost.FieldStatus, scheduledpost.FieldCaption, scheduledpost.FieldIdempotencyKey, scheduledpost.FieldTriggerRunID, scheduledpost.FieldSocialSetID, scheduledpost.FieldScheduleMode, scheduledpost.FieldScheduleTimeZone, scheduledpost.FieldScheduleIntent, scheduledpost.FieldPublishGroupID, scheduledpost.FieldFailureCode, scheduledpost.FieldScheduledByUserID, scheduledpost.FieldApprovedByUserID:
 			values[i] = new(sql.NullString)
-		case scheduledpost.FieldPublishedAt, scheduledpost.FieldDeletedAt, scheduledpost.FieldMetricsAt, scheduledpost.FieldScheduledFor, scheduledpost.FieldSlotAt, scheduledpost.FieldCreatedAt, scheduledpost.FieldUpdatedAt:
+		case scheduledpost.FieldCreatedAt, scheduledpost.FieldUpdatedAt, scheduledpost.FieldPublishedAt, scheduledpost.FieldDeletedAt, scheduledpost.FieldMetricsAt, scheduledpost.FieldScheduledFor, scheduledpost.FieldSlotAt:
 			values[i] = new(sql.NullTime)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -170,6 +170,18 @@ func (_m *ScheduledPost) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field organization_id", values[i])
 			} else if value.Valid {
 				_m.OrganizationID = value.String
+			}
+		case scheduledpost.FieldCreatedAt:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field created_at", values[i])
+			} else if value.Valid {
+				_m.CreatedAt = value.Time
+			}
+		case scheduledpost.FieldUpdatedAt:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field updated_at", values[i])
+			} else if value.Valid {
+				_m.UpdatedAt = value.Time
 			}
 		case scheduledpost.FieldVariantID:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -403,18 +415,6 @@ func (_m *ScheduledPost) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.XLinksStrippedCount = int(value.Int64)
 			}
-		case scheduledpost.FieldCreatedAt:
-			if value, ok := values[i].(*sql.NullTime); !ok {
-				return fmt.Errorf("unexpected type %T for field created_at", values[i])
-			} else if value.Valid {
-				_m.CreatedAt = value.Time
-			}
-		case scheduledpost.FieldUpdatedAt:
-			if value, ok := values[i].(*sql.NullTime); !ok {
-				return fmt.Errorf("unexpected type %T for field updated_at", values[i])
-			} else if value.Valid {
-				_m.UpdatedAt = value.Time
-			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
 		}
@@ -463,6 +463,12 @@ func (_m *ScheduledPost) String() string {
 	builder.WriteString(fmt.Sprintf("id=%v, ", _m.ID))
 	builder.WriteString("organization_id=")
 	builder.WriteString(_m.OrganizationID)
+	builder.WriteString(", ")
+	builder.WriteString("created_at=")
+	builder.WriteString(_m.CreatedAt.Format(time.ANSIC))
+	builder.WriteString(", ")
+	builder.WriteString("updated_at=")
+	builder.WriteString(_m.UpdatedAt.Format(time.ANSIC))
 	builder.WriteString(", ")
 	if v := _m.VariantID; v != nil {
 		builder.WriteString("variant_id=")
@@ -602,12 +608,6 @@ func (_m *ScheduledPost) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("x_links_stripped_count=")
 	builder.WriteString(fmt.Sprintf("%v", _m.XLinksStrippedCount))
-	builder.WriteString(", ")
-	builder.WriteString("created_at=")
-	builder.WriteString(_m.CreatedAt.Format(time.ANSIC))
-	builder.WriteString(", ")
-	builder.WriteString("updated_at=")
-	builder.WriteString(_m.UpdatedAt.Format(time.ANSIC))
 	builder.WriteByte(')')
 	return builder.String()
 }

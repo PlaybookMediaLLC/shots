@@ -127,7 +127,9 @@ func (_c *ReleaseClaimVersionCreate) Mutation() *ReleaseClaimVersionMutation {
 
 // Save creates the ReleaseClaimVersion in the database.
 func (_c *ReleaseClaimVersionCreate) Save(ctx context.Context) (*ReleaseClaimVersion, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -154,15 +156,19 @@ func (_c *ReleaseClaimVersionCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *ReleaseClaimVersionCreate) defaults() {
+func (_c *ReleaseClaimVersionCreate) defaults() error {
 	if _, ok := _c.mutation.Version(); !ok {
 		v := releaseclaimversion.DefaultVersion
 		_c.mutation.SetVersion(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if releaseclaimversion.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized releaseclaimversion.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := releaseclaimversion.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

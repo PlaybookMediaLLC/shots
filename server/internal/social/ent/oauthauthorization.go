@@ -20,12 +20,16 @@ type OAuthAuthorization struct {
 	config `json:"-"`
 	// ID of the ent.
 	ID string `json:"id,omitempty"`
+	// OrganizationID holds the value of the "organization_id" field.
+	OrganizationID string `json:"organization_id,omitempty"`
+	// CreatedAt holds the value of the "created_at" field.
+	CreatedAt time.Time `json:"created_at,omitempty"`
+	// UpdatedAt holds the value of the "updated_at" field.
+	UpdatedAt time.Time `json:"updated_at,omitempty"`
 	// OauthAppID holds the value of the "oauth_app_id" field.
 	OauthAppID string `json:"oauth_app_id,omitempty"`
 	// UserID holds the value of the "user_id" field.
 	UserID string `json:"user_id,omitempty"`
-	// OrganizationID holds the value of the "organization_id" field.
-	OrganizationID string `json:"organization_id,omitempty"`
 	// AccessToken holds the value of the "access_token" field.
 	AccessToken *string `json:"-"`
 	// AuthorizationCode holds the value of the "authorization_code" field.
@@ -40,10 +44,6 @@ type OAuthAuthorization struct {
 	RedirectURI *string `json:"redirect_uri,omitempty"`
 	// RevokedAt holds the value of the "revoked_at" field.
 	RevokedAt *time.Time `json:"revoked_at,omitempty"`
-	// CreatedAt holds the value of the "created_at" field.
-	CreatedAt time.Time `json:"created_at,omitempty"`
-	// UpdatedAt holds the value of the "updated_at" field.
-	UpdatedAt time.Time `json:"updated_at,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the OAuthAuthorizationQuery when eager-loading is set.
 	Edges        OAuthAuthorizationEdges `json:"edges"`
@@ -101,9 +101,9 @@ func (*OAuthAuthorization) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case oauthauthorization.FieldID, oauthauthorization.FieldOauthAppID, oauthauthorization.FieldUserID, oauthauthorization.FieldOrganizationID, oauthauthorization.FieldAccessToken, oauthauthorization.FieldAuthorizationCode, oauthauthorization.FieldCodeChallenge, oauthauthorization.FieldCodeChallengeMethod, oauthauthorization.FieldRedirectURI:
+		case oauthauthorization.FieldID, oauthauthorization.FieldOrganizationID, oauthauthorization.FieldOauthAppID, oauthauthorization.FieldUserID, oauthauthorization.FieldAccessToken, oauthauthorization.FieldAuthorizationCode, oauthauthorization.FieldCodeChallenge, oauthauthorization.FieldCodeChallengeMethod, oauthauthorization.FieldRedirectURI:
 			values[i] = new(sql.NullString)
-		case oauthauthorization.FieldCodeExpiresAt, oauthauthorization.FieldRevokedAt, oauthauthorization.FieldCreatedAt, oauthauthorization.FieldUpdatedAt:
+		case oauthauthorization.FieldCreatedAt, oauthauthorization.FieldUpdatedAt, oauthauthorization.FieldCodeExpiresAt, oauthauthorization.FieldRevokedAt:
 			values[i] = new(sql.NullTime)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -126,6 +126,24 @@ func (_m *OAuthAuthorization) assignValues(columns []string, values []any) error
 			} else if value.Valid {
 				_m.ID = value.String
 			}
+		case oauthauthorization.FieldOrganizationID:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field organization_id", values[i])
+			} else if value.Valid {
+				_m.OrganizationID = value.String
+			}
+		case oauthauthorization.FieldCreatedAt:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field created_at", values[i])
+			} else if value.Valid {
+				_m.CreatedAt = value.Time
+			}
+		case oauthauthorization.FieldUpdatedAt:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field updated_at", values[i])
+			} else if value.Valid {
+				_m.UpdatedAt = value.Time
+			}
 		case oauthauthorization.FieldOauthAppID:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field oauth_app_id", values[i])
@@ -137,12 +155,6 @@ func (_m *OAuthAuthorization) assignValues(columns []string, values []any) error
 				return fmt.Errorf("unexpected type %T for field user_id", values[i])
 			} else if value.Valid {
 				_m.UserID = value.String
-			}
-		case oauthauthorization.FieldOrganizationID:
-			if value, ok := values[i].(*sql.NullString); !ok {
-				return fmt.Errorf("unexpected type %T for field organization_id", values[i])
-			} else if value.Valid {
-				_m.OrganizationID = value.String
 			}
 		case oauthauthorization.FieldAccessToken:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -192,18 +204,6 @@ func (_m *OAuthAuthorization) assignValues(columns []string, values []any) error
 			} else if value.Valid {
 				_m.RevokedAt = new(time.Time)
 				*_m.RevokedAt = value.Time
-			}
-		case oauthauthorization.FieldCreatedAt:
-			if value, ok := values[i].(*sql.NullTime); !ok {
-				return fmt.Errorf("unexpected type %T for field created_at", values[i])
-			} else if value.Valid {
-				_m.CreatedAt = value.Time
-			}
-		case oauthauthorization.FieldUpdatedAt:
-			if value, ok := values[i].(*sql.NullTime); !ok {
-				return fmt.Errorf("unexpected type %T for field updated_at", values[i])
-			} else if value.Valid {
-				_m.UpdatedAt = value.Time
 			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
@@ -256,14 +256,20 @@ func (_m *OAuthAuthorization) String() string {
 	var builder strings.Builder
 	builder.WriteString("OAuthAuthorization(")
 	builder.WriteString(fmt.Sprintf("id=%v, ", _m.ID))
+	builder.WriteString("organization_id=")
+	builder.WriteString(_m.OrganizationID)
+	builder.WriteString(", ")
+	builder.WriteString("created_at=")
+	builder.WriteString(_m.CreatedAt.Format(time.ANSIC))
+	builder.WriteString(", ")
+	builder.WriteString("updated_at=")
+	builder.WriteString(_m.UpdatedAt.Format(time.ANSIC))
+	builder.WriteString(", ")
 	builder.WriteString("oauth_app_id=")
 	builder.WriteString(_m.OauthAppID)
 	builder.WriteString(", ")
 	builder.WriteString("user_id=")
 	builder.WriteString(_m.UserID)
-	builder.WriteString(", ")
-	builder.WriteString("organization_id=")
-	builder.WriteString(_m.OrganizationID)
 	builder.WriteString(", ")
 	builder.WriteString("access_token=<sensitive>")
 	builder.WriteString(", ")
@@ -293,12 +299,6 @@ func (_m *OAuthAuthorization) String() string {
 		builder.WriteString("revoked_at=")
 		builder.WriteString(v.Format(time.ANSIC))
 	}
-	builder.WriteString(", ")
-	builder.WriteString("created_at=")
-	builder.WriteString(_m.CreatedAt.Format(time.ANSIC))
-	builder.WriteString(", ")
-	builder.WriteString("updated_at=")
-	builder.WriteString(_m.UpdatedAt.Format(time.ANSIC))
 	builder.WriteByte(')')
 	return builder.String()
 }
@@ -309,16 +309,16 @@ func (_m *OAuthAuthorization) String() string {
 func (_m *OAuthAuthorization) MarshalJSON() ([]byte, error) {
 	w := newPrismaJSON()
 	w.field("id", _m.ID)
+	w.field("organizationId", _m.OrganizationID)
+	w.field("createdAt", _m.CreatedAt)
+	w.field("updatedAt", _m.UpdatedAt)
 	w.field("oauthAppId", _m.OauthAppID)
 	w.field("userId", _m.UserID)
-	w.field("organizationId", _m.OrganizationID)
 	w.field("codeExpiresAt", _m.CodeExpiresAt)
 	w.field("codeChallenge", _m.CodeChallenge)
 	w.field("codeChallengeMethod", _m.CodeChallengeMethod)
 	w.field("redirectUri", _m.RedirectURI)
 	w.field("revokedAt", _m.RevokedAt)
-	w.field("createdAt", _m.CreatedAt)
-	w.field("updatedAt", _m.UpdatedAt)
 	if _m.Edges.loadedTypes[0] {
 		w.field("oauthApp", _m.Edges.OauthApp)
 	}

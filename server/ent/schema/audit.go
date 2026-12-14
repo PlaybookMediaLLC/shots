@@ -1,6 +1,9 @@
 package schema
 
 import (
+	"context"
+	"fmt"
+	"strings"
 	"time"
 
 	"entgo.io/ent"
@@ -8,6 +11,7 @@ import (
 	"entgo.io/ent/schema"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/schema/mixin"
 )
 
 // AuditLog is the shared enterprise audit record projection.
@@ -16,6 +20,13 @@ type AuditLog struct{ ent.Schema }
 func (AuditLog) Annotations() []schema.Annotation {
 	return []schema.Annotation{entsql.Annotation{Table: "audit_log"}}
 }
+
+func (AuditLog) Mixin() []ent.Mixin {
+	return []ent.Mixin{
+		mixin.ImmutableMixin{AllowRetentionDelete: true},
+	}
+}
+
 func (AuditLog) Fields() []ent.Field {
 	return []ent.Field{
 		field.String("id").StorageKey("id").Immutable(),
@@ -59,6 +70,32 @@ func (AuditDrain) Fields() []ent.Field {
 		field.String("encrypted_signing_secret").StorageKey("encryptedSigningSecret").Sensitive(),
 		field.Time("created_at").StorageKey("createdAt").Default(time.Now).Immutable(),
 		field.Time("updated_at").StorageKey("updatedAt").Default(time.Now).UpdateDefault(time.Now),
+	}
+}
+
+func (AuditDrain) Hooks() []ent.Hook {
+	return []ent.Hook{
+		func(next ent.Mutator) ent.Mutator {
+			return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+				if m.Op().Is(ent.OpCreate | ent.OpUpdate | ent.OpUpdateOne) {
+					if v, ok := m.Field("endpoint"); ok {
+						raw, _ := v.(string)
+						if err := validateOutboundHTTPSURL(raw, 2000); err != nil {
+							return nil, fmt.Errorf("audit_drain endpoint: %w", err)
+						}
+					}
+					if v, ok := m.Field("encryptedSigningSecret"); ok {
+						secret, _ := v.(string)
+						if strings.TrimSpace(secret) == "" {
+							return nil, fmt.Errorf("audit_drain encrypted_signing_secret must not be empty")
+						}
+					} else if m.Op().Is(ent.OpCreate) {
+						return nil, fmt.Errorf("audit_drain encrypted_signing_secret is required")
+					}
+				}
+				return next.Mutate(ctx, m)
+			})
+		},
 	}
 }
 

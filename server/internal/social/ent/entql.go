@@ -208,11 +208,11 @@ var schemaGraph = func() *sqlgraph.Schema {
 		},
 		Type: "Customer",
 		Fields: map[string]*sqlgraph.FieldSpec{
-			customer.FieldName:      {Type: field.TypeString, Column: customer.FieldName},
 			customer.FieldOrgID:     {Type: field.TypeString, Column: customer.FieldOrgID},
 			customer.FieldCreatedAt: {Type: field.TypeTime, Column: customer.FieldCreatedAt},
 			customer.FieldUpdatedAt: {Type: field.TypeTime, Column: customer.FieldUpdatedAt},
 			customer.FieldDeletedAt: {Type: field.TypeTime, Column: customer.FieldDeletedAt},
+			customer.FieldName:      {Type: field.TypeString, Column: customer.FieldName},
 		},
 	}
 	graph.Nodes[7] = &sqlgraph.Node{
@@ -282,8 +282,11 @@ var schemaGraph = func() *sqlgraph.Schema {
 		},
 		Type: "Integration",
 		Fields: map[string]*sqlgraph.FieldSpec{
-			integration.FieldInternalID:            {Type: field.TypeString, Column: integration.FieldInternalID},
 			integration.FieldOrganizationID:        {Type: field.TypeString, Column: integration.FieldOrganizationID},
+			integration.FieldCreatedAt:             {Type: field.TypeTime, Column: integration.FieldCreatedAt},
+			integration.FieldUpdatedAt:             {Type: field.TypeTime, Column: integration.FieldUpdatedAt},
+			integration.FieldDeletedAt:             {Type: field.TypeTime, Column: integration.FieldDeletedAt},
+			integration.FieldInternalID:            {Type: field.TypeString, Column: integration.FieldInternalID},
 			integration.FieldName:                  {Type: field.TypeString, Column: integration.FieldName},
 			integration.FieldCustomName:            {Type: field.TypeString, Column: integration.FieldCustomName},
 			integration.FieldPicture:               {Type: field.TypeString, Column: integration.FieldPicture},
@@ -299,9 +302,6 @@ var schemaGraph = func() *sqlgraph.Schema {
 			integration.FieldTokenExpiration:       {Type: field.TypeTime, Column: integration.FieldTokenExpiration},
 			integration.FieldRefreshToken:          {Type: field.TypeString, Column: integration.FieldRefreshToken},
 			integration.FieldProfile:               {Type: field.TypeString, Column: integration.FieldProfile},
-			integration.FieldDeletedAt:             {Type: field.TypeTime, Column: integration.FieldDeletedAt},
-			integration.FieldCreatedAt:             {Type: field.TypeTime, Column: integration.FieldCreatedAt},
-			integration.FieldUpdatedAt:             {Type: field.TypeTime, Column: integration.FieldUpdatedAt},
 			integration.FieldInBetweenSteps:        {Type: field.TypeBool, Column: integration.FieldInBetweenSteps},
 			integration.FieldRefreshNeeded:         {Type: field.TypeBool, Column: integration.FieldRefreshNeeded},
 			integration.FieldPostingTimes:          {Type: field.TypeString, Column: integration.FieldPostingTimes},
@@ -358,13 +358,13 @@ var schemaGraph = func() *sqlgraph.Schema {
 		},
 		Type: "Media",
 		Fields: map[string]*sqlgraph.FieldSpec{
-			media.FieldName:               {Type: field.TypeString, Column: media.FieldName},
-			media.FieldOriginalName:       {Type: field.TypeString, Column: media.FieldOriginalName},
-			media.FieldPath:               {Type: field.TypeString, Column: media.FieldPath},
 			media.FieldOrganizationID:     {Type: field.TypeString, Column: media.FieldOrganizationID},
 			media.FieldCreatedAt:          {Type: field.TypeTime, Column: media.FieldCreatedAt},
 			media.FieldUpdatedAt:          {Type: field.TypeTime, Column: media.FieldUpdatedAt},
 			media.FieldDeletedAt:          {Type: field.TypeTime, Column: media.FieldDeletedAt},
+			media.FieldName:               {Type: field.TypeString, Column: media.FieldName},
+			media.FieldOriginalName:       {Type: field.TypeString, Column: media.FieldOriginalName},
+			media.FieldPath:               {Type: field.TypeString, Column: media.FieldPath},
 			media.FieldFileSize:           {Type: field.TypeInt, Column: media.FieldFileSize},
 			media.FieldType:               {Type: field.TypeString, Column: media.FieldType},
 			media.FieldThumbnail:          {Type: field.TypeString, Column: media.FieldThumbnail},
@@ -443,6 +443,9 @@ var schemaGraph = func() *sqlgraph.Schema {
 		Type: "OAuthApp",
 		Fields: map[string]*sqlgraph.FieldSpec{
 			oauthapp.FieldOrganizationID:          {Type: field.TypeString, Column: oauthapp.FieldOrganizationID},
+			oauthapp.FieldCreatedAt:               {Type: field.TypeTime, Column: oauthapp.FieldCreatedAt},
+			oauthapp.FieldUpdatedAt:               {Type: field.TypeTime, Column: oauthapp.FieldUpdatedAt},
+			oauthapp.FieldDeletedAt:               {Type: field.TypeTime, Column: oauthapp.FieldDeletedAt},
 			oauthapp.FieldName:                    {Type: field.TypeString, Column: oauthapp.FieldName},
 			oauthapp.FieldDescription:             {Type: field.TypeString, Column: oauthapp.FieldDescription},
 			oauthapp.FieldPictureID:               {Type: field.TypeString, Column: oauthapp.FieldPictureID},
@@ -452,9 +455,6 @@ var schemaGraph = func() *sqlgraph.Schema {
 			oauthapp.FieldClientSecret:            {Type: field.TypeString, Column: oauthapp.FieldClientSecret},
 			oauthapp.FieldDynamic:                 {Type: field.TypeBool, Column: oauthapp.FieldDynamic},
 			oauthapp.FieldTokenEndpointAuthMethod: {Type: field.TypeString, Column: oauthapp.FieldTokenEndpointAuthMethod},
-			oauthapp.FieldCreatedAt:               {Type: field.TypeTime, Column: oauthapp.FieldCreatedAt},
-			oauthapp.FieldUpdatedAt:               {Type: field.TypeTime, Column: oauthapp.FieldUpdatedAt},
-			oauthapp.FieldDeletedAt:               {Type: field.TypeTime, Column: oauthapp.FieldDeletedAt},
 		},
 	}
 	graph.Nodes[18] = &sqlgraph.Node{
@@ -468,9 +468,11 @@ var schemaGraph = func() *sqlgraph.Schema {
 		},
 		Type: "OAuthAuthorization",
 		Fields: map[string]*sqlgraph.FieldSpec{
+			oauthauthorization.FieldOrganizationID:      {Type: field.TypeString, Column: oauthauthorization.FieldOrganizationID},
+			oauthauthorization.FieldCreatedAt:           {Type: field.TypeTime, Column: oauthauthorization.FieldCreatedAt},
+			oauthauthorization.FieldUpdatedAt:           {Type: field.TypeTime, Column: oauthauthorization.FieldUpdatedAt},
 			oauthauthorization.FieldOauthAppID:          {Type: field.TypeString, Column: oauthauthorization.FieldOauthAppID},
 			oauthauthorization.FieldUserID:              {Type: field.TypeString, Column: oauthauthorization.FieldUserID},
-			oauthauthorization.FieldOrganizationID:      {Type: field.TypeString, Column: oauthauthorization.FieldOrganizationID},
 			oauthauthorization.FieldAccessToken:         {Type: field.TypeString, Column: oauthauthorization.FieldAccessToken},
 			oauthauthorization.FieldAuthorizationCode:   {Type: field.TypeString, Column: oauthauthorization.FieldAuthorizationCode},
 			oauthauthorization.FieldCodeExpiresAt:       {Type: field.TypeTime, Column: oauthauthorization.FieldCodeExpiresAt},
@@ -478,8 +480,6 @@ var schemaGraph = func() *sqlgraph.Schema {
 			oauthauthorization.FieldCodeChallengeMethod: {Type: field.TypeString, Column: oauthauthorization.FieldCodeChallengeMethod},
 			oauthauthorization.FieldRedirectURI:         {Type: field.TypeString, Column: oauthauthorization.FieldRedirectURI},
 			oauthauthorization.FieldRevokedAt:           {Type: field.TypeTime, Column: oauthauthorization.FieldRevokedAt},
-			oauthauthorization.FieldCreatedAt:           {Type: field.TypeTime, Column: oauthauthorization.FieldCreatedAt},
-			oauthauthorization.FieldUpdatedAt:           {Type: field.TypeTime, Column: oauthauthorization.FieldUpdatedAt},
 		},
 	}
 	graph.Nodes[19] = &sqlgraph.Node{
@@ -556,14 +556,14 @@ var schemaGraph = func() *sqlgraph.Schema {
 		},
 		Type: "Organization",
 		Fields: map[string]*sqlgraph.FieldSpec{
+			organization.FieldCreatedAt:   {Type: field.TypeTime, Column: organization.FieldCreatedAt},
+			organization.FieldUpdatedAt:   {Type: field.TypeTime, Column: organization.FieldUpdatedAt},
+			organization.FieldDeletedAt:   {Type: field.TypeTime, Column: organization.FieldDeletedAt},
 			organization.FieldName:        {Type: field.TypeString, Column: organization.FieldName},
 			organization.FieldDescription: {Type: field.TypeString, Column: organization.FieldDescription},
 			organization.FieldAPIKey:      {Type: field.TypeString, Column: organization.FieldAPIKey},
 			organization.FieldPaymentID:   {Type: field.TypeString, Column: organization.FieldPaymentID},
 			organization.FieldStreakSince: {Type: field.TypeTime, Column: organization.FieldStreakSince},
-			organization.FieldCreatedAt:   {Type: field.TypeTime, Column: organization.FieldCreatedAt},
-			organization.FieldUpdatedAt:   {Type: field.TypeTime, Column: organization.FieldUpdatedAt},
-			organization.FieldDeletedAt:   {Type: field.TypeTime, Column: organization.FieldDeletedAt},
 			organization.FieldAllowTrial:  {Type: field.TypeBool, Column: organization.FieldAllowTrial},
 			organization.FieldIsTrailing:  {Type: field.TypeBool, Column: organization.FieldIsTrailing},
 			organization.FieldShortlink:   {Type: field.TypeEnum, Column: organization.FieldShortlink},
@@ -637,9 +637,12 @@ var schemaGraph = func() *sqlgraph.Schema {
 		},
 		Type: "Post",
 		Fields: map[string]*sqlgraph.FieldSpec{
+			post.FieldOrganizationID:             {Type: field.TypeString, Column: post.FieldOrganizationID},
+			post.FieldCreatedAt:                  {Type: field.TypeTime, Column: post.FieldCreatedAt},
+			post.FieldUpdatedAt:                  {Type: field.TypeTime, Column: post.FieldUpdatedAt},
+			post.FieldDeletedAt:                  {Type: field.TypeTime, Column: post.FieldDeletedAt},
 			post.FieldState:                      {Type: field.TypeEnum, Column: post.FieldState},
 			post.FieldPublishDate:                {Type: field.TypeTime, Column: post.FieldPublishDate},
-			post.FieldOrganizationID:             {Type: field.TypeString, Column: post.FieldOrganizationID},
 			post.FieldIntegrationID:              {Type: field.TypeString, Column: post.FieldIntegrationID},
 			post.FieldContent:                    {Type: field.TypeString, Column: post.FieldContent},
 			post.FieldDelay:                      {Type: field.TypeInt, Column: post.FieldDelay},
@@ -659,9 +662,6 @@ var schemaGraph = func() *sqlgraph.Schema {
 			post.FieldLastMessageID:              {Type: field.TypeString, Column: post.FieldLastMessageID},
 			post.FieldIntervalInDays:             {Type: field.TypeInt, Column: post.FieldIntervalInDays},
 			post.FieldError:                      {Type: field.TypeString, Column: post.FieldError},
-			post.FieldCreatedAt:                  {Type: field.TypeTime, Column: post.FieldCreatedAt},
-			post.FieldUpdatedAt:                  {Type: field.TypeTime, Column: post.FieldUpdatedAt},
-			post.FieldDeletedAt:                  {Type: field.TypeTime, Column: post.FieldDeletedAt},
 		},
 	}
 	graph.Nodes[27] = &sqlgraph.Node{
@@ -788,12 +788,12 @@ var schemaGraph = func() *sqlgraph.Schema {
 		},
 		Type: "Tags",
 		Fields: map[string]*sqlgraph.FieldSpec{
-			tags.FieldName:      {Type: field.TypeString, Column: tags.FieldName},
-			tags.FieldColor:     {Type: field.TypeString, Column: tags.FieldColor},
 			tags.FieldOrgID:     {Type: field.TypeString, Column: tags.FieldOrgID},
-			tags.FieldDeletedAt: {Type: field.TypeTime, Column: tags.FieldDeletedAt},
 			tags.FieldCreatedAt: {Type: field.TypeTime, Column: tags.FieldCreatedAt},
 			tags.FieldUpdatedAt: {Type: field.TypeTime, Column: tags.FieldUpdatedAt},
+			tags.FieldDeletedAt: {Type: field.TypeTime, Column: tags.FieldDeletedAt},
+			tags.FieldName:      {Type: field.TypeString, Column: tags.FieldName},
+			tags.FieldColor:     {Type: field.TypeString, Column: tags.FieldColor},
 		},
 	}
 	graph.Nodes[33] = &sqlgraph.Node{
@@ -885,10 +885,10 @@ var schemaGraph = func() *sqlgraph.Schema {
 		},
 		Type: "UsedCodes",
 		Fields: map[string]*sqlgraph.FieldSpec{
-			usedcodes.FieldCode:      {Type: field.TypeString, Column: usedcodes.FieldCode},
 			usedcodes.FieldOrgID:     {Type: field.TypeString, Column: usedcodes.FieldOrgID},
 			usedcodes.FieldCreatedAt: {Type: field.TypeTime, Column: usedcodes.FieldCreatedAt},
 			usedcodes.FieldUpdatedAt: {Type: field.TypeTime, Column: usedcodes.FieldUpdatedAt},
+			usedcodes.FieldCode:      {Type: field.TypeString, Column: usedcodes.FieldCode},
 		},
 	}
 	graph.Nodes[38] = &sqlgraph.Node{
@@ -959,12 +959,12 @@ var schemaGraph = func() *sqlgraph.Schema {
 		},
 		Type: "Webhooks",
 		Fields: map[string]*sqlgraph.FieldSpec{
-			webhooks.FieldName:           {Type: field.TypeString, Column: webhooks.FieldName},
 			webhooks.FieldOrganizationID: {Type: field.TypeString, Column: webhooks.FieldOrganizationID},
-			webhooks.FieldURL:            {Type: field.TypeString, Column: webhooks.FieldURL},
-			webhooks.FieldDeletedAt:      {Type: field.TypeTime, Column: webhooks.FieldDeletedAt},
 			webhooks.FieldCreatedAt:      {Type: field.TypeTime, Column: webhooks.FieldCreatedAt},
 			webhooks.FieldUpdatedAt:      {Type: field.TypeTime, Column: webhooks.FieldUpdatedAt},
+			webhooks.FieldDeletedAt:      {Type: field.TypeTime, Column: webhooks.FieldDeletedAt},
+			webhooks.FieldName:           {Type: field.TypeString, Column: webhooks.FieldName},
+			webhooks.FieldURL:            {Type: field.TypeString, Column: webhooks.FieldURL},
 		},
 	}
 	graph.MustAddE(
@@ -3204,11 +3204,6 @@ func (f *CustomerFilter) WhereID(p entql.StringP) {
 	f.Where(p.Field(customer.FieldID))
 }
 
-// WhereName applies the entql string predicate on the name field.
-func (f *CustomerFilter) WhereName(p entql.StringP) {
-	f.Where(p.Field(customer.FieldName))
-}
-
 // WhereOrgID applies the entql string predicate on the org_id field.
 func (f *CustomerFilter) WhereOrgID(p entql.StringP) {
 	f.Where(p.Field(customer.FieldOrgID))
@@ -3227,6 +3222,11 @@ func (f *CustomerFilter) WhereUpdatedAt(p entql.TimeP) {
 // WhereDeletedAt applies the entql time.Time predicate on the deleted_at field.
 func (f *CustomerFilter) WhereDeletedAt(p entql.TimeP) {
 	f.Where(p.Field(customer.FieldDeletedAt))
+}
+
+// WhereName applies the entql string predicate on the name field.
+func (f *CustomerFilter) WhereName(p entql.StringP) {
+	f.Where(p.Field(customer.FieldName))
 }
 
 // WhereHasOrganization applies a predicate to check if query has an edge organization.
@@ -3558,14 +3558,29 @@ func (f *IntegrationFilter) WhereID(p entql.StringP) {
 	f.Where(p.Field(integration.FieldID))
 }
 
-// WhereInternalID applies the entql string predicate on the internal_id field.
-func (f *IntegrationFilter) WhereInternalID(p entql.StringP) {
-	f.Where(p.Field(integration.FieldInternalID))
-}
-
 // WhereOrganizationID applies the entql string predicate on the organization_id field.
 func (f *IntegrationFilter) WhereOrganizationID(p entql.StringP) {
 	f.Where(p.Field(integration.FieldOrganizationID))
+}
+
+// WhereCreatedAt applies the entql time.Time predicate on the created_at field.
+func (f *IntegrationFilter) WhereCreatedAt(p entql.TimeP) {
+	f.Where(p.Field(integration.FieldCreatedAt))
+}
+
+// WhereUpdatedAt applies the entql time.Time predicate on the updated_at field.
+func (f *IntegrationFilter) WhereUpdatedAt(p entql.TimeP) {
+	f.Where(p.Field(integration.FieldUpdatedAt))
+}
+
+// WhereDeletedAt applies the entql time.Time predicate on the deleted_at field.
+func (f *IntegrationFilter) WhereDeletedAt(p entql.TimeP) {
+	f.Where(p.Field(integration.FieldDeletedAt))
+}
+
+// WhereInternalID applies the entql string predicate on the internal_id field.
+func (f *IntegrationFilter) WhereInternalID(p entql.StringP) {
+	f.Where(p.Field(integration.FieldInternalID))
 }
 
 // WhereName applies the entql string predicate on the name field.
@@ -3641,21 +3656,6 @@ func (f *IntegrationFilter) WhereRefreshToken(p entql.StringP) {
 // WhereProfile applies the entql string predicate on the profile field.
 func (f *IntegrationFilter) WhereProfile(p entql.StringP) {
 	f.Where(p.Field(integration.FieldProfile))
-}
-
-// WhereDeletedAt applies the entql time.Time predicate on the deleted_at field.
-func (f *IntegrationFilter) WhereDeletedAt(p entql.TimeP) {
-	f.Where(p.Field(integration.FieldDeletedAt))
-}
-
-// WhereCreatedAt applies the entql time.Time predicate on the created_at field.
-func (f *IntegrationFilter) WhereCreatedAt(p entql.TimeP) {
-	f.Where(p.Field(integration.FieldCreatedAt))
-}
-
-// WhereUpdatedAt applies the entql time.Time predicate on the updated_at field.
-func (f *IntegrationFilter) WhereUpdatedAt(p entql.TimeP) {
-	f.Where(p.Field(integration.FieldUpdatedAt))
 }
 
 // WhereInBetweenSteps applies the entql bool predicate on the in_between_steps field.
@@ -3982,21 +3982,6 @@ func (f *MediaFilter) WhereID(p entql.StringP) {
 	f.Where(p.Field(media.FieldID))
 }
 
-// WhereName applies the entql string predicate on the name field.
-func (f *MediaFilter) WhereName(p entql.StringP) {
-	f.Where(p.Field(media.FieldName))
-}
-
-// WhereOriginalName applies the entql string predicate on the original_name field.
-func (f *MediaFilter) WhereOriginalName(p entql.StringP) {
-	f.Where(p.Field(media.FieldOriginalName))
-}
-
-// WherePath applies the entql string predicate on the path field.
-func (f *MediaFilter) WherePath(p entql.StringP) {
-	f.Where(p.Field(media.FieldPath))
-}
-
 // WhereOrganizationID applies the entql string predicate on the organization_id field.
 func (f *MediaFilter) WhereOrganizationID(p entql.StringP) {
 	f.Where(p.Field(media.FieldOrganizationID))
@@ -4015,6 +4000,21 @@ func (f *MediaFilter) WhereUpdatedAt(p entql.TimeP) {
 // WhereDeletedAt applies the entql time.Time predicate on the deleted_at field.
 func (f *MediaFilter) WhereDeletedAt(p entql.TimeP) {
 	f.Where(p.Field(media.FieldDeletedAt))
+}
+
+// WhereName applies the entql string predicate on the name field.
+func (f *MediaFilter) WhereName(p entql.StringP) {
+	f.Where(p.Field(media.FieldName))
+}
+
+// WhereOriginalName applies the entql string predicate on the original_name field.
+func (f *MediaFilter) WhereOriginalName(p entql.StringP) {
+	f.Where(p.Field(media.FieldOriginalName))
+}
+
+// WherePath applies the entql string predicate on the path field.
+func (f *MediaFilter) WherePath(p entql.StringP) {
+	f.Where(p.Field(media.FieldPath))
 }
 
 // WhereFileSize applies the entql int predicate on the file_size field.
@@ -4475,6 +4475,21 @@ func (f *OAuthAppFilter) WhereOrganizationID(p entql.StringP) {
 	f.Where(p.Field(oauthapp.FieldOrganizationID))
 }
 
+// WhereCreatedAt applies the entql time.Time predicate on the created_at field.
+func (f *OAuthAppFilter) WhereCreatedAt(p entql.TimeP) {
+	f.Where(p.Field(oauthapp.FieldCreatedAt))
+}
+
+// WhereUpdatedAt applies the entql time.Time predicate on the updated_at field.
+func (f *OAuthAppFilter) WhereUpdatedAt(p entql.TimeP) {
+	f.Where(p.Field(oauthapp.FieldUpdatedAt))
+}
+
+// WhereDeletedAt applies the entql time.Time predicate on the deleted_at field.
+func (f *OAuthAppFilter) WhereDeletedAt(p entql.TimeP) {
+	f.Where(p.Field(oauthapp.FieldDeletedAt))
+}
+
 // WhereName applies the entql string predicate on the name field.
 func (f *OAuthAppFilter) WhereName(p entql.StringP) {
 	f.Where(p.Field(oauthapp.FieldName))
@@ -4518,21 +4533,6 @@ func (f *OAuthAppFilter) WhereDynamic(p entql.BoolP) {
 // WhereTokenEndpointAuthMethod applies the entql string predicate on the token_endpoint_auth_method field.
 func (f *OAuthAppFilter) WhereTokenEndpointAuthMethod(p entql.StringP) {
 	f.Where(p.Field(oauthapp.FieldTokenEndpointAuthMethod))
-}
-
-// WhereCreatedAt applies the entql time.Time predicate on the created_at field.
-func (f *OAuthAppFilter) WhereCreatedAt(p entql.TimeP) {
-	f.Where(p.Field(oauthapp.FieldCreatedAt))
-}
-
-// WhereUpdatedAt applies the entql time.Time predicate on the updated_at field.
-func (f *OAuthAppFilter) WhereUpdatedAt(p entql.TimeP) {
-	f.Where(p.Field(oauthapp.FieldUpdatedAt))
-}
-
-// WhereDeletedAt applies the entql time.Time predicate on the deleted_at field.
-func (f *OAuthAppFilter) WhereDeletedAt(p entql.TimeP) {
-	f.Where(p.Field(oauthapp.FieldDeletedAt))
 }
 
 // WhereHasOrganization applies a predicate to check if query has an edge organization.
@@ -4631,6 +4631,21 @@ func (f *OAuthAuthorizationFilter) WhereID(p entql.StringP) {
 	f.Where(p.Field(oauthauthorization.FieldID))
 }
 
+// WhereOrganizationID applies the entql string predicate on the organization_id field.
+func (f *OAuthAuthorizationFilter) WhereOrganizationID(p entql.StringP) {
+	f.Where(p.Field(oauthauthorization.FieldOrganizationID))
+}
+
+// WhereCreatedAt applies the entql time.Time predicate on the created_at field.
+func (f *OAuthAuthorizationFilter) WhereCreatedAt(p entql.TimeP) {
+	f.Where(p.Field(oauthauthorization.FieldCreatedAt))
+}
+
+// WhereUpdatedAt applies the entql time.Time predicate on the updated_at field.
+func (f *OAuthAuthorizationFilter) WhereUpdatedAt(p entql.TimeP) {
+	f.Where(p.Field(oauthauthorization.FieldUpdatedAt))
+}
+
 // WhereOauthAppID applies the entql string predicate on the oauth_app_id field.
 func (f *OAuthAuthorizationFilter) WhereOauthAppID(p entql.StringP) {
 	f.Where(p.Field(oauthauthorization.FieldOauthAppID))
@@ -4639,11 +4654,6 @@ func (f *OAuthAuthorizationFilter) WhereOauthAppID(p entql.StringP) {
 // WhereUserID applies the entql string predicate on the user_id field.
 func (f *OAuthAuthorizationFilter) WhereUserID(p entql.StringP) {
 	f.Where(p.Field(oauthauthorization.FieldUserID))
-}
-
-// WhereOrganizationID applies the entql string predicate on the organization_id field.
-func (f *OAuthAuthorizationFilter) WhereOrganizationID(p entql.StringP) {
-	f.Where(p.Field(oauthauthorization.FieldOrganizationID))
 }
 
 // WhereAccessToken applies the entql string predicate on the access_token field.
@@ -4679,16 +4689,6 @@ func (f *OAuthAuthorizationFilter) WhereRedirectURI(p entql.StringP) {
 // WhereRevokedAt applies the entql time.Time predicate on the revoked_at field.
 func (f *OAuthAuthorizationFilter) WhereRevokedAt(p entql.TimeP) {
 	f.Where(p.Field(oauthauthorization.FieldRevokedAt))
-}
-
-// WhereCreatedAt applies the entql time.Time predicate on the created_at field.
-func (f *OAuthAuthorizationFilter) WhereCreatedAt(p entql.TimeP) {
-	f.Where(p.Field(oauthauthorization.FieldCreatedAt))
-}
-
-// WhereUpdatedAt applies the entql time.Time predicate on the updated_at field.
-func (f *OAuthAuthorizationFilter) WhereUpdatedAt(p entql.TimeP) {
-	f.Where(p.Field(oauthauthorization.FieldUpdatedAt))
 }
 
 // WhereHasOauthApp applies a predicate to check if query has an edge oauthApp.
@@ -5139,6 +5139,21 @@ func (f *OrganizationFilter) WhereID(p entql.StringP) {
 	f.Where(p.Field(organization.FieldID))
 }
 
+// WhereCreatedAt applies the entql time.Time predicate on the created_at field.
+func (f *OrganizationFilter) WhereCreatedAt(p entql.TimeP) {
+	f.Where(p.Field(organization.FieldCreatedAt))
+}
+
+// WhereUpdatedAt applies the entql time.Time predicate on the updated_at field.
+func (f *OrganizationFilter) WhereUpdatedAt(p entql.TimeP) {
+	f.Where(p.Field(organization.FieldUpdatedAt))
+}
+
+// WhereDeletedAt applies the entql time.Time predicate on the deleted_at field.
+func (f *OrganizationFilter) WhereDeletedAt(p entql.TimeP) {
+	f.Where(p.Field(organization.FieldDeletedAt))
+}
+
 // WhereName applies the entql string predicate on the name field.
 func (f *OrganizationFilter) WhereName(p entql.StringP) {
 	f.Where(p.Field(organization.FieldName))
@@ -5162,21 +5177,6 @@ func (f *OrganizationFilter) WherePaymentID(p entql.StringP) {
 // WhereStreakSince applies the entql time.Time predicate on the streak_since field.
 func (f *OrganizationFilter) WhereStreakSince(p entql.TimeP) {
 	f.Where(p.Field(organization.FieldStreakSince))
-}
-
-// WhereCreatedAt applies the entql time.Time predicate on the created_at field.
-func (f *OrganizationFilter) WhereCreatedAt(p entql.TimeP) {
-	f.Where(p.Field(organization.FieldCreatedAt))
-}
-
-// WhereUpdatedAt applies the entql time.Time predicate on the updated_at field.
-func (f *OrganizationFilter) WhereUpdatedAt(p entql.TimeP) {
-	f.Where(p.Field(organization.FieldUpdatedAt))
-}
-
-// WhereDeletedAt applies the entql time.Time predicate on the deleted_at field.
-func (f *OrganizationFilter) WhereDeletedAt(p entql.TimeP) {
-	f.Where(p.Field(organization.FieldDeletedAt))
 }
 
 // WhereAllowTrial applies the entql bool predicate on the allow_trial field.
@@ -5850,6 +5850,26 @@ func (f *PostFilter) WhereID(p entql.StringP) {
 	f.Where(p.Field(post.FieldID))
 }
 
+// WhereOrganizationID applies the entql string predicate on the organization_id field.
+func (f *PostFilter) WhereOrganizationID(p entql.StringP) {
+	f.Where(p.Field(post.FieldOrganizationID))
+}
+
+// WhereCreatedAt applies the entql time.Time predicate on the created_at field.
+func (f *PostFilter) WhereCreatedAt(p entql.TimeP) {
+	f.Where(p.Field(post.FieldCreatedAt))
+}
+
+// WhereUpdatedAt applies the entql time.Time predicate on the updated_at field.
+func (f *PostFilter) WhereUpdatedAt(p entql.TimeP) {
+	f.Where(p.Field(post.FieldUpdatedAt))
+}
+
+// WhereDeletedAt applies the entql time.Time predicate on the deleted_at field.
+func (f *PostFilter) WhereDeletedAt(p entql.TimeP) {
+	f.Where(p.Field(post.FieldDeletedAt))
+}
+
 // WhereState applies the entql string predicate on the state field.
 func (f *PostFilter) WhereState(p entql.StringP) {
 	f.Where(p.Field(post.FieldState))
@@ -5858,11 +5878,6 @@ func (f *PostFilter) WhereState(p entql.StringP) {
 // WherePublishDate applies the entql time.Time predicate on the publish_date field.
 func (f *PostFilter) WherePublishDate(p entql.TimeP) {
 	f.Where(p.Field(post.FieldPublishDate))
-}
-
-// WhereOrganizationID applies the entql string predicate on the organization_id field.
-func (f *PostFilter) WhereOrganizationID(p entql.StringP) {
-	f.Where(p.Field(post.FieldOrganizationID))
 }
 
 // WhereIntegrationID applies the entql string predicate on the integration_id field.
@@ -5958,21 +5973,6 @@ func (f *PostFilter) WhereIntervalInDays(p entql.IntP) {
 // WhereError applies the entql string predicate on the error field.
 func (f *PostFilter) WhereError(p entql.StringP) {
 	f.Where(p.Field(post.FieldError))
-}
-
-// WhereCreatedAt applies the entql time.Time predicate on the created_at field.
-func (f *PostFilter) WhereCreatedAt(p entql.TimeP) {
-	f.Where(p.Field(post.FieldCreatedAt))
-}
-
-// WhereUpdatedAt applies the entql time.Time predicate on the updated_at field.
-func (f *PostFilter) WhereUpdatedAt(p entql.TimeP) {
-	f.Where(p.Field(post.FieldUpdatedAt))
-}
-
-// WhereDeletedAt applies the entql time.Time predicate on the deleted_at field.
-func (f *PostFilter) WhereDeletedAt(p entql.TimeP) {
-	f.Where(p.Field(post.FieldDeletedAt))
 }
 
 // WhereHasComments applies a predicate to check if query has an edge comments.
@@ -6693,24 +6693,9 @@ func (f *TagsFilter) WhereID(p entql.StringP) {
 	f.Where(p.Field(tags.FieldID))
 }
 
-// WhereName applies the entql string predicate on the name field.
-func (f *TagsFilter) WhereName(p entql.StringP) {
-	f.Where(p.Field(tags.FieldName))
-}
-
-// WhereColor applies the entql string predicate on the color field.
-func (f *TagsFilter) WhereColor(p entql.StringP) {
-	f.Where(p.Field(tags.FieldColor))
-}
-
 // WhereOrgID applies the entql string predicate on the org_id field.
 func (f *TagsFilter) WhereOrgID(p entql.StringP) {
 	f.Where(p.Field(tags.FieldOrgID))
-}
-
-// WhereDeletedAt applies the entql time.Time predicate on the deleted_at field.
-func (f *TagsFilter) WhereDeletedAt(p entql.TimeP) {
-	f.Where(p.Field(tags.FieldDeletedAt))
 }
 
 // WhereCreatedAt applies the entql time.Time predicate on the created_at field.
@@ -6721,6 +6706,21 @@ func (f *TagsFilter) WhereCreatedAt(p entql.TimeP) {
 // WhereUpdatedAt applies the entql time.Time predicate on the updated_at field.
 func (f *TagsFilter) WhereUpdatedAt(p entql.TimeP) {
 	f.Where(p.Field(tags.FieldUpdatedAt))
+}
+
+// WhereDeletedAt applies the entql time.Time predicate on the deleted_at field.
+func (f *TagsFilter) WhereDeletedAt(p entql.TimeP) {
+	f.Where(p.Field(tags.FieldDeletedAt))
+}
+
+// WhereName applies the entql string predicate on the name field.
+func (f *TagsFilter) WhereName(p entql.StringP) {
+	f.Where(p.Field(tags.FieldName))
+}
+
+// WhereColor applies the entql string predicate on the color field.
+func (f *TagsFilter) WhereColor(p entql.StringP) {
+	f.Where(p.Field(tags.FieldColor))
 }
 
 // WhereHasOrganization applies a predicate to check if query has an edge organization.
@@ -7102,11 +7102,6 @@ func (f *UsedCodesFilter) WhereID(p entql.StringP) {
 	f.Where(p.Field(usedcodes.FieldID))
 }
 
-// WhereCode applies the entql string predicate on the code field.
-func (f *UsedCodesFilter) WhereCode(p entql.StringP) {
-	f.Where(p.Field(usedcodes.FieldCode))
-}
-
 // WhereOrgID applies the entql string predicate on the org_id field.
 func (f *UsedCodesFilter) WhereOrgID(p entql.StringP) {
 	f.Where(p.Field(usedcodes.FieldOrgID))
@@ -7120,6 +7115,11 @@ func (f *UsedCodesFilter) WhereCreatedAt(p entql.TimeP) {
 // WhereUpdatedAt applies the entql time.Time predicate on the updated_at field.
 func (f *UsedCodesFilter) WhereUpdatedAt(p entql.TimeP) {
 	f.Where(p.Field(usedcodes.FieldUpdatedAt))
+}
+
+// WhereCode applies the entql string predicate on the code field.
+func (f *UsedCodesFilter) WhereCode(p entql.StringP) {
+	f.Where(p.Field(usedcodes.FieldCode))
 }
 
 // WhereHasOrganization applies a predicate to check if query has an edge organization.
@@ -7593,24 +7593,9 @@ func (f *WebhooksFilter) WhereID(p entql.StringP) {
 	f.Where(p.Field(webhooks.FieldID))
 }
 
-// WhereName applies the entql string predicate on the name field.
-func (f *WebhooksFilter) WhereName(p entql.StringP) {
-	f.Where(p.Field(webhooks.FieldName))
-}
-
 // WhereOrganizationID applies the entql string predicate on the organization_id field.
 func (f *WebhooksFilter) WhereOrganizationID(p entql.StringP) {
 	f.Where(p.Field(webhooks.FieldOrganizationID))
-}
-
-// WhereURL applies the entql string predicate on the url field.
-func (f *WebhooksFilter) WhereURL(p entql.StringP) {
-	f.Where(p.Field(webhooks.FieldURL))
-}
-
-// WhereDeletedAt applies the entql time.Time predicate on the deleted_at field.
-func (f *WebhooksFilter) WhereDeletedAt(p entql.TimeP) {
-	f.Where(p.Field(webhooks.FieldDeletedAt))
 }
 
 // WhereCreatedAt applies the entql time.Time predicate on the created_at field.
@@ -7621,6 +7606,21 @@ func (f *WebhooksFilter) WhereCreatedAt(p entql.TimeP) {
 // WhereUpdatedAt applies the entql time.Time predicate on the updated_at field.
 func (f *WebhooksFilter) WhereUpdatedAt(p entql.TimeP) {
 	f.Where(p.Field(webhooks.FieldUpdatedAt))
+}
+
+// WhereDeletedAt applies the entql time.Time predicate on the deleted_at field.
+func (f *WebhooksFilter) WhereDeletedAt(p entql.TimeP) {
+	f.Where(p.Field(webhooks.FieldDeletedAt))
+}
+
+// WhereName applies the entql string predicate on the name field.
+func (f *WebhooksFilter) WhereName(p entql.StringP) {
+	f.Where(p.Field(webhooks.FieldName))
+}
+
+// WhereURL applies the entql string predicate on the url field.
+func (f *WebhooksFilter) WhereURL(p entql.StringP) {
+	f.Where(p.Field(webhooks.FieldURL))
 }
 
 // WhereHasIntegrationList applies a predicate to check if query has an edge integrationList.

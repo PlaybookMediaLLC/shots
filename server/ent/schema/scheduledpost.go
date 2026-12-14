@@ -1,14 +1,13 @@
 package schema
 
 import (
-	"time"
-
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/entsql"
 	"entgo.io/ent/schema"
 	"entgo.io/ent/schema/edge"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/schema/mixin"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/postoptions"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/thread"
 )
@@ -20,10 +19,16 @@ func (ScheduledPost) Annotations() []schema.Annotation {
 	return []schema.Annotation{entsql.Annotation{Table: "scheduled_post"}}
 }
 
+func (ScheduledPost) Mixin() []ent.Mixin {
+	return []ent.Mixin{
+		mixin.TenantMixin{},
+		mixin.TimeMixin{},
+	}
+}
+
 func (ScheduledPost) Fields() []ent.Field {
 	return []ent.Field{
 		field.String("id").StorageKey("id").Immutable(),
-		field.String("organization_id").StorageKey("organizationId").Immutable(),
 		// A post comes from exactly one source: a campaign's creative variant or
 		// a hand-written content draft (RFC 013). A check constraint enforces it.
 		field.String("variant_id").StorageKey("variantId").Optional().Nillable().Immutable(),
@@ -85,8 +90,6 @@ func (ScheduledPost) Fields() []ent.Field {
 		field.Int("approved_version").StorageKey("approvedVersion").Optional().Nillable().Immutable(),
 		// Total links stripped when publishing to X without the x_links add-on.
 		field.Int("x_links_stripped_count").StorageKey("xLinksStrippedCount").Default(0),
-		field.Time("created_at").StorageKey("createdAt").Default(time.Now).Immutable(),
-		field.Time("updated_at").StorageKey("updatedAt").Default(time.Now).UpdateDefault(time.Now),
 	}
 }
 

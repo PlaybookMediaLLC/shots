@@ -32,6 +32,12 @@ func (_u *ContentDraftUpdate) Where(ps ...predicate.ContentDraft) *ContentDraftU
 	return _u
 }
 
+// SetUpdatedAt sets the "updated_at" field.
+func (_u *ContentDraftUpdate) SetUpdatedAt(v time.Time) *ContentDraftUpdate {
+	_u.mutation.SetUpdatedAt(v)
+	return _u
+}
+
 // SetTitle sets the "title" field.
 func (_u *ContentDraftUpdate) SetTitle(v string) *ContentDraftUpdate {
 	_u.mutation.SetTitle(v)
@@ -576,12 +582,6 @@ func (_u *ContentDraftUpdate) ClearUpdatedByUserID() *ContentDraftUpdate {
 	return _u
 }
 
-// SetUpdatedAt sets the "updated_at" field.
-func (_u *ContentDraftUpdate) SetUpdatedAt(v time.Time) *ContentDraftUpdate {
-	_u.mutation.SetUpdatedAt(v)
-	return _u
-}
-
 // Mutation returns the ContentDraftMutation object of the builder.
 func (_u *ContentDraftUpdate) Mutation() *ContentDraftMutation {
 	return _u.mutation
@@ -589,7 +589,9 @@ func (_u *ContentDraftUpdate) Mutation() *ContentDraftMutation {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *ContentDraftUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -616,11 +618,15 @@ func (_u *ContentDraftUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *ContentDraftUpdate) defaults() {
+func (_u *ContentDraftUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if contentdraft.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized contentdraft.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := contentdraft.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -660,6 +666,9 @@ func (_u *ContentDraftUpdate) sqlSave(ctx context.Context) (_node int, err error
 				ps[i](selector)
 			}
 		}
+	}
+	if value, ok := _u.mutation.UpdatedAt(); ok {
+		_spec.SetField(contentdraft.FieldUpdatedAt, field.TypeTime, value)
 	}
 	if value, ok := _u.mutation.Title(); ok {
 		_spec.SetField(contentdraft.FieldTitle, field.TypeString, value)
@@ -860,9 +869,6 @@ func (_u *ContentDraftUpdate) sqlSave(ctx context.Context) (_node int, err error
 	if _u.mutation.UpdatedByUserIDCleared() {
 		_spec.ClearField(contentdraft.FieldUpdatedByUserID, field.TypeString)
 	}
-	if value, ok := _u.mutation.UpdatedAt(); ok {
-		_spec.SetField(contentdraft.FieldUpdatedAt, field.TypeTime, value)
-	}
 	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
@@ -883,6 +889,12 @@ type ContentDraftUpdateOne struct {
 	hooks     []Hook
 	mutation  *ContentDraftMutation
 	modifiers []func(*sql.UpdateBuilder)
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (_u *ContentDraftUpdateOne) SetUpdatedAt(v time.Time) *ContentDraftUpdateOne {
+	_u.mutation.SetUpdatedAt(v)
+	return _u
 }
 
 // SetTitle sets the "title" field.
@@ -1429,12 +1441,6 @@ func (_u *ContentDraftUpdateOne) ClearUpdatedByUserID() *ContentDraftUpdateOne {
 	return _u
 }
 
-// SetUpdatedAt sets the "updated_at" field.
-func (_u *ContentDraftUpdateOne) SetUpdatedAt(v time.Time) *ContentDraftUpdateOne {
-	_u.mutation.SetUpdatedAt(v)
-	return _u
-}
-
 // Mutation returns the ContentDraftMutation object of the builder.
 func (_u *ContentDraftUpdateOne) Mutation() *ContentDraftMutation {
 	return _u.mutation
@@ -1455,7 +1461,9 @@ func (_u *ContentDraftUpdateOne) Select(field string, fields ...string) *Content
 
 // Save executes the query and returns the updated ContentDraft entity.
 func (_u *ContentDraftUpdateOne) Save(ctx context.Context) (*ContentDraft, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -1482,11 +1490,15 @@ func (_u *ContentDraftUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *ContentDraftUpdateOne) defaults() {
+func (_u *ContentDraftUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if contentdraft.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized contentdraft.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := contentdraft.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -1543,6 +1555,9 @@ func (_u *ContentDraftUpdateOne) sqlSave(ctx context.Context) (_node *ContentDra
 				ps[i](selector)
 			}
 		}
+	}
+	if value, ok := _u.mutation.UpdatedAt(); ok {
+		_spec.SetField(contentdraft.FieldUpdatedAt, field.TypeTime, value)
 	}
 	if value, ok := _u.mutation.Title(); ok {
 		_spec.SetField(contentdraft.FieldTitle, field.TypeString, value)
@@ -1742,9 +1757,6 @@ func (_u *ContentDraftUpdateOne) sqlSave(ctx context.Context) (_node *ContentDra
 	}
 	if _u.mutation.UpdatedByUserIDCleared() {
 		_spec.ClearField(contentdraft.FieldUpdatedByUserID, field.TypeString)
-	}
-	if value, ok := _u.mutation.UpdatedAt(); ok {
-		_spec.SetField(contentdraft.FieldUpdatedAt, field.TypeTime, value)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	_node = &ContentDraft{config: _u.config}

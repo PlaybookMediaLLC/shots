@@ -1,8 +1,7 @@
 package schema
 
 import (
-	"time"
-
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/schema/mixin"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/socialidentity"
 
 	"entgo.io/ent"
@@ -15,11 +14,18 @@ type Integration struct{ ent.Schema }
 
 func (Integration) Annotations() []schema.Annotation { return table("Integration") }
 
+func (Integration) Mixin() []ent.Mixin {
+	return []ent.Mixin{
+		mixin.NewSocialOrgMixin(),
+		mixin.SocialTimeMixin{OptionalUpdatedAt: true},
+		mixin.SocialSoftDeleteMixin{},
+	}
+}
+
 func (Integration) Fields() []ent.Field {
 	return []ent.Field{
 		cuidID(),
 		str("internal_id", "internalId"),
-		str("organization_id", "organizationId"),
 		str("name", "name"),
 		optStr("custom_name", "customName"),
 		optStr("picture", "picture"),
@@ -35,9 +41,6 @@ func (Integration) Fields() []ent.Field {
 		optTime("token_expiration", "tokenExpiration"),
 		field.String("refresh_token").StorageKey("refreshToken").Optional().GoType((*string)(nil)).Sensitive().ValueScanner(nullableCredentialScanner("integration.refresh_token")),
 		optStr("profile", "profile"),
-		deletedAt(),
-		createdAt(),
-		field.Time("updated_at").StorageKey("updatedAt").Optional().Nillable().Default(time.Now).UpdateDefault(time.Now),
 		field.Bool("in_between_steps").StorageKey("inBetweenSteps").Default(false),
 		field.Bool("refresh_needed").StorageKey("refreshNeeded").Default(false),
 		field.String("posting_times").StorageKey("postingTimes").Default(`[{"time":120}, {"time":400}, {"time":700}]`),
@@ -118,10 +121,17 @@ type Webhooks struct{ ent.Schema }
 
 func (Webhooks) Annotations() []schema.Annotation { return table("Webhooks") }
 
+func (Webhooks) Mixin() []ent.Mixin {
+	return []ent.Mixin{
+		mixin.NewSocialOrgMixin(),
+		mixin.SocialTimeMixin{},
+		mixin.SocialSoftDeleteMixin{},
+	}
+}
+
 func (Webhooks) Fields() []ent.Field {
 	return []ent.Field{
-		uuidID(), str("name", "name"), str("organization_id", "organizationId"), str("url", "url"),
-		deletedAt(), createdAt(), updatedAt(),
+		uuidID(), str("name", "name"), str("url", "url"),
 	}
 }
 
@@ -258,10 +268,17 @@ type OAuthApp struct{ ent.Schema }
 
 func (OAuthApp) Annotations() []schema.Annotation { return table("OAuthApp") }
 
+func (OAuthApp) Mixin() []ent.Mixin {
+	return []ent.Mixin{
+		mixin.NewOptionalSocialOrgMixin(),
+		mixin.SocialTimeMixin{},
+		mixin.SocialSoftDeleteMixin{},
+	}
+}
+
 func (OAuthApp) Fields() []ent.Field {
 	return []ent.Field{
 		uuidID(),
-		optStr("organization_id", "organizationId"),
 		str("name", "name"),
 		optStr("description", "description"),
 		optStr("picture_id", "pictureId"),
@@ -271,9 +288,6 @@ func (OAuthApp) Fields() []ent.Field {
 		optSecret("client_secret", "clientSecret"),
 		field.Bool("dynamic").StorageKey("dynamic").Default(false),
 		optStr("token_endpoint_auth_method", "tokenEndpointAuthMethod"),
-		createdAt(),
-		updatedAt(),
-		deletedAt(),
 	}
 }
 
@@ -290,12 +304,18 @@ type OAuthAuthorization struct{ ent.Schema }
 
 func (OAuthAuthorization) Annotations() []schema.Annotation { return table("OAuthAuthorization") }
 
+func (OAuthAuthorization) Mixin() []ent.Mixin {
+	return []ent.Mixin{
+		mixin.NewSocialOrgMixin(),
+		mixin.SocialTimeMixin{},
+	}
+}
+
 func (OAuthAuthorization) Fields() []ent.Field {
 	return []ent.Field{
 		uuidID(),
 		str("oauth_app_id", "oauthAppId"),
 		str("user_id", "userId"),
-		str("organization_id", "organizationId"),
 		optSecret("access_token", "accessToken"),
 		optSecret("authorization_code", "authorizationCode"),
 		optTime("code_expires_at", "codeExpiresAt"),
@@ -303,8 +323,6 @@ func (OAuthAuthorization) Fields() []ent.Field {
 		optStr("code_challenge_method", "codeChallengeMethod"),
 		optStr("redirect_uri", "redirectUri"),
 		optTime("revoked_at", "revokedAt"),
-		createdAt(),
-		updatedAt(),
 	}
 }
 

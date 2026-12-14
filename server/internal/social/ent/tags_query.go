@@ -376,12 +376,12 @@ func (_q *TagsQuery) WithPosts(opts ...func(*TagsPostsQuery)) *TagsQuery {
 // Example:
 //
 //	var v []struct {
-//		Name string `json:"name,omitempty"`
+//		OrgID string `json:"org_id,omitempty"`
 //		Count int `json:"count,omitempty"`
 //	}
 //
 //	client.Tags.Query().
-//		GroupBy(tags.FieldName).
+//		GroupBy(tags.FieldOrgID).
 //		Aggregate(ent.Count()).
 //		Scan(ctx, &v)
 func (_q *TagsQuery) GroupBy(field string, fields ...string) *TagsGroupBy {
@@ -399,11 +399,11 @@ func (_q *TagsQuery) GroupBy(field string, fields ...string) *TagsGroupBy {
 // Example:
 //
 //	var v []struct {
-//		Name string `json:"name,omitempty"`
+//		OrgID string `json:"org_id,omitempty"`
 //	}
 //
 //	client.Tags.Query().
-//		Select(tags.FieldName).
+//		Select(tags.FieldOrgID).
 //		Scan(ctx, &v)
 func (_q *TagsQuery) Select(fields ...string) *TagsSelect {
 	_q.ctx.Fields = append(_q.ctx.Fields, fields...)

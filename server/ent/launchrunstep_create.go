@@ -177,7 +177,9 @@ func (_c *LaunchRunStepCreate) Mutation() *LaunchRunStepMutation {
 
 // Save creates the LaunchRunStep in the database.
 func (_c *LaunchRunStepCreate) Save(ctx context.Context) (*LaunchRunStep, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -204,7 +206,7 @@ func (_c *LaunchRunStepCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *LaunchRunStepCreate) defaults() {
+func (_c *LaunchRunStepCreate) defaults() error {
 	if _, ok := _c.mutation.TokensIn(); !ok {
 		v := launchrunstep.DefaultTokensIn
 		_c.mutation.SetTokensIn(v)
@@ -218,9 +220,13 @@ func (_c *LaunchRunStepCreate) defaults() {
 		_c.mutation.SetDurationMs(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if launchrunstep.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized launchrunstep.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := launchrunstep.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

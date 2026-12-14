@@ -5,6 +5,7 @@ package integration
 import (
 	"time"
 
+	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
@@ -15,10 +16,16 @@ const (
 	Label = "integration"
 	// FieldID holds the string denoting the id field in the database.
 	FieldID = "id"
-	// FieldInternalID holds the string denoting the internal_id field in the database.
-	FieldInternalID = "internalId"
 	// FieldOrganizationID holds the string denoting the organization_id field in the database.
 	FieldOrganizationID = "organizationId"
+	// FieldCreatedAt holds the string denoting the created_at field in the database.
+	FieldCreatedAt = "createdAt"
+	// FieldUpdatedAt holds the string denoting the updated_at field in the database.
+	FieldUpdatedAt = "updatedAt"
+	// FieldDeletedAt holds the string denoting the deleted_at field in the database.
+	FieldDeletedAt = "deletedAt"
+	// FieldInternalID holds the string denoting the internal_id field in the database.
+	FieldInternalID = "internalId"
 	// FieldName holds the string denoting the name field in the database.
 	FieldName = "name"
 	// FieldCustomName holds the string denoting the custom_name field in the database.
@@ -49,12 +56,6 @@ const (
 	FieldRefreshToken = "refreshToken"
 	// FieldProfile holds the string denoting the profile field in the database.
 	FieldProfile = "profile"
-	// FieldDeletedAt holds the string denoting the deleted_at field in the database.
-	FieldDeletedAt = "deletedAt"
-	// FieldCreatedAt holds the string denoting the created_at field in the database.
-	FieldCreatedAt = "createdAt"
-	// FieldUpdatedAt holds the string denoting the updated_at field in the database.
-	FieldUpdatedAt = "updatedAt"
 	// FieldInBetweenSteps holds the string denoting the in_between_steps field in the database.
 	FieldInBetweenSteps = "inBetweenSteps"
 	// FieldRefreshNeeded holds the string denoting the refresh_needed field in the database.
@@ -146,8 +147,11 @@ const (
 // Columns holds all SQL columns for integration fields.
 var Columns = []string{
 	FieldID,
-	FieldInternalID,
 	FieldOrganizationID,
+	FieldCreatedAt,
+	FieldUpdatedAt,
+	FieldDeletedAt,
+	FieldInternalID,
 	FieldName,
 	FieldCustomName,
 	FieldPicture,
@@ -163,9 +167,6 @@ var Columns = []string{
 	FieldTokenExpiration,
 	FieldRefreshToken,
 	FieldProfile,
-	FieldDeletedAt,
-	FieldCreatedAt,
-	FieldUpdatedAt,
 	FieldInBetweenSteps,
 	FieldRefreshNeeded,
 	FieldPostingTimes,
@@ -191,15 +192,21 @@ func ValidColumn(column string) bool {
 	return false
 }
 
+// Note that the variables below are initialized by the runtime
+// package on the initialization of the application. Therefore,
+// it should be imported in the main as follows:
+//
+//	import _ "github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/runtime"
 var (
-	// DefaultDisabled holds the default value on creation for the "disabled" field.
-	DefaultDisabled bool
+	Hooks [3]ent.Hook
 	// DefaultCreatedAt holds the default value on creation for the "created_at" field.
 	DefaultCreatedAt func() time.Time
 	// DefaultUpdatedAt holds the default value on creation for the "updated_at" field.
 	DefaultUpdatedAt func() time.Time
 	// UpdateDefaultUpdatedAt holds the default value on update for the "updated_at" field.
 	UpdateDefaultUpdatedAt func() time.Time
+	// DefaultDisabled holds the default value on creation for the "disabled" field.
+	DefaultDisabled bool
 	// DefaultInBetweenSteps holds the default value on creation for the "in_between_steps" field.
 	DefaultInBetweenSteps bool
 	// DefaultRefreshNeeded holds the default value on creation for the "refresh_needed" field.
@@ -225,14 +232,29 @@ func ByID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldID, opts...).ToFunc()
 }
 
-// ByInternalID orders the results by the internal_id field.
-func ByInternalID(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldInternalID, opts...).ToFunc()
-}
-
 // ByOrganizationID orders the results by the organization_id field.
 func ByOrganizationID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldOrganizationID, opts...).ToFunc()
+}
+
+// ByCreatedAt orders the results by the created_at field.
+func ByCreatedAt(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldCreatedAt, opts...).ToFunc()
+}
+
+// ByUpdatedAt orders the results by the updated_at field.
+func ByUpdatedAt(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldUpdatedAt, opts...).ToFunc()
+}
+
+// ByDeletedAt orders the results by the deleted_at field.
+func ByDeletedAt(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldDeletedAt, opts...).ToFunc()
+}
+
+// ByInternalID orders the results by the internal_id field.
+func ByInternalID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldInternalID, opts...).ToFunc()
 }
 
 // ByName orders the results by the name field.
@@ -298,21 +320,6 @@ func ByRefreshToken(opts ...sql.OrderTermOption) OrderOption {
 // ByProfile orders the results by the profile field.
 func ByProfile(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldProfile, opts...).ToFunc()
-}
-
-// ByDeletedAt orders the results by the deleted_at field.
-func ByDeletedAt(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldDeletedAt, opts...).ToFunc()
-}
-
-// ByCreatedAt orders the results by the created_at field.
-func ByCreatedAt(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldCreatedAt, opts...).ToFunc()
-}
-
-// ByUpdatedAt orders the results by the updated_at field.
-func ByUpdatedAt(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldUpdatedAt, opts...).ToFunc()
 }
 
 // ByInBetweenSteps orders the results by the in_between_steps field.

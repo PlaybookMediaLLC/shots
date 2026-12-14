@@ -3596,7 +3596,8 @@ func (c *AuditDrainClient) GetX(ctx context.Context, id string) *AuditDrain {
 
 // Hooks returns the client hooks.
 func (c *AuditDrainClient) Hooks() []Hook {
-	return c.hooks.AuditDrain
+	hooks := c.hooks.AuditDrain
+	return append(hooks[:len(hooks):len(hooks)], auditdrain.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -3862,7 +3863,8 @@ func (c *AuditLogClient) GetX(ctx context.Context, id string) *AuditLog {
 
 // Hooks returns the client hooks.
 func (c *AuditLogClient) Hooks() []Hook {
-	return c.hooks.AuditLog
+	hooks := c.hooks.AuditLog
+	return append(hooks[:len(hooks):len(hooks)], auditlog.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -4926,7 +4928,8 @@ func (c *CampaignClient) GetX(ctx context.Context, id string) *Campaign {
 
 // Hooks returns the client hooks.
 func (c *CampaignClient) Hooks() []Hook {
-	return c.hooks.Campaign
+	hooks := c.hooks.Campaign
+	return append(hooks[:len(hooks):len(hooks)], campaign.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -6937,7 +6940,8 @@ func (c *ClaimPathBindingClient) GetX(ctx context.Context, id string) *ClaimPath
 
 // Hooks returns the client hooks.
 func (c *ClaimPathBindingClient) Hooks() []Hook {
-	return c.hooks.ClaimPathBinding
+	hooks := c.hooks.ClaimPathBinding
+	return append(hooks[:len(hooks):len(hooks)], claimpathbinding.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -7070,7 +7074,8 @@ func (c *ClaimSupportClient) GetX(ctx context.Context, id string) *ClaimSupport 
 
 // Hooks returns the client hooks.
 func (c *ClaimSupportClient) Hooks() []Hook {
-	return c.hooks.ClaimSupport
+	hooks := c.hooks.ClaimSupport
+	return append(hooks[:len(hooks):len(hooks)], claimsupport.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -7203,7 +7208,8 @@ func (c *ClaimSupportSetClient) GetX(ctx context.Context, id string) *ClaimSuppo
 
 // Hooks returns the client hooks.
 func (c *ClaimSupportSetClient) Hooks() []Hook {
-	return c.hooks.ClaimSupportSet
+	hooks := c.hooks.ClaimSupportSet
+	return append(hooks[:len(hooks):len(hooks)], claimsupportset.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -7336,7 +7342,8 @@ func (c *ClaimVerificationClient) GetX(ctx context.Context, id string) *ClaimVer
 
 // Hooks returns the client hooks.
 func (c *ClaimVerificationClient) Hooks() []Hook {
-	return c.hooks.ClaimVerification
+	hooks := c.hooks.ClaimVerification
+	return append(hooks[:len(hooks):len(hooks)], claimverification.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -8267,7 +8274,8 @@ func (c *ContentDraftClient) GetX(ctx context.Context, id string) *ContentDraft 
 
 // Hooks returns the client hooks.
 func (c *ContentDraftClient) Hooks() []Hook {
-	return c.hooks.ContentDraft
+	hooks := c.hooks.ContentDraft
+	return append(hooks[:len(hooks):len(hooks)], contentdraft.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -11225,7 +11233,8 @@ func (c *EvidenceClearanceClient) GetX(ctx context.Context, id string) *Evidence
 
 // Hooks returns the client hooks.
 func (c *EvidenceClearanceClient) Hooks() []Hook {
-	return c.hooks.EvidenceClearance
+	hooks := c.hooks.EvidenceClearance
+	return append(hooks[:len(hooks):len(hooks)], evidenceclearance.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -13486,7 +13495,8 @@ func (c *KitArtifactClaimClient) GetX(ctx context.Context, id string) *KitArtifa
 
 // Hooks returns the client hooks.
 func (c *KitArtifactClaimClient) Hooks() []Hook {
-	return c.hooks.KitArtifactClaim
+	hooks := c.hooks.KitArtifactClaim
+	return append(hooks[:len(hooks):len(hooks)], kitartifactclaim.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -13885,7 +13895,8 @@ func (c *KitMemberClient) GetX(ctx context.Context, id string) *KitMember {
 
 // Hooks returns the client hooks.
 func (c *KitMemberClient) Hooks() []Hook {
-	return c.hooks.KitMember
+	hooks := c.hooks.KitMember
+	return append(hooks[:len(hooks):len(hooks)], kitmember.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -14018,7 +14029,8 @@ func (c *KitReviewDecisionClient) GetX(ctx context.Context, id string) *KitRevie
 
 // Hooks returns the client hooks.
 func (c *KitReviewDecisionClient) Hooks() []Hook {
-	return c.hooks.KitReviewDecision
+	hooks := c.hooks.KitReviewDecision
+	return append(hooks[:len(hooks):len(hooks)], kitreviewdecision.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -14284,7 +14296,8 @@ func (c *KitSourcePinClient) GetX(ctx context.Context, id string) *KitSourcePin 
 
 // Hooks returns the client hooks.
 func (c *KitSourcePinClient) Hooks() []Hook {
-	return c.hooks.KitSourcePin
+	hooks := c.hooks.KitSourcePin
+	return append(hooks[:len(hooks):len(hooks)], kitsourcepin.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -14550,7 +14563,8 @@ func (c *LaunchRunStepClient) GetX(ctx context.Context, id string) *LaunchRunSte
 
 // Hooks returns the client hooks.
 func (c *LaunchRunStepClient) Hooks() []Hook {
-	return c.hooks.LaunchRunStep
+	hooks := c.hooks.LaunchRunStep
+	return append(hooks[:len(hooks):len(hooks)], launchrunstep.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -22546,7 +22560,8 @@ func (c *ReleaseClaimVersionClient) GetX(ctx context.Context, id string) *Releas
 
 // Hooks returns the client hooks.
 func (c *ReleaseClaimVersionClient) Hooks() []Hook {
-	return c.hooks.ReleaseClaimVersion
+	hooks := c.hooks.ReleaseClaimVersion
+	return append(hooks[:len(hooks):len(hooks)], releaseclaimversion.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -22812,7 +22827,8 @@ func (c *ReleaseEvidenceClient) GetX(ctx context.Context, id string) *ReleaseEvi
 
 // Hooks returns the client hooks.
 func (c *ReleaseEvidenceClient) Hooks() []Hook {
-	return c.hooks.ReleaseEvidence
+	hooks := c.hooks.ReleaseEvidence
+	return append(hooks[:len(hooks):len(hooks)], releaseevidence.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -23078,7 +23094,8 @@ func (c *ReleaseLineageClient) GetX(ctx context.Context, id string) *ReleaseLine
 
 // Hooks returns the client hooks.
 func (c *ReleaseLineageClient) Hooks() []Hook {
-	return c.hooks.ReleaseLineage
+	hooks := c.hooks.ReleaseLineage
+	return append(hooks[:len(hooks):len(hooks)], releaselineage.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -23211,7 +23228,8 @@ func (c *ReleaseLineageBindingClient) GetX(ctx context.Context, id string) *Rele
 
 // Hooks returns the client hooks.
 func (c *ReleaseLineageBindingClient) Hooks() []Hook {
-	return c.hooks.ReleaseLineageBinding
+	hooks := c.hooks.ReleaseLineageBinding
+	return append(hooks[:len(hooks):len(hooks)], releaselineagebinding.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -23743,7 +23761,8 @@ func (c *ReleaseQualificationSourceClient) GetX(ctx context.Context, id string) 
 
 // Hooks returns the client hooks.
 func (c *ReleaseQualificationSourceClient) Hooks() []Hook {
-	return c.hooks.ReleaseQualificationSource
+	hooks := c.hooks.ReleaseQualificationSource
+	return append(hooks[:len(hooks):len(hooks)], releasequalificationsource.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -24275,7 +24294,8 @@ func (c *ReleaseSourceObservationClient) GetX(ctx context.Context, id string) *R
 
 // Hooks returns the client hooks.
 func (c *ReleaseSourceObservationClient) Hooks() []Hook {
-	return c.hooks.ReleaseSourceObservation
+	hooks := c.hooks.ReleaseSourceObservation
+	return append(hooks[:len(hooks):len(hooks)], releasesourceobservation.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -24573,7 +24593,8 @@ func (c *ScheduledPostClient) QueryAttempts(_m *ScheduledPost) *PublicationAttem
 
 // Hooks returns the client hooks.
 func (c *ScheduledPostClient) Hooks() []Hook {
-	return c.hooks.ScheduledPost
+	hooks := c.hooks.ScheduledPost
+	return append(hooks[:len(hooks):len(hooks)], scheduledpost.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -28430,7 +28451,8 @@ func (c *WebhookDeliveryAttemptClient) GetX(ctx context.Context, id string) *Web
 
 // Hooks returns the client hooks.
 func (c *WebhookDeliveryAttemptClient) Hooks() []Hook {
-	return c.hooks.WebhookDeliveryAttempt
+	hooks := c.hooks.WebhookDeliveryAttempt
+	return append(hooks[:len(hooks):len(hooks)], webhookdeliveryattempt.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -28563,7 +28585,8 @@ func (c *WebhookSubscriptionClient) GetX(ctx context.Context, id string) *Webhoo
 
 // Hooks returns the client hooks.
 func (c *WebhookSubscriptionClient) Hooks() []Hook {
-	return c.hooks.WebhookSubscription
+	hooks := c.hooks.WebhookSubscription
+	return append(hooks[:len(hooks):len(hooks)], webhooksubscription.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -29095,7 +29118,8 @@ func (c *WorkspaceCreditGrantClient) GetX(ctx context.Context, id string) *Works
 
 // Hooks returns the client hooks.
 func (c *WorkspaceCreditGrantClient) Hooks() []Hook {
-	return c.hooks.WorkspaceCreditGrant
+	hooks := c.hooks.WorkspaceCreditGrant
+	return append(hooks[:len(hooks):len(hooks)], workspacecreditgrant.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.

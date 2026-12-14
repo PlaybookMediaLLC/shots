@@ -28,11 +28,19 @@ const (
 	DefaultRetryMaxBackoff = 500 * time.Millisecond
 )
 
+// Sentinel errors returned by social database transaction helpers.
+var (
+	ErrNestedTxWithOptions = errors.New("social database: cannot apply custom TxOptions inside an existing transaction")
+)
+
 type txContextKey struct{}
 
 // ContextWithTx attaches an active social Ent transaction to ctx for reentrant
-// helpers using TxFromContext / WithinTx.
+// helpers using TxFromContext / WithinTx / ClientFromContext.
 func ContextWithTx(ctx context.Context, tx *ent.Tx) context.Context {
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	if tx == nil {
 		return ctx
 	}
@@ -48,17 +56,42 @@ func TxFromContext(ctx context.Context) (*ent.Tx, bool) {
 	return tx, ok && tx != nil
 }
 
+// ClientFromContext returns tx.Client() when an active transaction is present
+// in ctx, or fallback otherwise. Using ClientFromContext prevents two-connection
+// pool deadlocks inside transactions.
+func ClientFromContext(ctx context.Context, fallback *ent.Client) *ent.Client {
+	if tx, ok := TxFromContext(ctx); ok {
+		return tx.Client()
+	}
+	return fallback
+}
+
 // WithinTx executes fn inside the active transaction bound to ctx when present;
-// otherwise starts a new transaction via WithTx. This prevents two-connection
-// pool deadlocks when nested helpers participate in a caller's transaction.
-func WithinTx(ctx context.Context, client *ent.Client, fn func(tx *ent.Tx) error) error {
+// otherwise starts a new transaction via WithTx and attaches it to the context
+// passed to fn so nested WithinTx / ClientFromContext calls reuse the same
+// transaction without opening a second pool connection.
+func WithinTx(ctx context.Context, client *ent.Client, fn func(ctx context.Context, tx *ent.Tx) error) error {
+	return WithinTxOptions(ctx, client, nil, fn)
+}
+
+// WithinTxOptions is the options-aware reentrant counterpart to WithinTx.
+// If ctx already carries an active transaction and opts is nil, it reuses that
+// transaction; if opts is non-nil while already inside a transaction, it fails
+// closed with ErrNestedTxWithOptions so isolation/read-only guarantees are not
+// silently dropped.
+func WithinTxOptions(ctx context.Context, client *ent.Client, opts *stdsql.TxOptions, fn func(ctx context.Context, tx *ent.Tx) error) error {
 	if fn == nil {
 		return errors.New("social database: nil transaction function")
 	}
-	if tx, ok := TxFromContext(ctx); ok {
-		return fn(tx)
+	if existing, ok := TxFromContext(ctx); ok {
+		if opts != nil {
+			return ErrNestedTxWithOptions
+		}
+		return fn(ctx, existing)
 	}
-	return WithTx(ctx, client, fn)
+	return WithTxOptions(ctx, client, opts, func(tx *ent.Tx) error {
+		return fn(ContextWithTx(ctx, tx), tx)
+	})
 }
 
 // WithTx executes fn within a social Ent transaction using default options.

@@ -691,6 +691,8 @@ var schemaGraph = func() *sqlgraph.Schema {
 		Type: "Campaign",
 		Fields: map[string]*sqlgraph.FieldSpec{
 			campaign.FieldOrganizationID:   {Type: field.TypeString, Column: campaign.FieldOrganizationID},
+			campaign.FieldCreatedAt:        {Type: field.TypeTime, Column: campaign.FieldCreatedAt},
+			campaign.FieldUpdatedAt:        {Type: field.TypeTime, Column: campaign.FieldUpdatedAt},
 			campaign.FieldName:             {Type: field.TypeString, Column: campaign.FieldName},
 			campaign.FieldObjective:        {Type: field.TypeString, Column: campaign.FieldObjective},
 			campaign.FieldAudience:         {Type: field.TypeString, Column: campaign.FieldAudience},
@@ -701,8 +703,6 @@ var schemaGraph = func() *sqlgraph.Schema {
 			campaign.FieldProductSurfaceID: {Type: field.TypeString, Column: campaign.FieldProductSurfaceID},
 			campaign.FieldCreatedByUserID:  {Type: field.TypeString, Column: campaign.FieldCreatedByUserID},
 			campaign.FieldIdempotencyKey:   {Type: field.TypeString, Column: campaign.FieldIdempotencyKey},
-			campaign.FieldCreatedAt:        {Type: field.TypeTime, Column: campaign.FieldCreatedAt},
-			campaign.FieldUpdatedAt:        {Type: field.TypeTime, Column: campaign.FieldUpdatedAt},
 		},
 	}
 	graph.Nodes[22] = &sqlgraph.Node{
@@ -1350,6 +1350,8 @@ var schemaGraph = func() *sqlgraph.Schema {
 		Type: "ContentDraft",
 		Fields: map[string]*sqlgraph.FieldSpec{
 			contentdraft.FieldOrganizationID:         {Type: field.TypeString, Column: contentdraft.FieldOrganizationID},
+			contentdraft.FieldCreatedAt:              {Type: field.TypeTime, Column: contentdraft.FieldCreatedAt},
+			contentdraft.FieldUpdatedAt:              {Type: field.TypeTime, Column: contentdraft.FieldUpdatedAt},
 			contentdraft.FieldTitle:                  {Type: field.TypeString, Column: contentdraft.FieldTitle},
 			contentdraft.FieldBody:                   {Type: field.TypeJSON, Column: contentdraft.FieldBody},
 			contentdraft.FieldPlainText:              {Type: field.TypeString, Column: contentdraft.FieldPlainText},
@@ -1390,8 +1392,6 @@ var schemaGraph = func() *sqlgraph.Schema {
 			contentdraft.FieldCollabState:            {Type: field.TypeBytes, Column: contentdraft.FieldCollabState},
 			contentdraft.FieldCreatedByUserID:        {Type: field.TypeString, Column: contentdraft.FieldCreatedByUserID},
 			contentdraft.FieldUpdatedByUserID:        {Type: field.TypeString, Column: contentdraft.FieldUpdatedByUserID},
-			contentdraft.FieldCreatedAt:              {Type: field.TypeTime, Column: contentdraft.FieldCreatedAt},
-			contentdraft.FieldUpdatedAt:              {Type: field.TypeTime, Column: contentdraft.FieldUpdatedAt},
 		},
 	}
 	graph.Nodes[47] = &sqlgraph.Node{
@@ -4255,6 +4255,8 @@ var schemaGraph = func() *sqlgraph.Schema {
 		Type: "ScheduledPost",
 		Fields: map[string]*sqlgraph.FieldSpec{
 			scheduledpost.FieldOrganizationID:       {Type: field.TypeString, Column: scheduledpost.FieldOrganizationID},
+			scheduledpost.FieldCreatedAt:            {Type: field.TypeTime, Column: scheduledpost.FieldCreatedAt},
+			scheduledpost.FieldUpdatedAt:            {Type: field.TypeTime, Column: scheduledpost.FieldUpdatedAt},
 			scheduledpost.FieldVariantID:            {Type: field.TypeString, Column: scheduledpost.FieldVariantID},
 			scheduledpost.FieldContentDraftID:       {Type: field.TypeString, Column: scheduledpost.FieldContentDraftID},
 			scheduledpost.FieldAssetID:              {Type: field.TypeString, Column: scheduledpost.FieldAssetID},
@@ -4288,8 +4290,6 @@ var schemaGraph = func() *sqlgraph.Schema {
 			scheduledpost.FieldApprovedByUserID:     {Type: field.TypeString, Column: scheduledpost.FieldApprovedByUserID},
 			scheduledpost.FieldApprovedVersion:      {Type: field.TypeInt, Column: scheduledpost.FieldApprovedVersion},
 			scheduledpost.FieldXLinksStrippedCount:  {Type: field.TypeInt, Column: scheduledpost.FieldXLinksStrippedCount},
-			scheduledpost.FieldCreatedAt:            {Type: field.TypeTime, Column: scheduledpost.FieldCreatedAt},
-			scheduledpost.FieldUpdatedAt:            {Type: field.TypeTime, Column: scheduledpost.FieldUpdatedAt},
 		},
 	}
 	graph.Nodes[169] = &sqlgraph.Node{
@@ -5135,11 +5135,11 @@ var schemaGraph = func() *sqlgraph.Schema {
 		Type: "WorkspaceCreditGrant",
 		Fields: map[string]*sqlgraph.FieldSpec{
 			workspacecreditgrant.FieldOrganizationID: {Type: field.TypeString, Column: workspacecreditgrant.FieldOrganizationID},
+			workspacecreditgrant.FieldCreatedAt:      {Type: field.TypeTime, Column: workspacecreditgrant.FieldCreatedAt},
 			workspacecreditgrant.FieldProvider:       {Type: field.TypeString, Column: workspacecreditgrant.FieldProvider},
 			workspacecreditgrant.FieldReference:      {Type: field.TypeString, Column: workspacecreditgrant.FieldReference},
 			workspacecreditgrant.FieldCredits:        {Type: field.TypeInt, Column: workspacecreditgrant.FieldCredits},
 			workspacecreditgrant.FieldRemaining:      {Type: field.TypeInt, Column: workspacecreditgrant.FieldRemaining},
-			workspacecreditgrant.FieldCreatedAt:      {Type: field.TypeTime, Column: workspacecreditgrant.FieldCreatedAt},
 		},
 	}
 	graph.Nodes[203] = &sqlgraph.Node{
@@ -7193,6 +7193,16 @@ func (f *CampaignFilter) WhereOrganizationID(p entql.StringP) {
 	f.Where(p.Field(campaign.FieldOrganizationID))
 }
 
+// WhereCreatedAt applies the entql time.Time predicate on the created_at field.
+func (f *CampaignFilter) WhereCreatedAt(p entql.TimeP) {
+	f.Where(p.Field(campaign.FieldCreatedAt))
+}
+
+// WhereUpdatedAt applies the entql time.Time predicate on the updated_at field.
+func (f *CampaignFilter) WhereUpdatedAt(p entql.TimeP) {
+	f.Where(p.Field(campaign.FieldUpdatedAt))
+}
+
 // WhereName applies the entql string predicate on the name field.
 func (f *CampaignFilter) WhereName(p entql.StringP) {
 	f.Where(p.Field(campaign.FieldName))
@@ -7241,16 +7251,6 @@ func (f *CampaignFilter) WhereCreatedByUserID(p entql.StringP) {
 // WhereIdempotencyKey applies the entql string predicate on the idempotency_key field.
 func (f *CampaignFilter) WhereIdempotencyKey(p entql.StringP) {
 	f.Where(p.Field(campaign.FieldIdempotencyKey))
-}
-
-// WhereCreatedAt applies the entql time.Time predicate on the created_at field.
-func (f *CampaignFilter) WhereCreatedAt(p entql.TimeP) {
-	f.Where(p.Field(campaign.FieldCreatedAt))
-}
-
-// WhereUpdatedAt applies the entql time.Time predicate on the updated_at field.
-func (f *CampaignFilter) WhereUpdatedAt(p entql.TimeP) {
-	f.Where(p.Field(campaign.FieldUpdatedAt))
 }
 
 // addPredicate implements the predicateAdder interface.
@@ -9877,6 +9877,16 @@ func (f *ContentDraftFilter) WhereOrganizationID(p entql.StringP) {
 	f.Where(p.Field(contentdraft.FieldOrganizationID))
 }
 
+// WhereCreatedAt applies the entql time.Time predicate on the created_at field.
+func (f *ContentDraftFilter) WhereCreatedAt(p entql.TimeP) {
+	f.Where(p.Field(contentdraft.FieldCreatedAt))
+}
+
+// WhereUpdatedAt applies the entql time.Time predicate on the updated_at field.
+func (f *ContentDraftFilter) WhereUpdatedAt(p entql.TimeP) {
+	f.Where(p.Field(contentdraft.FieldUpdatedAt))
+}
+
 // WhereTitle applies the entql string predicate on the title field.
 func (f *ContentDraftFilter) WhereTitle(p entql.StringP) {
 	f.Where(p.Field(contentdraft.FieldTitle))
@@ -10075,16 +10085,6 @@ func (f *ContentDraftFilter) WhereCreatedByUserID(p entql.StringP) {
 // WhereUpdatedByUserID applies the entql string predicate on the updated_by_user_id field.
 func (f *ContentDraftFilter) WhereUpdatedByUserID(p entql.StringP) {
 	f.Where(p.Field(contentdraft.FieldUpdatedByUserID))
-}
-
-// WhereCreatedAt applies the entql time.Time predicate on the created_at field.
-func (f *ContentDraftFilter) WhereCreatedAt(p entql.TimeP) {
-	f.Where(p.Field(contentdraft.FieldCreatedAt))
-}
-
-// WhereUpdatedAt applies the entql time.Time predicate on the updated_at field.
-func (f *ContentDraftFilter) WhereUpdatedAt(p entql.TimeP) {
-	f.Where(p.Field(contentdraft.FieldUpdatedAt))
 }
 
 // addPredicate implements the predicateAdder interface.
@@ -21394,6 +21394,16 @@ func (f *ScheduledPostFilter) WhereOrganizationID(p entql.StringP) {
 	f.Where(p.Field(scheduledpost.FieldOrganizationID))
 }
 
+// WhereCreatedAt applies the entql time.Time predicate on the created_at field.
+func (f *ScheduledPostFilter) WhereCreatedAt(p entql.TimeP) {
+	f.Where(p.Field(scheduledpost.FieldCreatedAt))
+}
+
+// WhereUpdatedAt applies the entql time.Time predicate on the updated_at field.
+func (f *ScheduledPostFilter) WhereUpdatedAt(p entql.TimeP) {
+	f.Where(p.Field(scheduledpost.FieldUpdatedAt))
+}
+
 // WhereVariantID applies the entql string predicate on the variant_id field.
 func (f *ScheduledPostFilter) WhereVariantID(p entql.StringP) {
 	f.Where(p.Field(scheduledpost.FieldVariantID))
@@ -21557,16 +21567,6 @@ func (f *ScheduledPostFilter) WhereApprovedVersion(p entql.IntP) {
 // WhereXLinksStrippedCount applies the entql int predicate on the x_links_stripped_count field.
 func (f *ScheduledPostFilter) WhereXLinksStrippedCount(p entql.IntP) {
 	f.Where(p.Field(scheduledpost.FieldXLinksStrippedCount))
-}
-
-// WhereCreatedAt applies the entql time.Time predicate on the created_at field.
-func (f *ScheduledPostFilter) WhereCreatedAt(p entql.TimeP) {
-	f.Where(p.Field(scheduledpost.FieldCreatedAt))
-}
-
-// WhereUpdatedAt applies the entql time.Time predicate on the updated_at field.
-func (f *ScheduledPostFilter) WhereUpdatedAt(p entql.TimeP) {
-	f.Where(p.Field(scheduledpost.FieldUpdatedAt))
 }
 
 // WhereHasChannelConnection applies a predicate to check if query has an edge channel_connection.
@@ -24972,6 +24972,11 @@ func (f *WorkspaceCreditGrantFilter) WhereOrganizationID(p entql.StringP) {
 	f.Where(p.Field(workspacecreditgrant.FieldOrganizationID))
 }
 
+// WhereCreatedAt applies the entql time.Time predicate on the created_at field.
+func (f *WorkspaceCreditGrantFilter) WhereCreatedAt(p entql.TimeP) {
+	f.Where(p.Field(workspacecreditgrant.FieldCreatedAt))
+}
+
 // WhereProvider applies the entql string predicate on the provider field.
 func (f *WorkspaceCreditGrantFilter) WhereProvider(p entql.StringP) {
 	f.Where(p.Field(workspacecreditgrant.FieldProvider))
@@ -24990,11 +24995,6 @@ func (f *WorkspaceCreditGrantFilter) WhereCredits(p entql.IntP) {
 // WhereRemaining applies the entql int predicate on the remaining field.
 func (f *WorkspaceCreditGrantFilter) WhereRemaining(p entql.IntP) {
 	f.Where(p.Field(workspacecreditgrant.FieldRemaining))
-}
-
-// WhereCreatedAt applies the entql time.Time predicate on the created_at field.
-func (f *WorkspaceCreditGrantFilter) WhereCreatedAt(p entql.TimeP) {
-	f.Where(p.Field(workspacecreditgrant.FieldCreatedAt))
 }
 
 // addPredicate implements the predicateAdder interface.

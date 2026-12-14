@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 )
@@ -17,6 +18,10 @@ const (
 	FieldID = "id"
 	// FieldOrganizationID holds the string denoting the organization_id field in the database.
 	FieldOrganizationID = "organizationId"
+	// FieldCreatedAt holds the string denoting the created_at field in the database.
+	FieldCreatedAt = "createdAt"
+	// FieldUpdatedAt holds the string denoting the updated_at field in the database.
+	FieldUpdatedAt = "updatedAt"
 	// FieldVariantID holds the string denoting the variant_id field in the database.
 	FieldVariantID = "variantId"
 	// FieldContentDraftID holds the string denoting the content_draft_id field in the database.
@@ -83,10 +88,6 @@ const (
 	FieldApprovedVersion = "approvedVersion"
 	// FieldXLinksStrippedCount holds the string denoting the x_links_stripped_count field in the database.
 	FieldXLinksStrippedCount = "xLinksStrippedCount"
-	// FieldCreatedAt holds the string denoting the created_at field in the database.
-	FieldCreatedAt = "createdAt"
-	// FieldUpdatedAt holds the string denoting the updated_at field in the database.
-	FieldUpdatedAt = "updatedAt"
 	// EdgeChannelConnection holds the string denoting the channel_connection edge name in mutations.
 	EdgeChannelConnection = "channel_connection"
 	// EdgeAttempts holds the string denoting the attempts edge name in mutations.
@@ -113,6 +114,8 @@ const (
 var Columns = []string{
 	FieldID,
 	FieldOrganizationID,
+	FieldCreatedAt,
+	FieldUpdatedAt,
 	FieldVariantID,
 	FieldContentDraftID,
 	FieldAssetID,
@@ -146,8 +149,6 @@ var Columns = []string{
 	FieldApprovedByUserID,
 	FieldApprovedVersion,
 	FieldXLinksStrippedCount,
-	FieldCreatedAt,
-	FieldUpdatedAt,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -160,17 +161,23 @@ func ValidColumn(column string) bool {
 	return false
 }
 
+// Note that the variables below are initialized by the runtime
+// package on the initialization of the application. Therefore,
+// it should be imported in the main as follows:
+//
+//	import _ "github.com/PlaybookMediaLLC/screenshot-studio/services/ent/runtime"
 var (
-	// IdempotencyKeyValidator is a validator for the "idempotency_key" field. It is called by the builders before save.
-	IdempotencyKeyValidator func(string) error
-	// DefaultXLinksStrippedCount holds the default value on creation for the "x_links_stripped_count" field.
-	DefaultXLinksStrippedCount int
+	Hooks [2]ent.Hook
 	// DefaultCreatedAt holds the default value on creation for the "created_at" field.
 	DefaultCreatedAt func() time.Time
 	// DefaultUpdatedAt holds the default value on creation for the "updated_at" field.
 	DefaultUpdatedAt func() time.Time
 	// UpdateDefaultUpdatedAt holds the default value on update for the "updated_at" field.
 	UpdateDefaultUpdatedAt func() time.Time
+	// IdempotencyKeyValidator is a validator for the "idempotency_key" field. It is called by the builders before save.
+	IdempotencyKeyValidator func(string) error
+	// DefaultXLinksStrippedCount holds the default value on creation for the "x_links_stripped_count" field.
+	DefaultXLinksStrippedCount int
 )
 
 // Status defines the type for the "status" enum field.
@@ -239,6 +246,16 @@ func ByID(opts ...sql.OrderTermOption) OrderOption {
 // ByOrganizationID orders the results by the organization_id field.
 func ByOrganizationID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldOrganizationID, opts...).ToFunc()
+}
+
+// ByCreatedAt orders the results by the created_at field.
+func ByCreatedAt(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldCreatedAt, opts...).ToFunc()
+}
+
+// ByUpdatedAt orders the results by the updated_at field.
+func ByUpdatedAt(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldUpdatedAt, opts...).ToFunc()
 }
 
 // ByVariantID orders the results by the variant_id field.
@@ -369,16 +386,6 @@ func ByApprovedVersion(opts ...sql.OrderTermOption) OrderOption {
 // ByXLinksStrippedCount orders the results by the x_links_stripped_count field.
 func ByXLinksStrippedCount(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldXLinksStrippedCount, opts...).ToFunc()
-}
-
-// ByCreatedAt orders the results by the created_at field.
-func ByCreatedAt(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldCreatedAt, opts...).ToFunc()
-}
-
-// ByUpdatedAt orders the results by the updated_at field.
-func ByUpdatedAt(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldUpdatedAt, opts...).ToFunc()
 }
 
 // ByChannelConnectionField orders the results by channel_connection field.

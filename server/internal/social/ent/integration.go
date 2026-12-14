@@ -21,10 +21,16 @@ type Integration struct {
 	config `json:"-"`
 	// ID of the ent.
 	ID string `json:"id,omitempty"`
-	// InternalID holds the value of the "internal_id" field.
-	InternalID string `json:"internal_id,omitempty"`
 	// OrganizationID holds the value of the "organization_id" field.
 	OrganizationID string `json:"organization_id,omitempty"`
+	// CreatedAt holds the value of the "created_at" field.
+	CreatedAt time.Time `json:"created_at,omitempty"`
+	// UpdatedAt holds the value of the "updated_at" field.
+	UpdatedAt *time.Time `json:"updated_at,omitempty"`
+	// DeletedAt holds the value of the "deleted_at" field.
+	DeletedAt *time.Time `json:"deleted_at,omitempty"`
+	// InternalID holds the value of the "internal_id" field.
+	InternalID string `json:"internal_id,omitempty"`
 	// Name holds the value of the "name" field.
 	Name string `json:"name,omitempty"`
 	// CustomName holds the value of the "custom_name" field.
@@ -55,12 +61,6 @@ type Integration struct {
 	RefreshToken *string `json:"-"`
 	// Profile holds the value of the "profile" field.
 	Profile *string `json:"profile,omitempty"`
-	// DeletedAt holds the value of the "deleted_at" field.
-	DeletedAt *time.Time `json:"deleted_at,omitempty"`
-	// CreatedAt holds the value of the "created_at" field.
-	CreatedAt time.Time `json:"created_at,omitempty"`
-	// UpdatedAt holds the value of the "updated_at" field.
-	UpdatedAt *time.Time `json:"updated_at,omitempty"`
 	// InBetweenSteps holds the value of the "in_between_steps" field.
 	InBetweenSteps bool `json:"in_between_steps,omitempty"`
 	// RefreshNeeded holds the value of the "refresh_needed" field.
@@ -195,9 +195,9 @@ func (*Integration) scanValues(columns []string) ([]any, error) {
 			values[i] = new([]byte)
 		case integration.FieldDisabled, integration.FieldInBetweenSteps, integration.FieldRefreshNeeded:
 			values[i] = new(sql.NullBool)
-		case integration.FieldID, integration.FieldInternalID, integration.FieldOrganizationID, integration.FieldName, integration.FieldCustomName, integration.FieldPicture, integration.FieldProviderIdentifier, integration.FieldType, integration.FieldVerifiedAccountKey, integration.FieldVerifiedAccountKind, integration.FieldProfile, integration.FieldPostingTimes, integration.FieldCustomInstanceDetails, integration.FieldCustomerID, integration.FieldRootInternalID, integration.FieldAdditionalSettings:
+		case integration.FieldID, integration.FieldOrganizationID, integration.FieldInternalID, integration.FieldName, integration.FieldCustomName, integration.FieldPicture, integration.FieldProviderIdentifier, integration.FieldType, integration.FieldVerifiedAccountKey, integration.FieldVerifiedAccountKind, integration.FieldProfile, integration.FieldPostingTimes, integration.FieldCustomInstanceDetails, integration.FieldCustomerID, integration.FieldRootInternalID, integration.FieldAdditionalSettings:
 			values[i] = new(sql.NullString)
-		case integration.FieldIdentityVerifiedAt, integration.FieldTokenExpiration, integration.FieldDeletedAt, integration.FieldCreatedAt, integration.FieldUpdatedAt:
+		case integration.FieldCreatedAt, integration.FieldUpdatedAt, integration.FieldDeletedAt, integration.FieldIdentityVerifiedAt, integration.FieldTokenExpiration:
 			values[i] = new(sql.NullTime)
 		case integration.FieldToken:
 			values[i] = integration.ValueScanner.Token.ScanValue()
@@ -224,17 +224,37 @@ func (_m *Integration) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.ID = value.String
 			}
-		case integration.FieldInternalID:
-			if value, ok := values[i].(*sql.NullString); !ok {
-				return fmt.Errorf("unexpected type %T for field internal_id", values[i])
-			} else if value.Valid {
-				_m.InternalID = value.String
-			}
 		case integration.FieldOrganizationID:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field organization_id", values[i])
 			} else if value.Valid {
 				_m.OrganizationID = value.String
+			}
+		case integration.FieldCreatedAt:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field created_at", values[i])
+			} else if value.Valid {
+				_m.CreatedAt = value.Time
+			}
+		case integration.FieldUpdatedAt:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field updated_at", values[i])
+			} else if value.Valid {
+				_m.UpdatedAt = new(time.Time)
+				*_m.UpdatedAt = value.Time
+			}
+		case integration.FieldDeletedAt:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field deleted_at", values[i])
+			} else if value.Valid {
+				_m.DeletedAt = new(time.Time)
+				*_m.DeletedAt = value.Time
+			}
+		case integration.FieldInternalID:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field internal_id", values[i])
+			} else if value.Valid {
+				_m.InternalID = value.String
 			}
 		case integration.FieldName:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -336,26 +356,6 @@ func (_m *Integration) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.Profile = new(string)
 				*_m.Profile = value.String
-			}
-		case integration.FieldDeletedAt:
-			if value, ok := values[i].(*sql.NullTime); !ok {
-				return fmt.Errorf("unexpected type %T for field deleted_at", values[i])
-			} else if value.Valid {
-				_m.DeletedAt = new(time.Time)
-				*_m.DeletedAt = value.Time
-			}
-		case integration.FieldCreatedAt:
-			if value, ok := values[i].(*sql.NullTime); !ok {
-				return fmt.Errorf("unexpected type %T for field created_at", values[i])
-			} else if value.Valid {
-				_m.CreatedAt = value.Time
-			}
-		case integration.FieldUpdatedAt:
-			if value, ok := values[i].(*sql.NullTime); !ok {
-				return fmt.Errorf("unexpected type %T for field updated_at", values[i])
-			} else if value.Valid {
-				_m.UpdatedAt = new(time.Time)
-				*_m.UpdatedAt = value.Time
 			}
 		case integration.FieldInBetweenSteps:
 			if value, ok := values[i].(*sql.NullBool); !ok {
@@ -479,11 +479,24 @@ func (_m *Integration) String() string {
 	var builder strings.Builder
 	builder.WriteString("Integration(")
 	builder.WriteString(fmt.Sprintf("id=%v, ", _m.ID))
-	builder.WriteString("internal_id=")
-	builder.WriteString(_m.InternalID)
-	builder.WriteString(", ")
 	builder.WriteString("organization_id=")
 	builder.WriteString(_m.OrganizationID)
+	builder.WriteString(", ")
+	builder.WriteString("created_at=")
+	builder.WriteString(_m.CreatedAt.Format(time.ANSIC))
+	builder.WriteString(", ")
+	if v := _m.UpdatedAt; v != nil {
+		builder.WriteString("updated_at=")
+		builder.WriteString(v.Format(time.ANSIC))
+	}
+	builder.WriteString(", ")
+	if v := _m.DeletedAt; v != nil {
+		builder.WriteString("deleted_at=")
+		builder.WriteString(v.Format(time.ANSIC))
+	}
+	builder.WriteString(", ")
+	builder.WriteString("internal_id=")
+	builder.WriteString(_m.InternalID)
 	builder.WriteString(", ")
 	builder.WriteString("name=")
 	builder.WriteString(_m.Name)
@@ -542,19 +555,6 @@ func (_m *Integration) String() string {
 		builder.WriteString(*v)
 	}
 	builder.WriteString(", ")
-	if v := _m.DeletedAt; v != nil {
-		builder.WriteString("deleted_at=")
-		builder.WriteString(v.Format(time.ANSIC))
-	}
-	builder.WriteString(", ")
-	builder.WriteString("created_at=")
-	builder.WriteString(_m.CreatedAt.Format(time.ANSIC))
-	builder.WriteString(", ")
-	if v := _m.UpdatedAt; v != nil {
-		builder.WriteString("updated_at=")
-		builder.WriteString(v.Format(time.ANSIC))
-	}
-	builder.WriteString(", ")
 	builder.WriteString("in_between_steps=")
 	builder.WriteString(fmt.Sprintf("%v", _m.InBetweenSteps))
 	builder.WriteString(", ")
@@ -590,8 +590,11 @@ func (_m *Integration) String() string {
 func (_m *Integration) MarshalJSON() ([]byte, error) {
 	w := newPrismaJSON()
 	w.field("id", _m.ID)
-	w.field("internalId", _m.InternalID)
 	w.field("organizationId", _m.OrganizationID)
+	w.field("createdAt", _m.CreatedAt)
+	w.field("updatedAt", _m.UpdatedAt)
+	w.field("deletedAt", _m.DeletedAt)
+	w.field("internalId", _m.InternalID)
 	w.field("name", _m.Name)
 	w.field("customName", _m.CustomName)
 	w.field("picture", _m.Picture)
@@ -605,9 +608,6 @@ func (_m *Integration) MarshalJSON() ([]byte, error) {
 	w.field("identityVerifiedAt", _m.IdentityVerifiedAt)
 	w.field("tokenExpiration", _m.TokenExpiration)
 	w.field("profile", _m.Profile)
-	w.field("deletedAt", _m.DeletedAt)
-	w.field("createdAt", _m.CreatedAt)
-	w.field("updatedAt", _m.UpdatedAt)
 	w.field("inBetweenSteps", _m.InBetweenSteps)
 	w.field("refreshNeeded", _m.RefreshNeeded)
 	w.field("postingTimes", _m.PostingTimes)

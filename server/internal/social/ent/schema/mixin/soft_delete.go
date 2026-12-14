@@ -7,7 +7,8 @@ import (
 )
 
 // SocialSoftDeleteMixin adds the Prisma-compatible soft-delete timestamp column
-// deleted_at (StorageKey "deletedAt", optional and nillable).
+// deleted_at (StorageKey "deletedAt", optional and nillable) and normalizes
+// deleted_at writes to UTC.
 type SocialSoftDeleteMixin struct {
 	mixin.Schema
 }
@@ -20,4 +21,9 @@ func (SocialSoftDeleteMixin) Fields() []ent.Field {
 			Optional().
 			Nillable(),
 	}
+}
+
+// Hooks normalizes caller-supplied deleted_at timestamps to UTC.
+func (SocialSoftDeleteMixin) Hooks() []ent.Hook {
+	return []ent.Hook{normalizeTimeFieldsHook("deletedAt")}
 }
