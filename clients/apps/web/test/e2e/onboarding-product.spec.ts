@@ -208,3 +208,38 @@ test(
     ).toEqual([])
   }
 )
+
+test('skipping to Publish opens the 1-click social connect card and Day-1 Home stays calm', async ({
+  app,
+  identity,
+  page,
+}) => {
+  await signUp(identity, page)
+  await page.getByLabel('Workspace name').fill(identity.workspaceName)
+  await page.getByRole('button', { name: 'Create workspace' }).click()
+  await app.expectPath('/onboarding/plan')
+  const organizationId = await getActiveOrganizationId(page)
+  await grantWorkspacePlan(organizationId, 'pro')
+  await app.open('/onboarding/plan')
+  await expect
+    .poll(() => new URL(page.url()).pathname, { timeout: 60_000 })
+    .toBe('/onboarding/product')
+
+  await page.getByRole('button', { name: 'Skip to Publish →' }).click()
+  await expect
+    .poll(() => `${new URL(page.url()).pathname}${new URL(page.url()).search}`, {
+      timeout: 60_000,
+    })
+    .toBe('/publish?onboarding=audience')
+
+  const banner = page.getByTestId('audience-onboarding-banner')
+  await expect(banner).toContainText('Connect X, LinkedIn, or Bluesky to start publishing')
+  await expect(banner.getByRole('button', { name: 'Connect X' })).toBeVisible()
+  await expect(banner.getByRole('button', { name: 'Connect LinkedIn' })).toBeVisible()
+  await expect(banner.getByRole('button', { name: 'Connect Bluesky' })).toBeVisible()
+
+  await app.open('/home')
+  await expect(page.getByTestId('product-tour-step')).toHaveCount(0)
+  await expect(page.getByTestId('queue-nudge')).toHaveCount(0)
+  await expect(page.getByTestId('home-next-step')).toHaveCount(1)
+})

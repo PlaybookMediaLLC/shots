@@ -6,8 +6,17 @@ import { RocketLaunchIcon } from '@phosphor-icons/react/dist/ssr/RocketLaunch'
 import { SparkleIcon } from '@phosphor-icons/react/dist/ssr/Sparkle'
 import { SpinnerGapIcon } from '@phosphor-icons/react/dist/ssr/SpinnerGap'
 import { UploadSimpleIcon } from '@phosphor-icons/react/dist/ssr/UploadSimple'
+import { XIcon } from '@phosphor-icons/react/dist/ssr/X'
 import { usePathname, useRouter } from 'next/navigation'
-import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+  type ReactNode,
+} from 'react'
 import { z } from 'zod'
 import { openAssistantWithPrompt } from '@/components/assistant/assistant-store'
 import { useAiAvailable } from '@/components/assistant/useAiAvailable'
@@ -29,6 +38,7 @@ import { cn } from '@/lib/utils'
 const ACCEPTED_IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp'])
 const MAX_IMAGE_BYTES = 25 * 1024 * 1024
 const BUSY_RESET_FALLBACK_MS = 10_000
+const NEXT_STEP_DISMISSED_PREFIX = 'shots:home-next-step-dismissed'
 
 const screenshotErrorResponseSchema = z.object({
   message: z.string().optional(),
@@ -49,13 +59,39 @@ function isOverlayActive(section: HTMLElement | null): boolean {
   )
 }
 
+function readNextStepDismissed(organizationId?: string): boolean {
+  if (typeof window === 'undefined') return false
+  try {
+    return (
+      window.localStorage.getItem(`${NEXT_STEP_DISMISSED_PREFIX}:${organizationId ?? 'default'}`) ===
+      '1'
+    )
+  } catch {
+    return false
+  }
+}
+
+function writeNextStepDismissed(organizationId?: string): void {
+  if (typeof window === 'undefined') return
+  try {
+    window.localStorage.setItem(`${NEXT_STEP_DISMISSED_PREFIX}:${organizationId ?? 'default'}`, '1')
+  } catch {
+    // Storage unavailable; dismissal still lasts for this session.
+  }
+}
+
 export interface StudioHomeHeroProps {
   campaignsEnabled: boolean
   canCreateRelease: boolean
   canEdit: boolean
   canManageWorkflows: boolean
+  /** Number of connected social accounts; shapes the calm first-run next step. */
+  connectedAccounts?: number
   draftsEnabled: boolean
+  /** True on a brand-new workspace with no saved work yet; collapses starter grids to <= 1 calm next step. */
+  firstRun?: boolean
   initialMode?: WorkspaceMode
+  organizationId?: string
   paidPlan: boolean
   /** Explicit `?view=release` study override forces the Launches hero. */
   releaseView?: boolean
@@ -372,12 +408,14 @@ function LaunchesHero({
 function StudioHero({
   canEdit,
   cards,
+  firstRunNextStep,
   paidPlan,
   roleNotice,
   startPost,
 }: {
   canEdit: boolean
   cards: HomeStarterCard[]
+  firstRunNextStep?: ReactNode
   paidPlan: boolean
   roleNotice?: string | null
   startPost: () => void
@@ -642,23 +680,157 @@ function StudioHero({
         </div>
       ) : null}
 
-      <StarterCardsGrid cards={cards} heading="Start something new" startPost={startPost} />
+      {firstRunNextStep ? (
+        firstRunNextStep
+      ) : (
+        <StarterCardsGrid cards={cards} heading="Start something new" startPost={startPost} />
+      )}
     </section>
+  )
+}
+
+function FirstRunNextStep({
+  canCreateRelease,
+  canEdit,
+  canManageWorkflows,
+  connectedAccounts,
+  draftsEnabled,
+  gated,
+  mode,
+  onDismiss,
+  paidPlan,
+}: {
+  canCreateRelease: boolean
+  canEdit: boolean
+  canManageWorkflows: boolean
+  connectedAccounts: number
+  draftsEnabled: boolean
+  gated: (href: string) => string
+  mode: WorkspaceMode
+  onDismiss: () => void
+  paidPlan: boolean
+}) {
+  if (mode === 'launches') {
+    return (
+      <div
+        aria-label="Get started"
+        className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5 lg:flex-row lg:items-center lg:justify-between"
+        data-testid="home-next-step"
+        role="region"
+      >
+        <div className="flex items-start gap-3">
+          <span
+            aria-hidden="true"
+            className="grid size-10 shrink-0 place-items-center rounded-xl border border-border bg-foreground/[0.04] text-foreground"
+          >
+            <RocketLaunchIcon className="size-5" />
+          </span>
+          <div className="min-w-0">
+            <p className="text-[0.6875rem] font-medium tracking-wider text-muted-foreground uppercase">
+              Get started
+            </p>
+            <p className="mt-0.5 text-sm font-medium text-foreground">What did you ship?</p>
+            <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+              Turn a release, changelog, or pull request into a reviewed spec, launch kit, and
+              campaign.
+            </p>
+          </div>
+        </div>
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <Button asChild size="sm">
+            <SidebarLink href={gated(canCreateRelease ? '/campaigns/new' : '/campaigns/releases')}>
+              {canCreateRelease ? 'Prepare a release' : 'Browse releases'}
+            </SidebarLink>
+          </Button>
+          {canManageWorkflows ? (
+            <Button asChild size="sm" variant="outline">
+              <SidebarLink href={gated('/workflows/sources')}>Connect GitHub</SidebarLink>
+            </Button>
+          ) : null}
+          <Button
+            aria-label="Dismiss next step"
+            className="touch-hitbox grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground"
+            onClick={onDismiss}
+            size={null}
+            type="button"
+            variant="custom"
+          >
+            <XIcon aria-hidden="true" className="size-4" />
+          </Button>
+        </div>
+      </div>
+    )
+  }
+
+  const promptConnect = connectedAccounts === 0 && draftsEnabled && canEdit
+  return (
+    <div
+      aria-label="Get started"
+      className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-4 sm:flex-row sm:items-center sm:justify-between"
+      data-testid="home-next-step"
+      role="region"
+    >
+      <div className="min-w-0">
+        <p className="text-[0.6875rem] font-medium tracking-wider text-muted-foreground uppercase">
+          Get started
+        </p>
+        <p className="mt-0.5 text-sm font-medium text-foreground">
+          {promptConnect
+            ? 'Drop a screenshot above, or connect a social channel'
+            : 'Create your first visual'}
+        </p>
+        <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+          {promptConnect
+            ? 'Style a screenshot in seconds, or connect X, LinkedIn, or Bluesky to publish directly from Shots.'
+            : 'Drop or paste any image above, or open Screenshot Studio with a starter look.'}
+        </p>
+      </div>
+      <div className="flex shrink-0 flex-wrap items-center gap-2">
+        {promptConnect ? (
+          <Button asChild size="sm">
+            <SidebarLink href="/publish?onboarding=audience">Connect a channel</SidebarLink>
+          </Button>
+        ) : canEdit ? (
+          <Button asChild size="sm">
+            <SidebarLink href={gated('/editor?start=new')}>Open Screenshot Studio</SidebarLink>
+          </Button>
+        ) : null}
+        {paidPlan ? (
+          <Button asChild size="sm" variant="ghost">
+            <SidebarLink href="/create?view=templates">Browse templates</SidebarLink>
+          </Button>
+        ) : null}
+        <Button
+          aria-label="Dismiss next step"
+          className="touch-hitbox grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground"
+          onClick={onDismiss}
+          size={null}
+          type="button"
+          variant="custom"
+        >
+          <XIcon aria-hidden="true" className="size-4" />
+        </Button>
+      </div>
+    </div>
   )
 }
 
 /**
  * Full-width, mode-aware Home entry combining instant creation (drop / paste /
- * upload / URL-capture / AI prompt) with the 5-card visual `Start something new`
- * starter strip across Studio and Launches modes.
+ * upload / URL-capture / AI prompt) with either a single calm dismissible
+ * first-run next step (when the workspace has no work yet) or the visual
+ * `Start something new` starter strip across Studio and Launches modes.
  */
 export function StudioHomeHero({
   campaignsEnabled,
   canCreateRelease,
   canEdit,
   canManageWorkflows,
+  connectedAccounts = 0,
   draftsEnabled,
+  firstRun = false,
   initialMode = 'studio',
+  organizationId,
   paidPlan,
   releaseView = false,
   roleNotice,
@@ -666,6 +838,17 @@ export function StudioHomeHero({
   const startPost = useNewPost()
   const [workspaceMode] = useWorkspaceMode(campaignsEnabled, 'home', initialMode)
   const mode = releaseView && paidPlan && campaignsEnabled ? 'launches' : workspaceMode
+  const [dismissed, setDismissed] = useState(false)
+
+  useEffect(() => {
+    setDismissed(readNextStepDismissed(organizationId))
+  }, [organizationId])
+
+  const dismissNextStep = useCallback(() => {
+    setDismissed(true)
+    writeNextStepDismissed(organizationId)
+  }, [organizationId])
+
   const gated = useCallback(
     (href: string) => (paidPlan ? href : `/upgrade?from=${encodeURIComponent(href)}`),
     [paidPlan]
@@ -681,7 +864,30 @@ export function StudioHomeHero({
     paidPlan,
   })
 
+  const showFirstRunNextStep = firstRun && !dismissed && !releaseView
+  const nextStepCard = showFirstRunNextStep ? (
+    <FirstRunNextStep
+      canCreateRelease={canCreateRelease}
+      canEdit={canEdit}
+      canManageWorkflows={canManageWorkflows}
+      connectedAccounts={connectedAccounts}
+      draftsEnabled={draftsEnabled}
+      gated={gated}
+      mode={mode}
+      onDismiss={dismissNextStep}
+      paidPlan={paidPlan}
+    />
+  ) : null
+
   if (mode === 'launches') {
+    if (nextStepCard) {
+      return (
+        <section aria-label="Start something new" className="flex w-full min-w-0 flex-col gap-5">
+          {roleNotice ? <p className="text-xs text-muted-foreground">{roleNotice}</p> : null}
+          {nextStepCard}
+        </section>
+      )
+    }
     return (
       <LaunchesHero
         canCreateRelease={canCreateRelease}
@@ -699,6 +905,7 @@ export function StudioHomeHero({
     <StudioHero
       canEdit={canEdit}
       cards={cards}
+      firstRunNextStep={nextStepCard}
       paidPlan={paidPlan}
       roleNotice={roleNotice}
       startPost={startPost}

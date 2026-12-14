@@ -16,15 +16,18 @@ type WeeklyGoalSummary = {
  * and nudging when fewer than three posts are queued for the next seven days.
  */
 export function QueueNudge({
+  connectedAccounts = 1,
   queued,
   weeklyGoal,
 }: {
+  /** Number of connected social accounts; suppresses day-1 nudges when 0. */
+  connectedAccounts?: number
   queued: number
   weeklyGoal?: WeeklyGoalSummary | null
 }) {
   const newPost = useNewPost()
   const showLowQueue = queued < 3
-  if (!showLowQueue && !weeklyGoal) return null
+  if (connectedAccounts === 0 || (!showLowQueue && !weeklyGoal)) return null
   const pct = weeklyGoal ? Math.min(100, Math.round((weeklyGoal.totalCount / weeklyGoal.goal) * 100)) : 0
 
   return (

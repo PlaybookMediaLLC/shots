@@ -8,7 +8,7 @@ import { useTRPCClient } from '@/lib/trpc/react'
 export const ONBOARDING_STAGES = [
   { from: 0, key: 'fast_path', label: 'First read', to: 20 },
   { from: 20, key: 'crawl', label: 'Reading your pages', to: 55 },
-  { from: 55, key: 'classify', label: 'Updating the profile', to: 75 },
+  { from: 55, key: 'classify', label: 'Updating your product brief', to: 75 },
   { from: 75, key: 'enrich', label: 'Looking around the web', to: 85 },
   { from: 85, key: 'icp', label: 'Finding your customer', to: 95 },
   { from: 95, key: 'brand', label: 'Seeding your brand', to: 98 },
