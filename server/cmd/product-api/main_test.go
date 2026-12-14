@@ -270,3 +270,23 @@ func TestPublicPortMiddlewareGuards(t *testing.T) {
 		}
 	}
 }
+
+func TestAPIPoolConfigDefaultsAndOverrides(t *testing.T) {
+	t.Setenv("DB_MAX_OPEN_CONNS", "")
+	t.Setenv("DB_MAX_IDLE_CONNS", "")
+	t.Setenv("DB_CONN_MAX_IDLE_TIME", "")
+
+	cfg := apiPoolConfig()
+	if cfg.MaxOpenConns != 25 || cfg.MaxIdleConns != 15 || cfg.ConnMaxIdleTime != 15*time.Minute {
+		t.Fatalf("unexpected apiPoolConfig defaults: %+v", cfg)
+	}
+
+	t.Setenv("DB_MAX_OPEN_CONNS", "12")
+	t.Setenv("DB_MAX_IDLE_CONNS", "8")
+	t.Setenv("DB_CONN_MAX_IDLE_TIME", "4m")
+
+	cfg = apiPoolConfig()
+	if cfg.MaxOpenConns != 12 || cfg.MaxIdleConns != 8 || cfg.ConnMaxIdleTime != 4*time.Minute {
+		t.Fatalf("unexpected apiPoolConfig overrides: %+v", cfg)
+	}
+}

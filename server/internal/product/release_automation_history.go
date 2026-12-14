@@ -43,7 +43,7 @@ func (c *Configuration) recordHistoricalEvent(ctx context.Context, source *ent.S
 	if err := automation.ValidateEvent(event); err != nil {
 		return ErrInvalidInput
 	}
-	_, err := c.acceptGitHubEvent(ctx, "backfill:"+source.ID, event, []*WebhookSource{webhookSource(source)}, nil)
+	_, err := c.acceptGitHubEventWithOrigin(ctx, "backfill:"+source.ID, "historical", event, []*WebhookSource{webhookSource(source)}, nil)
 	return err
 }
 

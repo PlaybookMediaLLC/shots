@@ -3,6 +3,7 @@ package product
 import (
 	"context"
 	"crypto/rand"
+	"database/sql"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -10,6 +11,7 @@ import (
 	"strconv"
 	"time"
 
+	entsql "entgo.io/ent/dialect/sql"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/githubinstallation"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/githubinstallstart"
@@ -579,50 +581,73 @@ func archiveGitHubSources(ctx context.Context, tx *ent.Tx, installationRowID str
 // an installation delivers, for fanning one App webhook out. A workspace that
 // unlinked the installation, or a suspended one, receives nothing.
 func (c *Configuration) GitHubSources(ctx context.Context, installationID int64, repositoryID string) ([]*WebhookSource, error) {
-	row, err := c.client.GitHubInstallation.Query().Where(githubinstallation.InstallationID(installationID)).Only(ctx)
-	if ent.IsNotFound(err) {
-		return []*WebhookSource{}, nil
-	}
+	sources, _, err := c.gitHubSourcesWithFrontend(ctx, installationID, repositoryID)
+	return sources, err
+}
+
+func (c *Configuration) gitHubSourcesWithFrontend(ctx context.Context, installationID int64, repositoryID string) ([]*WebhookSource, map[string]bool, error) {
+	sources := []*WebhookSource{}
+	hasFrontend := map[string]bool{}
+	err := c.client.PlatformQuery(ctx, `SELECT
+		s.id, s."organizationId", s.provider, s."externalId", s."secretReference",
+		s.branch, s."ignoreBotPullRequests", s."ignoredPullRequestAuthors",
+		s."skipPrereleases", s."githubInstallationId",
+		EXISTS(SELECT 1 FROM frontend_source fs WHERE fs."organizationId" = s."organizationId" AND (fs.id = s.id OR fs."githubSourceId" = s.id)) AS has_frontend
+		FROM source_app s
+		JOIN github_installation gi ON gi.id = s."githubInstallationId"
+		JOIN workspace_github_installation wgi ON wgi."organizationId" = s."organizationId" AND wgi."githubInstallationId" = gi.id
+		WHERE gi."installationId" = $1
+		  AND gi.status = 'ACTIVE'
+		  AND s.provider = 'github'
+		  AND s."externalId" = $2
+		  AND s.status = 'ACTIVE'`,
+		[]any{installationID, repositoryID},
+		func(row entsql.ColumnScanner) error {
+			var (
+				id, orgID, provider                             string
+				externalID, secretRef, branch, ghInstallationID sql.NullString
+				ignoreBots, skipPrereleases, frontendExists     bool
+				ignoredAuthorsRaw                               []byte
+			)
+			if err := row.Scan(&id, &orgID, &provider, &externalID, &secretRef, &branch, &ignoreBots, &ignoredAuthorsRaw, &skipPrereleases, &ghInstallationID, &frontendExists); err != nil {
+				return err
+			}
+			var ignoredAuthors []string
+			if len(ignoredAuthorsRaw) > 0 {
+				if err := json.Unmarshal(ignoredAuthorsRaw, &ignoredAuthors); err != nil {
+					return err
+				}
+			}
+			sources = append(sources, &WebhookSource{
+				ID:                        id,
+				OrganizationID:            orgID,
+				Provider:                  provider,
+				ExternalID:                nullStringPtr(externalID),
+				SecretReference:           nullStringPtr(secretRef),
+				Branch:                    nullStringPtr(branch),
+				IgnoreBotPullRequests:     ignoreBots,
+				IgnoredPullRequestAuthors: nonNilStrings(ignoredAuthors),
+				SkipPrereleases:           skipPrereleases,
+				GitHubInstallationID:      nullStringPtr(ghInstallationID),
+			})
+			if frontendExists {
+				hasFrontend[id] = true
+			}
+			return nil
+		},
+	)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	if row.Status != githubinstallation.StatusACTIVE {
-		return []*WebhookSource{}, nil
+	return sources, hasFrontend, nil
+}
+
+func nullStringPtr(v sql.NullString) *string {
+	if !v.Valid {
+		return nil
 	}
-	sources, err := c.client.SourceApp.Query().Where(sourceapp.GithubInstallationID(row.ID),
-		sourceapp.Provider("github"), sourceapp.ExternalID(repositoryID), sourceapp.StatusEQ(sourceapp.StatusACTIVE)).All(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if len(sources) == 0 {
-		return []*WebhookSource{}, nil
-	}
-	orgIDs := make([]string, 0, len(sources))
-	seenOrgs := make(map[string]struct{}, len(sources))
-	for _, source := range sources {
-		if _, ok := seenOrgs[source.OrganizationID]; !ok {
-			seenOrgs[source.OrganizationID] = struct{}{}
-			orgIDs = append(orgIDs, source.OrganizationID)
-		}
-	}
-	linkedOrgs, err := c.client.WorkspaceGitHubInstallation.Query().Where(
-		workspacegithubinstallation.OrganizationIDIn(orgIDs...),
-		workspacegithubinstallation.GithubInstallationID(row.ID),
-	).Select(workspacegithubinstallation.FieldOrganizationID).Strings(ctx)
-	if err != nil {
-		return nil, err
-	}
-	linkedSet := make(map[string]struct{}, len(linkedOrgs))
-	for _, orgID := range linkedOrgs {
-		linkedSet[orgID] = struct{}{}
-	}
-	result := make([]*WebhookSource, 0, len(sources))
-	for _, source := range sources {
-		if _, ok := linkedSet[source.OrganizationID]; ok {
-			result = append(result, webhookSource(source))
-		}
-	}
-	return result, nil
+	s := v.String
+	return &s
 }
 
 // checkGitHubSource confirms a workspace may create a source on a linked,

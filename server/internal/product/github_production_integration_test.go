@@ -23,6 +23,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releaseautomationrun"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releasesourcebinding"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/sourceapp"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database/dbtest"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/githubapp"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publishing"
 	automation "github.com/PlaybookMediaLLC/screenshot-studio/services/internal/releaseautomation"
@@ -739,4 +740,60 @@ func TestGitHubWebhookUnwatchedRepositorySkipsWithoutError(t *testing.T) {
 	if err != nil || accepted == nil || accepted.Handled != 0 || accepted.Duplicates != 0 {
 		t.Fatalf("unwatched check_run=%+v err=%v", accepted, err)
 	}
+}
+
+func TestGitHubWebhookAcceptanceQueryBudgets(t *testing.T) {
+	f, _, _, _ := productionWorkspace(t)
+	recordedClient, recorder := dbtest.NewRecordedClient(f.db)
+	repo := NewConfiguration(recordedClient)
+
+	recorder.Reset()
+	accepted, err := repo.AcceptGitHubEvent(f.ctx, workflowJobDelivery(t, f.installation+999, 9101, "budget-unwatched-job"))
+	if err != nil || accepted == nil || accepted.Handled != 0 {
+		t.Fatalf("unwatched workflow_job=%+v err=%v", accepted, err)
+	}
+	recorder.AssertBudget(t, dbtest.QueryBudget{
+		Name:          "AcceptGitHubEvent(unwatched workflow_job)",
+		MaxQueries:    1,
+		MaxDuplicates: 1,
+	})
+
+	checkBody, _ := json.Marshal(map[string]any{
+		"action":       "completed",
+		"installation": map[string]any{"id": f.installation},
+		"repository":   map[string]any{"id": 1001, "full_name": "acme/app"},
+		"check_run":    map[string]any{"id": 9102, "name": "ci", "head_sha": "abc123", "status": "completed", "conclusion": "success", "completed_at": time.Now().UTC().Format(time.RFC3339Nano), "app": map[string]any{"id": 44}},
+	})
+	recorder.Reset()
+	accepted, err = repo.AcceptGitHubEvent(f.ctx, AcceptGitHubEventInput{DeliveryID: "budget-watched-check", EventName: "check_run", Body: checkBody})
+	if err != nil || accepted == nil || accepted.Handled != 0 {
+		t.Fatalf("watched check_run=%+v err=%v", accepted, err)
+	}
+	recorder.AssertBudget(t, dbtest.QueryBudget{
+		Name:          "AcceptGitHubEvent(watched check_run without frontend)",
+		MaxQueries:    1,
+		MaxDuplicates: 1,
+	})
+
+	recorder.Reset()
+	accepted, err = repo.AcceptGitHubEvent(f.ctx, workflowJobDelivery(t, f.installation, 9103, "budget-watched-job"))
+	if err != nil || accepted == nil || accepted.Handled != 1 {
+		t.Fatalf("watched workflow_job=%+v err=%v", accepted, err)
+	}
+	recorder.AssertBudget(t, dbtest.QueryBudget{
+		Name:          "AcceptGitHubEvent(watched workflow_job)",
+		MaxQueries:    9,
+		MaxDuplicates: 1,
+	})
+
+	recorder.Reset()
+	accepted, err = repo.AcceptGitHubEvent(f.ctx, workflowJobDelivery(t, f.installation, 9103, "budget-watched-job-dup"))
+	if err != nil || accepted == nil || accepted.Duplicates != 1 {
+		t.Fatalf("duplicate workflow_job=%+v err=%v", accepted, err)
+	}
+	recorder.AssertBudget(t, dbtest.QueryBudget{
+		Name:          "AcceptGitHubEvent(duplicate workflow_job)",
+		MaxQueries:    8,
+		MaxDuplicates: 1,
+	})
 }
