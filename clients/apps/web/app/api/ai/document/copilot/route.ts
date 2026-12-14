@@ -6,6 +6,9 @@ import { organizationAccess } from '@/lib/api/route-auth'
 import { checkRateLimit } from '@/lib/rate-limit'
 import { isAiEnabled } from '@/lib/trpc/routers/launch'
 
+/** Inline ghost-text completions are short single-shot generations. */
+export const maxDuration = 30
+
 /** Inline ghost-text completion in the post editor. */
 export const POST = route(documentCopilotContract, {
   auth: organizationAccess('artifact:edit'),

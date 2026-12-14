@@ -1,10 +1,13 @@
 import { isCampaignStudioConfigured } from '@/lib/ai/agents/campaign-studio'
+import { getWorkspaceAiInstructions } from '@/lib/ai/assistant/product-context'
 import { withAiCredits } from '@/lib/ai/metering'
 import { suggestCopy } from '@/lib/ai/store-screenshots/copy'
-import { getWorkspaceVoice } from '@/lib/launch/store'
 import { storeCopyContract } from '@/lib/api/contracts/store-screenshots'
+import { EDITOR_AI_RATE_LIMIT } from '@/lib/api/rate-limit-policy'
 import { errorResponse, route } from '@/lib/api/route'
 import { organizationAccess } from '@/lib/api/route-auth'
+import { getWorkspaceVoice } from '@/lib/launch/store'
+import { checkRateLimit } from '@/lib/rate-limit'
 import { isAiEnabled } from '@/lib/trpc/routers/launch'
 
 /** Copy generation runs one model call. */
@@ -18,7 +21,13 @@ export const POST = route(storeCopyContract, {
       return errorResponse(503, 'AI copy is not configured on this server.')
     if (!(await isAiEnabled(access)))
       return errorResponse(403, 'AI is turned off for this workspace.')
-    const voice = await getWorkspaceVoice(access)
-    return withAiCredits(access, () => suggestCopy(body, voice))
+    const limit = await checkRateLimit(`editor-ai:${access.organizationId}`, EDITOR_AI_RATE_LIMIT)
+    if (!limit.allowed)
+      return errorResponse(429, 'Too many AI requests. Wait a minute and try again.')
+    const [voice, aiInstructions] = await Promise.all([
+      getWorkspaceVoice(access),
+      getWorkspaceAiInstructions(access),
+    ])
+    return withAiCredits(access, () => suggestCopy(body, voice, aiInstructions))
   },
 })

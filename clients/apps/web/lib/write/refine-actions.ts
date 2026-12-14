@@ -54,6 +54,12 @@ export const refineScopeSchema = z.enum(['selection', 'post', 'draft'])
 /** One of {@link refineScopeSchema}. */
 export type RefineScope = z.infer<typeof refineScopeSchema>
 
+/** Maximum total characters accepted across all posts in one refine or assistant request. */
+export const MAX_REFINE_TOTAL_CHARS = 200_000
+
+/** Maximum total characters across conversation messages in one assistant request. */
+export const MAX_ASSISTANT_MESSAGES_CHARS = 64_000
+
 /** A Refine request: the texts in scope, for a platform and its limit. */
 export const refineInputSchema = z.strictObject({
   action: refineActionSchema,
@@ -65,7 +71,14 @@ export const refineInputSchema = z.strictObject({
   /** The draft, whose set's writing context (RFC 024) guides the writing. */
   draftId: z.string().max(40).optional(),
   scope: refineScopeSchema,
-  texts: z.array(z.string().max(100_000)).min(1).max(25),
+  texts: z
+    .array(z.string().max(100_000))
+    .min(1)
+    .max(25)
+    .refine(
+      (items) => items.reduce((sum, item) => sum + item.length, 0) <= MAX_REFINE_TOTAL_CHARS,
+      { message: `Total draft text must stay within ${MAX_REFINE_TOTAL_CHARS} characters.` }
+    ),
 })
 
 /** One of {@link refineInputSchema}. */
@@ -81,10 +94,24 @@ export const assistantMessageSchema = z.strictObject({
 export const assistantInputSchema = z.strictObject({
   channel: draftChannelSchema,
   /** The draft's posts as the platform would read them. */
-  draft: z.array(z.string().max(100_000)).max(25),
+  draft: z
+    .array(z.string().max(100_000))
+    .max(25)
+    .refine(
+      (items) => items.reduce((sum, item) => sum + item.length, 0) <= MAX_REFINE_TOTAL_CHARS,
+      { message: `Total draft text must stay within ${MAX_REFINE_TOTAL_CHARS} characters.` }
+    ),
   /** The draft, whose set's writing context (RFC 024) guides the writing. */
   draftId: z.string().max(40).optional(),
-  messages: z.array(assistantMessageSchema).min(1).max(30),
+  messages: z
+    .array(assistantMessageSchema)
+    .min(1)
+    .max(30)
+    .refine(
+      (items) =>
+        items.reduce((sum, item) => sum + item.content.length, 0) <= MAX_ASSISTANT_MESSAGES_CHARS,
+      { message: `Conversation history must stay within ${MAX_ASSISTANT_MESSAGES_CHARS} characters.` }
+    ),
   /** Open review comments the writer asked the assistant to address. */
   openComments: z.array(z.string().max(1_000)).max(20).optional(),
 })
@@ -94,7 +121,7 @@ export type AssistantInput = z.infer<typeof assistantInputSchema>
 
 /** The tags this module and Write AI helpers fence content with. */
 const FENCE_TAGS =
-  /<\/?\s*(?:text|sample|voice|audience|instruction|draft|post|platform|writing_context|topic|source_title|source_url|source_text|thread_title|author|post_excerpt|open_comments|comment)\b[^>]*>/gi
+  /<\/?\s*(?:text|sample|voice|audience|instruction|draft|post|platform|writing_context|topic|source|source_title|source_url|source_text|thread_title|author|post_excerpt|open_comments|comment)\b[^>]*>/gi
 
 /**
  * Content for a fence: any of the fence tags inside it are removed, so text
@@ -103,4 +130,25 @@ const FENCE_TAGS =
  */
 export function fenced(content: string): string {
   return content.replace(FENCE_TAGS, '')
+}
+
+/**
+ * Returns every prohibited phrase from `prohibitedPhrases` that appears in
+ * `text` using case-insensitive word-boundary matching.
+ */
+export function findProhibitedPhrases(
+  text: string,
+  prohibitedPhrases: readonly string[] | undefined
+): string[] {
+  if (!prohibitedPhrases?.length || !text) return []
+  const matches: string[] = []
+  for (const rawTerm of prohibitedPhrases) {
+    const term = rawTerm.trim()
+    if (!term) continue
+    const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    if (new RegExp(`(^|[^a-z0-9])${escaped}([^a-z0-9]|$)`, 'i').test(text)) {
+      matches.push(term)
+    }
+  }
+  return matches
 }

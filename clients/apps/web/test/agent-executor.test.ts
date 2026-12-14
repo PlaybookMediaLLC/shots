@@ -172,6 +172,29 @@ test('a different call in between resets the loop count', async () => {
   assert.equal(run.stopReason, null)
 })
 
+test('alternating A -> B -> A -> B and A -> B -> C -> A -> B -> C call loops are detected (AI-32)', async () => {
+  const { run } = fakeRun('creator')
+  const toolA = spec({ name: 'toolA' })
+  const toolB = spec({ name: 'toolB' })
+  assert.equal((await call(run, toolA, { value: 1 }))?.ok, true)
+  assert.equal((await call(run, toolB, { value: 2 }))?.ok, true)
+  assert.equal((await call(run, toolA, { value: 1 }))?.ok, true)
+  const fourth = await call(run, toolB, { value: 2 })
+  assert.equal(fourth && !fourth.ok && fourth.code, 'LOOP_DETECTED')
+  assert.equal(run.stopReason, 'LOOP_DETECTED')
+
+  const { run: run3 } = fakeRun('creator')
+  const toolC = spec({ name: 'toolC' })
+  assert.equal((await call(run3, toolA, { value: 1 }))?.ok, true)
+  assert.equal((await call(run3, toolB, { value: 2 }))?.ok, true)
+  assert.equal((await call(run3, toolC, { value: 3 }))?.ok, true)
+  assert.equal((await call(run3, toolA, { value: 1 }))?.ok, true)
+  assert.equal((await call(run3, toolB, { value: 2 }))?.ok, true)
+  const sixth = await call(run3, toolC, { value: 3 })
+  assert.equal(sixth && !sixth.ok && sixth.code, 'LOOP_DETECTED')
+  assert.equal(run3.stopReason, 'LOOP_DETECTED')
+})
+
 test('a call that outlives its timeout returns TIMEOUT and the run continues', async () => {
   const { run } = fakeRun('creator')
   const slow = spec({ execute: () => new Promise(() => undefined), timeoutMs: 20 })

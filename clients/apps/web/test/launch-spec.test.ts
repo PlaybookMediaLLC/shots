@@ -88,6 +88,18 @@ test('enforcing citations turns unsupported claims into open questions', () => {
   assert.deepEqual(enforceCitations(mixed, new Set(['S1', 'S2'])).spec.whatChanged[0]!.sources, [
     'S1',
   ])
+  // Uncited summary must NOT have ['brief'] fabricated; it stays empty and adds an open question.
+  const badSummary = sampleSpec()
+  badSummary.summary.sources = ['S9']
+  const enforcedSummary = enforceCitations(badSummary, new Set(['S1', 'S2']))
+  assert.deepEqual(enforcedSummary.spec.summary.sources, [])
+  assert.equal(releaseSpecSchema.safeParse(enforcedSummary.spec).success, true)
+  assert.ok(enforcedSummary.spec.openQuestions.some((question) => question.section === 'summary'))
+  assert.ok(
+    findCitationIssues(enforcedSummary.spec, new Set(['S1', 'S2'])).some((issue) =>
+      issue.includes('has no citations')
+    )
+  )
 })
 
 test('every text section round-trips through the editing format', () => {

@@ -29,7 +29,9 @@ export const MODEL_PRICES: Readonly<Record<string, ModelPrice>> = {
   'anthropic/claude-opus-5.5': { cacheRead: 0.2, cacheWrite: 5, input: 4, output: 20 },
   'anthropic/claude-sonnet-5.5': { cacheRead: 0.2, cacheWrite: 2.5, input: 2, output: 10 },
   'anthropic/claude-haiku-4.5': { cacheRead: 0.1, cacheWrite: 1.25, input: 1, output: 5 },
-  'google/gemini-2.5-flash': { cacheRead: 0.075, cacheWrite: 0.3, input: 0.3, output: 2.5 },
+  // Conservative audio-aware input rate so transcription never undercharges if provider cost is omitted.
+  'google/gemini-3.1-flash-lite': { cacheRead: 0.0625, cacheWrite: 0.3125, input: 1.0, output: 1.5 },
+  'google/gemini-2.5-flash': { cacheRead: 0.075, cacheWrite: 0.3, input: 1.0, output: 2.5 },
 }
 
 /** An unlisted model is priced as the most expensive one, so the meter never undercharges. */
@@ -87,11 +89,11 @@ export function tokenCostUsd(modelId: string, tokens: CallTokens): number {
   )
 }
 
-/** The cost OpenRouter reported for the call, when usage accounting is on. */
+/** The cost OpenRouter reported for the call, when usage accounting reports a positive cost. */
 export function reportedCostUsd(providerMetadata: unknown): number | null {
   const cost = (providerMetadata as { openrouter?: { usage?: { cost?: unknown } } } | undefined)
     ?.openrouter?.usage?.cost
-  return typeof cost === 'number' && Number.isFinite(cost) && cost >= 0 ? cost : null
+  return typeof cost === 'number' && Number.isFinite(cost) && cost > 0 ? cost : null
 }
 
 /**

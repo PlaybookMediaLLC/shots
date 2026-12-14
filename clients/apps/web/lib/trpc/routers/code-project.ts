@@ -2,6 +2,8 @@ import 'server-only'
 
 import { TRPCError } from '@trpc/server'
 import type { TenantAccessRequirement } from '@/lib/api/access-requirements'
+import { EDITOR_AI_RATE_LIMIT } from '@/lib/api/rate-limit-policy'
+import { checkRateLimit } from '@/lib/rate-limit'
 import {
   codeCampaignLinkInputSchema,
   codeCaptionInputSchema,
@@ -84,6 +86,16 @@ export const codeProjectRouter = router({
     .mutation(async ({ ctx, input }) => {
       const reason = await codeCaptionUnavailable(ctx.access)
       if (reason) throw new TRPCError({ code: 'PRECONDITION_FAILED', message: reason })
+      const limit = await checkRateLimit(
+        `editor-ai:${ctx.access.organizationId}`,
+        EDITOR_AI_RATE_LIMIT
+      )
+      if (!limit.allowed) {
+        throw new TRPCError({
+          code: 'TOO_MANY_REQUESTS',
+          message: 'Too many AI requests. Wait a minute and try again.',
+        })
+      }
       return writeCodeCaption(ctx.access, input.document, input.slide)
     }),
 })

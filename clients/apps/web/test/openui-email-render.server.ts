@@ -48,14 +48,40 @@ test('renderEmailOpenUiProgram compiles OpenUI EmailDoc to HTML + plaintext with
   assert.match(rendered.text, /Introducing OpenUI/)
   assert.match(rendered.text, /Unsubscribe/i)
 
-  // Unsafe javascript: CTA and unsubscribe URLs must never appear in href attributes.
+  // Unsafe javascript: CTA and unsubscribe URLs must never appear in href attributes,
+  // and fallback unsubscribe URL must use merge-tag placeholder rather than shots.so (AI-17).
   const unsafeRendered = renderEmailOpenUiProgram({
+    postalAddress: '{{postal_address}}',
     productName: 'Shots',
     program: program.replace('https://shots.so/changelog', 'javascript:alert(1)'),
     unsubscribeUrl: 'javascript:alert(2)',
   })
   assert.ok(unsafeRendered)
   assert.ok(!unsafeRendered.html.includes('javascript:'))
+  assert.ok(!unsafeRendered.html.includes('shots.so/api/v1/email/unsubscribe'))
+  assert.ok(unsafeRendered.html.includes('href="{{unsubscribe_url}}"'))
+  assert.ok(unsafeRendered.html.includes('{{postal_address}}'))
+
+  // Deeply nested EmailSection trees (> 20 levels) stop safely without stack overflow.
+  let nested: Record<string, unknown> = {
+    props: { text: 'Too deep' },
+    type: 'element',
+    typeName: 'EmailParagraph',
+  }
+  for (let i = 0; i < 30; i += 1) {
+    nested = { props: { children: [nested] }, type: 'element', typeName: 'EmailSection' }
+  }
+  const deepRendered = renderEmailOpenUiProgram({
+    productName: 'Shots',
+    rootNode: {
+      props: { children: [nested], subject: 'Deep' },
+      type: 'element',
+      typeName: 'EmailDoc',
+    } as never,
+    unsubscribeUrl: '{{unsubscribe_url}}',
+  })
+  assert.ok(deepRendered)
+  assert.ok(!deepRendered.html.includes('Too deep'))
 
   const invalid = renderEmailOpenUiProgram({
     productName: 'Shots',

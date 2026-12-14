@@ -7,6 +7,7 @@
  * parser or component library into the root Next.js bundle.
  */
 
+const HAS_OPENUI_MARKER_RE = /\]\]>openui:/i
 const OPENUI_MARKER_LINE_RE = /^\]\]>openui:(content|context|end|config)(?:[?\s].*)?$/i
 const OPENUI_MARKER_ANYWHERE_RE = /\]\]>openui:[^\r\n]*/gi
 const PARTIAL_OPENUI_FENCE_STREAMING_RE = /```openui(?:-(?:l(?:a(?:n(?:g)?)?)?)?)?(?:\r?\n|$)/i
@@ -20,7 +21,7 @@ const UNFENCED_OPENUI_START_RE =
  */
 function unwrapEnvelopeContent(raw: string, streaming = false): string {
   const normalized = raw.replace(/\r\n/g, '\n')
-  if (!normalized.includes(']]>openui:')) return normalized
+  if (!HAS_OPENUI_MARKER_RE.test(normalized)) return normalized
 
   const lines = normalized.split('\n')
   let lastContentIdx = -1
@@ -61,7 +62,7 @@ export function hasOpenUiContent(raw: string, options: { streaming?: boolean } =
  * marker sequences before sending conversation history back to an LLM.
  */
 export function stripOpenUiProtocolForModel(raw: string): string {
-  if (!raw || !raw.includes(']]>openui:')) return raw
+  if (!raw || !HAS_OPENUI_MARKER_RE.test(raw)) return raw
   const unwrapped = unwrapEnvelopeContent(raw, false)
   return unwrapped.replace(OPENUI_MARKER_ANYWHERE_RE, '').trim()
 }
@@ -71,7 +72,7 @@ export function stripOpenUiProtocolForModel(raw: string): string {
  * LLM output before sending it to the browser or OpenUI Autofix.
  */
 export function sanitizeOpenUiModelOutput(raw: string): string {
-  if (!raw || !raw.includes(']]>openui:')) return raw
+  if (!raw || !HAS_OPENUI_MARKER_RE.test(raw)) return raw
   return raw
     .replace(/\r\n/g, '\n')
     .split('\n')
