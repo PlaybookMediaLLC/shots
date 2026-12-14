@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation'
 import { AskShotsButton } from '@/components/campaign-copilot/CopilotLaunchers'
 import { CampaignLocalTime } from '@/components/campaigns/CampaignLocalTime'
 import { CampaignStatusPill } from '@/components/campaigns/CampaignStatusPill'
+import { CampaignBreadcrumb } from '@/components/launch/CampaignBreadcrumb'
 import { CampaignSubnav } from '@/components/launch/CampaignSubnav'
 import { AssistantPageContext } from '@/components/assistant/AssistantProvider'
 import { PlatformShell } from '@/components/platform-shell/PlatformShell'
@@ -81,6 +82,7 @@ export default async function CampaignLayout({ children, params }: CampaignLayou
             <AskShotsButton aiEnabled={bootstrap.capabilities.aiAgent} campaignId={campaign.id} />
           </>
         }
+        breadcrumb={<CampaignBreadcrumb campaignId={campaign.id} campaignName={campaign.name} />}
         description={
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
             {campaign.status === 'DRAFT' && progress ? (

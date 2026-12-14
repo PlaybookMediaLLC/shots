@@ -26,6 +26,7 @@ import {
   type AreaLink,
   areaLocked,
   createLinks,
+  mobileHeaderTitle,
   PLATFORM_DESTINATIONS,
   platformArea,
   platformHref,
@@ -33,7 +34,8 @@ import {
 } from '@/lib/platform/navigation'
 import { prepareLinkNavigation } from '@/lib/platform/navigation-guard'
 import {
-  areaDefaultMode,
+  readModeRoute,
+  resolveModeSwitchHref,
   useWorkspaceMode,
   type WorkspaceMode,
 } from '@/lib/platform/workspace-mode'
@@ -553,7 +555,7 @@ function NavigationContent({
   const area = platformArea(pathname)
   // Brand sits on the shared bottom rail across both modes, like Home and Settings.
   const modeArea = isBrandView ? undefined : area
-  const [mode, setMode] = useWorkspaceMode(campaignsEnabled, modeArea, initialMode)
+  const [mode, setMode] = useWorkspaceMode(campaignsEnabled, modeArea, initialMode, userId)
   const mountedRef = useRef(true)
   const switchSeqRef = useRef(0)
   useEffect(() => {
@@ -601,19 +603,23 @@ function NavigationContent({
       switchSeqRef.current += 1
       return
     }
-    const owner = areaDefaultMode(modeArea)
-    if (!owner || owner === next) {
+    const target = resolveModeSwitchHref(next, modeArea, readModeRoute(next, undefined, userId))
+    if (!target) {
       switchSeqRef.current += 1
       setMode(next)
       return
     }
+    const resolvedTarget =
+      !draftsEnabled && target.startsWith('/publish') && !target.startsWith('/publish/link-checks')
+        ? '/publish/link-checks'
+        : target
     const seq = ++switchSeqRef.current
     void prepareLinkNavigation()
       .then(() => {
         if (!mountedRef.current || seq !== switchSeqRef.current) return
         setMode(next)
         onNavigate?.()
-        router.push(platformHref(pathname, '/home'))
+        router.push(platformHref(pathname, resolvedTarget))
       })
       .catch((caught: unknown) => {
         if (!mountedRef.current || seq !== switchSeqRef.current) return
@@ -990,6 +996,37 @@ function PanelHeading({ brandName }: { brandName: string }) {
   )
 }
 
+function MobileHeaderTitleText() {
+  const pathname = usePathname()
+  const search = useSearchParams().toString()
+  return (
+    <span
+      className="min-w-0 truncate text-sm font-medium text-foreground"
+      data-testid="mobile-header-title"
+    >
+      {mobileHeaderTitle(pathname, search)}
+    </span>
+  )
+}
+
+function MobileHeaderTitle() {
+  const pathname = usePathname()
+  return (
+    <Suspense
+      fallback={
+        <span
+          className="min-w-0 truncate text-sm font-medium text-foreground"
+          data-testid="mobile-header-title"
+        >
+          {mobileHeaderTitle(pathname)}
+        </span>
+      }
+    >
+      <MobileHeaderTitleText />
+    </Suspense>
+  )
+}
+
 export function PlatformSidebar({
   brand = { name: 'Shots' },
   campaignsEnabled,
@@ -1027,7 +1064,7 @@ export function PlatformSidebar({
   return (
     <>
       <Suspense fallback={null}>
-        <RememberVisits />
+        <RememberVisits initialMode={initialMode} userId={notificationIdentity?.userId} />
       </Suspense>
       <ShellSearch
         campaignsEnabled={campaignsEnabled}
@@ -1137,12 +1174,16 @@ export function PlatformSidebar({
 
       <header
         className={cn(
-          'platform-mobile-header z-30 flex shrink-0 items-center gap-3 border-b border-border md:hidden',
+          'platform-mobile-header z-30 flex shrink-0 items-center gap-2 border-b border-border md:hidden',
           surface.base
         )}
       >
-        <Brand brand={brand} collapsed={false} />
-        <div className="ms-auto flex items-center gap-1">
+        <Brand brand={brand} collapsed />
+        <span aria-hidden="true" className="text-muted-foreground/50">
+          /
+        </span>
+        <MobileHeaderTitle />
+        <div className="ms-auto flex shrink-0 items-center gap-1">
           <ThemeToggle />
           <NotificationCenter initialIdentity={notificationIdentity} />
           <Sheet onOpenChange={setMobileOpen} open={mobileOpen && !isDesktop}>
